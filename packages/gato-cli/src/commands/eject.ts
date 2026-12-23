@@ -1,6 +1,7 @@
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { GENERATED_FILES, generate } from "../generate/index.js";
+import { registeredFeatures } from "../generate/registered-features.js";
 import { REGION_FILES } from "../generate/targets.js";
 import { resolveSource } from "../source/fetch.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
@@ -40,6 +41,13 @@ async function gatoFilePath(
     throw new Error(`${path} is a project file; it needs no eject`);
   }
   return path;
+}
+
+function isReadByGenerate(path: string, state: GatoState): boolean {
+  return (
+    REGION_FILES.includes(path) ||
+    registeredFeatures(state).some(({ moduleFile }) => moduleFile === path)
+  );
 }
 
 export async function eject(options: {
@@ -104,13 +112,14 @@ export async function undoEject(options: {
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry]) => entry !== path),
   );
+  let notes: string[] = [];
   try {
     await mkdir(dirname(absolute), { recursive: true });
     await writeFile(absolute, kitFile.content);
     await chmod(absolute, kitFile.mode);
     await writeState(projectDir, { ...state, ejected });
-    if (REGION_FILES.includes(path)) {
-      await generate(projectDir);
+    if (isReadByGenerate(path, state)) {
+      ({ notes } = await generate(projectDir));
     }
   } catch (error) {
     await (originalFile
@@ -122,6 +131,7 @@ export async function undoEject(options: {
     throw error;
   }
   options.log(`Restored ${path} from GatoJS ${state.kitVersion}`);
+  notes.forEach((line) => options.log(line));
 }
 
 export async function undoEjectFromSource(options: {

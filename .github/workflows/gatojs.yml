@@ -304,6 +304,20 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run verify
 
+      - name: The browser build has fewer than 200 JavaScript files
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: |
+          if [ ! -d .next/static ]; then
+            echo "The build left no .next/static"
+            exit 1
+          fi
+          count=$(find .next/static -type f -name '*.js' | wc -l)
+          echo "JavaScript files in .next/static: $((count))"
+          if [ "$count" -ge 200 ]; then
+            echo "Too many files: look for an import of lucide-react/dynamic"
+            exit 1
+          fi
+
       - name: Uploads requires storage
         if: contains(matrix.combo.modules, 'uploads')
         working-directory: ${{ runner.temp }}/matrix-app

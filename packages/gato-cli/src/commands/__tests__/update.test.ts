@@ -502,7 +502,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     });
     await expect(run(setup)).rejects.toHaveProperty(
       "message",
-      "Updated to GatoJS 0.2.0, but generate failed. Run: npm run gato -- generate",
+      "Updated to GatoJS 0.2.0, but generate failed. Run: npm install, then npm run gato -- generate",
     );
   });
 
@@ -521,7 +521,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
 
     const failure = run(setup);
     await expect(failure).rejects.toThrow(
-      "Updated to GatoJS 0.2.0, but generate failed. Run: npm run gato -- generate",
+      "Updated to GatoJS 0.2.0, but generate failed. Run: npm install, then npm run gato -- generate",
     );
     const error: unknown = await failure.catch((caught: unknown) => caught);
     expect((error as Error).cause).toMatchObject({

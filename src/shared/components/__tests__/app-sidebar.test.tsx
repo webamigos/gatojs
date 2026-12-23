@@ -51,8 +51,11 @@ vi.mock("@/modules.client.generated", async (importOriginal) => {
     gatoBranding: generatedBranding,
   };
 });
-vi.mock("lucide-react/dynamic", () => ({
-  DynamicIcon: ({ name }: { name: string }) => <span data-icon={name} />,
+vi.mock("@/nav-icons.generated", () => ({
+  navIcons: {
+    "layout-dashboard": () => <span data-icon="layout-dashboard" />,
+    "user-cog": () => <span data-icon="user-cog" />,
+  },
 }));
 
 vi.mock("@/shared/config/project", () => ({

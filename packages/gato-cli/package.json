@@ -1,6 +1,6 @@
 {
   "name": "gato-cli",
-  "version": "0.40.1",
+  "version": "0.41.0",
   "private": false,
   "description": "Command line for GatoJS, an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor: create a project from the kit, add and remove modules, regenerate wiring.",
   "license": "Apache-2.0",

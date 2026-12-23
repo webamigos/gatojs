@@ -16,7 +16,17 @@ import {
   makeKitRepo,
   makeTempDir,
   removeTempDirs,
+  snapshotDir,
 } from "../../__tests__/helpers.js";
+import {
+  addProjectModule,
+  generatedNavIcons,
+  installLucide,
+  markEjected,
+  moduleSource,
+  writeModule,
+} from "../../__tests__/nav-icons-kit.js";
+import { generate } from "../../generate/index.js";
 import { readState, writeState } from "../../manifest/state.js";
 import type { GatoState, ModuleManifest } from "../../manifest/schema.js";
 import type { Runner } from "../../process/runner.js";
@@ -337,6 +347,12 @@ describe("eject", () => {
       "src/public-files.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
     ],
     [
+      "src/nav-icons.generated.ts",
+      "src/nav-icons.generated.ts",
+      "x",
+      "src/nav-icons.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+    ],
+    [
       "a managed file",
       "package.json",
       "x",
@@ -574,10 +590,12 @@ describe("undoEject", () => {
       expect(drifted).toContain("DRIFTED=1");
       expect(drifted).not.toContain("DEMO_TOKEN");
       await writeFile(join(dir, ".env.example"), drifted);
-      await writeFile(join(dir, AUTH_MODULE), "export default {};\n");
-      await undoEject({ projectDir: dir, file: AUTH_MODULE, kitDir, log });
-      expect(await readFile(join(dir, AUTH_MODULE), "utf8")).toBe(
-        AUTH_MODULE_CONTENT,
+      const configFile = "src/i18n/config.ts";
+      const originalConfig = await readFile(join(dir, configFile), "utf8");
+      await writeFile(join(dir, configFile), "export {};\n");
+      await undoEject({ projectDir: dir, file: configFile, kitDir, log });
+      expect(await readFile(join(dir, configFile), "utf8")).toBe(
+        originalConfig,
       );
       expect(await readFile(join(dir, ".env.example"), "utf8")).toBe(drifted);
     },
@@ -1057,4 +1075,78 @@ describe("undoEject rollback", () => {
     },
     SLOW,
   );
+});
+
+describe("undoEject of a module.ts and the sidebar icons", () => {
+  const DEMO_MODULE = "src/features/demo/module.ts";
+
+  async function projectWithEjectedDemo(
+    originalIcon: string,
+  ): Promise<{ kitDir: string; dir: string }> {
+    const { kitDir, dir } = await createFixtureProject(["demo"]);
+    await writeModule(kitDir, "demo", moduleSource(originalIcon));
+    await installLucide(dir, ["receipt", "users"]);
+    await writeModule(dir, "demo", moduleSource("receipt"));
+    await markEjected(dir, DEMO_MODULE);
+    await generate(dir);
+    expect(await generatedNavIcons(dir)).toEqual({ receipt: "ReceiptIcon" });
+    return { kitDir, dir };
+  }
+
+  function undoDemo(dir: string, kitDir: string) {
+    return undoEject({ projectDir: dir, file: DEMO_MODULE, kitDir, log });
+  }
+
+  it("replaces the icon of the ejected file with the icon of the original", async () => {
+    const { kitDir, dir } = await projectWithEjectedDemo("users");
+    await undoDemo(dir, kitDir);
+    expect(await generatedNavIcons(dir)).toEqual({ users: "UsersIcon" });
+    expect(await ejectedOf(dir)).toEqual({});
+  });
+
+  it("restores a file whose own icon is unknown", async () => {
+    const { kitDir, dir } = await projectWithEjectedDemo("users");
+    await writeModule(dir, "demo", moduleSource("recipt"));
+    await undoDemo(dir, kitDir);
+    expect(await generatedNavIcons(dir)).toEqual({ users: "UsersIcon" });
+    expect(await ejectedOf(dir)).toEqual({});
+  });
+
+  it("accepts an original with an icon the installed lucide-react does not have", async () => {
+    const { kitDir, dir } = await projectWithEjectedDemo("webhook");
+    await undoDemo(dir, kitDir);
+    expect(await generatedNavIcons(dir)).toEqual({ webhook: "WebhookIcon" });
+    expect(await ejectedOf(dir)).toEqual({});
+  });
+
+  it("keeps every file and the state when generate fails", async () => {
+    const { kitDir, dir } = await projectWithEjectedDemo("users");
+    await chmod(join(dir, DEMO_MODULE), 0o600);
+    const before = await snapshotDir(dir, []);
+    failures.generate = new Error("generate broke");
+    await expect(undoDemo(dir, kitDir)).rejects.toThrow("generate broke");
+    expect(await snapshotDir(dir, [])).toEqual(before);
+    expect(await modeOf(join(dir, DEMO_MODULE))).toBe(0o600);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("keeps every file and the state when a project module has an unknown icon", async () => {
+    const { kitDir, dir } = await projectWithEjectedDemo("users");
+    await addProjectModule(dir, "invoices", moduleSource("recipt"));
+    const before = await snapshotDir(dir, []);
+    await expect(undoDemo(dir, kitDir)).rejects.toThrow(
+      'src/features/invoices/module.ts: unknown icon "recipt" in module invoices.',
+    );
+    expect(await snapshotDir(dir, [])).toEqual(before);
+  });
+
+  it("removes a deleted module.ts again when generate fails", async () => {
+    const { kitDir, dir } = await projectWithEjectedDemo("users");
+    await rm(join(dir, DEMO_MODULE));
+    const before = await snapshotDir(dir, []);
+    failures.generate = new Error("generate broke");
+    await expect(undoDemo(dir, kitDir)).rejects.toThrow("generate broke");
+    expect(existsSync(join(dir, DEMO_MODULE))).toBe(false);
+    expect(await snapshotDir(dir, [])).toEqual(before);
+  });
 });

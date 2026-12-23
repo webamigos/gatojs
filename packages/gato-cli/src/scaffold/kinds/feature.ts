@@ -1,6 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { commandPrefix } from "../../cli.js";
+import {
+  ICON_NAME,
+  iconSuggestion,
+  readLucideNames,
+} from "../../generate/nav-icons.js";
 import { GATO_STATE_PATH, renderState } from "../../manifest/state.js";
 import { displayName, newFeatureNameProblem } from "../names.js";
 import { addProjectModule } from "../state-edit.js";
@@ -11,13 +16,19 @@ import { pageComponentName, pageTemplate } from "../templates/page.js";
 import type { PlannedCreate, ScaffoldKind, TranslateEntry } from "../types.js";
 
 const DEFAULT_ICON = "box";
-const ICON_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SOURCE_LOCALE = "en";
 
-function iconProblem(icon: string): string | null {
-  return ICON_NAME.test(icon)
+async function iconProblem(
+  icon: string,
+  projectDir: string,
+): Promise<string | null> {
+  if (!ICON_NAME.test(icon)) {
+    return `Icon "${icon}": use a lucide icon name such as box or notebook-pen`;
+  }
+  const known = await readLucideNames(projectDir);
+  return known === null || known.has(icon)
     ? null
-    : `Icon "${icon}": use a lucide icon name such as box or notebook-pen`;
+    : `Icon "${icon}": unknown lucide icon.${iconSuggestion(icon, known)}`;
 }
 
 function featureMessages(
@@ -42,7 +53,7 @@ export const featureKind: ScaffoldKind = {
     const icon = String(values.icon);
     const problems = [
       await newFeatureNameProblem(feature, facts),
-      iconProblem(icon),
+      await iconProblem(icon, facts.projectDir),
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
       return { refused: problems };

@@ -19,8 +19,8 @@ function findRepositoryRoot(start: string): string | null {
 describe("the repository's own gato/gato.json", () => {
   const repositoryRoot = findRepositoryRoot(import.meta.dirname) ?? "";
 
-  it("is format 24", async () => {
-    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(24);
+  it("is format 25", async () => {
+    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(25);
   });
 
   it("lists the four DX4 seed files in seedFiles", async () => {
@@ -38,6 +38,24 @@ describe("the repository's own gato/gato.json", () => {
     expect((await readSourceConfig(repositoryRoot)).generatedFiles).toContain(
       "src/public-files.generated.ts",
     );
+  });
+
+  it("lists src/nav-icons.generated.ts in generatedFiles", async () => {
+    expect((await readSourceConfig(repositoryRoot)).generatedFiles).toContain(
+      "src/nav-icons.generated.ts",
+    );
+  });
+
+  it("ignores src/nav-icons.generated.ts in .prettierignore and in the eslint globalIgnores", async () => {
+    const prettierIgnore = (
+      await readFile(join(repositoryRoot, ".prettierignore"), "utf8")
+    ).split("\n");
+    expect(prettierIgnore).toContain("src/nav-icons.generated.ts");
+    const eslintConfig = await readFile(
+      join(repositoryRoot, "eslint.config.mjs"),
+      "utf8",
+    );
+    expect(eslintConfig).toContain('"src/nav-icons.generated.ts"');
   });
 
   it("lists src/devtools.generated.ts in generatedFiles", async () => {

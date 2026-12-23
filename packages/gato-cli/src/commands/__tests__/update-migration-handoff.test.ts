@@ -189,7 +189,7 @@ describe("generate failing after a migration wrote files", () => {
     await expect(runUpdate(dir, false)).rejects.toHaveProperty(
       "message",
       [
-        "Updated to GatoJS 2.0.0, but generate failed. Run: npm run gato -- generate",
+        "Updated to GatoJS 2.0.0, but generate failed. Run: npm install, then npm run gato -- generate",
         "These files still mention the .wa/ layout; update them by hand:",
         "  NOTES.md",
         "To undo the whole update: git restore . && git clean -fd",
@@ -214,7 +214,7 @@ describe("generate failing after a migration wrote files", () => {
     await expect(runUpdate(dir, true)).rejects.toHaveProperty(
       "message",
       [
-        "Updated to GatoJS 2.0.0, but generate failed. Run: npm run gato -- generate",
+        "Updated to GatoJS 2.0.0, but generate failed. Run: npm install, then npm run gato -- generate",
         "To undo the whole update: git restore . && git clean -fd",
         "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
       ].join("\n"),
@@ -230,7 +230,7 @@ describe("generate failing after a migration wrote files", () => {
     await expect(runUpdate(dir, false)).rejects.toHaveProperty(
       "message",
       [
-        "Updated to GatoJS 2.0.0, but generate failed. Run: npm run gato -- generate",
+        "Updated to GatoJS 2.0.0, but generate failed. Run: npm install, then npm run gato -- generate",
         "To undo the whole update: git restore . && git clean -fd",
         "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
       ].join("\n"),

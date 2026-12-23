@@ -29,9 +29,7 @@ vi.mock("@/i18n/routing", () => ({
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { signOut: mockSignOut },
 }));
-vi.mock("lucide-react/dynamic", () => ({
-  DynamicIcon: ({ name }: { name: string }) => <span data-icon={name} />,
-}));
+vi.mock("@/nav-icons.generated", () => ({ navIcons: {} }));
 vi.mock("@/gato.config", () => ({ default: {} }));
 vi.mock("@/modules.data.generated", async (importOriginal) => {
   const original =

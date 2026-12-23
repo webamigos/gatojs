@@ -209,6 +209,10 @@ describe("checkWorkerMetafile rejects", () => {
       pkg("@/modules.client.generated", "src/modules.client.generated.ts"),
     ],
     [
+      "@/nav-icons.generated",
+      pkg("@/nav-icons.generated", "src/nav-icons.generated.ts"),
+    ],
+    [
       "a .tsx outside src/app/emails/",
       "src/features/fixture/components/plain.tsx",
     ],

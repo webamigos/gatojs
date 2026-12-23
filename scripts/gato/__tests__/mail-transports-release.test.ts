@@ -15,13 +15,13 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the mail transports release", () => {
-  it("has core at 0.85.3", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.85.3");
+  it("has core at 0.86.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.86.0");
   });
 
-  it("has jobs at 0.15.5 requiring core 0.84.0 or newer", () => {
+  it("has jobs at 0.15.6 requiring core 0.84.0 or newer", () => {
     const jobs = json("gato/modules/jobs.json");
-    expect(jobs.version).toBe("0.15.5");
+    expect(jobs.version).toBe("0.15.6");
     expect(jobs.requiresCore).toBe(">=0.84.0");
   });
 
@@ -41,27 +41,27 @@ describe("the versions of the mail transports release", () => {
     expect(json("packages/env/package.json").version).toBe("0.10.0");
   });
 
-  it("has gato-cli at 0.40.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.40.1");
+  it("has gato-cli at 0.41.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.41.0");
   });
 
-  it("has create-gato-app at 0.6.15 pinning gato-cli 0.40.1", () => {
+  it("has create-gato-app at 0.6.16 pinning gato-cli 0.41.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.15");
+    expect(creator.version).toBe("0.6.16");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.40.1",
+      "0.41.0",
     );
   });
 
-  it("declares gatoFormat 24 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(24);
-    expect(json(".gato/state.json").gatoFormat).toBe(24);
+  it("declares gatoFormat 25 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(25);
+    expect(json(".gato/state.json").gatoFormat).toBe(25);
   });
 
   it("records the new module versions in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.85.3");
-    expect(modules.jobs.version).toBe("0.15.5");
+    expect(modules.core.version).toBe("0.86.0");
+    expect(modules.jobs.version).toBe("0.15.6");
   });
 
   it("leaves the unrelated modules on their versions", () => {

@@ -2,7 +2,6 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { applyModuleScripts } from "../assemble/package-json.js";
 import { compareCodePoint } from "../compare.js";
-import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import { LOCALE_CODE } from "../manifest/locale-code.js";
 import { linkAgentSkills } from "../skills/links.js";
 import type { SkillLinkReport } from "../skills/links.js";
@@ -21,7 +20,9 @@ import {
   renderRegistry,
 } from "./registry.js";
 import type { RegistryModule } from "./registry.js";
+import { checkNavIcons, renderNavIcons } from "./nav-icons.js";
 import { listPublicFiles, renderPublicFiles } from "./public-files.js";
+import { registeredFeatures } from "./registered-features.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
 
 const DATA_REGISTRY = "src/modules.data.generated.ts";
@@ -33,6 +34,7 @@ const DEVTOOLS_FILE = "src/devtools.generated.ts";
 const LOCALES_FILE = "src/i18n/locales.generated.ts";
 const MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 const PUBLIC_FILES_FILE = "src/public-files.generated.ts";
+const NAV_ICONS_FILE = "src/nav-icons.generated.ts";
 const GATO_CONFIG_FILE = "src/gato.config.ts";
 const GATO_COMPONENTS_FILE = "src/gato.components.ts";
 const GATO_MESSAGES_FILE = "src/gato.messages.ts";
@@ -47,6 +49,7 @@ export const GENERATED_FILES: readonly string[] = [
   LOCALES_FILE,
   MESSAGES_TYPE_FILE,
   PUBLIC_FILES_FILE,
+  NAV_ICONS_FILE,
   EXTENSION_POINTS_TS,
   EXTENSION_POINTS_MD,
 ];
@@ -129,36 +132,6 @@ async function detectFeature(
   };
 }
 
-async function featureEntries(
-  projectDir: string,
-  manifests: { files: string[]; version: string }[],
-  configuredLocales: readonly string[],
-): Promise<RegistryModule[]> {
-  const seen = new Set<string>();
-  const entries: RegistryModule[] = [];
-  for (const { files: globs, version } of manifests) {
-    const names = [
-      ...new Set(
-        globs.map(featureNameFromGlob).filter((n): n is string => !!n),
-      ),
-    ].sort(compareCodePoint);
-    for (const name of names) {
-      if (seen.has(name)) {
-        continue;
-      }
-      seen.add(name);
-      const entry = await detectFeature(
-        projectDir,
-        name,
-        version,
-        configuredLocales,
-      );
-      entries.push(entry);
-    }
-  }
-  return entries;
-}
-
 async function declaredEnums(projectDir: string): Promise<Set<string>> {
   const schemaDir = join(projectDir, "prisma", "schema");
   const files = await readdir(schemaDir).catch(
@@ -219,20 +192,28 @@ async function assertCoreMessageFiles(
   }
 }
 
-export async function generate(
-  projectDir: string,
-): Promise<{ changed: string[]; skillLinks: SkillLinkReport }> {
+export async function generate(projectDir: string): Promise<{
+  changed: string[];
+  skillLinks: SkillLinkReport;
+  notes: string[];
+}> {
   const state = await readState(projectDir);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir, manifests);
   const loaderLocales = await messageLocales(projectDir, state.locales);
-  const features = await featureEntries(projectDir, manifests, loaderLocales);
+  const features: RegistryModule[] = [];
+  for (const { name, version } of registeredFeatures(state)) {
+    features.push(
+      await detectFeature(projectDir, name, version, loaderLocales),
+    );
+  }
   const registry = renderRegistry(features, loaderLocales, {
     hasGatoConfig: await exists(join(projectDir, GATO_CONFIG_FILE)),
     hasGatoComponents: await exists(join(projectDir, GATO_COMPONENTS_FILE)),
     hasGatoMessages: await exists(join(projectDir, GATO_MESSAGES_FILE)),
   });
+  const navIcons = await checkNavIcons(projectDir, state);
   const catalog = await readExtensionPoints(projectDir, features);
 
   const pending: { file: string; current: string | null; next: string }[] = [];
@@ -245,6 +226,7 @@ export async function generate(
     [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
     [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
     [PUBLIC_FILES_FILE, renderPublicFiles(await listPublicFiles(projectDir))],
+    [NAV_ICONS_FILE, renderNavIcons(navIcons.names)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)],
   ] as const) {
@@ -288,5 +270,9 @@ export async function generate(
     projectDir,
     platform: process.platform,
   });
-  return { changed: changed.map((p) => p.file), skillLinks };
+  return {
+    changed: changed.map((p) => p.file),
+    skillLinks,
+    notes: navIcons.notes,
+  };
 }

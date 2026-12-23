@@ -9,15 +9,16 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Box,
   ChevronUp,
   LogOut,
   Menu,
   PanelLeft,
   PanelLeftClose,
 } from "lucide-react";
-import { DynamicIcon, type IconName } from "lucide-react/dynamic";
 import { useTranslations } from "next-intl";
 import { Link, usePathname, useRouter } from "@/i18n/routing";
+import { navIcons } from "@/nav-icons.generated";
 import { appName } from "@/shared/lib/app/identity";
 import { authClient } from "@/shared/lib/auth/client";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
@@ -62,6 +63,11 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
       {children}
     </SidebarContext.Provider>
   );
+}
+
+function NavIcon({ name }: { name: string }) {
+  const Icon = Object.hasOwn(navIcons, name) ? navIcons[name] : Box;
+  return <Icon className="h-4 w-4 shrink-0" />;
 }
 
 function BrandHeading() {
@@ -202,11 +208,7 @@ export function AppSidebar({
                   : "font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               )}
             >
-              <DynamicIcon
-                name={entry.icon as IconName}
-                className="h-4 w-4 shrink-0"
-                fallback={() => <span className="h-4 w-4 shrink-0" />}
-              />
+              <NavIcon name={entry.icon} />
               {!collapsed && label}
             </Link>
           );

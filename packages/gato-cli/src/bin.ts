@@ -251,13 +251,16 @@ async function main(argv: string[]): Promise<number> {
     });
     return 0;
   }
-  const { changed, skillLinks } = await generate(process.cwd());
+  const { changed, skillLinks, notes } = await generate(process.cwd());
   for (const file of changed) {
     console.log(`changed ${file}`);
   }
   const printedLinks = printSkillLinks(skillLinks);
   if (changed.length === 0 && !printedLinks) {
     console.log("No changes");
+  }
+  for (const note of notes) {
+    console.log(note);
   }
   return 0;
 }

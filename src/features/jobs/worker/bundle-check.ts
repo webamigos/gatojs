@@ -29,6 +29,7 @@ const REACT_IMPORTERS =
 const CLIENT_REGISTRIES = new Set([
   "src/modules.generated.ts",
   "src/modules.client.generated.ts",
+  "src/nav-icons.generated.ts",
 ]);
 const RULE =
   "subscribers, audit sinks, command hooks, setup.ts, auth.ts and jobs run in the worker and must not import React or Next, except in src/app/emails/, src/features/<module>/emails/ and src/shared/lib/mail/ (docs/19b)";

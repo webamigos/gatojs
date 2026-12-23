@@ -24,6 +24,7 @@ const GENERATED_TS = [
   "src/modules.client.generated.ts",
   "src/modules.data.generated.ts",
   "src/modules.generated.ts",
+  "src/nav-icons.generated.ts",
   "src/server-registry.generated.ts",
 ];
 

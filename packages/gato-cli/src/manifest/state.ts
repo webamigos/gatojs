@@ -134,18 +134,36 @@ export async function writeState(
   await writeFile(target, renderState(state));
 }
 
-export function installedModules(state: GatoState): ModuleManifest[] {
+export type RegisteredModule = {
+  key: string;
+  manifest: ModuleManifest;
+  isProjectModule: boolean;
+};
+
+function installedEntries(state: GatoState): RegisteredModule[] {
   return Object.entries(state.modules)
     .sort(([a], [b]) => compareModuleNames(a, b))
-    .map(([, entry]) => entry.manifest);
+    .map(([key, { manifest }]) => ({ key, manifest, isProjectModule: false }));
+}
+
+function projectEntries(state: GatoState): RegisteredModule[] {
+  return Object.entries(state.projectModules)
+    .sort(([a], [b]) => compareCodePoint(a, b))
+    .map(([key, { manifest }]) => ({ key, manifest, isProjectModule: true }));
+}
+
+export function registeredModuleEntries(state: GatoState): RegisteredModule[] {
+  return [...installedEntries(state), ...projectEntries(state)];
+}
+
+export function installedModules(state: GatoState): ModuleManifest[] {
+  return installedEntries(state).map(({ manifest }) => manifest);
 }
 
 export function projectModuleManifests(state: GatoState): ModuleManifest[] {
-  return Object.entries(state.projectModules)
-    .sort(([a], [b]) => compareCodePoint(a, b))
-    .map(([, entry]) => entry.manifest);
+  return projectEntries(state).map(({ manifest }) => manifest);
 }
 
 export function registeredModules(state: GatoState): ModuleManifest[] {
-  return [...installedModules(state), ...projectModuleManifests(state)];
+  return registeredModuleEntries(state).map(({ manifest }) => manifest);
 }

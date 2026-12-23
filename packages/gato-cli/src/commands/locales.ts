@@ -1,4 +1,5 @@
 import { generate } from "../generate/index.js";
+import { checkNavIcons } from "../generate/nav-icons.js";
 import { localeCodeProblem } from "../manifest/locale-code.js";
 import { localesSchema } from "../manifest/schema.js";
 import type { GatoState } from "../manifest/schema.js";
@@ -64,8 +65,8 @@ function listLocales(state: GatoState): string[] {
 }
 
 async function regenerate(projectDir: string): Promise<string[]> {
-  const { changed } = await generate(projectDir);
-  return changed.map((file) => `changed ${file}`);
+  const { changed, notes } = await generate(projectDir);
+  return [...changed.map((file) => `changed ${file}`), ...notes];
 }
 
 async function fillOne(projectDir: string, locale: string): Promise<string[]> {
@@ -79,13 +80,12 @@ async function fillOne(projectDir: string, locale: string): Promise<string[]> {
       `locale "${locale}" is not in locales: ${state.locales.join(", ")}; add it with gato locales`,
     );
   }
-  const report = await applyLocaleFill(
-    projectDir,
-    await planLocaleFill(projectDir, state, locale),
-  );
-  if (report.length === 0) {
+  const planned = await planLocaleFill(projectDir, state, locale);
+  if (planned.length === 0) {
     return [`${locale}: nothing to fill`];
   }
+  await checkNavIcons(projectDir, state);
+  const report = await applyLocaleFill(projectDir, planned);
   return [...report, ...(await regenerate(projectDir))];
 }
 
@@ -105,6 +105,7 @@ async function setLocales(
       planned.push(...(await planLocaleFill(projectDir, state, locale)));
     }
   }
+  await checkNavIcons(projectDir, state);
   const report = await applyLocaleFill(projectDir, planned);
   await writeState(projectDir, { ...state, locales: codes, defaultLocale });
   return [

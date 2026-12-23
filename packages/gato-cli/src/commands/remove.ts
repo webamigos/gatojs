@@ -17,6 +17,7 @@ import {
   removeModuleScripts,
 } from "../assemble/package-json.js";
 import { generate } from "../generate/index.js";
+import { checkNavIcons } from "../generate/nav-icons.js";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import { LOCALE_CODE } from "../manifest/locale-code.js";
 import {
@@ -265,6 +266,8 @@ export async function remove(
 
   const kept = await keptSeedFiles(projectDir, entry.files);
   const localeFiles = await generatedLocaleFiles(projectDir, entry);
+  const nextState = { ...state, modules };
+  await checkNavIcons(projectDir, nextState);
   for (const path of absolutePaths) {
     await rm(path, { force: true });
     await removeEmptyParents(projectDir, path);
@@ -277,8 +280,9 @@ export async function remove(
   }
 
   await writeFile(packageJsonPath, nextPackageJson);
-  await writeState(projectDir, { ...state, modules });
-  await generate(projectDir);
+  await writeState(projectDir, nextState);
+  const { notes } = await generate(projectDir);
+  notes.forEach((note) => log(note));
 
   if (options.install) {
     try {

@@ -3186,7 +3186,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     expect(h.tempDirs).toEqual([]);
   });
 
-  it.each([12, 25])(
+  it.each([12, 26])(
     "refuses gatoFormat %i, just outside the supported list",
     async (format) => {
       const h = await harness({
@@ -3199,7 +3199,7 @@ describe("run: the GatoJS format is checked before the download", () => {
     },
   );
 
-  it.each([13, 24])(
+  it.each([13, 25])(
     "with gatoFormat %i proceeds to the download and creates the project",
     async (format) => {
       const h = await harness({

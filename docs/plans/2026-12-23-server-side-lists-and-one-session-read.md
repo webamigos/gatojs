@@ -104,7 +104,7 @@ Importing a file from `scripts/gato/perf` runs nothing: a command starts only wh
 
 ## N1. Static sidebar icons
 
-**Branch** `perf/static-nav-icons` · Depends on: none · Status: todo · Spec D10 to D13
+**Branch** `perf/static-nav-icons` · Depends on: none · Status: done · Spec D10 to D13
 
 **Why.** `DynamicIcon` brings a loader for every icon in the library: 52 KB gzip on each app page and 1,688 extra files. It also draws the icon only after the page has loaded in the browser.
 
@@ -115,7 +115,7 @@ Importing a file from `scripts/gato/perf` runs nothing: a command starts only wh
 - `packages/gato-cli/src/generate/nav-icons.ts` (new):
   - `readNavIcons(source: string): { icons: string[] } | { problem: string }`. Looks only at `icon` inside the `nav` array. Skips strings and comments when it searches for brackets.
   - `iconExportName(name: string): string`.
-  - `readLucideNames(projectDir: string): Promise<ReadonlySet<string> | null>`. Finds `lucide-react/package.json` with `createRequire` from the project and reads the names from `dist/esm/dynamicIconImports.js` as text. `null` when the library is missing or no name was found.
+  - `readLucideNames(projectDir: string): Promise<ReadonlySet<string> | null>`. Finds `lucide-react/package.json` with `createRequire` from the project and reads the names from `dist/esm/dynamicIconImports.mjs` or `.js` as text. `null` when the library is missing or no name was found.
   - `renderNavIcons(names: readonly string[]): string`.
 - `packages/gato-cli/src/generate/index.ts`: the new file joins `GENERATED_FILES` and the pending list. All checks run before the first write. The return value gets `notes: string[]`.
 - `packages/gato-cli/src/bin.ts:254`: prints the notes for `gato generate`.
@@ -178,7 +178,7 @@ Importing a file from `scripts/gato/perf` runs nothing: a command starts only wh
 
 25. A format 24 project updated to this version → ends with format 25, has `src/nav-icons.generated.ts`, and `doctor --files` is clean.
 26. A CLI that knows only formats up to 24 → refuses with the existing "update gato-cli" message and changes nothing.
-27. A project module with an unknown name → the update keeps the new files and ends with `generate failed. Run: npm run gato -- generate`; that command prints message 12. After the name is fixed, generate succeeds.
+27. A project module with an unknown name → the update keeps the new files and ends with `generate failed. Run: npm install, then npm run gato -- generate`; that command prints message 12. After the name is fixed, generate succeeds.
 28. A project with an ejected `app-sidebar.tsx` that still imports `lucide-react/dynamic` → type check and build pass.
 
 ### Mutations to kill
@@ -190,6 +190,22 @@ Importing a file from `scripts/gato/perf` runs nothing: a command starts only wh
 - Reading `icon` outside `nav`.
 - Returning `null` instead of the `box` icon.
 
+### Notes from the tests
+
+Choices where the text above left room:
+
+- `readNavIcons` returns the `problem` without the file path; `generate` adds `src/features/<x>/module.ts: `. "Module" in the messages is the feature directory name.
+- A module without `nav` has no icons. An item that hides its icon in a spread is a problem; a joined string, a condition, a template with a value and a shorthand `icon` are too.
+- Several problems are one error with one line each, in any order. The note goes to standard output.
+- `readLucideNames` also looks in parent directories, and returns `null` when the library has no list of names.
+- `gato new feature --icon zzzzzz` → `Icon "zzzzzz": unknown lucide icon.` without a suggestion.
+- The CI step also fails when `.next/static` is missing, so an empty count cannot pass.
+- The shipped import test allows no importer at all, because a project may have ejected the sidebar (behavior 28).
+- `navIcons[entry.icon] ?? Box` is not enough for behavior 21: for `constructor` it returns a function of every object and the page fails to render. The sidebar needs `Object.hasOwn`.
+- `bundle.mjs` puts `import { createRequire }` at the top of the CLI bundle. A second import with the same name in the source stops the bundle from starting; import it under another name.
+- Behavior 28 is tested as a type check and a lint run of a component with `DynamicIcon`. The build with an ejected sidebar is checked by hand in the generated project.
+- Format 25 also changes older tests: 24 becomes 25, and the first refused format is 26.
+
 **Measure.** In the repository and in a generated project with all modules: first-load JavaScript gzip of the dashboard, users and sign-in pages, and the number of files in `.next/static`. The audit's trial gave 373 → 321 KB on the dashboard, 433 → 381 KB on users, sign-in unchanged at 280 KB, and 1,728 → 40 files. Accept at least 45 KB less on the dashboard, no growth on sign-in, fewer than 200 files. If sign-in grows, something outside the sidebar imports the map.
 
 **Screenshots.** Sidebar open, collapsed and mobile, light and dark.
@@ -199,6 +215,60 @@ Importing a file from `scripts/gato/perf` runs nothing: a command starts only wh
 **Release note.**
 
 > The sidebar loads only the icons it uses: about 50 KB less JavaScript on every page. `gato generate` now checks the `icon` of each nav item. Write it as a plain string in `module.ts`. If you ejected `app-sidebar.tsx`, replace `DynamicIcon` with `navIcons[entry.icon] ?? Box` from `@/nav-icons.generated` and `lucide-react` to get the smaller size.
+
+## N1b. Static icons in projects that differ from ours
+
+**Branch** `perf/static-nav-icons` · Depends on: N1 · Status: done · Spec D10 to D13
+
+**Why.** The review of N1 found cases that do not happen in this repository but will happen in projects.
+
+### Behaviors
+
+1. `lucide-react` 1.9 or newer has its icon list in `dist/esm/dynamicIconImports.mjs` -> the names are read from it, and `icon: "recipt"` stops `gato generate` as with `.js`.
+2. `lucide-react` is installed but neither file has names -> `generate` continues with the note `lucide-react is installed, but its icon list was not found, so icon names were not checked.` The note about `npm install` stays only for a missing package.
+3. A project module has an unknown icon -> `gato add`, `gato remove` and `gato locales` stop before the first write: no file and no state is changed, and the message names the module and the icon.
+4. A GatoJS module (listed under `modules` in `.gato/state.json`) uses an icon that the installed `lucide-react` does not have -> not an error in any command. `generate` writes the import and adds the note `Module "<key>" uses the icon "<name>", which the installed lucide-react does not have. Run npm install.`
+5. `generate` fails at the end of `gato update` -> the message lists `npm install` first and `npm run gato -- generate` second.
+6. These forms stop with the "write nav as a list" message and no longer pass in silence: `defineModule(m)` with a variable, `defineModule(build())`, `get nav() {…}`, `["nav"]: […]`, `{ ...base }` without a literal `nav` after the spread, `nav: […], ...base`, and `{ icon: "users", ...base }` inside a nav item. A literal `nav` or `icon` after the spread is fine. A literal module object without `nav` and without a spread is fine and has no icons.
+7. `defineModule<X>({ nav: […] })` reads the right object, also when an earlier object in the file has a `nav` key.
+8. `{ order: 60 / 2, icon: "users", x: 4 / 2 }` on one line -> `users`.
+9. The two architecture tests that ship to projects say what to do: write `nav` as a literal list; import the map in one place, or adapt the test when the project has its own sidebar.
+
+### Mutations to kill
+
+- Only one of the two file names is tried -> 1.
+- The check runs after the first write in one of the three commands -> 3.
+- The rule for GatoJS modules is also used for project modules, or the other way round -> 3, 4.
+- A spread after the literal is ignored -> 6.
+
+## N1c. Icons in ejected modules
+
+**Branch** `perf/static-nav-icons` · Depends on: N1b · Status: done · Spec D10 to D13
+
+**Why.** The review of N1b: the soft rule for GatoJS modules (behavior 4) also covers a `module.ts` that the project ejected and edits itself, so a typo there writes an import that does not exist.
+
+**Files.** `packages/gato-cli/src/generate/nav-icons.ts` (`checkNavIcons`, `readNavIcons`), `packages/gato-cli/src/commands/eject.ts` (`undoEject`).
+
+### Behaviors
+
+1. `billing` is under `modules`, `state.ejected` has `src/features/billing/module.ts`, the icon is `recipt`, the library is installed -> `generate` stops with `src/features/billing/module.ts: unknown icon "recipt" in module billing. Did you mean "receipt"? All names: https://lucide.dev/icons`. `add`, `remove` and `locales` stop too, before the first write.
+2. The same module with another file ejected, not `module.ts` -> behavior 4 of N1b: a note, no error.
+3. The module definition is not an object literal: `const m: ModuleDef = { nav: [{ icon: "users" }] }; export default m;` and `defineModule(m)` with a variable -> stops with a message that contains `export default defineModule({ nav: [...] })`. The message "write nav as a list" stays for a `nav` that is not a literal list and for a spread.
+4. `export { default as Card } from "./card"; export default { nav: [{ icon: "users" }] };` -> `users`.
+5. `gato eject --undo src/features/billing/module.ts`, where the ejected file had the icon `receipt` and the original has `users` -> `src/nav-icons.generated.ts` has `users` and not `receipt`. When `generate` fails, the file and the state are as before the command.
+
+### Mutations to kill
+
+- The check of `state.ejected` is dropped, or it accepts any ejected file of the module -> 1, 2.
+- The first `default` in the file wins -> 4.
+- `eject --undo` runs `generate` only for the region files -> 5.
+
+### Decisions from the tests
+
+- `gato eject --undo` of a `module.ts` runs the full `generate`, so it also refreshes the generated regions; undoing a file that is neither a `module.ts` nor a region file still does not run it.
+- `defineModule(build())` is not an object literal either and gets the message of behavior 3.
+- `export { m as default }` with a variable gets the message of behavior 3 too.
+- `gato remove --force demo` succeeds when only the ejected `module.ts` of `demo` has an unknown icon, because the module goes away (without `--force` the command stops earlier, on the changed file).
 
 ## S1. One session read per render
 

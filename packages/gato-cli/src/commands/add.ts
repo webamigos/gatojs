@@ -19,6 +19,7 @@ import {
 import { moduleFiles, resolveModules } from "../assemble/resolve-modules.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
 import { generate } from "../generate/index.js";
+import { checkNavIcons } from "../generate/nav-icons.js";
 import { assemblableFiles } from "../source/files.js";
 import { readSourceConfig, type SourceConfig } from "../source/config.js";
 import type { ProjectNames } from "../assemble/project-names.js";
@@ -242,6 +243,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
     await englishSources({ kitDir, files: plannedFiles, config, names }),
   );
   const createdDirectories = missingDirectories(projectDir, plannedFiles);
+  await checkNavIcons(projectDir, state);
   try {
     let packageJson = originalPackageJson;
     for (const { manifest, files } of filesByModule) {
@@ -282,7 +284,8 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
   }
   const filled = await applyLocaleFill(projectDir, plannedFill);
   filled.forEach((line) => log(line));
-  await generate(projectDir);
+  const { notes } = await generate(projectDir);
+  notes.forEach((note) => log(note));
 
   if (options.install) {
     try {

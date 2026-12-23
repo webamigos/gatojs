@@ -611,22 +611,23 @@ export async function update(
     return { exitCode: 1 };
   }
   const filled = await applyLocaleFill(projectDir, plannedFill);
+  let notes: string[];
   try {
-    await generate(projectDir);
+    ({ notes } = await generate(projectDir));
   } catch (error) {
     const migrationLines = migrating
       ? [...(await leftoverLines(projectDir, GENERATED_FILES)), ...undoLines]
       : [];
     throw new Error(
       [
-        `Updated to GatoJS ${version}, but generate failed. Run: npm run gato -- generate`,
+        `Updated to GatoJS ${version}, but generate failed. Run: npm install, then npm run gato -- generate`,
         ...migrationLines,
         ...(options.install ? [] : installLine),
       ].join("\n"),
       { cause: error },
     );
   }
-  filledReport(filled).forEach((line) => log(line));
+  [...filledReport(filled), ...notes].forEach((line) => log(line));
   [
     ...successHints(base, target),
     ...movedVariableHints({

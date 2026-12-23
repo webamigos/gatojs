@@ -23,9 +23,7 @@ vi.mock("@/i18n/routing", () => ({
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { signOut: vi.fn() },
 }));
-vi.mock("lucide-react/dynamic", () => ({
-  DynamicIcon: ({ name }: { name: string }) => <span data-icon={name} />,
-}));
+vi.mock("@/nav-icons.generated", () => ({ navIcons: {} }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Sidebar Test Project", slug: "sidebar-test-project" },
 }));

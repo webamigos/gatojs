@@ -1,7 +1,7 @@
 {
   "version": "0.132.6",
   "repo": "https://github.com/webamigos/gatojs.git",
-  "gatoFormat": 24,
+  "gatoFormat": 25,
   "gatoOnly": [
     "gato/**",
     "packages/gato-cli/**",
@@ -74,6 +74,7 @@
     "src/i18n/messages.generated.ts",
     "src/devtools.generated.ts",
     "src/public-files.generated.ts",
+    "src/nav-icons.generated.ts",
     "src/extension-points.generated.ts",
     "EXTENSION_POINTS.md"
   ],

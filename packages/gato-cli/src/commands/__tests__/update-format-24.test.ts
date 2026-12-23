@@ -142,14 +142,14 @@ describe("update across the gatoFormat 24 bump", () => {
     );
   });
 
-  it("a target on gatoFormat 25 is refused with the update gato-cli message and changes nothing", async () => {
-    const kitDir = await makeFormat23Kit(25);
+  it("a target on gatoFormat 26 is refused with the update gato-cli message and changes nothing", async () => {
+    const kitDir = await makeFormat23Kit(26);
     const dir = await createProjectFromTag(kitDir, "app", ["api-keys"]);
     const before = await snapshotDir(dir, IGNORE);
 
     await expect(updateTo020(kitDir, dir)).rejects.toThrow(
       new Error(
-        "This project uses GatoJS format 25; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 26; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
       ),
     );
 
