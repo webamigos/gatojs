@@ -15,6 +15,15 @@ interface RequestGuardWarning {
   callSite: string | null;
 }
 
+const COMMAND_SCOPE_MESSAGES = {
+  "command-inside-exit":
+    '[TENANT] Command called inside withoutTenantScope. With security.requestTenantGuard "error" the command ends this exit. Put withoutTenantScope(reason, …) around the query inside the command.',
+  "command-switches-organization":
+    '[TENANT] Command runs for another organization than the scope around it. With security.requestTenantGuard "error" it is refused. Call it outside that scope, or inside withoutTenantScope(reason, …).',
+} as const;
+
+type CommandScopeRule = keyof typeof COMMAND_SCOPE_MESSAGES;
+
 interface PrismaHookParams {
   __internalParams: {
     callsite: {
@@ -24,7 +33,7 @@ interface PrismaHookParams {
 }
 
 // WHY: the production server bundles this module into several chunks, so every copy must share
-// one set on globalThis to log a query once per process.
+// one set on globalThis to log a warning once per process.
 function sharedReportedWarnings(): Set<string> {
   const globalStore = globalThis as GlobalWithReportedWarnings;
   const existing = globalStore[REPORTED_WARNINGS_KEY];
@@ -36,24 +45,45 @@ function sharedReportedWarnings(): Set<string> {
   return created;
 }
 
+function isFirstReport(...parts: readonly string[]): boolean {
+  const reported = sharedReportedWarnings();
+  const key = JSON.stringify(parts);
+  if (reported.has(key)) {
+    return false;
+  }
+  reported.add(key);
+  return true;
+}
+
 export function warnOutsideRequest({
   model,
   operation,
   rule,
   callSite,
 }: RequestGuardWarning): void {
-  const reported = sharedReportedWarnings();
-  const key = JSON.stringify([model, operation, rule]);
-  if (reported.has(key)) {
+  if (!isFirstReport(model, operation, rule)) {
     return;
   }
-  reported.add(key);
   logger.warn("[TENANT] Query outside the organization of the request", {
     code: "TENANT_GUARD_WARNING",
     model,
     operation,
     rule,
     callSite,
+  });
+}
+
+export function warnCommandScope(
+  command: string,
+  rule: CommandScopeRule,
+): void {
+  if (!isFirstReport(command, rule)) {
+    return;
+  }
+  logger.warn(COMMAND_SCOPE_MESSAGES[rule], {
+    code: "TENANT_GUARD_WARNING",
+    command,
+    rule,
   });
 }
 

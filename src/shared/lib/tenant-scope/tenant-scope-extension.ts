@@ -1,8 +1,6 @@
-import gatoConfig from "@/gato.config";
 import { Prisma } from "@/generated/prisma/client";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
-import { requestTenantGuardOf } from "@/shared/lib/modules/gato-config-security";
 import { organizationLockIn } from "./organization-lock";
 import { currentOrganizationScope } from "./organization-scope";
 import {
@@ -12,6 +10,7 @@ import {
   readField,
 } from "./organization-scope-check";
 import { withRelationCardinality } from "./relation-cardinality";
+import { requestGuardMode } from "./request-guard-mode";
 import { readCallSite, warnOutsideRequest } from "./request-guard-warning";
 import { currentRequestOrganization } from "./request-organization";
 import {
@@ -72,7 +71,7 @@ function refuseOrWarn(
   rule: TenantScopeViolation,
   hookParams?: unknown,
 ): void {
-  if (requestTenantGuardOf(gatoConfig) === "error") {
+  if (requestGuardMode() === "error") {
     throw refusal(model, operation, rule);
   }
   recordTenantScope(model, operation, "warned", rule);

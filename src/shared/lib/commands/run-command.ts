@@ -20,7 +20,7 @@ import {
   isModuleEnabled,
   requireModuleEnabled,
 } from "@/shared/lib/modules/require-module-enabled";
-import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
+import { runCommandInOrganization } from "@/shared/lib/tenant-scope/command-organization";
 import type { z } from "zod";
 import type { OperationResult } from "@/shared/types/common";
 import { DomainError, handleCommandError } from "@/shared/utils/error-handling";
@@ -31,8 +31,8 @@ import {
   resolveCommandResult,
 } from "./command-errors";
 import {
-  NO_COMMAND_TRACE,
   createCommandTrace,
+  createFailedStepTrace,
   type CommandTrace,
 } from "./command-trace";
 import {
@@ -424,8 +424,9 @@ async function executeInOrganization(
     }
   });
   const context: CommandContext = Object.freeze({ ...sessionCtx });
-  return runInRequestOrganization(context, () =>
-    runWithHooksAndEvents(command, parsed.data, context, trace),
+  return runCommandInOrganization(
+    { command: command.key, organizationId: context.organizationId },
+    () => runWithHooksAndEvents(command, parsed.data, context, trace),
   );
 }
 
@@ -446,6 +447,11 @@ async function execute(
     : executeInOrganization(command, input, confirmation, trace);
 }
 
+// WHY: production can load the guard in two copies, so instanceof misses the error of the other one.
+function isRefusedQuery(error: unknown): boolean {
+  return error instanceof Error && error.name === "TenantScopeError";
+}
+
 async function runWithErrorHandling(
   command: AnyCommand,
   input: unknown,
@@ -462,6 +468,9 @@ async function runWithErrorHandling(
         command.failureCode === undefined
           ? command.failureMessage
           : { code: command.failureCode },
+        isRefusedQuery(error)
+          ? { command: command.key, step: trace.failedStep() }
+          : {},
       );
     } catch (rethrown) {
       trace.record({ success: false });
@@ -482,7 +491,7 @@ export async function runCommand<
   const anyCommand = command as unknown as AnyCommand;
   const trace = devtoolsProbe.isActive()
     ? createCommandTrace(anyCommand)
-    : NO_COMMAND_TRACE;
+    : createFailedStepTrace();
   const result = await runWithErrorHandling(
     anyCommand,
     input,
