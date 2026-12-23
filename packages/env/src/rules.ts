@@ -5,7 +5,7 @@ export type EnvRule = (
   ctx: z.RefinementCtx,
 ) => void;
 
-function isSet(value: unknown): boolean {
+export function isSet(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
 }
 

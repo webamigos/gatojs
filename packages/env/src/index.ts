@@ -17,6 +17,12 @@ export {
   type CoreEnv,
 } from "./core-env-schema";
 export { createEnv } from "./create-env";
+export {
+  EXAMPLE_SERVICE_SECRET,
+  externalServiceEnvSchema,
+  readExternalServiceEnv,
+  type ExternalServiceEnv,
+} from "./external-service";
 export { LOG_FORMATS, LOG_LEVELS, loggingWarnings } from "./logging";
 export {
   envWarnings,
