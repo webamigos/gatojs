@@ -67,9 +67,15 @@ describe("a policy object that carries allowLoopback", () => {
   );
 });
 
-describe("outbound index: internal parts", () => {
-  it("exports neither the transport nor the operator policy", () => {
-    expect(outbound).not.toHaveProperty("sendOutbound");
-    expect(outbound).not.toHaveProperty("operatorAddressPolicy");
+describe("outbound index", () => {
+  it("exports exactly the public names, without the transport and the operator policy", () => {
+    expect(Object.keys(outbound).sort()).toEqual([
+      "SafeFetchError",
+      "checkOutboundUrl",
+      "isBlockedAddress",
+      "outboundPolicy",
+      "outboundStartupWarning",
+      "safeFetch",
+    ]);
   });
 });

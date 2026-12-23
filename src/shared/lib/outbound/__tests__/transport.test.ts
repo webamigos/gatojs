@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LookupAll } from "../resolve-host";
 import { sendOutbound, type OutboundLimits } from "../transport";
@@ -55,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -156,5 +158,75 @@ describe("sendOutbound: the caller's signal", () => {
     expect(outcome.error).toBe(reason);
     expect(requests).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("sendOutbound: abort listeners", () => {
+  function spyOnAbortSignals() {
+    const added = vi.spyOn(EventTarget.prototype, "addEventListener");
+    return () =>
+      added.mock.contexts.filter(
+        (target, call) =>
+          target instanceof AbortSignal &&
+          added.mock.calls[call]?.[0] === "abort",
+      ) as AbortSignal[];
+  }
+
+  function listenersLeftOn(signals: AbortSignal[]) {
+    return signals.flatMap((signal) => getEventListeners(signal, "abort"));
+  }
+
+  it.each<[string, Send, object]>([
+    ["success", { server: { status: 204 } }, { status: 204 }],
+    [
+      "a refused connection",
+      { server: { failure: { phase: "connect", code: "ECONNREFUSED" } } },
+      { code: "connect" },
+    ],
+    [
+      "a DNS failure",
+      { lookup: () => Promise.reject(new Error("ENOTFOUND")) },
+      { code: "dns" },
+    ],
+    [
+      "a blocked address",
+      { isBlocked: () => true },
+      { code: "blocked-address" },
+    ],
+    ["a timeout", { server: { neverAnswers: true } }, { code: "timeout" }],
+    ["a timeout of the lookup", { lookup: neverAnswers }, { code: "timeout" }],
+  ])(
+    "none is left after %s, for three calls that share one signal",
+    async (_case, options, expected) => {
+      const abortSignals = spyOnAbortSignals();
+      const { signal } = new AbortController();
+      const calls = [1, 2, 3].map(() => send({ ...options, signal }));
+      await advance(10_000);
+
+      calls.forEach(({ outcome }) => {
+        expect(outcome.value ?? outcome.error).toMatchObject(expected);
+      });
+      expect(abortSignals().length).toBeGreaterThan(0);
+      expect(listenersLeftOn(abortSignals())).toHaveLength(0);
+      expect(getEventListeners(signal, "abort")).toHaveLength(0);
+    },
+  );
+
+  it("none is left after the caller's abort", async () => {
+    const abortSignals = spyOnAbortSignals();
+    const controller = new AbortController();
+    const reason = new Error("stop");
+    const { outcome } = send({
+      server: { neverAnswers: true },
+      signal: controller.signal,
+    });
+    await flush();
+    controller.abort(reason);
+    await advance(0);
+
+    expect(outcome.error).toBe(reason);
+    expect(abortSignals().length).toBeGreaterThan(0);
+    expect(listenersLeftOn(abortSignals())).toHaveLength(0);
+    expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
   });
 });

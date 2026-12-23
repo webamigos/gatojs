@@ -39,6 +39,7 @@ describe("isBlockedAddress: allowPrivateNetworks and allowLoopback together", ()
     "255.255.255.255",
     "64:ff9b::7f00:1",
     "localhost",
+    "abc",
     "",
   ])("still blocks '%s'", (address) => {
     expect(

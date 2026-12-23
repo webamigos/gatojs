@@ -49,6 +49,26 @@ describe("findOperatorPolicyViolations", () => {
       "a relative dynamic import",
       'export const load = () => import("../../../shared/lib/outbound/operator-policy");\n',
     ],
+    [
+      "an alias import with a .js extension",
+      'import { operatorAddressPolicy } from "@/shared/lib/outbound/operator-policy.js";\nexport const x = operatorAddressPolicy;\n',
+    ],
+    [
+      "a relative import with a .js extension",
+      'import { operatorAddressPolicy } from "../../../shared/lib/outbound/operator-policy.js";\nexport const x = operatorAddressPolicy;\n',
+    ],
+    [
+      "an import with a .ts extension",
+      'import { operatorAddressPolicy } from "@/shared/lib/outbound/operator-policy.ts";\nexport const x = operatorAddressPolicy;\n',
+    ],
+    [
+      "an alias import through another directory",
+      'import { operatorAddressPolicy } from "@/shared/lib/mail/../outbound/operator-policy";\nexport const x = operatorAddressPolicy;\n',
+    ],
+    [
+      "a template-literal dynamic import",
+      "export const load = () => import(`@/shared/lib/outbound/operator-policy`);\n",
+    ],
   ])("flags %s of the operator policy", (_form, source) => {
     write(PRODUCTION, source);
 
@@ -74,18 +94,32 @@ describe("findOperatorPolicyViolations", () => {
       "a dynamic import",
       'export const load = () => import("@/shared/lib/outbound/transport");\n',
     ],
+    [
+      "an alias import with a .js extension",
+      'import { sendOutbound } from "@/shared/lib/outbound/transport.js";\nexport const x = sendOutbound;\n',
+    ],
+    [
+      "a relative import with a .js extension",
+      'import { sendOutbound } from "../../../shared/lib/outbound/transport.js";\nexport const x = sendOutbound;\n',
+    ],
+    [
+      "an import with a .ts extension",
+      'import { sendOutbound } from "@/shared/lib/outbound/transport.ts";\nexport const x = sendOutbound;\n',
+    ],
+    [
+      "an alias import through another directory",
+      'import { sendOutbound } from "@/shared/lib/mail/../outbound/transport";\nexport const x = sendOutbound;\n',
+    ],
+    [
+      "a template-literal dynamic import",
+      "export const load = () => import(`@/shared/lib/outbound/transport`);\n",
+    ],
   ])("flags %s of the transport", (_form, source) => {
     write(PRODUCTION, source);
 
-    const violations = findOperatorPolicyViolations(root);
-
-    expect(violations).toHaveLength(1);
-    expect(violations[0]).toMatch(
-      /^src\/features\/reports\/services\/x\.ts imports /,
-    );
-    expect(violations[0]).toContain(
-      "only src/shared/lib/external-services may use it",
-    );
+    expect(findOperatorPolicyViolations(root)).toEqual([
+      "src/features/reports/services/x.ts imports the outbound transport; only src/shared/lib/external-services may use it",
+    ]);
   });
 
   it("flags a .tsx file", () => {
