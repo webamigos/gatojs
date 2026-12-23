@@ -19,6 +19,7 @@ const mailCapture = captureMail();
 
 import gatoConfig from "@/gato.config";
 import { auth } from "@/shared/lib/auth";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { prisma } from "@/shared/lib/prisma";
 import {
   runInRequestOrganization,
@@ -185,7 +186,10 @@ describe("the audit row of a sign-up by invitation", () => {
           name: "Nina",
           email: "nina@b.example",
           password: "Test-password-123!",
-          invitationId: invitation.id,
+          invitationId: createInvitationLinkValue({
+            id: invitation.id,
+            email: "nina@b.example",
+          }),
         } as { name: string; email: string; password: string },
       }),
     );

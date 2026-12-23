@@ -11,9 +11,15 @@ import {
   resolveSignupMembership,
   type SignupMembership,
 } from "@/features/organizations/services/signup-membership";
-import { idSchema } from "@/shared/lib/ids";
+import { sameEmail } from "@/shared/lib/email-filter";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { isInvitationProofValid } from "./invitation-link";
+import {
+  readInvitationLinkValue,
+  type InvitationReference,
+} from "./invitation-link-value";
+import { isInviteSignup } from "./invite-signup-scope";
 import { MAGIC_LINK_VERIFY_PATH } from "./magic-link-paths";
 
 export const EMAIL_SIGNUP_PATH = "/sign-up/email";
@@ -38,27 +44,42 @@ export type SignupAdmission =
 export type SignupDecision =
   { kind: "exempt" } | { kind: "proceed"; membership: SignupMembership };
 
-function serverContextHint(oauthServerContext: unknown): string | null {
-  const invitationId = readBodyString(oauthServerContext, "invitationId");
-  const parsed = idSchema.safeParse(invitationId);
-  return parsed.success ? parsed.data : null;
-}
-
 function invitationHint(input: SignupAdmissionInput): string | null {
   if (input.path === EMAIL_SIGNUP_PATH) {
-    return readBodyString(input.body, "invitationId")?.toLowerCase() ?? null;
+    return readBodyString(input.body, "invitationId") ?? null;
   }
   if (input.path === MAGIC_LINK_VERIFY_PATH) {
     return input.magicLinkInvitationId ?? null;
   }
-  return serverContextHint(input.oauthServerContext);
+  return readBodyString(input.oauthServerContext, "invitationId") ?? null;
+}
+
+function countsForAddress(
+  { id, proof }: InvitationReference,
+  user: SignupAdmissionInput["user"],
+): boolean {
+  return (
+    user.emailVerified ||
+    isInviteSignup() ||
+    isInvitationProofValid({ id, email: user.email, proof })
+  );
+}
+
+function hintedInvitationId(
+  hint: string | null,
+  user: SignupAdmissionInput["user"],
+): string | null {
+  const invitation = readInvitationLinkValue(hint);
+  return invitation !== null && countsForAddress(invitation, user)
+    ? invitation.id
+    : null;
 }
 
 function pendingInvitations(email: string): Promise<PendingInvitation[]> {
   return withoutTenantScope("sign-up: pending invitations of an email", () =>
     prisma.invitation.findMany({
       where: {
-        email: { equals: email, mode: "insensitive" },
+        email: sameEmail(email),
         status: "pending",
         expiresAt: { gt: new Date() },
       },
@@ -83,17 +104,19 @@ export async function admitSignup(
   }
   const { user } = input;
   const hint = invitationHint(input);
-  const skipLookup = input.publicSignup && !user.emailVerified && hint === null;
+  const hintedId = hintedInvitationId(hint, user);
+  const skipLookup =
+    input.publicSignup && !user.emailVerified && hintedId === null;
   const candidates = skipLookup ? [] : await pendingInvitations(user.email);
   const chosen = chooseInvitation({
     emailVerified: user.emailVerified,
-    hintedInvitationId: hint,
+    hintedInvitationId: hintedId,
     candidates,
   });
   if (
     input.path === EMAIL_SIGNUP_PATH &&
     hint !== null &&
-    chosen?.id !== hint
+    chosen?.id !== hintedId
   ) {
     throw invalidInvitation();
   }

@@ -68,6 +68,8 @@ import {
 let mailCapture: MailCapture = captureMail();
 
 import { auth } from "@/shared/lib/auth";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
+import { findHintableInvitation } from "@/shared/lib/auth/magic-link-invitation-hint";
 import { magicLinkEmailForToken } from "@/shared/lib/auth/magic-link-preview";
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -670,6 +672,53 @@ describe("invite-only sign-up through a link", () => {
     expect(await usersWithEmail("stranger@example.com")).toBe(0);
   });
 
+  it("a link is mailed only to the exact invited address, any other address gets the answer for an unknown one", async () => {
+    const response = await requestLink("invite_@example.com");
+
+    expect(await answerOf(response)).toEqual({
+      status: 200,
+      body: { status: true },
+    });
+    await settle();
+    expect(mailCapture.sent).toEqual([]);
+    expect(await rowsWithIdentifierPrefix("magic-link-invitation:")).toBe(0);
+    expect(await usersWithEmail("invite_@example.com")).toBe(0);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
+
+  it("an address with an underscore gets a link for its own invitation in any letter case", async () => {
+    await prisma.invitation.update({
+      where: { id: INV_A },
+      data: { email: "ann_@example.com" },
+    });
+
+    const response = await requestLink("ANN_@example.com");
+
+    expect(response.status).toBe(200);
+    await vi.waitFor(() => expect(mailCapture.sent).toHaveLength(1), {
+      timeout: 4000,
+    });
+  });
+
+  it.each(["invite_@example.com", "%@example.com", "invited\\@example.com"])(
+    "an invitation page gives the hint for the exact address, tried with %s",
+    async (email) => {
+      expect(
+        await findHintableInvitation({ invitationId: INV_A, email, now: NOW }),
+      ).toBeNull();
+    },
+  );
+
+  it("an invitation page gives the hint for the invited address in another letter case", async () => {
+    expect(
+      await findHintableInvitation({
+        invitationId: INV_A,
+        email: "INVITED@example.com",
+        now: NOW,
+      }),
+    ).toBe("11111111-1111-4111-8111-111111111111");
+  });
+
   it("the holder of INV_A gets a link that creates the user as a member of ORG_A only", async () => {
     const token = await requestedToken("invited@example.com");
 
@@ -1116,6 +1165,39 @@ describe("a link from an invitation page", () => {
     ]);
     expect(await statusOf(INV_TWICE_B)).toBe("accepted");
     expect(await statusOf(INV_TWICE_A)).toBe("pending");
+  });
+
+  it("joins the invitation the link value of the page named, not the oldest", async () => {
+    const token = await requestedToken("twice@example.com", {
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({
+        id: INV_TWICE_B,
+        email: "twice@example.com",
+      })}`,
+    });
+
+    await verify(token);
+
+    expect(await membershipsOf("twice@example.com")).toEqual([
+      { organizationId: world.orgB, role: "member" },
+    ]);
+    expect(await statusOf(INV_TWICE_B)).toBe("accepted");
+    expect(await statusOf(INV_TWICE_A)).toBe("pending");
+  });
+
+  it("stores the bare id, not the link value, as the hint", async () => {
+    await requestedToken("twice@example.com", {
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({
+        id: INV_TWICE_B,
+        email: "twice@example.com",
+      })}`,
+    });
+
+    expect(
+      await prisma.verification.findMany({
+        where: { identifier: { startsWith: "magic-link-invitation:" } },
+        select: { value: true },
+      }),
+    ).toEqual([{ value: "55555555-5555-4555-8555-555555555555" }]);
   });
 
   it("without an invitation page the oldest invitation wins", async () => {

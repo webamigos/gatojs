@@ -458,7 +458,8 @@ describe("organizacja: mail z zaproszeniem", () => {
       props: {
         organizationName: "Firma Testowa",
         inviterName: "Anna Admin",
-        acceptUrl: `http://localhost:3000/accept-invitation/${testId("inv-42")}`,
+        acceptUrl:
+          "http://localhost:3000/accept-invitation/7d21bef1-660e-8140-aa8b-accbb93ad092_MsPAYLohIkXIDpFw9KTaVVRoEhHYw4umfN2eBhM6iBI",
       },
       locale: "pl",
     });
@@ -475,7 +476,8 @@ describe("organizacja: mail z zaproszeniem", () => {
     expect(mockSendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         props: expect.objectContaining({
-          acceptUrl: `http://localhost:3000/accept-invitation/${testId("inv-42")}`,
+          acceptUrl:
+            "http://localhost:3000/accept-invitation/7d21bef1-660e-8140-aa8b-accbb93ad092_MsPAYLohIkXIDpFw9KTaVVRoEhHYw4umfN2eBhM6iBI",
         }),
       }),
     );

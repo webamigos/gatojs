@@ -139,6 +139,114 @@ describe("undoSignup when the undo transaction fails", () => {
   });
 });
 
+describe("the invitations after undoSignup", () => {
+  const INVITATION_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const OTHER_INVITATION_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+
+  type Row = { id: string; organizationId: string; status: string };
+
+  let rows: Row[];
+
+  function matches(row: Row, where: Partial<Row>): boolean {
+    return (
+      (where.id === undefined || where.id === row.id) &&
+      (where.organizationId === undefined ||
+        where.organizationId === row.organizationId) &&
+      (where.status === undefined || where.status === row.status)
+    );
+  }
+
+  beforeEach(() => {
+    rows = [
+      { id: INVITATION_ID, organizationId: ORG_ID, status: "accepted" },
+      { id: OTHER_INVITATION_ID, organizationId: ORG_ID, status: "accepted" },
+    ];
+    const tx = {
+      $queryRaw: async () => [{ id: USER_ID }],
+      invitation: {
+        updateMany: async (args: {
+          where: Partial<Row>;
+          data: Partial<Row>;
+        }) => {
+          rows = rows.map((row) =>
+            matches(row, args.where) ? { ...row, ...args.data } : row,
+          );
+        },
+      },
+      member: { deleteMany: async () => undefined, count: async () => 0 },
+      organization: { delete: async () => undefined },
+      user: { deleteMany: async () => undefined },
+    };
+    mockPrisma.$transaction.mockImplementation(
+      (work: (client: typeof tx) => Promise<void>) => work(tx),
+    );
+  });
+
+  function statuses(): string[] {
+    return rows.map(({ status }) => status);
+  }
+
+  it("only the accepted invitation of the sign-up is pending again", async () => {
+    await undoSignup({
+      userId: USER_ID,
+      membership: {
+        action: "join",
+        organizationId: ORG_ID,
+        role: "member",
+        invitationId: INVITATION_ID,
+      },
+      applied: { organizationId: ORG_ID, memberId: "member-1" },
+    });
+
+    expect(statuses()).toEqual(["pending", "accepted"]);
+    expect(undoFailures()).toEqual([]);
+  });
+
+  it("a canceled invitation stays canceled", async () => {
+    rows = [{ id: INVITATION_ID, organizationId: ORG_ID, status: "canceled" }];
+
+    await undoSignup({
+      userId: USER_ID,
+      membership: {
+        action: "join",
+        organizationId: ORG_ID,
+        role: "member",
+        invitationId: INVITATION_ID,
+      },
+      applied: { organizationId: ORG_ID, memberId: "member-1" },
+    });
+
+    expect(statuses()).toEqual(["canceled"]);
+    expect(undoFailures()).toEqual([]);
+  });
+
+  it("a join without an invitation changes none", async () => {
+    await undoSignup({
+      userId: USER_ID,
+      membership: { action: "join", organizationId: ORG_ID, role: "member" },
+      applied: { organizationId: ORG_ID, memberId: "member-1" },
+    });
+
+    expect(statuses()).toEqual(["accepted", "accepted"]);
+    expect(undoFailures()).toEqual([]);
+  });
+
+  it("a sign-up that created an organization changes none", async () => {
+    await undoSignup({
+      userId: USER_ID,
+      membership: {
+        action: "create",
+        organizationName: "Ada",
+        role: "owner",
+      },
+      applied: { organizationId: ORG_ID, memberId: null },
+    });
+
+    expect(statuses()).toEqual(["accepted", "accepted"]);
+    expect(undoFailures()).toEqual([]);
+  });
+});
+
 describe("userCreateAfter when a handler fails and the undo fails too", () => {
   it("still rejects with SIGNUP_HANDLER_FAILED and logs the failed undo", async () => {
     mockPrisma.member.create.mockResolvedValue({ id: "member-1" });

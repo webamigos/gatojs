@@ -86,6 +86,22 @@ describe("AcceptInvitationButton", () => {
     expect(mockCommand).toHaveBeenCalledWith({ invitationId: "inv-77" });
   });
 
+  it("passes a link value to the command unchanged", async () => {
+    mockCommand.mockResolvedValue(SUCCESS);
+    const user = userEvent.setup();
+    render(
+      <AcceptInvitationButton invitationId="11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk" />,
+    );
+
+    await user.click(screen.getByRole("button"));
+
+    await waitFor(() => expect(mockCommand).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledWith({
+      invitationId:
+        "11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk",
+    });
+  });
+
   it("is disabled while the command is pending and ignores further clicks", async () => {
     const pending = deferred<typeof SUCCESS>();
     mockCommand.mockReturnValue(pending.promise);

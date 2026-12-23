@@ -61,6 +61,7 @@ import { captureMail } from "@/shared/lib/mail/testing";
 const mailCapture = captureMail();
 
 import { auth } from "@/shared/lib/auth";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -439,7 +440,32 @@ describe("invitation hint on invite-only social sign-up", () => {
     expect(await statusOf(INV_A)).toBe("accepted");
   });
 
-  it("an unverified provider email with its own invitation id in additionalData is refused with email_not_verified", async () => {
+  it("an unverified provider email with its own link value in additionalData is refused with email_not_verified", async () => {
+    stubProfile.emailVerified = false;
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+    });
+
+    const { callback } = await signInWithStub({
+      additionalData: {
+        invitationId: createInvitationLinkValue({
+          id: INV_A,
+          email: "new@example.com",
+        }),
+      },
+    });
+
+    expect(errorOf(callback)).toBe("email_not_verified");
+    expect(
+      await prisma.user.count({ where: { email: "new@example.com" } }),
+    ).toBe(0);
+    expect(await membershipsOf("new@example.com")).toEqual([]);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
+
+  it("an invite-only social sign-up needs a verified address or the link value of its invitation", async () => {
     stubProfile.emailVerified = false;
     await invite({
       id: INV_A,
@@ -451,13 +477,54 @@ describe("invitation hint on invite-only social sign-up", () => {
       additionalData: { invitationId: INV_A },
     });
 
-    expect(errorOf(callback)).toBe("email_not_verified");
+    expect(errorOf(callback)).toBe("SIGNUP_DISABLED");
     expect(
       await prisma.user.count({ where: { email: "new@example.com" } }),
     ).toBe(0);
-    expect(await membershipsOf("new@example.com")).toEqual([]);
     expect(await statusOf(INV_A)).toBe("pending");
   });
+
+  it.each([
+    [
+      "the link value",
+      () => createInvitationLinkValue({ id: INV_B, email: "new@example.com" }),
+    ],
+    [
+      "the id with another proof",
+      () =>
+        INV_B +
+        createInvitationLinkValue({
+          id: INV_A,
+          email: "new@example.com",
+        }).slice(36),
+    ],
+  ])(
+    "a verified address with %s of the newer invitation joins that one",
+    async (_label, invitationId) => {
+      await invite({
+        id: INV_A,
+        organizationId: world.orgA,
+        email: "new@example.com",
+        createdAt: new Date("2026-12-10T00:00:00.000Z"),
+      });
+      await invite({
+        id: INV_B,
+        organizationId: world.orgB,
+        email: "new@example.com",
+        role: "admin",
+        createdAt: new Date("2026-12-12T00:00:00.000Z"),
+      });
+
+      await signInWithStub({
+        additionalData: { invitationId: invitationId() },
+      });
+
+      expect(await membershipsOf("new@example.com")).toEqual([
+        { organizationId: world.orgB, role: "admin" },
+      ]);
+      expect(await statusOf(INV_A)).toBe("pending");
+    },
+  );
 
   it("the invitation id from additionalData picks the newer of two invitations for the email", async () => {
     await invite({

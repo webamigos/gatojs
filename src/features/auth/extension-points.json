@@ -1,6 +1,6 @@
 {
   "stability": "stable",
-  "description": "Sign-in, sign-up and password reset pages",
+  "description": "Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue",
   "events": {
     "auth.signed-up": {
       "stability": "stable",

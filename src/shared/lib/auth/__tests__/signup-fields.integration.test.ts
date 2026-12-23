@@ -123,6 +123,7 @@ import { captureMail } from "@/shared/lib/mail/testing";
 const mailCapture = captureMail();
 
 import { auth } from "@/shared/lib/auth";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { withInviteSignup } from "@/shared/lib/auth/invite-signup-scope";
 import { prisma } from "@/shared/lib/prisma";
 import { signupFields as fixtureFields } from "@/test/fixtures/signup-module/signup";
@@ -584,7 +585,12 @@ describe("sign-up fields on an invite-only app", () => {
   it("an invitation sign-up still requires the fields", async () => {
     await invite("ada@example.com");
 
-    const response = await signUp({ invitationId: INV_A });
+    const response = await signUp({
+      invitationId: createInvitationLinkValue({
+        id: INV_A,
+        email: "ada@example.com",
+      }),
+    });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
@@ -598,7 +604,13 @@ describe("sign-up fields on an invite-only app", () => {
   it("an invitation sign-up with the fields hands the invitation id to the handler", async () => {
     await invite("ada@example.com");
 
-    const response = await signUp({ invitationId: INV_A, signupFields: VALID });
+    const response = await signUp({
+      invitationId: createInvitationLinkValue({
+        id: INV_A,
+        email: "ada@example.com",
+      }),
+      signupFields: VALID,
+    });
 
     expect(response.status).toBe(200);
     const userId = await userIdOf("ada@example.com");
@@ -622,7 +634,13 @@ describe("sign-up fields on an invite-only app", () => {
       where: { organizationId: world.orgA },
     });
 
-    const response = await signUp({ invitationId: INV_A, signupFields: VALID });
+    const response = await signUp({
+      invitationId: createInvitationLinkValue({
+        id: INV_A,
+        email: "ada@example.com",
+      }),
+      signupFields: VALID,
+    });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
@@ -649,7 +667,13 @@ describe("sign-up fields on an invite-only app", () => {
     await invite("ada@example.com");
     failFixtureHandler();
 
-    const response = await signUp({ invitationId: INV_A, signupFields: VALID });
+    const response = await signUp({
+      invitationId: createInvitationLinkValue({
+        id: INV_A,
+        email: "ada@example.com",
+      }),
+      signupFields: VALID,
+    });
 
     expect(await response.json()).toMatchObject({
       code: "SIGNUP_HANDLER_FAILED",

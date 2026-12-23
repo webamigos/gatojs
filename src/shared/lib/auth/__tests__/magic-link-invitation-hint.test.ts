@@ -25,6 +25,26 @@ describe("invitationIdFromNext", () => {
     ).toBe("abcdefab-abcd-4abc-8abc-abcdefabcdef");
   });
 
+  it("reads the bare id out of a link value", () => {
+    expect(
+      invitationIdFromNext(
+        `/accept-invitation/${INV_TWICE_B}_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk`,
+      ),
+    ).toBe(INV_TWICE_B);
+  });
+
+  it.each([
+    ["an empty proof", `${INV_TWICE_B}_`],
+    ["a one-character proof", `${INV_TWICE_B}_x`],
+    ["a dot before the proof", `${INV_TWICE_B}.${"a".repeat(43)}`],
+    ["a 42-character proof", `${INV_TWICE_B}_${"a".repeat(42)}`],
+    ["a 44-character proof", `${INV_TWICE_B}_${"a".repeat(44)}`],
+    ["a query after the proof", `${INV_TWICE_B}_${"a".repeat(43)}?x=1`],
+    ["a path after the proof", `${INV_TWICE_B}_${"a".repeat(43)}/x`],
+  ])("ignores a value with %s", (_label, value) => {
+    expect(invitationIdFromNext(`/accept-invitation/${value}`)).toBeNull();
+  });
+
   it("ignores a longer path under the invitation page", () => {
     expect(invitationIdFromNext(`/accept-invitation/${INV_TWICE_B}/x`)).toBe(
       null,
@@ -37,6 +57,12 @@ describe("invitationIdFromNext", () => {
 
   it("ignores another page", () => {
     expect(invitationIdFromNext("/settings")).toBeNull();
+  });
+
+  it("ignores an id under another page whose path is as long as /accept-invitation/", () => {
+    expect(
+      invitationIdFromNext(`/refuse-invitation/${INV_TWICE_B}`),
+    ).toBeNull();
   });
 
   it("ignores a query after the id", () => {
@@ -60,14 +86,14 @@ describe("invitationIdFromNext", () => {
     },
   );
 
-  test.prop([fc.uuid(), fc.string({ minLength: 1 })])(
-    "never reads an id followed by anything else",
-    (id, tail) => {
-      expect(invitationIdFromNext(`/accept-invitation/${id}${tail}`)).toBe(
-        null,
-      );
-    },
-  );
+  test.prop([
+    fc.uuid(),
+    fc
+      .string({ minLength: 1 })
+      .filter((tail) => !/^_[A-Za-z0-9_-]{43}$/.test(tail)),
+  ])("never reads an id followed by anything but a proof", (id, tail) => {
+    expect(invitationIdFromNext(`/accept-invitation/${id}${tail}`)).toBe(null);
+  });
 });
 
 describe("magicLinkInvitationHintIdentifier", () => {

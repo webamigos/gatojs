@@ -33,6 +33,7 @@
   "toast-role-changed": "Role changed",
   "accept-title": "Organization invitation",
   "accept-description": "Sign in to accept the invitation, or create an account if you don't have one yet.",
+  "accept-old-link": "This link is from an older version and cannot create an account. Ask the person who invited you for a new invitation.",
   "accept-sign-in": "Sign in",
   "accept-sign-up": "Create account",
   "accept-confirm-description": "You are signed in as the invited person. Confirm to join the organization.",
@@ -59,7 +60,7 @@
   "member-suspended": "Suspended",
   "member-suspended-hint": "This account is suspended by an administrator",
   "errors": {
-    "invitation-invalid": "Invalid invitation",
+    "invitation-invalid": "Invalid invitation. Ask for a new one.",
     "sign-in-required": "Sign in to accept the invitation",
     "accept-failed": "Could not accept the invitation",
     "no-access": "You do not have access to this organization",

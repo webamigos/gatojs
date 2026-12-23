@@ -87,6 +87,11 @@ import { withInviteSignup } from "../invite-signup-scope";
 import { rememberSignupMembership } from "../signup-membership-context";
 import { EMITTED_EVENT_ID, EMITTED_OCCURRED_AT } from "@/test/event-envelope";
 
+const JAN_LINK_VALUE =
+  "ec2dfb47-f6d2-8fbb-ab65-938165a73131_XMCh-vAO5hEgGE5XIOxI_hpRn4JbBa1TPChgQF9gzAY";
+const EWA_LINK_VALUE =
+  "ec2dfb47-f6d2-8fbb-ab65-938165a73131_Xm1I76uU_BVWMHt4sM-Ukv74QrG5csOfk-nv3MTGiCc";
+
 const INVITATION = {
   id: testId("inv-1"),
   organizationId: "org-invited",
@@ -263,7 +268,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
       } as typeof signupBody,
     });
 
@@ -311,7 +316,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
       } as typeof signupBody,
     });
 
@@ -406,7 +411,7 @@ describe("databaseHooks.user.create.after: auth.signed-up", () => {
       .signUpEmail({
         body: {
           ...signupBody,
-          invitationId: testId("inv-1"),
+          invitationId: JAN_LINK_VALUE,
         } as typeof signupBody,
       })
       .catch(() => undefined);
@@ -701,7 +706,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
       body: {
         ...signupBody,
         email: "ewa@example.com",
-        invitationId: testId("inv-1"),
+        invitationId: EWA_LINK_VALUE,
       } as typeof signupBody,
     });
 
@@ -830,7 +835,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
         inviteSignup: true,
         adminInvite: "true",
         isInviteSignup: "1",
@@ -922,7 +927,7 @@ describe("databaseHooks.user.create.after: admin invite scope", () => {
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
       } as typeof signupBody,
       headers: new Headers({
         "x-invite-signup": "true",
@@ -951,7 +956,7 @@ const unverifiedUser = {
 function invitedSignupContext(): Parameters<BeforeUserCreate>[1] {
   return {
     path: "/sign-up/email",
-    body: { ...signupBody, invitationId: testId("inv-1") },
+    body: { ...signupBody, invitationId: JAN_LINK_VALUE },
   } as unknown as Parameters<BeforeUserCreate>[1];
 }
 
@@ -1074,7 +1079,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
       } as typeof signupBody,
     });
 
@@ -1093,7 +1098,7 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
         emailVerified: true,
         inviteSignup: true,
         isInviteSignup: true,
@@ -1107,6 +1112,43 @@ describe("databaseHooks.user.create.before: email verified only for an admin inv
         emailVerified: false,
       }),
     ]);
+  });
+
+  it("a public signUpEmail with an invitation needs the link value", async () => {
+    mockEnv.AUTH_PUBLIC_SIGNUP = true;
+
+    await expect(
+      auth.api.signUpEmail({
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+          emailVerified: true,
+          inviteSignup: true,
+          isInviteSignup: true,
+        } as typeof signupBody,
+        headers: new Headers({ "x-invite-signup": "1" }),
+      }),
+    ).rejects.toMatchObject({
+      status: "FORBIDDEN",
+      body: { code: "INVITATION_INVALID" },
+    });
+    expect(createdUserData()).toEqual([]);
+  });
+
+  it("signUpEmail with an invitation needs the link value after a finished invite scope", async () => {
+    await withInviteSignup(async () =>
+      beforeUserCreate()(unverifiedUser, invitedSignupContext()),
+    );
+
+    await expect(
+      auth.api.signUpEmail({
+        body: {
+          ...signupBody,
+          invitationId: testId("inv-1"),
+        } as typeof signupBody,
+      }),
+    ).rejects.toMatchObject({ body: { code: "INVITATION_INVALID" } });
+    expect(createdUserData()).toEqual([]);
   });
 
   it("a public signUpEmail running concurrently with an invite scope stays unverified while the invited user is verified", async () => {

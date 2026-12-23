@@ -90,6 +90,11 @@ const ORG_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const INV_A_ID = "11111111-1111-4111-8111-111111111111";
 const INV_B_ID = "22222222-2222-4222-8222-222222222222";
 
+const LINK_A =
+  "11111111-1111-4111-8111-111111111111_QZoT4hR2QF4B7DXUDQe2eP5xbN3dxHbZNoOnwWw26-U";
+const LINK_B =
+  "22222222-2222-4222-8222-222222222222_Mn4miFHTdSxPxyTbZeDl8bz4wnLU-kUJ_qXTZ4ggQ7A";
+
 const INV_A = {
   id: INV_A_ID,
   organizationId: ORG_A,
@@ -188,7 +193,7 @@ describe("userCreateBefore then userCreateAfter with the same context", () => {
   it("an invited /sign-up/email applies the membership once and emits auth.signed-up, users.invitation-accepted and organizations.member-added for ORG_A", async () => {
     const context = endpointContext("/sign-up/email", {
       email: "new@example.com",
-      invitationId: INV_A_ID,
+      invitationId: LINK_A,
     });
 
     await userCreateBefore(newUserFields, context);
@@ -273,7 +278,7 @@ describe("userCreateBefore then userCreateAfter with the same context", () => {
       newUserFields,
       endpointContext("/sign-up/email", {
         email: "new@example.com",
-        invitationId: INV_A_ID,
+        invitationId: LINK_A,
       }),
     );
 
@@ -281,7 +286,7 @@ describe("userCreateBefore then userCreateAfter with the same context", () => {
       createdUser,
       endpointContext("/sign-up/email", {
         email: "new@example.com",
-        invitationId: INV_A_ID,
+        invitationId: LINK_A,
       }),
     );
 
@@ -292,7 +297,7 @@ describe("userCreateBefore then userCreateAfter with the same context", () => {
   it("a refused second request does not reuse the first request's membership", async () => {
     const first = endpointContext("/sign-up/email", {
       email: "new@example.com",
-      invitationId: INV_A_ID,
+      invitationId: LINK_A,
     });
     const second = endpointContext("/sign-up/email", {
       email: "new@example.com",
@@ -366,12 +371,12 @@ describe("userCreateBefore: the hint on OAuth paths comes only from the server c
     expect(acceptedInvitations).toEqual([INV_B_ID]);
   });
 
-  it("an unverified provider email with serverContext.invitationId INV_A joins ORG_A", async () => {
+  it("an unverified provider email with the link value of INV_A in serverContext joins ORG_A", async () => {
     mockGetOAuthState.mockResolvedValue({
       callbackURL: "/",
       codeVerifier: "v",
       expiresAt: 0,
-      serverContext: { invitationId: INV_A_ID },
+      serverContext: { invitationId: LINK_A },
     });
     const context = endpointContext("/callback/google", undefined);
 
@@ -382,6 +387,30 @@ describe("userCreateBefore: the hint on OAuth paths comes only from the server c
       { organizationId: ORG_A, userId: "user-new", role: "member" },
     ]);
   });
+
+  it.each([
+    ["the bare id of INV_A", INV_A_ID],
+    ["INV_A with the proof of INV_B", `${INV_A_ID}_${LINK_B.slice(37)}`],
+  ])(
+    "an unverified provider email needs its own link value in serverContext, tried with %s",
+    async (_label, invitationId) => {
+      mockGetOAuthState.mockResolvedValue({
+        callbackURL: "/",
+        codeVerifier: "v",
+        expiresAt: 0,
+        serverContext: { invitationId },
+      });
+
+      const error = await rejection(
+        userCreateBefore(
+          newUserFields,
+          endpointContext("/callback/google", undefined),
+        ),
+      );
+
+      expect(error).toMatchObject(SIGNUP_DISABLED);
+    },
+  );
 
   it("an unverified provider email with only a top-level invitationId is refused", async () => {
     mockGetOAuthState.mockResolvedValue({
@@ -407,7 +436,7 @@ describe("userCreateBefore: the hint on OAuth paths comes only from the server c
     );
     const context = endpointContext("/sign-up/email", {
       email: "new@example.com",
-      invitationId: INV_B_ID,
+      invitationId: LINK_B,
     });
 
     await userCreateBefore(newUserFields, context);
@@ -505,7 +534,7 @@ describe("userCreateBefore and userCreateAfter inside withInviteSignup", () => {
       newUserFields,
       endpointContext("/sign-up/email", {
         email: "new@example.com",
-        invitationId: INV_A_ID,
+        invitationId: LINK_A,
       }),
     );
 

@@ -10,6 +10,7 @@ afterAll(() => {
 });
 
 import { auth } from "@/shared/lib/auth";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import {
@@ -299,7 +300,10 @@ describe("audit-logs rows from core organization events on real better-auth", ()
         name: "Gość",
         email: "gosc@a.example",
         password: "password-123456",
-        invitationId: invitation.id,
+        invitationId: createInvitationLinkValue({
+          id: invitation.id,
+          email: "gosc@a.example",
+        }),
       } as { name: string; email: string; password: string },
     });
 

@@ -22,6 +22,7 @@ vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { getSession: async () => currentSession.value } },
 }));
 
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { admitSignup } from "@/shared/lib/auth/signup-decision";
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -226,6 +227,23 @@ describe("joinOrganizationCommand with an invitation", () => {
       expect(await statusOf(foreign)).toBe("pending");
     },
   );
+
+  it.each(["canceled", "accepted"] as const)(
+    "that is already %s rejects and keeps its status",
+    async (status) => {
+      const invitation = await invite(world.alfa);
+      await prisma.invitation.update({
+        where: { id: invitation.id },
+        data: { status },
+      });
+
+      await expect(join(world.alfa, invitation)).rejects.toMatchObject({
+        code: "P2025",
+      });
+      expect(await membershipsOf(world.nobody)).toEqual([]);
+      expect(await statusOf(invitation)).toBe(status);
+    },
+  );
 });
 
 describe("a sign-up decision inside the request scope of another organization", () => {
@@ -237,7 +255,12 @@ describe("a sign-up decision inside the request scope of another organization", 
         admitSignup({
           path: "/sign-up/email",
           user: { email: "new@example.com", emailVerified: false },
-          body: { invitationId: invitation.id },
+          body: {
+            invitationId: createInvitationLinkValue({
+              id: invitation.id,
+              email: "new@example.com",
+            }),
+          },
           oauthServerContext: null,
           publicSignup: false,
         }),

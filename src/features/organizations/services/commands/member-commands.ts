@@ -20,7 +20,11 @@ export async function joinOrganizationCommand(input: {
   const [member] = await prisma.$transaction([
     addMember,
     prisma.invitation.update({
-      where: { id: input.invitationId, organizationId: input.organizationId },
+      where: {
+        id: input.invitationId,
+        organizationId: input.organizationId,
+        status: "pending",
+      },
       data: { status: "accepted" },
     }),
   ]);

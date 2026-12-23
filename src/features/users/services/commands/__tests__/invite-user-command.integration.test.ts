@@ -72,6 +72,7 @@ afterAll(() => {
 // auditSinks, jeśli pierwszy załaduje się modules.generated; import audit.ts jako pierwszy
 // wiąże go z podmienionym auditSinks.
 import "@/shared/lib/audit";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { prisma } from "@/shared/lib/prisma";
 import { inviteUserCommand } from "../invite-user-command";
 import {
@@ -258,7 +259,10 @@ describe.skipIf(!hasAuditLogs)(
           name: "Gość",
           email: "gosc@a.example",
           password: "password-123456",
-          invitationId: invitation.id,
+          invitationId: createInvitationLinkValue({
+            id: invitation.id,
+            email: "gosc@a.example",
+          }),
         } as { name: string; email: string; password: string },
       });
 
@@ -531,7 +535,10 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         name: "Gość",
         email: "gosc@a.example",
         password: "password-123456",
-        invitationId: invitation.id,
+        invitationId: createInvitationLinkValue({
+          id: invitation.id,
+          email: "gosc@a.example",
+        }),
       } as { name: string; email: string; password: string },
     });
 
@@ -595,7 +602,10 @@ describe("inviteUserCommand on real better-auth: domain events", () => {
         name: "Gość",
         email: "gosc@a.example",
         password: "password-123456",
-        invitationId: invitation.id,
+        invitationId: createInvitationLinkValue({
+          id: invitation.id,
+          email: "gosc@a.example",
+        }),
         inviteSignup: true,
         adminInvite: true,
         isInviteSignup: true,
@@ -787,7 +797,10 @@ describe("public sign-up on real better-auth: unverified email", () => {
         name: "Gość",
         email: "gosc@a.example",
         password: "password-123456",
-        invitationId: invitation.id,
+        invitationId: createInvitationLinkValue({
+          id: invitation.id,
+          email: "gosc@a.example",
+        }),
       } as { name: string; email: string; password: string },
     });
 
@@ -813,7 +826,10 @@ describe("public sign-up on real better-auth: unverified email", () => {
         name: "Gość",
         email: "gosc@a.example",
         password: "password-123456",
-        invitationId: invitation.id,
+        invitationId: createInvitationLinkValue({
+          id: invitation.id,
+          email: "gosc@a.example",
+        }),
         emailVerified: true,
         isInviteSignup: true,
       } as { name: string; email: string; password: string },

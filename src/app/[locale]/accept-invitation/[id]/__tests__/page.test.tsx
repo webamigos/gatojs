@@ -65,6 +65,10 @@ vi.mock("@/features/organizations/components/accept-invitation-button", () => ({
 
 import AcceptInvitationPage from "../page";
 
+const BARE_ID = "11111111-1111-4111-8111-111111111111";
+const LINK_VALUE =
+  "11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk";
+
 async function renderPage(id: string) {
   const page = await AcceptInvitationPage({
     params: Promise.resolve({ locale: "pl", id }),
@@ -109,13 +113,37 @@ describe("accept-invitation page", () => {
       );
     });
 
-    it("keeps the invitation id on the sign-up link", async () => {
-      await renderPage("inv-1");
+    it("carries the link value to sign-in and to sign-up", async () => {
+      await renderPage(LINK_VALUE);
 
-      const href = linkHref(/accept-sign-up/);
-      expect(href).toMatch(/^\/sign-up\?/);
-      expect(href).toContain("invitationId=inv-1");
+      expect(linkHref(/accept-sign-in/)).toBe(
+        "/sign-in?next=%2Faccept-invitation%2F11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk",
+      );
+      expect(linkHref(/accept-sign-up/)).toBe(
+        "/sign-up?invitationId=11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk",
+      );
+      expect(screen.queryByText("accept-old-link")).toBeNull();
     });
+
+    it.each([
+      ["a bare id", BARE_ID],
+      ["a value that is no invitation id", "inv-1"],
+      ["a link value with a shorter proof", LINK_VALUE.slice(0, -1)],
+      ["a link value with a longer proof", `${LINK_VALUE}A`],
+    ])(
+      "with %s offers sign-in and the old link text, no sign-up",
+      async (_label, id) => {
+        await renderPage(id);
+
+        expect(linkHref(/accept-sign-in/)).toBe(
+          `/sign-in?next=%2Faccept-invitation%2F${id}`,
+        );
+        expect(screen.getByText("accept-old-link")).toBeInTheDocument();
+        expect(
+          screen.queryByRole("link", { name: /accept-sign-up/ }),
+        ).toBeNull();
+      },
+    );
 
     it("encodes an id with special characters inside next", async () => {
       await renderPage("a/b?c");
@@ -193,6 +221,26 @@ describe("accept-invitation page", () => {
         );
       },
     );
+
+    it("hands the link value to the button and shows no old link text", async () => {
+      await renderPage(LINK_VALUE);
+
+      expect(screen.getByText("accept-button")).toHaveAttribute(
+        "data-invitation-id",
+        "11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk",
+      );
+      expect(screen.queryByText("accept-old-link")).toBeNull();
+    });
+
+    it("hands a bare id to the button and shows no old link text", async () => {
+      await renderPage(BARE_ID);
+
+      expect(screen.getByText("accept-button")).toHaveAttribute(
+        "data-invitation-id",
+        "11111111-1111-4111-8111-111111111111",
+      );
+      expect(screen.queryByText("accept-old-link")).toBeNull();
+    });
 
     it("does not render the removed error card", async () => {
       await renderPage("inv-1");

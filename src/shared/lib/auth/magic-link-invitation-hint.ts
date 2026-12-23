@@ -1,14 +1,19 @@
+import { sameEmail } from "@/shared/lib/email-filter";
 import { prisma } from "@/shared/lib/prisma";
+import { readInvitationLinkValue } from "./invitation-link-value";
 import { magicLinkTokenDigest } from "./magic-link-preview";
 
-const INVITATION_PAGE =
-  /^\/accept-invitation\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const INVITATION_PAGE = "/accept-invitation/";
 
 const HINT_PREFIX = "magic-link-invitation:";
 
 export function invitationIdFromNext(next: string): string | null {
-  const id = INVITATION_PAGE.exec(next)?.[1];
-  return id === undefined ? null : id.toLowerCase();
+  if (!next.startsWith(INVITATION_PAGE)) {
+    return null;
+  }
+  return (
+    readInvitationLinkValue(next.slice(INVITATION_PAGE.length))?.id ?? null
+  );
 }
 
 export function magicLinkInvitationHintIdentifier(token: string): string {
@@ -23,7 +28,7 @@ export async function findHintableInvitation(input: {
   const invitation = await prisma.invitation.findFirst({
     where: {
       id: input.invitationId,
-      email: { equals: input.email, mode: "insensitive" },
+      email: sameEmail(input.email),
       status: "pending",
       expiresAt: { gt: input.now },
     },

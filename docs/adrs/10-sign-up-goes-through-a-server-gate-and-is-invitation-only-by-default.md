@@ -12,7 +12,7 @@ The sign-up form posts to the public better-auth endpoint `POST /api/auth/sign-u
 
 A better-auth `before` hook (a function better-auth calls before handling each of its endpoints) in `src/shared/lib/auth/index.ts` handles `/sign-up/email` in two steps (R7):
 
-1. `enforceSignupPolicy` (`src/features/auth/services/signup-gate.ts`). With `AUTH_PUBLIC_SIGNUP=false` it lets through only a request with a valid invitation: an `invitationId` and an `email` matching the invitation (case-insensitive), status `pending`, not expired. Any other request gets 403 "Sign-up is disabled".
+1. `enforceSignupPolicy` (`src/features/auth/services/signup-gate.ts`). With `AUTH_PUBLIC_SIGNUP=false` it lets through only a request with a valid invitation: an `invitationId` with the value from the invitation link (the id and a signature over the id and the address), an `email` matching the invitation (case-insensitive), status `pending`, not expired. Any other request gets 403 "Sign-up is disabled".
 2. `resolveSignupMembership` (`src/features/organizations/services/signup-membership.ts`) decides where the new account goes: with an invitation, into the invited organization with the invited role (R8); without one, according to `MULTI_ORG` ([ADR-06](06-organizations-live-in-the-core-with-one-level-and-multi-org-changes-no-data-model.md)). The membership is written by `databaseHooks.user.create.after`.
 
 The `/sign-up` page redirects to `/sign-in` when sign-up is off and there is no `invitationId`, but that is a convenience: the server holds the gate.
@@ -23,8 +23,8 @@ The `/sign-up` page redirects to `/sign-in` when sign-up is off and there is no 
 
 ## Consequences
 
-- Sign-up with an `invitationId` works in every mode, but only for the invited address.
-- "Invite user" on the "Users" page goes through the same gate: `inviteUserCommand` creates the invitation and registers the account through `auth.api.signUpEmail` with the `invitationId`. Which domain events and audit rows these flows emit is decided in [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md).
+- Sign-up with the link value as `invitationId` works in every mode, but only for the invited address.
+- "Invite user" on the "Users" page goes through the same gate: `inviteUserCommand` creates the invitation and registers the account through `auth.api.signUpEmail` with the bare `invitationId`, which counts there because the server made the invitation itself (`withInviteSignup`). Which domain events and audit rows these flows emit is decided in [ADR-70](70-membership-events-come-from-the-actor-who-added-the-member.md).
 
 ## Enforcement
 

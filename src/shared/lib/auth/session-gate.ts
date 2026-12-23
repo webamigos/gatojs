@@ -1,3 +1,5 @@
+export const SESSION_EXPIRED = "SESSION_EXPIRED";
+
 const AUTHORITATIVE_PATHS = [
   "/update-user",
   "/list-accounts",

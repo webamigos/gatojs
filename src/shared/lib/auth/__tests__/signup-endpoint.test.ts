@@ -32,6 +32,9 @@ const signupBody = {
   password: "password123",
 };
 
+const JAN_LINK_VALUE =
+  "ec2dfb47-f6d2-8fbb-ab65-938165a73131_XMCh-vAO5hEgGE5XIOxI_hpRn4JbBa1TPChgQF9gzAY";
+
 function stubUserPersistence() {
   mockPrisma.user.findFirst.mockResolvedValue(null);
   mockPrisma.user.findUnique.mockResolvedValue(null);
@@ -157,7 +160,7 @@ describe("auth.api.signUpEmail", () => {
     await auth.api.signUpEmail({
       body: {
         ...signupBody,
-        invitationId: testId("inv-1"),
+        invitationId: JAN_LINK_VALUE,
       } as typeof signupBody,
     });
 
@@ -169,7 +172,11 @@ describe("auth.api.signUpEmail", () => {
       },
     });
     expect(mockPrisma.invitation.update).toHaveBeenCalledWith({
-      where: { id: testId("inv-1"), organizationId: "org-invited" },
+      where: {
+        id: testId("inv-1"),
+        organizationId: "org-invited",
+        status: "pending",
+      },
       data: { status: "accepted" },
     });
     expect(mockPrisma.organization.findFirst).not.toHaveBeenCalled();
@@ -182,7 +189,7 @@ describe("auth.api.signUpEmail", () => {
       auth.api.signUpEmail({
         body: {
           ...signupBody,
-          invitationId: testId("inv-1"),
+          invitationId: JAN_LINK_VALUE,
         } as typeof signupBody,
       }),
     ).resolves.toMatchObject({ user: { id: "user-new" } });
@@ -197,6 +204,32 @@ describe("auth.api.signUpEmail", () => {
     );
     expect(mockPrisma.user.create).toHaveBeenCalledTimes(1);
   });
+
+  it.each([false, true])(
+    "an invitation sign-up needs the link value with AUTH_PUBLIC_SIGNUP=%s",
+    async (publicSignup) => {
+      mockEnv.AUTH_PUBLIC_SIGNUP = publicSignup;
+      pendingInvitation("admin");
+
+      await expect(
+        auth.api.signUpEmail({
+          body: {
+            ...signupBody,
+            invitationId: testId("inv-1"),
+          } as typeof signupBody,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+        body: {
+          code: "INVITATION_INVALID",
+          message: "The invitation is invalid or has expired",
+        },
+      });
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+      expect(mockPrisma.member.create).not.toHaveBeenCalled();
+      expect(mockPrisma.invitation.update).not.toHaveBeenCalled();
+    },
+  );
 
   it("publiczna rejestracja wyłączona: nieważne zaproszenie → 403", async () => {
     mockPrisma.invitation.findFirst.mockResolvedValue(null);

@@ -99,6 +99,7 @@ import { captureMail } from "@/shared/lib/mail/testing";
 const mailCapture = captureMail();
 
 import { auth } from "@/shared/lib/auth";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -268,7 +269,10 @@ describe("invite-only /sign-up/email on a real database", () => {
 
     const response = await signUpEmail({
       email: "new@example.com",
-      invitationId: INV_A,
+      invitationId: createInvitationLinkValue({
+        id: INV_A,
+        email: "new@example.com",
+      }),
     });
 
     expect(response.status).toBe(200);
@@ -378,7 +382,32 @@ describe("invite-only /callback/stub on a real database", () => {
     expect(await statusOf(INV_A)).toBe("pending");
   });
 
-  it("an unverified provider email with the server hint of its own invitation is refused with email_not_verified and the invitation stays pending", async () => {
+  it("an unverified provider email with the link value of its own invitation as server hint is refused with email_not_verified and the invitation stays pending", async () => {
+    stubProfile.emailVerified = false;
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+    });
+    serverHint.invitationId = createInvitationLinkValue({
+      id: INV_A,
+      email: "new@example.com",
+    });
+
+    const { callback } = await signInThroughStub(auth.handler, {
+      provider: "stub",
+    });
+
+    expect(errorCodeOf(callback)).toBe("email_not_verified");
+    expect(await usersWithEmail("new@example.com")).toBe(0);
+    expect(await prisma.account.count({ where: { providerId: "stub" } })).toBe(
+      0,
+    );
+    expect(await membershipsOf("new@example.com")).toEqual([]);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
+
+  it("an invite-only social sign-up needs a verified address or the link value → redirected with SIGNUP_DISABLED", async () => {
     stubProfile.emailVerified = false;
     await invite({
       id: INV_A,
@@ -391,12 +420,8 @@ describe("invite-only /callback/stub on a real database", () => {
       provider: "stub",
     });
 
-    expect(errorCodeOf(callback)).toBe("email_not_verified");
+    expect(errorCodeOf(callback)).toBe("SIGNUP_DISABLED");
     expect(await usersWithEmail("new@example.com")).toBe(0);
-    expect(await prisma.account.count({ where: { providerId: "stub" } })).toBe(
-      0,
-    );
-    expect(await membershipsOf("new@example.com")).toEqual([]);
     expect(await statusOf(INV_A)).toBe("pending");
   });
 

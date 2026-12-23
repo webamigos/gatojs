@@ -1,6 +1,6 @@
 {
   "stability": "stable",
-  "description": "Organizations, memberships, invitation acceptance and the no-organization page",
+  "description": "Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id",
   "nav": {
     "organizations.settings": {
       "stability": "stable",
@@ -70,7 +70,7 @@
     },
     "/organization/accept-invitation": {
       "stability": "stable",
-      "description": "better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added"
+      "description": "better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added; read the id with readInvitationLinkValue"
     },
     "/organization/update-member-role": {
       "stability": "stable",

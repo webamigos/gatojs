@@ -9,6 +9,7 @@ import {
   translateActionResult,
 } from "@/shared/lib/commands/command-errors";
 import { forgetRequestAuth } from "@/shared/lib/auth/request-auth";
+import { SESSION_EXPIRED } from "@/shared/lib/auth/session-gate";
 import { logger } from "@/shared/lib/logger";
 import type { OperationResult } from "@/shared/types/common";
 import { acceptInvitationSchema } from "../../contracts/organization-invitation.schemas";
@@ -26,7 +27,12 @@ export async function acceptInvitationCommand(
 }
 
 function acceptFailureCode(error: unknown): string {
-  return error instanceof APIError ? INVALID_INVITATION : ACCEPT_FAILED;
+  if (!(error instanceof APIError)) {
+    return ACCEPT_FAILED;
+  }
+  return error.body?.code === SESSION_EXPIRED
+    ? SIGN_IN_REQUIRED
+    : INVALID_INVITATION;
 }
 
 async function acceptInvitation(

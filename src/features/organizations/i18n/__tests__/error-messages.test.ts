@@ -15,7 +15,11 @@ function readErrors(locale: "pl" | "en"): Record<string, unknown> {
 }
 
 const table: [string, string, string][] = [
-  ["invitation-invalid", "Nieprawidłowe zaproszenie", "Invalid invitation"],
+  [
+    "invitation-invalid",
+    "Nieprawidłowe zaproszenie. Poproś o nowe.",
+    "Invalid invitation. Ask for a new one.",
+  ],
   [
     "sign-in-required",
     "Zaloguj się, aby przyjąć zaproszenie",
@@ -43,6 +47,25 @@ const table: [string, string, string][] = [
   ],
   ["timezone-invalid", "Nieprawidłowa strefa czasowa", "Invalid time zone"],
 ];
+
+describe("the text of an old invitation link", () => {
+  it.each([
+    [
+      "en",
+      "This link is from an older version and cannot create an account. Ask the person who invited you for a new invitation.",
+    ],
+    [
+      "pl",
+      "Ten link pochodzi ze starszej wersji i nie pozwala założyć konta. Poproś osobę, która Cię zaprosiła, o nowe zaproszenie.",
+    ],
+  ])("in %s", (locale, text) => {
+    const messages = JSON.parse(
+      readFileSync(join(__dirname, "..", `${locale}.json`), "utf8"),
+    ) as Record<string, unknown>;
+
+    expect(messages["accept-old-link"]).toBe(text);
+  });
+});
 
 describe("organizations error messages", () => {
   it.each(table)("%s reads %s in pl and %s in en", (key, pl, en) => {

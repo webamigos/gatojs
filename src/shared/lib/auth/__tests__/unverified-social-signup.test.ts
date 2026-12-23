@@ -7,6 +7,7 @@ const { mockPrisma, mockEnv, oauthState } = vi.hoisted(() => ({
     invitation: { findMany: vi.fn(), findFirst: vi.fn() },
   },
   mockEnv: {
+    BETTER_AUTH_SECRET: "s".repeat(32),
     AUTH_PUBLIC_SIGNUP: false,
     MULTI_ORG: false,
     APP_URL: "http://localhost:3000",
@@ -36,6 +37,8 @@ vi.mock("better-auth/api", async (importOriginal) => ({
 import { refuseUnverifiedSocialSignup } from "../unverified-social-signup";
 
 const INV_A = "11111111-1111-4111-8111-111111111111";
+const LINK_A =
+  "11111111-1111-4111-8111-111111111111_QZoT4hR2QF4B7DXUDQe2eP5xbN3dxHbZNoOnwWw26-U";
 const ORG_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const EMAIL_NOT_VERIFIED = {
@@ -91,8 +94,8 @@ beforeEach(() => {
 });
 
 describe("refuseUnverifiedSocialSignup", () => {
-  it("refuses an unverified provider email even with a matching server-side invitation hint", async () => {
-    oauthState.current = { serverContext: { invitationId: INV_A } };
+  it("refuses an unverified provider email even with a matching link value as server-side hint", async () => {
+    oauthState.current = { serverContext: { invitationId: LINK_A } };
     mockPrisma.invitation.findMany.mockResolvedValue([PENDING_INVITATION]);
     mockPrisma.invitation.findFirst.mockResolvedValue(PENDING_INVITATION);
 
@@ -106,7 +109,7 @@ describe("refuseUnverifiedSocialSignup", () => {
 
   it("refuses an unverified provider email with a matching hint on a public sign-up too", async () => {
     mockEnv.AUTH_PUBLIC_SIGNUP = true;
-    oauthState.current = { serverContext: { invitationId: INV_A } };
+    oauthState.current = { serverContext: { invitationId: LINK_A } };
     mockPrisma.invitation.findMany.mockResolvedValue([PENDING_INVITATION]);
     mockPrisma.invitation.findFirst.mockResolvedValue(PENDING_INVITATION);
 
@@ -116,6 +119,22 @@ describe("refuseUnverifiedSocialSignup", () => {
         callbackContext(),
       ),
     ).toEqual(EMAIL_NOT_VERIFIED);
+  });
+
+  it("needs the link value as the hint on an invite-only app, else SIGNUP_DISABLED", async () => {
+    oauthState.current = { serverContext: { invitationId: INV_A } };
+    mockPrisma.invitation.findMany.mockResolvedValue([PENDING_INVITATION]);
+    mockPrisma.invitation.findFirst.mockResolvedValue(PENDING_INVITATION);
+
+    expect(
+      await refuseUnverifiedSocialSignup(
+        validation({ emailVerified: false }),
+        callbackContext(),
+      ),
+    ).toEqual({
+      error: "SIGNUP_DISABLED",
+      errorDescription: "Sign-up is disabled",
+    });
   });
 
   it("refuses an unverified provider email without an invitation hint on a public sign-up", async () => {

@@ -355,6 +355,46 @@ describe("acceptInvitationCommand", () => {
       );
     });
 
+    it("asks to sign in again when better-auth refuses with SESSION_EXPIRED", async () => {
+      mockAcceptInvitation.mockRejectedValue(
+        new APIError("UNAUTHORIZED", {
+          code: "SESSION_EXPIRED",
+          message: "Session expired",
+        }),
+      );
+
+      const result = await acceptInvitationCommand({
+        invitationId: testId("inv-1"),
+      });
+
+      expect(result).toEqual(SIGN_IN_REQUIRED);
+      expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "another code",
+        new APIError("FORBIDDEN", {
+          code: "INVITATION_INVALID",
+          message: "The invitation is invalid or has expired",
+        }),
+      ],
+      ["no code", new APIError("UNAUTHORIZED", { message: "Unauthorized" })],
+      ["no body", new APIError("BAD_REQUEST")],
+    ])(
+      "answers a better-auth error with %s as an invalid invitation",
+      async (_label, failure) => {
+        mockAcceptInvitation.mockRejectedValue(failure);
+
+        const result = await acceptInvitationCommand({
+          invitationId: testId("inv-1"),
+        });
+
+        expect(result).toEqual(INVALID);
+        expect(mockSetActiveOrganization).not.toHaveBeenCalled();
+      },
+    );
+
     it("logs the rejected activation with the exact message, organization id, user id and error", async () => {
       const failure = new Error("session store down");
       mockSetActiveOrganization.mockRejectedValue(failure);

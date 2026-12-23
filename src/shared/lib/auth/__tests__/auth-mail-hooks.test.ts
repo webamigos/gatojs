@@ -75,7 +75,7 @@ function resetData(url = RESET_URL) {
 
 function invitationData(inviterName?: string) {
   return {
-    id: "inv_1",
+    id: "11111111-1111-4111-8111-111111111111",
     email: "bob@example.com",
     organization: { name: "Acme" },
     inviter: { user: { name: inviterName } },
@@ -197,7 +197,7 @@ describe("sendInvitationEmail hook", () => {
       sensitive: true,
     });
     expect(entry?.html).toContain(
-      'href="https://app.example.com/accept-invitation/inv_1"',
+      'href="https://app.example.com/accept-invitation/11111111-1111-4111-8111-111111111111_EQEEpsFeOfkzIeJDN72dRh2UpXIT__6JBJCCPIfkI4A"',
     );
     expect(entry?.text).toContain("Ann invites you to the organization Acme.");
   });
@@ -255,7 +255,7 @@ describe("sendInvitationEmail hook", () => {
     await sendInvitationEmail(invitationData("Ann"), hostile);
 
     expect(outbox.sent[0]?.html).toContain(
-      'href="https://app.example.com/accept-invitation/inv_1"',
+      'href="https://app.example.com/accept-invitation/11111111-1111-4111-8111-111111111111_EQEEpsFeOfkzIeJDN72dRh2UpXIT__6JBJCCPIfkI4A"',
     );
     expect(outbox.sent[0]?.html).not.toContain("evil.example.net");
     expect(outbox.sent[0]?.text).not.toContain("evil.example.net");
@@ -267,7 +267,7 @@ describe("sendInvitationEmail hook", () => {
     await sendInvitationEmail(invitationData("Ann"));
 
     expect(outbox.sent[0]?.html).toContain(
-      'href="https://app.example.com/accept-invitation/inv_1"',
+      'href="https://app.example.com/accept-invitation/11111111-1111-4111-8111-111111111111_EQEEpsFeOfkzIeJDN72dRh2UpXIT__6JBJCCPIfkI4A"',
     );
   });
 

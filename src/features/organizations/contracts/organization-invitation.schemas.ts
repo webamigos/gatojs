@@ -1,8 +1,18 @@
 import { z } from "zod";
-import { idSchema } from "@/shared/lib/ids";
+import {
+  invitationLinkValueOf,
+  readInvitationLinkValue,
+  type InvitationReference,
+} from "@/shared/lib/auth/invitation-link-value";
+
+const invitationLinkValueSchema = z
+  .string()
+  .transform(readInvitationLinkValue)
+  .pipe(z.custom<InvitationReference>((invitation) => invitation !== null))
+  .transform(invitationLinkValueOf);
 
 export const acceptInvitationSchema = z.object({
-  invitationId: idSchema,
+  invitationId: invitationLinkValueSchema,
 });
 
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;

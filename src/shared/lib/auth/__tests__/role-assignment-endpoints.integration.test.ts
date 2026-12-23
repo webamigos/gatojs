@@ -645,6 +645,60 @@ describe("invite-member with resend under F on real better-auth", () => {
   });
 });
 
+describe("invite-member with resend matches the exact address", () => {
+  it.each(["ann_@example.com", "ANN_@example.com"])(
+    "lets an admin resend the member invitation of %s and keeps the invitation of another address",
+    async (email) => {
+      const anna = await pendingInvitation(
+        world.orgA.id,
+        "anna@example.com",
+        "trusted-admin",
+      );
+      const ann = await pendingInvitation(
+        world.orgA.id,
+        "ann_@example.com",
+        "member",
+      );
+
+      const response = await invite(world.admin, {
+        email,
+        role: "member",
+        resend: true,
+      });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toMatchObject({ id: ann.id });
+      expect(await invitationState(anna.id)).toEqual({
+        role: "trusted-admin",
+        status: "pending",
+        expiresAt: anna.expiresAt,
+      });
+    },
+  );
+
+  it("checks the role of the pending invitation of the same address in another letter case", async () => {
+    const pending = await pendingInvitation(
+      world.orgA.id,
+      "ann_@example.com",
+      "trusted-admin",
+    );
+
+    const response = await invite(world.admin, {
+      email: "ANN_@example.com",
+      role: "member",
+      resend: true,
+    });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ code: "ROLE_NOT_ASSIGNABLE" });
+    expect(await invitationState(pending.id)).toEqual({
+      role: "trusted-admin",
+      status: "pending",
+      expiresAt: pending.expiresAt,
+    });
+  });
+});
+
 describe("malformed organizationId and memberId on real better-auth", () => {
   it.each([
     ["an empty string", ""],

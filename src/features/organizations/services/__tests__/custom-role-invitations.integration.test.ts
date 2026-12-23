@@ -68,6 +68,7 @@ import {
   installDevtoolsSink,
   removeDevtoolsSink,
 } from "@/shared/lib/devtools/probe";
+import { createInvitationLinkValue } from "@/shared/lib/auth/invitation-link";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -137,7 +138,7 @@ async function signUpWithInvitation(
       name: "Invitee",
       email,
       password: "password-123456",
-      invitationId,
+      invitationId: createInvitationLinkValue({ id: invitationId, email }),
     } as { name: string; email: string; password: string },
   });
   const user = await prisma.user.findUniqueOrThrow({

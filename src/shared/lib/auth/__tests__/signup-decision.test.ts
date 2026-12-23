@@ -11,6 +11,7 @@ const { mockPrisma, projectLocales } = vi.hoisted(() => ({
   projectLocales: { defaultLocale: "pl" as "pl" | "en" },
 }));
 
+vi.mock("@/env", () => ({ env: { BETTER_AUTH_SECRET: "s".repeat(48) } }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),
@@ -38,6 +39,12 @@ const INV_A_ID = "11111111-1111-4111-8111-111111111111";
 const INV_B_ID = "22222222-2222-4222-8222-222222222222";
 const INV_OTHER_ID = "33333333-3333-4333-8333-333333333333";
 const INV_HEX_ID = "abcdef01-2345-4678-9abc-def012345678";
+const PROOF_A = "pw32oyYbq5M8nr1bWOFfR880J6yUlOi6OIADzjHUP-0";
+const PROOF_B = "HjUcZ8vsvFG1Sz2nSxQOfCTU-y19m8IEkHBfjlFO49w";
+const PROOF_HEX = "65gZYS38ZgnQ3UoxKB3N3dlc8C4D-BwiKEBKMbXu4mA";
+const PROOF_A_OF_EVE = "Z6QFFKf0SEQ2IiXmDmpXcIF9aVEyJuCbFtBhwZJXkno";
+const LINK_A = `${INV_A_ID}_${PROOF_A}`;
+const LINK_B = `${INV_B_ID}_${PROOF_B}`;
 
 type InvitationRow = {
   id: string;
@@ -284,14 +291,14 @@ describe("decideSignup: refusals on OAuth paths", () => {
     );
   });
 
-  it("invite-only, /callback/google, unverified provider email with server hint INV_A → joins ORG_A through INV_A", async () => {
+  it("invite-only, /callback/google, unverified provider email with the link value of INV_A as server hint → joins ORG_A through INV_A", async () => {
     invitationsInDatabase([INV_A, INV_B]);
 
     const decision = await decideSignup({
       path: "/callback/google",
       user: unverifiedNew,
       body: undefined,
-      oauthServerContext: { invitationId: INV_A_ID },
+      oauthServerContext: { invitationId: LINK_A },
       publicSignup: false,
       multiOrg: false,
     });
@@ -358,13 +365,13 @@ describe("decideSignup: refusals on OAuth paths", () => {
 });
 
 describe("decideSignup: /sign-up/email", () => {
-  it("invite-only, body invitationId INV_A → joins ORG_A through INV_A", async () => {
+  it("invite-only, body with the link value of INV_A → joins ORG_A through INV_A", async () => {
     invitationsInDatabase([INV_A, INV_B]);
 
     const decision = await decideSignup({
       path: "/sign-up/email",
       user: unverifiedNew,
-      body: { email: "new@example.com", invitationId: INV_A_ID },
+      body: { email: "new@example.com", invitationId: LINK_A },
       oauthServerContext: null,
       publicSignup: false,
       multiOrg: false,
@@ -381,13 +388,13 @@ describe("decideSignup: /sign-up/email", () => {
     });
   });
 
-  it("invite-only, body invitationId INV_B → joins ORG_B through INV_B, not the oldest", async () => {
+  it("invite-only, body with the link value of INV_B → joins ORG_B through INV_B, not the oldest", async () => {
     invitationsInDatabase([INV_A, INV_B]);
 
     const decision = await decideSignup({
       path: "/sign-up/email",
       user: unverifiedNew,
-      body: { email: "new@example.com", invitationId: INV_B_ID },
+      body: { email: "new@example.com", invitationId: LINK_B },
       oauthServerContext: null,
       publicSignup: false,
       multiOrg: false,
@@ -404,7 +411,7 @@ describe("decideSignup: /sign-up/email", () => {
     });
   });
 
-  it("invite-only, body invitationId in upper case → joins through that invitation", async () => {
+  it("invite-only, body link value with an upper-case id → joins through that invitation", async () => {
     invitationsInDatabase([INV_HEX]);
 
     const decision = await decideSignup({
@@ -412,7 +419,7 @@ describe("decideSignup: /sign-up/email", () => {
       user: unverifiedNew,
       body: {
         email: "new@example.com",
-        invitationId: "ABCDEF01-2345-4678-9ABC-DEF012345678",
+        invitationId: `ABCDEF01-2345-4678-9ABC-DEF012345678_${PROOF_HEX}`,
       },
       oauthServerContext: null,
       publicSignup: false,
@@ -660,13 +667,13 @@ describe("decideSignup: public sign-up and MULTI_ORG", () => {
     expect(mockPrisma.invitation.findMany).not.toHaveBeenCalled();
   });
 
-  it("public, /sign-up/email, unverified with hint INV_A → joins ORG_A through INV_A", async () => {
+  it("public, /sign-up/email, unverified with the link value of INV_A → joins ORG_A through INV_A", async () => {
     invitationsInDatabase([INV_A, INV_B]);
 
     const decision = await decideSignup({
       path: "/sign-up/email",
       user: unverifiedNew,
-      body: { email: "new@example.com", invitationId: INV_A_ID },
+      body: { email: "new@example.com", invitationId: LINK_A },
       oauthServerContext: null,
       publicSignup: true,
       multiOrg: true,
@@ -703,6 +710,150 @@ describe("decideSignup: public sign-up and MULTI_ORG", () => {
         role: "member",
       },
     });
+  });
+});
+
+describe("decideSignup: an invitation counts for a verified address or a valid link value", () => {
+  const UNPROVEN = [
+    ["the bare id", INV_A_ID],
+    ["the proof of another invitation", `${INV_A_ID}_${PROOF_B}`],
+    ["the proof of another address", `${INV_A_ID}_${PROOF_A_OF_EVE}`],
+  ];
+
+  it.each(UNPROVEN)(
+    "/sign-up/email needs the link value of the invitation, with %s → INVITATION_INVALID",
+    async (_label, invitationId) => {
+      invitationsInDatabase([INV_A, INV_B]);
+      const signUp = (publicSignup: boolean) =>
+        rejection(
+          decideSignup({
+            path: "/sign-up/email",
+            user: unverifiedNew,
+            body: { email: "new@example.com", invitationId },
+            oauthServerContext: null,
+            publicSignup,
+            multiOrg: true,
+          }),
+        );
+
+      expect(await signUp(false)).toMatchObject(INVITATION_INVALID);
+      expect(await signUp(true)).toMatchObject(INVITATION_INVALID);
+    },
+  );
+
+  it.each(UNPROVEN)(
+    "invite-only, /callback/google needs a verified address or the link value, with %s → SIGNUP_DISABLED",
+    async (_label, invitationId) => {
+      invitationsInDatabase([INV_A, INV_B]);
+
+      const error = await rejection(
+        decideSignup({
+          path: "/callback/google",
+          user: unverifiedNew,
+          body: undefined,
+          oauthServerContext: { invitationId },
+          publicSignup: false,
+          multiOrg: false,
+        }),
+      );
+
+      expect(error).toMatchObject(SIGNUP_DISABLED);
+    },
+  );
+
+  it.each(UNPROVEN)(
+    "public, /callback/google needs a verified address or the link value, with %s → joins the oldest organization",
+    async (_label, invitationId) => {
+      invitationsInDatabase([INV_A, INV_B]);
+
+      const decision = await decideSignup({
+        path: "/callback/google",
+        user: unverifiedNew,
+        body: undefined,
+        oauthServerContext: { invitationId },
+        publicSignup: true,
+        multiOrg: false,
+      });
+
+      expect(decision).toEqual({
+        kind: "proceed",
+        membership: {
+          action: "join",
+          organizationId: ORG_OLDEST,
+          role: "member",
+        },
+      });
+    },
+  );
+
+  it.each([
+    ["the link value of INV_B", LINK_B],
+    ["the bare id of INV_B", INV_B_ID],
+  ])(
+    "invite-only, /callback/google, verified address with %s → joins ORG_B, not the oldest",
+    async (_label, invitationId) => {
+      invitationsInDatabase([INV_A, INV_B]);
+
+      const decision = await decideSignup({
+        path: "/callback/google",
+        user: verifiedNew,
+        body: undefined,
+        oauthServerContext: { invitationId },
+        publicSignup: false,
+        multiOrg: false,
+      });
+
+      expect(decision).toEqual({
+        kind: "proceed",
+        membership: {
+          action: "join",
+          organizationId: ORG_B,
+          role: "admin",
+          invitationId: INV_B_ID,
+        },
+      });
+    },
+  );
+
+  it("/magic-link/verify with the stored bare id of a verified address → joins ORG_B", async () => {
+    invitationsInDatabase([INV_A, INV_B]);
+
+    const decision = await decideSignup({
+      path: "/magic-link/verify",
+      user: verifiedNew,
+      body: undefined,
+      oauthServerContext: null,
+      magicLinkInvitationId: INV_B_ID,
+      publicSignup: false,
+      multiOrg: false,
+    });
+
+    expect(decision).toEqual({
+      kind: "proceed",
+      membership: {
+        action: "join",
+        organizationId: ORG_B,
+        role: "admin",
+        invitationId: INV_B_ID,
+      },
+    });
+  });
+
+  it("a valid link value of an invitation that is no longer pending → INVITATION_INVALID", async () => {
+    invitationsInDatabase([]);
+
+    const error = await rejection(
+      decideSignup({
+        path: "/sign-up/email",
+        user: unverifiedNew,
+        body: { email: "new@example.com", invitationId: LINK_A },
+        oauthServerContext: null,
+        publicSignup: true,
+        multiOrg: false,
+      }),
+    );
+
+    expect(error).toMatchObject(INVITATION_INVALID);
   });
 });
 

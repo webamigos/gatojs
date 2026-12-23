@@ -1,5 +1,6 @@
 import { env } from "@/env";
 import { signupFieldDefinitions } from "@/server-registry.generated";
+import { sameEmail } from "@/shared/lib/email-filter";
 import { prisma } from "@/shared/lib/prisma";
 import { hasRequiredSignupField } from "./signup-field-validation";
 
@@ -42,7 +43,7 @@ export async function loadMagicLinkEligibility(
     }),
     prisma.invitation.findFirst({
       where: {
-        email: { equals: email, mode: "insensitive" },
+        email: sameEmail(email),
         status: "pending",
         expiresAt: { gt: now },
       },

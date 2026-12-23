@@ -33,6 +33,7 @@
   "toast-role-changed": "Rola została zmieniona",
   "accept-title": "Zaproszenie do organizacji",
   "accept-description": "Zaloguj się, aby przyjąć zaproszenie, albo załóż konto, jeśli jeszcze go nie masz.",
+  "accept-old-link": "Ten link pochodzi ze starszej wersji i nie pozwala założyć konta. Poproś osobę, która Cię zaprosiła, o nowe zaproszenie.",
   "accept-sign-in": "Zaloguj się",
   "accept-sign-up": "Załóż konto",
   "accept-confirm-description": "Zalogowano na konto zaproszonej osoby. Potwierdź, aby dołączyć do organizacji.",
@@ -59,7 +60,7 @@
   "member-suspended": "Zawieszony",
   "member-suspended-hint": "To konto zostało zawieszone przez administratora",
   "errors": {
-    "invitation-invalid": "Nieprawidłowe zaproszenie",
+    "invitation-invalid": "Nieprawidłowe zaproszenie. Poproś o nowe.",
     "sign-in-required": "Zaloguj się, aby przyjąć zaproszenie",
     "accept-failed": "Nie udało się przyjąć zaproszenia",
     "no-access": "Brak dostępu do organizacji",

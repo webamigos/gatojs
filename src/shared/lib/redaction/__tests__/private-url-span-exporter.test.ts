@@ -193,6 +193,10 @@ describe("one-time ids in the path of an exported span", () => {
     ],
     ["/accept-invitation/inv_123", "/accept-invitation/[REDACTED]"],
     [
+      "/en/accept-invitation/11111111-1111-4111-8111-111111111111_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk",
+      "/en/accept-invitation/[REDACTED]",
+    ],
+    [
       "/pl/accept-invitation/inv_123?_rsc=1",
       "/pl/accept-invitation/[REDACTED]",
     ],

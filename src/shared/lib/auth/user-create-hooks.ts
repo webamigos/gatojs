@@ -9,6 +9,7 @@ import {
 } from "@/features/auth/services/signup-policy";
 import {
   applySignupMembership,
+  invalidInvitation,
   type AppliedSignupMembership,
   type SignupMembership,
 } from "@/features/organizations/services/signup-membership";
@@ -18,6 +19,7 @@ import {
   signupFieldDefinitions,
   signupHandlers,
 } from "@/server-registry.generated";
+import { Prisma } from "@/generated/prisma/client";
 import { emitEvent } from "@/shared/lib/events";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { runForOrganization } from "@/shared/lib/tenant-scope";
@@ -43,7 +45,7 @@ import {
   readSignupMembership,
   rememberSignupMembership,
 } from "./signup-membership-context";
-import { undoSignup } from "./signup-undo";
+import { undoSignup, undoSignupWithoutMembership } from "./signup-undo";
 
 type UserCreateHooks = NonNullable<
   NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["user"]>["create"]
@@ -206,6 +208,32 @@ async function applyInOwnOrganization(
     : apply();
 }
 
+function isInvitationNoLongerPending(
+  error: unknown,
+  membership: SignupMembership,
+): boolean {
+  return (
+    membership.invitationId !== undefined &&
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2025"
+  );
+}
+
+async function applyOrRefuse(
+  userId: string,
+  membership: SignupMembership,
+): Promise<AppliedSignupMembership> {
+  try {
+    return await applyInOwnOrganization(userId, membership);
+  } catch (error) {
+    if (!isInvitationNoLongerPending(error, membership)) {
+      throw error;
+    }
+    await undoSignupWithoutMembership(userId);
+    throw invalidInvitation();
+  }
+}
+
 export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
   user,
   context,
@@ -214,7 +242,7 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
   if (!membership) {
     return;
   }
-  const applied = await applyInOwnOrganization(user.id, membership);
+  const applied = await applyOrRefuse(user.id, membership);
   if (isInviteSignup()) {
     recordInviteSignupMember(applied.memberId);
     return;

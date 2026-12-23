@@ -1,6 +1,7 @@
 import { APIError } from "better-auth/api";
 import { IntlMessageFormat } from "intl-messageformat";
 import { defaultLocale } from "@/i18n/config";
+import { sameEmail } from "@/shared/lib/email-filter";
 import { idSchema } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
@@ -20,7 +21,12 @@ export type SignupMembership =
       role: string;
       invitationId?: string;
     }
-  | { action: "create"; organizationName: string; role: "owner" };
+  | {
+      action: "create";
+      organizationName: string;
+      role: "owner";
+      invitationId?: undefined;
+    };
 
 export interface AppliedSignupMembership {
   organizationId: string;
@@ -78,7 +84,7 @@ async function resolveInvitation(
       prisma.invitation.findFirst({
         where: {
           id: parsedId.data,
-          email: { equals: email, mode: "insensitive" },
+          email: sameEmail(email),
           status: "pending",
           expiresAt: { gt: new Date() },
         },

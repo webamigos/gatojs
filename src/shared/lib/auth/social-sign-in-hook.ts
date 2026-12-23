@@ -1,6 +1,9 @@
 import { addOAuthServerContext, APIError } from "better-auth/api";
-import { idSchema } from "@/shared/lib/ids";
 import type { SignupFieldEntry } from "@/shared/lib/modules/signup-fields";
+import {
+  invitationLinkValueOf,
+  readInvitationLinkValue,
+} from "./invitation-link-value";
 import { validatedSignupFields } from "./signup-field-validation";
 
 export const SOCIAL_SIGN_IN_PATH = "/sign-in/social";
@@ -19,8 +22,8 @@ function invitationHintOf(body: Record<string, unknown>): string | null {
   if (!isRecord(additionalData)) {
     return null;
   }
-  const parsed = idSchema.safeParse(additionalData.invitationId);
-  return parsed.success ? parsed.data : null;
+  const invitation = readInvitationLinkValue(additionalData.invitationId);
+  return invitation === null ? null : invitationLinkValueOf(invitation);
 }
 
 function signupFieldsHintOf(body: Record<string, unknown>): unknown {

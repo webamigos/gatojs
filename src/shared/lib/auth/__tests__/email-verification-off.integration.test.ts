@@ -193,10 +193,12 @@ describe("the residual multi-org case with verification off (recorded, not fixed
       attackerCookie,
     );
     expect(invited.status).toBe(200);
-    const { id: invitationId } = await prisma.invitation.findFirstOrThrow({
-      where: { email: "helper@example.com", organizationId },
-      select: { id: true },
-    });
+    const { acceptUrl } = mailCapture.sent.find(
+      (entry) =>
+        entry.templateId === "organizations.invitation" &&
+        entry.to === "helper@example.com",
+    )?.props as { acceptUrl: string };
+    const invitationId = acceptUrl.split("/accept-invitation/")[1];
     const helperSignUp = await post("/sign-up/email", {
       name: "Helper",
       email: "helper@example.com",

@@ -4,6 +4,7 @@ import {
   createAuthMiddleware,
   getSessionFromCtx,
 } from "better-auth/api";
+import { sameEmail } from "@/shared/lib/email-filter";
 import { roleCatalog } from "./project-roles";
 import { isDeclaredRole } from "./role-catalog";
 import { decideRoleAssignment } from "./role-assignment";
@@ -117,10 +118,11 @@ async function pendingInvitationRolesOf(
   if (typeof email !== "string") {
     throw roleNotAssignable();
   }
+  const sameAddress = sameEmail(email.toLowerCase());
   const invitations = await adapter.findMany<{ role: string }>({
     model: "invitation",
     where: [
-      { field: "email", value: email.toLowerCase(), mode: "insensitive" },
+      { field: "email", value: sameAddress.equals, mode: sameAddress.mode },
       { field: "organizationId", value: organizationId },
       { field: "status", value: "pending" },
       { field: "expiresAt", value: new Date(), operator: "gt" },

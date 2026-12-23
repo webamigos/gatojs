@@ -21,6 +21,11 @@ import { deleteOrganizationCalls } from "@/shared/lib/call-log/delete-organizati
 import { logger } from "@/shared/lib/logger";
 import { authPrisma, prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
+import { createInvitationLinkValue } from "./invitation-link";
+import {
+  assertInvitationAddressConfirmed,
+  readInvitationRequest,
+} from "./invitation-request";
 import { assertWellFormedIdsInRequestLocale } from "./malformed-id-guard";
 import { createAdminRoles, assertAdminActionAllowed } from "./admin-access";
 import {
@@ -42,7 +47,7 @@ import {
 import { assertPasswordPathAllowed } from "./password-switch";
 import { USER_ROLES } from "./roles";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
-import { requiresAuthoritativeSession } from "./session-gate";
+import { requiresAuthoritativeSession, SESSION_EXPIRED } from "./session-gate";
 import {
   assertGlobalAdmin,
   requiresGlobalAdminInSingleOrg,
@@ -127,6 +132,17 @@ function withoutImpersonationReason(
     ),
   );
   return { ...body, session };
+}
+
+async function requireAuthoritativeSession(ctx: GenericEndpointContext) {
+  const session = await getAuthoritativeSessionFromCtx(ctx);
+  if (!session) {
+    throw new APIError("UNAUTHORIZED", {
+      code: SESSION_EXPIRED,
+      message: "Session expired",
+    });
+  }
+  return session;
 }
 
 async function isImpersonationSessionRequest(
@@ -323,11 +339,12 @@ export const auth = betterAuth({
         request: ctx.request,
         passwordEnabled: authSettings.passwordEnabled,
       });
+      const invitationRequest = readInvitationRequest(ctx);
       await assertWellFormedIdsInRequestLocale(
         ctx.request,
         ctx.path,
-        ctx.body,
-        ctx.query,
+        { ...ctx.body, ...invitationRequest?.bareIdContext.body },
+        { ...ctx.query, ...invitationRequest?.bareIdContext.query },
       );
       await assertNotImpersonating(
         pathWithProviderId(ctx.path, ctx.params),
@@ -365,13 +382,12 @@ export const auth = betterAuth({
       }
       await beforeSocialSignIn(ctx, signupFieldDefinitions);
       if (ctx.request && requiresAuthoritativeSession(ctx.path)) {
-        const session = await getAuthoritativeSessionFromCtx(ctx);
-        if (!session) {
-          throw new APIError("UNAUTHORIZED", {
-            code: "SESSION_EXPIRED",
-            message: "Session expired",
-          });
-        }
+        await requireAuthoritativeSession(ctx);
+      }
+      if (invitationRequest !== null) {
+        const { user } = await requireAuthoritativeSession(ctx);
+        assertInvitationAddressConfirmed(invitationRequest.invitation, user);
+        return { context: invitationRequest.bareIdContext };
       }
       if (twoFactorOn && ctx.path === UNLINK_ACCOUNT_PATH) {
         await assertPasswordNotUnlinked(ctx);
@@ -575,7 +591,7 @@ export const auth = betterAuth({
             props: {
               organizationName: data.organization.name,
               inviterName: data.inviter.user.name,
-              acceptUrl: `${env.APP_URL.replace(/\/$/, "")}/accept-invitation/${data.id}`,
+              acceptUrl: `${env.APP_URL.replace(/\/$/, "")}/accept-invitation/${createInvitationLinkValue(data)}`,
             },
             locale,
           }),

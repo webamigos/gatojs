@@ -12,7 +12,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `account` | account | stable | Account page: user details and password form. A module's auth.ts before hook runs after the impersonation check: never widen a request the core approved |
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
-| `auth` | auth | stable | Sign-in, sign-up and password reset pages |
+| `auth` | auth | stable | Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
@@ -20,7 +20,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `mail-resend` | mail-resend | stable | Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone) |
 | `mail-ses` | mail-ses | experimental | Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses) |
-| `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page |
+| `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
 | `users` | users | stable | Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request |
@@ -164,7 +164,7 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `/magic-link/verify` | auth | experimental | better-auth signs in with a link and may create the user; the sign-up gate decides |
-| `/organization/accept-invitation` | organizations | stable | better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added |
+| `/organization/accept-invitation` | organizations | stable | better-auth accepts an invitation; emits users.invitation-accepted and organizations.member-added; read the id with readInvitationLinkValue |
 | `/organization/cancel-invitation` | organizations | stable | better-auth cancels an invitation; emits users.invitation-canceled |
 | `/organization/create` | organizations | stable | better-auth creates an organization; emits organizations.created |
 | `/organization/delete` | organizations | stable | better-auth deletes an organization; emits organizations.deleted |

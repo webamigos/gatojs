@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/routing";
+import { readInvitationLinkValue } from "@/shared/lib/auth/invitation-link-value";
 import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { AcceptInvitationButton } from "@/features/organizations/components/accept-invitation-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +26,10 @@ export default async function AcceptInvitationPage({
       pathname: "/sign-in",
       query: { next: "/accept-invitation/" + encodeURIComponent(id) },
     };
-    const signUpHref = passwordEnabled()
+    const passwords = passwordEnabled();
+    const signUpOffered =
+      !passwords || typeof readInvitationLinkValue(id)?.proof === "string";
+    const signUpHref = passwords
       ? { pathname: "/sign-up", query: { invitationId: id } }
       : signInHref;
     return (
@@ -38,16 +42,21 @@ export default async function AcceptInvitationPage({
             <p className="text-sm text-muted-foreground">
               {t("accept-description")}
             </p>
+            {!signUpOffered && (
+              <p className="text-sm">{t("accept-old-link")}</p>
+            )}
             <div className="flex gap-2">
               <Link href={signInHref} className={buttonVariants()}>
                 {t("accept-sign-in")}
               </Link>
-              <Link
-                href={signUpHref}
-                className={buttonVariants({ variant: "outline" })}
-              >
-                {t("accept-sign-up")}
-              </Link>
+              {signUpOffered && (
+                <Link
+                  href={signUpHref}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  {t("accept-sign-up")}
+                </Link>
+              )}
             </div>
           </CardContent>
         </Card>

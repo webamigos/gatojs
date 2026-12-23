@@ -49,7 +49,7 @@ describe("joinOrganizationCommand", () => {
       data: { organizationId: "org-a", userId: "user-new", role: "member" },
     });
     expect(mockPrisma.invitation.update).toHaveBeenCalledWith({
-      where: { id: "inv-1", organizationId: "org-a" },
+      where: { id: "inv-1", organizationId: "org-a", status: "pending" },
       data: { status: "accepted" },
     });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
