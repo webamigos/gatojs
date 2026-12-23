@@ -519,19 +519,19 @@ Versions: none (integration branch).
 
 Seams (the Mail tab is the model for each file):
 
-- `src/shared/lib/devtools/kinds.ts`: `export interface ServiceCallEntryData { service: string; method: string; path: string; status: number | null; code: string | null; attempts: number; durationMs: number; requestId: string | null; organizationId: string | null; actorUserId: string | null }`.
+- `src/shared/lib/devtools/kinds.ts`: `export interface ServiceCallEntryData { service: string; method: string; path: string; status: number | null; code: string | null; problem: string | null; attempts: number; durationMs: number; requestId: string | null; organizationId: string | null; actorUserId: string | null }`.
 - `src/shared/lib/external-services/observe.ts`: `devtoolsProbe.record("devtools.service-call", …)` for successful and failed calls.
 - `src/features/devtools/contracts/views/services.ts`: `export function buildServiceRows(entries: readonly DevtoolsEntry[]): ServiceRow[]`, newest first, skipping entries of another shape.
 - `src/features/devtools/components/services-tab.tsx` (`"use client"`), `src/features/devtools/devtools.ts` (id `devtools.services`, priority `70`, label `Services`, kinds `["devtools.service-call"]`), `extension-points.json`, `i18n/{en,pl}.json`; then `npm run gato -- generate`.
 
 ### Behaviors
 
-1. A successful `GET` for `ORG-1` -> one entry with `status: 200`, `code: null`, `attempts: 1`, `path: "/v1/reports/{reportId}"`. A failed one -> `code: "core.external-busy"`, `status: 429`.
+1. A successful `GET` for `ORG-1` -> one entry with `status: 200`, `code: null`, `attempts: 1`, `path: "/v1/reports/{reportId}"`. A failed one -> `code: "core.external-busy"`, `status: 429`. A service without configuration -> `code: "core.external-unavailable"`, `problem: "not-configured"`; the tab shows the problem next to the code, because one code has several causes.
 2. The entry has no filled path, query, body, header or secret.
 3. No dev console installed (production, worker) -> nothing recorded, the call works.
 4. `buildServiceRows`: two entries with `seq` 1 and 2 -> 2 first; an entry with `data: null`, an array or a missing `service` -> skipped.
 5. The tab with no rows -> `No service calls in this request` (`en`), `Brak wywołań usług w tym żądaniu` (`pl`). A system call -> `System call`. An error code is shown in an element with `role="alert"`.
-6. `devtoolsTabs` holds `devtools.mail` and `devtools.services`. The existing test that expects exactly one tab (`src/features/devtools/__tests__/devtools-mail-registration.test.ts:15`) is updated by `test-writer`.
+6. `devtoolsTabs` holds `devtools.mail` and `devtools.services`. The existing test that expects exactly one tab (`src/features/devtools/__tests__/devtools-mail-registration.test.ts:15`) and `module.test.ts`, which checks the exact extension points, are updated by `test-writer`.
 
 ### Mutations to kill
 
