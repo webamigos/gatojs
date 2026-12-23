@@ -440,8 +440,11 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 32. A body that JSON cannot hold (a circular object, a `BigInt`, a function) -> `ServiceRequestError` `the body cannot be sent as JSON`, without a `cause` and without a property name of the body; nothing sent.
 33. `problem` in the log for a `2xx` answer that cannot be used: `not-json` for a body that is not JSON, `schema-mismatch` for one that does not match or whose transform throws. The issues of the schema are not logged, because they can quote the response.
 34. A `ServiceRequestError` in a job is final: `toProcessorError` -> `UnrecoverableError`, and the in-memory runtime makes one attempt. It is a mistake in the code, and a repeat cannot help.
+35. A caller without a usable identity is refused and nothing is sent. A blank `organizationId` (`"  "`) -> `ServiceRequestError` `A call on behalf of a caller needs an organizationId`. A blank `userId` in an `OrgContext` or a blank `actorUserId` in a job origin (`""`, `"  "`) -> `ServiceRequestError` `A call on behalf of a user needs a user id`. A job origin that also has `userId: undefined` is still a job origin: the actor is its `actorUserId`.
 
 Behaviors 29 to 34 come from the review of E5. Behavior 30 makes D2 (`null` means "never repeat this call") hold in jobs too; the "retries" column of the table in D7 is about calls that may be repeated.
+
+A job that times out in the middle of a write with a `null` key still runs again by the rules of the job, as it does after a crash of the worker. The guide (E8) says it: a write from a job needs a key, or `attempts: 1`.
 
 Left for later: when the tenant guard (`feat/tenant-guard`) is on `main`, `call` in a request also refuses a caller of another organization than the scope of the request.
 
