@@ -20,6 +20,7 @@ function serviceData(
     path: "/v1/reports/{reportId}",
     status: 200,
     code: null,
+    problem: null,
     attempts: 1,
     durationMs: 12,
     requestId: "request-a",
@@ -104,6 +105,25 @@ describe("Services tab rows", () => {
 
     expect(screen.getByRole("alert").textContent).toBe("core.external-busy");
     expect(screen.getByRole("listitem")).toHaveTextContent("429");
+  });
+
+  it("shows the problem next to the code in the alert", () => {
+    render(
+      view([
+        serviceEntry(
+          1,
+          serviceData({
+            status: null,
+            code: "core.external-unavailable",
+            problem: "not-configured",
+          }),
+        ),
+      ]),
+    );
+
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /^core\.external-unavailable\W+not-configured$/,
+    );
   });
 
   it("shows no alert for a successful call", () => {

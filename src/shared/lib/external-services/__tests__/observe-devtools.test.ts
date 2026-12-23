@@ -11,6 +11,7 @@ import {
 } from "@/shared/lib/external-services/observe";
 import {
   fakeExternalService,
+  type ServiceAnswer,
   type ServiceFake,
 } from "@/shared/lib/external-services/testing";
 import { captureLogs, type LogCapture } from "@/test/logs";
@@ -70,6 +71,7 @@ describe("a service call with the dev console installed", () => {
         path: "/v1/reports/{reportId}",
         status: 200,
         code: null,
+        problem: null,
         attempts: 1,
         durationMs: 0,
         requestId: expect.stringMatching(UUID),
@@ -97,6 +99,7 @@ describe("a service call with the dev console installed", () => {
         path: "/v1/reports/{reportId}",
         status: 429,
         code: "core.external-busy",
+        problem: null,
         attempts: 1,
         durationMs: 0,
         requestId: expect.stringMatching(UUID),
@@ -121,6 +124,7 @@ describe("a service call with the dev console installed", () => {
         path: "/v1/reports/{reportId}",
         status: 200,
         code: null,
+        problem: null,
         attempts: 1,
         durationMs: 0,
         requestId: expect.stringMatching(UUID),
@@ -138,24 +142,39 @@ describe("a service call with the dev console installed", () => {
     });
 
     expect(recordedServiceCalls()).toEqual([
-      expect.objectContaining({ status: 503, attempts: 3 }),
+      expect.objectContaining({ status: 503, problem: null, attempts: 3 }),
     ]);
   });
 
-  it("records a call without an answer with a null status", async () => {
-    fake.on("GET", "/v1/reports/{reportId}", { failure: "tls" });
+  it.each<[string, ServiceAnswer, number | null, string]>([
+    ["tls", { failure: "tls" }, null, "core.external-unavailable"],
+    ["timeout", { failure: "timeout" }, null, "core.external-timeout"],
+    [
+      "not-json",
+      { status: 200, text: "<html></html>" },
+      200,
+      "core.external-bad-response",
+    ],
+    [
+      "schema-mismatch",
+      { status: 200, json: { id: 1 } },
+      200,
+      "core.external-bad-response",
+    ],
+  ])(
+    "records the problem %s next to the status and the code",
+    async (problem, answer, status, code) => {
+      fake.on("GET", "/v1/reports/{reportId}", answer);
 
-    await expect(reports.call(CALLER, GET_REPORT)).rejects.toMatchObject({
-      code: "core.external-unavailable",
-    });
+      await expect(reports.call(CALLER, GET_REPORT)).rejects.toMatchObject({
+        code,
+      });
 
-    expect(recordedServiceCalls()).toEqual([
-      expect.objectContaining({
-        status: null,
-        code: "core.external-unavailable",
-      }),
-    ]);
-  });
+      expect(recordedServiceCalls()).toEqual([
+        expect.objectContaining({ status, code, problem }),
+      ]);
+    },
+  );
 
   it("records a call to a service that is not configured", async () => {
     const billing = defineExternalService({ id: "billing", env: () => null });
@@ -171,6 +190,7 @@ describe("a service call with the dev console installed", () => {
         path: "/v1/reports/{reportId}",
         status: null,
         code: "core.external-unavailable",
+        problem: "not-configured",
         attempts: 0,
         durationMs: 0,
         requestId: null,
