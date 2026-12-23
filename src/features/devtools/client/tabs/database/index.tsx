@@ -28,6 +28,7 @@ const BADGE_VARIANT = {
   slow: "warning",
   refused: "destructive",
   bypass: "info",
+  warned: "warning",
 } as const;
 
 function Field({ label, children }: { label: string; children: ReactNode }) {

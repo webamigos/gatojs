@@ -12,7 +12,11 @@ const { settings } = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
 }));
 
-vi.mock("@/gato.config", () => ({ default: settings }));
+vi.mock("@/gato.config", () => ({
+  default: Object.assign(settings, {
+    security: { requestTenantGuard: "error" },
+  }),
+}));
 vi.mock("@/server-registry.generated", async () => ({
   signupFieldDefinitions: [],
   signupHandlers: [],

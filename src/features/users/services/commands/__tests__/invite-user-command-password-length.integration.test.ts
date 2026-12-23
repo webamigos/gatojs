@@ -6,7 +6,9 @@ const { currentHeaders, settings } = vi.hoisted(() => ({
   settings: { auth: { password: { minLength: 128 } } },
 }));
 
-vi.mock("@/gato.config", () => ({ default: settings }));
+vi.mock("@/gato.config", () => ({
+  default: { ...settings, security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/server-registry.generated", async () => ({
   signupFieldDefinitions: [],
   signupHandlers: [],

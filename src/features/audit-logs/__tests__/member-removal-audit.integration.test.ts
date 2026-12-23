@@ -9,6 +9,9 @@ const { currentSession } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next-intl/server", () => ({
@@ -29,7 +32,10 @@ vi.mock("@/shared/lib/auth", () => ({
 
 import { removeUserCommand } from "@/features/users/services/commands/remove-user-command";
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import {
+  runInRequestOrganization,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 import {
   createOrganization,
   createSession,
@@ -114,6 +120,31 @@ describe("the member.removed rows of a removed account", () => {
     const result = await removeUserCommand({ userId: u.id });
 
     expect(result.success).toBe(true);
+    expect(await memberRemovedRows()).toEqual([
+      {
+        organizationId: orgA.id,
+        userId: admin.id,
+        entityType: "member",
+        entityId: memberInA.id,
+        oldData: { userId: u.id, role: "member" },
+      },
+      {
+        organizationId: orgB.id,
+        userId: admin.id,
+        entityType: "member",
+        entityId: memberInB.id,
+        oldData: { userId: u.id, role: "admin" },
+      },
+    ]);
+  });
+
+  it("of a removal inside the request scope of C are still one in A and one in B", async () => {
+    const result = await runInRequestOrganization(
+      { organizationId: orgC.id },
+      () => removeUserCommand({ userId: u.id }),
+    );
+
+    expect(result).toEqual({ success: true, data: { userId: u.id } });
     expect(await memberRemovedRows()).toEqual([
       {
         organizationId: orgA.id,

@@ -37,6 +37,7 @@ vi.mock("@/features/audit-logs/services/queries/audit-log-queries", () => ({
 vi.mock("@/i18n/routing", () => ({ redirect: vi.fn(), Link: "a" }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/shared/lib/auth/request-auth", () => ({
+  rememberRequestOrganization: vi.fn(),
   readAuthoritativeSession: vi.fn(async () => ({
     user: { id: "user-1", role: "user" },
     session: { id: "session-1", activeOrganizationId: "org-1" },

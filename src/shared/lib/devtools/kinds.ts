@@ -137,7 +137,7 @@ export interface QueryEntryData {
 export interface TenantScopeEntryData {
   model: string;
   operation: string;
-  outcome: "refused" | "bypass";
+  outcome: "refused" | "bypass" | "warned";
   reason: string | null;
 }
 

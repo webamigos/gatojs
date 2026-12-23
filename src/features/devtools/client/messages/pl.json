@@ -164,7 +164,8 @@
       "possible-n-plus-one": "możliwe N+1",
       "slow": "wolne",
       "refused": "odmowa",
-      "bypass": "bypass"
+      "bypass": "bypass",
+      "warned": "ostrzeżenie"
     },
     "details": {
       "duration": "Czas trwania",

@@ -34,18 +34,31 @@ export interface CommandTrace {
   parsed(input: CommandInput): void;
   rejectedAt(step: string): void;
   thrown(error: unknown): void;
+  failedStep(): string | null;
   record(result: OperationResult<unknown>): void;
 }
 
-export const NO_COMMAND_TRACE: CommandTrace = {
-  step: (_name, run) => run(),
-  session: () => undefined,
-  confirmed: () => undefined,
-  parsed: () => undefined,
-  rejectedAt: () => undefined,
-  thrown: () => undefined,
-  record: () => undefined,
-};
+export function createFailedStepTrace(): CommandTrace {
+  let failedAt: string | null = null;
+
+  return {
+    async step(name, run) {
+      try {
+        return await run();
+      } catch (error) {
+        failedAt = name;
+        throw error;
+      }
+    },
+    session: () => undefined,
+    confirmed: () => undefined,
+    parsed: () => undefined,
+    rejectedAt: () => undefined,
+    thrown: () => undefined,
+    failedStep: () => failedAt,
+    record: () => undefined,
+  };
+}
 
 function timedStep(
   name: string,
@@ -91,6 +104,7 @@ export function createCommandTrace(command: TracedCommand): CommandTrace {
     thrown(error) {
       thrown = summarizeThrown(error);
     },
+    failedStep: () => failedAt,
     record(result) {
       devtoolsProbe.record("command", () => ({
         key: command.key,

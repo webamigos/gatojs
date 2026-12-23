@@ -1,5 +1,6 @@
 import { USER_ROLES, type UserRole } from "@/shared/lib/auth/roles";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { announceRemovedMemberships } from "./announce-removed-memberships";
 import {
   lockAdminSet,
@@ -236,9 +237,13 @@ async function removeInTransaction(
       if ((await soleOwnerOrganizationCount(tx, input.userId)) > 0) {
         return { outcome: "last-owner", organizationIds: [] };
       }
-      const memberships = await tx.member.findMany({
-        where: { userId: input.userId },
-      });
+      const memberships = await withoutTenantScope(
+        "users: memberships of a removed user",
+        () =>
+          tx.member.findMany({
+            where: { userId: input.userId },
+          }),
+      );
       const afterCommit = await announceRemovedMemberships(
         tx,
         memberships,

@@ -1,11 +1,13 @@
 import { emitEvent } from "@/shared/lib/events/emit-event";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
+import { runForOrganization } from "@/shared/lib/tenant-scope";
 import {
   buildImpersonationStarted,
   buildImpersonationStopped,
   type ImpersonationEmit,
   type ImpersonationSession,
+  type OrganizationImpersonationSession,
 } from "./impersonation-events";
 
 type ImpersonationPhase = "started" | "stopped";
@@ -37,31 +39,41 @@ function logPhase(phase: ImpersonationPhase, emit: ImpersonationEmit): void {
   logger.info(`[AUTH] impersonation ${phase}`, common);
 }
 
+async function announceImpersonation(
+  phase: ImpersonationPhase,
+  session: OrganizationImpersonationSession,
+): Promise<void> {
+  const membership = await actorHasMembership(
+    session.activeOrganizationId,
+    session.impersonatedBy,
+  );
+  const emit =
+    phase === "started"
+      ? buildImpersonationStarted(session, membership)
+      : buildImpersonationStopped(session, new Date(), membership);
+  logPhase(phase, emit);
+  await emitEvent(emit.origin, emit.name, emit.payload);
+}
+
 export async function recordImpersonation(
   phase: ImpersonationPhase,
   session: ImpersonationSession,
 ): Promise<void> {
+  const { activeOrganizationId } = session;
+  if (!activeOrganizationId) {
+    logger.error("[AUTH] impersonation event skipped", {
+      phase,
+      sessionId: session.id,
+      reason: "no active organization",
+    });
+    return;
+  }
   try {
-    const membership = session.activeOrganizationId
-      ? await actorHasMembership(
-          session.activeOrganizationId,
-          session.impersonatedBy,
-        )
-      : false;
-    const emit =
-      phase === "started"
-        ? buildImpersonationStarted(session, membership)
-        : buildImpersonationStopped(session, new Date(), membership);
-    if (emit === null) {
-      logger.error("[AUTH] impersonation event skipped", {
-        phase,
-        sessionId: session.id,
-        reason: "no active organization",
-      });
-      return;
-    }
-    logPhase(phase, emit);
-    await emitEvent(emit.origin, emit.name, emit.payload);
+    await runForOrganization(
+      activeOrganizationId,
+      "auth: impersonation belongs to the target's organization",
+      () => announceImpersonation(phase, { ...session, activeOrganizationId }),
+    );
   } catch (error) {
     logger.error("[AUTH] impersonation event failed", {
       phase,

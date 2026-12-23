@@ -1,17 +1,18 @@
 import { Prisma } from "@/generated/prisma/client";
 import {
-  ORGANIZATION_FIELD,
   isOrganizationRelationWithin,
   isOrganizationValueWithin,
-  isRecord,
   isWherePinnedTo,
 } from "./organization-scope-check";
+import { ORGANIZATION_FIELD, isRecord } from "./organization-scope-model";
 
-export {
-  SCOPE_WRITABLE_IDENTITY_MODELS,
-  isModelQueryWithinOrganization,
-} from "./organization-scope-check";
-export type { ScopeDataModel, ScopeField } from "./organization-scope-check";
+export { isModelQueryWithinOrganization } from "./organization-scope-check";
+export { SCOPE_WRITABLE_IDENTITY_MODELS } from "./organization-scope-model";
+export type {
+  ScopeDataModel,
+  ScopeField,
+  ScopeRules,
+} from "./organization-scope-model";
 const UNGUARDED_MODELS: readonly string[] = ["Member", "Invitation"];
 
 const WHERE_OPERATIONS: readonly string[] = [
@@ -38,7 +39,9 @@ const CREATE_MANY_OPERATIONS: readonly string[] = [
 export type TenantScopeViolation =
   | "missing-organization-filter"
   | "outside-job-organization"
-  | "raw-query-in-job";
+  | "raw-query-in-job"
+  | "outside-request-organization"
+  | "raw-query-in-request";
 
 function lowercaseFirst(value: string): string {
   return value.charAt(0).toLowerCase() + value.slice(1);
@@ -54,6 +57,12 @@ function violationMessage(
   }
   if (violation === "raw-query-in-job") {
     return `${operation} is not allowed in an organization job`;
+  }
+  if (violation === "outside-request-organization") {
+    return `${lowercaseFirst(model)}.${operation} is outside the organization of this request. Filter by the organizationId of the organization context, also in nested relations, or use withoutTenantScope(reason, …).`;
+  }
+  if (violation === "raw-query-in-request") {
+    return `${operation} is not allowed inside an organization request. Use withoutTenantScope(reason, …) and filter by organizationId in the SQL.`;
   }
   return `Query ${model}.${operation} has no organizationId filter. Add an organization filter or use withoutTenantScope(reason, …).`;
 }

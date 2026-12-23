@@ -17,7 +17,10 @@ const { mockPrisma, mockEnv } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 vi.mock("@/i18n/load-messages", () => ({
   loadMessages: vi.fn(async () => ({})),
 }));

@@ -15,7 +15,10 @@ const { envOverrides, currentHeaders } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/gato.config", () => ({
-  default: { auth: { emailVerification: "required" } },
+  default: {
+    auth: { emailVerification: "required" },
+    security: { requestTenantGuard: "error" },
+  },
 }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => currentHeaders.value),

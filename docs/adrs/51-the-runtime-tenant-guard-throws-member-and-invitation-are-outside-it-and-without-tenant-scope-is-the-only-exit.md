@@ -1,6 +1,6 @@
 # ADR-51: The runtime organization guard throws; `Member` and `Invitation` are outside it; `withoutTenantScope` is the only exit
 
-**Status:** Accepted
+**Status:** Accepted (amended 2026-12-23 by [ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md): inside a request scope the guard checks more, see the amendment)
 **Date:** 2026-11-21
 **Decided by:** Patryk with an agent (the Ragen harness research: the harness spec, §4); the plan executor (Task 2: the model list from `Prisma.ModelName` and `Prisma.<Model>ScalarFieldEnum`, `guardTenantQuery` with an injected `isScoped` for core tests without module models, a `{ id, organizationId }` filter on the `lastUsedAt` write instead of an exemption)
 
@@ -30,6 +30,23 @@
 - Raw SQL, queries through a nested relation (`include`, a relation `select`, a nested write from a parent model), `Member` and `Invitation` stay outside the guard.
 - The guard does not check that the filter points at the active organization. An isolation test with two organizations stays mandatory ([ADR-07](07-domain-queries-filter-by-organization-id-from-get-org-context.md)).
 - The core has no model covered by the guard, so core tests check `guardTenantQuery` with an injected `isScoped`, and the tests of `isTenantScoped("ApiKey" | "AuditLog" | "Upload")` and the test on a real database live in module directories.
+
+## Amendment: the request scope
+
+2026-12-23, with [ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md). Outside a scope this ADR stays as it is.
+
+- **Inside a request scope the guard also checks what this ADR left out:** the organization the filter names, nested reads and writes, `Member`, `Invitation` and raw SQL. With `security.requestTenantGuard: "warn"` it logs these cases instead of refusing them. In an organization job the same things are refused ([ADR-75](75-an-organization-jobs-queries-are-held-to-its-organization-by-the-tenant-scope-guard.md)).
+- **better-auth has its own client,** `authPrisma`, with the check of this ADR and without the request scope. It no longer gets the same client as the rest of the code.
+- **`withoutTenantScope` has more callers than the two above.** `grep -rn "withoutTenantScope(" src` lists them. The groups on 2026-12-23:
+
+  | Why the code reads across organizations                   | Where                                                                                                                        |
+  | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+  | The organization is not known before the read             | `authenticate-api-key.ts`, `read-upload.ts`, `signup-membership.ts`, `signup-decision.ts`, `default-organization-query.ts`   |
+  | Account administration covers all organizations of a user | `last-admin-guard.ts`, `row-locks.ts`, `account-write.ts` in `src/features/users/services/commands/`                         |
+  | The switcher lists all organizations of a user            | `switchable-organizations-query.ts`                                                                                          |
+  | An event belongs to another organization                  | `impersonation-emit.ts`, `announce-removed-memberships.ts`                                                                   |
+  | The jobs module works for all organizations               | `insert.ts`, `prune.ts` and `stats.ts` in `src/features/jobs/outbox/`, `organization-schedules.ts`, `jobs-overview-query.ts` |
+  | Module setup looks for organizations that still need it   | `src/shared/lib/modules/setup.ts`                                                                                            |
 
 ## Enforcement
 

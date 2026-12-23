@@ -37,7 +37,7 @@ vi.mock("@/server-registry.generated", () => ({
   signupHandlers: [],
 }));
 vi.mock("@/gato.config", () => ({ default: {} }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {}, authPrisma: {} }));
 
 const REQUIRED_TEXT: SignupFieldDefinition = {
   id: "fixture.company",

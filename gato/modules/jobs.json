@@ -1,8 +1,8 @@
 {
   "name": "jobs",
-  "version": "0.15.0",
+  "version": "0.15.2",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
-  "requiresCore": ">=0.80.0",
+  "requiresCore": ">=0.81.0",
   "requires": [],
   "files": [
     "prisma/schema/jobs.prisma",
@@ -16,7 +16,7 @@
   "dependencies": {
     "@bull-board/api": "9.14.0",
     "@bull-board/express": "9.14.0",
-    "bullmq": "6.7.16",
+    "bullmq": "6.9.0",
     "cron-parser": "5.10.7",
     "express": "5.3.0",
     "ioredis": "6.2.0"

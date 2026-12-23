@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFakePrisma, type FakeTables } from "@/test/fake-prisma";
-import type { SwitchableOrganization } from "../../../contracts/organization-switcher.types";
 
 const { database, mockGetSession } = vi.hoisted(() => ({
   database: { prisma: null as unknown as Record<string, unknown> },
@@ -75,13 +74,6 @@ function signInAs(userId: string, role: string) {
   });
 }
 
-function byName(
-  left: SwitchableOrganization,
-  right: SwitchableOrganization,
-): number {
-  return left.name.localeCompare(right.name);
-}
-
 describe("getSwitchableOrganizationsQuery", () => {
   beforeEach(() => {
     mockGetSession.mockReset();
@@ -101,12 +93,32 @@ describe("getSwitchableOrganizationsQuery", () => {
   it("użytkownik → tylko jego członkostwa", async () => {
     signInAs("u-carol", "user");
 
-    const organizations = await getSwitchableOrganizationsQuery();
-
-    expect([...organizations].sort(byName)).toEqual([
+    await expect(getSwitchableOrganizationsQuery()).resolves.toEqual([
       { id: "org-b", name: "Beta", isMember: true },
       { id: "org-g", name: "Gamma", isMember: true },
     ]);
+  });
+
+  it("sorts the user's organizations by name, not by the order of joining", async () => {
+    tables.members.reverse();
+    signInAs("u-carol", "user");
+
+    await expect(getSwitchableOrganizationsQuery()).resolves.toEqual([
+      { id: "org-b", name: "Beta", isMember: true },
+      { id: "org-g", name: "Gamma", isMember: true },
+    ]);
+  });
+
+  it("loads only the id and the name of the user's organizations", async () => {
+    const { prisma } = createFakePrisma(tables);
+    database.prisma = prisma;
+    signInAs("u-admin", "admin");
+
+    await getSwitchableOrganizationsQuery();
+
+    await expect(
+      prisma.member.findMany.mock.results[0]?.value,
+    ).resolves.toEqual([{ organization: { id: "org-a", name: "Alfa" } }]);
   });
 
   it("globalny admin → tylko jego członkostwa, nie wszystkie organizacje", async () => {
