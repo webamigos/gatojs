@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { resolveTargetEnv } from "@gatojs/env";
 import { project } from "@/shared/config/project";
+import { existingCallLog } from "@/shared/lib/call-log/shared-call-log";
 import { prisma } from "@/shared/lib/prisma";
 import { assertIntegrationTargetEnv, assertTestDatabase } from "./database-url";
 
@@ -28,9 +29,22 @@ function purgeJobQueues(): void {
   jobQueuesPurged = true;
 }
 
+// WHY: an insert of the call log and the TRUNCATE lock the same tables in opposite order, so
+// an insert that still runs in the background can deadlock with it.
+async function writePendingCalls(): Promise<void> {
+  const callLog = existingCallLog();
+  if (callLog === undefined) {
+    return;
+  }
+  const { buffer, refusals } = callLog;
+  refusals.drain().forEach((sum) => buffer.add(sum));
+  await buffer.flush();
+}
+
 export async function resetDatabase(): Promise<void> {
   assertTestDatabase(process.env.DATABASE_URL ?? "");
   assertIntegrationTargetEnv(resolveTargetEnv(process.env));
+  await writePendingCalls();
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} RESTART IDENTITY CASCADE`,
   );
