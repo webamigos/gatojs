@@ -124,6 +124,16 @@ describe("URL attributes of an exported span", () => {
     ).toBe("/reset-password");
   });
 
+  it("a long path in a text attribute stays and is cleaned in time", async () => {
+    const path = "/".repeat(100_000);
+    const start = performance.now();
+
+    const exported = await exportedAttribute("custom.path", path);
+
+    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(exported).toBe(path);
+  });
+
   test.prop([fc.string({ unit: "binary" })])(
     "whatever the query holds, http.target ends before it",
     async (query) => {
