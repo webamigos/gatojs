@@ -9,10 +9,11 @@ import {
 } from "vitest";
 import type { DomainEvent } from "@/shared/lib/events";
 
-const { guard, received, handlerScopes } = vi.hoisted(() => ({
+const { guard, received, handlerScopes, handler } = vi.hoisted(() => ({
   guard: { security: { requestTenantGuard: "error" } },
   received: [] as unknown[],
   handlerScopes: [] as unknown[],
+  handler: { fails: false },
 }));
 
 vi.mock("@/gato.config", () => ({ default: guard }));
@@ -56,6 +57,9 @@ vi.mock("@/server-registry.generated", async () => {
             organizationId,
             scope: currentRequestOrganization(),
           });
+          if (handler.fails) {
+            throw new Error("handler down");
+          }
         },
       },
     ],
@@ -121,6 +125,7 @@ beforeEach(async () => {
   guard.security.requestTenantGuard = "error";
   received.length = 0;
   handlerScopes.length = 0;
+  handler.fails = false;
   await resetDatabase();
   const alice = await createUser({ email: "alice@both.example" });
   orgA = await createOrganization({
@@ -206,4 +211,56 @@ describe("a sign-up with an invitation to B outside a request scope", () => {
       { organizationId: orgB.id, scope: undefined },
     ]);
   });
+});
+
+describe("a sign-up with an invitation to B whose sign-up handler fails", () => {
+  async function expectUndoneSignup(run: () => Promise<unknown>) {
+    handler.fails = true;
+
+    await expect(run()).rejects.toMatchObject({
+      status: "BAD_REQUEST",
+      body: { code: "SIGNUP_HANDLER_FAILED" },
+    });
+
+    expect(handlerScopes).toHaveLength(1);
+    await expect(
+      prisma.user.findMany({ select: { email: true } }),
+    ).resolves.toEqual([{ email: "alice@both.example" }]);
+    await expect(
+      prisma.member.findMany({
+        where: { organizationId: orgB.id },
+        select: { role: true, user: { select: { email: true } } },
+      }),
+    ).resolves.toEqual([
+      { role: "owner", user: { email: "alice@both.example" } },
+    ]);
+    await expect(
+      prisma.invitation.findUniqueOrThrow({
+        where: { id: invitationId },
+        select: { status: true },
+      }),
+    ).resolves.toEqual({ status: "pending" });
+    expect(received).toEqual([]);
+    expect(
+      logs.records
+        .filter(
+          ({ level, message }) =>
+            level === "error" || message.startsWith("[TENANT]"),
+        )
+        .map(({ message }) => message),
+    ).toEqual(["[AUTH] Sign-up handler failed"]);
+  }
+
+  it("leaves no user and no membership, and the invitation pending, without a request scope", async () => {
+    await expectUndoneSignup(signUp);
+  });
+
+  it.each(["error", "warn"])(
+    "leaves the same inside the request scope of A in %s mode",
+    async (mode) => {
+      guard.security.requestTenantGuard = mode;
+
+      await expectUndoneSignup(signUpInA);
+    },
+  );
 });
