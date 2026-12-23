@@ -137,6 +137,34 @@ describe("an abort outside a request", () => {
     expect(logs.records).toEqual([]);
   });
 
+  it("between a 503 and the wait stops the call without waiting", async () => {
+    const server = await startService({ status: 503 }, FOUND);
+    // WHY: the client draws the jitter after the answer and before the wait, the only moment between the two.
+    const jitter = vi.spyOn(Math, "random").mockImplementation(() => {
+      controller.abort(reason);
+      return 0.5;
+    });
+
+    const ending = endingOf(
+      reportsAt(server.url).call(CALLER, {
+        ...LIST,
+        signal: controller.signal,
+      }),
+    );
+    await until(
+      () => jitter.mock.calls.length > 0,
+      () => "the client did not plan a wait",
+    );
+    await pass(60_000);
+
+    const ended = await ending;
+    expect(ended).toHaveProperty("error", reason);
+    expect(ended.atMs).toBe(0);
+    expect(timerDelays()).not.toContain(200);
+    expect(server.arrivals).toHaveLength(1);
+    expect(logs.records).toEqual([]);
+  });
+
   it("after a good answer arrived does not take the result away", async () => {
     const server = await startService(FOUND);
 
