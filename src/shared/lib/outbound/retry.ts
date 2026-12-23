@@ -13,11 +13,8 @@ const RFC_850_DATE =
 const ASCTIME_DATE =
   /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}$/;
 
-function secondsUntil(time: number, now: Date): number | undefined {
-  const milliseconds = time - now.getTime();
-  return Number.isNaN(milliseconds)
-    ? undefined
-    : Math.max(0, Math.ceil(milliseconds / 1000));
+function secondsUntil(time: number, now: Date): number {
+  return Math.max(0, Math.ceil((time - now.getTime()) / 1000));
 }
 
 // WHY: Date.parse also reads texts such as "1.5" and "-5" as dates, and an asctime date, which
@@ -39,7 +36,12 @@ export function parseRetryAfter(
   if (WHOLE_SECONDS.test(text)) {
     return Math.min(Number(text), Number.MAX_SAFE_INTEGER);
   }
-  return secondsUntil(parseHttpDate(text), now);
+  const time = parseHttpDate(text);
+  const writtenDay = Number(text.split(/\D+/)[1]);
+  // WHY: Date.parse moves 31 February and the hour 24 to a later day instead of refusing them.
+  return new Date(time).getUTCDate() === writtenDay
+    ? secondsUntil(time, now)
+    : undefined;
 }
 
 export function withJitter(
