@@ -644,6 +644,61 @@ describe("a helper outside the features", () => {
       }),
     ).toEqual([]);
   });
+
+  it.each([
+    ["an import", 'import { auth } from "@/shared/lib/auth";', ""],
+    [
+      "a dynamic import",
+      "",
+      '  const { auth } = await import("@/shared/lib/auth");',
+    ],
+  ])(
+    "that reads the session through %s of the auth setup gets no scope from a hook of that setup",
+    (_name, atTop, inBody) => {
+      expect(
+        check({
+          [ROUTE]: lines(
+            'import { readContext } from "@/features/x/services/service";',
+            "export async function GET() { return Response.json(await readContext()); }",
+          ),
+          [SERVICE]: lines(
+            IMPORT_CONTEXT,
+            atTop,
+            "export async function readContext() {",
+            inBody,
+            "  const session = await auth.api.getSession();",
+            "  return session ? getOrgContext() : null;",
+            "}",
+          ),
+          "src/shared/lib/auth/index.ts": lines(
+            IMPORT_SCOPE,
+            "export const auth = betterAuth({",
+            "  after: (session) => runInRequestOrganization(session, async () => record(session)),",
+            "});",
+          ),
+        }),
+      ).toEqual([ROUTE_GET_REPORTED]);
+    },
+  );
+
+  it("named runCommand in a feature is not the command runner", () => {
+    expect(
+      check({
+        [ACTIONS]: lines(
+          '"use server";',
+          'import { runCommand } from "./services/run-command";',
+          IMPORT_CONTEXT,
+          "export async function list() { return runCommand(await getOrgContext()); }",
+        ),
+        "src/features/x/services/run-command.ts": lines(
+          IMPORT_PRISMA,
+          "export async function runCommand({ organizationId }: OrgContext) {",
+          "  return prisma.member.count({ where: { organizationId } });",
+          "}",
+        ),
+      }),
+    ).toEqual([LIST_REPORTED]);
+  });
 });
 
 describe("the ways to reach a service", () => {
