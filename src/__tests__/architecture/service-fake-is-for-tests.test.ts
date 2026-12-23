@@ -121,6 +121,56 @@ describe("findServiceFakeViolations", () => {
     expect(findServiceFakeViolations(root)).toEqual([]);
   });
 
+  it.each([
+    [
+      "an alias import",
+      'import { setOverride } from "@/shared/lib/external-services/transport-override";\nexport const x = setOverride;\n',
+    ],
+    [
+      "a relative import",
+      'import { setOverride } from "../../../shared/lib/external-services/transport-override";\nexport const x = setOverride;\n',
+    ],
+    [
+      "a re-export",
+      'export * from "@/shared/lib/external-services/transport-override";\n',
+    ],
+    [
+      "a dynamic import",
+      'export const load = () => import("@/shared/lib/external-services/transport-override");\n',
+    ],
+  ])("flags %s of the transport override", (_form, source) => {
+    write(PRODUCTION, source);
+
+    expect(findServiceFakeViolations(root)).toEqual([
+      "src/features/reports/services/x.ts imports the fake of external services; only tests may use it",
+    ]);
+  });
+
+  it("flags the transport override in a directory whose name only starts with external-services", () => {
+    write(
+      "src/shared/lib/external-services-extra/x.ts",
+      'import "../external-services/transport-override";\nexport {};\n',
+    );
+
+    expect(findServiceFakeViolations(root)).toEqual([
+      "src/shared/lib/external-services-extra/x.ts imports the fake of external services; only tests may use it",
+    ]);
+  });
+
+  it.each([
+    "src/shared/lib/external-services/service-call.ts",
+    "src/shared/lib/external-services/testing.ts",
+    "src/shared/lib/external-services/__tests__/x.test.ts",
+    "src/features/reports/services/__tests__/x.test.ts",
+  ])("allows the transport override in %s", (file) => {
+    write(
+      file,
+      'import { setOverride } from "@/shared/lib/external-services/transport-override";\nexport const x = setOverride;\n',
+    );
+
+    expect(findServiceFakeViolations(root)).toEqual([]);
+  });
+
   it("passes the public index, other testing files and longer names", () => {
     write(
       PRODUCTION,

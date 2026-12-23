@@ -84,6 +84,9 @@ describe("the signature check of the fake", () => {
     await expect(createReport()).rejects.toMatchObject({
       message: "fake reports: the signature does not verify",
     });
+    expect(() => fake.restore()).toThrow(
+      /^fake reports: the signature does not verify$/,
+    );
   });
 
   it("covers every attempt of a call", async () => {
@@ -103,5 +106,8 @@ describe("the signature check of the fake", () => {
     ).rejects.toMatchObject({
       message: "fake reports: the signature does not verify",
     });
+    expect(() => fake.restore()).toThrow(
+      /^fake reports: the signature does not verify$/,
+    );
   });
 });

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   defineExternalService,
@@ -8,6 +8,7 @@ import {
   fakeExternalService,
   type ServiceFake,
 } from "@/shared/lib/external-services/testing";
+import { SafeFetchError } from "@/shared/lib/outbound/safe-fetch-error";
 import {
   CALLER,
   endWorld,
@@ -37,6 +38,15 @@ function fakeOf(service: ExternalService): ServiceFake {
   const fake = fakeExternalService(service);
   active.push(fake);
   return fake;
+}
+
+function thrownBy(action: () => void): unknown {
+  try {
+    action();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
 }
 
 beforeEach(() => freezeTime());
@@ -118,6 +128,67 @@ describe("a call without a registered answer", () => {
 
     expect(() => billingFake.restore()).not.toThrow();
     expect(() => reportsFake.restore()).toThrow(NO_ANSWER);
+  });
+});
+
+describe("an answer function that throws", () => {
+  it.each([
+    ["an error of the test", new Error("unexpected title")],
+    ["an error that the transport also uses", new SafeFetchError("timeout")],
+  ])("passes on %s unchanged, once", async (_name, problem) => {
+    const fake = fakeOf(reports);
+    const answer = vi.fn(() => {
+      throw problem;
+    });
+    fake.on("GET", "/v1/reports", answer);
+
+    const caught = await read(reports, "/v1/reports").catch(
+      (error: unknown) => error,
+    );
+
+    expect(caught).toBe(problem);
+    expect(answer).toHaveBeenCalledTimes(1);
+    expect(thrownBy(() => fake.restore())).toBe(problem);
+  });
+});
+
+describe("several errors of one fake", () => {
+  it("leave the first one for restore(), a missing answer", async () => {
+    const fake = fakeOf(reports);
+    fake.on("GET", "/v1/reports", () => {
+      throw new Error("unexpected title");
+    });
+    await expect(read(reports, "/v1/other")).rejects.toThrow(NO_ANSWER);
+    await expect(read(reports, "/v1/reports")).rejects.toThrow(
+      "unexpected title",
+    );
+
+    expect(() => fake.restore()).toThrow(NO_ANSWER);
+  });
+
+  it("leave the first one for restore(), an answer function that threw", async () => {
+    const fake = fakeOf(reports);
+    fake.on("GET", "/v1/reports", () => {
+      throw new Error("unexpected title");
+    });
+    await expect(read(reports, "/v1/reports")).rejects.toThrow(
+      "unexpected title",
+    );
+    await expect(read(reports, "/v1/other")).rejects.toThrow(NO_ANSWER);
+
+    expect(() => fake.restore()).toThrow(/^unexpected title$/);
+  });
+});
+
+describe("a second on() for the same method and path", () => {
+  it("replaces the first answer", async () => {
+    const fake = fakeOf(reports);
+    fake.on("GET", "/v1/reports", { status: 200, json: { id: "first" } });
+    expect(await read(reports, "/v1/reports")).toEqual({ id: "first" });
+
+    fake.on("GET", "/v1/reports", { status: 200, json: { id: "second" } });
+
+    expect(await read(reports, "/v1/reports")).toEqual({ id: "second" });
   });
 });
 
