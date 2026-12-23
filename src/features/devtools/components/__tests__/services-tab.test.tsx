@@ -74,9 +74,9 @@ describe("Services tab rows", () => {
     expect(row).toHaveTextContent("201");
     expect(row).toHaveTextContent("Attempts: 3");
     expect(row).toHaveTextContent("1234 ms");
-    expect(row).toHaveTextContent("request-a");
-    expect(row).toHaveTextContent("org-a");
-    expect(row).toHaveTextContent("user-a");
+    expect(row).toHaveTextContent("Organization: org-a");
+    expect(row).toHaveTextContent("User: user-a");
+    expect(row).toHaveTextContent("Request: request-a");
   });
 
   it("lists one item per call, the newest first", () => {
@@ -152,6 +152,7 @@ describe("Services tab rows", () => {
 
     expect(screen.getByRole("listitem")).toHaveTextContent("Attempts: 0");
     expect(container.textContent).not.toMatch(/null|undefined/);
+    expect(container.textContent).not.toMatch(/Organization|User|Request/);
   });
 
   it("replaces the rows when it gets other entries", () => {
@@ -196,15 +197,36 @@ describe("Services tab and the caller", () => {
     render(view([serviceEntry(1, serviceData({ actorUserId: null }))]));
 
     const row = screen.getByRole("listitem");
-    expect(row).toHaveTextContent("org-a");
+    expect(row).toHaveTextContent("Organization: org-a");
+    expect(row).toHaveTextContent("Request: request-a");
+    expect(row).not.toHaveTextContent("User");
     expect(row).not.toHaveTextContent("System call");
     expect(row).not.toHaveTextContent("null");
   });
 
-  it("labels the attempts in Polish", () => {
+  it("keeps the label of the request of a system call", () => {
+    render(
+      view([
+        serviceEntry(
+          1,
+          serviceData({ organizationId: null, actorUserId: null }),
+        ),
+      ]),
+    );
+
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent("Request: request-a");
+    expect(row).not.toHaveTextContent(/Organization|User/);
+  });
+
+  it("labels the attempts and the ids in Polish", () => {
     render(view([serviceEntry(1, serviceData({ attempts: 2 }))], "pl"));
 
-    expect(screen.getByRole("listitem")).toHaveTextContent("Próby: 2");
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent("Próby: 2");
+    expect(row).toHaveTextContent("Organizacja: org-a");
+    expect(row).toHaveTextContent("Użytkownik: user-a");
+    expect(row).toHaveTextContent("Żądanie: request-a");
   });
 });
 
