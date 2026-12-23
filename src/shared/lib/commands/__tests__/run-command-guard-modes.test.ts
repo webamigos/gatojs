@@ -102,6 +102,10 @@ vi.mock("@/modules.data.generated", async () => ({
 }));
 
 import {
+  installDevtoolsSink,
+  removeDevtoolsSink,
+} from "@/shared/lib/devtools/probe";
+import {
   runInOrganizationScope,
   runInRequestOrganization,
   withoutTenantScope,
@@ -141,6 +145,7 @@ const SWITCH_REFUSED =
 const FAILED = { success: false, error: "Probe failed" };
 
 const outerRun = vi.fn<() => Promise<OperationResult<unknown>>>();
+const selfRun = vi.fn<() => Promise<OperationResult>>();
 
 const outerCommand = defineCommand({
   key: "probe.outer",
@@ -174,10 +179,7 @@ const selfCommand = defineCommand({
   blockedWhenImpersonating: false,
   input: z.object({}),
   failureMessage: "Self probe failed",
-  run: async (): Promise<OperationResult> => {
-    await observe("self run");
-    return { success: true };
-  },
+  run: (): Promise<OperationResult> => selfRun(),
 });
 
 function setMode(mode: string | undefined): void {
@@ -242,9 +244,17 @@ beforeEach(() => {
     await observe("run");
     return { success: true };
   });
+  selfRun.mockReset();
+  selfRun.mockImplementation(async () => {
+    await observe("self run");
+    return { success: true };
+  });
 });
 
-afterEach(clearSharedStores);
+afterEach(() => {
+  removeDevtoolsSink();
+  clearSharedStores();
+});
 
 describe.each([
   ["warn", "warn"],
@@ -458,6 +468,40 @@ describe("the log of a command whose query was refused", () => {
     expect(await runOuter()).toEqual(FAILED);
     expect(mockLogger.error.mock.calls).toEqual([
       ["Probe failed", { err, command: "probe.outer", step: "run" }],
+    ]);
+  });
+
+  it("names the command and the step also while the dev console records", async () => {
+    const recorded: string[] = [];
+    installDevtoolsSink(
+      { record: (kind) => void recorded.push(kind) },
+      vi.fn(),
+    );
+    const err = refusedQuery();
+    hookOnOuter(async () => {
+      throw err;
+    });
+
+    expect(await runOuter()).toEqual(FAILED);
+    expect(recorded).toContain("command");
+    expect(mockLogger.error.mock.calls).toEqual([
+      [
+        "Probe failed",
+        { err, command: "probe.outer", step: "hook:probe.my-hook" },
+      ],
+    ]);
+  });
+
+  it("names a self command and its step", async () => {
+    const err = refusedQuery();
+    selfRun.mockRejectedValue(err);
+
+    expect(await runCommand(selfCommand, {}, undefined)).toEqual({
+      success: false,
+      error: "Self probe failed",
+    });
+    expect(mockLogger.error.mock.calls).toEqual([
+      ["Self probe failed", { err, command: "probe.self", step: "run" }],
     ]);
   });
 
