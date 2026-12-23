@@ -132,7 +132,10 @@ function serverImports(sourceFile: ts.SourceFile): string[] {
     .filter(isServerModule);
 }
 
-function resolvedRepoPath(file: string, specifier: string): string | null {
+export function resolvedRepoPath(
+  file: string,
+  specifier: string,
+): string | null {
   if (specifier.startsWith(ALIAS_ROOT)) {
     return `${SOURCE_ROOT}${specifier.slice(ALIAS_ROOT.length)}`;
   }

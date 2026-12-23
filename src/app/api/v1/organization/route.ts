@@ -1,6 +1,7 @@
 import { authenticateApiKey } from "@/features/api-keys/services/authenticate-api-key";
 import { readOrganizationForApiKey } from "@/features/api-keys/services/organization-api";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,8 @@ export async function GET(request: Request) {
       { status: auth.status, headers: NO_STORE },
     );
   }
-  return Response.json(await readOrganizationForApiKey(auth.context), {
-    headers: NO_STORE,
-  });
+  const organization = await runInRequestOrganization(auth.context, () =>
+    readOrganizationForApiKey(auth.context),
+  );
+  return Response.json(organization, { headers: NO_STORE });
 }

@@ -12,7 +12,7 @@ export const MODULE_GUARD_SOURCES: Readonly<Record<string, string>> = {
 export const MODULE_GUARDS: readonly string[] =
   Object.keys(MODULE_GUARD_SOURCES);
 
-const HTTP_METHODS: readonly string[] = [
+export const HTTP_METHODS: readonly string[] = [
   "GET",
   "HEAD",
   "POST",
@@ -39,7 +39,7 @@ const CORE_MODULE = "core";
 const APP_DIRECTORY = "src/app/";
 const FEATURE_FILE = /^src\/features\/([^/]+)\//;
 const GATO_ROUTE_FILE = /^src\/app\/api\/gato\/([^/]+)\//;
-const ROUTE_FILE = /\/route\.tsx?$/;
+export const ROUTE_FILE = /\/route\.tsx?$/;
 const SOURCE_FILE = /\.tsx?$/;
 const TEST_FILE = /\.test\.tsx?$/;
 const TESTS_DIRECTORY = "/__tests__/";
@@ -92,7 +92,7 @@ interface Scope {
   visiting: ReadonlySet<ts.Node>;
 }
 
-function parse(file: string, source: string): ts.SourceFile {
+export function parse(file: string, source: string): ts.SourceFile {
   return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
 }
 
@@ -117,13 +117,18 @@ function ownerResolver(root: string): OwnerOf {
     patterns.find(([, globs]) => globs.some((glob) => glob.test(file)))?.[0];
 }
 
-function hasModifier(node: ts.HasModifiers, kind: ts.SyntaxKind): boolean {
+export function hasModifier(
+  node: ts.HasModifiers,
+  kind: ts.SyntaxKind,
+): boolean {
   return (ts.getModifiers(node) ?? []).some(
     (modifier) => modifier.kind === kind,
   );
 }
 
-function isUseServerDirective(statement: ts.Statement | undefined): boolean {
+export function isUseServerDirective(
+  statement: ts.Statement | undefined,
+): boolean {
   return (
     statement !== undefined &&
     ts.isExpressionStatement(statement) &&
@@ -132,8 +137,8 @@ function isUseServerDirective(statement: ts.Statement | undefined): boolean {
   );
 }
 
-function isFunctionValue(
-  node: ts.Expression | undefined,
+export function isFunctionValue(
+  node: ts.Node | undefined,
 ): node is ts.ArrowFunction | ts.FunctionExpression {
   return (
     node !== undefined &&
@@ -265,7 +270,7 @@ function fileFacts(
   return facts;
 }
 
-function boundNames(name: ts.BindingName): string[] {
+export function boundNames(name: ts.BindingName): string[] {
   if (ts.isIdentifier(name)) {
     return [name.text];
   }
@@ -304,7 +309,7 @@ function exportDeclarationNames(
   }));
 }
 
-function exportedNames(
+export function exportedNames(
   statement: ts.Statement,
   functions: Map<string, LocalFunction>,
 ): ExportedName[] {
@@ -653,7 +658,7 @@ function fileEntryPoints(
     }));
 }
 
-function isScannedSourceFile(file: string): boolean {
+export function isScannedSourceFile(file: string): boolean {
   return (
     SOURCE_FILE.test(file) &&
     !TEST_FILE.test(file) &&

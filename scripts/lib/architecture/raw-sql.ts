@@ -1,0 +1,102 @@
+import ts from "typescript";
+import { parse } from "./module-entry-points";
+import { isProductionSource, lineOf, valueImports } from "./source-imports";
+import { applyExceptions, type Finding } from "./tenant-guard-exceptions";
+import { memberName } from "./user-writes";
+
+const RAW_METHODS: ReadonlySet<string> = new Set([
+  "$queryRaw",
+  "$executeRaw",
+  "$queryRawUnsafe",
+  "$executeRawUnsafe",
+  "$queryRawTyped",
+]);
+const RAW_METHOD_TEXT = /\$(query|execute)Raw/;
+const TENANT_SCOPE_MODULE = "src/shared/lib/tenant-scope";
+const EXIT = "withoutTenantScope";
+const SCOPES = ["runInRequestOrganization", "runInOrganizationScope"];
+const DELIBERATE_DIRECTORIES = [
+  "src/features/jobs/outbox/",
+  `${TENANT_SCOPE_MODULE}/`,
+];
+
+type ScopeNames = ReadonlyMap<string, string>;
+
+function scopeNames(file: string, sourceFile: ts.SourceFile): ScopeNames {
+  return new Map(
+    sourceFile.statements
+      .flatMap((statement) => valueImports(file, statement))
+      .filter(([, { modulePath }]) =>
+        modulePath.startsWith(TENANT_SCOPE_MODULE),
+      )
+      .map(([local, { name }]) => [local, name]),
+  );
+}
+
+function scopeRunning(node: ts.Node, names: ScopeNames): string | undefined {
+  const { parent } = node;
+  return ts.isCallExpression(parent) &&
+    ts.isIdentifier(parent.expression) &&
+    parent.arguments[1] === node
+    ? names.get(parent.expression.text)
+    : undefined;
+}
+
+function isInsideExit(node: ts.Node, names: ScopeNames): boolean {
+  if (ts.isSourceFile(node)) {
+    return false;
+  }
+  const scope = scopeRunning(node, names);
+  if (scope === EXIT) {
+    return ts.isFunctionLike(node);
+  }
+  if (scope !== undefined && SCOPES.includes(scope)) {
+    return false;
+  }
+  return isInsideExit(node.parent, names);
+}
+
+function isRawSql(node: ts.Node): boolean {
+  if (!ts.isCallExpression(node) && !ts.isTaggedTemplateExpression(node)) {
+    return false;
+  }
+  const callee = ts.isCallExpression(node) ? node.expression : node.tag;
+  return RAW_METHODS.has(memberName(callee) ?? "");
+}
+
+function rawSqlOf(file: string, source: string): Finding[] {
+  const sourceFile = parse(file, source);
+  const names = scopeNames(file, sourceFile);
+  const findings: Finding[] = [];
+  const visit = (node: ts.Node) => {
+    if (isRawSql(node) && !isInsideExit(node, names)) {
+      findings.push({
+        key: file,
+        message: `${file}:${lineOf(node)} runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.`,
+      });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return findings;
+}
+
+function isChecked(file: string): boolean {
+  return (
+    isProductionSource(file) &&
+    !DELIBERATE_DIRECTORIES.some((directory) => file.startsWith(directory))
+  );
+}
+
+export function findUnscopedRawSql({
+  files,
+  exceptions,
+}: {
+  files: ReadonlyMap<string, string>;
+  exceptions: ReadonlyMap<string, string>;
+}): string[] {
+  const findings = [...files]
+    .filter(([file, source]) => isChecked(file) && RAW_METHOD_TEXT.test(source))
+    .flatMap(([file, source]) => rawSqlOf(file, source));
+  return applyExceptions("rawSql", findings, exceptions);
+}
