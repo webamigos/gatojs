@@ -1,9 +1,14 @@
 import { readExternalServiceEnv } from "@gatojs/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { getOrgContext, type OrgContext } from "@/shared/lib/auth/org-context";
+import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
-import { defineExternalService } from "@/shared/lib/external-services";
+import { resolveCommandResult } from "@/shared/lib/commands/command-errors";
+import {
+  defineExternalService,
+  type ServiceCaller,
+} from "@/shared/lib/external-services";
 import {
   fakeExternalService,
   type ServiceFake,
@@ -14,6 +19,7 @@ import {
   defineJobs,
 } from "@/shared/lib/jobs";
 import { createMemoryJobRuntime } from "@/shared/lib/jobs/testing";
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 import type { OperationResult } from "@/shared/types/common";
 import { handleCommandError } from "@/shared/utils/error-handling";
 
@@ -21,8 +27,8 @@ const { session } = vi.hoisted(() => ({
   session: { context: {} as OrgContext },
 }));
 
-vi.mock("@/shared/lib/auth/org-context", () => ({
-  getOrgContext: async () => session.context,
+vi.mock("@/shared/lib/auth/require-module-access", () => ({
+  requireModuleAccess: async () => session.context,
 }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -41,34 +47,42 @@ const createReportSchema = z.object({
 
 type Report = z.output<typeof reportSchema>;
 
-async function getReportsQuery(): Promise<Report[]> {
-  const context = await getOrgContext();
-  return reports.call(context, {
+function listReports(caller: ServiceCaller): Promise<Report[]> {
+  return reports.call(caller, {
     method: "GET",
     path: "/v1/reports",
     response: z.array(reportSchema),
   });
 }
 
+async function getReportsQuery(): Promise<Report[]> {
+  const context = await requireModuleAccess("reports");
+  return runInRequestOrganization(context, () => listReports(context));
+}
+
 async function createReportCommand(
   input: unknown,
   confirmation?: unknown,
 ): Promise<OperationResult<Report>> {
+  const context = await requireModuleAccess("reports");
   try {
-    const context = await getOrgContext();
     assertServiceModeConfirmed(context, confirmation);
-    const { requestId, title } = createReportSchema.parse(input);
-    const report = await reports.call(context, {
-      method: "POST",
-      path: "/v1/reports",
-      body: { title },
-      idempotencyKey: requestId,
-      response: reportSchema,
-      errors: { "quota-exceeded": "reports.quota-exceeded" },
+    const report = await runInRequestOrganization(context, async () => {
+      const { requestId, title } = createReportSchema.parse(input);
+      return reports.call(context, {
+        method: "POST",
+        path: "/v1/reports",
+        body: { title },
+        idempotencyKey: requestId,
+        response: reportSchema,
+        errors: { "quota-exceeded": "reports.quota-exceeded" },
+      });
     });
     return { success: true, data: report };
   } catch (error) {
-    return handleCommandError(error, { code: "reports.create-failed" });
+    return resolveCommandResult(
+      handleCommandError(error, { code: "reports.create-failed" }),
+    );
   }
 }
 
@@ -128,6 +142,17 @@ describe("getReportsQuery", () => {
 
     signIn({ organizationId: GLOBEX });
     expect(await getReportsQuery()).toEqual([]);
+  });
+
+  it("refuses a caller of another organization than the request", async () => {
+    const stranger = { ...session.context, organizationId: GLOBEX };
+
+    await expect(
+      runInRequestOrganization(session.context, () => listReports(stranger)),
+    ).rejects.toThrow(
+      "caller belongs to another organization than the request",
+    );
+    expect(fake.calls).toEqual([]);
   });
 });
 
