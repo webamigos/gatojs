@@ -79,9 +79,9 @@ describe("the versions of the user events release", () => {
     expect(json("packages/gato-cli/package.json").version).toBe("0.40.0");
   });
 
-  it("has create-gato-app at 0.6.13 pinning gato-cli 0.40.0", () => {
+  it("has create-gato-app at 0.6.14 pinning gato-cli 0.40.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.13");
+    expect(creator.version).toBe("0.6.14");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
       "0.40.0",
     );
@@ -94,7 +94,7 @@ describe("the versions of the user events release", () => {
     >;
     expect(packages["packages/env"].version).toBe("0.9.0");
     expect(packages["packages/gato-cli"].version).toBe("0.40.0");
-    expect(packages["packages/create-gato-app"].version).toBe("0.6.13");
+    expect(packages["packages/create-gato-app"].version).toBe("0.6.14");
     expect(
       packages["packages/create-gato-app"].dependencies?.["gato-cli"],
     ).toBe("0.40.0");

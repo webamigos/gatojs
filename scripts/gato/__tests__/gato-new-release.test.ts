@@ -20,9 +20,9 @@ describe("the versions of the gato new release", () => {
     expect(json("packages/gato-cli/package.json").version).toBe("0.40.0");
   });
 
-  it("has create-gato-app at 0.6.13 pinning gato-cli 0.40.0", () => {
+  it("has create-gato-app at 0.6.14 pinning gato-cli 0.40.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.13");
+    expect(creator.version).toBe("0.6.14");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
       "0.40.0",
     );

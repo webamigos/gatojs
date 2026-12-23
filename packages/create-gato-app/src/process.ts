@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { constants } from "node:os";
 import type { Spawn, SpawnResult } from "./source-download.js";
+import { spawnPlan } from "./windows-spawn.js";
 
 const runningChildren = new Set<ChildProcess>();
 const FORWARDED_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
@@ -28,8 +29,15 @@ export function stopChildren(): number {
 
 export const spawnProcess: Spawn = (command, args, options) =>
   new Promise<SpawnResult>((resolvePromise, reject) => {
-    const child = spawn(command, args, {
+    const plan = spawnPlan(
+      command,
+      args,
+      process.platform,
+      process.env.ComSpec,
+    );
+    const child = spawn(plan.command, plan.args, {
       cwd: options.cwd,
+      windowsVerbatimArguments: plan.windowsVerbatimArguments,
       stdio:
         options.stdio === "inherit" ? "inherit" : ["ignore", "pipe", "pipe"],
     });
