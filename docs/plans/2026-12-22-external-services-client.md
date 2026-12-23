@@ -435,8 +435,8 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 27. Two calls of two organizations at the same time on one service -> each request has its own context, idempotency key, `webhook-id` and signature, and each call gets its own answer, also when the answers come in the reverse order.
 28. Inside `runInOrganizationScope(ORG-1, …)`, `callAsSystem("nightly cleanup", …)` -> `ServiceRequestError` `a job of an organization cannot call a service as the system`, nothing sent, no log line. In a system job (`runInJobScope` without an organization scope) -> sent.
 29. A schema whose transform or refinement throws (`BigInt("secret text")`), sync or async -> `core.external-bad-response`, one log line, and `secret text` in no error, `cause` or log.
-30. A write with `idempotencyKey: null` that fails with a refused connection, a timeout, `429`, `503` or `504` -> the same code as before, but `retryable: false`, so a job does not send it again. With a key, and for `GET`, `retryable` stays as in behaviors 7 and 8.
-31. `timeoutMs`, `attemptTimeoutMs` or `maxResponseBytes` of `0`, `-1`, `1.5`, `NaN` or `Infinity` in the declaration -> `ServiceRequestError` `timeoutMs must be a positive whole number` (with the name of the field) when declared. A call's `timeoutMs` -> the same error, nothing sent.
+30. A write with `idempotencyKey: null` that fails in any way (a refused connection, a timeout, `dns`, `tls`, `blocked-address`, `429`, any `5xx`) -> the same code as before, but `retryable: false`, so a job does not send it again. With a key, and for `GET`, `retryable` stays as in behaviors 7 and 8.
+31. `timeoutMs`, `attemptTimeoutMs` or `maxResponseBytes` of `0`, `-1`, `1.5`, `NaN`, `Infinity` or `2147483648` in the declaration -> `ServiceRequestError` `timeoutMs must be a whole number from 1 to 2147483647` (with the name of the field) when declared; `2147483647` is accepted (a longer Node timer fires after 1 ms). A call's `timeoutMs` -> the same error, nothing sent.
 32. A body that JSON cannot hold (a circular object, a `BigInt`, a function) -> `ServiceRequestError` `the body cannot be sent as JSON`, without a `cause` and without a property name of the body; nothing sent.
 33. `problem` in the log for a `2xx` answer that cannot be used: `not-json` for a body that is not JSON, `schema-mismatch` for one that does not match or whose transform throws. The issues of the schema are not logged, because they can quote the response.
 34. A `ServiceRequestError` in a job is final: `toProcessorError` -> `UnrecoverableError`, and the in-memory runtime makes one attempt. It is a mistake in the code, and a repeat cannot help.
@@ -451,7 +451,7 @@ Decided while writing the tests:
 - The client itself repeats only the transport problems `connect` and `timeout` (D8). `dns`, `tls` and `blocked-address` stay `retryable: true` for a job, but the client does not repeat them.
 - A wait that would use up all the remaining time does not fit: the call fails at once.
 - Known errors are ignored for `403` as well as `401`, because D7 gives both the same meaning. A `503` with a known code is still repeated.
-- `problem` in the log is the `SafeFetchErrorCode` or `not-configured`, and is empty when the service answered. A call that was never sent has `attempts: 0` and no `requestId`. The organization and the actor are in `ServiceCallOutcome`, not in the log line.
+- `problem` in the log is the `SafeFetchErrorCode`, `not-configured`, or one of the two values of behavior 33; it is empty for an error status. A call that was never sent has `attempts: 0` and no `requestId`. The organization and the actor are in `ServiceCallOutcome`, not in the log line.
 - `request.signal` works together with the signal of a job context: the first abort wins. A signal that is already aborted sends nothing. No listener and no timer is left when a call ends.
 
 ### Mutations to kill
