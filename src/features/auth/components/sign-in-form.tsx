@@ -43,6 +43,11 @@ export interface SignInFormProps {
 
 const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
+// WHY: the auth client is already opening the code page, so the form must not navigate as well.
+function needsTwoFactorCode(data: object): boolean {
+  return "twoFactorRedirect" in data && data.twoFactorRedirect === true;
+}
+
 export function SignInForm({
   next,
   slots,
@@ -88,6 +93,10 @@ export function SignInForm({
 
       if (result.error) {
         toast.error(authErrorMessage(result.error, t("error-sign-in")));
+        return;
+      }
+
+      if (needsTwoFactorCode(result.data)) {
         return;
       }
 
@@ -161,7 +170,11 @@ export function SignInForm({
           </div>
         )}
         {passwordEnabled && !magicLinkSent && (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            method="post"
+            onSubmit={handleSubmit(onSubmit)}
+            className="space-y-4"
+          >
             {emailField}
             <div className="space-y-2">
               <div className="flex items-center justify-between">

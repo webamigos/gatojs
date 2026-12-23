@@ -27,13 +27,15 @@ import { accountActionRefusal } from "@/shared/lib/auth/account-action-policy";
 import { cn } from "@/shared/lib/utils";
 import type { OperationResult } from "@/shared/types/common";
 import type { UserAccountListItem } from "../contracts/user-account.types";
+import { resetTwoFactorCommand } from "../services/commands/reset-two-factor-command";
 import { revokeUserSessionsCommand } from "../services/commands/revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../services/commands/send-password-reset-command";
 import { unbanUserCommand } from "../services/commands/unban-user-command";
 import type { UserAccountViewer } from "./user-account-columns";
 import { SuspendUserDialog } from "./suspend-user-dialog";
 
-type PendingAction = "suspend" | "unsuspend" | "send-reset" | "revoke";
+type PendingAction =
+  "suspend" | "unsuspend" | "send-reset" | "revoke" | "reset-two-factor";
 type ConfirmedAction = Exclude<PendingAction, "suspend">;
 type CommandResult = OperationResult<unknown> & { warning?: "mail-failed" };
 
@@ -41,13 +43,21 @@ const CONFIRM_KEYS = {
   unsuspend: "confirm-unsuspend",
   "send-reset": "confirm-send-reset",
   revoke: "confirm-revoke",
+  "reset-two-factor": "confirm-reset-two-factor",
 } as const satisfies Record<ConfirmedAction, string>;
 
 const SUCCESS_KEYS = {
   unsuspend: "toast-unsuspended",
   "send-reset": "toast-reset-sent",
   revoke: "toast-sessions-revoked",
+  "reset-two-factor": "toast-two-factor-reset",
 } as const satisfies Record<ConfirmedAction, string>;
+
+function mailFailedKey(action: ConfirmedAction) {
+  return action === "reset-two-factor"
+    ? "toast-two-factor-reset-mail-failed"
+    : "toast-reset-mail-failed";
+}
 
 export function UserAccountActions({
   user,
@@ -81,6 +91,9 @@ export function UserAccountActions({
     if (action === "send-reset") {
       return serviceModeAction.run(sendPasswordResetCommand, input);
     }
+    if (action === "reset-two-factor") {
+      return serviceModeAction.run(resetTwoFactorCommand, input);
+    }
     return serviceModeAction.run(revokeUserSessionsCommand, input);
   }
 
@@ -95,7 +108,7 @@ export function UserAccountActions({
       return;
     }
     if (result.warning === "mail-failed") {
-      toast.warning(t("toast-reset-mail-failed"));
+      toast.warning(t(mailFailedKey(action)));
     } else {
       toast.success(t(SUCCESS_KEYS[action]));
     }
@@ -104,6 +117,7 @@ export function UserAccountActions({
 
   const confirmedAction =
     pending !== null && pending !== "suspend" ? pending : null;
+  const resetsTwoFactor = confirmedAction === "reset-two-factor";
 
   return (
     <>
@@ -133,6 +147,11 @@ export function UserAccountActions({
           <DropdownMenuItem onClick={() => setPending("revoke")}>
             {t("action-revoke-sessions")}
           </DropdownMenuItem>
+          {viewer.twoFactorEnabled === true && user.twoFactorEnabled && (
+            <DropdownMenuItem onClick={() => setPending("reset-two-factor")}>
+              {t("action-reset-two-factor")}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -152,8 +171,19 @@ export function UserAccountActions({
               {confirmedAction &&
                 t(CONFIRM_KEYS[confirmedAction], { name: user.name })}
             </AlertDialogTitle>
-            <AlertDialogDescription className="sr-only">
-              {user.email}
+            <AlertDialogDescription
+              className={cn(!resetsTwoFactor && "sr-only")}
+            >
+              {resetsTwoFactor ? (
+                <>
+                  <span className="block font-medium break-words text-foreground">
+                    {user.email}
+                  </span>
+                  <span className="block">{t("reset-two-factor-hint")}</span>
+                </>
+              ) : (
+                user.email
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

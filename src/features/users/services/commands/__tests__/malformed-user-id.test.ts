@@ -92,6 +92,7 @@ vi.mock("@/server-registry.generated", () => ({
 
 import { banUserCommand } from "../ban-user-command";
 import { removeUserCommand } from "../remove-user-command";
+import { resetTwoFactorCommand } from "../reset-two-factor-command";
 import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../send-password-reset-command";
 import { setUserRoleCommand } from "../set-user-role-command";
@@ -141,6 +142,7 @@ const COMMANDS: [string, Run][] = [
   ["unban", (userId) => unbanUserCommand({ userId })],
   ["send password reset", (userId) => sendPasswordResetCommand({ userId })],
   ["revoke sessions", (userId) => revokeUserSessionsCommand({ userId })],
+  ["reset two-factor", (userId) => resetTwoFactorCommand({ userId })],
 ];
 
 function userQueries(): unknown[] {

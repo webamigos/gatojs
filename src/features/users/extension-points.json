@@ -63,6 +63,10 @@
       "stability": "stable",
       "description": "A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create)"
     },
+    "users.two-factor-reset": {
+      "stability": "experimental",
+      "description": "Two-factor authentication of a user was reset; user-scoped: organizationId is null; actorUserId is the admin (null when reset by a server script)"
+    },
     "users.impersonation-started": {
       "stability": "stable",
       "description": "An admin or superadmin started impersonating a user, with the reason and the session expiry"
@@ -108,6 +112,10 @@
     "users.set-organization-role": {
       "stability": "experimental",
       "description": "Change a member's role in the active organization; refused for owners, for owner and for roles the assignment rule does not allow"
+    },
+    "users.reset-two-factor": {
+      "stability": "experimental",
+      "description": "Turn off a user's two-factor authentication, end all their sessions and email them; a superadmin only by a superadmin"
     }
   },
   "emails": {

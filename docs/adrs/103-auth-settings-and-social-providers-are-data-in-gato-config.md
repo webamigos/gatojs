@@ -22,6 +22,7 @@ Auth settings are data under a new `auth` key of `src/gato.config.ts`; secrets s
 - Linking is pinned in `account-linking.ts`: `requireLocalEmailVerified: true`, `trustedProviders: []`, `allowDifferentEmails: false`, `updateUserInfoOnLink: false`, `allowUnlinkingAll: false`, `encryptOAuthTokens: true`. Explicit connect and disconnect live in the account page's "Sign-in methods" section.
 - Superadmin accounts cannot sign in with or link a provider unless `auth.socialSignInForSuperadmin: true` (`superadmin-social.ts`: checked when the session is created and in `validateUserInfo`, fails closed for an unknown user). Admins and users can.
 - While impersonating, `/sign-in/social`, every `/callback/*` and `/account-info` are refused (`impersonation-block.ts`); a refused callback redirects to `/sign-in?error=IMPERSONATION_BLOCKED` and leaves the impersonation session as it was.
+- `auth.twoFactor: true` (added 2026-12-23) turns on a second factor; a provider sign-in is then refused for a user who has it (ADR-113).
 - `onAPIError.errorURL` is `<APP_URL>/sign-in`. The sign-in and sign-up pages map only known `?error=` values to i18n keys (the literal values better-auth sends, such as lower-case `email_not_verified`), show nothing for `access_denied`, a generic message otherwise, and never render `error_description`. `advanced.disableOriginCheck: false` is pinned, because better-auth skips its origin and CSRF check under `NODE_ENV=test`.
 
 ## Decisions from the security reviews

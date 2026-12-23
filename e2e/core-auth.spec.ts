@@ -127,6 +127,32 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     ).toHaveCount(0);
   });
 
+  test("with two-factor sign-in off the account page has no section and /two-factor is not found", async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(
+      process.env.E2E_SERVER_ENTRY !== undefined,
+      "the overlay build turns two-factor sign-in on",
+    );
+    await page.context().clearCookies();
+    const response = await page.goto("/two-factor");
+    expect(response?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: t("common.notFound.title") }),
+    ).toBeVisible();
+
+    await signInThroughApi(page, baseURL!, JAN.email, JAN.newPassword);
+    await page.goto("/account");
+    await expect(
+      page.getByText(t("auth.change-password-title"), { exact: true }).first(),
+    ).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(
+      page.getByText(t("auth.two-factor-title"), { exact: true }),
+    ).toHaveCount(0);
+  });
+
   test("an unknown path shows the localized 404 page with a link home", async ({
     page,
   }) => {

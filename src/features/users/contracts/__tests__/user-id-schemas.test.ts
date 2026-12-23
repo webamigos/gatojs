@@ -6,6 +6,7 @@ import { removeUserSchema } from "../user-remove.schemas";
 import { setUserRoleSchema } from "../user-role.schemas";
 import {
   banUserSchema,
+  resetTwoFactorSchema,
   revokeSessionsSchema,
   sendPasswordResetSchema,
   unbanUserSchema,
@@ -26,6 +27,7 @@ const SCHEMAS: [string, AnySchema, Record<string, unknown>][] = [
   ["unbanUserSchema", unbanUserSchema, {}],
   ["sendPasswordResetSchema", sendPasswordResetSchema, {}],
   ["revokeSessionsSchema", revokeSessionsSchema, {}],
+  ["resetTwoFactorSchema", resetTwoFactorSchema, {}],
 ];
 
 describe.each(SCHEMAS)("%s userId", (_name, schema, rest) => {

@@ -46,6 +46,26 @@ export default defineModule({
       labelKey: "action-account-password-changed",
     },
     {
+      action: "account.two_factor_enabled",
+      labelKey: "action-account-two-factor-enabled",
+    },
+    {
+      action: "account.two_factor_disabled",
+      labelKey: "action-account-two-factor-disabled",
+    },
+    {
+      action: "account.backup_codes_regenerated",
+      labelKey: "action-account-backup-codes-regenerated",
+    },
+    {
+      action: "account.backup_code_used",
+      labelKey: "action-account-backup-code-used",
+    },
+    {
+      action: "user.two_factor_reset",
+      labelKey: "action-user-two-factor-reset",
+    },
+    {
       action: "impersonation.started",
       labelKey: "action-impersonation-started",
     },

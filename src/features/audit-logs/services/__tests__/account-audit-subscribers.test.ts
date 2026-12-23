@@ -64,6 +64,14 @@ const ACCOUNT_SUBSCRIBERS = [
   ["users.sessions-revoked", "audit-logs.account-sessions-revoked"],
   ["users.password-reset-sent", "audit-logs.account-password-reset-sent"],
   ["users.removed", "audit-logs.account-removed"],
+  ["account.two-factor-enabled", "audit-logs.account-two-factor-enabled"],
+  ["account.two-factor-disabled", "audit-logs.account-two-factor-disabled"],
+  [
+    "account.backup-codes-regenerated",
+    "audit-logs.account-backup-codes-regenerated",
+  ],
+  ["account.backup-code-used", "audit-logs.account-backup-code-used"],
+  ["users.two-factor-reset", "audit-logs.account-two-factor-reset"],
 ] as const;
 
 beforeEach(() => {
@@ -85,18 +93,23 @@ describe("subscriptions of the account audit", () => {
     },
   );
 
-  it("the account map covers exactly the eight user events", async () => {
+  it("the account map covers exactly the thirteen user events", async () => {
     const { accountAuditSubscribers } =
       await import("../account-audit-subscribers");
 
     expect(Object.keys(accountAuditSubscribers).sort()).toEqual([
+      "account.backup-code-used",
+      "account.backup-codes-regenerated",
       "account.password-changed",
       "account.profile-updated",
+      "account.two-factor-disabled",
+      "account.two-factor-enabled",
       "users.banned",
       "users.password-reset-sent",
       "users.removed",
       "users.role-changed",
       "users.sessions-revoked",
+      "users.two-factor-reset",
       "users.unbanned",
     ]);
   });
@@ -208,6 +221,10 @@ describe("account rows of user events", () => {
     ["users.unbanned", "user.unsuspended"],
     ["users.sessions-revoked", "user.sessions_revoked"],
     ["users.password-reset-sent", "user.password_reset_sent"],
+    ["users.two-factor-reset", "user.two_factor_reset"],
+    ["account.two-factor-enabled", "account.two_factor_enabled"],
+    ["account.two-factor-disabled", "account.two_factor_disabled"],
+    ["account.backup-codes-regenerated", "account.backup_codes_regenerated"],
   ])("%s stores %s about the user without data", async (name, action) => {
     await deliver(name, { userId: "u-2" }, BY_ADMIN);
 
@@ -217,6 +234,43 @@ describe("account rows of user events", () => {
         actorUserId: "a-1",
         impersonatedBy: null,
         action,
+        channel: "WEB",
+      },
+    });
+  });
+
+  it("account.backup-code-used stores how many codes are left and nothing else", async () => {
+    await deliver(
+      "account.backup-code-used",
+      { userId: "u-1", remaining: 1, code: "aB3dE-fG7hJ" },
+      { actorUserId: "u-1", impersonatedBy: null },
+    );
+
+    expect(createAccountRow).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        subjectUserId: "u-1",
+        actorUserId: "u-1",
+        impersonatedBy: null,
+        action: "account.backup_code_used",
+        newData: { remaining: 1 },
+        channel: "WEB",
+      },
+    });
+  });
+
+  it("users.two-factor-reset made by a script stores no actor", async () => {
+    await deliver(
+      "users.two-factor-reset",
+      { userId: "u-2" },
+      { actorUserId: null, impersonatedBy: null },
+    );
+
+    expect(createAccountRow).toHaveBeenCalledExactlyOnceWith({
+      data: {
+        subjectUserId: "u-2",
+        actorUserId: null,
+        impersonatedBy: null,
+        action: "user.two_factor_reset",
         channel: "WEB",
       },
     });
@@ -261,6 +315,11 @@ describe("account rows and the organization audit", () => {
     ["users.sessions-revoked", { userId: "u-1" }],
     ["users.password-reset-sent", { userId: "u-1" }],
     ["users.removed", { userId: "u-1" }],
+    ["users.two-factor-reset", { userId: "u-1" }],
+    ["account.two-factor-enabled", { userId: "u-1" }],
+    ["account.two-factor-disabled", { userId: "u-1" }],
+    ["account.backup-codes-regenerated", { userId: "u-1" }],
+    ["account.backup-code-used", { userId: "u-1", remaining: 1 }],
   ])(
     "%s writes one account row and no organization row",
     async (name, payload) => {

@@ -34,6 +34,7 @@ vi.mock("@/features/users/services/queries/user-account-queries", () => ({
       role: "user",
       emailVerified: true,
       organizationRole: "member",
+      twoFactorEnabled: false,
       createdAt: new Date("2026-01-01T00:00:00Z"),
       suspended: false,
       banReason: null,
@@ -85,6 +86,9 @@ vi.mock(
     revokeUserSessionsCommand: vi.fn(),
   }),
 );
+vi.mock("@/features/users/services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }));

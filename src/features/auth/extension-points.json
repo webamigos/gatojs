@@ -52,7 +52,7 @@
   "components": {
     "auth.sign-in-form": {
       "stability": "experimental",
-      "description": "Replace or wrap the sign-in form. A replacement uses authClient (signIn.magicLink({ email, callbackURL }) only), no native POST to /api/auth/sign-in/social."
+      "description": "Replace or wrap the sign-in form. Use authClient only (signIn.magicLink({ email, callbackURL })), no native social POST; stop if data.twoFactorRedirect is true."
     },
     "auth.sign-up-form": {
       "stability": "experimental",
@@ -79,6 +79,10 @@
     "auth.magic-link": {
       "stability": "experimental",
       "description": "Sign-in email with the one-time magic link, sent when a user asks for one on the sign-in page"
+    },
+    "auth.two-factor-changed": {
+      "stability": "experimental",
+      "description": "Notice that two-factor authentication was turned on, turned off or reset, or that backup codes were created or used; carries no link and no code"
     }
   },
   "authPaths": {
@@ -89,6 +93,26 @@
     "/magic-link/verify": {
       "stability": "experimental",
       "description": "better-auth signs in with a link and may create the user; the sign-up gate decides"
+    },
+    "/two-factor/enable": {
+      "stability": "experimental",
+      "description": "better-auth creates the secret and the backup codes; nothing is on until the first code is confirmed"
+    },
+    "/two-factor/verify-totp": {
+      "stability": "experimental",
+      "description": "better-auth confirms the first code of an enrolment or finishes a sign-in with an app code; GatoJS accepts a code once"
+    },
+    "/two-factor/verify-backup-code": {
+      "stability": "experimental",
+      "description": "better-auth finishes a sign-in with a backup code; each code works once"
+    },
+    "/two-factor/disable": {
+      "stability": "experimental",
+      "description": "better-auth turns the second factor off after a password check; GatoJS ends the other sessions"
+    },
+    "/two-factor/generate-backup-codes": {
+      "stability": "experimental",
+      "description": "better-auth replaces the backup codes after a password check"
     }
   }
 }

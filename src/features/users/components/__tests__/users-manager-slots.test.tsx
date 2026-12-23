@@ -36,6 +36,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("@/modules.client.generated", () => {
   const modules: ModuleDef[] = [
     { key: "dashboard", nav: [], routePrefixes: ["/dashboard"] },
@@ -93,6 +96,7 @@ const ULA: UserAccountListItem = {
   banReason: null,
   banExpires: null,
   organizationRole: null,
+  twoFactorEnabled: false,
 };
 
 const ADAM: UserAccountListItem = {
@@ -106,6 +110,7 @@ const ADAM: UserAccountListItem = {
   banReason: null,
   banExpires: null,
   organizationRole: null,
+  twoFactorEnabled: false,
 };
 
 const MESSAGES = {

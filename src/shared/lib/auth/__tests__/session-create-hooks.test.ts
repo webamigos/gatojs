@@ -4,7 +4,11 @@ const { mockPrisma, mockEnv, mockTrackServiceModeEntry } = vi.hoisted(() => ({
   mockPrisma: {
     session: { create: vi.fn() },
     member: { findFirst: vi.fn() },
-    user: { findUnique: vi.fn(), findFirst: vi.fn() },
+    user: {
+      findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+      findFirst: vi.fn(),
+    },
     organization: { findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -33,6 +37,8 @@ import { withImpersonationStart } from "../impersonation-start-scope";
 beforeEach(() => {
   mockTrackServiceModeEntry.mockResolvedValue(undefined);
   mockPrisma.member.findFirst.mockResolvedValue({ organizationId: "org-1" });
+  mockPrisma.user.findUnique.mockResolvedValue(null);
+  mockPrisma.user.findUniqueOrThrow.mockResolvedValue(null);
   mockPrisma.user.findFirst.mockResolvedValue({ id: "user-1", banned: false });
   mockPrisma.session.create.mockImplementation(
     async ({ data }: { data: Record<string, unknown> }) => data,
@@ -70,6 +76,18 @@ describe("databaseHooks.session.create", () => {
 
     expect(mockTrackServiceModeEntry).toHaveBeenCalledTimes(1);
     expect(mockTrackServiceModeEntry).toHaveBeenCalledWith(session);
+  });
+
+  it("with auth.twoFactor off creates a session without reading the factor", async () => {
+    mockPrisma.user.findUnique.mockRejectedValue(new Error("database down"));
+    mockPrisma.user.findUniqueOrThrow.mockRejectedValue(
+      new Error("database down"),
+    );
+    const context = await auth.$context;
+
+    await expect(
+      context.internalAdapter.createSession("user-1"),
+    ).resolves.toMatchObject({ userId: "user-1" });
   });
 });
 

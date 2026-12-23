@@ -284,6 +284,7 @@ describe("resolveAuthSettings: magicLink", () => {
       socialProviders: [],
       socialSignInForSuperadmin: false,
       magicLink: { expiresInMinutes: 15 },
+      twoFactorEnabled: false,
     });
   });
 });

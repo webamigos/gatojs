@@ -53,6 +53,7 @@ const CORE_SLOTS_FILE = "src/shared/lib/modules/slots.ts";
 const CORE_EVENTS_FILE = "src/shared/lib/events/core-events.ts";
 const ORGANIZATION_EVENTS_FILE = "src/shared/lib/auth/organization-events.ts";
 const MAGIC_LINK_PATHS_FILE = "src/shared/lib/auth/magic-link-paths.ts";
+const TWO_FACTOR_PATHS_FILE = "src/shared/lib/auth/two-factor-paths.ts";
 const FEATURES_DIRECTORY = "src/features";
 const MAIL_INDEX_FILE = "src/shared/lib/mail/index.ts";
 const MAIL_EXPORTS: Readonly<Record<string, string>> = {
@@ -392,6 +393,9 @@ async function declaredAuthPaths(root: string): Promise<Found[]> {
   const magicLink = await importIfExists<{
     MAGIC_LINK_AUTH_PATHS?: Iterable<string>;
   }>(root, MAGIC_LINK_PATHS_FILE);
+  const twoFactor = await importIfExists<{
+    TWO_FACTOR_AUTH_PATHS?: Iterable<string>;
+  }>(root, TWO_FACTOR_PATHS_FILE);
   return [
     ...[...(organizationEvents?.ORGANIZATION_EVENT_PATHS ?? [])].map((key) => ({
       key,
@@ -400,6 +404,10 @@ async function declaredAuthPaths(root: string): Promise<Found[]> {
     ...[...(magicLink?.MAGIC_LINK_AUTH_PATHS ?? [])].map((key) => ({
       key,
       file: MAGIC_LINK_PATHS_FILE,
+    })),
+    ...[...(twoFactor?.TWO_FACTOR_AUTH_PATHS ?? [])].map((key) => ({
+      key,
+      file: TWO_FACTOR_PATHS_FILE,
     })),
   ];
 }

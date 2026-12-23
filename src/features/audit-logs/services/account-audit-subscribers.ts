@@ -95,4 +95,55 @@ export const accountAuditSubscribers = defineSubscribers({
       });
     },
   },
+  "account.two-factor-enabled": {
+    id: "audit-logs.account-two-factor-enabled",
+    run: async (event) => {
+      await trackAudit({
+        ...accountAuditOrigin(event),
+        subjectUserId: event.payload.userId,
+        action: "account.two_factor_enabled",
+      });
+    },
+  },
+  "account.two-factor-disabled": {
+    id: "audit-logs.account-two-factor-disabled",
+    run: async (event) => {
+      await trackAudit({
+        ...accountAuditOrigin(event),
+        subjectUserId: event.payload.userId,
+        action: "account.two_factor_disabled",
+      });
+    },
+  },
+  "account.backup-codes-regenerated": {
+    id: "audit-logs.account-backup-codes-regenerated",
+    run: async (event) => {
+      await trackAudit({
+        ...accountAuditOrigin(event),
+        subjectUserId: event.payload.userId,
+        action: "account.backup_codes_regenerated",
+      });
+    },
+  },
+  "account.backup-code-used": {
+    id: "audit-logs.account-backup-code-used",
+    run: async (event) => {
+      await trackAudit({
+        ...accountAuditOrigin(event),
+        subjectUserId: event.payload.userId,
+        action: "account.backup_code_used",
+        newData: { remaining: event.payload.remaining },
+      });
+    },
+  },
+  "users.two-factor-reset": {
+    id: "audit-logs.account-two-factor-reset",
+    run: async (event) => {
+      await trackAudit({
+        ...accountAuditOrigin(event),
+        subjectUserId: event.payload.userId,
+        action: "user.two_factor_reset",
+      });
+    },
+  },
 });

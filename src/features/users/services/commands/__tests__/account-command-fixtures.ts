@@ -284,6 +284,30 @@ export const FAILURES = {
       error: "Could not change the role",
     },
   },
+  resetTwoFactorFailed: {
+    pl: {
+      success: false,
+      code: "users.reset-two-factor-failed",
+      error: "Nie udało się zresetować uwierzytelniania dwuskładnikowego",
+    },
+    en: {
+      success: false,
+      code: "users.reset-two-factor-failed",
+      error: "Could not reset two-factor authentication",
+    },
+  },
+  twoFactorNotEnabled: {
+    pl: {
+      success: false,
+      code: "users.two-factor-not-enabled",
+      error: "To konto nie ma włączonego uwierzytelniania dwuskładnikowego",
+    },
+    en: {
+      success: false,
+      code: "users.two-factor-not-enabled",
+      error: "Two-factor authentication is not on for this account",
+    },
+  },
   inviteFailed: {
     pl: {
       success: false,

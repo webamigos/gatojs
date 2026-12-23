@@ -15,6 +15,7 @@ import {
 import { getDefaultActiveOrganizationId } from "@/features/organizations/services/queries/default-organization-query";
 import { trackServiceModeEntry } from "@/features/organizations/services/service-mode-entry";
 import { env } from "@/env";
+import { project } from "@/shared/config/project";
 import { homePath } from "@/shared/lib/app/home-path";
 import { deleteOrganizationCalls } from "@/shared/lib/call-log/delete-organization-calls";
 import { logger } from "@/shared/lib/logger";
@@ -78,6 +79,13 @@ import {
   validatedSignupFields,
 } from "./signup-field-validation";
 import { assertSignupFieldDefinitions } from "@/shared/lib/modules/signup-fields";
+import {
+  assertPasswordChangeSessionAlive,
+  cleanUpAfterPasswordReset,
+  cleanUpAfterPasswordStored,
+  cleanUpAfterSessionReplaced,
+  keepPasswordChangeSession,
+} from "./password-change-cleanup";
 import { magicLinkPlugins } from "./magic-link";
 import {
   MAGIC_LINK_REQUEST_PATH,
@@ -86,6 +94,22 @@ import {
 import { withMagicLinkSignupName } from "./magic-link-request";
 import { magicLinkVerifyErrorLocation } from "./magic-link-verify-error";
 import { magicLinkLandingRedirect } from "./magic-link-verify-origin";
+import { CLOSED_TWO_FACTOR_PATHS, twoFactorPlugins } from "./two-factor";
+import { refuseLinkWithoutSecondFactor } from "./two-factor-social-link";
+import { secondFactorMagicLinkRedirect } from "./two-factor-magic-link";
+import {
+  assertSecondFactorPath,
+  confirmSecondFactorAfterInsert,
+  PASSWORD_SIGN_IN_PATH,
+  readSecondFactorOn,
+  replacesTwoFactorSession,
+  startsNewVisit,
+} from "./two-factor-session-guard";
+import { removeFactorBeforeDisable } from "./two-factor-undo";
+import {
+  assertPasswordNotUnlinked,
+  UNLINK_ACCOUNT_PATH,
+} from "./two-factor-unlink";
 
 function withoutImpersonationReason(
   returned: unknown,
@@ -180,6 +204,10 @@ const validateSocialLink = validateSocialUserInfo(
 
 const magicLinkOn = authSettings.magicLink !== null;
 
+const twoFactorOn = authSettings.twoFactorEnabled;
+
+const validateSecondFactorLink = refuseLinkWithoutSecondFactor(twoFactorOn);
+
 function queryString(
   key: string,
   query: Record<string, unknown> = {},
@@ -200,6 +228,9 @@ export const auth = betterAuth({
     },
     disableOriginCheck: false,
   },
+  disabledPaths: authSettings.twoFactorEnabled
+    ? [...CLOSED_TWO_FACTOR_PATHS]
+    : [],
   onAPIError: { errorURL: `${appUrl}/sign-in` },
   socialProviders: buildSocialProviders({
     settings: authSettings,
@@ -210,7 +241,8 @@ export const auth = betterAuth({
   user: {
     validateUserInfo: async (data, context) =>
       (await refuseUnverifiedSocialSignup(data, context)) ??
-      validateSocialLink(data, context),
+      (await validateSocialLink(data, context)) ??
+      validateSecondFactorLink(data, context),
   },
   rateLimit: {
     customRules: AUTH_RATE_LIMIT_RULES,
@@ -239,6 +271,10 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
     async onPasswordReset({ user }) {
+      await cleanUpAfterPasswordReset({
+        settingOn: twoFactorOn,
+        userId: user.id,
+      });
       await emitPasswordReset(user.id);
     },
     async sendResetPassword({ user, url }, request) {
@@ -254,6 +290,15 @@ export const auth = betterAuth({
   },
   hooks: {
     after: createAuthMiddleware(async (ctx) => {
+      const { newSession } = ctx.context;
+      if (twoFactorOn && ctx.path === PASSWORD_SIGN_IN_PATH && newSession) {
+        // WHY: better-auth reads the user before it checks the password; a factor turned on in
+        // between would be missed by the plugin's hook, which runs after this one.
+        newSession.user.twoFactorEnabled = await readSecondFactorOn({
+          settingOn: twoFactorOn,
+          userId: newSession.user.id,
+        });
+      }
       if (magicLinkOn && ctx.path === MAGIC_LINK_VERIFY_PATH) {
         const location = magicLinkVerifyErrorLocation({
           returned: ctx.context.returned,
@@ -301,6 +346,17 @@ export const auth = betterAuth({
         if (landing !== null) {
           throw ctx.redirect(landing);
         }
+        const refused = twoFactorOn
+          ? await secondFactorMagicLinkRedirect({
+              token: queryString("token", ctx.query),
+              errorCallbackURL: queryString("errorCallbackURL", ctx.query),
+              appUrl,
+              now: new Date(),
+            })
+          : null;
+        if (refused !== null) {
+          throw ctx.redirect(refused);
+        }
         return;
       }
       if (magicLinkOn && ctx.path === MAGIC_LINK_REQUEST_PATH) {
@@ -316,6 +372,10 @@ export const auth = betterAuth({
             message: "Session expired",
           });
         }
+      }
+      if (twoFactorOn && ctx.path === UNLINK_ACCOUNT_PATH) {
+        await assertPasswordNotUnlinked(ctx);
+        return;
       }
       if (isGuardedAdminPath(ctx.path)) {
         const session = await getAuthoritativeSessionFromCtx(ctx);
@@ -354,15 +414,41 @@ export const auth = betterAuth({
   databaseHooks: {
     account: {
       create: { before: async () => WITHOUT_ID_TOKEN },
-      update: { before: async () => WITHOUT_ID_TOKEN },
+      update: {
+        before: async (_account, context) => {
+          await assertPasswordChangeSessionAlive({
+            settingOn: twoFactorOn,
+            context,
+          });
+          return WITHOUT_ID_TOKEN;
+        },
+        after: (account, context) =>
+          cleanUpAfterPasswordStored({
+            settingOn: twoFactorOn,
+            context,
+            userId: account.userId,
+          }),
+      },
     },
     user: {
       create: {
         before: userCreateBefore,
         after: userCreateAfter,
       },
+      update: {
+        before: (_user, context) =>
+          removeFactorBeforeDisable({ settingOn: twoFactorOn, context }),
+      },
     },
     session: {
+      delete: {
+        before: (session, context) =>
+          keepPasswordChangeSession({
+            settingOn: twoFactorOn,
+            context,
+            userId: session.userId,
+          }),
+      },
       update: {
         before: async (data, context) => {
           if (!(await isImpersonationSessionRequest(context))) {
@@ -378,23 +464,53 @@ export const auth = betterAuth({
             userId: session.userId,
             allowSuperadmin: authSettings.socialSignInForSuperadmin,
           });
+          await assertSecondFactorPath({
+            settingOn: twoFactorOn,
+            path: context?.path,
+            userId: session.userId,
+          });
           const start = readImpersonationStart();
           const impersonating =
             "impersonatedBy" in session && Boolean(session.impersonatedBy);
           return {
             data: {
               ...session,
-              activeOrganizationId: await getDefaultActiveOrganizationId(
-                session.userId,
-              ),
+              activeOrganizationId:
+                typeof session.activeOrganizationId === "string"
+                  ? session.activeOrganizationId
+                  : await getDefaultActiveOrganizationId(session.userId),
               ...(impersonating && start
                 ? { impersonationReason: start.reason }
                 : {}),
             },
           };
         },
-        after: async (session) => {
-          await trackServiceModeEntry(session);
+        after: async (session, context?: GenericEndpointContext | null) => {
+          const twoFactorEnabled = await confirmSecondFactorAfterInsert({
+            settingOn: twoFactorOn,
+            path: context?.path,
+            userId: session.userId,
+            sessionId: session.id,
+            context,
+          });
+          await cleanUpAfterSessionReplaced({
+            context,
+            userId: session.userId,
+            sessionId: session.id,
+          });
+          const newVisit = startsNewVisit({
+            path: context?.path,
+            twoFactorEnabled,
+            replacesSession: replacesTwoFactorSession({
+              path: context?.path,
+              currentOrganizationId:
+                context?.context.session?.session.activeOrganizationId,
+              newOrganizationId: session.activeOrganizationId,
+            }),
+          });
+          if (newVisit) {
+            await trackServiceModeEntry(session);
+          }
           const { impersonatedBy } = session;
           if (typeof impersonatedBy === "string" && impersonatedBy !== "") {
             await recordImpersonation("started", {
@@ -470,6 +586,11 @@ export const auth = betterAuth({
     eventsPlugin,
     impersonationPlugin,
     ...magicLinkPlugins({ settings: authSettings, send: sendCoreMail }),
+    ...twoFactorPlugins({
+      settings: authSettings,
+      issuer: project.name,
+      send: sendCoreMail,
+    }),
     ...authPlugins,
     profileRulesPlugin,
   ],

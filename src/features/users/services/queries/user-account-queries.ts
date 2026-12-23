@@ -27,6 +27,7 @@ export async function getUserAccountsQuery(): Promise<UserAccountListItem[]> {
       banned: true,
       banReason: true,
       banExpires: true,
+      twoFactorEnabled: true,
       members: {
         where: { organizationId: context.organizationId },
         select: { role: true },
@@ -45,6 +46,7 @@ export async function getUserAccountsQuery(): Promise<UserAccountListItem[]> {
       banReason: suspended ? banReason : null,
       banExpires: suspended ? banExpires : null,
       organizationRole: members[0]?.role ?? null,
+      twoFactorEnabled: user.twoFactorEnabled ?? false,
     };
   });
 }

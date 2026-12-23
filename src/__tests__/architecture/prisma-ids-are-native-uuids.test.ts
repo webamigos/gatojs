@@ -15,6 +15,7 @@ const BETTER_AUTH_MODELS = [
   "Organization",
   "Member",
   "Invitation",
+  "TwoFactor",
 ];
 
 const VALID_ORGANIZATION =

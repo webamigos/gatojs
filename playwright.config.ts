@@ -85,7 +85,11 @@ export default defineConfig({
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",
             ...(gatoOverlay
-              ? ["**/gato/social-sign-in.spec.ts", "**/gato/magic-link.spec.ts"]
+              ? [
+                  "**/gato/social-sign-in.spec.ts",
+                  "**/gato/magic-link.spec.ts",
+                  "**/gato/two-factor.spec.ts",
+                ]
               : []),
           ],
           use: { baseURL: baseUrlFor(E2E_PORTS.core) },

@@ -25,5 +25,6 @@ export default defineModule({
     "users.remove",
     "users.start-impersonation",
     "users.set-organization-role",
+    "users.reset-two-factor",
   ],
 });

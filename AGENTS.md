@@ -1,18 +1,18 @@
 # AGENTS.md
 
-Instructions for agents (Claude Code, Codex, Cursor, Copilot) working in this repository.
+Instructions for agents working in this repository.
 `CLAUDE.md` holds the hard rules and imports this file; keep the two consistent.
 Read `AGENTS.project.md` first when it exists: project rules there win over generic advice, never over the hard rules.
 
 ## What this is
 
 A Next.js app assembled from **GatoJS**: the core (auth, organizations, users, account, dashboard)
-plus modules. `.gato/state.json` records the GatoJS state.
+plus modules.
 
 **Core and module code comes from GatoJS (`.gato/state.json`); send general fixes to the `webamigos/gatojs` repo as a PR.**
 Make project-specific changes locally.
 
-GatoJS documentation: https://docs.gatojs.com. It describes the latest GatoJS version; the project's version is in `.gato/state.json`.
+GatoJS documentation: https://docs.gatojs.com. It describes the latest version; the project's is in `.gato/state.json`.
 
 ## Priorities
 
@@ -32,7 +32,7 @@ Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 | Service mode | `src/shared/lib/auth/service-mode.ts`, `src/shared/components/service-mode/use-service-mode-action.tsx`; https://docs.gatojs.com/concepts/superadmin-and-service-mode |
 | Auth and roles | `src/shared/lib/auth/`; https://docs.gatojs.com/concepts/auth-and-roles |
 | Custom organization roles and permissions | `organizationRoles` in `src/gato.config.ts`; `src/shared/lib/auth/role-catalog.ts`, `role-assignment.ts`, `require-permission.ts`; skill `gato-extend` |
-| Auth customization (slots, sign-up fields, social providers, auth settings) | `auth` in `src/gato.config.ts` (password, `password.enabled`, `magicLink`, session, `emailVerification`, `socialProviders`; secrets in env `AUTH_<ID>_CLIENT_ID`/`_SECRET`); `src/features/<x>/signup.ts` (`defineSignupFields`) and `signup.server.ts` (`defineSignupHandler`); slots and form handles: skill `gato-extend` |
+| Auth customization (slots, sign-up fields, social providers, auth settings) | `auth` in `src/gato.config.ts` (password, `password.enabled`, `magicLink`, `twoFactor`, session, `emailVerification`, `socialProviders`; secrets in env `AUTH_<ID>_CLIENT_ID`/`_SECRET`); `src/features/<x>/signup.ts` (`defineSignupFields`) and `signup.server.ts` (`defineSignupHandler`); slots and form handles: skill `gato-extend` |
 | Prisma migration | `prisma/schema/`; https://docs.gatojs.com/guides/database-and-migrations |
 | Environment variable | `packages/env/` (`@gatojs/env`: core schema, `httpUrl()`, `blankAsUndefined()`, `allOrNone`, `requiredForProvider`; `TARGET_ENV` in `packages/env/src/target-env.ts`: where the app runs, unset derives from `NODE_ENV`, production and staging rules key on it), `src/env.ts` (`import { env } from "@/env"`), `src/features/<x>/env.ts`, `.env.example`; https://docs.gatojs.com/configuration/environment-variables |
 | i18n | `src/app/messages/`, `src/features/<x>/i18n/`; project locales: `gato locales` (`locales`, `defaultLocale` in `.gato/state.json`); command errors are codes (`failure(code)`, `codedError(code)`) with `errors` messages, never literals; https://docs.gatojs.com/guides/i18n |
@@ -66,18 +66,19 @@ npm run build                # production build (output: standalone)
 npm test                     # Vitest (src/**, scripts/**)
 npm run test:e2e             # build + Playwright (needs docker compose up -d)
 npm run test:integration     # Vitest on real Postgres (INTEGRATION_DATABASE_URL, *_test database)
-npm run test:mutation        # Stryker on logic (incremental), report in reports/mutation/
+npm run test:mutation        # Stryker on logic (incremental)
 npm run test:mutation:integration   # Stryker under the integration tests (needs the database)
-npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over the Stryker reports (full, integration and task)
+npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over all Stryker reports
 npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript, --no-gate); runs the gate on its own reports
 npm run task:mode            # prints the task mode: light or strict
 npm run task:guard -- --base <tests-commit>   # exits 1 when a test file changed since the tests commit
 npm run admin:create -- --email <email>   # first admin + first organization
 npm run admin:remove -- --email <email> [--yes]   # retire an account (server access, no actor)
+npm run admin:reset-two-factor -- --email <email> [--yes]   # lost phone: second factor off
 npm run gato -- doctor --agents   # agent setup: hooks, phase file, skill links, AGENTS.md size
 npm run gato -- generate   # refresh generated files and the .claude/skills links
 npm run gato -- new <kind> <args> # scaffold a feature, model, query, command or page (--dry-run, --json)
-npm run gato -- skills link   # only the .claude/skills links (also run by postinstall)
+npm run gato -- skills link   # only the .claude/skills links
 npm run gato -- update <version>   # move the project to a newer GatoJS version
 npx prisma migrate dev --name <name>     # new migration
 ```
@@ -87,9 +88,9 @@ npx prisma migrate dev --name <name>     # new migration
 - Project skills live in `.agents/skills/<name>/SKILL.md`, the one copy every agent reads (Codex and Cursor read
   `.agents/skills` natively). Add your own skills there too.
 - Claude Code reads only `.claude/skills/`, so `npm run gato -- generate`, `npm run gato -- skills link` and `postinstall`
-  create `.claude/skills/<name>` as a link to `.agents/skills/<name>` (a relative symlink; a junction on Windows).
+  create `.claude/skills/<name>` as a link to `.agents/skills/<name>`.
   The links are git-ignored. A real directory there is never overwritten: the command warns.
-  On a fresh clone without an install (Claude Code on the web), the `SessionStart` hook in `.claude/settings.json` runs the link step.
+  On a clone without an install, the `SessionStart` hook runs the link step.
 - Hooks (`.claude/hooks/`) and the test subagents (`.claude/agents/`) work only in Claude Code. Other agents follow the
   same rules themselves: while `.gato/phase` says `implement`, don't edit `__tests__/`, `*.test.*`, `*.spec.*` or `e2e/`;
   no comments in code (rules below); never edit a Gato file or a generated file (`npm run gato -- doctor --files`, part of
@@ -203,14 +204,17 @@ src/app/[locale]/(auth|app)
 
 - better-auth with the `admin` and `organization` plugins. Global roles: `user | admin | superadmin`; organization roles:
   `owner | admin | member`.
-- `superadmin` is the service account of the team that builds and supports the app (Web Amigos for its own projects):
+- `superadmin` is the service account of the team that builds and supports the app:
   it has everything `admin` has, plus impersonation (except of other superadmins).
   An admin can't perform any `ADMIN_TARGET_PATHS` action on a superadmin account (role, ban, removal, password, email,
   impersonation, sessions) or grant the `superadmin` role (a `before` hook on `/admin/*`). `ADMIN_IMPERSONATION=true`
   lets an admin impersonate a regular `user`.
 - A superadmin can enter any organization, always one at a time (no aggregate views). Without a membership,
-  `getOrgContext()` returns `orgRole: "owner"` and `serviceMode: true` (service mode): the layout shows a service mode
-  banner with the organization name, and every data change needs confirmation in a dialog (contract in "Data and organizations").
+  `getOrgContext()` returns `orgRole: "owner"` and `serviceMode: true` (service mode): a banner names
+  the organization, and every data change needs confirmation (contract in "Data and organizations").
+- Second factor (`twoFactor: true`): a user who has it gets a session only on `SECOND_FACTOR_SESSION_PATHS` (`src/shared/lib/auth/two-factor-session-guard.ts`).
+  Add the path of a new sign-in method only when it asks for the factor itself, with a test.
+- Lost phone: a backup code, then a global admin (`users.reset-two-factor`), then `admin:reset-two-factor` on the server.
 - Custom organization roles: `organizationRoles` in `src/gato.config.ts` (a `member` or `admin` base plus permission grants).
   Pages check with `requirePermission(key)`, actions with `checkPermission(key)` or `can()`; never compare `memberRole`
   strings. Every invitation and role change goes through `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`); nothing invites as or changes a role to `owner`.
@@ -218,7 +222,7 @@ src/app/[locale]/(auth|app)
 - A password reset signs the user out of every session (`revokeSessionsOnPasswordReset: true`); keep it on.
 - `MULTI_ORG=false`: one organization (the oldest); `MULTI_ORG=true`: every sign-up creates its own
   organization, and the sidebar shows `OrgSwitcher`.
-- First admin: `npm run admin:create -- --email <email>` (without `--password` the password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`).
+- First admin: `npm run admin:create -- --email <email>` (without `--password` it is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`).
   `--role superadmin` creates a service account (default `admin`); the script never lowers an existing account's role.
 
 ### i18n
@@ -297,7 +301,7 @@ A test written by the code's author, after the code, reproduces the author's ass
   5. the orchestrator removes the phase file;
   6. `test-reviewer` runs its checklist; strict mode adds the mutation steps below;
   7. gates: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
-  The superpowers plugin (recommended in `.claude/settings.json`) is optional: nothing in GatoJS depends on it.
+  The superpowers plugin is optional: nothing in GatoJS depends on it.
 - **The expected value is a literal** or a value from the spec. Never compute it with production code,
   a copy of its algorithm, a loop or a helper.
 - **Boundaries get negative tests:** invalid input, no session, another organization, too low a role,
@@ -319,8 +323,7 @@ A test written by the code's author, after the code, reproduces the author's ass
   gate on the reports it wrote (`--no-gate` skips it); `npm run test:mutation:gate` alone reads the full, integration and task reports.
 - Full run: `npm run test:mutation` (Stryker, incremental mode, report in `reports/mutation/`).
   It's not part of `npm run verify` or automatic CI: mutations run locally (the reviewer on every
-  task, a full run before a GatoJS release). `.github/workflows/mutation.yml` runs only by hand
-  (`workflow_dispatch`). The run fails below the `thresholds.break` threshold (75%, baseline 77%).
+  task, a full run before a GatoJS release); `.github/workflows/mutation.yml` runs only by hand. The run fails below the `thresholds.break` threshold (75%, baseline 77%).
   Never lower the threshold to let a change through.
 - **Critical-file gate** (`npm run test:mutation:gate`, `mutation-gate.json`, plus `mutation-gate.project.json` in a project):
   in files on the `critical` list (auth, organizations, users, the gate) every surviving mutant must be killed or have an

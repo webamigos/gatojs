@@ -41,6 +41,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: mockRevoke,
 }));
+vi.mock("../../services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("sonner", () => ({ toast: toastMock }));
 
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";

@@ -632,6 +632,48 @@ export async function restoreUpload(origin) {
       ]);
     });
 
+    describe("of the second factor", () => {
+      const TWO_FACTOR_PATHS_FILE = "src/shared/lib/auth/two-factor-paths.ts";
+      const TWO_FACTOR_ROWS = [
+        row("/two-factor/disable", "auth"),
+        row("/two-factor/enable", "auth"),
+        row("/two-factor/generate-backup-codes", "auth"),
+        row("/two-factor/verify-backup-code", "auth"),
+        row("/two-factor/verify-totp", "auth"),
+      ];
+
+      beforeEach(() => {
+        write(
+          TWO_FACTOR_PATHS_FILE,
+          'export const TWO_FACTOR_AUTH_PATHS = new Set(["/two-factor/enable", "/two-factor/disable", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/two-factor/generate-backup-codes"]);\n',
+        );
+      });
+
+      it("accepts the five catalog paths listed in TWO_FACTOR_AUTH_PATHS", async () => {
+        writeCatalog({
+          ...BASE_CATALOG,
+          modules: [row("auth", "auth"), ...BASE_CATALOG.modules],
+          authPaths: [...BASE_CATALOG.authPaths, ...TWO_FACTOR_ROWS],
+        });
+        write(
+          "src/features/auth/module.ts",
+          'export default { key: "auth", nav: [], routePrefixes: [] };\n',
+        );
+
+        await expect(problems()).resolves.toEqual([]);
+      });
+
+      it("reports the five paths missing from the catalog", async () => {
+        await expect(problems()).resolves.toEqual([
+          "/two-factor/disable: missing from EXTENSION_POINTS.md (src/shared/lib/auth/two-factor-paths.ts)",
+          "/two-factor/enable: missing from EXTENSION_POINTS.md (src/shared/lib/auth/two-factor-paths.ts)",
+          "/two-factor/generate-backup-codes: missing from EXTENSION_POINTS.md (src/shared/lib/auth/two-factor-paths.ts)",
+          "/two-factor/verify-backup-code: missing from EXTENSION_POINTS.md (src/shared/lib/auth/two-factor-paths.ts)",
+          "/two-factor/verify-totp: missing from EXTENSION_POINTS.md (src/shared/lib/auth/two-factor-paths.ts)",
+        ]);
+      });
+    });
+
     it("reports a path of ORGANIZATION_EVENT_PATHS missing from the catalog", async () => {
       write(
         ORGANIZATION_EVENTS_FILE,

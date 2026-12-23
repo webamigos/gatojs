@@ -88,8 +88,12 @@ describe("organizationAuditSubscribers: subscriptions", () => {
 
     expect(subscribers).toMatchObject(organizationAuditSubscribers);
     expect(Object.keys(subscribers).sort()).toEqual([
+      "account.backup-code-used",
+      "account.backup-codes-regenerated",
       "account.password-changed",
       "account.profile-updated",
+      "account.two-factor-disabled",
+      "account.two-factor-enabled",
       "organizations.member-removed",
       "organizations.member-role-changed",
       "organizations.timezone-changed",
@@ -103,6 +107,7 @@ describe("organizationAuditSubscribers: subscriptions", () => {
       "users.removed",
       "users.role-changed",
       "users.sessions-revoked",
+      "users.two-factor-reset",
       "users.unbanned",
     ]);
   });

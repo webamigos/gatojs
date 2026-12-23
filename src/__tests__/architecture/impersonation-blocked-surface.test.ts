@@ -98,6 +98,7 @@ const FLAGGED_COMMANDS = [
   "users.ban",
   "users.invite",
   "users.remove",
+  "users.reset-two-factor",
   "users.revoke-sessions",
   "users.send-password-reset",
   "users.set-organization-role",

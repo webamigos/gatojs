@@ -19,6 +19,7 @@ const REQUIRED: AuthSettings = {
   socialProviders: [],
   socialSignInForSuperadmin: false,
   magicLink: null,
+  twoFactorEnabled: false,
 };
 
 const OFF: AuthSettings = {
@@ -31,6 +32,7 @@ const OFF: AuthSettings = {
   socialProviders: [],
   socialSignInForSuperadmin: false,
   magicLink: null,
+  twoFactorEnabled: false,
 };
 
 const NOTHING = { errors: [], warnings: [] };

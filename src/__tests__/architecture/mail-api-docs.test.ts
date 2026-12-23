@@ -107,6 +107,7 @@ describe("the Email templates section of EXTENSION_POINTS.md", () => {
       "auth.email-verification",
       "auth.magic-link",
       "auth.password-reset",
+      "auth.two-factor-changed",
       "organizations.invitation",
       "users.impersonation-notice",
       "users.welcome",

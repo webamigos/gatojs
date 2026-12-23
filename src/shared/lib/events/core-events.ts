@@ -88,6 +88,11 @@ export const coreEvents = defineEvents({
       role: globalRole,
     }),
   ),
+  "users.two-factor-reset": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
   "users.impersonation-started": z.object({
     targetUserId: z.string(),
     reason: z.string(),
@@ -111,6 +116,27 @@ export const coreEvents = defineEvents({
       userId: z.string(),
       method: z.enum(["change", "reset"]),
       otherSessionsRevoked: z.boolean(),
+    }),
+  ),
+  "account.two-factor-enabled": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "account.two-factor-disabled": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "account.backup-codes-regenerated": userEvent(
+    z.object({
+      userId: z.string(),
+    }),
+  ),
+  "account.backup-code-used": userEvent(
+    z.object({
+      userId: z.string(),
+      remaining: z.number().int().nonnegative(),
     }),
   ),
   "auth.signed-up": z.object({

@@ -292,6 +292,7 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
       "organizationRole",
       "role",
       "suspended",
+      "twoFactorEnabled",
     ]);
   });
 });

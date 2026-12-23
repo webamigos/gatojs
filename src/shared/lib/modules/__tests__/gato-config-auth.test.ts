@@ -64,6 +64,7 @@ describe("resolveAuthSettings: defaults", () => {
       socialProviders: [],
       socialSignInForSuperadmin: false,
       magicLink: null,
+      twoFactorEnabled: false,
     });
   });
 
@@ -78,6 +79,7 @@ describe("resolveAuthSettings: defaults", () => {
       socialProviders: [],
       socialSignInForSuperadmin: false,
       magicLink: null,
+      twoFactorEnabled: false,
     });
   });
 });
@@ -102,6 +104,7 @@ describe("resolveAuthSettings: explicit values", () => {
       socialProviders: [],
       socialSignInForSuperadmin: false,
       magicLink: null,
+      twoFactorEnabled: false,
     });
   });
 

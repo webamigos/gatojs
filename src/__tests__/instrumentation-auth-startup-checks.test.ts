@@ -2,11 +2,13 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { register } from "@/instrumentation";
 
-const { authConfig, fakeTransports, signupFields } = vi.hoisted(() => ({
-  authConfig: { current: {} as Record<string, unknown> },
-  fakeTransports: { current: undefined as unknown[] | undefined },
-  signupFields: { current: undefined as unknown[] | undefined },
-}));
+const { authConfig, fakeTransports, signupFields, projectAuthPlugins } =
+  vi.hoisted(() => ({
+    authConfig: { current: {} as Record<string, unknown> },
+    fakeTransports: { current: undefined as unknown[] | undefined },
+    signupFields: { current: undefined as unknown[] | undefined },
+    projectAuthPlugins: { current: [] as { id: string }[] },
+  }));
 
 vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -17,6 +19,9 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
     },
     get signupFieldDefinitions() {
       return signupFields.current ?? original.signupFieldDefinitions;
+    },
+    get authPlugins() {
+      return projectAuthPlugins.current;
     },
     get gatoConfig() {
       return {
@@ -31,6 +36,8 @@ const MAIL_NEVER_ARRIVES =
   'auth.emailVerification is "required" but MAIL_PROVIDER is console: verification mail would never arrive';
 const OPEN_GAP =
   'AUTH_PUBLIC_SIGNUP=true with MULTI_ORG=true and auth.emailVerification "off": anyone can sign up with another person\'s address; set auth.emailVerification to "required"';
+const TWO_PLUGINS =
+  'auth.twoFactor is on, but authPlugins already contains a "two-factor" plugin. Remove that plugin or turn the setting off.';
 const NOBODY_CAN_REGISTER =
   "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves and organization invitations do not work for people without an account, only a global admin can add them";
 
@@ -105,6 +112,7 @@ describe("register: auth startup checks", () => {
     authConfig.current = {};
     fakeTransports.current = undefined;
     signupFields.current = undefined;
+    projectAuthPlugins.current = [];
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
@@ -260,4 +268,56 @@ describe("register: auth startup checks", () => {
       expect(printed(output.warn)).not.toContain(NOBODY_CAN_REGISTER);
     },
   );
+
+  it.each(["production", "staging", "local"])(
+    "two-factor on with a project's own two-factor plugin prints the error and exits with 1 in %s",
+    async (targetEnv) => {
+      stubValidEnv("production");
+      vi.stubEnv("TARGET_ENV", targetEnv);
+      authConfig.current = { twoFactor: true };
+      projectAuthPlugins.current = [{ id: "passkey" }, { id: "two-factor" }];
+      const output = spyOnStartupOutput();
+
+      await register();
+
+      expect(output.exit.mock.calls).toEqual([[1]]);
+      expect(printed(output.error)).toContain(TWO_PLUGINS);
+      expect(printed(output.warn)).not.toContain(TWO_PLUGINS);
+    },
+  );
+
+  it.each([
+    ["off with an own plugin", {}, ["two-factor"]],
+    ["set to false with an own plugin", { twoFactor: false }, ["two-factor"]],
+    ["on without project plugins", { twoFactor: true }, []],
+    [
+      "on with plugins of other names",
+      { twoFactor: true },
+      ["passkey", "two-factor-log", "my-two-factor"],
+    ],
+  ])("two-factor %s starts", async (_label, auth, pluginIds) => {
+    stubValidEnv("production");
+    authConfig.current = auth;
+    projectAuthPlugins.current = pluginIds.map((id) => ({ id }));
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.error)).not.toContain(TWO_PLUGINS);
+    expect(printed(output.warn)).not.toContain(TWO_PLUGINS);
+  });
+
+  it("the production build phase does not look at the project's two-factor plugin", async () => {
+    stubValidEnv("production");
+    vi.stubEnv("NEXT_PHASE", "phase-production-build");
+    authConfig.current = { twoFactor: true };
+    projectAuthPlugins.current = [{ id: "two-factor" }];
+    const output = spyOnStartupOutput();
+
+    await register();
+
+    expect(output.exit).not.toHaveBeenCalled();
+    expect(printed(output.error)).not.toContain(TWO_PLUGINS);
+  });
 });

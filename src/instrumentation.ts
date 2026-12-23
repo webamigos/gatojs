@@ -13,6 +13,7 @@ export async function register() {
     gatoConfig,
     mailTransportDescriptors,
     signupFieldDefinitions,
+    authPlugins,
   } = await import("@/server-registry.generated");
   const { resolveAuthSettings } =
     await import("@/shared/lib/modules/gato-config-auth");
@@ -35,6 +36,9 @@ export async function register() {
     options: { mailTransports: mailTransportDescriptors, socialProviderIds },
     settings: authSettings,
     requiredSignupField: hasRequiredSignupField(signupFieldDefinitions),
+    authPluginIds: (authPlugins as readonly { id: string }[]).map(
+      ({ id }) => id,
+    ),
   });
   const { installLogging, LOG_SINK_FLUSH_TIMEOUT_MS } =
     await import("@/shared/lib/logging-setup");

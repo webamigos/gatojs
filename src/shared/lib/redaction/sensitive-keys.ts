@@ -41,18 +41,25 @@ export const NON_SECRET_KEY_NAMES = ["purposekey"] as const;
 
 export const ONE_TIME_ID_KEY_NAMES = ["invitationid", "invitationids"] as const;
 
+export const TWO_FACTOR_KEY_NAMES = ["totpuri", "backupcodes"] as const;
+
 function endsWithIdWord(key: string): boolean {
   const words = key.split(KEY_WORD_BOUNDARY);
   const last = words[words.length - 1].toLowerCase();
   return last === "id" || last === "ids";
 }
 
+const ALWAYS_REDACTED_KEY_NAMES: readonly string[] = [
+  ...ONE_TIME_ID_KEY_NAMES,
+  ...TWO_FACTOR_KEY_NAMES,
+];
+
 export function isRedactedKey(
   key: string,
   extraKeys?: readonly string[],
 ): boolean {
   const normalized = normalizeKey(key);
-  if ((ONE_TIME_ID_KEY_NAMES as readonly string[]).includes(normalized)) {
+  if (ALWAYS_REDACTED_KEY_NAMES.includes(normalized)) {
     return true;
   }
   if (

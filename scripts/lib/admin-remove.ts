@@ -5,7 +5,6 @@ import { emitEvent } from "@/shared/lib/events";
 import { prisma } from "@/shared/lib/prisma";
 import { applyRemove } from "@/features/users/services/commands/account-write";
 import { hasSecondaryStorage } from "@/features/users/services/commands/has-secondary-storage";
-import messages from "@/features/users/i18n/en.json";
 
 export type AdminRemoveOptions = {
   email: string;
@@ -90,13 +89,17 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
     },
   });
   if (outcome === "last-admin") {
-    throw new AdminRemoveError(messages.errors["last-admin"]);
+    throw new AdminRemoveError(
+      "You cannot suspend, demote or remove the last active administrator",
+    );
   }
   if (outcome === "last-owner") {
-    throw new AdminRemoveError(messages.errors["last-owner"]);
+    throw new AdminRemoveError(
+      "You cannot remove the only owner of an organization. Transfer ownership or delete the organization first",
+    );
   }
   if (outcome === "lost-write") {
-    throw new AdminRemoveError(messages.errors["remove-failed"]);
+    throw new AdminRemoveError("Could not remove the user");
   }
 
   await auditRemoval(user.id, organizationIds);

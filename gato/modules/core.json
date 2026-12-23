@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.86.2",
+  "version": "0.87.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -170,6 +170,7 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.7.3",
     "tw-animate-css": "^1.5.0",
+    "uqr": "^0.1.3",
     "zod": "^4.3.6"
   },
   "devDependencies": {

@@ -15,6 +15,7 @@ const MAGIC_LINK_ON: AuthSettings = {
   socialProviders: [],
   socialSignInForSuperadmin: false,
   magicLink: { expiresInMinutes: 15 },
+  twoFactorEnabled: false,
 };
 
 const MAGIC_LINK_OFF: AuthSettings = { ...MAGIC_LINK_ON, magicLink: null };

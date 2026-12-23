@@ -59,6 +59,10 @@ const EXPECTED: ReadonlyArray<readonly [string, string]> = [
   ["SIGNUP_FIELD_INVALID", "auth.error-signup-field-invalid"],
   ["SIGNUP_CONSENT_OUTDATED", "auth.error-consent-outdated"],
   ["PASSWORD_SIGN_IN_DISABLED", "auth.error-password-sign-in-disabled"],
+  ["SECOND_FACTOR_REQUIRED", "auth.error-second-factor"],
+  ["TWO_FACTOR_NEEDS_PASSWORD", "auth.error-two-factor-remove-password"],
+  ["TWO_FACTOR_EMAIL_NOT_VERIFIED", "auth.error-two-factor-email-not-verified"],
+  ["TWO_FACTOR_PASSWORD_MISSING", "auth.two-factor-needs-password"],
   ["INVALID_NAME", "core.auth-errors.invalid-name"],
   ["INVALID_IMAGE", "core.auth-errors.invalid-image"],
   ["ACCOUNT_PAGE_ONLY", "core.auth-errors.account-page-only"],
@@ -108,6 +112,7 @@ describe("authErrorMessageKey", () => {
 
   it.each([
     [{ code: "SOMETHING_NEW" }],
+    [{ code: "TWO_FACTOR_NOT_PENDING" }],
     [{}],
     [null],
     [undefined],

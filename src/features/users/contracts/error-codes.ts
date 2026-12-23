@@ -23,6 +23,8 @@ export const USERS_ERROR_CODES = [
   "users.not-a-member",
   "users.owner-role-locked",
   "users.set-organization-role-failed",
+  "users.reset-two-factor-failed",
+  "users.two-factor-not-enabled",
 ] as const;
 
 export type UsersErrorCode = (typeof USERS_ERROR_CODES)[number];

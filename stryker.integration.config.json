@@ -12,6 +12,7 @@
     "src/features/jobs/outbox/**/*.ts",
     "src/shared/lib/auth/org-context.ts",
     "src/shared/lib/auth/require-module-access.ts",
+    "src/shared/lib/auth/two-factor-unlink.ts",
     "!**/__tests__/**"
   ],
   "ignorePatterns": [

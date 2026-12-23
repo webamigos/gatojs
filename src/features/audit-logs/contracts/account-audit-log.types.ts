@@ -8,6 +8,10 @@ export const ACCOUNT_ONLY_AUDIT_ACTIONS = [
   "user.role_changed",
   "account.profile_updated",
   "account.password_changed",
+  "account.two_factor_enabled",
+  "account.two_factor_disabled",
+  "account.backup_codes_regenerated",
+  "account.backup_code_used",
 ] as const;
 
 export const ACCOUNT_AUDIT_ACTIONS = [
@@ -17,6 +21,7 @@ export const ACCOUNT_AUDIT_ACTIONS = [
   "user.sessions_revoked",
   "user.password_reset_sent",
   "user.removed",
+  "user.two_factor_reset",
 ] as const;
 
 export interface AccountAuditLogFilters {

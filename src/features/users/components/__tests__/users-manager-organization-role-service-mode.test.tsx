@@ -28,6 +28,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: vi.fn(),
 }));
@@ -73,6 +76,7 @@ const ACCOUNTANT_U: UserAccountListItem = {
   banReason: null,
   banExpires: null,
   organizationRole: "accountant",
+  twoFactorEnabled: false,
 };
 
 function renderUsers(serviceMode: boolean) {

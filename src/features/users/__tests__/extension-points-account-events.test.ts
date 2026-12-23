@@ -23,7 +23,7 @@ describe("users extension points", () => {
     expect(manifest.events[name]?.description.length).toBeGreaterThan(0);
   });
 
-  it("names exactly the six admin events about a person as user-scoped", () => {
+  it("names exactly the seven admin events about a person as user-scoped", () => {
     const userScoped = Object.entries(manifest.events)
       .filter(([, { description }]) =>
         description.includes(
@@ -39,8 +39,15 @@ describe("users extension points", () => {
       "users.removed",
       "users.role-changed",
       "users.sessions-revoked",
+      "users.two-factor-reset",
       "users.unbanned",
     ]);
+  });
+
+  it("lists users.two-factor-reset as an experimental event", () => {
+    expect(manifest.events["users.two-factor-reset"]?.stability).toBe(
+      "experimental",
+    );
   });
 
   it("says that users.removed has no actor when the admin:remove script removed the user", () => {
@@ -61,6 +68,12 @@ describe("users extension points", () => {
     expect(manifest.commands[key]?.description.length).toBeGreaterThan(0);
   });
 
+  it("lists the command users.reset-two-factor as experimental with a description", () => {
+    const command = manifest.commands["users.reset-two-factor"];
+    expect(command?.stability).toBe("experimental");
+    expect(command?.description.length).toBeGreaterThan(0);
+  });
+
   it("keeps the invitation events", () => {
     expect(Object.keys(manifest.events)).toEqual(
       expect.arrayContaining([
@@ -71,11 +84,12 @@ describe("users extension points", () => {
     );
   });
 
-  it("lists exactly the nine commands", () => {
+  it("lists exactly the ten commands", () => {
     expect(Object.keys(manifest.commands).sort()).toEqual([
       "users.ban",
       "users.invite",
       "users.remove",
+      "users.reset-two-factor",
       "users.revoke-sessions",
       "users.send-password-reset",
       "users.set-organization-role",
@@ -87,7 +101,7 @@ describe("users extension points", () => {
 });
 
 describe("users module", () => {
-  it("declares the nine commands, the first six in their existing order", () => {
+  it("declares the ten commands, the first six in their existing order", () => {
     expect(usersModule.commands?.slice(0, 6)).toEqual([
       "users.invite",
       "users.ban",
@@ -96,8 +110,9 @@ describe("users module", () => {
       "users.send-password-reset",
       "users.revoke-sessions",
     ]);
-    expect(usersModule.commands).toHaveLength(9);
+    expect(usersModule.commands).toHaveLength(10);
     expect(usersModule.commands).toContain("users.remove");
     expect(usersModule.commands).toContain("users.start-impersonation");
+    expect(usersModule.commands).toContain("users.reset-two-factor");
   });
 });

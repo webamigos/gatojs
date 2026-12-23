@@ -29,6 +29,14 @@ function emailOfRecord(value: string): string | null {
   return parsed.success ? parsed.data.email : null;
 }
 
+export async function needsSecondFactor(email: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { email: email.toLowerCase() },
+    select: { twoFactorEnabled: true },
+  });
+  return user?.twoFactorEnabled === true;
+}
+
 export async function magicLinkEmailForToken(
   token: string,
   now: Date,

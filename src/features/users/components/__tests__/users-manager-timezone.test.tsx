@@ -20,6 +20,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("@/modules.client.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules.client.generated")>()),
   clientModuleSlots: [],
@@ -55,6 +58,7 @@ const USER: UserAccountListItem = {
   banReason: null,
   banExpires: null,
   organizationRole: null,
+  twoFactorEnabled: false,
 };
 
 function renderIn(timezone: string) {

@@ -102,18 +102,23 @@ describe("action filter of the organization tab", () => {
       "Organization timezone changed",
       "Password reset link sent",
       "Sessions revoked",
+      "Two-factor authentication reset",
       "User removed",
       "User restored",
       "User suspended",
     ]);
   });
 
-  it("does not offer the three account-only actions in Polish", async () => {
+  it("does not offer the seven account-only actions in Polish", async () => {
     const options = await openActionFilter("pl");
 
     expect(options).toContain("Konto zawieszone");
     expect(options).not.toContain("Zmieniono rolę globalną");
     expect(options).not.toContain("Zaktualizowano profil");
     expect(options).not.toContain("Zmieniono hasło");
+    expect(options).not.toContain("Włączono uwierzytelnianie dwuskładnikowe");
+    expect(options).not.toContain("Wyłączono uwierzytelnianie dwuskładnikowe");
+    expect(options).not.toContain("Utworzono nowe kody zapasowe");
+    expect(options).not.toContain("Zalogowano kodem zapasowym");
   });
 });

@@ -32,6 +32,10 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.unban-failed": "Nie udało się odwiesić konta",
       "errors.send-reset-failed": "Nie udało się wysłać linku do resetu hasła",
       "errors.revoke-failed": "Nie udało się unieważnić sesji",
+      "errors.reset-two-factor-failed":
+        "Nie udało się zresetować uwierzytelniania dwuskładnikowego",
+      "errors.two-factor-not-enabled":
+        "To konto nie ma włączonego uwierzytelniania dwuskładnikowego",
       "errors.reason-required": "Podaj powód",
       "errors.reason-too-long": "Powód może mieć najwyżej 500 znaków",
       "errors.impersonation-start-failed":
@@ -74,6 +78,10 @@ const TABLES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.unban-failed": "Could not restore the account",
       "errors.send-reset-failed": "Could not send the password reset link",
       "errors.revoke-failed": "Could not revoke the sessions",
+      "errors.reset-two-factor-failed":
+        "Could not reset two-factor authentication",
+      "errors.two-factor-not-enabled":
+        "Two-factor authentication is not on for this account",
       "errors.reason-required": "Enter a reason",
       "errors.reason-too-long": "The reason can have at most 500 characters",
       "errors.impersonation-start-failed": "Could not sign in as this user",

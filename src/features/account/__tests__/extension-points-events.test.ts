@@ -19,4 +19,16 @@ describe("account extension points", () => {
       );
     },
   );
+
+  it.each([
+    "account.two-factor-enabled",
+    "account.two-factor-disabled",
+    "account.backup-codes-regenerated",
+    "account.backup-code-used",
+  ])("lists %s as an experimental event described as user-scoped", (name) => {
+    expect(manifest.events?.[name]?.stability).toBe("experimental");
+    expect(manifest.events?.[name]?.description).toContain(
+      "user-scoped: organizationId is null",
+    );
+  });
 });

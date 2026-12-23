@@ -23,6 +23,7 @@ const BETTER_AUTH_MODELS: ReadonlySet<string> = new Set([
   "Organization",
   "Member",
   "Invitation",
+  "TwoFactor",
 ]);
 
 const MODEL_BLOCK = /^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm;

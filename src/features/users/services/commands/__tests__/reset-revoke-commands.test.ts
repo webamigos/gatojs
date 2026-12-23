@@ -169,6 +169,14 @@ function expectNothingHappened() {
   expect(mockRevalidatePath).not.toHaveBeenCalled();
 }
 
+function sessionDeleteNaming(userId: string) {
+  return {
+    where: expect.toSatisfy((where: unknown) =>
+      JSON.stringify(where).includes(`"userId":"${userId}"`),
+    ),
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   hookStore.entries.length = 0;
@@ -418,9 +426,9 @@ describe("users.revoke-sessions: success", () => {
 
     expect(result).toEqual({ success: true, data: { userId: testId("u1") } });
     expect(mockPrisma.session.deleteMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: testId("u1") },
-    });
+    expect(mockPrisma.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming(testId("u1"))],
+    ]);
     expect(rawEmits).toEqual([
       { name: "users.sessions-revoked", payload: { userId: testId("u1") } },
     ]);
@@ -447,9 +455,9 @@ describe("users.revoke-sessions: success", () => {
 
     await revokeUserSessionsCommand({ userId: testId("u9") });
 
-    expect(mockPrisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: testId("u9") },
-    });
+    expect(mockPrisma.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming(testId("u9"))],
+    ]);
   });
 
   it("the target's ban state and row are not written", async () => {

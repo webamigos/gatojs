@@ -77,6 +77,7 @@ vi.mock("@/server-registry.generated", () => ({
 import { banUserCommand } from "../ban-user-command";
 import { inviteUserCommand } from "../invite-user-command";
 import { removeUserCommand } from "../remove-user-command";
+import { resetTwoFactorCommand } from "../reset-two-factor-command";
 import { revokeUserSessionsCommand } from "../revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../send-password-reset-command";
 import { setOrganizationRoleCommand } from "../set-organization-role-command";
@@ -104,6 +105,7 @@ const COMMANDS: [string, (input: unknown) => Promise<unknown>, unknown][] = [
   ],
   ["users.send-password-reset", sendPasswordResetCommand, { userId: USER_ID }],
   ["users.revoke-sessions", revokeUserSessionsCommand, { userId: USER_ID }],
+  ["users.reset-two-factor", resetTwoFactorCommand, { userId: USER_ID }],
   ["users.remove", removeUserCommand, { userId: USER_ID }],
   [
     "users.invite",

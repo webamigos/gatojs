@@ -40,6 +40,7 @@ const ROW = {
   banned: false,
   banReason: null,
   banExpires: null,
+  twoFactorEnabled: false,
 };
 
 function seed(users: Record<string, unknown>[]): void {
@@ -92,6 +93,7 @@ describe("getUserAccountsQuery", () => {
         banReason: null,
         banExpires: null,
         organizationRole: null,
+        twoFactorEnabled: false,
       },
       {
         id: "u1",
@@ -104,6 +106,7 @@ describe("getUserAccountsQuery", () => {
         banReason: null,
         banExpires: null,
         organizationRole: null,
+        twoFactorEnabled: false,
       },
     ]);
   });
@@ -214,6 +217,22 @@ describe("getUserAccountsQuery", () => {
     await expect(getUserAccountsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
     expectNoDatabaseRead();
   });
+
+  it.each([
+    [true, true],
+    [false, false],
+    [null, false],
+  ])(
+    "a stored two-factor flag of %s is listed as %s",
+    async (stored, listed) => {
+      mockGetAdminUserOrNull.mockResolvedValue({ id: "admin-1" });
+      seed([{ ...ROW, twoFactorEnabled: stored }]);
+
+      const [row] = await getUserAccountsQuery();
+
+      expect(row?.twoFactorEnabled).toBe(listed);
+    },
+  );
 
   it("superadmin context role is allowed", async () => {
     mockGetAdminUserOrNull.mockResolvedValue({ id: "s1" });

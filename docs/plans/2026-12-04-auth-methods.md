@@ -242,7 +242,7 @@ Same layout as T5 under `src/features/auth-email-otp/`: `config.ts` (`OTP_LENGTH
 
 ## T7. `auth-2fa`
 
-_Scope refreshed in [`2026-12-22-two-factor-refresh.md`](../specs/2026-12-22-two-factor-refresh.md) (draft, 2026-12-22); a new plan follows its acceptance._
+_Scope refreshed in [`2026-12-22-two-factor-refresh.md`](../specs/2026-12-22-two-factor-refresh.md) (accepted 2026-12-22) and planned in [`2026-12-23-two-factor-sign-in.md`](2026-12-23-two-factor-sign-in.md)._
 
 **Branch:** `feat/auth-2fa` · **Depends on:** T3 (and T4 or T5 present for the bypass tests) · **Versions:** new module `auth-2fa` `0.1.0`.
 

@@ -9,6 +9,7 @@ const RECORDED_CODES = [
   "SIGNUP_HANDLER_FAILED",
   "IMPERSONATION_BLOCKED",
   "RATE_LIMITED",
+  "SECOND_FACTOR_REQUIRED",
 ];
 
 describe("magicLinkErrorMessage", () => {
@@ -19,6 +20,7 @@ describe("magicLinkErrorMessage", () => {
     ["SIGNUP_HANDLER_FAILED", "core.auth-errors.signup-handler-failed"],
     ["IMPERSONATION_BLOCKED", "auth.error-magic-link-impersonating"],
     ["RATE_LIMITED", "auth.error-magic-link-rate-limited"],
+    ["SECOND_FACTOR_REQUIRED", "auth.error-second-factor"],
   ])("maps %s to %s", (error, key) => {
     expect(magicLinkErrorMessage(error)).toEqual({ key });
   });
@@ -97,6 +99,7 @@ describe("magicLinkErrorMessage", () => {
         "core.auth-errors.signup-handler-failed",
         "auth.error-magic-link-impersonating",
         "auth.error-magic-link-rate-limited",
+        "auth.error-second-factor",
         "auth.error-magic-link-generic",
       ]).toContain(message?.key);
     },

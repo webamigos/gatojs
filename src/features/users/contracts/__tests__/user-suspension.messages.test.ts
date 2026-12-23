@@ -47,6 +47,16 @@ const table: [string, string, string][] = [
     "Nie udało się unieważnić sesji",
     "Could not revoke the sessions",
   ],
+  [
+    "reset-two-factor-failed",
+    "Nie udało się zresetować uwierzytelniania dwuskładnikowego",
+    "Could not reset two-factor authentication",
+  ],
+  [
+    "two-factor-not-enabled",
+    "To konto nie ma włączonego uwierzytelniania dwuskładnikowego",
+    "Two-factor authentication is not on for this account",
+  ],
   ["reason-required", "Podaj powód", "Enter a reason"],
   [
     "reason-too-long",
@@ -129,7 +139,7 @@ const REMOVED_FLAT_KEYS = [
 ];
 
 describe("USERS_ERROR_CODES", () => {
-  it("has exactly the twenty-four users codes of the message table", () => {
+  it("has exactly the twenty-six users codes of the message table", () => {
     expect([...USERS_ERROR_CODES].sort()).toEqual([
       "users.already-suspended",
       "users.ban-failed",
@@ -146,6 +156,7 @@ describe("USERS_ERROR_CODES", () => {
       "users.reason-required",
       "users.reason-too-long",
       "users.remove-failed",
+      "users.reset-two-factor-failed",
       "users.revoke-failed",
       "users.role-not-assignable",
       "users.self",
@@ -153,6 +164,7 @@ describe("USERS_ERROR_CODES", () => {
       "users.set-organization-role-failed",
       "users.set-role-failed",
       "users.superadmin-target",
+      "users.two-factor-not-enabled",
       "users.unban-failed",
       "users.user-not-found",
     ]);
@@ -171,11 +183,11 @@ describe("users i18n files", () => {
     },
   );
 
-  it("has the same error names in both locale files, exactly the twenty-four", () => {
+  it("has the same error names in both locale files, exactly the twenty-six", () => {
     const names = (locale: Record<string, unknown>) =>
       Object.keys(locale.errors as Record<string, string>).sort();
     expect(names(pl)).toEqual(names(en));
-    expect(names(pl)).toHaveLength(24);
+    expect(names(pl)).toHaveLength(26);
   });
 
   it.each(REMOVED_FLAT_KEYS)("no longer has the flat key %s", (key) => {

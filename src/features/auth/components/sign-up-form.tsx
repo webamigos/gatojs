@@ -147,6 +147,7 @@ export function SignUpForm({
         <AuthFormContextProvider value={formContext}>
           {slots?.header}
           <form
+            method="post"
             onSubmit={handleSubmit(onSubmit, () => {
               void signupFieldsForm.collect();
             })}

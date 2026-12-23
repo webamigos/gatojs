@@ -122,6 +122,14 @@ function expectNothingWritten() {
   expect(mockRevalidatePath).not.toHaveBeenCalled();
 }
 
+function sessionDeleteNaming(userId: string) {
+  return {
+    where: expect.toSatisfy((where: unknown) =>
+      JSON.stringify(where).includes(`"userId":"${userId}"`),
+    ),
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -849,9 +857,9 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
     await setUserRoleCommand({ userId: testId("u1"), role: "admin" });
 
     expect(mockTx.session.deleteMany).toHaveBeenCalledTimes(1);
-    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: testId("u1") },
-    });
+    expect(mockTx.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming(testId("u1"))],
+    ]);
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
     expect(timeline).toEqual(["lock", "update", "purge"]);
   });
@@ -868,9 +876,9 @@ describe("users.set-role: a role change revokes the target's sessions", () => {
       success: true,
       data: { userId: testId("a2"), role: "user" },
     });
-    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: testId("a2") },
-    });
+    expect(mockTx.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming(testId("a2"))],
+    ]);
   });
 
   it("deletes nothing when the role write matched no row", async () => {

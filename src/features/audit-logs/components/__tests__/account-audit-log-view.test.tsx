@@ -462,10 +462,15 @@ describe("AccountAuditLogView filters", () => {
       [
         "All",
         "Global role changed",
+        "New backup codes created",
         "Password changed",
         "Password reset link sent",
         "Profile updated",
         "Sessions revoked",
+        "Signed in with a backup code",
+        "Two-factor authentication reset",
+        "Two-factor authentication turned off",
+        "Two-factor authentication turned on",
         "User removed",
         "User restored",
         "User suspended",
@@ -477,12 +482,17 @@ describe("AccountAuditLogView filters", () => {
         "Konto odwieszone",
         "Konto zawieszone",
         "Sesje unieważnione",
+        "Utworzono nowe kody zapasowe",
         "Użytkownik usunięty",
         "Wszystkie",
+        "Wyłączono uwierzytelnianie dwuskładnikowe",
         "Wysłano link do resetu hasła",
+        "Włączono uwierzytelnianie dwuskładnikowe",
         "Zaktualizowano profil",
+        "Zalogowano kodem zapasowym",
         "Zmieniono hasło",
         "Zmieniono rolę globalną",
+        "Zresetowano uwierzytelnianie dwuskładnikowe",
       ],
     ],
   ] as const)(
@@ -494,7 +504,7 @@ describe("AccountAuditLogView filters", () => {
       await user.click(screen.getByRole("combobox"));
       const options = await screen.findAllByRole("option");
 
-      expect(options).toHaveLength(9);
+      expect(options).toHaveLength(14);
       expect(new Set(options.map((option) => option.textContent))).toEqual(
         new Set(expected),
       );

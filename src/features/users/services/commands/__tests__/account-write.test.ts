@@ -55,6 +55,14 @@ function updateCalls() {
   ];
 }
 
+function sessionDeleteNaming(userId: string) {
+  return {
+    where: expect.toSatisfy((where: unknown) =>
+      JSON.stringify(where).includes(`"userId":"${userId}"`),
+    ),
+  };
+}
+
 beforeEach(() => {
   timeline.length = 0;
   mockTx.$executeRaw.mockReset();
@@ -91,9 +99,9 @@ describe("applyBan", () => {
 
     expect(applied).toBe("applied");
     expect(mockTx.session.deleteMany).toHaveBeenCalledTimes(1);
-    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
-    });
+    expect(mockTx.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming("u1")],
+    ]);
   });
 
   it("runs the lock, the update and the purge inside one transaction, in that order", async () => {
@@ -340,7 +348,7 @@ describe("purgeSessions", () => {
     expect([
       ...mockTx.session.deleteMany.mock.calls,
       ...mockPrisma.session.deleteMany.mock.calls,
-    ]).toEqual([[{ where: { userId: "u1" } }]]);
+    ]).toEqual([[sessionDeleteNaming("u1")]]);
   });
 
   it("propagates a failing delete", async () => {

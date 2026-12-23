@@ -36,4 +36,5 @@ export const ACTIVE_USER = {
   banReason: null,
   banExpires: null,
   organizationRole: null,
+  twoFactorEnabled: false,
 } as const;

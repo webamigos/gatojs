@@ -45,4 +45,6 @@ export const sendPasswordResetSchema = z.object({ userId: userIdSchema });
 
 export const revokeSessionsSchema = z.object({ userId: userIdSchema });
 
+export const resetTwoFactorSchema = z.object({ userId: userIdSchema });
+
 export type BanUserValues = z.infer<typeof banUserSchema>;

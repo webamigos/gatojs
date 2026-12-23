@@ -165,6 +165,14 @@ function accountActionLogs(): unknown[][] {
   );
 }
 
+function sessionDeleteNaming(userId: string) {
+  return {
+    where: expect.toSatisfy((where: unknown) =>
+      JSON.stringify(where).includes(`"userId":"${userId}"`),
+    ),
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -223,9 +231,9 @@ describe("users.ban: success", () => {
       }),
     );
     expect(mockTx.session.deleteMany).toHaveBeenCalledTimes(1);
-    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: testId("u1") },
-    });
+    expect(mockTx.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming(testId("u1"))],
+    ]);
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
   });

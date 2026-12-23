@@ -396,6 +396,7 @@ describe("repository email templates", () => {
       "auth.email-verification",
       "auth.magic-link",
       "auth.password-reset",
+      "auth.two-factor-changed",
       "organizations.invitation",
       "users.impersonation-notice",
       "users.welcome",

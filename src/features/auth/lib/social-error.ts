@@ -16,6 +16,7 @@ const PLAIN_KEYS: Readonly<Record<string, string>> = {
   SIGNUP_HANDLER_FAILED: "core.auth-errors.signup-handler-failed",
   email_not_verified: "auth.error-email-not-verified",
   EMAIL_NOT_VERIFIED: "auth.error-email-not-verified",
+  SECOND_FACTOR_REQUIRED: "auth.error-second-factor",
 };
 
 const PROVIDER_KEYS: Readonly<Record<string, string>> = {

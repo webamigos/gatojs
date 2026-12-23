@@ -43,6 +43,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("../../services/commands/start-impersonation-command", () => ({
   startImpersonationCommand: vi.fn(),
 }));
@@ -101,6 +104,7 @@ function account(
     banReason: null,
     banExpires: null,
     organizationRole: null,
+    twoFactorEnabled: false,
     ...overrides,
   };
 }
@@ -116,6 +120,7 @@ const OUTSIDER = account({
   name: "Olek",
   email: "olek@elsewhere.test",
   organizationRole: null,
+  twoFactorEnabled: false,
 });
 
 function renderUsers(input: { locale?: "en" | "pl"; roles?: string[] } = {}) {

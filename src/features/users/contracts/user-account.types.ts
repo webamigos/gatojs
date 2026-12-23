@@ -11,6 +11,7 @@ export interface UserAccountListItem {
   banReason: string | null;
   banExpires: Date | null;
   organizationRole: string | null;
+  twoFactorEnabled: boolean;
 }
 
 // WHY: type aliases, not interfaces: ClientSlot passes the context as Record<string, unknown>,

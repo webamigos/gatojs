@@ -10,6 +10,7 @@ const KEYS: Readonly<Record<string, string>> = {
   INVITATION_INVALID: "core.auth-errors.invitation-invalid",
   SIGNUP_HANDLER_FAILED: "core.auth-errors.signup-handler-failed",
   IMPERSONATION_BLOCKED: "auth.error-magic-link-impersonating",
+  SECOND_FACTOR_REQUIRED: "auth.error-second-factor",
   RATE_LIMITED: "auth.error-magic-link-rate-limited",
 };
 

@@ -1,4 +1,6 @@
+import type { TwoFactor } from "@/generated/prisma/client";
 import { USER_ROLES, type UserRole } from "@/shared/lib/auth/roles";
+import { endUserSessions } from "@/shared/lib/auth/user-sessions";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { announceRemovedMemberships } from "./announce-removed-memberships";
@@ -71,7 +73,7 @@ export async function applyBan(input: {
     if (count !== 1) {
       return "lost-write";
     }
-    await tx.session.deleteMany({ where: { userId: input.userId } });
+    await endUserSessions(tx, input.userId);
     await input.onApplied?.(tx);
     return "applied";
   });
@@ -104,8 +106,107 @@ export async function purgeSessions(
   onApplied?: OnApplied,
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await tx.session.deleteMany({ where: { userId } });
+    await endUserSessions(tx, userId);
     await onApplied?.(tx);
+  });
+}
+
+export type TwoFactorResetOutcome = "applied" | "not-enabled";
+
+export async function applyTwoFactorReset(input: {
+  userId: string;
+  actorIsSuperadmin: boolean;
+  onApplied?: OnApplied;
+}): Promise<TwoFactorResetOutcome> {
+  const { userId } = input;
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const { count } = await tx.user.updateMany({
+      where: {
+        id: userId,
+        OR: [{ twoFactorEnabled: true }, { twoFactor: { isNot: null } }],
+        ...(input.actorIsSuperadmin
+          ? {}
+          : { NOT: { role: { contains: USER_ROLES.SUPERADMIN } } }),
+      },
+      data: { twoFactorEnabled: false },
+    });
+    if (count !== 1) {
+      return "not-enabled";
+    }
+    await tx.twoFactor.deleteMany({ where: { userId } });
+    await tx.verification.deleteMany({
+      where: {
+        value: userId,
+        OR: [
+          { identifier: { startsWith: "2fa-" } },
+          { identifier: { startsWith: "trust-device-" } },
+        ],
+      },
+    });
+    await endUserSessions(tx, userId);
+    await input.onApplied?.(tx);
+    return "applied";
+  });
+}
+
+export interface RemovedFactor {
+  enabled: boolean | null;
+  factor: TwoFactor | null;
+}
+
+export async function removeFactorOfLiveSession(input: {
+  userId: string;
+  sessionId: string;
+}): Promise<RemovedFactor | "session-ended"> {
+  const { userId, sessionId } = input;
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    if ((await tx.session.count({ where: { id: sessionId } })) === 0) {
+      return "session-ended";
+    }
+    const { twoFactorEnabled, twoFactor } = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { twoFactorEnabled: true, twoFactor: true },
+    });
+    await tx.user.updateMany({
+      where: { id: userId },
+      data: { twoFactorEnabled: false },
+    });
+    await tx.twoFactor.deleteMany({ where: { userId } });
+    return { enabled: twoFactorEnabled, factor: twoFactor };
+  });
+}
+
+export async function restoreRemovedFactor(input: {
+  enabled: boolean | null;
+  factor: TwoFactor;
+}): Promise<void> {
+  const { enabled, factor } = input;
+  const { userId } = factor;
+  await prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const { count } = await tx.user.updateMany({
+      where: { id: userId, twoFactor: { is: null } },
+      data: { twoFactorEnabled: enabled },
+    });
+    if (count !== 1) {
+      return;
+    }
+    await tx.twoFactor.create({ data: factor });
+    // WHY: while the factor was off, the password alone could open a session.
+    await endUserSessions(tx, userId);
+  });
+}
+
+export async function turnOffUnconfirmedFactor(userId: string): Promise<void> {
+  await prisma.user.updateMany({
+    where: {
+      id: userId,
+      twoFactorEnabled: true,
+      OR: [{ twoFactor: { is: null } }, { twoFactor: { verified: false } }],
+    },
+    data: { twoFactorEnabled: false },
   });
 }
 
@@ -145,7 +246,7 @@ export async function applyRole(input: {
       return "lost-write";
     }
     if (input.role !== input.readRole) {
-      await tx.session.deleteMany({ where: { userId: input.userId } });
+      await endUserSessions(tx, input.userId);
     }
     await input.onApplied?.(tx);
     return "applied";
@@ -249,7 +350,7 @@ async function removeInTransaction(
         memberships,
         input.actorUserId,
       );
-      await tx.session.deleteMany({ where: { userId: input.userId } });
+      await endUserSessions(tx, input.userId);
       const { count } = await tx.user.deleteMany({
         where: {
           id: input.userId,

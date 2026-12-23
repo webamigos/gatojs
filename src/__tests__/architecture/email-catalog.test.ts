@@ -22,11 +22,12 @@ function featureEmails(feature: string): Record<string, unknown> {
 }
 
 describe("the core email templates in the extension point catalog", () => {
-  it("auth declares auth.password-reset as stable, auth.email-verification and auth.magic-link", () => {
+  it("auth declares auth.password-reset as stable, auth.email-verification, auth.magic-link and auth.two-factor-changed", () => {
     expect(Object.keys(featureEmails("auth")).sort()).toEqual([
       "auth.email-verification",
       "auth.magic-link",
       "auth.password-reset",
+      "auth.two-factor-changed",
     ]);
     expect(featureEmails("auth")["auth.password-reset"]).toMatchObject({
       stability: "stable",

@@ -71,6 +71,7 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - `APP_URL` is `https` in production.
 - `safeNextPath` is used for every redirect that takes user input.
 - Admin and superadmin rules are unchanged (`isGuardedAdminPath`).
+- A new way to sign in: is its path refused for a user with a second factor? A path is added to `SECOND_FACTOR_SESSION_PATHS` (`src/shared/lib/auth/two-factor-session-guard.ts`) only when the method asks for the factor itself, and nothing inserts a session row outside better-auth (ADR-113).
 - Every invitation and every role change (better-auth `invite-member`/`update-member-role`, `users.invite`, `users.set-organization-role`, new commands or scripts that invite or change a role) decides with `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`) before the write, and none of them grants `owner` (ADR-108). Creating an organization (creator becomes `owner`), `admin:create`, and accepting an invitation (keeps the role decided at invite time) are not assignments.
 - Rate limits and cookie options match the better-auth configuration; report them as unverified unless you read the upstream source.
 

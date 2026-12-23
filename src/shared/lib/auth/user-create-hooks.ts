@@ -14,10 +14,12 @@ import {
 } from "@/features/organizations/services/signup-membership";
 import { env } from "@/env";
 import {
+  gatoConfig,
   signupFieldDefinitions,
   signupHandlers,
 } from "@/server-registry.generated";
 import { emitEvent } from "@/shared/lib/events";
+import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
 import { runForOrganization } from "@/shared/lib/tenant-scope";
 import {
   isInviteSignup,
@@ -48,6 +50,8 @@ type UserCreateHooks = NonNullable<
 >;
 
 const OAUTH_CALLBACK_PATH = "/callback/:id";
+
+const { twoFactorEnabled } = resolveAuthSettings(gatoConfig);
 
 export const SIGNUP_FIELDS_CONTEXT_KEY = "signupFields";
 
@@ -180,9 +184,12 @@ export const userCreateBefore: NonNullable<UserCreateHooks["before"]> = async (
   if (context && decision.kind === "proceed") {
     rememberSignupMembership(context, decision.membership);
   }
-  return isInviteSignup()
-    ? { data: { ...user, emailVerified: true } }
-    : undefined;
+  // WHY: a new user has no enrolment, so a flag set by an admin request or a project hook would lock them out.
+  const withoutFactor = twoFactorEnabled ? { twoFactorEnabled: false } : {};
+  if (isInviteSignup()) {
+    return { data: { ...user, emailVerified: true, ...withoutFactor } };
+  }
+  return twoFactorEnabled ? { data: withoutFactor } : undefined;
 };
 
 async function applyInOwnOrganization(

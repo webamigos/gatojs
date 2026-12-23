@@ -75,7 +75,7 @@ Replace or wrap from `components.ts` or in `src/gato.components.ts`.
 | --- | --- | --- | --- |
 | `auth.forgot-password-form` | auth | experimental | Replace or wrap the forgot-password form. A replacement calls authClient. |
 | `auth.reset-password-form` | auth | experimental | Replace or wrap the reset-password form. A replacement calls authClient. |
-| `auth.sign-in-form` | auth | experimental | Replace or wrap the sign-in form. A replacement uses authClient (signIn.magicLink({ email, callbackURL }) only), no native POST to /api/auth/sign-in/social. |
+| `auth.sign-in-form` | auth | experimental | Replace or wrap the sign-in form. Use authClient only (signIn.magicLink({ email, callbackURL })), no native social POST; stop if data.twoFactorRedirect is true. |
 | `auth.sign-up-form` | auth | experimental | Replace or wrap the sign-up form. A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |
 | `users.invite-dialog` | users | stable | Dialog that invites a user by email |
 
@@ -85,8 +85,12 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 
 | Key | Module | Label | Description | Webhook |
 | --- | --- | --- | --- | --- |
+| `account.backup-code-used` | account | experimental | A user signed in with a backup code, with how many are left, never the code (user-scoped: organizationId is null) |  |
+| `account.backup-codes-regenerated` | account | experimental | A user created new backup codes, never with the codes; the previous ones no longer work (user-scoped: organizationId is null) |  |
 | `account.password-changed` | account | stable | A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null) |  |
 | `account.profile-updated` | account | stable | A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks |  |
+| `account.two-factor-disabled` | account | experimental | A user turned off two-factor authentication; emitted after the step that ends the other sessions (user-scoped: organizationId is null) |  |
+| `account.two-factor-enabled` | account | experimental | A user turned on two-factor authentication with a first code; emitted after the step that ends the other sessions (user-scoped: organizationId is null) |  |
 | `api-keys.created` | api-keys | stable | An API key was created in the organization | yes |
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization | yes |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
@@ -110,6 +114,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `users.removed` | users | stable | An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script) |  |
 | `users.role-changed` | users | stable | A user's global role changed, with the previous and the new role; user-scoped: organizationId is null; actorUserId is the admin (null for admin:create) |  |
 | `users.sessions-revoked` | users | stable | An admin ended all sessions of a user; user-scoped: organizationId is null; actorUserId is the admin |  |
+| `users.two-factor-reset` | users | experimental | Two-factor authentication of a user was reset; user-scoped: organizationId is null; actorUserId is the admin (null when reset by a server script) |  |
 | `users.unbanned` | users | stable | A suspended user account was restored; user-scoped: organizationId is null; actorUserId is the admin |  |
 | `webhooks.delivery-resent` | webhooks | experimental | An event was sent again to an endpoint; carries the id of the new delivery |  |
 | `webhooks.endpoint-created` | webhooks | experimental | A webhook endpoint was added; carries its host and events, never the full URL or the secret |  |
@@ -137,6 +142,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
 | `users.invite` | users | stable | Invite a user by email to the organization with a role; the name limits are checked again after module hooks |
 | `users.remove` | users | stable | Remove a user account; refused for the last active administrator and the only owner of an organization |
+| `users.reset-two-factor` | users | experimental | Turn off a user's two-factor authentication, end all their sessions and email them; a superadmin only by a superadmin |
 | `users.revoke-sessions` | users | stable | End all sessions of a user |
 | `users.send-password-reset` | users | stable | Email a password reset link to a user |
 | `users.set-organization-role` | users | experimental | Change a member's role in the active organization; refused for owners, for owner and for roles the assignment rule does not allow |
@@ -167,6 +173,11 @@ Not GatoJS commands: hook them with a `before` or `after` hook in your module's 
 | `/organization/remove-member` | organizations | stable | better-auth removes a member; emits organizations.member-removed |
 | `/organization/update-member-role` | organizations | stable | better-auth changes a member role; emits organizations.member-role-changed |
 | `/sign-in/magic-link` | auth | experimental | better-auth requests a sign-in link; GatoJS mails it only to an address that can sign in, and answers the same for every address |
+| `/two-factor/disable` | auth | experimental | better-auth turns the second factor off after a password check; GatoJS ends the other sessions |
+| `/two-factor/enable` | auth | experimental | better-auth creates the secret and the backup codes; nothing is on until the first code is confirmed |
+| `/two-factor/generate-backup-codes` | auth | experimental | better-auth replaces the backup codes after a password check |
+| `/two-factor/verify-backup-code` | auth | experimental | better-auth finishes a sign-in with a backup code; each code works once |
+| `/two-factor/verify-totp` | auth | experimental | better-auth confirms the first code of an enrolment or finishes a sign-in with an app code; GatoJS accepts a code once |
 
 ## Permissions
 
@@ -230,6 +241,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 | `auth.email-verification` | auth | experimental | Email address confirmation with the verification link, sent when auth.emailVerification is "required" |
 | `auth.magic-link` | auth | experimental | Sign-in email with the one-time magic link, sent when a user asks for one on the sign-in page |
 | `auth.password-reset` | auth | stable | Password reset email with the reset link |
+| `auth.two-factor-changed` | auth | experimental | Notice that two-factor authentication was turned on, turned off or reset, or that backup codes were created or used; carries no link and no code |
 | `organizations.invitation` | organizations | stable | Invitation email with the link that accepts the invitation |
 | `users.impersonation-notice` | users | stable | Notice sent to a user when an admin or superadmin starts impersonating them |
 | `users.welcome` | users | stable | Welcome email sent to a user created by an admin, with the set-password link |

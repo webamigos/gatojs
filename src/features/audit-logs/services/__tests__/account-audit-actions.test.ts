@@ -13,14 +13,19 @@ import {
 } from "../../contracts/account-audit-log.types";
 import { accountAuditSubscribers } from "../account-audit-subscribers";
 
-const EIGHT_ACTIONS = [
+const THIRTEEN_ACTIONS = [
+  "account.backup_code_used",
+  "account.backup_codes_regenerated",
   "account.password_changed",
   "account.profile_updated",
+  "account.two_factor_disabled",
+  "account.two_factor_enabled",
   "user.password_reset_sent",
   "user.removed",
   "user.role_changed",
   "user.sessions_revoked",
   "user.suspended",
+  "user.two_factor_reset",
   "user.unsuspended",
 ];
 
@@ -51,14 +56,18 @@ beforeEach(() => {
 });
 
 describe("actions of the accounts tab", () => {
-  it("are exactly the eight account actions", () => {
-    expect(ACCOUNT_AUDIT_ACTIONS.toSorted()).toEqual(EIGHT_ACTIONS);
+  it("are exactly the thirteen account actions", () => {
+    expect(ACCOUNT_AUDIT_ACTIONS.toSorted()).toEqual(THIRTEEN_ACTIONS);
   });
 
-  it("leave three that an organization's log never has", () => {
+  it("leave seven that an organization's log never has", () => {
     expect(ACCOUNT_ONLY_AUDIT_ACTIONS.toSorted()).toEqual([
+      "account.backup_code_used",
+      "account.backup_codes_regenerated",
       "account.password_changed",
       "account.profile_updated",
+      "account.two_factor_disabled",
+      "account.two_factor_enabled",
       "user.role_changed",
     ]);
   });
@@ -66,7 +75,7 @@ describe("actions of the accounts tab", () => {
   it("include every action an account audit subscriber writes", async () => {
     const written = await actionsWrittenBySubscribers();
 
-    expect(written.toSorted()).toEqual(EIGHT_ACTIONS);
+    expect(written.toSorted()).toEqual(THIRTEEN_ACTIONS);
     expect(ACCOUNT_AUDIT_ACTIONS).toEqual(expect.arrayContaining(written));
   });
 });

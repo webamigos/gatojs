@@ -36,43 +36,43 @@ Sign-in:
 
 Found by searching `createSession(` in the installed library and in `src/`. TF2 turns the "Held by" column into tests.
 
-| Way                                                            | Creates a session on                                        | Held by                                                                                                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Password                                                       | `/sign-in/email`                                            | On the list. The plugin deletes the session before the response and asks for a code. The response has no usable session cookie (probed)              |
-| App code or backup code                                        | `/two-factor/verify-totp`, `/two-factor/verify-backup-code` | On the list. This is the factor                                                                                                                      |
-| Magic link                                                     | `/magic-link/verify`                                        | Refused twice: before the token is used (finding 2) and by the default deny                                                                          |
-| Social, redirect                                               | `/callback/:id`                                             | Refused by the default deny                                                                                                                          |
-| Social, with an id token in the body                           | `/sign-in/social`                                           | Refused by the default deny                                                                                                                          |
-| Changing the password                                          | `/change-password`                                          | On the list. Needs a live session and the current password                                                                                           |
-| Turning the factor off                                         | `/two-factor/disable`                                       | Not on the list and not needed there: the user row already says `false` when the session is replaced                                                 |
-| Impersonation                                                  | `/admin/impersonate-user`                                   | On the list (R5). Superadmin, or admin with `ADMIN_IMPERSONATION`; needs a reason, audited                                                           |
-| Stopping impersonation                                         | none; restores the admin's own                              | The admin's session already passed the factor                                                                                                        |
-| Email verification link                                        | `/verify-email`                                             | Creates none (`autoSignInAfterVerification: false`, `src/shared/lib/auth/index.ts:225`), and the default deny would refuse it                        |
-| Sign-up                                                        | `/sign-up/email`                                            | Creates none (`autoSignIn: false`), and a new user has no factor. `twoFactorEnabled` in the body is ignored (probed)                                 |
-| Password reset, invitation acceptance                          | none                                                        | Reset creates no session and leaves the factor on. Acceptance needs a session                                                                        |
-| A project's own plugin (`auth.ts`): passkeys, email codes, SSO | its own path                                                | Refused by the default deny                                                                                                                          |
-| Trusted device cookie                                          | skips the code at password sign-in                          | The server never issues one (TF3)                                                                                                                    |
-| A session from before enrolment                                | already exists                                              | Ended when the factor is turned on (TF4)                                                                                                             |
-| A signed session cookie whose row was deleted                  | already exists                                              | Existing limit, unchanged: `cookieCache` answers cached reads for up to 5 minutes (`index.ts:419`). `getOrgContext()` and commands read the database |
-| API key                                                        | no session                                                  | Not affected (R12)                                                                                                                                   |
+| Way                                                            | Creates a session on                                        | Held by                                                                                                                                                  |
+| -------------------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password                                                       | `/sign-in/email`                                            | On the list. The plugin deletes the session before the response and asks for a code. The response has no usable session cookie (probed)                  |
+| App code or backup code                                        | `/two-factor/verify-totp`, `/two-factor/verify-backup-code` | On the list. This is the factor                                                                                                                          |
+| Magic link                                                     | `/magic-link/verify`                                        | Refused twice: before the token is used (finding 2) and by the default deny                                                                              |
+| Social, redirect                                               | `/callback/:id`                                             | Refused by the default deny                                                                                                                              |
+| Social, with an id token in the body                           | `/sign-in/social`                                           | Refused for everyone before any session: 400 `SOCIAL_ID_TOKEN_NOT_SUPPORTED`                                                                             |
+| Changing the password                                          | `/change-password`                                          | On the list. Needs a live session and the current password                                                                                               |
+| Turning the factor off                                         | `/two-factor/disable`                                       | Not on the list and not needed there: the user row already says `false` when the session is replaced                                                     |
+| Impersonation                                                  | `/admin/impersonate-user`                                   | On the list (R5). Superadmin, or admin with `ADMIN_IMPERSONATION`; needs a reason, audited                                                               |
+| Stopping impersonation                                         | none; restores the admin's own                              | The admin's session already passed the factor                                                                                                            |
+| Email verification link                                        | `/verify-email`                                             | Creates none (`autoSignInAfterVerification: false`, `src/shared/lib/auth/index.ts:225`), and the default deny would refuse it                            |
+| Sign-up                                                        | `/sign-up/email`                                            | Creates none (`autoSignIn: false`), and a new user has no factor. `twoFactorEnabled` in the body is ignored (probed)                                     |
+| Password reset, invitation acceptance                          | none                                                        | Reset creates no session and leaves the factor on. Acceptance needs a session                                                                            |
+| A project's own plugin (`auth.ts`): passkeys, email codes, SSO | its own path                                                | Refused by the default deny when it creates the session through better-auth. Code that writes a session row itself is not seen: the release note says so |
+| Trusted device cookie                                          | skips the code at password sign-in                          | The server never issues one (TF3)                                                                                                                        |
+| A session from before enrolment                                | already exists                                              | Ended when the factor is turned on (TF4)                                                                                                                 |
+| A signed session cookie whose row was deleted                  | already exists                                              | Existing limit, unchanged: `cookieCache` answers cached reads for up to 5 minutes (`index.ts:419`). `getOrgContext()` and commands read the database     |
+| API key                                                        | no session                                                  | Not affected (R12)                                                                                                                                       |
 
 ## Every way to lose or reset the factor
 
-| Way                                                 | Who can do it                      | Guard                                                                                                                                |
-| --------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Turn it off                                         | the user                           | current password; refused while impersonating; event, audit, mail; other sessions end                                                |
-| New backup codes                                    | the user                           | the same; the old codes stop working                                                                                                 |
-| Use the last backup code                            | the user                           | the page and the mail show how many are left; the app still works                                                                    |
-| Admin reset                                         | global admin                       | target rules of R6; reason to check identity in the dialog; event, audit, mail; all sessions end (TF7)                               |
-| Server script                                       | whoever has the server             | server access; event, audit, mail (TF7)                                                                                              |
-| `/admin/update-user` with `twoFactorEnabled: false` | nobody                             | better-auth would accept it silently (probed). Already closed: `CLOSED_ADMIN_PATHS` in `admin-access.ts:22`. TF2 pins it with a test |
-| `/update-user` with `twoFactorEnabled`              | nobody                             | better-auth answers 400 `FIELD_NOT_ALLOWED` (probed); GatoJS also closes the path over HTTP                                          |
-| Password reset or change                            | the user, or an admin's reset link | the factor stays on                                                                                                                  |
-| Losing the password while the factor is on          | user, or a stolen magic link       | removing the password and using a magic link are refused (TF2)                                                                       |
-| Ten wrong codes in a row                            | whoever knows the password         | locked for 15 minutes, then it opens by itself                                                                                       |
-| Replacing `BETTER_AUTH_SECRET`                      | the operator                       | every enrolment becomes unreadable. Use versioned `BETTER_AUTH_SECRETS` (TF9 documents it); otherwise reset users                    |
-| Setting `auth.twoFactor` off                        | the developer                      | everyone signs in with a password alone; enrolments stay in the database (R12)                                                       |
-| Removing the account                                | global admin                       | the row goes with the user (`onDelete: Cascade`)                                                                                     |
+| Way                                                 | Who can do it                      | Guard                                                                                                                                         |
+| --------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn it off                                         | the user                           | current password; refused while impersonating; event, audit, mail; other sessions end                                                         |
+| New backup codes                                    | the user                           | the same; the old codes stop working                                                                                                          |
+| Use the last backup code                            | the user                           | the page and the mail show how many are left; the app still works                                                                             |
+| Admin reset                                         | global admin                       | target rules of R6; reason to check identity in the dialog; event, audit, mail; all sessions end (TF7)                                        |
+| Server script                                       | whoever has the server             | server access; event, audit, mail (TF7)                                                                                                       |
+| `/admin/update-user` with `twoFactorEnabled: false` | nobody                             | better-auth would accept it silently (probed). Already closed: `CLOSED_ADMIN_PATHS` in `admin-access.ts:22`. TF2 pins it with a test          |
+| `/update-user` with `twoFactorEnabled`              | nobody                             | better-auth answers 400 `FIELD_NOT_ALLOWED` (probed); GatoJS also closes the path over HTTP                                                   |
+| Password reset or change                            | the user, or an admin's reset link | the factor stays on                                                                                                                           |
+| Losing the password while the factor is on          | user, or a stolen magic link       | removing the password and using a magic link are refused (TF2)                                                                                |
+| Ten wrong codes in a row                            | whoever knows the password         | locked for 15 minutes, then it opens by itself                                                                                                |
+| Replacing `BETTER_AUTH_SECRET`                      | the operator                       | every enrolment becomes unreadable. Use `BETTER_AUTH_SECRETS` and keep the old value in `BETTER_AUTH_SECRET` (ADR-113); otherwise reset users |
+| Setting `auth.twoFactor` off                        | the developer                      | everyone signs in with a password alone; enrolments stay in the database (R12)                                                                |
+| Removing the account                                | global admin                       | the row goes with the user (`onDelete: Cascade`)                                                                                              |
 
 ## Findings: where the spec and the installed code differ
 
@@ -139,6 +139,8 @@ Codes of `SECRET`, computed with the installed library; the first one is also th
 | `2027-01-15T10:00:30Z` | `160649` |
 | `2027-01-15T10:01:00Z` | `829898` |
 | `2027-01-15T10:01:30Z` | `725266` |
+| `2027-01-15T10:10:01Z` | `580591` |
+| `2027-01-15T10:15:01Z` | `466574` |
 
 At `NOW` the codes `446498`, `559145` and `160649` are valid; `829898` and `287082` are not.
 
@@ -163,6 +165,7 @@ GatoJS ships `pl` and `en`. Namespace `auth` (`src/features/auth/i18n/{en,pl}.js
 | `error-two-factor-locked`          | Zbyt wiele prób. Spróbuj ponownie za 15 minut.                                                 | Too many attempts. Try again in 15 minutes.                                               |
 | `error-two-factor-expired`         | Czas na podanie kodu minął. Zaloguj się ponownie.                                              | This sign-in has expired. Sign in again.                                                  |
 | `error-two-factor-rate-limited`    | Zbyt wiele prób w krótkim czasie. Odczekaj 10 sekund.                                          | Too many attempts in a short time. Wait 10 seconds.                                       |
+| `error-two-factor-try-again`       | Poprzednia próba jest jeszcze sprawdzana. Spróbuj ponownie.                                    | The previous attempt is still being checked. Try again.                                   |
 | `error-two-factor-backup-code`     | Ten kod zapasowy jest nieprawidłowy albo został już użyty.                                     | This backup code is wrong or was already used.                                            |
 | `error-two-factor-password`        | Hasło jest nieprawidłowe.                                                                      | The password is wrong.                                                                    |
 | `error-two-factor-already-on`      | Uwierzytelnianie dwuskładnikowe jest już włączone. Odśwież stronę.                             | Two-factor authentication is already on. Refresh the page.                                |
@@ -192,8 +195,9 @@ Mail `auth.two-factor-changed`, under `auth.emails.two-factor-changed`:
 | Key                        | pl                                                                                                                       | en                                                                                                             |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `subject`                  | Zmiana w zabezpieczeniach konta                                                                                          | A change in your account security                                                                              |
-| `enabled`                  | Uwierzytelnianie dwuskładnikowe zostało włączone. Pozostałe sesje zostały zakończone.                                    | Two-factor authentication was turned on. Your other sessions were ended.                                       |
-| `disabled`                 | Uwierzytelnianie dwuskładnikowe zostało wyłączone. Pozostałe sesje zostały zakończone.                                   | Two-factor authentication was turned off. Your other sessions were ended.                                      |
+| `enabled`                  | Uwierzytelnianie dwuskładnikowe zostało włączone.                                                                        | Two-factor authentication was turned on.                                                                       |
+| `disabled`                 | Uwierzytelnianie dwuskładnikowe zostało wyłączone.                                                                       | Two-factor authentication was turned off.                                                                      |
+| `sessions-ended`           | Pozostałe sesje zostały zakończone.                                                                                      | Your other sessions were ended.                                                                                |
 | `backup-codes-regenerated` | Utworzono nowe kody zapasowe. Poprzednie przestały działać.                                                              | New backup codes were created. The previous ones no longer work.                                               |
 | `backup-code-used`         | Do zalogowania użyto kodu zapasowego. Pozostałe kody: {remaining}.                                                       | A backup code was used to sign in. Codes left: {remaining}.                                                    |
 | `reset`                    | Administrator zresetował uwierzytelnianie dwuskładnikowe. Do logowania wystarczy hasło, dopóki nie włączysz go ponownie. | An administrator reset two-factor authentication. Your password alone signs you in until you turn it on again. |
@@ -238,6 +242,7 @@ Estimates are working days of one developer, tests and review fixes included.
 | ---- | ----------------------------------------- | -------------------------------- | ----------------- | ------------------------- | -------- |
 | TF1  | Setting, tables, plugin wiring            | `feat/two-factor-tf1-setting`    | none              | senior                    | 1.5      |
 | TF2  | Session guard on every path               | `feat/two-factor-tf2-guard`      | TF1, tenant guard | senior                    | 2.5      |
+| TF2b | Session guard after the insert            | `feat/two-factor-tf2-guard`      | TF2               | senior                    | 0.5      |
 | TF3  | Code rules: single use, no trusted device | `feat/two-factor-tf3-code-rules` | TF1               | senior                    | 1.5      |
 | TF4  | Events, other sessions, audit, mail       | `feat/two-factor-tf4-events`     | TF2, TF3          | senior                    | 2        |
 | TF5  | Code page, sign-in form, error texts      | `feat/two-factor-tf5-sign-in`    | TF1               | junior with senior review | 2        |
@@ -248,11 +253,11 @@ Estimates are working days of one developer, tests and review fixes included.
 | TF10 | Versions, reviews, PR to `main`           | `chore/two-factor-tf10-release`  | TF1 to TF9        | senior                    | 0.5      |
 | TF11 | Public docs                               | in `webamigos/gatojs-docs`       | TF10 released     | junior                    | 1        |
 
-Total: 16.5 days. Critical path to the pull request: TF1, TF2, TF4, TF7, TF8, TF10 (9.5 days).
+Total: 17 days. Critical path to the pull request: TF1, TF2, TF4, TF7, TF8, TF10 (9.5 days).
 
 ## TF1. Setting, tables, plugin wiring
 
-**Branch:** `feat/two-factor-tf1-setting` · Depends on: none · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/two-factor-tf1-setting` · Depends on: none · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: one key in `src/gato.config.ts` turns the feature on; without it nothing changes. R1, R4, R12.
 
@@ -280,7 +285,8 @@ Seams:
   ```
 
 - `src/shared/lib/auth/two-factor.ts` (new): `CLOSED_TWO_FACTOR_PATHS: readonly string[]` = `["/two-factor/get-totp-uri", "/two-factor/send-otp", "/two-factor/verify-otp"]`; `twoFactorPlugins(input: { settings: AuthSettings; issuer: string }): BetterAuthPlugin[]`, `[]` when off, otherwise `twoFactor({ issuer, skipVerificationOnEnable: false })`. No `otpOptions`, no `allowPasswordless`.
-- `src/shared/lib/auth/index.ts`: `...twoFactorPlugins({ settings: authSettings, issuer: project.name })` before `...authPlugins`; `disabledPaths: [...CLOSED_TWO_FACTOR_PATHS]`, always.
+- `src/shared/lib/auth/index.ts`: `...twoFactorPlugins({ settings: authSettings, issuer: project.name })` before `...authPlugins`; `disabledPaths` holds `CLOSED_TWO_FACTOR_PATHS` only when the setting is on, so a project with its own two-factor plugin and the setting off keeps those endpoints.
+- `src/shared/lib/auth/user-create-hooks.ts`: with the setting on, `userCreateBefore` returns `twoFactorEnabled: false` on every branch that creates a user. Core hooks run after the hooks of plugins, so this also overrides a project hook. With the setting off it does not touch the field.
 - `src/shared/lib/auth/two-factor-url.ts` (new): `twoFactorPageHref(location: { pathname: string; search: string }): string`.
 - `src/shared/lib/auth/client.ts`: `twoFactorClient({ onTwoFactorRedirect: () => window.location.assign(twoFactorPageHref(window.location)) })`, always present, like `magicLinkClient()`.
 - `src/shared/lib/app/two-factor-enabled.ts` (new), like `password-enabled.ts`: `twoFactorEnabled(): boolean`.
@@ -292,7 +298,7 @@ Seams:
 2. `twoFactor: true` -> `authProblems` returns `[]`, and `auth.options.plugins` contains one plugin with the id `two-factor`.
 3. `twoFactor: "yes"` -> `["auth.twoFactor: must be true or false"]`.
 4. `twoFactor: true`, `password: { enabled: false }`, `magicLink: true` -> `["auth.twoFactor: needs password sign-in; remove auth.password.enabled: false or auth.twoFactor"]`. `twoFactor: false` with the same -> `[]`.
-5. On: `POST /two-factor/get-totp-uri`, `/two-factor/send-otp`, `/two-factor/verify-otp` with a session -> 404 each.
+5. On: `POST /two-factor/get-totp-uri`, `/two-factor/send-otp`, `/two-factor/verify-otp` with a session -> 404 each. Off, in a project with its own `twoFactor()` plugin -> its `get-totp-uri`, `send-otp` and `verify-otp` answer as before.
 6. On, `BASIA` enables with her password -> 200; the body has a `totpURI` starting with `otpauth://totp/Gato%20Project:` and ten different `backupCodes` matching `^[A-Za-z0-9]{5}-[A-Za-z0-9]{5}$`; her row has `verified: false`; `User.twoFactorEnabled` is `false`; signing out and in with the password alone works.
 7. A wrong password -> 400 `INVALID_PASSWORD`, no row. No password -> 400, no row. No session -> 401.
 8. The stored `secret` and `backupCodes` contain neither the key nor any code in clear text.
@@ -300,12 +306,16 @@ Seams:
 10. Deleting the user deletes the row.
 11. `twoFactorPageHref({ pathname: "/en/sign-in", search: "?next=/invoices" })` -> `/en/two-factor?next=%2Finvoices`; `{ pathname: "/sign-in", search: "" }` -> `/two-factor`; `next=//evil.example` -> no `next`.
 12. `POST /sign-up/email` with `twoFactorEnabled: true` -> the new user has `twoFactorEnabled: false`.
+13. On, `POST /admin/create-user` with `data: { twoFactorEnabled: true }` -> 200, the new user has `twoFactorEnabled: false` and signs in with the password alone; the other fields of `data` are kept. The same for `auth.api.createUser` without a session.
+14. On, a hook of a project returns `twoFactorEnabled: true` for a new user -> `false` in the database for every way to create one: admin, sign-up, invitation (still `emailVerified: true`), social callback, magic link, code by email.
+15. Off, `twoFactorEnabled` is `true` in the database -> the password alone gives a session, the answer has no `twoFactorRedirect`, and `/get-session` has no `twoFactorEnabled`.
 
 ### Mutations to kill
 
 - The default of `twoFactorEnabled` becomes `true` -> 1.
 - The check with passwords off is removed, or also fires for `twoFactor: false` -> 4.
-- `disabledPaths` is empty or misses one path -> 5.
+- `disabledPaths` is empty or misses one path with the setting on, or is filled with the setting off -> 5.
+- `userCreateBefore` leaves the flag alone on the admin, sign-up or invitation branch -> 13, 14.
 - `skipVerificationOnEnable: true` -> 6.
 - `@unique` on `userId` is removed -> 9.
 - The `next` value is not passed through `safeNextPath` -> 11.
@@ -328,12 +338,13 @@ Seams:
   - `SECOND_FACTOR_SESSION_PATHS: readonly string[]` = `["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/change-password", "/admin/impersonate-user"]`.
   - `refusesSession(input: { twoFactorEnabled: boolean | null | undefined; path: string | undefined }): boolean`.
   - `assertSecondFactorPath(input: { settingOn: boolean; path: string | undefined; userId: string }): Promise<void>`: reads `twoFactorEnabled` from the database, never from the session; throws `APIError("FORBIDDEN", { code: "SECOND_FACTOR_REQUIRED", message: "Sign in with your password and a code" })`.
-  - `startsNewVisit(input: { path: string | undefined; twoFactorEnabled: boolean; replacesSession: boolean }): boolean`: `false` for `/sign-in/email` of a user with the factor, and for a replaced session. `trackServiceModeEntry` runs only when it is `true`.
+  - `startsNewVisit(input: { path: string | undefined; twoFactorEnabled: boolean; replacesSession: boolean }): boolean`: `false` for `/sign-in/email` of a user with the factor, and for a session replaced by turning the factor on or off. A new session after `/change-password`, or from a magic link opened while signed in, still counts as a new visit. With the setting off the caller passes `twoFactorEnabled: false`. `trackServiceModeEntry` runs only when it is `true`.
 - `src/shared/lib/auth/two-factor-magic-link.ts` (new): `secondFactorMagicLinkRedirect(input: { token: string | undefined; errorCallbackURL: string | undefined; appUrl: string; now: Date }): Promise<string | null>`. It finds the email with `magicLinkEmailForToken`, then the user, and answers the sign-in address with `error=SECOND_FACTOR_REQUIRED`, or `null`.
 - `src/shared/lib/auth/two-factor-unlink.ts` (new): `assertPasswordNotUnlinked(ctx)`, for `/unlink-account`: 403 `TWO_FACTOR_NEEDS_PASSWORD` when the account in the body belongs to the user, its `providerId` is `credential`, and the factor is on.
 - `src/shared/lib/auth/index.ts`:
   - `session.create.before`: `assertSecondFactorPath` next to `assertSocialSessionAllowed`; keep `session.activeOrganizationId` when the key is present with a string, otherwise the default as today.
   - `session.create.after`: `trackServiceModeEntry` only when `startsNewVisit`. The hook gets the endpoint context as its second argument.
+  - `hooks.after` for `/sign-in/email`, before the plugin's own hook: read the factor from the database again and set it on `newSession.user`. better-auth reads the user before it checks the password, so a factor turned on in between would be missed.
   - `hooks.before`: the magic link check after `magicLinkLandingRedirect`, thrown as `ctx.redirect(...)`; the unlink check after the authoritative session check.
 - `src/shared/lib/auth/error-messages.ts`: `SECOND_FACTOR_REQUIRED: "auth.error-second-factor"`, `TWO_FACTOR_NEEDS_PASSWORD: "auth.error-two-factor-remove-password"`.
 - `src/test/integration/two-factor-user.ts` (new): builds `ANNA`.
@@ -346,7 +357,7 @@ Seams:
 4. `ANNA` opens a magic link from the landing page -> 302 to `/sign-in?method=magic-link&error=SECOND_FACTOR_REQUIRED`; no session; the token is not consumed.
 5. The same with `emailVerified: false` and a direct `GET` without `Sec-Fetch-Site` -> the same answer; her password account still exists; `emailVerified` is still `false`; her password still signs her in.
 6. `errorCallbackURL=https://evil.example/x` in 4 -> the redirect stays on `APP_URL`.
-7. `ANNA` signs in with the stub social provider -> 302 to the sign-in page with `error=SECOND_FACTOR_REQUIRED`; no session. With an id token on `/sign-in/social` -> 403 `SECOND_FACTOR_REQUIRED`; no session.
+7. `ANNA` signs in with the stub social provider -> 302 to the sign-in page with `error=SECOND_FACTOR_REQUIRED`; no session. With an id token on `/sign-in/social` -> 400 `SOCIAL_ID_TOKEN_NOT_SUPPORTED`, as for everyone, before the second factor check; no session.
 8. `BASIA`: magic link, social and password each -> a session, as today.
 9. A test plugin that creates a session for `ANNA` on `/test/sign-in` -> 403 `SECOND_FACTOR_REQUIRED`. `createSession` outside any endpoint -> the same.
 10. `ANNA`, signed in, changes her password -> success; the new password is stored; one session, the new one; the factor is still on.
@@ -359,6 +370,8 @@ Seams:
 17. An admin calls `/admin/update-user` with `{ userId: ANNA, data: { twoFactorEnabled: false } }` over HTTP -> 403 `ADMIN_PANEL_ONLY`; the factor is on.
 18. Setting off, `ANNA`'s data still in the database -> password alone, magic link and social each give a session.
 19. The database read in the guard fails -> no session (the error is not swallowed).
+20. `ANNA` turns the factor on while her password sign-in is being checked -> 200 `twoFactorRedirect: true`, no session.
+21. A magic link was requested for `Anna@Example.COM` -> the same answer as in 4 and 5; her password account still exists.
 
 ### Mutations to kill
 
@@ -373,10 +386,48 @@ Seams:
 - The active organization of a replaced session is reset -> 14.
 - The unlink check ignores `providerId` or the owner of the account -> 15.
 - The guard runs with the setting off -> 18.
+- The factor is not read again after the password check -> 20.
+- The email is not lowercased before the lookup -> 21.
 
 How to verify yourself: with the setting on, enrol a user (TF1), then ask for a magic link for the same address and open it. You land on the sign-in page and the link has not signed you in. Check in `psql` that `accounts` still has the `credential` row.
 
 Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:gate`; the `gato-code-review` and `gato-security-review` skills.
+
+## TF2b. Session guard after the insert
+
+**Branch:** `feat/two-factor-tf2-guard` · Depends on: TF2 · Status: todo · Who: senior · Estimate: 0.5 day
+
+Why: a security review of TF1 and TF2 proved two gaps. The guard reads the factor before the session row is written, so a sign-in by link or provider that started before the factor was turned on can still leave a session without a code. And a failed read after the insert answers 500 but leaves the row behind.
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/auth/two-factor-session-guard.ts`: `confirmSecondFactorAfterInsert(input: { settingOn: boolean; path: string | undefined; userId: string; sessionId: string }): Promise<boolean>`. It reads the factor again. When `refusesSession` is true for the fresh value, it deletes the session with `sessionId` and throws the same `SECOND_FACTOR_REQUIRED` error as `assertSecondFactorPath`. When the read fails, it deletes the session and throws the original error. When the delete also fails, the caller still gets the first error, and the failed delete is logged. Otherwise it answers the fresh value. With the setting off it answers `false` without a query.
+- `src/shared/lib/auth/index.ts`, `session.create.after`: it calls this function first and passes the answer to `startsNewVisit`.
+
+### Behaviors
+
+1. `BASIA` opens a magic link; between the read before the insert and the insert her factor is turned on and her sessions are deleted -> 302 to the sign-in page with `error=SECOND_FACTOR_REQUIRED`; no session row of hers.
+2. The same with the stub social provider -> the same.
+3. A test plugin that creates a session on `/test/sign-in`, with the same order of events -> 403 `SECOND_FACTOR_REQUIRED`; no row.
+4. Only the new session is deleted: another user's session stays, and in 3 another session of `BASIA`, created after the factor was turned on, stays.
+5. `BASIA` signs in with her password and the read after the insert fails -> 500, no usable session cookie, no session row. The next sign-in works.
+6. The read and the delete both fail -> the error of the read reaches the caller; one error in the log about the delete.
+7. No `organization.entered` row in 1, 2, 3 and 5 for a superadmin. The social case (2) needs `auth.socialSignInForSuperadmin` on; with it off, a superadmin's social sign-in is refused before the insert.
+8. `ANNA` with the factor on: password, code, `/change-password` and an allowed impersonation -> as in TF2 behaviors 2, 3, 10 and 12.
+9. Setting off -> no additional query, and a session as today.
+
+### Mutations to kill
+
+- The check after the insert is removed, or its answer is ignored -> 1, 2, 3.
+- The delete loses `sessionId`, or deletes by `userId` -> 4.
+- The session is not deleted when the read fails -> 5.
+- The error of the delete replaces the first one -> 6.
+- `trackServiceModeEntry` runs before the check -> 7.
+- The condition is inverted or ignores the path -> 8.
+
+Gates: as TF2.
 
 ## TF3. Code rules: single use, no trusted device
 
@@ -391,8 +442,12 @@ Seams:
 - `src/shared/lib/auth/two-factor-code-use.ts` (new): `TOTP_CODE_RESERVED_SECONDS = 120`; `totpCodeIdentifier(userId: string, code: string): string` = `two-factor-code:` + SHA-256 hex of `<userId>:<code>`; `reserveTotpCode(adapter, input: { userId: string; code: string; now: Date }): Promise<boolean>`. Same mechanism as `claimMagicLinkCooldown`: first `findVerificationValue`, which removes an expired row, then `reserveVerificationValue`.
 - `src/shared/lib/auth/two-factor-rules-plugin.ts` (new): `twoFactorRulesPlugin`, id `gato-two-factor-rules`, with one `before` hook for `/two-factor/verify-totp` and `/two-factor/verify-backup-code`:
   1. An authoritative session exists: continue only for `/two-factor/verify-totp` with `twoFactorEnabled` not `true` (enrolment). Otherwise 403 `TWO_FACTOR_NOT_PENDING`.
-  2. For `/two-factor/verify-totp` with a code matching `^\d{6}$`: find the user (the session, or the row named by the signed `two_factor` cookie) and reserve the code. Already reserved: 401 `INVALID_CODE`. No user, or another format: pass on, the plugin answers.
+  2. For `/two-factor/verify-totp` with a code matching `^\d{6}$`: find the user (the session, or the row named by the signed `two_factor` cookie) and reserve the code. Already reserved: 401 `INVALID_CODE`. Another format: pass on, the plugin answers. No session and no challenge: 401 `INVALID_TWO_FACTOR_COOKIE`, so a session this hook cannot see (a bearer token of a project plugin) does not skip the rules; `/two-factor/enable` answers 401 `UNAUTHORIZED` then.
   3. Return `{ context: { body: { trustDevice: false, disableSession: false } } }`.
+- The same plugin guards enrolment, because of two findings of the security review of TF1 and TF2. Both checks read the database, never the session:
+  - `/two-factor/enable`, and `/two-factor/verify-totp` as enrolment: 403 `TWO_FACTOR_EMAIL_NOT_VERIFIED` while `emailVerified` is not `true`. Without it, a stranger who signs up with another person's address could lock the owner of that address out.
+  - `/two-factor/verify-totp` as enrolment: 403 `TWO_FACTOR_PASSWORD_MISSING` when the user has no `credential` account with a password. Without it, a user who removes the password between `enable` and the first code ends up with a factor and no way to sign in.
+- `src/shared/lib/auth/error-messages.ts` and `src/features/auth/i18n/{en,pl}.json`: `TWO_FACTOR_EMAIL_NOT_VERIFIED: "auth.error-two-factor-email-not-verified"` (`Confirm your email address first.` / `Najpierw potwierdź swój adres e-mail.`) and `TWO_FACTOR_PASSWORD_MISSING: "auth.two-factor-needs-password"`.
 - `src/shared/lib/auth/two-factor.ts`: adds the plugin to the array.
 
 The cookie name `two_factor` is not exported by better-auth. Behavior 1 fails if an upgrade renames it.
@@ -415,6 +470,12 @@ All in one integration file on Postgres; the in-memory adapter does not enforce 
 12. The challenge is 10 minutes and 1 second old -> 401 `INVALID_TWO_FACTOR_COOKIE`. A `two_factor` cookie with a changed signature -> the same.
 13. The reservation cannot be written (database error) -> 500, no session.
 14. At `NOW` + 121 seconds the reservation has expired -> `reserveTotpCode` with the same input returns `true`.
+15. A user with a password and `emailVerified: false` calls `/two-factor/enable` with the right password -> 403 `TWO_FACTOR_EMAIL_NOT_VERIFIED`; no `two_factors` row. After `emailVerified` becomes `true` in the database, the same session -> 200.
+16. A user with an unconfirmed enrolment and `emailVerified: false` sends a valid first code -> 403 `TWO_FACTOR_EMAIL_NOT_VERIFIED`; `twoFactorEnabled` stays `false`; the code is not reserved.
+17. A user with a password and a social account calls `enable`, removes the password with `/unlink-account` (200), then sends a valid first code -> 403 `TWO_FACTOR_PASSWORD_MISSING`; the factor is off; social sign-in still gives a session.
+18. A `credential` account with `password: null` -> the same as 17.
+19. `ANNA` with `emailVerified: false` and the factor already on signs in with her password and `559145` -> a session. The checks cover enrolment only.
+20. The database read of these checks fails -> 500; the factor stays off.
 
 ### Mutations to kill
 
@@ -424,6 +485,9 @@ All in one integration file on Postgres; the in-memory adapter does not enforce 
 - `trustDevice` or `disableSession` is no longer forced -> 8, 9.
 - The session check is removed, or also blocks enrolment -> 10, 11.
 - A failing reservation lets the code through -> 13.
+- The email check is removed from `enable` or from the first code, or reads the session -> 15, 16.
+- The password check is removed, ignores `password: null`, `providerId` or the user -> 17, 18.
+- The checks also run for a sign-in code -> 19.
 
 How to verify yourself: sign in with a code, sign out, and sign in again with the same code before it changes. It is refused; the next code works.
 
@@ -443,30 +507,33 @@ Seams:
 - `src/shared/lib/auth/two-factor-backup-codes.ts` (new): `countBackupCodes(encrypted: string, key: SecretConfig): Promise<number>`, with `symmetricDecrypt` from `better-auth/crypto`. It returns only a number, so no caller can leak a code. `SecretConfig` stands for the type of `auth.$context.secretConfig`.
 - `src/shared/lib/auth/two-factor-change.ts` (new): `twoFactorChangeOf(input: { path: string; returned: unknown; sessionUser: { id: string; twoFactorEnabled?: boolean | null } | null; newSession: { userId: string; token: string } | null }): TwoFactorChange | null`, pure:
 
-  | Path                                | Condition                                               | Change                     |
-  | ----------------------------------- | ------------------------------------------------------- | -------------------------- |
-  | `/two-factor/verify-totp`           | new session, and a session user whose factor was not on | `enabled`                  |
-  | `/two-factor/disable`               | returned `status: true`                                 | `disabled`                 |
-  | `/two-factor/generate-backup-codes` | returned `status: true`                                 | `backup-codes-regenerated` |
-  | `/two-factor/verify-backup-code`    | new session                                             | `backup-code-used`         |
-  | anything else, or an error          |                                                         | `null`                     |
+  | Path                                | Condition                                                       | Change                     |
+  | ----------------------------------- | --------------------------------------------------------------- | -------------------------- |
+  | `/two-factor/verify-totp`           | new session, and a session user whose factor was not on         | `enabled`                  |
+  | `/two-factor/disable`               | returned `status: true`, and a session user whose factor was on | `disabled`                 |
+  | `/two-factor/generate-backup-codes` | returned `status: true`                                         | `backup-codes-regenerated` |
+  | `/two-factor/verify-backup-code`    | new session                                                     | `backup-code-used`         |
+  | anything else, or an error          |                                                                 | `null`                     |
 
-- `src/shared/lib/auth/two-factor-events-plugin.ts` (new): `createTwoFactorEventsPlugin(send: SendCoreMail)`, one `after` hook. Order: end the other sessions (`enabled`, `disabled`), emit, mail. Each step logs its failure and the next one still runs; the change itself is already stored. `emitLogged` in `events-plugin.ts` is exported and reused. `twoFactorPlugins` gets a `send` input, like `magicLinkPlugins`.
-- `src/shared/lib/mail/emails/two-factor-changed.tsx` (new): id `auth.two-factor-changed`, props `{ change: "enabled" | "disabled" | "backup-codes-regenerated" | "backup-code-used" | "reset"; remaining: number | null }`, not `sensitive`: it carries no link or code.
-- `src/features/audit-logs/`: five subscribers in `account-audit-subscribers.ts`, five entries in `module.ts`, labels. Actions: `account.two_factor_enabled`, `account.two_factor_disabled`, `account.backup_codes_regenerated`, `account.backup_code_used` (`newData: { remaining }`), `user.two_factor_reset`.
+- `src/shared/lib/auth/two-factor-events-plugin.ts` (new): `createTwoFactorEventsPlugin(send: SendCoreMail)`, one `after` hook. Order: end the other sessions (`enabled`, `disabled`), emit, mail. The factor is stored before the sessions end, which TF2b relies on. Each step logs its failure and the next one still runs; the change itself is already stored. One exception: when the backup codes left cannot be counted, the sign-in works and the failure is logged, without an event or a mail, because `remaining` would be unknown. The mail gets `otherSessionsEnded: true` only when ending the sessions succeeded. Every event name is a literal on the line after `origin:`, because the extension point scanner reads the source. `emitLogged` in `events-plugin.ts` is exported and reused. `twoFactorPlugins` gets a `send` input, like `magicLinkPlugins`.
+- `src/shared/lib/mail/emails/two-factor-changed.tsx` (new): id `auth.two-factor-changed`, props `{ change: "enabled" | "disabled" | "backup-codes-regenerated" | "backup-code-used" | "reset"; remaining: number | null; otherSessionsEnded: boolean }`, not `sensitive`: it carries no link or code. When `otherSessionsEnded` is true, `sessions-ended` follows the text of `enabled` or `disabled` in the same paragraph; every other change passes `false`.
+- `src/features/audit-logs/`: five subscribers in `account-audit-subscribers.ts`, five entries in `module.ts`, labels. Actions: `account.two_factor_enabled`, `account.two_factor_disabled`, `account.backup_codes_regenerated`, `account.backup_code_used` (`newData: { remaining }`), `user.two_factor_reset`. Subscriber ids follow the existing ones: `audit-logs.account-two-factor-enabled`, `-two-factor-disabled`, `-backup-codes-regenerated`, `-backup-code-used`, `-two-factor-reset`.
+- `src/features/audit-logs/contracts/account-audit-log.types.ts`: the four `account.*` actions in `ACCOUNT_ONLY_AUDIT_ACTIONS`, `user.two_factor_reset` in `ACCOUNT_AUDIT_ACTIONS`.
 - `src/shared/lib/redaction/sensitive-keys.ts`: `totpuri` and `backupcodes` are redacted, by exact name. Not `code` (finding 15).
 - `extension-points.json` of `account` (four events), `users` (one), `auth` (mail, and `authPaths` for the five open `/two-factor/*` paths), all `experimental`; then `npm run gato -- generate`.
+- `src/shared/lib/auth/two-factor-paths.ts` (new): `TWO_FACTOR_AUTH_PATHS: ReadonlySet<string>`, the five open paths, like `MAGIC_LINK_AUTH_PATHS`. `scripts/lib/architecture/extension-points.ts` reads it, otherwise the new `authPaths` count as stale.
+- `users.two-factor-reset` is declared here but first emitted in TF7. Until then the real-tree tests in `extension-points-exist.test.ts`, `extension-points-jobs.test.ts` and `extension-points-mail.test.ts` expect exactly that one problem.
 
 ### Behaviors
 
 1. A user with three sessions confirms the first code in one of them -> one session row, the current one; one `account.two-factor-enabled` with `{ userId }`; one account audit row; one mail with `Two-factor authentication was turned on. Your other sessions were ended.`
 2. A wrong first code -> no event, no row, no mail, three sessions.
-3. `ANNA` turns it off with her password -> no `two_factors` row, `twoFactorEnabled: false`, one session, one event, one row, one mail. With a wrong password -> 400 `INVALID_PASSWORD` and nothing changes.
+3. `ANNA` turns it off with her password -> no `two_factors` row, `twoFactorEnabled: false`, one session, one event, one row, one mail. With a wrong password -> 400 `INVALID_PASSWORD` and nothing changes. A user who does not have the factor on -> 200 as today, no event, row or mail, and the other sessions stay.
 4. New backup codes -> ten new codes; `BACKUP-1` no longer works; the other sessions stay; one event, one row, one mail.
-5. Sign-in with `BACKUP-1` -> `account.backup-code-used` with `{ userId, remaining: 1 }`; the audit row has `newData: { remaining: 1 }`; the mail says `Codes left: 1.` A wrong backup code -> nothing.
+5. Sign-in with `BACKUP-1` -> `account.backup-code-used` with `{ userId, remaining: 1 }`; the audit row has `newData: { remaining: 1 }`; the mail says `Codes left: 1.` A wrong backup code -> nothing. The codes left cannot be counted -> 200 and a session, the failure is in the log, no event, row or mail.
 6. A normal sign-in with an app code -> none of the five events.
 7. Mail text in `pl` for a request with the cookie `NEXT_LOCALE=pl`: `Do zalogowania użyto kodu zapasowego. Pozostałe kody: 1.` Every variant ends with the footer.
-8. The mail server is down -> the change stands, the response is 200, one error in the log.
+8. The mail server is down -> the change stands, the response is 200, the failure is in the log. Ending the other sessions fails -> the same, with the event and the mail; the mail does not say that the sessions were ended.
 9. The audit subscriber throws -> the same.
 10. The events, rows, mails and log lines of 1 to 5 contain neither a secret nor a code. `redact({ totpURI: "x", backupCodes: ["y"], code: "INVALID_CODE" })` -> `{ totpURI: "[REDACTED]", backupCodes: "[REDACTED]", code: "INVALID_CODE" }`.
 11. Another user's sessions stay in 1 and 3.
@@ -476,6 +543,8 @@ Seams:
 
 - The delete of other sessions loses `userId` or also removes the current one -> 1, 11.
 - `enabled` is reported for a normal sign-in -> 6.
+- `disabled` is reported for a user without the factor -> 3.
+- The mail says that the sessions were ended when that failed -> 8.
 - `backup-code-used` is reported without a new session -> 5.
 - `remaining` is counted before the code is removed -> 5.
 - A failing mail or event changes the response -> 8, 9.
@@ -497,7 +566,7 @@ Seams:
 
 - `src/features/auth/components/sign-in-form.tsx`: return without navigating when `result.data` has `twoFactorRedirect: true`; the auth client is already leaving the page.
 - `src/app/[locale]/(auth)/two-factor/page.tsx` (new): `notFound()` when the setting is off; otherwise the card. `"/two-factor"` is added to `routePrefixes` in `src/features/auth/module.ts`.
-- `src/features/auth/components/two-factor-form.tsx` (new, client): `TwoFactorForm({ next }: { next?: string })`. One field: `inputMode="numeric"`, `autoComplete="one-time-code"`; the backup view uses a text field. Links: the other kind of code, "back to sign in".
+- `src/features/auth/components/two-factor-form.tsx` (new, client): `TwoFactorForm({ next }: { next?: string })`. One field: `inputMode="numeric"`, `autoComplete="one-time-code"`; the backup view uses a text field and also shows `two-factor-lost-phone`. Links: the other kind of code, "back to sign in" (the existing key `forgot-password-back`).
 - `src/features/auth/lib/two-factor-code.ts` (new): `normalizeTotpCode(value: string): string` removes white space; `normalizeBackupCode(value: string): string` removes white space and adds the hyphen to ten plain characters. Letter case is kept.
 - `src/features/auth/lib/two-factor-error.ts` (new): `twoFactorErrorKey(error: { code?: string; status?: number }): string`.
 - `magic-link-error.ts` (`KEYS`) and `social-error.ts` (`PLAIN_KEYS`): `SECOND_FACTOR_REQUIRED: "auth.error-second-factor"`.
@@ -518,14 +587,14 @@ Seams:
    | 400 `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE` | `This sign-in has expired. Sign in again.`                                                  |
    | 401 `INVALID_TWO_FACTOR_COOKIE`          | `This sign-in has expired. Sign in again.`                                                  |
    | 429 `ACCOUNT_TEMPORARILY_LOCKED`         | `Too many attempts. Try again in 15 minutes.`                                               |
-   | 429 without a code                       | `Too many attempts in a short time. Wait 10 seconds.`                                       |
+   | 429 with any other code, or without one  | `Too many attempts in a short time. Wait 10 seconds.`                                       |
    | 403 `BANNED_USER`                        | `Your account is suspended. Contact an administrator.`                                      |
    | 500, or an unknown code                  | `Something went wrong. Try again.`                                                          |
 
-5. 403 `TWO_FACTOR_NOT_PENDING` (already signed in, for example in another tab) -> goes to `next`, no error.
+5. 403 `TWO_FACTOR_NOT_PENDING` (already signed in, for example in another tab) -> goes to `next`, no error. The code has no message of its own: `error-messages.ts` does not list it, and `twoFactorErrorKey` gives the generic text (`Something went wrong. Try again.`) for it.
 6. `TOTP_NOT_ENABLED` and `BACKUP_CODES_NOT_ENABLED` (the factor was reset meanwhile) -> the "expired" text.
-7. "Expired" shows a link to `/sign-in` that keeps `next`.
-8. "Use a backup code" shows the backup field and calls `verifyBackupCode`; "Use a code from the app" goes back.
+7. Every link from the code page to `/sign-in` ("expired" and "back to sign in", in both views) keeps the whole current query string, unchanged and in the same order: with the query of behavior 12 it is `/sign-in?client_id=c-1&scope=files%3Aread&ba_param=a&ba_param=b&sig=s-1`, without a query it is `/sign-in`. An unsafe `next` in it is harmless: the sign-in page checks it with `safeNextPath` wherever it uses it.
+8. "Use a backup code" shows the backup field and calls `verifyBackupCode`; "Use a code from the app" goes back. `No phone and no backup codes? Contact your administrator.` is shown in the backup view only.
 9. `/sign-in?method=magic-link&error=SECOND_FACTOR_REQUIRED` and `/sign-in?error=SECOND_FACTOR_REQUIRED&provider=google` -> `Sign in with your password and a code from your app.`; in `pl` `Zaloguj się hasłem i kodem z aplikacji.`
 10. The landing page for `ANNA`'s token -> that text and no "Continue" button; for `BASIA`'s -> as today.
 11. Setting off -> `/two-factor` answers 404.
@@ -535,7 +604,9 @@ Seams:
 
 - The `twoFactorRedirect` check is removed or inverted -> 1.
 - `safeNextPath` is skipped -> 3.
-- A 429 without a code becomes `locked` -> 4.
+- A 429 other than `ACCOUNT_TEMPORARILY_LOCKED` becomes `locked` or `generic` -> 4.
+- The link back to `/sign-in` drops, reorders or re-encodes a query parameter -> 7.
+- `two-factor-lost-phone` is shown in the app code view -> 8.
 - The backup view calls `verifyTotp` -> 8.
 
 How to verify yourself: `npm run dev:local`, enrol through TF6 or with the console call of TF1, sign in at `/en/sign-in?next=/account`. You land on `/en/two-factor?next=%2Faccount` and, after the code, on `/en/account`. Try `/sign-in` for Polish texts if your project has `pl`.
@@ -558,6 +629,17 @@ Seams:
 - `src/features/auth/components/two-factor-section.tsx` (server) and `two-factor-settings.tsx` (client). `src/features/auth/slots.ts`: contribution `auth.two-factor` to `account.sections`, priority `60`, after `auth.sign-in-methods` (`50`).
 - The client calls `authClient.twoFactor.enable`, `verifyTotp`, `disable`, `generateBackupCodes`.
 
+Choices made with the tests (the plan above left them open):
+
+- `TwoFactorSection` is a named and a default export, like `SignInMethodsSection`. The props of `two-factor-settings.tsx` are free: the tests go through the section.
+- Errors are shown in the section with `role="alert"`, like on the code page. `INVALID_PASSWORD`, `TOTP_ALREADY_ENABLED`, `TWO_FACTOR_EMAIL_NOT_VERIFIED` and `TWO_FACTOR_PASSWORD_MISSING` get their own texts; a rejected request gives `errors.connection`.
+- "Create new backup codes" and "Turn off" first open a password field; Enter sends it. New codes stay until "I have saved the codes", as in the setup. The codes stay on the page also when the server already answers "on".
+- The key is one element with the text in groups of four. Its `copy` event puts the key without spaces on the clipboard; there is no copy button, because the plan has no text for one.
+- `two-factor-toast-on` is shown when the codes are saved at the latest, `two-factor-toast-off` after turning off.
+- While impersonating, "off" is shown with `two-factor-description-off`.
+- `QrCode` draws one unit per module: a white `<rect>` over the whole `viewBox`, then one filled black `<path>` of straight lines, both with `fill` attributes. The tests decode it (versions 2 to 6, so error correction L or M). Reading a real, longer address by phone stays a manual check.
+- `uqr` is also a dependency in `gato/modules/core.json`, so generated projects install it.
+
 Setup order: password -> QR, key and code field -> after the first valid code the ten backup codes with "I have saved the codes" -> `router.refresh()`. `enable` already returns the codes; keep them in memory and show them only after the confirmation. Never store them in the browser.
 
 ### Behaviors
@@ -575,6 +657,8 @@ Setup order: password -> QR, key and code field -> after the first valid code th
 11. While impersonating -> the state and `Not available while you act as another user.`; no field and no button.
 12. The QR code of a fixed `otpauth://` address, read with a decoder in the test or by phone in review, gives the same address.
 13. `getTwoFactorStateQuery` never returns another user's state, and its result contains no secret and no code. Without a session it throws, as `getOrgContext()` does.
+14. The factor is on and the stored backup codes cannot be decrypted, for example after a changed secret -> `getTwoFactorStateQuery` returns `{ status: "on", remainingBackupCodes: 0 }` and does not throw. The failure is logged through the logger, once, as `warn` or `error`, without the stored value or any code. The section shows `On. Backup codes left: 0.` with both buttons.
+15. During setup the first code is answered with `TWO_FACTOR_NOT_PENDING` (another tab finished the setup) -> `Two-factor authentication is already on. Refresh the page.`, no backup codes. Only in the account section: the code page of TF5 keeps its behavior 5, and `twoFactorErrorKey` still gives the generic text.
 
 ### Mutations to kill
 
@@ -597,12 +681,13 @@ Versions: none (integration branch).
 
 Seams:
 
-- `src/features/users/services/commands/account-write.ts`: `applyTwoFactorReset(input: { userId: string; actorIsSuperadmin: boolean; onApplied?: OnApplied }): Promise<"applied" | "not-enabled">`. In one transaction:
+- `src/features/users/services/commands/account-write.ts`: `applyTwoFactorReset(input: { userId: string; actorIsSuperadmin: boolean; onApplied?: OnApplied }): Promise<"applied" | "not-enabled">`. In one transaction, after `lockUser(tx, userId)` from `row-locks.ts`:
   1. `user.updateMany` to `twoFactorEnabled: false`, where the flag is on **or** a `TwoFactor` row exists, and, unless the actor is a superadmin, the target is not one. `count !== 1` -> `"not-enabled"`.
   2. Delete the `TwoFactor` row.
   3. Delete the user's `verifications` whose `value` is the user id and whose identifier starts with `2fa-` or `trust-device-`.
   4. Delete all sessions, then `onApplied`.
-- `src/features/users/services/commands/reset-two-factor-command.ts` (new): `users.reset-two-factor`, modelled on `revoke-user-sessions-command.ts`: `access: "global-admin"`, `blockedWhenImpersonating: true`, `resolveAccountAction`, the secondary storage check, `events: ["users.two-factor-reset"]`, then `trackAudit` with `user.two_factor_reset`, then the mail. Export `resetTwoFactorCommand(input: unknown, confirmation?: unknown)`; the result may carry `warning: "mail-failed"`. The mail is sent here, not in an `after` hook, because the admin must see the warning.
+- `src/features/users/services/commands/reset-two-factor-command.ts` (new): `users.reset-two-factor`, modelled on `revoke-user-sessions-command.ts`: `access: "global-admin"`, `blockedWhenImpersonating: true`, `resolveAccountAction`, the secondary storage check, `events: ["users.two-factor-reset"]`, then `trackAudit` with `user.two_factor_reset`, then the mail. Export `resetTwoFactorCommand(input: unknown, confirmation?: unknown)`; the result may carry `warning: "mail-failed"`. The mail is sent here, not in an `after` hook, because the admin must see the warning. It has `change: "reset"`, `remaining: null` and `otherSessionsEnded: false`.
+- `src/__tests__/architecture/extension-points-exist.test.ts`, `extension-points-jobs.test.ts` and `extension-points-mail.test.ts`: the real-tree test of each expects `[]` again, because `users.two-factor-reset` is now emitted.
 - `src/features/users/`: the key in `module.ts`, codes `users.reset-two-factor-failed` and `users.two-factor-not-enabled`, the schema, `extension-points.json`. `UserAccountListItem.twoFactorEnabled: boolean`, `UserAccountViewer.twoFactorEnabled`, the row action and its dialog with the hint. The action goes through `useServiceModeAction().run`.
 - `scripts/admin-reset-two-factor.ts`, `scripts/lib/admin-reset-two-factor.ts`, `package.json`: `admin:reset-two-factor -- --email <email> [--yes]`, modelled on `admin-remove`.
 
@@ -632,6 +717,7 @@ Seams:
 10. `userId: "abc"` -> `User not found`.
 11. The row action is visible only when the setting is on, the row's user has the factor, and `accountActionRefusal` allows the action. The dialog shows `First confirm this person's identity outside the app. All their sessions will end.`
 12. The script with `--email anna@example.com --yes` -> the state of 2, the event with `actorUserId: null`, one mail; exit code 0. An unknown address -> `No user with email x@example.com`, exit code 1. No `--email` -> `Pass --email`. "n" at the question -> `Aborted`, nothing changes. It also resets a superadmin.
+13. Two resets of `ANNA` at the same moment -> one `applied`, one `not-enabled`, and `onApplied` runs once: the second waits for the lock on the user row.
 
 ### Mutations to kill
 
@@ -640,6 +726,23 @@ Seams:
 - The pending challenge is kept -> 2.
 - `blockedWhenImpersonating` or the self check is removed -> 1.
 - The event is emitted outside the transaction -> 6.
+- `lockUser` is removed -> 13.
+
+### Choices made while writing the tests
+
+- `applyTwoFactorReset` also removes an enrolment that was never confirmed (a `TwoFactor` row with the flag off), as the seam says. The row action looks only at `twoFactorEnabled`, so it is not offered for such a user.
+- Better Auth also stores `2fa-attempts-*` rows whose `value` is a number, not the user id. The reset leaves them; they mean nothing without their challenge and expire with it.
+- The input schema is `resetTwoFactorSchema` in `user-suspension.schemas.ts`. `users.reset-two-factor` is the last entry of `commands` in `module.ts` and `experimental` in `extension-points.json`.
+- The mail is sent with `delivery: "direct"`, by the command and by the script. With the `jobs` module the default is the queue, and then a failing mail server would give no warning. A `sendEmail` that throws also counts as `mail-failed`, because the reset is already stored. The command writes the mail in the request's locale, the script in `defaultLocale`.
+- `UserAccountViewer.twoFactorEnabled` and the `UsersManager` prop of the same name are optional; not stated means off. The item is the last one in the row menu, and the hint is visible text, not `sr-only`.
+- `scripts/lib/admin-reset-two-factor.ts` exports `parseAdminResetTwoFactorArgs`, `AdminResetTwoFactorError` and `adminResetTwoFactor({ email, yes, confirm }): Promise<{ warning?: "mail-failed" }>`. The script prints `Two-factor authentication was reset for <email>`. After a failed mail it also prints `It was reset, but the email to the user could not be sent` and exits with 0. A user without the factor gives `Two-factor authentication is not on for this account` and exit code 1. With a secondary storage it refuses with a text that contains `Secondary storage keeps sessions`.
+- The script writes one account audit row without an actor and no organization row: it acts in no organization.
+
+### Added after the code review
+
+- `UsersPage` passes `twoFactorEnabled` to `UsersManager`; the test with the exact list of props in `users/__tests__/page.test.tsx` names it.
+- The reset dialog shows the user's email as visible text next to the hint, in its own element. Two people can have the same name, and a reset of the wrong account is harmful. The dialogs of the other actions stay as they are, with the email for screen readers only.
+- No production file in `src/` or `scripts/` imports the message file of one fixed locale (`i18n/<code>.json`, `app/messages/<code>.json`): a project with `locales: ["de"]` has no English files, so its typecheck and the script would break. The test is `src/__tests__/architecture/no-fixed-locale-message-imports.test.ts`. The fix covers `scripts/admin-reset-two-factor.ts`, `scripts/lib/admin-reset-two-factor.ts` and `scripts/lib/admin-remove.ts`, which had the same import before TF7. The texts of the scripts stay the same, as literals. `src/features/devtools/client/messages/` is not covered: the dev console bundles its own texts there, and they do not depend on the locales of the project.
 
 How to verify yourself: turn the factor on for a second account, reset it as an admin in `/users`, and sign in to that account with the password alone. Then run the script for your own admin account.
 
@@ -670,7 +773,7 @@ Seams:
 
 ### Mutations to kill
 
-- None by Stryker (browser tests). Removing `assertSecondFactorPath` by hand must turn 3 red; show that run in the pull request.
+- None by Stryker (browser tests). Red check by hand: `refusesSession` returns `false` and `const refused = null` in `src/shared/lib/auth/index.ts` must turn 3 red. Removing only `assertSecondFactorPath` does not, because two other guards still refuse the session. Run it on a throwaway draft pull request into a `feat/**` branch and link that run in the pull request.
 
 How to verify yourself: `npm run test:e2e:gato`.
 
@@ -715,11 +818,13 @@ Versions: see "Versions".
 Seams: the manifests of the version table and the release tests in `scripts/gato/__tests__/` that pin versions. The pull request description carries the release note:
 
 - What it does, and that it is off until `auth: { twoFactor: true }`.
-- **Every project needs a migration, also with the setting off:** `npx prisma migrate dev --name two_factor` (one table, one nullable column, no data change). Deploy the migration before the new code.
+- **Every project needs a migration, also with the setting off:** `npx prisma migrate dev --name two_factor` (one table, one nullable column, one index on `sessions.impersonated_by`, no data change). Deploy the migration before the new code. Creating the index blocks writes to `sessions`, sign-ins included, for as long as it takes; on a very large table move it to a migration of its own that holds only `CREATE INDEX CONCURRENTLY`.
 - With the setting on, people who turn the factor on can sign in only with a password and a code. Magic link and social sign-in follow in a later release.
-- A project that already runs its own `twoFactor()` plugin must remove its plugin, its `TwoFactor` model and its `twoFactorEnabled` column definition, compare the table, and delete `verifications` rows starting with `trust-device-`.
+- A project that ejected `prisma/schema/auth.prisma` must take `twoFactorEnabled` and `twoFactor` on `User` and the `TwoFactor` model when it resolves the conflict, also with the setting off.
+- A project that already runs its own `twoFactor()` plugin must remove its `TwoFactor` model and its `twoFactorEnabled` column definition and compare the table. With the setting off its plugin and endpoints keep working. Before turning the setting on it must remove the plugin and delete `verifications` rows starting with `trust-device-`.
+- A project with its own two-factor client plugin gets the redirect of core too, also with the setting off: when a password needs a code, core's client goes to `/two-factor`, which answers 404 while the setting is off.
 - A replaced sign-in form must stop on `twoFactorRedirect`.
-- Replacing `BETTER_AUTH_SECRET` makes enrolments unreadable. Name `BETTER_AUTH_SECRETS` as the way out only if TF9 proved it.
+- Replacing `BETTER_AUTH_SECRET` makes enrolments unreadable. The way out is `BETTER_AUTH_SECRETS=2:<new>` with the old value kept in `BETTER_AUTH_SECRET` (proved in TF9, ADR-113).
 
 ### Behaviors
 
@@ -760,6 +865,193 @@ How to verify yourself: follow the guide in a new project from start to a reset.
 
 Gates: the checks of `gatojs-docs`.
 
+## TF12a. Hardening of the code step
+
+**Branch:** `feat/two-factor-harden-code` · Depends on: TF1 to TF9 · Status: done · Who: senior · Estimate: 1.5 days
+
+Why: the rules of TF1 and TF3 must also hold when requests of one user overlap, and in a project that ran its own two-factor plugin before. R7, R10.
+
+Versions: none (integration branch).
+
+Seams:
+
+- One try per user at a time, for both kinds of code. A try that comes while another one is in progress answers 429 `TWO_FACTOR_TRY_AGAIN`. The plan does not prescribe the mechanism. A suggestion: a row with a deterministic primary key in `verifications`, as in `two-factor-code-use.ts`, removed after the endpoint and valid for at most 30 seconds.
+- `src/features/auth/lib/two-factor-error.ts`: `TWO_FACTOR_TRY_AGAIN` gives `auth.error-two-factor-try-again`, also through `twoFactorAccountErrorKey`. A 429 with another code keeps its text.
+- `src/instrumentation.ts` and `src/shared/lib/auth/auth-startup-checks.ts`: the check of the project's `authPlugins`. It is an error in every `TARGET_ENV`, because the combination never works; like the other checks it is skipped in the production build phase.
+
+### Behaviors
+
+1. `ANNA` has 60 open challenges; 59 different wrong app codes and `559145` are sent in overlapping requests, a wrong one first, and every try that was told to try again is sent again -> 10 codes are answered with `INVALID_CODE`, `559145` gives no session, `failedVerificationCount` is `10`, `lockedUntil` is `2027-01-15T10:15:00Z`; `559145` then -> 429 `ACCOUNT_TEMPORARILY_LOCKED`.
+2. With `failedVerificationCount: 9`, 5 wrong codes at the same time -> exactly one is answered as a wrong code, the other four with 429; the count is `10`. The same for backup codes.
+3. While a try of `ANNA` is in progress, another one with a right code -> 429 `TWO_FACTOR_TRY_AGAIN`, also the second time and 5 seconds later. It is not counted, uses up neither the code nor the challenge, and works right after the first try ends. The same for each pair of app code and backup code.
+4. While a try of `ANNA` is in progress, another user signs in with a code -> a session.
+5. A request without a code -> 400; the right code right after it -> a session.
+6. A try that ended with a database error, or never ended -> 31 seconds later the right code gives a session.
+7. The setting is on, and the browser has a valid trusted-device cookie and record of an earlier plugin -> `/sign-in/email` answers `{ twoFactorRedirect: true, twoFactorMethods: ["totp"] }`; no session, no new trust record or cookie. After the code -> a session; the next password asks for a code again.
+8. The setting is off, and the project has its own `twoFactor()` plugin -> its trusted browser signs in without a code, and its trust is renewed, as today.
+9. `auth.twoFactor: true` and an entry of `authPlugins` with the id `two-factor` -> the startup prints `auth.twoFactor is on, but authPlugins already contains a "two-factor" plugin. Remove that plugin or turn the setting off.` and exits with 1, in `production`, `staging` and `local`. With the setting off, or with plugins of other ids -> it starts.
+10. `/two-factor/enable` while `twoFactorEnabled` is `true` in the database -> 400 `TOTP_ALREADY_ENABLED`; the `two_factors` row is unchanged, whatever its `verified` is, and none is created.
+11. `/two-factor/enable` in parallel with the first valid code -> either the factor is off, or it is on with `verified: true` and the secret whose code was confirmed. Both forced orders and six rounds without one.
+12. `TWO_FACTOR_TRY_AGAIN` on the code form, for both kinds of code, and in the account section -> `The previous attempt is still being checked. Try again.` / `Poprzednia próba jest jeszcze sprawdzana. Spróbuj ponownie.`
+
+### Mutations to kill
+
+- The check for a try in progress is removed, or its answer is ignored -> 1, 2, 3.
+- It covers only one kind of code, or keeps the two kinds apart -> 2, 3.
+- It ends before the failure is counted -> 2.
+- A refused try reserves its code, counts as a failure, or ends the try in progress -> 1, 3.
+- The user is left out of the key -> 4.
+- The try is not released after a refusal or an invalid request -> 3, 5.
+- The time limit is `0`, or longer than 30 seconds -> 3, 6.
+- The trusted-device cookie is accepted, or renewed, with the setting on -> 7.
+- The trusted-device rule also runs with the setting off -> 8.
+- The startup check ignores the setting, compares a part of the id, looks only at the first plugin, or only warns -> 9.
+- The flag check of `enable` is removed, reads the session, or looks at `verified` -> 10.
+- `enable` and the first code are not kept apart -> 11.
+- The new code falls back to the text of the request limit -> 12.
+
+### Choices made while writing the tests
+
+- Two older tests with parallel requests (one code in two challenges, two calls of `enable`) also accept that the second request is told to try again. They still require exactly one success.
+- The tests keep a try in progress by holding the user's `two_factors` row. So the check for a try in progress must not write to that row.
+
+How to verify yourself: sign in with a code in two browsers one after the other; nothing has changed. Then add a plugin with the id `two-factor` to a module's `auth.ts` with the setting on: the app does not start and names the plugin.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:gate`; the `gato-code-review` and `gato-security-review` skills.
+
+## TF12b. Hardening of sessions around the factor
+
+**Branch:** `feat/two-factor-harden-session` · Depends on: TF1 to TF8 · Status: done · Who: senior · Estimate: 1 day
+
+Why: the security review of the whole branch found places where a session, a linked account or a value typed into a form outlives the change that should have ended it. None is critical or high.
+
+Versions: none (integration branch).
+
+Seams:
+
+- `src/shared/lib/auth/superadmin-social.ts` and `index.ts`: linking by email during a social sign-in. Better Auth sends the same action (`link-account`) for a link started from a signed-in session, so the action alone does not tell the two apart.
+- `src/shared/lib/auth/two-factor-session-guard.ts` and `index.ts`: `/change-password`. The endpoint itself deletes the session it came with before it stores the new one, so "does the old session still exist" cannot be asked only after the insert.
+- `src/shared/lib/auth/index.ts`: `onPasswordReset`, and the same clean-up after `/change-password`.
+- `src/shared/lib/auth/two-factor-events-plugin.ts` and `src/features/users/services/commands/account-write.ts`: one shared rule for "the sessions of this user".
+- `src/shared/lib/auth/two-factor-url.ts` and the forms in `src/features/auth/components/`.
+
+### Behaviors
+
+Accounts linked during a sign-in:
+
+1. `ANNA` signs in with a provider account that is not linked, with her verified email -> 302 to `/sign-in` with `error=SECOND_FACTOR_REQUIRED`, no session, and her accounts are still only `credential`. After an admin reset they are still only `credential`.
+2. The same for a superadmin with the factor on -> `error=SOCIAL_SIGN_IN_NOT_ALLOWED`, as today, and no new account.
+3. `BASIA`, and a user who started enrolment but never confirmed the first code -> the account is linked and there is one session, as today. With the setting off the same holds for a user whose factor was on before.
+4. `ANNA`, signed in, links the provider account from her session -> 302 to `/account` and the accounts `credential` and `stub`, as today.
+
+A password change in progress (`/change-password` with `revokeOtherSessions: true`):
+
+5. The first valid code turns the factor on while the new password is being hashed -> the change answers with an error and no session cookie; no session is left except the one that confirmed the code.
+6. The factor is turned on just before the new session is stored -> an error and no session.
+7. An admin resets the factor at either of these moments -> an error and no session.
+8. Nothing interrupts the change, with or without the factor -> 200, one new session, the other sessions of this user ended, other users' sessions kept.
+
+A sign-in that waits for a code:
+
+9. `ANNA`'s password is reset -> a valid app code or backup code answers 401 `INVALID_TWO_FACTOR_COOKIE` in every browser that was waiting, and there is no session. A new sign-in with the new password and a code works.
+10. `ANNA`'s password is changed, with or without `revokeOtherSessions` -> the same; the session that changed the password stays valid.
+11. Another user's waiting sign-in goes on in both cases. A refused reset (400) or a refused change (400) ends nothing.
+
+Sessions in which an admin acts as another user (`impersonatedBy`):
+
+12. The admin turns the factor on -> these sessions end and the current session stays. A wrong first code ends nothing.
+13. An admin two-factor reset, a ban, a role change, "sign out everywhere" and the removal of that admin's account (in the panel or by `admin:remove`) -> these sessions end together with the admin's own.
+14. The admin changes the password with `revokeOtherSessions: true`, or resets it -> these sessions end. With `revokeOtherSessions: false` they stay.
+15. Sessions in which another admin acts as the same person, and that person's own sessions, always stay.
+16. A change that is not applied (already banned, the same role, a role changed meanwhile, no factor to reset) or that fails in its last step ends no session. Turning the factor off treats the user's own sessions as today; that it may also end the sessions in which the user acts as someone else is accepted and has no test.
+
+Forms and addresses:
+
+17. Every form with a password or one-time-code field has `method="post"`: sign-in, sign-up, change password, set or reset password, the code page, and the password and first-code forms of the account section.
+18. `twoFactorPageHref` drops the parameters `password`, `currentPassword`, `newPassword`, `confirmPassword`, `code`, `backupCode` and `email`, wherever they stand and however often. Everything else passes unchanged and in order, and `next` is checked as before (TF5, behavior 12): `?client_id=c-1&password=x&next=/invoices&sig=s-1` -> `/two-factor?client_id=c-1&next=%2Finvoices&sig=s-1`; `?email=a%40b.example&password=x` -> `/two-factor`. Names that only resemble these, such as `code_challenge`, pass.
+
+### Mutations to kill
+
+- The check for the factor is removed from linking, or the superadmin check no longer comes first -> 1, 2.
+- Every `link-account` is refused for a user with the factor on -> 4.
+- The check looks at the enrolment row instead of the flag, or ignores the setting -> 3.
+- The check on `/change-password` is removed, or runs only before the insert -> 5, 6, 7.
+- The check refuses every password change of a user with the factor on -> 8.
+- The clean-up of waiting sign-ins is removed from the reset or from the change, or depends on `revokeOtherSessions` -> 9, 10.
+- The clean-up loses the user, or also runs after a refused request -> 11.
+- `impersonatedBy` is dropped from the shared rule, or from one of its callers -> 12, 13, 14.
+- The rule matches every session with `impersonatedBy`, or every session of the person acted as -> 15.
+- Sessions are deleted before the change is known to be applied, or outside its transaction -> 16.
+- `method="post"` is removed from one form -> 17.
+- One name is missing from the list, names are matched by a part, only the first match is dropped, the rest is re-encoded or reordered, or the `next` check is skipped -> 18.
+
+How to verify yourself: sign in as `ANNA` up to the code page in one browser, reset the password from another, then enter a valid code in the first. You get the "expired" text and no session.
+
+Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:gate`; the `gato-code-review` and `gato-security-review` skills.
+
+## TF12c. The last races around the factor
+
+**Branch:** `feat/two-factor-release` · Depends on: TF12a, TF12b · Status: done · Who: senior · Estimate: 1 day
+
+Why: the review of TF12a and TF12b found no critical, high or medium problem, but six low ones. Most are races of the kind TF12 closes, on endpoints it did not cover.
+
+Versions: none (integration branch).
+
+### Behaviors
+
+1. The session that sends `/two-factor/disable` is ended while the password is being checked (password reset by mail, or "sign out everywhere") -> the request answers with an error, and the user has no session afterwards.
+2. The same for a signed-in `/two-factor/verify-totp` that confirms the first code -> an error and no session.
+3. `/change-password` with `revokeOtherSessions: true`, and "sign out everywhere" runs after the check at the start and before the new session is stored -> an error and no session.
+4. Nothing interrupts these three requests -> 200 and one valid session, as today.
+5. `/two-factor/disable` while another attempt of the same user runs -> 429 `TWO_FACTOR_TRY_AGAIN`, and nothing changes. Alone -> 200, as today.
+6. An admin resets the factor while the first code is being confirmed -> never `twoFactorEnabled: true` without a `two_factors` row: the flag is `false`, the request answers with an error, and the user can sign in with the password alone.
+7. A code request carries the session cookie of one user and the challenge cookie of another -> the user whose attempt is taken, whose code is reserved and whose code is checked is the same one, also when the session is deleted between the two reads.
+8. A password change that is refused after the new password was stored -> exactly one `account.password-changed` event with `otherSessionsRevoked: false`. A change that succeeds -> exactly one event, as today. A change refused before the password was stored -> no event.
+9. After a password reset the waiting sign-ins are deleted before the sessions, so a code that arrives in between creates no session that stays.
+10. The table `sessions` has an index on `impersonated_by`.
+
+### Mutations to kill
+
+- The check of the original session is removed from one of the three paths, or runs only before the insert -> 1, 2, 3.
+- `/two-factor/disable` is dropped from the attempt paths -> 5.
+- The check for a missing row after the first code is removed -> 6.
+- The endpoint gets both cookies -> 7.
+- The event is emitted twice, or also after an early refusal -> 8.
+- The two steps after a reset are swapped -> 9.
+
+### Test choices
+
+- "Sign out everywhere" is `purgeSessions`, the write behind the admin's command. The change runs inside a database call or the password check of the held request (`src/test/integration/database-moment.ts`), so no test waits for a time.
+- Behaviors 1 to 3 are checked at two moments each: before the last writes, and right before the insert of the new session, after the `before` hook. The refused answer carries no session cookie, as in TF12b.
+- After a refused request in 1 and 2 the factor is either off, or on with a confirmed row. Better Auth sets the flag before it replaces the session and marks the row as confirmed after it, so a refusal in between would lock the user out. The tests accept both for a refused `/two-factor/disable`; decided on 2026-12-23: it leaves the factor on.
+- Behavior 4 also covers a neighbour: another session of the same user and another user's factor end during the request, and it still answers 200.
+- Behavior 5 is read both ways: `/two-factor/disable` takes the attempt too, so a right code sent while it runs answers 429 `TWO_FACTOR_TRY_AGAIN`.
+- Behavior 7: the user is picked once, from the session when there is one. If that session ends before the endpoint reads it, the answer is 401, and the waiting user's code, challenge and failure count are untouched.
+- Behavior 8 covers refusals. A database error (500) while the new session is stored has no test.
+- Behavior 9 sends the code right after the first clean-up step, whichever it is, and also right before it.
+
+## TF12d. A failed check after a confirmed factor
+
+**Branch:** `feat/two-factor-release` · Depends on: TF12c · Status: done · Estimate: 1 hour
+
+Why: the review of TF12c. The check after the first code is one more read. When only that read fails, the factor is already on, but the request ends with 500 and the steps after it do not run: other sessions stay, and there is no event, audit row or mail.
+
+Files: `src/shared/lib/auth/two-factor-undo.ts` (`confirmFactorOrTurnOff`), `docs/adrs/113-*.md`.
+
+### Behaviors
+
+1. The first code is right, better-auth finishes, and the read that checks the confirmed row throws -> the request answers 200 with one valid session, the factor is on, the user's other sessions are ended, there is one `account.two-factor-enabled` event, and the error is logged.
+2. The same read finds no confirmed row -> as TF12c behavior 6: an error, and the flag is `false`.
+3. The endpoint itself throws -> as today: the error reaches the caller and the unconfirmed flag is turned off.
+
+### Mutations to kill
+
+- A failed read is treated as "not confirmed" -> 1.
+- The error of the endpoint is swallowed too -> 3.
+- The failed read is not logged -> 1.
+
+ADR-113, "What stays open", also gets: a sign-in whose code or password was accepted right before a password reset can store its session after the clean-up; a database outage that also breaks the undo leaves the same states as a process that dies; a database error while `/change-password` stores the new session answers 500 without the event.
+
 ## Versions
 
 One bump, in TF10. Read the versions on `main` again at that moment.
@@ -777,17 +1069,18 @@ One bump, in TF10. Read the versions on `main` again at that moment.
 - Nothing ran against Postgres or in the real app. The probes used better-auth's in-memory adapter, which does not enforce unique keys; TF3 proves the single use of a code on Postgres.
 - That `context.session` is already set when `session.create.after` runs for a replaced session. TF2 behavior 14 shows it; if not, tell the two cases apart by `activeOrganizationId` in the `before` hook.
 - That the mail can be sent from a script run with `tsx`. `admin:remove` already loads the event bus and its mail templates there, but sends nothing. TF7 behavior 12 shows it.
-- `BETTER_AUTH_SECRETS` was read, not run. `src/shared/lib/auth/index.ts` passes `secret` explicitly; TF9 checks that rotation really works before the docs promise it.
+- Checked in TF9 on 2026-12-23 (better-auth 1.7.31, the real `auth` instance, Postgres): rotation with `BETTER_AUTH_SECRETS=2:<new>` keeps enrolments readable, but only while `BETTER_AUTH_SECRET` keeps the old value. With the new value there, every code of an older enrolment answers 500, also when the old secret is listed as version 1. Existing authenticator keys are not encrypted again, so no secret can be dropped while an enrolment uses it, and everyone is signed out once. The full table is in ADR-113. Not run: a deployed production build.
 
 ## Not in this plan
 
-- T7b: a code step for magic link and social sign-in, then the factor with passwords off. After the public launch (question 2).
+- T7b: a code step for magic link and social sign-in, then the factor with passwords off. After 1.0 (question 2).
 - A mail to the account's owner when wrong codes lock the factor, right after this release (question 1).
 - Passkeys, codes by email or SMS, trusted devices, a mandatory factor for a role or organization.
 
 ## Open questions
 
-None. The owner accepted both recommendations on 2026-12-23.
+All three questions were decided by the owner on 2026-12-23.
 
 1. [decided 2026-12-23] Should the account's owner also get a mail when ten wrong codes lock the factor? Yes, as a small task after this release (one event, one audit row, one mail, about 0.5 day). Only someone who knows the password can get that far, so it is a strong sign of a stolen password.
-2. [decided 2026-12-23] Should T7b (magic link and social sign-in with a code) be done before the public launch? No, after the launch; the first release is safe without it and the launch scope is closed. Until then people who sign in only by link or provider must set a password to use the factor, and apps with passwords off cannot use it.
+2. [decided 2026-12-23] Should T7b (magic link and social sign-in with a code) be done before 1.0? No, after 1.0; the first release is safe without it and the scope of 1.0 is closed. Until then people who sign in only by link or provider must set a password to use the factor, and apps with passwords off cannot use it.
+3. [decided 2026-12-23] A user with an unconfirmed email cannot turn the factor on (TF3). With `emailVerification: "off"` and public sign-up there is no mail that confirms an address, so these users see `Confirm your email address first.` Should TF6 add a button that sends a confirmation mail? Recommendation: no; the docs tell projects with public sign-up to set `emailVerification: "required"`, which the startup check already asks for. **Decided by the owner on 2026-12-23: only the message, no button.** The docs recommend `emailVerification: "required"` for public sign-up.

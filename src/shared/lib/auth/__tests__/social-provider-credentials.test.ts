@@ -15,6 +15,7 @@ function settingsWith(
     socialProviders,
     socialSignInForSuperadmin: false,
     magicLink: null,
+    twoFactorEnabled: false,
   };
 }
 

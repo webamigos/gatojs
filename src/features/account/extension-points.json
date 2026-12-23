@@ -27,6 +27,22 @@
     "account.password-changed": {
       "stability": "stable",
       "description": "A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null)"
+    },
+    "account.two-factor-enabled": {
+      "stability": "experimental",
+      "description": "A user turned on two-factor authentication with a first code; emitted after the step that ends the other sessions (user-scoped: organizationId is null)"
+    },
+    "account.two-factor-disabled": {
+      "stability": "experimental",
+      "description": "A user turned off two-factor authentication; emitted after the step that ends the other sessions (user-scoped: organizationId is null)"
+    },
+    "account.backup-codes-regenerated": {
+      "stability": "experimental",
+      "description": "A user created new backup codes, never with the codes; the previous ones no longer work (user-scoped: organizationId is null)"
+    },
+    "account.backup-code-used": {
+      "stability": "experimental",
+      "description": "A user signed in with a backup code, with how many are left, never the code (user-scoped: organizationId is null)"
     }
   }
 }

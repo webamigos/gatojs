@@ -22,6 +22,7 @@ const PASSWORDS_OFF: AuthSettings = {
   socialProviders: [],
   socialSignInForSuperadmin: false,
   magicLink: { expiresInMinutes: 15 },
+  twoFactorEnabled: false,
 };
 
 function findingsFor(input: Partial<AuthStartupInput>) {

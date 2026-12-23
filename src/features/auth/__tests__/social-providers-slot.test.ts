@@ -19,10 +19,11 @@ const OFF = {
 };
 
 describe("auth social providers contribution", () => {
-  it("auth slots contain exactly the social providers and sign-in methods contributions", () => {
+  it("auth slots contain exactly the social providers, sign-in methods and two-factor contributions", () => {
     expect(slots.map(({ id }) => id).sort()).toEqual([
       "auth.sign-in-methods",
       "auth.social-providers",
+      "auth.two-factor",
     ]);
   });
 

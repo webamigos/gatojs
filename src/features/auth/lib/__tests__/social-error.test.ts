@@ -64,6 +64,15 @@ describe("socialErrorMessage", () => {
     });
   });
 
+  it("maps SECOND_FACTOR_REQUIRED to the password and code text whatever the provider", () => {
+    expect(message("SECOND_FACTOR_REQUIRED", "google")).toEqual({
+      key: "auth.error-second-factor",
+    });
+    expect(message("SECOND_FACTOR_REQUIRED", undefined)).toEqual({
+      key: "auth.error-second-factor",
+    });
+  });
+
   it("maps IMPERSONATION_BLOCKED to the impersonation text", () => {
     expect(message("IMPERSONATION_BLOCKED", "github")).toEqual({
       key: "auth.error-social-impersonating",
@@ -170,6 +179,7 @@ describe("socialErrorMessage", () => {
             "IMPERSONATION_BLOCKED",
             "email_not_verified",
             "EMAIL_NOT_VERIFIED",
+            "SECOND_FACTOR_REQUIRED",
             "access_denied",
           ].includes(value),
       ),

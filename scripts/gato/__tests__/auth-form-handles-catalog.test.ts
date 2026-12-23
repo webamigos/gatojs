@@ -13,7 +13,7 @@ const FULL_RULE =
   "A replacement calls authClient, sends signupFields as documented, never posts natively to /api/auth/sign-in/social. |";
 
 const SIGN_IN_RULE =
-  "A replacement uses authClient (signIn.magicLink({ email, callbackURL }) only), no native POST to /api/auth/sign-in/social. |";
+  "Use authClient only (signIn.magicLink({ email, callbackURL })), no native social POST; stop if data.twoFactorRedirect is true. |";
 
 const PASSWORD_RULE = "A replacement calls authClient. |";
 

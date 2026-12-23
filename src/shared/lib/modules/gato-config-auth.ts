@@ -32,6 +32,7 @@ export type GatoSocialProvider = (
 export interface GatoAuth {
   password?: { minLength?: number; enabled?: boolean };
   magicLink?: boolean | { expiresInMinutes?: number };
+  twoFactor?: boolean;
   session?: { expiresInDays?: number; refreshAfterHours?: number };
   emailVerification?: "off" | "required";
   socialProviders?: readonly GatoSocialProvider[];
@@ -49,6 +50,7 @@ export interface AuthSettings {
   socialSignInForSuperadmin: boolean;
   organizationMemberLimit: number;
   magicLink: { expiresInMinutes: number } | null;
+  twoFactorEnabled: boolean;
 }
 
 export const DEFAULT_MAGIC_LINK_MINUTES = 15;
@@ -100,6 +102,7 @@ export function resolveAuthSettings(config: GatoConfig): AuthSettings {
     organizationMemberLimit:
       auth?.organizationMemberLimit ?? DEFAULT_ORGANIZATION_MEMBER_LIMIT,
     magicLink: resolveMagicLink(auth?.magicLink),
+    twoFactorEnabled: auth?.twoFactor ?? false,
   };
 }
 
@@ -385,6 +388,21 @@ function passwordSwitchProblems(auth: GatoAuth): string[] {
   return ["auth.password.enabled: must be true or false"];
 }
 
+function twoFactorProblems(auth: GatoAuth): string[] {
+  const value: unknown = auth.twoFactor;
+  if (value === undefined || value === false) {
+    return [];
+  }
+  if (value !== true) {
+    return ["auth.twoFactor: must be true or false"];
+  }
+  return auth.password?.enabled === false
+    ? [
+        "auth.twoFactor: needs password sign-in; remove auth.password.enabled: false or auth.twoFactor",
+      ]
+    : [];
+}
+
 export function authProblems(config: GatoConfig): string[] {
   const auth = config.auth;
   if (auth === undefined) {
@@ -399,5 +417,6 @@ export function authProblems(config: GatoConfig): string[] {
     ...organizationMemberLimitProblems(auth),
     ...magicLinkProblems(auth),
     ...passwordSwitchProblems(auth),
+    ...twoFactorProblems(auth),
   ];
 }

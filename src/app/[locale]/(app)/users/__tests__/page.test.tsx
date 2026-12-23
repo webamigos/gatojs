@@ -202,6 +202,7 @@ describe("/users", () => {
       "organizationId",
       "passwordEnabled",
       "roles",
+      "twoFactorEnabled",
       "users",
     ]);
   });

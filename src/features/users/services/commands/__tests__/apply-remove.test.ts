@@ -56,6 +56,14 @@ const ADMIN_REMOVES_ADMIN = {
   targetIsGlobalAdmin: true,
 } as const;
 
+function sessionDeleteNaming(userId: string) {
+  return {
+    where: expect.toSatisfy((where: unknown) =>
+      JSON.stringify(where).includes(`"userId":"${userId}"`),
+    ),
+  };
+}
+
 beforeEach(() => {
   timeline.length = 0;
   vi.clearAllMocks();
@@ -125,9 +133,9 @@ describe("applyRemove: success", () => {
       "purge",
       "delete",
     ]);
-    expect(mockTx.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: "u1" },
-    });
+    expect(mockTx.session.deleteMany.mock.calls).toEqual([
+      [sessionDeleteNaming("u1")],
+    ]);
     expect(mockPrisma.session.deleteMany).not.toHaveBeenCalled();
     expect(mockPrisma.user.deleteMany).not.toHaveBeenCalled();
   });

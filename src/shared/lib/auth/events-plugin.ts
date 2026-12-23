@@ -23,19 +23,22 @@ import {
   type DeletedOrganization,
   type PreviousMemberRole,
 } from "./organization-events";
+import {
+  CHANGE_PASSWORD_PATH,
+  passwordWasStored,
+  RESET_PASSWORD_PATH,
+} from "./password-change-cleanup";
 
 const UPDATE_MEMBER_ROLE_PATH = "/organization/update-member-role";
 const DELETE_ORGANIZATION_PATH = "/organization/delete";
 const UPDATE_USER_PATH = "/update-user";
-const CHANGE_PASSWORD_PATH = "/change-password";
-const RESET_PASSWORD_PATH = "/reset-password";
 
 function stringField(value: unknown, key: string): string | null {
   const found = field(value, key);
   return typeof found === "string" ? found : null;
 }
 
-async function emitLogged<N extends EventName>(
+export async function emitLogged<N extends EventName>(
   path: string,
   emit: { origin: OriginOf<N>; name: N; payload: EventPayload<N> },
 ): Promise<void> {
@@ -191,11 +194,20 @@ export const eventsPlugin = {
       {
         matcher: (context) => context.path === CHANGE_PASSWORD_PATH,
         handler: createAuthMiddleware(async (ctx) => {
-          const userId = stringField(field(ctx.context.returned, "user"), "id");
-          if (userId === null) {
+          const changedUserId = stringField(
+            field(ctx.context.returned, "user"),
+            "id",
+          );
+          const refusedAfterStoring =
+            changedUserId === null && passwordWasStored(ctx.context);
+          if (changedUserId === null && !refusedAfterStoring) {
             return;
           }
           const session = await getSessionFromCtx(ctx);
+          const userId = changedUserId ?? session?.user.id;
+          if (userId === undefined) {
+            return;
+          }
           const self = userEventOrigin({
             userId,
             impersonatedBy: stringField(session?.session, "impersonatedBy"),
@@ -206,7 +218,7 @@ export const eventsPlugin = {
             payload: passwordChangedPayload({
               userId,
               method: "change",
-              body: ctx.body,
+              body: refusedAfterStoring ? null : ctx.body,
             }),
           });
         }),

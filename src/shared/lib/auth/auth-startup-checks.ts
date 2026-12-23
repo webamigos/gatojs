@@ -16,6 +16,7 @@ export interface AuthStartupInput {
   publicSignup: boolean;
   multiOrg: boolean;
   requiredSignupField: boolean;
+  authPluginIds?: readonly string[];
 }
 
 export interface AuthStartupFindings {
@@ -33,11 +34,20 @@ const NOBODY_COULD_SIGN_IN =
   "auth.password.enabled is false but MAIL_PROVIDER is console: nobody could sign in";
 const NOBODY_CAN_REGISTER =
   "auth.password.enabled is false but a module declares a required sign-up field: new users cannot register themselves and organization invitations do not work for people without an account, only a global admin can add them";
+const TWO_FACTOR_PLUGIN_ID = "two-factor";
+const TWO_FACTOR_PLUGIN_TWICE =
+  'auth.twoFactor is on, but authPlugins already contains a "two-factor" plugin. Remove that plugin or turn the setting off.';
 
 export function authStartupFindings(
   input: AuthStartupInput,
 ): AuthStartupFindings {
   const findings: AuthStartupFindings = { errors: [], warnings: [] };
+  if (
+    input.settings.twoFactorEnabled &&
+    input.authPluginIds?.includes(TWO_FACTOR_PLUGIN_ID)
+  ) {
+    findings.errors.push(TWO_FACTOR_PLUGIN_TWICE);
+  }
   const production = input.targetEnv === "production";
   if (!production && input.targetEnv !== "staging") {
     return findings;
@@ -71,6 +81,7 @@ export function verifyAuthOnStartup(input: {
   options: EnvCheckOptions;
   settings: AuthSettings;
   requiredSignupField: boolean;
+  authPluginIds?: readonly string[];
 }): void {
   if (input.source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
     return;
@@ -87,6 +98,7 @@ export function verifyAuthOnStartup(input: {
     publicSignup: checked.env.AUTH_PUBLIC_SIGNUP,
     multiOrg: checked.env.MULTI_ORG,
     requiredSignupField: input.requiredSignupField,
+    authPluginIds: input.authPluginIds,
   });
   for (const warning of warnings) {
     input.io.warn(warning);

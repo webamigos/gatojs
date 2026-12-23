@@ -137,6 +137,7 @@ describe("magicLinkPlugins", () => {
           socialProviders: [],
           socialSignInForSuperadmin: false,
           magicLink: null,
+          twoFactorEnabled: false,
         },
         send: async () => undefined,
       }),

@@ -3,7 +3,11 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { Link } from "@/i18n/routing";
 import { homePath } from "@/shared/lib/app/home-path";
-import { magicLinkEmailForToken } from "@/shared/lib/auth/magic-link-preview";
+import { twoFactorEnabled } from "@/shared/lib/app/two-factor-enabled";
+import {
+  magicLinkEmailForToken,
+  needsSecondFactor,
+} from "@/shared/lib/auth/magic-link-preview";
 import { MagicLinkContinue } from "@/features/auth/components/magic-link-continue";
 import {
   Card,
@@ -60,6 +64,22 @@ export default async function MagicLinkPage({
           <CardDescription role="alert" className="text-destructive">
             {t("error-magic-link-invalid")}
           </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/sign-in" className="text-sm text-primary underline">
+            {t("forgot-password-back")}
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (twoFactorEnabled() && (await needsSecondFactor(email))) {
+    return (
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle>{t("two-factor-title")}</CardTitle>
+          <CardDescription>{t("error-second-factor")}</CardDescription>
         </CardHeader>
         <CardContent>
           <Link href="/sign-in" className="text-sm text-primary underline">

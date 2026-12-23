@@ -35,6 +35,9 @@ vi.mock("../../services/commands/send-password-reset-command", () => ({
 vi.mock("../../services/commands/revoke-user-sessions-command", () => ({
   revokeUserSessionsCommand: vi.fn(),
 }));
+vi.mock("../../services/commands/reset-two-factor-command", () => ({
+  resetTwoFactorCommand: vi.fn(),
+}));
 vi.mock("../../services/commands/set-organization-role-command", () => ({
   setOrganizationRoleCommand: vi.fn(),
 }));
@@ -157,6 +160,7 @@ function renderActionsCell(
     banReason: null,
     banExpires: null,
     organizationRole: null,
+    twoFactorEnabled: false,
   };
   return render(
     <TestIntlProvider locale="pl" messages={suspensionMessages.pl}>
@@ -615,6 +619,7 @@ function createdCellText(locale: string): string {
     banReason: null,
     banExpires: null,
     organizationRole: null,
+    twoFactorEnabled: false,
   };
   const { container } = render(<>{renderCell({ row: { original } })}</>);
   return container.textContent ?? "";
