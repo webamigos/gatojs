@@ -109,6 +109,20 @@ describe("a write without a key tells a job not to send it again", () => {
     });
   });
 
+  it("also when the caller sets a key on the same request while it is sent", async () => {
+    const server = await startService({ status: 503 });
+    const request = { ...WITHOUT_KEY, idempotencyKey: null as string | null };
+
+    const ending = endingOf(reportsAt(server.url).call(CALLER, request));
+    request.idempotencyKey = "create-report-1";
+
+    expect(await ending).toMatchObject({
+      error: { status: 503, retryable: false },
+    });
+    expect(server.arrivals).toHaveLength(1);
+    expect(server.arrivals[0]?.headers).not.toHaveProperty("idempotency-key");
+  });
+
   it("after a refused connection", async () => {
     const ending = await endingOf(
       reportsAt(await closedPortUrl()).call(CALLER, WITHOUT_KEY),
