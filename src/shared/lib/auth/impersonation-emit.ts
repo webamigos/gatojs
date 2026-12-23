@@ -10,6 +10,7 @@ import {
   buildImpersonationStopped,
   type ImpersonationEmit,
   type ImpersonationSession,
+  type OrganizationImpersonationSession,
 } from "./impersonation-events";
 
 type ImpersonationPhase = "started" | "stopped";
@@ -43,26 +44,16 @@ function logPhase(phase: ImpersonationPhase, emit: ImpersonationEmit): void {
 
 async function announceImpersonation(
   phase: ImpersonationPhase,
-  session: ImpersonationSession,
+  session: OrganizationImpersonationSession,
 ): Promise<void> {
-  const membership = session.activeOrganizationId
-    ? await actorHasMembership(
-        session.activeOrganizationId,
-        session.impersonatedBy,
-      )
-    : false;
+  const membership = await actorHasMembership(
+    session.activeOrganizationId,
+    session.impersonatedBy,
+  );
   const emit =
     phase === "started"
       ? buildImpersonationStarted(session, membership)
       : buildImpersonationStopped(session, new Date(), membership);
-  if (emit === null) {
-    logger.error("[AUTH] impersonation event skipped", {
-      phase,
-      sessionId: session.id,
-      reason: "no active organization",
-    });
-    return;
-  }
   logPhase(phase, emit);
   await emitEvent(emit.origin, emit.name, emit.payload);
 }
@@ -81,13 +72,19 @@ export async function recordImpersonation(
   phase: ImpersonationPhase,
   session: ImpersonationSession,
 ): Promise<void> {
-  const announce = () => announceImpersonation(phase, session);
+  const { activeOrganizationId } = session;
+  if (!activeOrganizationId) {
+    logger.error("[AUTH] impersonation event skipped", {
+      phase,
+      sessionId: session.id,
+      reason: "no active organization",
+    });
+    return;
+  }
   try {
-    if (session.activeOrganizationId) {
-      await inOrganizationOfTarget(session.activeOrganizationId, announce);
-    } else {
-      await announce();
-    }
+    await inOrganizationOfTarget(activeOrganizationId, () =>
+      announceImpersonation(phase, { ...session, activeOrganizationId }),
+    );
   } catch (error) {
     logger.error("[AUTH] impersonation event failed", {
       phase,
