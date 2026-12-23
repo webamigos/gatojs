@@ -676,22 +676,17 @@ describe("ignores", () => {
     ]);
   });
 
-  it("exports at least the build, Playwright, Stryker and report globs", () => {
+  it("exports at least the Next.js, Turbo, Playwright, Stryker and minified file globs", () => {
     expect(ignores).toEqual(
       expect.arrayContaining([
         "**/node_modules/**",
-        "**/dist/**",
-        "**/build/**",
         "**/.next/**",
         "**/.turbo/**",
-        "**/coverage/**",
         "**/playwright-report/**",
         "**/test-results/**",
         "**/blob-report/**",
         "**/playwright/.cache/**",
         "**/.stryker-tmp/**",
-        "**/reports/**",
-        "**/out/**",
         "**/*.min.js",
       ]),
     );
@@ -714,6 +709,15 @@ describe("ignores", () => {
       "node_modules/x/a.js",
       "out/a.js",
       "src/vendor/x.min.js",
+      "packages/x/build/a.js",
+      "packages/x/out/a.js",
+      "packages/x/coverage/a.js",
+      "packages/x/reports/a.js",
+      "apps/x/dist/a.js",
+      "apps/x/build/a.js",
+      "apps/x/out/a.js",
+      "apps/x/coverage/a.js",
+      "apps/x/reports/a.js",
     ])(
       "ignores %s",
       async (filePath) => {
@@ -722,10 +726,20 @@ describe("ignores", () => {
       SLOW,
     );
 
-    it(
-      "does not ignore a source file",
-      async () => {
-        expect(await linters[name].isPathIgnored("src/a.ts")).toBe(false);
+    it.each([
+      "src/a.ts",
+      "src/features/reports/x.ts",
+      "src/features/build/x.ts",
+      "src/features/dist/x.ts",
+      "src/features/out/x.ts",
+      "src/features/coverage/x.ts",
+      "src/features/billing/services/reports/totals.ts",
+      "src/app/[locale]/(app)/reports/page.tsx",
+      "packages/x/src/reports/a.ts",
+    ])(
+      "does not ignore the source file %s",
+      async (filePath) => {
+        expect(await linters[name].isPathIgnored(filePath)).toBe(false);
       },
       SLOW,
     );

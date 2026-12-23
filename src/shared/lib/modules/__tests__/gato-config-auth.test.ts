@@ -59,6 +59,7 @@ describe("resolveAuthSettings: defaults", () => {
       passwordEnabled: true,
       sessionExpiresInSeconds: 604800,
       sessionUpdateAgeSeconds: 86400,
+      organizationMemberLimit: 10000,
       emailVerification: "off",
       socialProviders: [],
       socialSignInForSuperadmin: false,
@@ -72,6 +73,7 @@ describe("resolveAuthSettings: defaults", () => {
       passwordEnabled: true,
       sessionExpiresInSeconds: 604800,
       sessionUpdateAgeSeconds: 86400,
+      organizationMemberLimit: 10000,
       emailVerification: "off",
       socialProviders: [],
       socialSignInForSuperadmin: false,
@@ -95,6 +97,7 @@ describe("resolveAuthSettings: explicit values", () => {
       passwordEnabled: true,
       sessionExpiresInSeconds: 1209600,
       sessionUpdateAgeSeconds: 43200,
+      organizationMemberLimit: 10000,
       emailVerification: "required",
       socialProviders: [],
       socialSignInForSuperadmin: false,
@@ -131,6 +134,20 @@ describe("resolveAuthSettings: explicit values", () => {
       socialProviders: [{ id: "github" }, { id: "gitlab", label: "GL" }],
       socialSignInForSuperadmin: true,
     });
+  });
+});
+
+describe("resolveAuthSettings: organizationMemberLimit", () => {
+  it.each([
+    [undefined, 10000],
+    [25, 25],
+    [1, 1],
+    [1000000, 1000000],
+  ])("%s resolves to %i", (organizationMemberLimit, expected) => {
+    expect(
+      resolveAuthSettings({ auth: { organizationMemberLimit } })
+        .organizationMemberLimit,
+    ).toBe(expected);
   });
 });
 
@@ -282,6 +299,51 @@ describe("authProblems: session", () => {
     ).toEqual([
       "auth.session.refreshAfterHours: must be an integer from 1 to 168: 2.5",
     ]);
+  });
+});
+
+describe("authProblems: organizationMemberLimit", () => {
+  it.each([
+    [0, "0"],
+    [-1, "-1"],
+    [1.5, "1.5"],
+    ["50", "50"],
+    [1000001, "1000001"],
+    [Number.NaN, "NaN"],
+    [Number.POSITIVE_INFINITY, "Infinity"],
+    [null, "null"],
+  ])("rejects %j, shown as %s", (organizationMemberLimit, shown) => {
+    expect(authProblems(withAuth({ organizationMemberLimit }))).toEqual([
+      `auth.organizationMemberLimit: must be an integer from 1 to 1000000: ${shown}`,
+    ]);
+  });
+
+  it.each([1, 2, 10000, 1000000])("accepts %i", (organizationMemberLimit) => {
+    expect(authProblems({ auth: { organizationMemberLimit } })).toEqual([]);
+  });
+
+  it("stops the startup check of the whole config", () => {
+    expect(
+      gatoConfigProblems(
+        [dashboardModule()],
+        withAuth({ organizationMemberLimit: 0 }),
+      ),
+    ).toEqual([
+      "auth.organizationMemberLimit: must be an integer from 1 to 1000000: 0",
+    ]);
+  });
+
+  it("reports the limit next to the other auth problems", () => {
+    expect(
+      authProblems(
+        withAuth({ password: { minLength: 7 }, organizationMemberLimit: 0 }),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        "auth.password.minLength: must be an integer from 8 to 128: 7",
+        "auth.organizationMemberLimit: must be an integer from 1 to 1000000: 0",
+      ]),
+    );
   });
 });
 

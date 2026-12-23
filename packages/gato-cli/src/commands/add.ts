@@ -26,6 +26,8 @@ import { readSourceManifests } from "../source/config.js";
 import { resolveSource } from "../source/fetch.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import type { Runner } from "../process/runner.js";
+import { readProjectEnv } from "../update/project-env.js";
+import { missingRequiredVariables } from "../update/report.js";
 
 export type AddOptions = {
   projectDir: string;
@@ -290,6 +292,15 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
     }
   }
   log(`npx prisma migrate dev --name add-${module}`);
+  const missingVariables = missingRequiredVariables({
+    projectEnv: await readProjectEnv(projectDir),
+    manifests: toAdd,
+  });
+  if (missingVariables.length > 0) {
+    log(
+      `Missing required variables: ${missingVariables.join(", ")}; set them in .env`,
+    );
+  }
   const added = toAdd.map((manifest) => manifest.name);
   for (const name of added) {
     if (existsSync(join(projectDir, "src", "features", name, "setup.ts"))) {

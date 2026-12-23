@@ -15,14 +15,14 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the mail transports release", () => {
-  it("has core at 0.83.1", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.83.1");
+  it("has core at 0.84.1", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.84.1");
   });
 
-  it("has jobs at 0.15.4 requiring core 0.82.0 or newer", () => {
+  it("has jobs at 0.15.5 requiring core 0.84.0 or newer", () => {
     const jobs = json("gato/modules/jobs.json");
-    expect(jobs.version).toBe("0.15.4");
-    expect(jobs.requiresCore).toBe(">=0.82.0");
+    expect(jobs.version).toBe("0.15.5");
+    expect(jobs.requiresCore).toBe(">=0.84.0");
   });
 
   it("has mail-ses at 0.1.1 requiring core 0.74.0 or newer", () => {
@@ -41,15 +41,15 @@ describe("the versions of the mail transports release", () => {
     expect(json("packages/env/package.json").version).toBe("0.10.0");
   });
 
-  it("has gato-cli at 0.40.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.40.0");
+  it("has gato-cli at 0.40.1", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.40.1");
   });
 
-  it("has create-gato-app at 0.6.14 pinning gato-cli 0.40.0", () => {
+  it("has create-gato-app at 0.6.15 pinning gato-cli 0.40.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.14");
+    expect(creator.version).toBe("0.6.15");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.40.0",
+      "0.40.1",
     );
   });
 
@@ -60,8 +60,8 @@ describe("the versions of the mail transports release", () => {
 
   it("records the new module versions in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.83.1");
-    expect(modules.jobs.version).toBe("0.15.4");
+    expect(modules.core.version).toBe("0.84.1");
+    expect(modules.jobs.version).toBe("0.15.5");
   });
 
   it("leaves the unrelated modules on their versions", () => {

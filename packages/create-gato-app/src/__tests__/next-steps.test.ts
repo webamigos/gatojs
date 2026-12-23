@@ -74,20 +74,30 @@ describe("shellQuote", () => {
     ["a,b", "'a,b'"],
     ["it\u2019s", "'it\u2019\u2019s'"],
     ["\u2018x\u201a\u201b", "'\u2018\u2018x\u201a\u201a\u201b\u201b'"],
+    ["@acme", "'@acme'"],
+    ["@", "'@'"],
+    ["@acme/my-app", "'@acme/my-app'"],
   ])("win32: %j gives %j", (value, expected) => {
     expect(shellQuote(value, "win32")).toBe(expected);
   });
 
-      test.prop(
+  it.each([
+    ["@acme", "@acme"],
+    ["a@b.co", "a@b.co"],
+  ])("linux: %j gives %j", (value, expected) => {
+    expect(shellQuote(value, "linux")).toBe(expected);
+  });
+
+  test.prop(
     [fc.string({ maxLength: 20 }).filter((value) => !value.includes("\u0000"))],
-    { numRuns: 40 },
+    { numRuns: 40, examples: [["@acme"], ["a@b.co"]] },
   )(
     "win32: output is a safe word or a quoted string with every quote doubled",
     (value) => {
       const quoted = shellQuote(value, "win32");
       if (!quoted.startsWith("'")) {
         expect(quoted).toBe(value);
-        expect(quoted).toMatch(/^[A-Za-z0-9_./\\@+=:-]+$/);
+        expect(quoted).toMatch(/^(?!@)[A-Za-z0-9_./\\@+=:-]+$/);
         return;
       }
       expect(quoted.endsWith("'")).toBe(true);
@@ -396,5 +406,26 @@ describe("nextSteps", () => {
       "docker compose --profile s3 up -d",
     );
     expect(nextSteps(NOTHING_DONE, "win32")[0]).toBe("cd my-app");
+  });
+
+  it("win32: a directory that starts with @ is quoted, because PowerShell reads a bare @name as splatting", () => {
+    expect(nextSteps({ ...EVERYTHING_DONE, dir: "@acme" }, "win32")).toEqual([
+      "cd '@acme'",
+      "npm run dev",
+      OPEN_AND_SIGN_IN,
+      MAILPIT,
+    ]);
+  });
+
+  it("linux: a directory that starts with @ stays unquoted", () => {
+    expect(nextSteps({ ...EVERYTHING_DONE, dir: "@acme" }, "linux")[0]).toBe(
+      "cd @acme",
+    );
+  });
+
+  it("win32: an admin e-mail with @ inside stays unquoted", () => {
+    expect(
+      nextSteps({ ...NOTHING_DONE, adminEmail: "a@b.co" }, "win32"),
+    ).toContain("npm run admin:create -- --email a@b.co");
   });
 });

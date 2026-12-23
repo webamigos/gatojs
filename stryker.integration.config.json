@@ -15,12 +15,14 @@
     "!**/__tests__/**"
   ],
   "ignorePatterns": [
-    "volumes",
-    "reports",
+    "/volumes",
+    "/reports",
+    "/packages/*/reports",
+    "/apps/*/reports",
     ".next",
     "playwright-report",
     "test-results",
-    "docs",
+    "/docs",
     ".gato",
     ".superpowers",
     ".worktrees",

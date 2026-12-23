@@ -247,31 +247,12 @@ function recordEvent(
   }));
 }
 
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(canonical);
-  }
-  if (typeof value === "object" && value !== null) {
-    const record: Record<string, unknown> = { ...value };
-    return Object.fromEntries(
-      Object.keys(record)
-        .sort()
-        .map((key) => [key, canonical(record[key])]),
-    );
-  }
-  return value;
-}
-
 function defaultJobKey(
   event: AnyDomainEvent,
   subscriber: QueuedSubscriber,
-  payload: unknown,
 ): string {
-  // WHY: a finished job keeps its id, so a second identical change of a person would be
-  // dropped if the key of a user event were built from the payload.
-  const discriminator = event.scope === "user" ? event.id : canonical(payload);
   return createHash("sha256")
-    .update(JSON.stringify([event.name, subscriber.id, discriminator]))
+    .update(JSON.stringify([event.name, subscriber.id, event.id]))
     .digest("hex");
 }
 
@@ -286,10 +267,9 @@ async function deliverQueued(
     );
   }
   const { job, payload, jobKey } = subscriber.queued;
-  const jobPayload = payload(event);
-  await enqueueJob(jobOrigin(event), job, jobPayload, {
+  await enqueueJob(jobOrigin(event), job, payload(event), {
     ...(tx === undefined ? {} : { tx }),
-    jobKey: jobKey?.(event) ?? defaultJobKey(event, subscriber, jobPayload),
+    jobKey: jobKey?.(event) ?? defaultJobKey(event, subscriber),
   });
 }
 

@@ -25,6 +25,8 @@ export async function startTelemetry(
     await import("@opentelemetry/exporter-trace-otlp-http");
   const { NodeTracerProvider, BatchSpanProcessor } =
     await import("@opentelemetry/sdk-trace-node");
+  const { hidePrivateUrlParts } =
+    await import("@/shared/lib/redaction/private-url-span-exporter");
 
   const resource = resourceFromAttributes({
     "service.name": `${source.OTEL_SERVICE_NAME?.trim() || project.slug}-worker`,
@@ -44,7 +46,9 @@ export async function startTelemetry(
     resource,
     spanProcessors: [
       new BatchSpanProcessor(
-        new OTLPTraceExporter({ url: `${baseUrl}/v1/traces` }),
+        hidePrivateUrlParts(
+          new OTLPTraceExporter({ url: `${baseUrl}/v1/traces` }),
+        ),
       ),
     ],
   });
