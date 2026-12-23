@@ -397,7 +397,7 @@ export function defineExternalService(
 - `response-error.ts`: `export function errorForStatus(service: string, status: number, body: Buffer, known: Readonly<Record<string, string>>): ServiceCallError`; `export function errorForTransport(service: string, error: unknown): ServiceCallError`.
 - `retry-policy.ts`: which failures are repeated, and the schedule `[200, 1000]` for `retryDelayMs`.
 - `observe.ts`: `export function reportServiceCall(outcome: ServiceCallOutcome): void`, the one place that logs; E7 adds the dev console record here. `ServiceCallOutcome` holds `service`, `method`, `path` (the template), `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId` (the last `webhook-id`), `organizationId`, `actorUserId`.
-- `src/shared/lib/outbound/retry.ts`: `retryAfterSecondsFrom`, only if T7 did not add it.
+- `src/shared/lib/outbound/retry.ts`: no change. T7 added the parser as `parseRetryAfter(value, now)`, so there is no `retryAfterSecondsFrom`; behavior 25 is covered by `parse-retry-after.test.ts` (a past date only through `retryDelayMs`).
 - `index.ts` exports `defineExternalService`, `ServiceCallError`, `ServiceRequestError` and the public types.
 
 Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxResponseBytes` 1,048,576; connect timeout 5,000. A call's `timeoutMs` can only lower the service's value.
@@ -430,7 +430,18 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 22. Logs: a failed call gives exactly one line, `[SERVICE] Call failed`, with `service`, `method`, `path: "/v1/reports/{reportId}"`, `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId`; level `warn`, or `error` for `401`, `403` and `not-configured`. A successful call and an aborted call -> no line. In no case does the log contain the filled path, the query, the body, a header, the response text or a resolved address (search the captured output for planted values).
 23. With an active trace -> the request has the `traceparent` of `activeTraceContext()`. Without one -> no such header.
 24. Definition id `Reports`, `""` or `reports/x` -> `ServiceRequestError` when declared.
-25. `retryAfterSecondsFrom`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
+25. `parseRetryAfter`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
+26. `src/shared/lib/external-services/index.ts` exports exactly `defineExternalService`, `ServiceCallError` and `ServiceRequestError` (runtime names).
+27. Two calls of two organizations at the same time on one service -> each request has its own context, idempotency key, `webhook-id` and signature, and each call gets its own answer, also when the answers come in the reverse order.
+
+Decided while writing the tests:
+
+- **Time and random values.** The client has no test option. It reads time only through the global `Date` (or `performance`), waits with one global `setTimeout` of exactly the delay from `retryDelayMs`, and leaves `random` to its default `Math.random`. No `AbortSignal.timeout` and no `node:timers/promises`: fake timers do not reach them. The tests fake these globals and keep real sockets.
+- The client itself repeats only the transport problems `connect` and `timeout` (D8). `dns`, `tls` and `blocked-address` stay `retryable: true` for a job, but the client does not repeat them.
+- A wait that would use up all the remaining time does not fit: the call fails at once.
+- Known errors are ignored for `403` as well as `401`, because D7 gives both the same meaning. A `503` with a known code is still repeated.
+- `problem` in the log is the `SafeFetchErrorCode` or `not-configured`, and is empty when the service answered. A call that was never sent has `attempts: 0` and no `requestId`. The organization and the actor are in `ServiceCallOutcome`, not in the log line.
+- `request.signal` works together with the signal of a job context: the first abort wins. A signal that is already aborted sends nothing. No listener and no timer is left when a call ends.
 
 ### Mutations to kill
 
