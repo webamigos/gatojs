@@ -7,9 +7,10 @@ function todayIn(timeZone: string, now: Date): [number, number, number] {
     month: "numeric",
     day: "numeric",
   }).formatToParts(now);
-  const value = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find((part) => part.type === type)?.value);
-  return [value("year"), value("month"), value("day")];
+  const fields = Object.fromEntries(
+    parts.map((part) => [part.type, part.value]),
+  );
+  return [Number(fields.year), Number(fields.month), Number(fields.day)];
 }
 
 function isoDay(year: number, month: number, day: number): string {
