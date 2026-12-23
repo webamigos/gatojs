@@ -495,37 +495,73 @@ Seams, the wrapper goes where the context is taken:
 | `src/features/devtools/services/guard-state.ts:34`            | around `readGuardState`                                                                                                                |
 | `src/features/jobs/services/commands/devtools-overview.ts:19` | around `getJobsOverviewQuery()`                                                                                                        |
 
+Two inline server actions, found in review, need the wrapper too: `loadOlder` and `loadDelivery` in `src/app/[locale]/(app)/webhooks/[id]/page.tsx`. A call of an action is its own request, so the scope of the render does not reach it. The context must come from the request of the action, not from the render: the user may have switched the organization since. A search on 2026-12-23 found no other inline action.
+
 Architecture tests:
 
-- `scripts/lib/architecture/organization-entrypoints.ts`: `export function findUnscopedEntrypoints(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. An entry point is one exported function: a method of `src/app/**/route.ts` or an export of a file with `"use server"` at the top. The check follows the functions it uses, local ones and value imports, through files under `src/features/` and `src/app/api/`. If a function on the way calls `getOrgContext`, `resolveOrgContext`, `requireModuleAccess`, `checkModuleAccess`, `requirePermission`, `checkPermission` or `authenticateApiKey`, then one of those functions must call `runCommand` or `runInRequestOrganization`. It reads the syntax tree, not the text: `accept-invitation-command.ts` only mentions `getOrgContext()` in a comment.
-- `scripts/lib/architecture/raw-sql.ts`: `export function findUnscopedRawSql(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. Every `$queryRaw`, `$executeRaw`, `$queryRawUnsafe` and `$executeRawUnsafe` call outside `src/features/jobs/outbox/`, `src/test/`, `src/shared/lib/tenant-scope/` and tests must be inside a `withoutTenantScope` callback in the same file, or in the exceptions.
-- `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts` and `raw-sql-is-deliberate.test.ts`. `gato/modules/core.json` already ships `src/__tests__/architecture/**` and `scripts/**`.
-- Exceptions of a project: `tenant-guard.project.json` in its root, optional, `{ "entrypoints": { "<path>#<export>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`, like `command-events.project.json` from webhooks. The repository's own exceptions are in the tests: one, `src/app/api/healthcheck/route.ts` (raw SQL) with `connection check, reads no table`.
+- `scripts/lib/architecture/organization-entrypoints.ts`: `export function findUnscopedEntrypoints(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string> }): string[]`. An entry point is one function: a method of `src/app/**/route.ts`, an export of a file with `"use server"` at the top, or an inline action (`"use server"` as the directive of a function body, in any file under `src/`). An inline action is reported as `<path>#<function name>`, with the name of its variable for an arrow function, the name of the method for an object or class method, and an anonymous one as `<path>#<line>`. Test files, `src/test/` and generated files hold no entry points. The check follows the functions it uses, local ones and value imports, through files under `src/`. The functions that are the context or the runner (the list below, `runCommand`, `runInRequestOrganization`) are recognized by name and not read. An overloaded function is read by its implementation, and `const m = await import("./x"); m.list()` is followed. If a function on the way calls `getOrgContext`, `resolveOrgContext`, `requireModuleAccess`, `checkModuleAccess`, `requirePermission`, `checkPermission` or `authenticateApiKey`, then one of those functions must call `runCommand` or `runInRequestOrganization`. It reads the syntax tree, not the text: `accept-invitation-command.ts` only mentions `getOrgContext()` in a comment.
+- `scripts/lib/architecture/raw-sql.ts`: `export function findUnscopedRawSql(input: { files: ReadonlyMap<string, string>; exceptions: ReadonlyMap<string, string>; shippedExceptions?: ReadonlyMap<string, string> }): string[]`. Every `$queryRaw`, `$executeRaw`, `$queryRawUnsafe`, `$executeRawUnsafe` and `$queryRawTyped` call outside `src/features/jobs/outbox/`, `src/test/`, `src/shared/lib/tenant-scope/` and tests must be inside a `withoutTenantScope` callback in the same file, or in the exceptions. A call in a `runInRequestOrganization` callback inside that exit is reported, because the scope ends the exit.
+- `scripts/lib/architecture/auth-client.ts`: `export function findAuthClientImports(input: { files: ReadonlyMap<string, string>; allowed: readonly string[] }): string[]`. Only `src/shared/lib/auth/index.ts` may import `authPrisma`, because that client skips the request guard. Named imports, `import * as`, re-exports and dynamic imports count, also when the whole module is taken; type imports do not. The allowed file may do what it needs with the client.
+- `scripts/lib/architecture/tenant-guard-exceptions.ts`: `export function readTenantGuardExceptions(source: string | null): { entrypoints: ReadonlyMap<string, string>; rawSql: ReadonlyMap<string, string>; problems: string[] }` reads the project file below; `null` means that there is none.
+- `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts`, `raw-sql-is-deliberate.test.ts` and `only-better-auth-uses-the-auth-client.test.ts`. The list of the seven entry points of GatoJS names optional modules, so it is in `scripts/gato/__tests__/tenant-guard-entrypoints.test.ts`. `gato/modules/core.json` already ships `src/__tests__/architecture/**` and `scripts/**`.
+- Exceptions of a project: `tenant-guard.project.json` in its root, optional, `{ "entrypoints": { "<path>#<export>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`, like `command-events.project.json` from webhooks. The exceptions that GatoJS ships are in the tests and go in as `shippedExceptions`. They may be unused, because a project can remove or change the file; only an entry of the project file can be stale. There is one, `src/app/api/healthcheck/route.ts` (raw SQL) with `connection check, reads no table`.
 
 Known limits, to be written in the ADR (T7) with their consequence:
 
 - The check looks at calls, not at branches (accepted by the owner, 2026-12-22). A function that calls `runCommand` on one branch and queries on another passes. That second query runs without a scope, so it gets today's check only: a query for another organization, or a `Member` query without an organization filter, is not refused there. Finding this needs control-flow analysis. The rule for people is: one entry point, one wrapper around all its work. The `gato-security-review` skill gets this as a checklist line in T7.
-- A call through an object method is not seen.
+- A method of a class is not seen when an entry point calls it: such an entry point passes without a wrapper.
+- An inline action that only uses the context of the page around it, without a call that takes a context, is not seen.
+- A service reached through `import("./x").then((m) => …)` or `Promise.all([import("./x")])` is not seen: such an entry point passes without a wrapper.
+- A helper reached only through a generated registry is not seen.
+- An object of services (`{ list, save }`) is seen, but judged as a whole: when `save` calls the wrapper, an unwrapped `list` passes.
+- Raw SQL through a method taken off the client, `const { $queryRaw } = prisma`, is not checked. A `prisma` obtained in `Promise.all([import(…)])` or `.then(…)` is checked.
+- A false alarm: a runner taken with `const { runInRequestOrganization } = await import(…)` does not count, so its entry point is reported although it is wrapped. The way out is a static import, or an exception with a reason in `tenant-guard.project.json`.
+- The better-auth setup can hand `authPrisma` on. A file that imports it from there, and not from `src/shared/lib/prisma`, is not reported.
 - The scope of a render starts when `getOrgContext()` resolves (T5). A page that queries before it gets today's check only: a `Member` query, or a query with the filter of another organization, is not refused there. Every page under `(app)` takes a context first (`requireModuleAccess` or `requirePermission`), so a new page does the same.
 
 ### Behaviors
 
-1. A route that calls `getOrgContext()` and Prisma without a wrapper -> `["src/app/api/x/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command."]`. With the wrapper -> `[]`.
+1. A route that calls `getOrgContext()` and Prisma without a wrapper -> `["src/app/api/x/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json."]`. With the wrapper -> `[]`.
 2. The route calls a service, the service calls `requireModuleAccess` -> reported by the route's path and method. The wrapper in the service -> `[]`.
 3. A `"use server"` file with `runCommand` -> `[]`. A `services/queries/` file with `getOrgContext()` and no `"use server"` -> not an entry point, `[]`.
 4. `getOrgContext()` only in a comment or in a type import -> `[]`.
 5. An exception with a reason -> `[]`; with an empty reason -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts#GET"] needs a reason`; for a file that no longer needs it -> `tenant-guard.project.json: entrypoints["src/app/api/x/route.ts#GET"] is stale. Remove the entry.`
-6. `prisma.$queryRaw` as a tagged template outside an exit -> `["src/features/x/services/a.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId."]`. Inside the callback -> `[]`. In `src/features/jobs/outbox/relay.ts` -> `[]`.
-7. On the repository: both functions -> `[]`. With the five wrappers taken out of the sources in memory -> exactly the five entry points of the table.
+6. `prisma.$queryRaw` as a tagged template outside an exit -> `["src/features/x/services/a.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json."]`. Inside the callback -> `[]`. In `src/features/jobs/outbox/relay.ts` -> `[]`.
+7. On the repository: all three functions -> `[]`. With the wrappers taken out of the sources in memory -> exactly seven entry points: the five of the table, `loadOlder` and `loadDelivery`.
 8. Integration, uploads: a user of A posts a file -> `201` and a row in A; the queries of `createUpload` see the scope A. Without a session -> `401`; without an organization -> `403`; in service mode without the confirmation -> `403` and no row.
 9. `GET /api/uploads/<id>` for a private file of B by a user of A -> `404`; for a public file of B -> `200`; for an own private file -> `200`.
 10. `GET /api/v1/organization` with a key of A -> `200` with A's `id`, `name` and `slug`; with a revoked key -> `401`.
 11. `devtoolsGuardState` and `devtoolsJobsOverview` -> the same results as before, also when another organization has a failed job.
 12. A `"use server"` file `src/features/x/a.ts` with two exports, `save` (calls `runCommand`) and `list` (calls `getOrgContext()` and Prisma) -> only `src/features/x/a.ts#list` is reported. The same when `list` takes the context through a local helper, and when `save` and `list` import two functions of one service file and only the one used by `save` calls the wrapper. A route with a wrapped `POST` and an unwrapped `GET` -> only `#GET`.
 
+Added after the reviews (2026-12-23):
+
+13. An inline action `loadOlder` in a page that takes a context without a wrapper -> reported as `src/app/[locale]/(app)/x/page.tsx#loadOlder`, also when the page around it uses the wrapper; an anonymous one on line 5 -> `…/page.tsx#5`. With the wrapper or `runCommand` in the action -> `[]`. A page without an action -> `[]`. An inline action in `src/shared/x.tsx`, and one written as a method of an object or a class -> reported by its name.
+14. `import { authPrisma } from "@/shared/lib/prisma"` on line 2 of `src/features/x/services/a.ts` -> `src/features/x/services/a.ts:2 can reach authPrisma, the client without the request guard. Only the better-auth setup may use it: import { prisma } from "@/shared/lib/prisma" instead.` The same for an alias, `import * as`, a re-export and a dynamic import. `prisma` alone, a type import, a test file and the better-auth setup -> `[]`.
+15. `tenant-guard.project.json` that is not JSON of the shape above, or has an unknown key -> no exception and `tenant-guard.project.json must be JSON like { "entrypoints": { "<path>#<export>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`.
+16. Integration, `loadOlder` and `loadDelivery`: their queries see the scope A; a delivery of B -> an empty page and `null`; after the user switched to B, the queries see B and find nothing of A; a member -> not found, and no delivery is read.
+
+Added after the review of the implementation (2026-12-23):
+
+17. A `"use server"` file `src/app/[locale]/(app)/x/actions.ts` whose `list` calls a function of `./queries` or of `src/shared/lib/` that takes the context -> `src/app/[locale]/(app)/x/actions.ts#list` is reported. With the wrapper in `./save` or in `src/shared/lib/scoped.ts` -> `[]`. The same for an inline action, a route outside `src/app/api/` and a project's `withOrganization(handler)`. A scope inside `getOrgContext` covers nothing, and a context taken inside `runCommand` is not reported.
+18. A shipped exception whose file is gone, or runs its query in an exit -> `[]`. A stale entry of the project next to it -> `tenant-guard.project.json: rawSql["src/features/x/services/a.ts"] is stale. Remove the entry.`
+19. An overloaded function without a wrapper -> reported, as an action and as a service. `const service = await import("./services/service")` with `service.listThings()` -> reported; with `service.saveThing()`, which has the wrapper -> `[]`. The same for `import * as`.
+20. A runner that is named but not called -> reported. A parameter, a local variable, a property or a type with the name of an imported service -> `[]`.
+21. Raw SQL in `runInOrganizationScope` inside an exit, or in a `withoutTenantScope` imported from another module -> reported.
+22. On the repository, with one of the seven wrappers taken out in memory -> exactly that entry point is reported, for each of the seven.
+23. A route whose helper reads the session through `auth` and takes the context, with a `runInRequestOrganization` call in a hook of `src/shared/lib/auth/index.ts` -> reported: the scope of the hook is not the scope of the route.
+24. A `runCommand` defined in `src/features/x/` that opens no scope -> reported. Only the runners of `src/shared/lib/` count.
+
 ### Mutations to kill
 
-- Any of the five wrappers removed -> behavior 7.
+- Any of the seven wrappers removed -> behavior 7 (and 8 to 11, 16 for its queries).
+- Helpers in `src/app/` or `src/shared/` not followed, or `runCommand` read like a helper -> behaviors 7, 17.
+- The first overload read -> behavior 19.
+- The better-auth setup read like a helper -> behaviors 22, 23.
+- A runner accepted by its name alone -> behavior 24.
+- A shipped exception reported as stale -> behavior 18.
+- Inline actions not treated as entry points, or judged by the page around them -> behaviors 7, 13.
+- `import * as`, a re-export or a dynamic import of `authPrisma` not seen -> behavior 14.
 - Imports not followed -> behavior 2.
 - The wrapper looked for in the file, not in the functions of the entry point -> behavior 12.
 - Raw SQL in a tagged template not seen, or the folder exception widened to `src/features/jobs/` -> behavior 6 (add `src/features/jobs/services/x.ts` -> reported).
