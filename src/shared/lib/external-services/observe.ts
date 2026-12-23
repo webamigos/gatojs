@@ -1,3 +1,5 @@
+import type { ServiceCallEntryData } from "@/shared/lib/devtools/kinds";
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
 import type { SafeFetchErrorCode } from "@/shared/lib/outbound/safe-fetch-error";
 import type { OutboundMethod } from "@/shared/lib/outbound/transport";
@@ -42,6 +44,11 @@ function logFailedCall(outcome: ServiceCallOutcome): void {
 }
 
 export function reportServiceCall(outcome: ServiceCallOutcome): void {
+  devtoolsProbe.record(
+    "devtools.service-call",
+    (): ServiceCallEntryData => outcome,
+  );
+
   if (outcome.code !== null) {
     logFailedCall(outcome);
   }

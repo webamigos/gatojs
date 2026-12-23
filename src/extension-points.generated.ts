@@ -186,6 +186,7 @@ export const extensionPoints = {
   ],
   devtoolsTabs: [
     { key: "devtools.mail", module: "devtools", stability: "experimental", description: "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden" },
+    { key: "devtools.services", module: "devtools", stability: "experimental", description: "Services tab: path template, status, attempts, duration and caller of each external service call in the request; error code and problem of a failed one" },
     { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Enqueues of the request and queue counts in the dev console" },
   ],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;

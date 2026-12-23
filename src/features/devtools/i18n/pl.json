@@ -9,5 +9,11 @@
     "no-template": "Brak szablonu",
     "attachments": "Załączniki",
     "preview": "Podgląd wiadomości"
+  },
+  "services": {
+    "title": "Usługi",
+    "empty": "Brak wywołań usług w tym żądaniu",
+    "system-call": "Wywołanie systemowe",
+    "attempts": "Próby"
   }
 }

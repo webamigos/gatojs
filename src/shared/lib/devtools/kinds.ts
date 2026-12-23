@@ -184,3 +184,17 @@ export interface MailEntryData {
   attachments: { filename: string; contentType: string }[];
   error: string | null;
 }
+
+export interface ServiceCallEntryData {
+  service: string;
+  method: string;
+  path: string;
+  status: number | null;
+  code: string | null;
+  problem: string | null;
+  attempts: number;
+  durationMs: number;
+  requestId: string | null;
+  organizationId: string | null;
+  actorUserId: string | null;
+}
