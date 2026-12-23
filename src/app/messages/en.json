@@ -60,7 +60,14 @@
       "session-expired": "Your session has expired. Sign in again.",
       "denied": "You do not have permission",
       "invalid-input": "Invalid data",
-      "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first."
+      "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first.",
+      "external-unavailable": "The service is not available right now. Try again in a moment.",
+      "external-timeout": "The service did not respond in time. Try again.",
+      "external-busy": "The service is busy. Try again in a moment.",
+      "external-not-found": "The item was not found.",
+      "external-conflict": "The data has changed. Refresh the page and try again.",
+      "external-rejected": "The service rejected the request.",
+      "external-bad-response": "The service returned an unexpected response."
     },
     "auth-errors": {
       "signup-disabled": "Sign-up is disabled",

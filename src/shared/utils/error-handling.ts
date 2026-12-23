@@ -1,3 +1,4 @@
+import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import { WorkerUnavailableError } from "@/shared/lib/jobs/worker-unavailable-error";
 import { logger } from "@/shared/lib/logger";
 import { ModuleDisabledError } from "@/shared/lib/modules/module-disabled-error";
@@ -50,6 +51,10 @@ export function handleCommandError(
     return error.code === undefined
       ? { success: false, error: error.message }
       : { success: false, code: error.code, error: error.code };
+  }
+  if (error instanceof ServiceCallError) {
+    logger.info(fallbackLabel(fallback), { err: error });
+    return { success: false, code: error.code, error: error.code };
   }
   if (error instanceof ModuleDisabledError) {
     logger.warn(fallbackLabel(fallback), { err: error });
