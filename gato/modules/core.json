@@ -66,6 +66,7 @@
     "vitest.setup.ts",
     "webhook-schemas.gato.json",
     "src/__tests__/architecture/**",
+    "src/__tests__/color-scheme-css.test.ts",
     "src/__tests__/docker-publish-worker.test.ts",
     "src/__tests__/env-example.test.ts",
     "src/__tests__/env-example-impersonation-seconds.test.ts",
