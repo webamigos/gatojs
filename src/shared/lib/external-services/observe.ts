@@ -1,0 +1,46 @@
+import { logger } from "@/shared/lib/logger";
+import type { SafeFetchErrorCode } from "@/shared/lib/outbound/safe-fetch-error";
+import type { OutboundMethod } from "@/shared/lib/outbound/transport";
+import { isRefusedIdentity } from "./response-error";
+
+export type ServiceCallProblem = SafeFetchErrorCode | "not-configured";
+
+export interface ServiceCallOutcome {
+  service: string;
+  method: OutboundMethod;
+  path: string;
+  status: number | null;
+  code: string | null;
+  problem: ServiceCallProblem | null;
+  attempts: number;
+  durationMs: number;
+  requestId: string | null;
+  organizationId: string | null;
+  actorUserId: string | null;
+}
+
+function needsOperator({ status, problem }: ServiceCallOutcome): boolean {
+  return isRefusedIdentity(status) || problem === "not-configured";
+}
+
+function logFailedCall(outcome: ServiceCallOutcome): void {
+  const level = needsOperator(outcome) ? "error" : "warn";
+
+  logger[level]("[SERVICE] Call failed", {
+    service: outcome.service,
+    method: outcome.method,
+    path: outcome.path,
+    status: outcome.status,
+    code: outcome.code,
+    problem: outcome.problem,
+    attempts: outcome.attempts,
+    durationMs: outcome.durationMs,
+    requestId: outcome.requestId,
+  });
+}
+
+export function reportServiceCall(outcome: ServiceCallOutcome): void {
+  if (outcome.code !== null) {
+    logFailedCall(outcome);
+  }
+}
