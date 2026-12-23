@@ -34,9 +34,9 @@ export async function startTelemetry(
   const loggerProvider = new LoggerProvider({
     resource,
     processors: [
-      new BatchLogRecordProcessor(
-        new OTLPLogExporter({ url: `${baseUrl}/v1/logs` }),
-      ),
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter({ url: `${baseUrl}/v1/logs` }),
+      }),
     ],
   });
   logs.setGlobalLoggerProvider(loggerProvider);
