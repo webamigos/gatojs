@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import {
+  runInRequestOrganization,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 import { readOrgContextForApi } from "./api-org-context";
 import { logger } from "@/shared/lib/logger";
 import {
@@ -20,18 +23,15 @@ export type ReadUploadResult =
 
 const NOT_FOUND: ReadUploadResult = { status: 404 };
 
-async function canReadOrganizationFile(
-  organizationId: string,
-): Promise<boolean> {
-  const access = await readOrgContextForApi();
-  return access.ok && access.context.organizationId === organizationId;
-}
-
-async function readStoredObject(upload: {
+interface UploadLocation {
   id: string;
   organizationId: string;
   key: string;
-}): Promise<StoredObject | null> {
+}
+
+async function readStoredObject(
+  upload: UploadLocation,
+): Promise<StoredObject | null> {
   try {
     return await getObject(
       organizationScope({ organizationId: upload.organizationId }),
@@ -52,6 +52,18 @@ async function readStoredObject(upload: {
   }
 }
 
+async function readOrganizationObject(
+  upload: UploadLocation,
+): Promise<StoredObject | null> {
+  const access = await readOrgContextForApi();
+  if (!access.ok || access.context.organizationId !== upload.organizationId) {
+    return null;
+  }
+  return runInRequestOrganization(access.context, () =>
+    readStoredObject(upload),
+  );
+}
+
 export async function readUploadForDownload(
   id: string,
 ): Promise<ReadUploadResult> {
@@ -66,10 +78,9 @@ export async function readUploadForDownload(
     return NOT_FOUND;
   }
   const isPublic = upload.visibility === "PUBLIC";
-  if (!isPublic && !(await canReadOrganizationFile(upload.organizationId))) {
-    return NOT_FOUND;
-  }
-  const stored = await readStoredObject(upload);
+  const stored = isPublic
+    ? await readStoredObject(upload)
+    : await readOrganizationObject(upload);
   if (!stored) {
     return NOT_FOUND;
   }

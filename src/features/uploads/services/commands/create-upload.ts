@@ -7,7 +7,9 @@ import {
   failure as codedFailure,
   resolveCommandResult,
 } from "@/shared/lib/commands/command-errors";
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
+import type { OrgContext } from "@/shared/lib/auth/org-context";
 import {
   assertServiceModeConfirmed,
   ServiceModeConfirmationError,
@@ -66,7 +68,15 @@ export async function createUpload(
     }
     throw error;
   }
+  return runInRequestOrganization(context, () =>
+    storeUpload(context, formData),
+  );
+}
 
+async function storeUpload(
+  context: OrgContext,
+  formData: FormData,
+): Promise<CreateUploadResult> {
   const parsed = uploadFormSchema.safeParse({
     file: formData.get("file"),
     purpose: formData.get("purpose"),

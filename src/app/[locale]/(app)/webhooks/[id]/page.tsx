@@ -13,6 +13,7 @@ import {
 } from "@/features/webhooks/services/queries/delivery-queries";
 import { getWebhookEndpoint } from "@/features/webhooks/services/queries/endpoint-queries";
 import { requirePermission } from "@/shared/lib/auth/require-permission";
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 
 interface WebhookEndpointPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -37,17 +38,23 @@ export default async function WebhookEndpointPage({
     if (!parsed.success) {
       return { items: [], nextCursor: null };
     }
-    return listWebhookDeliveries({
-      endpointId: id,
-      cursor: parsed.data.deliveryId,
-    });
+    const actionContext = await requirePermission("webhooks.manage");
+    return runInRequestOrganization(actionContext, () =>
+      listWebhookDeliveries({
+        endpointId: id,
+        cursor: parsed.data.deliveryId,
+      }),
+    );
   }
 
   async function loadDelivery(
     deliveryId: unknown,
   ): Promise<WebhookDeliveryDetails | null> {
     "use server";
-    return getWebhookDelivery(deliveryId);
+    const actionContext = await requirePermission("webhooks.manage");
+    return runInRequestOrganization(actionContext, () =>
+      getWebhookDelivery(deliveryId),
+    );
   }
 
   return (
