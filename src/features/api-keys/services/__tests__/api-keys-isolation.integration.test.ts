@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
 import {
   afterAll,
@@ -63,6 +64,11 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+
+// WHY: taken while the file loads, so the second writer runs as a request of its own, without
+// the organization scope of the command that triggers it. Its Prisma query is lazy, so it must
+// be awaited inside.
+const asAnotherRequest = AsyncLocalStorage.snapshot();
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YESTERDAY = new Date(Date.now() - DAY_MS);
@@ -830,7 +836,7 @@ describe("zmiana wiersza między odczytem a zapisem", () => {
       args: Parameters<typeof prisma.apiKey.findFirst>[0],
     ) => {
       const row = await originalFindFirst(args);
-      await sideEffect();
+      await asAnotherRequest(async () => await sideEffect());
       return row;
     }) as never);
     restoreRead = () => spy.mockRestore();

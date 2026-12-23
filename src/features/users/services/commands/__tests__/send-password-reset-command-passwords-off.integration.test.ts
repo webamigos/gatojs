@@ -10,7 +10,9 @@ const { headerStore, domainEvents, settings } = vi.hoisted(() => ({
   domainEvents: [] as unknown[],
 }));
 
-vi.mock("@/gato.config", () => ({ default: settings }));
+vi.mock("@/gato.config", () => ({
+  default: { ...settings, security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/server-registry.generated", async () => {
   const { AsyncLocalStorage } = await import("node:async_hooks");
   headerStore.current = new AsyncLocalStorage<Headers>();

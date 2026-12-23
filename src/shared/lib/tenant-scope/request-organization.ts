@@ -63,20 +63,27 @@ export function currentRequestOrganization(): string | undefined {
   return sharedRequestStorage().getStore() ?? readRegisteredOrganization();
 }
 
-export async function runInRequestOrganization<T>(
-  { organizationId }: RequestOrganization,
+export async function openRequestScopeWithoutSwitchCheck<T>(
+  organizationId: string,
   fn: () => Promise<T>,
 ): Promise<T> {
   if (organizationId.trim() === "") {
     throw new Error("runInRequestOrganization needs an organization id");
   }
+  return sharedRequestStorage().run(organizationId, () =>
+    runOutsideTenantScopeBypass(fn),
+  );
+}
+
+export async function runInRequestOrganization<T>(
+  { organizationId }: RequestOrganization,
+  fn: () => Promise<T>,
+): Promise<T> {
   const current = currentOrganizationScope() ?? currentRequestOrganization();
   if (current !== undefined && current !== organizationId) {
     throw new Error(
       "runInRequestOrganization cannot switch the organization. Use withoutTenantScope(reason, …) first.",
     );
   }
-  return sharedRequestStorage().run(organizationId, () =>
-    runOutsideTenantScopeBypass(fn),
-  );
+  return openRequestScopeWithoutSwitchCheck(organizationId, fn);
 }

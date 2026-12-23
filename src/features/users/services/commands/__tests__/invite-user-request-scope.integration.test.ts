@@ -1,7 +1,8 @@
 import { serializeSignedCookie } from "better-call";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { currentHeaders, signUp } = vi.hoisted(() => ({
+const { currentHeaders, signUp, delivered } = vi.hoisted(() => ({
+  delivered: [] as { event: string; scope: string | undefined }[],
   currentHeaders: { value: new Headers() },
   signUp: { fails: false },
 }));
@@ -9,6 +10,17 @@ const { currentHeaders, signUp } = vi.hoisted(() => ({
 vi.mock("@/gato.config", () => ({
   default: { security: { requestTenantGuard: "error" } },
 }));
+function observedAs(id: string) {
+  return {
+    id,
+    run: async ({ name }: { name: string }) => {
+      const { currentRequestOrganization } =
+        await import("@/shared/lib/tenant-scope/request-organization");
+      delivered.push({ event: name, scope: currentRequestOrganization() });
+    },
+  };
+}
+
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),
   signupFieldDefinitions: [],
@@ -23,7 +35,15 @@ vi.mock("@/server-registry.generated", async () => ({
   moduleCommandHooks: [],
   moduleEvents: [],
   auditSinks: [],
-  moduleSubscribers: [],
+  moduleSubscribers: [
+    {
+      module: "probe",
+      value: {
+        "users.invited": observedAs("probe.invited"),
+        "organizations.member-added": observedAs("probe.member-added"),
+      },
+    },
+  ],
 }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => currentHeaders.value),
@@ -106,6 +126,7 @@ function invitations() {
 
 beforeEach(async () => {
   signUp.fails = false;
+  delivered.length = 0;
   await resetDatabase();
   const admin = await createUser({ email: "admin@a.example", role: "admin" });
   const ownerB = await createUser({ email: "owner@b.example" });
@@ -161,6 +182,19 @@ describe("inviteUserCommand inside the request scope of A", () => {
     expect(await invitations()).toEqual([
       { organizationId: orgA.id, status: "accepted" },
       { organizationId: orgB.id, status: "pending" },
+    ]);
+  });
+
+  it("opens the scope of A itself and delivers its events in it", async () => {
+    const result = await inviteUserCommand(INPUT);
+
+    expect(result).toEqual({
+      success: true,
+      data: { userId: expect.any(String) },
+    });
+    expect(delivered).toEqual([
+      { event: "users.invited", scope: orgA.id },
+      { event: "organizations.member-added", scope: orgA.id },
     ]);
   });
 

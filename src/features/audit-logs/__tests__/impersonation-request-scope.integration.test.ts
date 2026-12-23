@@ -137,18 +137,24 @@ async function headersFor(userId: string, organizationId: string) {
   return new Headers({ cookie: cookie.split(";")[0] ?? "" });
 }
 
-function startInB() {
+function asSuperadmin<T>(run: () => Promise<T>): Promise<T> {
   const store = headerStore.current;
   if (store === undefined) {
     throw new Error("header store missing");
   }
-  return store.run(world.headers, () =>
-    runInRequestOrganization({ organizationId: world.orgB.id }, () =>
-      startImpersonationCommand(
-        { userId: world.target.id, reason: "TICKET-42" },
-        { serviceModeConfirmed: true, organizationId: world.orgB.id },
-      ),
-    ),
+  return store.run(world.headers, run);
+}
+
+function start() {
+  return startImpersonationCommand(
+    { userId: world.target.id, reason: "TICKET-42" },
+    { serviceModeConfirmed: true, organizationId: world.orgB.id },
+  );
+}
+
+function startInB() {
+  return asSuperadmin(() =>
+    runInRequestOrganization({ organizationId: world.orgB.id }, start),
   );
 }
 
@@ -229,6 +235,24 @@ describe.skipIf(!jobsInstalled)(
 
     it("leaves one audit row and one queued job, both of A, and no error in the log", async () => {
       const result = await startInB();
+
+      expect(result).toEqual({
+        success: true,
+        data: { userId: world.target.id },
+      });
+      expect(await auditRows()).toEqual([startRow()]);
+      expect(await outboxRows()).toEqual([
+        {
+          organizationId: world.orgA.id,
+          payload: { subject: world.target.id },
+          transaction: expect.stringMatching(/^[0-9]+$/),
+        },
+      ]);
+      expect(errorLines()).toEqual([]);
+    });
+
+    it("leaves the same rows when nothing around the command opened a scope", async () => {
+      const result = await asSuperadmin(start);
 
       expect(result).toEqual({
         success: true,

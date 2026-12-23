@@ -4,7 +4,9 @@ vi.hoisted(() => {
   vi.stubEnv("REDIS_URL", "");
 });
 
-vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),

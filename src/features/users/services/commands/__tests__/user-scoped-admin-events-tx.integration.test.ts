@@ -10,6 +10,9 @@ const { currentSession, audited } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/server-registry.generated", async () => {
   const { queuedProbeRegistry } =
     await import("@/shared/lib/events/__tests__/queued-probe-registry");
@@ -72,6 +75,7 @@ import { setUserRoleCommand } from "../set-user-role-command";
 import { unbanUserCommand } from "../unban-user-command";
 
 let admin: { id: string };
+let orgA: { id: string };
 let target: { id: string };
 let bystander: { id: string };
 
@@ -101,7 +105,7 @@ beforeEach(async () => {
   admin = await createUser({ email: "admin@a.example", role: "admin" });
   target = await createUser({ email: "target@b.example" });
   bystander = await createUser({ email: "bystander@b.example" });
-  const orgA = await createOrganization({
+  orgA = await createOrganization({
     name: "Org A",
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     members: [{ userId: admin.id, role: "owner" }],
@@ -231,6 +235,16 @@ describe.skipIf(!jobsInstalled).each(CASES)(
         }),
       ]);
       expect(audited).toHaveLength(testCase.audits);
+    });
+
+    it("queues and delivers the event in the request scope of the admin's organization", async () => {
+      const result = await testCase.run();
+
+      expect(result.success).toBe(true);
+      expect(queuedProbe.scopes).toEqual([
+        { at: "enqueue", scope: orgA.id },
+        { at: "delivery", scope: orgA.id },
+      ]);
     });
 
     it("a failure after the outbox insert keeps the account and leaves no outbox row, event or audit entry", async () => {

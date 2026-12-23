@@ -38,6 +38,7 @@ function isNextRedirect(error: unknown): boolean {
 export function handleCommandError(
   error: unknown,
   fallback: CommandFallback,
+  unexpectedErrorAttributes: Record<string, unknown> = {},
 ): OperationResult<never> {
   if (isNextRedirect(error)) {
     throw error;
@@ -55,6 +56,9 @@ export function handleCommandError(
     logger.warn(fallbackLabel(fallback), { err: error });
     return fallbackResult(fallback);
   }
-  logger.error(fallbackLabel(fallback), { err: error });
+  logger.error(fallbackLabel(fallback), {
+    err: error,
+    ...unexpectedErrorAttributes,
+  });
   return fallbackResult(fallback);
 }
