@@ -19,6 +19,9 @@ Queries on domain data always go through `getOrgContext()` and an `organizationI
 
 - `getOrgContext()` from `src/shared/lib/auth/org-context.ts`; never read `activeOrganizationId` from the session yourself.
 - Module pages are protected by `requireModuleAccess(key)`; server actions check permissions themselves.
+- A route handler or hand-written server action takes the context, then does all its work in one
+  `runInRequestOrganization(context, fn)`; `runCommand` and pages need no wrapper.
+- A deliberate cross-organization read and raw SQL go only in `withoutTenantScope(reason, fn)`.
 - Commands on organization data: `(input, confirmation?)`; after `getOrgContext()`/`requireModuleAccess()` they call
   `assertServiceModeConfirmed(context, confirmation)` before Prisma; the UI calls them through `useServiceModeAction().run`
   (a write outside a server action: `requestConfirmation()` from the same hook, `null` = cancelled).

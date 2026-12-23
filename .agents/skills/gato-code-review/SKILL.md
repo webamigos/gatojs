@@ -25,8 +25,12 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 - A `sendEmail` call's `organizationId` comes from the `getOrgContext()`/`requireModuleAccess()` context or from a job/event origin, never from request input (body, params, search params). Flag any other source.
 - A module page calls `requireModuleAccess(key)`. A hidden navigation entry does not protect the page.
 - A server action checks permissions itself, because it is a separate POST endpoint.
-- `withoutTenantScope(reason, fn)` only for a deliberate cross-organization read (e.g. a lookup by key hash before the organization is known), with a non-empty `reason` that says why. Using it to "make it pass" is a bug: a filter is missing.
-- A new query or command has an isolation test on a real database: two organizations, and a read or write with one's context doesn't touch the other's data.
+- `withoutTenantScope(reason, fn)` only for a deliberate cross-organization read (e.g. a lookup by key hash before the organization is known), with a non-empty `reason` that says why. Using it to "make it pass" is a bug: a filter is missing. Raw SQL needs it too, with an `organizationId` filter in the SQL.
+- A route handler or a hand-written server action (also one inside a page) takes the context and does all its work in one `runInRequestOrganization(context, fn)`. The architecture test sees that the wrapper is called, not that every branch is inside it: read each branch and each query before the wrapper.
+- A page that reads across organizations has its exit, even when it works without one: another component may set the scope first. A page takes the context (`requireModuleAccess` or `requirePermission`) before its first query.
+- A `before` hook or subscriber that looks up all organizations of a user has an exit. It runs in the organization of the command.
+- A new domain table has `organizationId`. A foreign key between two such tables is composite (`organizationId` and the id), because the guard does not check a plain `customerId`.
+- A new query or command has an isolation test on a real database: two organizations, and a read or write with one's context doesn't touch the other's data. It asserts the effect (the row), not only `success`: a swallowed error, for example in a subscriber, hides a refused query.
 
 ## 3. Service mode
 
