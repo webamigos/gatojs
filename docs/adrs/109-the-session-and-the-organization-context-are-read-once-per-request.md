@@ -1,6 +1,6 @@
 # ADR-109: The session and the organization context are read once per request
 
-**Status:** Proposed
+**Status:** Proposed (amended 2026-12-23 by [ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md): the cell also holds the organization)
 **Date:** 2026-12-20
 **Decided by:** an agent with the owner (DEV-1077, plan `docs/plans/2026-12-20-request-scoped-auth-context.md`)
 
@@ -28,12 +28,22 @@ One page render called `getOrgContext()` several times: the `(app)` layout, then
 - Code that reads the session authoritatively uses `readAuthoritativeSession()` from `request-auth.ts`, never its own `getSession({ query: { disableCookieCache: true } })`.
 - Within one request a change made by another request (another tab switching organization) is not seen until the next request, as with any read taken at the start of a render.
 
+## Amendment: the cell also holds the organization
+
+2026-12-23, with [ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md).
+
+- The request state in `request-auth.ts` holds the `organizationId` next to the generation key. `getOrgContext()` writes it with `rememberRequestOrganization` just before it returns a context. The tenant guard reads it as the request scope of a page render.
+- A failed context (no session, no organization) writes nothing. A result of an old generation is ignored.
+- `forgetRequestAuth()` clears the organization too, but only in its own copy of the module (a known limit in ADR-110).
+- In a server action and a route handler the cell stays empty, because `cache()` keeps nothing there. They set the scope with `runInRequestOrganization`.
+
 ## Enforcement
 
 - `src/__tests__/architecture/session-writes-forget-request-auth.test.ts`: every non-test file under `src/` that calls `auth.api.acceptInvitation`, `setActiveOrganization`, `impersonateUser`, `stopImpersonating`, `revokeUserSessions` or `revokeSessions` also calls `forgetRequestAuth()`, and so does every file with a Prisma `session` write (`update`, `updateMany`, `upsert`) whose data may set `activeOrganizationId` or `impersonatedBy`.
 - `src/__tests__/server-entrypoints-guard.test.ts` counts `readAuthoritativeSession` as a session guard.
 - `src/shared/lib/auth/__tests__/request-auth.test.ts`: memoization within a request, isolation between parallel and sequential requests, no memoization outside a scope, invalidation by `forgetRequestAuth()`, the authoritative read flag.
 - `accept-invitation-command-request-auth.test.ts`, `start-impersonation-command-request-auth.test.ts` and `enter-organization-command-request-auth.test.ts`: the next read after the write, on success and failure, reads again.
+- The organization in the cell: `request-organization-scope.test.ts` and `request-organization-scope-copies.test.ts` in `src/shared/lib/auth/__tests__/`.
 - The critical-file mutation gate covers `src/shared/lib/auth/`.
 
 ## Sources
