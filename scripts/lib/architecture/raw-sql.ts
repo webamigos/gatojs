@@ -1,6 +1,11 @@
 import ts from "typescript";
 import { parse } from "./module-entry-points";
-import { isProductionSource, lineOf, valueImports } from "./source-imports";
+import {
+  isProductionSource,
+  lineOf,
+  valueImports,
+  WHOLE_MODULE,
+} from "./source-imports";
 import { applyExceptions, type Finding } from "./tenant-guard-exceptions";
 import { memberName } from "./user-writes";
 
@@ -37,12 +42,25 @@ function scopeNames(file: string, sourceFile: ts.SourceFile): ScopeNames {
   );
 }
 
+function importedName(
+  callee: ts.Expression,
+  names: ScopeNames,
+): string | undefined {
+  if (ts.isIdentifier(callee)) {
+    return names.get(callee.text);
+  }
+  return (ts.isPropertyAccessExpression(callee) ||
+    ts.isElementAccessExpression(callee)) &&
+    ts.isIdentifier(callee.expression) &&
+    names.get(callee.expression.text) === WHOLE_MODULE
+    ? memberName(callee)
+    : undefined;
+}
+
 function scopeRunning(node: ts.Node, names: ScopeNames): string | undefined {
   const { parent } = node;
-  return ts.isCallExpression(parent) &&
-    ts.isIdentifier(parent.expression) &&
-    parent.arguments.at(-1) === node
-    ? names.get(parent.expression.text)
+  return ts.isCallExpression(parent) && parent.arguments.at(-1) === node
+    ? importedName(parent.expression, names)
     : undefined;
 }
 

@@ -106,7 +106,7 @@ npx prisma migrate dev --name <name>     # new migration
   `TenantScopeError`. In a request's organization scope it also refuses another organization's id, also in nested reads
   and writes and on `Member`/`Invitation`, and raw SQL (ADR-110). `runCommand` and `getOrgContext()` in a page set the scope.
 - **A route handler or hand-written server action (also one inside a page) sets the scope itself:** take the context
-  (`getOrgContext()`, `requirePermission(key)` or `context` of `authenticateApiKey()`), confirm service mode for a write, then do all the work
+  (`getOrgContext()`, `checkPermission(key)`, `null` = denied, or `context` of `authenticateApiKey()`), confirm service mode for a write, then do all the work
   in one `runInRequestOrganization(context, async () => …)` from `@/shared/lib/tenant-scope`. A test finds a missing
   wrapper, not a query on a branch outside it.
 - A deliberate cross-organization read and raw SQL go only in `withoutTenantScope(reason, fn)`; filter the SQL by

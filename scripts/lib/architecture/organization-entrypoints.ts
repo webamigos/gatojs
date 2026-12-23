@@ -18,11 +18,13 @@ import {
   lineOf,
   moduleOf,
   namesTakenFrom,
+  nameTakenAs,
   valueImports,
   valueSpecifiers,
   WHOLE_MODULE,
 } from "./source-imports";
 import { applyExceptions, type Finding } from "./tenant-guard-exceptions";
+import { memberName } from "./user-writes";
 
 const CONTEXT_SOURCES: ReadonlySet<string> = new Set([
   "getOrgContext",
@@ -63,6 +65,11 @@ type Target = LocalValue | ImportedValue;
 
 type UnitOf = (path: string) => SourceUnit | undefined;
 
+interface Use {
+  called: boolean;
+  member?: string;
+}
+
 interface EntryPoint {
   name: string;
   start: (walk: Walk) => void;
@@ -87,6 +94,11 @@ function readUnit(path: string, source: string): SourceUnit {
       )) {
         exportLists.set(local, { modulePath, name });
       }
+    } else {
+      exportLists.set(exportClause.name.text, {
+        modulePath,
+        name: WHOLE_MODULE,
+      });
     }
   }
   return {
@@ -168,8 +180,7 @@ function declaredValue(
       const hasFollowedValue =
         ts.isSourceFile(scope) ||
         isFunctionValue(initializer) ||
-        (ts.isIdentifier(declaration.name) &&
-          importCallIn(initializer) !== undefined);
+        importCallIn(initializer) !== undefined;
       return hasFollowedValue && initializer ? initializer : NOT_FOLLOWED;
     }
   }
@@ -202,12 +213,14 @@ function targetOf(unit: SourceUnit, from: ts.Node, name: string): Target {
     return unit.imports.get(name);
   }
   const call = importCallIn(local);
-  return call === undefined
-    ? local
-    : {
-        modulePath: moduleOf(unit.path, call.arguments[0]),
-        name: WHOLE_MODULE,
-      };
+  if (local === NOT_FOLLOWED || call === undefined) {
+    return local;
+  }
+  const { name: binding } = local.parent as ts.VariableDeclaration;
+  const taken = nameTakenAs(binding, name);
+  return taken === undefined
+    ? NOT_FOLLOWED
+    : { modulePath: moduleOf(unit.path, call.arguments[0]), name: taken };
 }
 
 function isImported(target: Target): target is ImportedValue {
@@ -226,6 +239,17 @@ function isReference(node: ts.Node): node is ts.Identifier {
     (parent as ts.NamedDeclaration).name !== node &&
     !(ts.isBindingElement(parent) && parent.propertyName === node)
   );
+}
+
+function readUse(node: ts.Identifier): Use {
+  const { parent } = node;
+  const member =
+    (ts.isPropertyAccessExpression(parent) ||
+      ts.isElementAccessExpression(parent)) &&
+    parent.expression === node
+      ? memberName(parent)
+      : undefined;
+  return { called: isCallee(member === undefined ? node : parent), member };
 }
 
 function isCallee(node: ts.Node): boolean {
@@ -249,19 +273,20 @@ class Walk {
     }
   }
 
-  visitExport(unit: SourceUnit, name: string, called: boolean): void {
-    if (!this.isFirstVisit(`${unit.path}#${name}#${called}`)) {
+  visitExport(unit: SourceUnit, name: string, use: Use): void {
+    const key = `${unit.path}#${name}#${use.called}#${use.member}`;
+    if (!this.isFirstVisit(key)) {
       return;
     }
     const listed = unit.exportLists.get(name);
     if (listed !== undefined && listed.modulePath !== unit.path) {
-      this.visitImport(listed, called);
+      this.visitImport(listed, use);
       return;
     }
     const target = targetOf(unit, unit.sourceFile, listed?.name ?? name);
-    this.visitTarget(unit, target, called);
+    this.visitTarget(unit, target, use);
     for (const modulePath of unit.reexportedModules) {
-      this.visitImport({ modulePath, name }, called);
+      this.visitImport({ modulePath, name }, use);
     }
   }
 
@@ -273,11 +298,15 @@ class Walk {
 
   private visitNode(unit: SourceUnit, node: ts.Node): void {
     if (isReference(node)) {
-      this.visitReference(unit, node);
+      this.visitTarget(
+        unit,
+        targetOf(unit, node.parent, node.text),
+        readUse(node),
+      );
     } else if (isDynamicImport(node)) {
       const modulePath = moduleOf(unit.path, node.arguments[0]);
       for (const name of namesTakenFrom(node)) {
-        this.visitImport({ modulePath, name }, false);
+        this.visitImport({ modulePath, name }, { called: false });
       }
     }
     ts.forEachChild(node, (child) => {
@@ -287,33 +316,20 @@ class Walk {
     });
   }
 
-  private visitReference(unit: SourceUnit, node: ts.Identifier): void {
-    const { parent } = node;
-    const target = targetOf(unit, parent, node.text);
-    if (
-      isImported(target) &&
-      target.name === WHOLE_MODULE &&
-      ts.isPropertyAccessExpression(parent)
-    ) {
-      const member = { ...target, name: parent.name.text };
-      this.visitImport(member, isCallee(parent));
-      return;
-    }
-    this.visitTarget(unit, target, isCallee(node));
-  }
-
-  private visitTarget(unit: SourceUnit, target: Target, called: boolean): void {
+  private visitTarget(unit: SourceUnit, target: Target, use: Use): void {
     if (isImported(target)) {
-      this.visitImport(target, called);
+      this.visitImport(target, use);
     } else if (target) {
       this.visitFunction(unit, target);
     }
   }
 
-  private visitImport(
-    { modulePath, name }: ImportedValue,
-    called: boolean,
-  ): void {
+  private visitImport({ modulePath, name }: ImportedValue, use: Use): void {
+    const { called, member } = use;
+    if (name === WHOLE_MODULE && member !== undefined) {
+      this.visitImport({ modulePath, name: member }, { called });
+      return;
+    }
     if (CONTEXT_SOURCES.has(name)) {
       this.takesContext = true;
       return;
@@ -325,14 +341,14 @@ class Walk {
       return;
     }
     if (SCOPE_RUNNERS.has(name) && modulePath.startsWith(RUNNER_DIRECTORY)) {
-      this.entersScope ||= called;
+      this.entersScope ||= called && member === undefined;
       return;
     }
     const unit = MODULE_SUFFIXES.map((suffix) =>
       this.unitOf(`${modulePath}${suffix}`),
     ).find((candidate) => candidate !== undefined);
     if (unit !== undefined) {
-      this.visitExport(unit, name, called);
+      this.visitExport(unit, name, use);
     }
   }
 }
@@ -357,7 +373,7 @@ function exportedEntryPoints(unit: SourceUnit): EntryPoint[] {
     .filter((name) => isAction || HTTP_METHODS.includes(name))
     .map((name) => ({
       name,
-      start: (walk) => walk.visitExport(unit, name, true),
+      start: (walk) => walk.visitExport(unit, name, { called: true }),
     }));
 }
 

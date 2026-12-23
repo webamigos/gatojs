@@ -108,9 +108,17 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
 - A route handler or a hand-written action (also one inside a page) does all its work in one wrapper; `runCommand` and pages need none:
 
   ```ts
-  const context = await requirePermission("<x>.view");
-  return runInRequestOrganization(context, () => listItems(context));
+  const context = await checkPermission("<x>.view");
+  if (context === null) {
+    return failure("<x>.forbidden");
+  }
+  return runInRequestOrganization(context, async () => ({
+    success: true,
+    data: await listItems(context),
+  }));
   ```
+
+  A route handler answers 403 instead of `failure`. `requirePermission` calls `notFound()`: use it in pages only.
 
   `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts` reports an entry point without it. It does not see a query on a branch outside the wrapper. An entry point that needs no scope goes with a reason into tenant-guard.project.json: `{ "entrypoints": { "<path>#<export>": "<reason>" }, "rawSql": { "<path>": "<reason>" } }`.
 

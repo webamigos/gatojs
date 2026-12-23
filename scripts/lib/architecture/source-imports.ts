@@ -1,6 +1,6 @@
 import ts from "typescript";
 import { resolvedRepoPath } from "./client-imports";
-import { boundNames, isScannedSourceFile } from "./module-entry-points";
+import { isScannedSourceFile } from "./module-entry-points";
 
 export const WHOLE_MODULE = "*";
 export const DEFAULT_EXPORT = "default";
@@ -97,6 +97,34 @@ function awaitedValue(node: ts.Node): ts.Node {
     : node;
 }
 
+function sourceNameOf({
+  dotDotDotToken,
+  name,
+  propertyName,
+}: ts.BindingElement): string {
+  const key = propertyName ?? name;
+  const literal = ts.isComputedPropertyName(key) ? key.expression : key;
+  if (ts.isStringLiteralLike(literal)) {
+    return literal.text;
+  }
+  return dotDotDotToken === undefined && ts.isIdentifier(key)
+    ? key.text
+    : WHOLE_MODULE;
+}
+
+export function nameTakenAs(
+  binding: ts.BindingName,
+  local: string,
+): string | undefined {
+  if (!ts.isObjectBindingPattern(binding)) {
+    return WHOLE_MODULE;
+  }
+  const element = binding.elements.find(
+    ({ name }) => ts.isIdentifier(name) && name.text === local,
+  );
+  return element && sourceNameOf(element);
+}
+
 export function namesTakenFrom(call: ts.CallExpression): string[] {
   const value = awaitedValue(call);
   const { parent } = value;
@@ -105,14 +133,9 @@ export function namesTakenFrom(call: ts.CallExpression): string[] {
   }
   if (
     !ts.isVariableDeclaration(parent) ||
-    !ts.isObjectBindingPattern(parent.name) ||
-    parent.name.elements.some(({ dotDotDotToken }) => dotDotDotToken)
+    !ts.isObjectBindingPattern(parent.name)
   ) {
     return [WHOLE_MODULE];
   }
-  return parent.name.elements.flatMap(({ name, propertyName }) =>
-    propertyName !== undefined && ts.isIdentifier(propertyName)
-      ? [propertyName.text]
-      : boundNames(name),
-  );
+  return parent.name.elements.map(sourceNameOf);
 }
