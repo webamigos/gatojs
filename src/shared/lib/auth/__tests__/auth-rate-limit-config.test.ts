@@ -27,7 +27,7 @@ vi.mock("@/server-registry.generated", () => ({
   signupFieldDefinitions: [],
   signupHandlers: [],
 }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {}, authPrisma: {} }));
 
 const KEY = "203.0.113.7/sign-in/email";
 const RULE = { window: 10, max: 3 };

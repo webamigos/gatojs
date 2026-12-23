@@ -18,7 +18,10 @@ const { mockPrisma, mockEnv } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 
 import { createPasswordResetUrl } from "../password-reset-url";
 

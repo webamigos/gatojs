@@ -52,7 +52,15 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 
 - Run `gato-code-review` sections 2 and 3 first; this step adds the items below.
 - No `withoutTenantScope` without a reason string.
-- No `$queryRaw` or `$executeRaw` on a model with `organizationId`: the guard covers the Prisma extension, not raw SQL (assumed; read `src/shared/lib/tenant-scope/tenant-scope-extension.ts` when the diff has raw queries).
+- Raw SQL (`$queryRaw`, `$executeRaw` and their `Unsafe` and `Typed` forms) is inside `withoutTenantScope` and filters by `organizationId` in the SQL. The guard refuses it in an organization scope but cannot read it, so inside the exit only a reviewer checks the filter. The one call that needs no exit is `lockForOrganization`.
+- One route handler or hand-written server action has one `runInRequestOrganization(context, fn)` around all its work. The architecture test misses a query on a branch outside it, a method of a class, and `import("./x").then(…)`: read those paths.
+- `security.requestTenantGuard` in `src/gato.config.ts` is `"error"`. With `"warn"`, a missing key or a broken `security` block the guard only logs a query for another organization: report it as `medium`.
+- Every entry in tenant-guard.project.json has a true reason.
+- `authPrisma` is used only by the better-auth setup: it skips the request rules, and a re-export from the setup is not reported.
+- What the guard cannot see:
+  - a plain foreign key from user input (`customerId`), and `orderBy` on a relation `_count`;
+  - a child table without `organizationId`: a read, change or delete by its own id or parent key passes for any organization. The query must go through the parent: `where: { id, invoice: { organizationId } }`;
+  - a relation filter without an organization (`user: { members: { some: { role } } }`): it answers yes or no about rows of other organizations. With a value from input it needs `organizationId` inside.
 - Organization ids taken from route params or request bodies instead of `getOrgContext()`.
 - Listing endpoints and exports filter by `organizationId`.
 

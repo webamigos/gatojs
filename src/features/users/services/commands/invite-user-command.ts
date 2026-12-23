@@ -74,7 +74,12 @@ const inviteUser = defineCommand({
 
     const requestHeaders = await headers();
     const { userId, memberId } = await registerInvitedUser(
-      { name, email, invitationId: invitation.id },
+      {
+        name,
+        email,
+        invitationId: invitation.id,
+        organizationId: context.organizationId,
+      },
       requestHeaders,
     );
     emit("users.invited", { invitationId: invitation.id, email, role });
@@ -99,7 +104,12 @@ export async function inviteUserCommand(
 }
 
 async function registerInvitedUser(
-  data: { name: string; email: string; invitationId: string },
+  data: {
+    name: string;
+    email: string;
+    invitationId: string;
+    organizationId: string;
+  },
   requestHeaders: RequestHeaders,
 ): Promise<{ userId: string; memberId: string | null }> {
   const { auth } = await import("@/shared/lib/auth");
@@ -116,14 +126,19 @@ async function registerInvitedUser(
     );
     return { userId: result.user.id, memberId };
   } catch (error) {
-    await discardInvitation(data.invitationId);
+    await discardInvitation(data.invitationId, data.organizationId);
     throw error;
   }
 }
 
-async function discardInvitation(invitationId: string): Promise<void> {
+async function discardInvitation(
+  invitationId: string,
+  organizationId: string,
+): Promise<void> {
   try {
-    await prisma.invitation.delete({ where: { id: invitationId } });
+    await prisma.invitation.delete({
+      where: { id: invitationId, organizationId },
+    });
   } catch (error) {
     logger.error("[USERS] Failed to discard invitation", {
       err: error,

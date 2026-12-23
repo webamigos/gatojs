@@ -228,6 +228,22 @@ describe("createApiKeyCommand", () => {
     expect(serialized).not.toContain(String(createdData().hashedKey));
   });
 
+  it("counts and creates under the api-keys lock of the organization", async () => {
+    await createApiKeyCommand(validInput);
+
+    expect(mockPrisma.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.$executeRaw.mock.calls[0]?.[0]).toMatchObject({
+      values: ["api-keys", "org-1"],
+    });
+    const [lockedAt] = mockPrisma.$executeRaw.mock.invocationCallOrder;
+    expect(lockedAt).toBeLessThan(
+      mockPrisma.apiKey.count.mock.invocationCallOrder[0],
+    );
+    expect(lockedAt).toBeLessThan(
+      mockPrisma.apiKey.create.mock.invocationCallOrder[0],
+    );
+  });
+
   it("przycina nazwę klucza", async () => {
     await createApiKeyCommand({ ...validInput, name: "  CRM  " });
 

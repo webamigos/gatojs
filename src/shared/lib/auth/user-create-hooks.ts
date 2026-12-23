@@ -7,13 +7,18 @@ import {
   pathMatches,
   signupDisabledError,
 } from "@/features/auth/services/signup-policy";
-import { applySignupMembership } from "@/features/organizations/services/signup-membership";
+import {
+  applySignupMembership,
+  type AppliedSignupMembership,
+  type SignupMembership,
+} from "@/features/organizations/services/signup-membership";
 import { env } from "@/env";
 import {
   signupFieldDefinitions,
   signupHandlers,
 } from "@/server-registry.generated";
 import { emitEvent } from "@/shared/lib/events";
+import { runForOrganization } from "@/shared/lib/tenant-scope";
 import {
   isInviteSignup,
   recordInviteSignupMember,
@@ -180,6 +185,20 @@ export const userCreateBefore: NonNullable<UserCreateHooks["before"]> = async (
     : undefined;
 };
 
+async function applyInOwnOrganization(
+  userId: string,
+  membership: SignupMembership,
+): Promise<AppliedSignupMembership> {
+  const apply = () => applySignupMembership(userId, membership);
+  return membership.action === "join"
+    ? runForOrganization(
+        membership.organizationId,
+        "auth: a sign-up membership belongs to the organization it joins",
+        apply,
+      )
+    : apply();
+}
+
 export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
   user,
   context,
@@ -188,7 +207,7 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
   if (!membership) {
     return;
   }
-  const applied = await applySignupMembership(user.id, membership);
+  const applied = await applyInOwnOrganization(user.id, membership);
   if (isInviteSignup()) {
     recordInviteSignupMember(applied.memberId);
     return;
@@ -210,7 +229,11 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
     });
   } catch (error) {
     if (isSignupHandlerFailure(error)) {
-      await undoSignup({ userId: user.id, membership, applied });
+      await runForOrganization(
+        applied.organizationId,
+        "auth: a failed sign-up is undone in the organization it joined or created",
+        () => undoSignup({ userId: user.id, membership, applied }),
+      );
     }
     throw error;
   }
@@ -221,6 +244,10 @@ export const userCreateAfter: NonNullable<UserCreateHooks["after"]> = async (
     applied,
   });
   for (const emit of emits) {
-    await emitEvent(emit.origin, emit.name, emit.payload);
+    await runForOrganization(
+      emit.origin.organizationId,
+      "auth: a sign-up event belongs to the organization of the new member",
+      () => emitEvent(emit.origin, emit.name, emit.payload),
+    );
   }
 };

@@ -15,9 +15,11 @@ const { currentHeaders } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/gato.config", async () => ({
-  default: (
-    await import("@/features/users/__tests__/organization-role-fixture")
-  ).ROLES_OF_F,
+  default: {
+    ...(await import("@/features/users/__tests__/organization-role-fixture"))
+      .ROLES_OF_F,
+    security: { requestTenantGuard: "error" },
+  },
 }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => currentHeaders.value),

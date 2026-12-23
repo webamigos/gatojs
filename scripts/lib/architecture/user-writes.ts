@@ -37,7 +37,7 @@ const SCANNED_EXTENSIONS = [".ts", ".tsx", ".mts", ".mjs"];
 const SKIPPED_PREFIXES = ["src/test/", "e2e/", "src/generated/"];
 const SKIPPED_FILE = /\.(test|spec)\.[^/]+$/;
 
-function memberName(node: ts.Node): string | undefined {
+export function memberName(node: ts.Node): string | undefined {
   if (ts.isPropertyAccessExpression(node)) {
     return node.name.text;
   }

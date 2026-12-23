@@ -10,7 +10,12 @@ const { projectConfig } = vi.hoisted(() => ({
   } as GatoConfig,
 }));
 
-vi.mock("@/gato.config", () => ({ default: projectConfig }));
+vi.mock("@/gato.config", () => ({
+  default: {
+    ...projectConfig,
+    security: { ...projectConfig.security, requestTenantGuard: "error" },
+  },
+}));
 vi.mock("@/server-registry.generated", async () => {
   const { webhooksProbeRegistry } =
     await import("@/features/webhooks/__tests__/webhooks-registry-fixture");

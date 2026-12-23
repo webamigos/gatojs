@@ -13,7 +13,12 @@ vi.hoisted(() => {
   vi.stubEnv("REDIS_URL", "");
 });
 
-vi.mock("@/gato.config", () => ({ default: { auth: { magicLink: true } } }));
+vi.mock("@/gato.config", () => ({
+  default: {
+    auth: { magicLink: true },
+    security: { requestTenantGuard: "error" },
+  },
+}));
 
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),

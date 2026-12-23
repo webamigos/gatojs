@@ -8,6 +8,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { resolveTimezone } from "@/shared/lib/timezone";
 import {
   readAuthoritativeSession,
+  rememberRequestOrganization,
   requestAuthGeneration,
 } from "./request-auth";
 import { roleCatalog } from "./project-roles";
@@ -114,8 +115,7 @@ export function getOrgContext(): Promise<OrgContext> {
   return resolveOnce(requestAuthGeneration());
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generation is the cache key
-const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
+const resolveOnce = cache(async (generation: symbol): Promise<OrgContext> => {
   const session = await readAuthoritativeSession();
   if (!session?.user) {
     return redirect({ href: "/sign-in", locale: await getLocale() });
@@ -142,6 +142,7 @@ const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
       userRole,
       serviceMode: false,
     });
+    rememberRequestOrganization(generation, organizationId);
     return {
       userId,
       organizationId,
@@ -167,6 +168,7 @@ const resolveOnce = cache(async (_generation: symbol): Promise<OrgContext> => {
       userRole,
       serviceMode: true,
     });
+    rememberRequestOrganization(generation, organizationId);
     return {
       userId,
       organizationId,

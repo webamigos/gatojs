@@ -1,19 +1,20 @@
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
-import { tenantScopeExtension } from "@/shared/lib/tenant-scope/tenant-scope-extension";
+import {
+  authTenantScopeExtension,
+  tenantScopeExtension,
+} from "@/shared/lib/tenant-scope/tenant-scope-extension";
 import { userProfileExtension } from "@/shared/lib/auth/user-profile-prisma-extension";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: ScopedPrismaClient | undefined;
-};
+const globalForPrisma = globalThis as unknown as Partial<PrismaClients>;
 
 function parsePoolMax(): number {
   const n = parseInt(process.env.DATABASE_POOL_MAX ?? "", 10);
   return Number.isInteger(n) && n > 0 ? n : 10;
 }
 
-function createPrismaClient() {
+function createPrismaClients() {
   // WHY: given pool options instead of a Pool, the adapter owns the pool and $disconnect() ends it,
   // so scripts such as admin:create exit right away instead of waiting for idleTimeoutMillis.
   const adapter = new PrismaPg({
@@ -23,9 +24,13 @@ function createPrismaClient() {
     connectionTimeoutMillis: 10_000,
     statement_timeout: 30_000,
   });
-  return createBaseClient(adapter)
-    .$extends(tenantScopeExtension)
-    .$extends(userProfileExtension);
+  const base = createBaseClient(adapter);
+  return {
+    prisma: base.$extends(tenantScopeExtension).$extends(userProfileExtension),
+    authPrisma: base
+      .$extends(authTenantScopeExtension)
+      .$extends(userProfileExtension),
+  };
 }
 
 function parseParams(raw: string): unknown {
@@ -55,8 +60,17 @@ function createBaseClient(adapter: PrismaPg) {
   return base;
 }
 
-type ScopedPrismaClient = ReturnType<typeof createPrismaClient>;
+type PrismaClients = ReturnType<typeof createPrismaClients>;
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+function cachedPrismaClients(): PrismaClients | undefined {
+  const { prisma, authPrisma } = globalForPrisma;
+  return prisma && authPrisma ? { prisma, authPrisma } : undefined;
+}
 
-globalForPrisma.prisma = prisma;
+const clients = cachedPrismaClients() ?? createPrismaClients();
+
+export const prisma = clients.prisma;
+
+export const authPrisma = clients.authPrisma;
+
+Object.assign(globalForPrisma, clients);

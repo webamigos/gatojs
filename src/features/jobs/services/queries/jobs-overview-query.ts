@@ -112,10 +112,14 @@ async function failedJobRows(
   const organizations =
     organizationIds.length === 0
       ? []
-      : await prisma.organization.findMany({
-          where: { id: { in: organizationIds } },
-          select: { id: true, name: true },
-        });
+      : await withoutTenantScope(
+          "jobs admin: names of organizations with failed jobs",
+          () =>
+            prisma.organization.findMany({
+              where: { id: { in: organizationIds } },
+              select: { id: true, name: true },
+            }),
+        );
   const names = new Map(organizations.map(({ id, name }) => [id, name]));
   return failed.map((entry) => ({
     job: entry.job,

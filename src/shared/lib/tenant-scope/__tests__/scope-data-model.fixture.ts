@@ -1,6 +1,7 @@
+import { withRelationCardinality } from "../relation-cardinality";
 import type { ScopeDataModel } from "../tenant-scope";
 
-export const SCOPE_DATA_MODEL: ScopeDataModel = {
+const CLIENT_DATA_MODEL: ScopeDataModel = {
   Organization: {
     fields: [
       { name: "id", kind: "scalar", type: "String" },
@@ -109,3 +110,45 @@ export const SCOPE_DATA_MODEL: ScopeDataModel = {
     ],
   },
 };
+
+const SCHEMA_TEXT = `model Organization {
+  id          String       @id
+  members     Member[]
+  invitations Invitation[]
+  apiKeys     ApiKey[]
+  auditLogs   AuditLog[]
+}
+
+model Member {
+  organizationId String
+  userId         String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+}
+
+model Invitation {
+  organizationId String
+  inviterId      String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  inviter        User         @relation(fields: [inviterId], references: [id])
+}
+
+model AuditLog {
+  organizationId String
+  userId         String?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  user           User?        @relation(fields: [userId], references: [id])
+}
+
+model ApiKey {
+  organizationId String
+  createdById    String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdBy      User         @relation(fields: [createdById], references: [id])
+}
+`;
+
+export const SCOPE_DATA_MODEL = withRelationCardinality(
+  CLIENT_DATA_MODEL,
+  SCHEMA_TEXT,
+);

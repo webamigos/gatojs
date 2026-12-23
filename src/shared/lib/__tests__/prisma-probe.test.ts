@@ -8,9 +8,11 @@ import {
 const mocks = vi.hoisted(() => {
   const baseClient = { $on: vi.fn(), $extends: vi.fn() };
   const tenantScopedClient = { $extends: vi.fn() };
+  const authScopedClient = { $extends: vi.fn() };
   return {
     baseClient,
     tenantScopedClient,
+    authScopedClient,
     PrismaClient: vi.fn(),
     PrismaPg: vi.fn(),
   };
@@ -22,12 +24,16 @@ vi.mock("@/generated/prisma/client", () => ({
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
 vi.mock("@/shared/lib/tenant-scope/tenant-scope-extension", () => ({
   tenantScopeExtension: { name: "tenant-scope-sentinel" },
+  authTenantScopeExtension: { name: "auth-tenant-scope-sentinel" },
 }));
 vi.mock("@/shared/lib/auth/user-profile-prisma-extension", () => ({
   userProfileExtension: { name: "user-profile-sentinel" },
 }));
 
-const globalHolder = globalThis as unknown as { prisma?: unknown };
+const globalHolder = globalThis as unknown as {
+  prisma?: unknown;
+  authPrisma?: unknown;
+};
 
 type QueryHandler = (event: {
   query: string;
@@ -55,10 +61,17 @@ beforeEach(() => {
   mocks.baseClient.$on.mockReset();
   mocks.tenantScopedClient.$extends
     .mockReset()
-    .mockReturnValue({ extended: true });
+    .mockImplementation(() => ({ extended: true }));
+  mocks.authScopedClient.$extends
+    .mockReset()
+    .mockImplementation(() => ({ extendedForAuth: true }));
   mocks.baseClient.$extends
     .mockReset()
-    .mockReturnValue(mocks.tenantScopedClient);
+    .mockImplementation(({ name }: { name: string }) =>
+      name === "auth-tenant-scope-sentinel"
+        ? mocks.authScopedClient
+        : mocks.tenantScopedClient,
+    );
   mocks.PrismaClient.mockReset().mockImplementation(function () {
     return mocks.baseClient;
   });
@@ -71,6 +84,7 @@ afterEach(() => {
   removeDevtoolsSink();
   vi.unstubAllEnvs();
   delete globalHolder.prisma;
+  delete globalHolder.authPrisma;
 });
 
 describe("prisma client creation", () => {
@@ -132,6 +146,61 @@ describe("prisma client creation", () => {
     await import("../prisma");
 
     expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives better-auth its own client on the same base, with the profile backstop and without the request scope", async () => {
+    const { authPrisma } = await loadPrisma("production");
+
+    expect(mocks.baseClient.$extends).toHaveBeenCalledWith({
+      name: "auth-tenant-scope-sentinel",
+    });
+    expect(mocks.authScopedClient.$extends).toHaveBeenCalledTimes(1);
+    expect(mocks.authScopedClient.$extends).toHaveBeenCalledWith({
+      name: "user-profile-sentinel",
+    });
+    expect(authPrisma).toEqual({ extendedForAuth: true });
+    expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
+    expect(mocks.PrismaPg).toHaveBeenCalledTimes(1);
+  });
+
+  it("listens for queries once although two clients share the base", async () => {
+    await loadPrisma("development");
+
+    expect(
+      mocks.baseClient.$on.mock.calls.filter(([name]) => name === "query"),
+    ).toHaveLength(1);
+  });
+
+  it("every copy of the module hands out the same two clients", async () => {
+    const first = await loadPrisma("production");
+    vi.resetModules();
+    const second = await import("../prisma");
+
+    expect(first.authPrisma).toEqual({ extendedForAuth: true });
+    expect(second.authPrisma).toBe(first.authPrisma);
+    expect(second.prisma).toBe(first.prisma);
+  });
+
+  it("makes both clients again when the cached client is gone", async () => {
+    const first = await loadPrisma("production");
+    const second = await loadPrisma("production");
+
+    expect(mocks.PrismaClient).toHaveBeenCalledTimes(2);
+    expect(second.prisma).not.toBe(first.prisma);
+    expect(second.authPrisma).toEqual({ extendedForAuth: true });
+    expect(second.authPrisma).not.toBe(first.authPrisma);
+  });
+
+  it("makes both clients again when only the cached client of better-auth is gone", async () => {
+    const first = await loadPrisma("production");
+    vi.resetModules();
+    delete globalHolder.authPrisma;
+    const second = await import("../prisma");
+
+    expect(second.authPrisma).toEqual({ extendedForAuth: true });
+    expect(second.prisma).toEqual({ extended: true });
+    expect(second.prisma).not.toBe(first.prisma);
+    expect(mocks.PrismaClient).toHaveBeenCalledTimes(2);
   });
 });
 

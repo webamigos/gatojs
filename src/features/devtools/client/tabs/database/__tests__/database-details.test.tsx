@@ -275,6 +275,32 @@ describe("DatabaseTab tenant-scope details", () => {
     expect(within(details).queryByText("Reason")).toBeNull();
   });
 
+  it.each([
+    ["en", "Details", "warning"],
+    ["pl", "Szczegóły", "ostrzeżenie"],
+  ] as const)(
+    "names the outcome of a warning in %s",
+    async (locale, title, label) => {
+      seed(
+        entry(1, "tenant-scope", {
+          model: "Member",
+          operation: "findMany",
+          outcome: "warned",
+          reason: "outside-request-organization",
+        }),
+      );
+      renderTab(<DatabaseTab />, { locale });
+
+      await userEvent.click(row(/Member\.findMany/));
+
+      const details = detailsOf(title);
+      expect(within(details).getByText(label)).toBeTruthy();
+      expect(
+        within(details).getByText("outside-request-organization"),
+      ).toBeTruthy();
+    },
+  );
+
   it("shows the labels in Polish", async () => {
     seed(bypass(1));
     renderTab(<DatabaseTab />, { locale: "pl" });

@@ -9,6 +9,7 @@ import type {
 import { userEventOrigin } from "@/shared/lib/events/define-events";
 import { emitEvent } from "@/shared/lib/events/emit-event";
 import { logger } from "@/shared/lib/logger";
+import { runForOrganization } from "@/shared/lib/tenant-scope";
 import {
   acceptedUserInputFields,
   passwordChangedPayload,
@@ -38,10 +39,19 @@ async function emitLogged<N extends EventName>(
   path: string,
   emit: { origin: OriginOf<N>; name: N; payload: EventPayload<N> },
 ): Promise<void> {
+  const origin: EventOrigin = emit.origin;
+  const deliver = () => emitEvent(emit.origin, emit.name, emit.payload);
   try {
-    await emitEvent(emit.origin, emit.name, emit.payload);
+    if (origin.organizationId === null) {
+      await deliver();
+    } else {
+      await runForOrganization(
+        origin.organizationId,
+        "auth: an auth event belongs to its own organization",
+        deliver,
+      );
+    }
   } catch (error) {
-    const origin: EventOrigin = emit.origin;
     const scopeKey =
       origin.organizationId === null
         ? { userId: origin.actorUserId }

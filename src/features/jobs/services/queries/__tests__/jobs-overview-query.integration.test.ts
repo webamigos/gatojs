@@ -22,6 +22,9 @@ const { mockGetOrgContext, prefix, configState } = vi.hoisted(() => {
   };
 });
 
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("next-intl/server", () => ({ getLocale: vi.fn(async () => "en") }));
 vi.mock("@/i18n/routing", () => ({
   redirect: vi.fn(() => {
@@ -57,7 +60,10 @@ vi.mock("@/server-registry.generated", async (importOriginal) => {
 });
 
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import {
+  runInRequestOrganization,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 import type { JobEnvelope } from "@/shared/lib/jobs";
 import {
   createOrganization,
@@ -394,6 +400,43 @@ describe.skipIf(!redisUrl)(
       );
       expect(nameByJobId).toEqual({ "f-acme": "Acme", "f-globex": "Globex" });
       expect(JSON.stringify(overview)).not.toContain("Initech");
+    });
+
+    it("loads only the names of the organizations with failed jobs", async () => {
+      const acme = await createOrg("Acme", "UTC");
+      await createOrg("Initech", "UTC");
+      await failJob("f-acme", envelope(acme.id), "acme broke", 1);
+      const read = vi.spyOn(prisma.organization, "findMany");
+
+      try {
+        await getJobsOverviewQuery();
+
+        const loaded = await Promise.all(
+          read.mock.results.map(({ value }) => value),
+        );
+        expect(loaded).toContainEqual([{ id: acme.id, name: "Acme" }]);
+        expect(JSON.stringify(loaded)).not.toContain("Initech");
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it("inside the request scope of the admin's organization names the organization of another one's failed job", async () => {
+      const acme = await createOrg("Acme", "UTC");
+      const globex = await createOrg("Globex", "UTC");
+      await failJob("f-globex", envelope(globex.id), "globex broke", 1);
+
+      const overview = await runInRequestOrganization(
+        { organizationId: acme.id },
+        () => getJobsOverviewQuery(),
+      );
+
+      expect(
+        overview.failedJobs.map(({ jobId, organizationName }) => ({
+          jobId,
+          organizationName,
+        })),
+      ).toEqual([{ jobId: "f-globex", organizationName: "Globex" }]);
     });
 
     it("resolves a failed job of a deleted organization to a null name", async () => {

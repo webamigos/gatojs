@@ -8,6 +8,7 @@ import { requiresAuthoritativeSession } from "@/shared/lib/auth/session-gate";
 import { assertServiceModeConfirmed } from "@/shared/lib/auth/service-mode";
 import { requireModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 import { prisma } from "@/shared/lib/prisma";
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 import { resolveCommandResult } from "@/shared/lib/commands/command-errors";
 import { handleCommandError } from "@/shared/utils/error-handling";
 import type { OperationResult } from "@/shared/types/common";
@@ -31,7 +32,9 @@ export async function devtoolsGuardState(
   const context = await getOrgContext();
   try {
     assertServiceModeConfirmed(context, confirmation);
-    return await readGuardState(context.userId);
+    return await runInRequestOrganization(context, () =>
+      readGuardState(context.userId),
+    );
   } catch (error) {
     return resolveCommandResult(
       handleCommandError(error, { code: "devtools.guard-state-failed" }),
