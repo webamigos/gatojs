@@ -121,3 +121,16 @@ describe("isAllowedExpiryDay at the year boundary", () => {
     expect(isAllowedExpiryDay(day, "UTC", LAST_DAY)).toBe(expected);
   });
 });
+
+describe("isAllowedExpiryDay in a year below 1000", () => {
+  const EARLY_YEAR = new Date("0999-06-15T12:00:00.000Z");
+
+  it.each([
+    ["0999-06-14", false],
+    ["0999-06-15", true],
+    ["1004-06-15", true],
+    ["1004-06-16", false],
+  ])("on 0999-06-15 in UTC %s is %s", (day, expected) => {
+    expect(isAllowedExpiryDay(day, "UTC", EARLY_YEAR)).toBe(expected);
+  });
+});
