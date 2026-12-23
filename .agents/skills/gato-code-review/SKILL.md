@@ -28,10 +28,22 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 - `withoutTenantScope(reason, fn)` only for a deliberate cross-organization read (e.g. a lookup by key hash before the organization is known), with a non-empty `reason` that says why. Using it to "make it pass" is a bug: a filter is missing.
 - A new query or command has an isolation test on a real database: two organizations, and a read or write with one's context doesn't touch the other's data.
 
+A call to a backend service (`defineExternalService`, `src/shared/lib/external-services/`):
+
+- The caller comes from `getOrgContext()`, `requireModuleAccess()`, a job's `ctx` or the context of an API key, never from input. In a request, `call` does not check that the caller's organization is the one of the request.
+- `callAsSystem` only for a call that belongs to no organization, with a reason that says why.
+- `path` is a template with `params` (`/v1/reports/{reportId}`). It is logged as written, so an id written into it leaks to the logs.
+- No service call inside `prisma.$transaction`. When both sides change: a pending row and a job enqueued with the same `tx`.
+- `idempotencyKey` comes from the form, the row or `ctx.jobId`, never from `ctx.attempt`. A write from a job needs a key: with `null` a failed call is not repeated, but the job runs again after a timeout or a worker crash. `attempts: 1` stops only the repeat after a timeout.
+- The response schema has no slow async step: it runs after the timeout has ended.
+- Deleting an organization reaches the service: a subscriber of `organizations.deleted` enqueues a system job.
+- Tests use `fakeExternalService`, never a mock of the client, and compare two organizations. Example: `src/shared/lib/external-services/__tests__/example-module.test.ts`.
+
 ## 3. Service mode
 
 - A command on organization data has the signature `(input: unknown, confirmation?: unknown)` and, right after `getOrgContext()`/`requireModuleAccess()`, calls `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`) before the first Prisma access.
 - The UI calls the command through `useServiceModeAction().run(command, input)` (`src/shared/components/service-mode/use-service-mode-action.tsx`) and renders the `dialog`. A write through `fetch` takes the confirmation from `requestConfirmation()`. A module does not write its own dialog.
+- A hand-written action calls `assertServiceModeConfirmed` before a call to a backend service too. No test catches the wrong order; `runCommand` is right by construction.
 - A command called from the UI directly passes every test and fails in service mode. Check every command call in components.
 - Exception: a self command (`access: "self"`, ADR-101) acts on the signed-in user's own account. It has no confirmation and the UI calls it directly, not through `useServiceModeAction().run`. Check that it writes only rows of `context.userId` and no organization data, also through helpers in other files: the architecture test reads one file at a time.
 

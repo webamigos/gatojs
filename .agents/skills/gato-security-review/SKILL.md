@@ -105,6 +105,8 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 
 - Any new `fetch`, `new URL`, image or webhook target built from user input: a scheme allow-list, no private or link-local addresses after DNS resolution, no blindly followed redirects, a timeout.
 - A destination a user supplied has one accepted path: `checkOutboundUrl` when it is saved and `safeFetch` when it is called, both from `src/shared/lib/outbound/`. A plain `fetch`, `node:http` or an SDK call to such an address is a finding, also when the code checks the address itself.
+- A service URL from env has one accepted path: `defineExternalService` from `src/shared/lib/external-services/`. Server code of a module that calls its own backend with `fetch` is a finding, and so is a user-supplied URL passed to `defineExternalService`.
+- The signature of a service call does not cover the host or the environment. Each service and each environment has its own secret; the receiver checks `service` in the context and remembers `webhook-id` for at least 10 minutes.
 - `security.outbound` in `src/gato.config.ts`: `allowPrivateNetworks: true` needs a reason (an intranet), and then `allowedHosts` should name the hosts.
 - Never store, log or show the `cause` of a `SafeFetchError` (it can hold an internal address), and show users one text for `dns` and `blocked-address`.
 - The same applies to code that runs in the worker.
