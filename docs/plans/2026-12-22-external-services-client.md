@@ -444,7 +444,7 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 
 Behaviors 29 to 34 come from the review of E5. Behavior 30 makes D2 (`null` means "never repeat this call") hold in jobs too; the "retries" column of the table in D7 is about calls that may be repeated.
 
-A job that times out in the middle of a write with a `null` key still runs again by the rules of the job, as it does after a crash of the worker. The guide (E8) says it: a write from a job needs a key, or `attempts: 1`.
+A job that times out in the middle of a write with a `null` key still runs again by the rules of the job, as it does after a crash of the worker. The guide (E8) says it: a write from a job needs a key. `attempts: 1` stops the repeat after a timeout, but not after a crash (`maxStalledCount: 1`).
 
 Left for later: when the tenant guard (`feat/tenant-guard`) is on `main`, `call` in a request also refuses a caller of another organization than the scope of the request.
 
