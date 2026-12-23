@@ -72,6 +72,7 @@
   "errors": {
     "create-failed": "Nie udało się utworzyć klucza",
     "limit-reached": "Osiągnięto limit 10 aktywnych kluczy",
+    "expiry-out-of-range": "Wybierz datę wygaśnięcia od dziś do 5 lat od dziś",
     "revoke-failed": "Nie udało się unieważnić klucza",
     "delete-failed": "Nie udało się usunąć klucza",
     "key-not-found": "Nie znaleziono klucza"

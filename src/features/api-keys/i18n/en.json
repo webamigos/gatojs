@@ -72,6 +72,7 @@
   "errors": {
     "create-failed": "Could not create the key",
     "limit-reached": "The limit of 10 active keys has been reached",
+    "expiry-out-of-range": "Choose an expiry date from today up to 5 years from today",
     "revoke-failed": "Could not revoke the key",
     "delete-failed": "Could not delete the key",
     "key-not-found": "Key not found"
