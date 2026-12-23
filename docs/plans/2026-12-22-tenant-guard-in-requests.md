@@ -115,24 +115,24 @@ Developer messages, asserted as literals (`<query>` is for example `invoice.find
 
 Estimates are working days of one developer, review included.
 
-| Task | Title                                                 | Branch                            | Depends on                                         | Who                        | Estimate |
-| ---- | ----------------------------------------------------- | --------------------------------- | -------------------------------------------------- | -------------------------- | -------- |
-| T1   | Request scope and request rules                       | `feat/tenant-guard-t1-scope`      | none                                               | senior                     | 2.5 days |
-| T2   | `security.requestTenantGuard`: warn or error          | `feat/tenant-guard-t2-mode`       | T1                                                 | senior                     | 1.5 days |
-| T3   | Exits and filters in GatoJS, a client for better-auth | `feat/tenant-guard-t3-exits`      | T1, webhooks on `main`                             | senior                     | 2.5 days |
-| T4   | Commands run in the scope                             | `feat/tenant-guard-t4-commands`   | T2, T3                                             | senior                     | 1 day    |
-| T5   | Page renders get the scope                            | `feat/tenant-guard-t5-renders`    | T2, T3                                             | senior                     | 2 days   |
-| T6   | Handlers, hand-written actions, architecture tests    | `feat/tenant-guard-t6-entries`    | T1, T3                                             | senior with junior pairing | 2.5 days |
-| T7   | ADR, `AGENTS.md`, skills                              | `docs/tenant-guard-t7-adr`        | T4, T5, T6                                         | junior with senior review  | 1 day    |
-| T8   | Versions, reviews, PR to `main`                       | `chore/tenant-guard-t8-release`   | T1 to T7                                           | junior with senior review  | 0.5 day  |
-| T9   | gatojs-docs                                           | (other repository)                | T8 merged                                          | junior                     | 0.5 day  |
-| T10  | `"error"` by default                                  | `feat/tenant-guard-default-error` | T8, then at least one minor release and four weeks | senior                     | 0.5 day  |
+| Task | Title                                                 | Branch                            | Depends on                                         | Who                        | Estimate | Status |
+| ---- | ----------------------------------------------------- | --------------------------------- | -------------------------------------------------- | -------------------------- | -------- | ------ |
+| T1   | Request scope and request rules                       | `feat/tenant-guard-t1-scope`      | none                                               | senior                     | 2.5 days | done   |
+| T2   | `security.requestTenantGuard`: warn or error          | `feat/tenant-guard-t2-mode`       | T1                                                 | senior                     | 1.5 days | done   |
+| T3   | Exits and filters in GatoJS, a client for better-auth | `feat/tenant-guard-t3-exits`      | T1, webhooks on `main`                             | senior                     | 2.5 days | done   |
+| T4   | Commands run in the scope                             | `feat/tenant-guard-t4-commands`   | T2, T3                                             | senior                     | 1 day    | done   |
+| T5   | Page renders get the scope                            | `feat/tenant-guard-t5-renders`    | T2, T3                                             | senior                     | 2 days   | done   |
+| T6   | Handlers, hand-written actions, architecture tests    | `feat/tenant-guard-t6-entries`    | T1, T3                                             | senior with junior pairing | 2.5 days | done   |
+| T7   | ADR, `AGENTS.md`, skills                              | `docs/tenant-guard-t7-adr`        | T4, T5, T6                                         | junior with senior review  | 1 day    | done   |
+| T8   | Versions, reviews, PR to `main`                       | `chore/tenant-guard-t8-release`   | T1 to T7                                           | junior with senior review  | 0.5 day  | done   |
+| T9   | gatojs-docs                                           | (other repository)                | T8 merged                                          | junior                     | 0.5 day  | todo   |
+| T10  | `"error"` by default                                  | `feat/tenant-guard-default-error` | T8, then at least one minor release and four weeks | senior                     | 0.5 day  | todo   |
 
 Total: 14.5 days for one developer. Critical path to the release: T1, T3, T6, T7, T8 (9 days). T1 to T7 match the spec's outline; T8 and T9 split its T7; T10 is its T8.
 
 ## T1. Request scope and request rules
 
-**Branch:** `feat/tenant-guard-t1-scope` · Depends on: none · Status: todo · Who: senior · Estimate: 2.5 days
+**Branch:** `feat/tenant-guard-t1-scope` · Depends on: none · Status: done · Who: senior · Estimate: 2.5 days
 
 Why: the job check cannot run in requests as it is. It refuses every account write and every `include` of a to-one relation (spec, experiment 2). This task adds the second scope and its rules. Nothing sets the scope yet, so the app behaves as before. Spec D3, D4, D5, D6, D9; C2 and C7 above.
 
@@ -239,7 +239,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T2. `security.requestTenantGuard`: warn or error
 
-**Branch:** `feat/tenant-guard-t2-mode` · Depends on: T1 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/tenant-guard-t2-mode` · Depends on: T1 · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: an existing project may have queries that the new rules refuse. It must learn about them before a customer's page breaks. Spec D10; C3 and C6.
 
@@ -293,7 +293,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## T3. Exits and filters in GatoJS, a client for better-auth
 
-**Branch:** `feat/tenant-guard-t3-exits` · Depends on: T1, webhooks on `main` · Status: todo · Who: senior · Estimate: 2.5 days
+**Branch:** `feat/tenant-guard-t3-exits` · Depends on: T1, webhooks on `main` · Status: done · Who: senior · Estimate: 2.5 days
 
 Why: some GatoJS code reads across organizations on purpose: account administration, the organization switcher, sign-up, locks. T4 and T5 would refuse it. An exit with a reason says it is deliberate. Spec D5, D6, D7, D8; C1.
 
@@ -392,7 +392,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T4. Commands run in the scope
 
-**Branch:** `feat/tenant-guard-t4-commands` · Depends on: T2, T3 · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/tenant-guard-t4-commands` · Depends on: T2, T3 · Status: done · Who: senior · Estimate: 1 day
 
 Why: commands write data, and all of them go through one function. One change covers every command of GatoJS and of every project. Spec D2.
 
@@ -449,7 +449,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T5. Page renders get the scope
 
-**Branch:** `feat/tenant-guard-t5-renders` · Depends on: T2, T3 · Status: todo · Who: senior · Estimate: 2 days
+**Branch:** `feat/tenant-guard-t5-renders` · Depends on: T2, T3 · Status: done · Who: senior · Estimate: 2 days
 
 Why: pages read data, and a page has no function to wrap: its components render later. React `cache()` keeps a value for one render, and `getOrgContext()` already uses it (ADR-109). Spec D2, experiment 1; C7.
 
@@ -497,7 +497,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:e2e`; `npm ru
 
 ## T6. Handlers, hand-written actions, architecture tests
 
-**Branch:** `feat/tenant-guard-t6-entries` · Depends on: T1, T3 (C5) · Status: todo · Who: senior with junior pairing · Estimate: 2.5 days
+**Branch:** `feat/tenant-guard-t6-entries` · Depends on: T1, T3 (C5) · Status: done · Who: senior with junior pairing · Estimate: 2.5 days
 
 Why: Next.js gives no way to set the scope for a route handler or an action on its own. They need one wrapper each, and a test that finds a forgotten one. The same goes for raw SQL, which the guard cannot check without a scope. Spec D2, D5; C4.
 
@@ -594,7 +594,7 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## T7. ADR, `AGENTS.md`, skills
 
-**Branch:** `docs/tenant-guard-t7-adr` · Depends on: T4, T5, T6 · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `docs/tenant-guard-t7-adr` · Depends on: T4, T5, T6 · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: people and agents follow these files. If they still say that requests are not checked, they will write exits where a filter belongs. Spec, "What the ADR would say".
 
@@ -630,7 +630,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## T8. Versions, reviews, PR to `main`
 
-**Branch:** `chore/tenant-guard-t8-release` · Depends on: T1 to T7 · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+**Branch:** `chore/tenant-guard-t8-release` · Depends on: T1 to T7 · Status: done · Who: junior with senior review · Estimate: 0.5 day
 
 Why: an integration branch bumps versions once (ADR-87).
 
@@ -638,8 +638,8 @@ Versions: see "Versions".
 
 Seams:
 
-- `gato/modules/core.json`, `api-keys.json`, `uploads.json`, `jobs.json`, `webhooks.json` when merged, with `requiresCore` where a module imports `runInRequestOrganization`.
-- The PR description carries the release note: what is refused now; `security.requestTenantGuard`, a missing key means `"warn"`, and in that mode production is as safe as before and not safer; how to find violations (set `"error"` locally, run the integration tests, click through the pages with the dev console open); a later release makes `"error"` the default; **two new architecture tests can fail `npm test` after the update, also in `"warn"`**: wrap the entry point, use an exit, or add a reason to `tenant-guard.project.json`; tests that mock `@/shared/lib/prisma` and load the real `auth` need `authPrisma` in the mock.
+- `gato/modules/core.json`, `api-keys.json`, `audit-logs.json`, `uploads.json`, `jobs.json` and `webhooks.json`, with `requiresCore` raised where a module or its shipped tests use something new from core.
+- The PR description carries the release note: what is refused now; `security.requestTenantGuard`, a missing key means `"warn"`, and in that mode production is as safe as before and not safer; how to find violations (set `"error"` locally, run the integration tests, click through the pages with the dev console open); a later release makes `"error"` the default; **three new architecture tests can fail `npm test` after the update, also in `"warn"`**: wrap the entry point, use an exit, or add a reason to `tenant-guard.project.json`; tests that mock `@/shared/lib/prisma` and load the real `auth` need `authPrisma` in the mock.
 
 ### Behaviors
 
@@ -705,25 +705,32 @@ Gates: `npm run verify`; `npm run test:integration`; `npm run test:mutation:task
 
 ## Versions
 
-One bump, in T8. Numbers are from `2fc468a2`; take the next free ones after webhooks.
+One bump, in T8, on top of `main` at 0.129.1.
 
-| Package or module             | From           | To               | Why                                                                                |
-| ----------------------------- | -------------- | ---------------- | ---------------------------------------------------------------------------------- |
-| core                          | 0.79.1         | 0.80.0 (or next) | request scope, `security.requestTenantGuard`, `authPrisma`, two architecture tests |
-| `api-keys`                    | 0.9.1          | next patch       | exit for the lock                                                                  |
-| `uploads`                     | 0.11.1         | next patch       | wrappers                                                                           |
-| `jobs`                        | 0.14.1         | next patch       | exits, one wrapper                                                                 |
-| `webhooks`                    | not on `main`  | next patch       | exit for the lock                                                                  |
-| `gatoFormat`                  | 23             | unchanged        | no generated file, region or state field changes                                   |
-| `gato-cli`, `create-gato-app` | 0.39.0, 0.6.12 | unchanged        | see C6                                                                             |
+| Package or module                                           | From           | To        | `requiresCore` | Why                                                                                  |
+| ----------------------------------------------------------- | -------------- | --------- | -------------- | ------------------------------------------------------------------------------------ |
+| core                                                        | 0.80.0         | 0.81.0    | -              | request scope, `security.requestTenantGuard`, `authPrisma`, three architecture tests |
+| `api-keys`                                                  | 0.9.2          | 0.9.3     | `>=0.81.0`     | `lockForOrganization`, one wrapper                                                   |
+| `audit-logs`                                                | 0.10.1         | 0.10.2    | `>=0.81.0`     | only tests changed; they ship and use the request scope                              |
+| `jobs`                                                      | 0.15.1         | 0.15.2    | `>=0.81.0`     | exits, one wrapper                                                                   |
+| `uploads`                                                   | 0.12.0         | 0.12.1    | `>=0.81.0`     | wrappers                                                                             |
+| `webhooks`                                                  | 0.1.0          | 0.1.1     | `>=0.81.0`     | wrappers of two inline actions, a filter on the attempts                             |
+| `encryption`, `legal`, `mail-resend`, `mail-ses`, `storage` | -              | unchanged | unchanged      | no shipped file changed                                                              |
+| `gatoFormat`                                                | 24             | unchanged | -              | no generated file, region or state field changes                                     |
+| `gato-cli`, `create-gato-app`                               | 0.40.0, 0.6.13 | unchanged | -              | see C6                                                                               |
 
 `mutation-gate.json`: no new critical path. If the reviewer finds an equivalent mutant, an agent proposes the `allowed` entry and a human adds it.
 
 ## Not verified
 
-- No page of the real app was rendered with the check on. T5 behavior 12 does it.
-- C1 comes from reading the code. T3 behavior 10 should be red with the scope on and the fix missing; the test-writer shows that run.
-- The two better-auth clients were checked for a shared engine object, not against a database. T3 behavior 14 does it.
+Verified since the plan was written:
+
+- C1: the audit row of an impersonation lands in the target's organization, on real Postgres (T3 behavior 10). Taking out the exit or the inner scope fails a test.
+- The two better-auth clients share one connection, on real Postgres (T3 behavior 14).
+
+Still open:
+
+- No page of the real app was rendered with the check on. T5 behavior 12 does it, in the E2E run before the merge. In the T5 review 15 reads of the layout and pages ran in `"error"` mode and none was refused, but without rendering the pages.
 - Whether the production build really has several copies of `request-auth.ts` was not checked. The set of readers is safe either way.
 - Under `use cache` the cell is empty, by the Next.js docs, so such a function gets today's check only. The repository does not use it.
 
