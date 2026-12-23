@@ -63,12 +63,12 @@ Compared with `feat/webhooks` at `9f091f6c`, `feat/webhooks-t6-module` at `202f7
 | `src/shared/lib/modules/gato-config-security.ts`                   | adds `outbound` to `GatoSecurity` and to `securityProblems` | T2 adds `requestTenantGuard` to the same two places                                                    | small, by hand: keep both                                         |
 | `src/shared/lib/devtools/kinds.ts`                                 | `EventEntryData.id`                                         | T2, `TenantScopeEntryData`                                                                             | different lines                                                   |
 | `src/features/uploads/services/commands/create-upload.ts`          | the write moved into a transaction that also emits          | T6 wraps the same function                                                                             | **real conflict**                                                 |
-| `src/features/webhooks/services/commands/endpoint-commands.ts:116` | raw advisory lock inside a command                          | refused by T4, listed by T6                                                                            | **breaks without an exit**                                        |
+| `src/features/webhooks/services/commands/endpoint-commands.ts:116` | raw advisory lock inside a command                          | `lockForOrganization` (T1), no exit needed                                                             | none                                                              |
 | `mutation-gate.json`                                               | two new critical folders                                    | no new folder: tenant-scope, auth and commands are already critical. A human may add `allowed` entries | small                                                             |
 | `AGENTS.md`, skills, `docs/adrs/README.md`                         | webhooks T9                                                 | T7                                                                                                     | small, text. `AGENTS.md` has 30 089 of 31 744 allowed bytes today |
 | Versions                                                           | webhooks T10                                                | T8                                                                                                     | take the next free numbers                                        |
 
-Recommended order: webhooks merges first, then `main` is merged into `feat/tenant-guard` before T3. T3 then adds the exit for the webhooks lock, and T4's full run covers webhooks code. T1 and T2 do not have to wait.
+Recommended order: webhooks merges first, then `main` is merged into `feat/tenant-guard` before T3. The webhooks lock needs no exit, it goes through `lockForOrganization` (T1), and T4's full run covers webhooks code. T1 and T2 do not have to wait.
 
 The other order also works, at a price: `feat/webhooks` would have to add its own exit, repeat its integration run with the scope on, and resolve `create-upload.ts`.
 
@@ -303,34 +303,46 @@ Before starting: merge `main` into `feat/tenant-guard` and run `grep -rnE "(quer
 
 Seams, filters first (the code knows the organization, so no exit is needed):
 
-| Place                                                                | Change                                                                                           |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/features/organizations/services/commands/member-commands.ts:22` | `where: { id: input.invitationId, organizationId: input.organizationId }`                        |
-| `src/features/users/services/commands/invite-user-command.ts:126`    | `discardInvitation(invitationId, organizationId)` deletes with both; the id comes from `context` |
+| Place                                                                | Change                                                                                                          |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `src/features/organizations/services/commands/member-commands.ts:22` | `where: { id: input.invitationId, organizationId: input.organizationId }`                                       |
+| `src/features/users/services/commands/invite-user-command.ts:126`    | `discardInvitation(invitationId, organizationId)` deletes with both; the id comes from `context`                |
+| `src/features/webhooks/services/queries/delivery-queries.ts:121`     | `attemptLog: { where: { organizationId }, … }`; without it the list is refused, and T5 breaks the delivery page |
 
 Exits, `withoutTenantScope(reason, …)`:
 
-| Place                                                                                     | Reason text                                                                       |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `src/features/api-keys/services/commands/api-key-commands.ts:64`                          | `api-keys: lock while counting active keys`                                       |
-| `src/features/users/services/commands/last-admin-guard.ts:11`                             | `users: lock on the set of global admins`                                         |
-| `last-admin-guard.ts:35-48`, the body of `soleOwnerOrganizationCount`                     | `users: organizations where the user is the only owner`                           |
-| `src/features/users/services/commands/account-write.ts:199`                               | `users: memberships of a removed user`                                            |
-| `src/features/jobs/outbox/insert.ts:78`                                                   | `jobs: wake the relay`. The early return for a job scope at `:75` stays before it |
-| `src/features/organizations/services/queries/default-organization-query.ts:9-41`          | `organizations: first organization of a user`                                     |
-| `src/features/organizations/services/signup-membership.ts:74`                             | `sign-up: invitation lookup before the organization is known`                     |
-| `src/shared/lib/auth/signup-decision.ts:57`                                               | `sign-up: pending invitations of an email`                                        |
-| `src/features/organizations/services/queries/switchable-organizations-query.ts:19`, `:34` | `organizations: switcher list`                                                    |
-| `src/features/jobs/services/queries/jobs-overview-query.ts:115`                           | `jobs admin: names of organizations with failed jobs`                             |
-| `src/features/webhooks/services/commands/endpoint-commands.ts:116` (from webhooks)        | `webhooks: lock while counting endpoints`                                         |
+| Place                                                                                          | Reason text                                                                       |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `src/features/api-keys/services/commands/api-key-commands.ts:64`                               | no exit: `lockForOrganization(tx, organizationId, "api-keys")`, like webhooks     |
+| `src/features/users/services/commands/last-admin-guard.ts:11`                                  | `users: lock on the set of global admins`                                         |
+| `last-admin-guard.ts:35-48`, the body of `soleOwnerOrganizationCount`                          | `users: organizations where the user is the only owner`                           |
+| `src/features/users/services/commands/account-write.ts:239`                                    | `users: memberships of a removed user`                                            |
+| `src/features/users/services/commands/row-locks.ts:12`, `lockUser`                             | `users: lock a user row`                                                          |
+| `src/features/users/services/commands/row-locks.ts:19`, `lockOrganizationAgainstDelete`        | `users: lock an organization against its delete`                                  |
+| `src/features/users/services/commands/row-locks.ts:26`, `lockOrganizationsOfUserAgainstDelete` | `users: lock the organizations of a user`                                         |
+| `src/features/users/services/commands/row-locks.ts:33`, `lockMembershipsOfUser`                | `users: lock the memberships of a user`                                           |
+| `src/features/jobs/outbox/insert.ts:78`                                                        | `jobs: wake the relay`. The early return for a job scope at `:75` stays before it |
+| `src/features/organizations/services/queries/default-organization-query.ts:9-41`               | `organizations: first organization of a user`                                     |
+| `src/features/organizations/services/signup-membership.ts:74`                                  | `sign-up: invitation lookup before the organization is known`                     |
+| `src/shared/lib/auth/signup-decision.ts:57`                                                    | `sign-up: pending invitations of an email`                                        |
+| `src/features/organizations/services/queries/switchable-organizations-query.ts:19`, `:34`      | `organizations: switcher list`                                                    |
+| `src/features/jobs/services/queries/jobs-overview-query.ts:115`                                | `jobs admin: names of organizations with failed jobs`                             |
 
 The impersonation event (C1), `src/shared/lib/auth/impersonation-emit.ts:40`: in `recordImpersonation`, the membership count and `emitEvent` run inside `withoutTenantScope("auth: impersonation belongs to the target's organization", () => runInRequestOrganization({ organizationId: session.activeOrganizationId }, …))`. An exit alone would also switch off today's check for every subscriber, including project code; the inner scope keeps them checked, against the right organization. Without an active organization nothing is emitted, as today.
+
+The events of a removed user (`src/features/users/services/commands/announce-removed-memberships.ts:39`): a user removed in A can also be a member of B. The queued subscribers then insert an outbox row of B, which the scope of A refuses, and the whole removal rolls back; an audit row of B would only be logged as failed. So the `emitEvent` of each membership **and** its `afterCommit` run inside `withoutTenantScope("users: a removed membership belongs to its own organization", () => runInRequestOrganization({ organizationId }, …))` with the `organizationId` of that membership, for the same reason as C1. `afterCommit` needs its own wrapping: it runs later, back in the scope of A.
+
+`row-locks.ts` also serves `undoSignup` (`src/shared/lib/auth/signup-undo.ts:23`). There a refused lock is caught and logged, so a failed invitation would leave the new user behind.
+
+The webhooks lock needs no exit any more: it goes through `lockForOrganization` (T1).
+
+Checked again before the tests, on the merged branch: every raw call of the grep is in the table, runs in the worker (`relay.ts`, `prune.ts`), or has no scope (`healthcheck`). A trial run of the commands' integration suites in a request scope, with the refusals recorded instead of thrown, found no other place. It did not cover page renders, the hand-written `uploads` actions and route handlers: their queries were only read, and T5 and T6 run them.
 
 The client for better-auth:
 
 - `src/shared/lib/prisma.ts`: `export const authPrisma`, built from the same base client with `authTenantScopeExtension` and `userProfileExtension`. Both clients share one engine and one pool (probe: the same engine object). Both live on `globalThis`; when `globalThis.prisma` is missing, both are made again (`prisma-probe.test.ts` deletes it to reload).
 - `src/shared/lib/auth/index.ts:193`: `prismaAdapter(authPrisma, …)`. Our own code in better-auth hooks keeps using `prisma`.
-- Tests: at least 27 files in `src/shared/lib/auth/__tests__/` mock `@/shared/lib/prisma` and load the real `auth`. Vitest throws on an export missing from a mock, so each gets `authPrisma` with the same fake as `prisma`. This is a mechanical change for the test-writer, before the implementation. `prisma-probe.test.ts` also mocks the extension module and needs `authTenantScopeExtension`.
+- Tests: 28 files in `src/shared/lib/auth/__tests__/` mock `@/shared/lib/prisma` and load the real `auth`. Vitest throws on an export missing from a mock, so each gets `authPrisma` with the same fake as `prisma`. This is a mechanical change for the test-writer, before the implementation. `prisma-probe.test.ts` also mocks the extension module and needs `authTenantScopeExtension`.
 
 ### Behaviors
 
@@ -351,10 +363,21 @@ Integration tests on real Postgres with organizations A and B, mode `"error"`, t
 13. `authPrisma.user.update` with a name that breaks the profile rules -> `UserProfileRuleError`, as with `prisma`.
 14. With `DATABASE_POOL_MAX=1`, one query through each client, one after the other -> both succeed, and Postgres counts one connection of the test.
 
+15. Removing a user of A and B inside the scope of C -> `applied`; one `job_outbox` row for A, one for B, none for C, in one transaction. Each event is queued and delivered in the scope of its own organization. With the real audit subscriber: one `member.removed` row in A and one in B.
+16. Each lock of `row-locks.ts` inside a scope -> no error, and another connection cannot lock the row until the transaction ends. `lockAdminSet` -> one advisory lock is held.
+17. `undoSignup` inside the scope of the inviting organization -> the user is gone, the invitation is `pending` again, no error in the log.
+18. `getWebhookDelivery` inside the scope of A -> the delivery with its attempts. An attempt row of B on that delivery is left out, also without a scope. For B -> `null`.
+19. `admitSignup` and `resolveSignupMembership` for an invitation of B inside the scope of A -> admitted, and B's membership. An invitation of another email -> `INVITATION_INVALID`.
+20. An organization job of B enqueued inside the scope of A -> refused, no row. The relay exit covers only the notification, not the insert.
+
 ### Mutations to kill
 
 - Any exit removed -> the behavior that covers its place (1 to 9).
 - `organizationId` dropped from the invitation update or delete -> behaviors 5, 6.
+- `emitEvent` or `afterCommit` of a removed membership without the exit, or without the inner scope -> behavior 15.
+- Any of the four row locks without its exit -> behaviors 15, 16, 17.
+- `attemptLog` without `organizationId` -> behavior 18.
+- The exit around the whole outbox write instead of the notification -> behavior 20.
 - Impersonation event emitted without the exit, without the inner scope, or in the admin's organization -> behaviors 10, 11.
 - `prismaAdapter` given `prisma` again -> behavior 12.
 - `userProfileExtension` missing on `authPrisma` -> behavior 13.

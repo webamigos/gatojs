@@ -1,10 +1,19 @@
 import { Client } from "pg";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { z } from "zod";
 import type { JobOutboxEntry, RegisteredJob } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
 import {
   runInOrganizationScope,
+  runInRequestOrganization,
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
 import {
@@ -15,6 +24,10 @@ import {
 import { insertOutboxRow } from "../insert";
 import { listenForOutbox } from "../listen";
 import { createOutboxRelay } from "../relay";
+
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 const QUIET_WINDOW_MS = 1000;
 
@@ -162,6 +175,74 @@ describe("outbox notifications on a real database", () => {
 
     expect(received).toEqual([]);
     expect(await rowCount()).toBe(1);
+  });
+});
+
+describe("an enqueue inside the request scope of organization A", () => {
+  function inA<T>(fn: () => Promise<T>): Promise<T> {
+    return runInRequestOrganization({ organizationId: orgA.id }, fn);
+  }
+
+  function storedOrganizations() {
+    return withoutTenantScope("test: read outbox rows", () =>
+      prisma.jobOutbox.findMany({ select: { organizationId: true } }),
+    );
+  }
+
+  it("of a job of A writes one row and wakes the relay once", async () => {
+    await inA(() => insertOutboxRow(entry(orgA.id)));
+
+    await waitUntil(() => received.length > 0, QUIET_WINDOW_MS);
+    await sleep(200);
+
+    expect(received).toEqual(["gato_job_outbox"]);
+    expect(await storedOrganizations()).toEqual([{ organizationId: orgA.id }]);
+  });
+
+  it("of a job of A in the caller's transaction wakes the relay after the commit", async () => {
+    await inA(() =>
+      prisma.$transaction((tx) => insertOutboxRow(entry(orgA.id), { tx })),
+    );
+
+    await waitUntil(() => received.length > 0, QUIET_WINDOW_MS);
+    await sleep(200);
+
+    expect(received).toEqual(["gato_job_outbox"]);
+    expect(await storedOrganizations()).toEqual([{ organizationId: orgA.id }]);
+  });
+
+  it("of a system job writes one row without an organization", async () => {
+    await inA(() => insertOutboxRow(entry(null)));
+
+    expect(await storedOrganizations()).toEqual([{ organizationId: null }]);
+  });
+
+  it("of a job of B is refused and leaves no row", async () => {
+    const orgB = await createOrganization({
+      name: "Org B",
+      createdAt: new Date("2026-02-01T00:00:00.000Z"),
+      members: [],
+    });
+
+    await expect(
+      inA(() => insertOutboxRow(entry(orgB.id))),
+    ).rejects.toMatchObject({
+      name: "TenantScopeError",
+      model: "JobOutbox",
+    });
+
+    expect(await storedOrganizations()).toEqual([]);
+  });
+
+  it("of a job of A inside a job scope of A writes the row and does not wake the relay", async () => {
+    await inA(() =>
+      runInOrganizationScope(orgA.id, () => insertOutboxRow(entry(orgA.id))),
+    );
+
+    await sleep(QUIET_WINDOW_MS);
+
+    expect(received).toEqual([]);
+    expect(await storedOrganizations()).toEqual([{ organizationId: orgA.id }]);
   });
 });
 

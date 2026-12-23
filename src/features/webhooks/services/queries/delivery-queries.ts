@@ -123,6 +123,7 @@ export async function getWebhookDelivery(
     select: {
       ...DELIVERY_FIELDS,
       attemptLog: {
+        where: { organizationId },
         select: ATTEMPT_FIELDS,
         orderBy: [{ startedAt: "asc" }, { number: "asc" }],
       },

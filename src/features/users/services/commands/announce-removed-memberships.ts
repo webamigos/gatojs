@@ -2,6 +2,10 @@ import { emitEvent } from "@/shared/lib/events";
 import { MAX_STORED_ROLE_LENGTH } from "@/shared/lib/events/core-events";
 import { logger } from "@/shared/lib/logger";
 import type { prisma } from "@/shared/lib/prisma";
+import {
+  runInRequestOrganization,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 
 type TransactionClient = Parameters<
   Parameters<typeof prisma.$transaction>[0]
@@ -28,6 +32,16 @@ function logUnannounced(membership: RemovedMembership): void {
   });
 }
 
+function inOrganizationOfMembership<T>(
+  organizationId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  return withoutTenantScope(
+    "users: a removed membership belongs to its own organization",
+    () => runInRequestOrganization({ organizationId }, fn),
+  );
+}
+
 export async function announceRemovedMemberships(
   tx: TransactionClient,
   memberships: readonly RemovedMembership[],
@@ -36,13 +50,19 @@ export async function announceRemovedMemberships(
   const deliveries: AfterCommit[] = [];
   for (const membership of memberships.filter(fitsTheEvent)) {
     const { id: memberId, organizationId, userId, role } = membership;
-    const { afterCommit } = await emitEvent(
-      { organizationId, actorUserId, serviceMode: false },
-      "organizations.member-removed",
-      { memberId, userId, role },
-      { tx },
+    const { afterCommit } = await inOrganizationOfMembership(
+      organizationId,
+      () =>
+        emitEvent(
+          { organizationId, actorUserId, serviceMode: false },
+          "organizations.member-removed",
+          { memberId, userId, role },
+          { tx },
+        ),
     );
-    deliveries.push(afterCommit);
+    deliveries.push(() =>
+      inOrganizationOfMembership(organizationId, afterCommit),
+    );
   }
   return async () => {
     memberships

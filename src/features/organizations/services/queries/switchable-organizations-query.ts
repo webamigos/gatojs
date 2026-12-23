@@ -2,8 +2,11 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { toUserRole, USER_ROLES } from "@/shared/lib/auth/roles";
 import type { SwitchableOrganization } from "../../contracts/organization-switcher.types";
+
+const SWITCHER_REASON = "organizations: switcher list";
 
 export async function getSwitchableOrganizationsQuery(): Promise<
   SwitchableOrganization[]
@@ -16,14 +19,16 @@ export async function getSwitchableOrganizationsQuery(): Promise<
   const userId = session.user.id;
 
   if (toUserRole(session.user.role) === USER_ROLES.SUPERADMIN) {
-    const organizations = await prisma.organization.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        members: { where: { userId }, select: { id: true } },
-      },
-    });
+    const organizations = await withoutTenantScope(SWITCHER_REASON, () =>
+      prisma.organization.findMany({
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          name: true,
+          members: { where: { userId }, select: { id: true } },
+        },
+      }),
+    );
     return organizations.map((organization) => ({
       id: organization.id,
       name: organization.name,
@@ -31,11 +36,13 @@ export async function getSwitchableOrganizationsQuery(): Promise<
     }));
   }
 
-  const memberships = await prisma.member.findMany({
-    where: { userId },
-    orderBy: { organization: { name: "asc" } },
-    select: { organization: { select: { id: true, name: true } } },
-  });
+  const memberships = await withoutTenantScope(SWITCHER_REASON, () =>
+    prisma.member.findMany({
+      where: { userId },
+      orderBy: { organization: { name: "asc" } },
+      select: { organization: { select: { id: true, name: true } } },
+    }),
+  );
   return memberships.map(({ organization }) => ({
     id: organization.id,
     name: organization.name,

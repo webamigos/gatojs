@@ -15,6 +15,8 @@ vi.mock("@/shared/lib/events/emit-event", () => ({ emitEvent }));
 vi.mock("@/shared/lib/logger", () => ({ logger: mockLogger }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
 
+import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import { recordImpersonation } from "../impersonation-emit";
 
 function session(overrides: Record<string, unknown> = {}) {
@@ -49,6 +51,34 @@ describe("recordImpersonation without an active organization", () => {
         "[AUTH] impersonation event skipped",
         { phase, sessionId: "s-1", reason: "no active organization" },
       );
+      expect(mockPrisma.member.count).not.toHaveBeenCalled();
+      expect(mockPrisma.member.findFirst).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("recordImpersonation inside the request scope of another organization", () => {
+  it.each([["started"], ["stopped"]] as const)(
+    "reads the membership and emits %s in the scope of the target's organization",
+    async (phase) => {
+      const scopes: unknown[] = [];
+      mockPrisma.member.count.mockImplementation(async () => {
+        scopes.push(["membership", currentRequestOrganization()]);
+        return 0;
+      });
+      emitEvent.mockImplementation(async (_origin, name: string) => {
+        scopes.push([name, currentRequestOrganization()]);
+      });
+
+      await runInRequestOrganization({ organizationId: "org-b" }, () =>
+        recordImpersonation(phase, session()),
+      );
+
+      expect(scopes).toEqual([
+        ["membership", "org-a"],
+        [`users.impersonation-${phase}`, "org-a"],
+      ]);
+      expect(mockLogger.error).not.toHaveBeenCalled();
     },
   );
 });

@@ -32,7 +32,10 @@ const {
 }));
 
 vi.mock("@/env", () => ({ env: mockEnv }));
-vi.mock("@/shared/lib/prisma", () => ({ prisma: mockPrisma }));
+vi.mock("@/shared/lib/prisma", () => ({
+  prisma: mockPrisma,
+  authPrisma: mockPrisma,
+}));
 vi.mock("@/shared/lib/mailer", () => ({
   sendOrganizationInvitationEmail: vi.fn(),
   sendPasswordResetEmail: vi.fn(),

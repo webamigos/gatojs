@@ -75,7 +75,10 @@ async function notifyRelay(writer: OutboxWriter): Promise<void> {
   if (currentOrganizationScope() !== undefined) {
     return;
   }
-  await writer.$executeRaw`SELECT pg_notify(${OUTBOX_CHANNEL}, '')`;
+  await withoutTenantScope(
+    "jobs: wake the relay",
+    () => writer.$executeRaw`SELECT pg_notify(${OUTBOX_CHANNEL}, '')`,
+  );
 }
 
 async function writeRow(
