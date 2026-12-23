@@ -10,8 +10,6 @@ const AUTH_SETUP = "src/shared/lib/auth/index.ts";
 const FILE = "src/features/x/services/a.ts";
 const LINE_2_REPORTED =
   'src/features/x/services/a.ts:2 can reach authPrisma, the client without the request guard. Only the better-auth setup may use it: import { prisma } from "@/shared/lib/prisma" instead.';
-const SETUP_LINE_2_REPORTED =
-  'src/shared/lib/auth/index.ts:2 can reach authPrisma, the client without the request guard. Only the better-auth setup may use it: import { prisma } from "@/shared/lib/prisma" instead.';
 
 const onLine2 = (...rows: string[]) =>
   ["export const a = 1;", ...rows].join("\n");
@@ -63,6 +61,10 @@ describe("a file that can reach authPrisma", () => {
     [
       "a dynamic import destructured under another name",
       'export const b = async () => { const { authPrisma: db } = await import("@/shared/lib/prisma"); return db; };',
+    ],
+    [
+      "the rest of a destructured dynamic import",
+      'export const b = async () => { const { prisma, ...others } = await import("@/shared/lib/prisma"); return [prisma, others]; };',
     ],
     [
       "a property of a dynamic import",
@@ -162,33 +164,37 @@ describe("a file that cannot reach authPrisma", () => {
 });
 
 describe("the better-auth setup", () => {
-  it("may import authPrisma", () => {
+  it.each([
+    ["import", ""],
+    ["export", "export { authPrisma as db };"],
+    ["export by default", "export default authPrisma;"],
+  ])("may %s authPrisma", (_name, more) => {
     expect(
       check({
         [AUTH_SETUP]: onLine2(
           'import { authPrisma, prisma } from "@/shared/lib/prisma";',
+          more,
         ),
       }),
     ).toEqual([]);
   });
 
   it.each([
-    ["from the module", 'export { authPrisma } from "@/shared/lib/prisma";'],
-    ["with everything else", 'export * from "@/shared/lib/prisma";'],
-  ])("may not pass it on %s", (_name, source) => {
-    expect(check({ [AUTH_SETUP]: onLine2(source) })).toEqual([
-      SETUP_LINE_2_REPORTED,
-    ]);
-  });
-
-  it("may not export the client it imported", () => {
-    expect(
-      check({
-        [AUTH_SETUP]:
-          'import { authPrisma } from "@/shared/lib/prisma";\nexport { authPrisma as db };',
-      }),
-    ).toEqual([SETUP_LINE_2_REPORTED]);
-  });
+    ["by default", "export default authPrisma;"],
+    ["as a constant", "export const db = authPrisma;"],
+  ])(
+    "is the only one: another file that exports it %s is reported at its import",
+    (_name, more) => {
+      expect(
+        check({
+          [FILE]: onLine2(
+            'import { authPrisma } from "@/shared/lib/prisma";',
+            more,
+          ),
+        }),
+      ).toEqual([LINE_2_REPORTED]);
+    },
+  );
 });
 
 describe("this repository", () => {

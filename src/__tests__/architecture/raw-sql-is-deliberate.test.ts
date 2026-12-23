@@ -9,13 +9,13 @@ import { readSourceMap } from "./source-map.fixture";
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const PROJECT_FILE = path.join(repoRoot, "tenant-guard.project.json");
 
-const REPOSITORY_EXCEPTIONS = new Map([
+const SHIPPED_EXCEPTIONS = new Map([
   ["src/app/api/healthcheck/route.ts", "connection check, reads no table"],
 ]);
 
 const FILE = "src/features/x/services/a.ts";
 const LINE_3_REPORTED =
-  "src/features/x/services/a.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.";
+  "src/features/x/services/a.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.";
 
 const lines = (...rows: string[]) => rows.join("\n");
 
@@ -78,7 +78,7 @@ describe("raw SQL outside an exit", () => {
         ),
       }),
     ).toEqual([
-      "src/features/x/services/a.ts:2 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.",
+      "src/features/x/services/a.ts:2 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.",
       LINE_3_REPORTED,
     ]);
   });
@@ -156,13 +156,32 @@ describe("raw SQL and withoutTenantScope", () => {
     ).toEqual([LINE_3_REPORTED]);
   });
 
-  it("in an organization scope entered inside the exit is reported, because that scope ends the exit", () => {
+  it.each([
+    ["runInRequestOrganization", "b"],
+    ["runInOrganizationScope", "b.organizationId"],
+  ])(
+    "in %s inside the exit is reported, because that scope ends the exit",
+    (scope, argument) => {
+      expect(
+        check({
+          [FILE]: lines(
+            `import { ${scope}, withoutTenantScope } from "@/shared/lib/tenant-scope";`,
+            "export async function read(tx: Tx) {",
+            `  return withoutTenantScope("x", () => ${scope}(${argument}, () => tx.$queryRaw\`SELECT 1\`));`,
+            "}",
+          ),
+        }),
+      ).toEqual([LINE_3_REPORTED]);
+    },
+  );
+
+  it("in an exit of the same name from another module is reported", () => {
     expect(
       check({
         [FILE]: lines(
-          'import { runInRequestOrganization, withoutTenantScope } from "@/shared/lib/tenant-scope";',
+          'import { withoutTenantScope } from "@/features/x/services/tenant";',
           "export async function read(tx: Tx) {",
-          '  return withoutTenantScope("x", () => runInRequestOrganization(b, () => tx.$queryRaw`SELECT 1`));',
+          '  return withoutTenantScope("x", () => tx.$queryRaw`SELECT 1`);',
           "}",
         ),
       }),
@@ -184,19 +203,19 @@ describe("where raw SQL is allowed", () => {
   it.each([
     [
       "src/features/jobs/services/x.ts",
-      "src/features/jobs/services/x.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.",
+      "src/features/jobs/services/x.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.",
     ],
     [
       "src/features/jobs/outbox-report.ts",
-      "src/features/jobs/outbox-report.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.",
+      "src/features/jobs/outbox-report.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.",
     ],
     [
       "src/shared/lib/commands/lock.ts",
-      "src/shared/lib/commands/lock.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.",
+      "src/shared/lib/commands/lock.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.",
     ],
     [
       "src/app/x/page.tsx",
-      "src/app/x/page.tsx:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.",
+      "src/app/x/page.tsx:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.",
     ],
   ])("%s is not one of these places", (file, message) => {
     expect(check({ [file]: RAW })).toEqual([message]);
@@ -214,7 +233,7 @@ describe("an exception for raw SQL", () => {
         { [FILE]: "reads no table" },
       ),
     ).toEqual([
-      "src/features/x/services/b.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.",
+      "src/features/x/services/b.ts:3 runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.",
     ]);
   });
 
@@ -245,9 +264,59 @@ describe("an exception for raw SQL", () => {
   });
 });
 
-describe("this repository", () => {
-  const files = readSourceMap(repoRoot, ["src"]);
+describe("an exception that GatoJS ships", () => {
+  const HEALTHCHECK = "src/app/api/healthcheck/route.ts";
+  const shippedExceptions = new Map([
+    [HEALTHCHECK, "connection check, reads no table"],
+  ]);
+  const STALE_PROJECT_ENTRY =
+    'tenant-guard.project.json: rawSql["src/features/x/services/a.ts"] is stale. Remove the entry.';
 
+  const checkShipped = (
+    files: Record<string, string>,
+    exceptions: Record<string, string> = {},
+  ) =>
+    findUnscopedRawSql({
+      files: new Map(Object.entries(files)),
+      exceptions: new Map(Object.entries(exceptions)),
+      shippedExceptions,
+    });
+
+  it("covers its file", () => {
+    expect(checkShipped({ [HEALTHCHECK]: RAW })).toEqual([]);
+  });
+
+  it("covers no other file", () => {
+    expect(checkShipped({ [HEALTHCHECK]: RAW, [FILE]: RAW })).toEqual([
+      LINE_3_REPORTED,
+    ]);
+  });
+
+  it.each([
+    ["is gone", {}],
+    [
+      "runs its query in an exit",
+      {
+        [HEALTHCHECK]: lines(
+          IMPORT_EXIT,
+          onLine3(
+            'return withoutTenantScope("ping", () => tx.$queryRaw`SELECT 1`);',
+          ),
+        ),
+      },
+    ],
+  ])("may be unused, when its file %s", (_name, files) => {
+    expect(checkShipped(files)).toEqual([]);
+  });
+
+  it("does not hide a stale entry of the project", () => {
+    expect(checkShipped({}, { [FILE]: "reads no table" })).toEqual([
+      STALE_PROJECT_ENTRY,
+    ]);
+  });
+});
+
+describe("this repository", () => {
   it("runs raw SQL only inside an exit, or with a reason", () => {
     const project = readTenantGuardExceptions(
       fs.existsSync(PROJECT_FILE)
@@ -258,20 +327,10 @@ describe("this repository", () => {
     expect([
       ...project.problems,
       ...findUnscopedRawSql({
-        files,
-        exceptions: new Map([...REPOSITORY_EXCEPTIONS, ...project.rawSql]),
+        files: readSourceMap(repoRoot, ["src"]),
+        exceptions: project.rawSql,
+        shippedExceptions: SHIPPED_EXCEPTIONS,
       }),
     ]).toEqual([]);
-  });
-
-  it("is seen by the check: the health check is reported without its exception", () => {
-    const healthcheck = "src/app/api/healthcheck/route.ts";
-
-    expect(
-      findUnscopedRawSql({
-        files: new Map([[healthcheck, files.get(healthcheck) ?? ""]]),
-        exceptions: new Map(),
-      }),
-    ).toHaveLength(1);
   });
 });

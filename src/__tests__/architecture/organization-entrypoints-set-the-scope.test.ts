@@ -15,11 +15,11 @@ const SERVICE = "src/features/x/services/service.ts";
 const PAGE = "src/app/[locale]/(app)/x/page.tsx";
 
 const ROUTE_GET_REPORTED =
-  "src/app/api/x/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command.";
+  "src/app/api/x/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.";
 const LIST_REPORTED =
-  "src/features/x/a.ts#list takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command.";
+  "src/features/x/a.ts#list takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.";
 const LOAD_OLDER_REPORTED =
-  "src/app/[locale]/(app)/x/page.tsx#loadOlder takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command.";
+  "src/app/[locale]/(app)/x/page.tsx#loadOlder takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.";
 
 const lines = (...rows: string[]) => rows.join("\n");
 
@@ -465,6 +465,322 @@ describe('a file with "use server"', () => {
   });
 });
 
+describe("a helper outside the features", () => {
+  const APP_ACTIONS = "src/app/[locale]/(app)/x/actions.ts";
+  const UNSCOPED_LIST = lines(
+    IMPORTS,
+    "export async function listThings() {",
+    UNSCOPED_BODY,
+    "}",
+  );
+  const SCOPED_LIST = lines(
+    IMPORTS,
+    "export async function listThings() {",
+    SCOPED_BODY,
+    "}",
+  );
+  const actionImporting = (specifier: string) =>
+    lines(
+      '"use server";',
+      `import { listThings } from "${specifier}";`,
+      "export async function list() { return listThings(); }",
+    );
+  const APP_LIST_REPORTED =
+    "src/app/[locale]/(app)/x/actions.ts#list takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.";
+
+  it.each([
+    ["next to the action", "./queries", "src/app/[locale]/(app)/x/queries.ts"],
+    [
+      "in src/shared",
+      "@/shared/lib/current-things",
+      "src/shared/lib/current-things.ts",
+    ],
+  ])("%s is followed for the context", (_name, specifier, helper) => {
+    expect(
+      check({
+        [APP_ACTIONS]: actionImporting(specifier),
+        [helper]: UNSCOPED_LIST,
+      }),
+    ).toEqual([APP_LIST_REPORTED]);
+  });
+
+  it.each([
+    ["next to the action", "./save", "src/app/[locale]/(app)/x/save.ts"],
+    ["in src/shared", "@/shared/lib/scoped", "src/shared/lib/scoped.ts"],
+  ])("%s is followed for the wrapper", (_name, specifier, helper) => {
+    expect(
+      check({
+        [APP_ACTIONS]: lines(
+          '"use server";',
+          IMPORT_CONTEXT,
+          `import { countIn } from "${specifier}";`,
+          "export async function list() { return countIn(await getOrgContext()); }",
+        ),
+        [helper]: lines(
+          IMPORT_PRISMA,
+          IMPORT_SCOPE,
+          "export function countIn(context: OrgContext) {",
+          "  return runInRequestOrganization(context, () =>",
+          "    prisma.member.count({ where: { organizationId: context.organizationId } }),",
+          "  );",
+          "}",
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it("is followed from an inline action", () => {
+    expect(
+      check({
+        [PAGE]: lines(
+          'import { listThings } from "./queries";',
+          "export default function Page() {",
+          "  async function loadOlder() {",
+          '    "use server";',
+          "    return listThings();",
+          "  }",
+          "  return <List loadOlder={loadOlder} />;",
+          "}",
+        ),
+        "src/app/[locale]/(app)/x/queries.ts": UNSCOPED_LIST,
+      }),
+    ).toEqual([LOAD_OLDER_REPORTED]);
+  });
+
+  it("is followed from a route outside src/app/api", () => {
+    expect(
+      check({
+        "src/app/(app)/export/route.ts": lines(
+          'import { listThings } from "./helper";',
+          "export async function GET() { return Response.json(await listThings()); }",
+        ),
+        "src/app/(app)/export/helper.ts": UNSCOPED_LIST,
+      }),
+    ).toEqual([
+      "src/app/(app)/export/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
+    ]);
+  });
+
+  const routeWithOrganization = lines(
+    'import { withOrganization } from "@/shared/lib/with-organization";',
+    "export const GET = withOrganization(async () => new Response());",
+  );
+
+  it.each([
+    [
+      "is reported when it only takes the context",
+      "    return handler(await getOrgContext());",
+      [ROUTE_GET_REPORTED],
+    ],
+    [
+      "passes when it also opens the scope",
+      "    const context = await getOrgContext();\n    return runInRequestOrganization(context, () => handler(context));",
+      [],
+    ],
+  ])("around a route handler %s", (_name, body, expected) => {
+    expect(
+      check({
+        [ROUTE]: routeWithOrganization,
+        "src/shared/lib/with-organization.ts": lines(
+          IMPORT_CONTEXT,
+          IMPORT_SCOPE,
+          "export function withOrganization(handler: Handler) {",
+          "  return async () => {",
+          body,
+          "  };",
+          "}",
+        ),
+      }),
+    ).toEqual(expected);
+  });
+
+  it("passes when it reads no organization context", () => {
+    expect(
+      check({
+        [APP_ACTIONS]: actionImporting("@/shared/lib/things"),
+        "src/shared/lib/things.ts":
+          "export const listThings = async () => prisma.plan.findMany();",
+      }),
+    ).toEqual([]);
+  });
+
+  it("passes with the wrapper in the helper that takes the context", () => {
+    expect(
+      check({
+        [APP_ACTIONS]: actionImporting("./queries"),
+        "src/app/[locale]/(app)/x/queries.ts": SCOPED_LIST,
+      }),
+    ).toEqual([]);
+  });
+
+  it("that is itself the source of the context is not read: a scope inside it covers nothing", () => {
+    expect(
+      check({
+        [ROUTE]: UNSCOPED_ROUTE,
+        "src/shared/lib/auth/org-context.ts": lines(
+          IMPORT_SCOPE,
+          "export async function getOrgContext() {",
+          "  return runInRequestOrganization(await readSession(), readMember);",
+          "}",
+        ),
+      }),
+    ).toEqual([ROUTE_GET_REPORTED]);
+  });
+
+  it("that is the command runner is not read: the context it takes is its own", () => {
+    expect(
+      check({
+        [ACTIONS]: lines(
+          '"use server";',
+          IMPORT_COMMAND,
+          "export async function save(input: unknown) { return runCommand(command, input); }",
+        ),
+        "src/shared/lib/commands/run-command.ts": lines(
+          IMPORT_CONTEXT,
+          "export async function runCommand(command: Command, input: unknown) {",
+          "  return command.run(input, await getOrgContext());",
+          "}",
+        ),
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("the ways to reach a service", () => {
+  const files = (action: string, service = SERVICE) => ({
+    [ACTIONS]: lines('"use server";', action),
+    [service]: lines(
+      IMPORTS,
+      "export async function listThings() {",
+      UNSCOPED_BODY,
+      "}",
+      "export async function saveThing() {",
+      SCOPED_BODY,
+      "}",
+    ),
+    "src/features/x/barrel.ts": 'export * from "./services/service";',
+    "src/features/x/default.ts": lines(
+      IMPORTS,
+      "export default async function listThings() {",
+      UNSCOPED_BODY,
+      "}",
+    ),
+    "src/features/x/overloaded.ts": lines(
+      IMPORTS,
+      "export function listThings(): Promise<Response>;",
+      "export function listThings(id: string): Promise<Response>;",
+      "export async function listThings() {",
+      UNSCOPED_BODY,
+      "}",
+    ),
+  });
+
+  it.each([
+    [
+      "a destructured dynamic import",
+      'export async function list() { const { listThings } = await import("./services/service"); return listThings(); }',
+    ],
+    [
+      "a dynamic import kept whole",
+      'export async function list() { const service = await import("./services/service"); return service.listThings(); }',
+    ],
+    [
+      "an import of the whole module",
+      'import * as service from "./services/service";\nexport async function list() { return service.listThings(); }',
+    ],
+    [
+      "a barrel that exports everything",
+      'import { listThings } from "./barrel";\nexport async function list() { return listThings(); }',
+    ],
+    [
+      "a default export",
+      'import listThings from "./default";\nexport async function list() { return listThings(); }',
+    ],
+    [
+      "an overloaded function",
+      'import { listThings } from "./overloaded";\nexport async function list() { return listThings(); }',
+    ],
+    [
+      "a shorthand property",
+      'import { listThings } from "./services/service";\nexport async function list() { return paginate({ listThings }); }',
+    ],
+  ])("%s is followed", (_name, action) => {
+    expect(check(files(action))).toEqual([LIST_REPORTED]);
+  });
+
+  it("a service in a .tsx file is followed", () => {
+    expect(
+      check(
+        files(
+          'import { listThings } from "./services/service";\nexport async function list() { return listThings(); }',
+          "src/features/x/services/service.tsx",
+        ),
+      ),
+    ).toEqual([LIST_REPORTED]);
+  });
+
+  it.each([
+    [
+      "a dynamic import kept whole",
+      'export async function list() { const service = await import("./services/service"); return service.saveThing(); }',
+    ],
+    [
+      "an import of the whole module",
+      'import * as service from "./services/service";\nexport async function list() { return service.saveThing(); }',
+    ],
+    [
+      "a parameter with the name of the import",
+      'import { listThings } from "./services/service";\nexport async function list(listThings: string[]) { return listThings.length; }',
+    ],
+    [
+      "a local variable with the name of the import",
+      'import { listThings } from "./services/service";\nexport async function list() { const listThings = 1; return listThings; }',
+    ],
+    [
+      "a property with the name of the import",
+      'import { listThings } from "./services/service";\nexport async function list(row: Row) { return { listThings: row.listThings }; }',
+    ],
+    [
+      "a type of the import",
+      'import { listThings } from "./services/service";\nexport async function list() { const rows: Awaited<ReturnType<typeof listThings>> | null = null; return rows; }',
+    ],
+  ])("%s passes without unscoped work", (_name, action) => {
+    expect(check(files(action))).toEqual([]);
+  });
+
+  it("an overloaded action is read by its implementation", () => {
+    expect(
+      check({
+        [ACTIONS]: lines(
+          '"use server";',
+          IMPORTS,
+          "export async function list(): Promise<Response>;",
+          "export async function list(id: string): Promise<Response>;",
+          "export async function list() {",
+          UNSCOPED_BODY,
+          "}",
+        ),
+      }),
+    ).toEqual([LIST_REPORTED]);
+  });
+
+  it("a runner that is named but not called opens no scope", () => {
+    expect(
+      check({
+        [ACTIONS]: lines(
+          '"use server";',
+          IMPORTS,
+          IMPORT_COMMAND,
+          "export async function list() {",
+          "  logger.info(runCommand.name, { runInRequestOrganization });",
+          UNSCOPED_BODY,
+          "}",
+        ),
+      }),
+    ).toEqual([LIST_REPORTED]);
+  });
+});
+
 describe("an inline server action", () => {
   const page = (...body: string[]) =>
     lines(
@@ -521,7 +837,7 @@ describe("an inline server action", () => {
         ),
       }),
     ).toEqual([
-      "src/app/[locale]/(app)/x/page.tsx#5 takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command.",
+      "src/app/[locale]/(app)/x/page.tsx#5 takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
     ]);
   });
 
@@ -581,6 +897,21 @@ describe("an inline server action", () => {
     ).toEqual([]);
   });
 
+  it("that uses a value the page has read passes: the read ran in the render", () => {
+    expect(
+      check({
+        [PAGE]: page(
+          "  const context = await getOrgContext();",
+          "  async function loadOlder() {",
+          '    "use server";',
+          "    return context.organizationId;",
+          "  }",
+          "  return <List loadOlder={loadOlder} />;",
+        ),
+      }),
+    ).toEqual([]);
+  });
+
   it("in a component of a feature is reported", () => {
     expect(
       check({
@@ -596,7 +927,7 @@ describe("an inline server action", () => {
         ),
       }),
     ).toEqual([
-      "src/features/x/components/list.tsx#refresh takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command.",
+      "src/features/x/components/list.tsx#refresh takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
     ]);
   });
 
