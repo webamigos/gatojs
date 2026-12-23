@@ -1,6 +1,6 @@
 # ADR-112: API key calls are limited and logged, and every key endpoint goes through one wrapper
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-23
 **Decided by:** the owner (spec D1 to D12 and the open questions of the plan, accepted on 2026-12-22), written up by an agent
 

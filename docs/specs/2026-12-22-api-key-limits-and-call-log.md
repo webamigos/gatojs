@@ -265,7 +265,7 @@ Cache-Control: no-store
 - Accepted calls carry the draft fields too, so a client can slow down in time.
 - Refusals before a valid key (`401`, or `429` per IP) carry no quota fields.
 
-**Events.** Alternatives: (a) none; (b) `api-keys.limited`, at most once an hour per key. Recommendation: (a). An event is a public contract, and nobody needs it yet. The badge and a warning in the application log are enough.
+**Events.** Alternatives: (a) none; (b) `api-keys.limited`, at most once an hour per key. Recommendation: (a). An event is a public contract, and nobody needs it yet. The badge and the call log are enough. The owner dropped the warning in the application log on 2026-12-23.
 Decided by:
 
 ### D12. Tenant isolation of the log

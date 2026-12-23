@@ -1,8 +1,8 @@
 # ADR-89: The auth rate limit is shared through Redis when `REDIS_URL` is set
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-08
-**Decided by:** an agent with Patryk Omiotek (plan `docs/plans/2026-12-07-auth-rate-limit-redis.md`, owner to confirm)
+**Decided by:** an agent with Patryk Omiotek (plan `docs/plans/2026-12-07-auth-rate-limit-redis.md`, confirmed by the owner on 2026-12-23)
 
 ## Context
 
