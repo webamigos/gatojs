@@ -124,6 +124,16 @@ export function errorForUnexpectedBody(
   });
 }
 
+// WHY: the service may have done the work, so a job must not send a write without a key again.
+export function withoutRetry(error: ServiceCallError): ServiceCallError {
+  return new ServiceCallError({
+    service: error.service,
+    code: error.code,
+    retryable: false,
+    status: error.status ?? undefined,
+  });
+}
+
 export function errorForMissingConfiguration(
   service: string,
 ): ServiceCallError {

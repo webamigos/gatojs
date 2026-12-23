@@ -1,14 +1,32 @@
 import type { z } from "zod";
 import type { ServiceResponse } from "./service-request";
 
-export type ParsedResponse<T> = { ok: true; value: T } | { ok: false };
+export type ResponseProblem = "not-json" | "schema-mismatch";
+
+export type ParsedResponse<T> =
+  { ok: true; value: T } | { ok: false; problem: ResponseProblem };
 
 export function parseJson(body: Buffer): ParsedResponse<unknown> {
   try {
     return { ok: true, value: JSON.parse(body.toString("utf8")) };
   } catch {
     // WHY: the SyntaxError quotes the text of the service, so it must not leave this function.
-    return { ok: false };
+    return { ok: false, problem: "not-json" };
+  }
+}
+
+async function parseWith(
+  schema: z.ZodType,
+  json: unknown,
+): Promise<ParsedResponse<unknown>> {
+  const mismatch = { ok: false, problem: "schema-mismatch" } as const;
+
+  try {
+    const parsed = await schema.safeParseAsync(json);
+    return parsed.success ? { ok: true, value: parsed.data } : mismatch;
+  } catch {
+    // WHY: an error thrown by a transform or a refinement can quote the text of the service.
+    return mismatch;
   }
 }
 
@@ -26,10 +44,5 @@ export async function parseResponse(
   }
 
   const json = parseJson(body);
-  if (!json.ok) {
-    return json;
-  }
-
-  const parsed = await schema.safeParseAsync(json.value);
-  return parsed.success ? { ok: true, value: parsed.data } : { ok: false };
+  return json.ok ? parseWith(schema, json.value) : json;
 }

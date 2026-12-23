@@ -5,9 +5,9 @@ import { operatorAddressPolicy } from "@/shared/lib/outbound/operator-policy";
 import {
   sendOutbound,
   type OutboundAnswer,
-  type OutboundLimits,
   type OutboundRequest,
 } from "@/shared/lib/outbound/transport";
+import { attemptLimits, callTimeoutMs } from "./call-limits";
 import type { ServiceContext } from "./caller-context";
 import type { ExternalServiceDefinition } from "./define-external-service";
 import { reportServiceCall, type ServiceCallProblem } from "./observe";
@@ -19,14 +19,15 @@ import {
   errorForTransport,
   errorForUnexpectedBody,
   transportProblem,
+  withoutRetry,
 } from "./response-error";
-import { mayRepeat, waitBeforeRetryMs } from "./retry-policy";
+import {
+  clientMayRepeat,
+  isRepeatable,
+  waitBeforeRetryMs,
+} from "./retry-policy";
 import type { ServiceCallError } from "./service-call-error";
 import type { ServiceRequest, ServiceResponse } from "./service-request";
-
-const DEFAULT_TIMEOUT_MS = 10_000;
-const DEFAULT_MAX_RESPONSE_BYTES = 1_048_576;
-const CONNECT_TIMEOUT_MS = 5_000;
 
 export interface ServiceCall<R extends z.ZodType | null> {
   definition: ExternalServiceDefinition;
@@ -50,28 +51,6 @@ interface CallEnding<T> {
   requestId: string | null;
 }
 
-function callTimeoutMs<R extends z.ZodType | null>({
-  definition,
-  request,
-}: ServiceCall<R>): number {
-  const serviceLimit = definition.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  return Math.min(serviceLimit, request.timeoutMs ?? serviceLimit);
-}
-
-function attemptLimits(
-  definition: ExternalServiceDefinition,
-  remainingMs: number,
-): OutboundLimits {
-  return {
-    connectTimeoutMs: CONNECT_TIMEOUT_MS,
-    totalTimeoutMs: Math.min(
-      definition.attemptTimeoutMs ?? remainingMs,
-      remainingMs,
-    ),
-    maxResponseBytes: definition.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES,
-  };
-}
-
 async function readAnswer<R extends z.ZodType | null>(
   { definition, request }: ServiceCall<R>,
   { status, headers, body }: OutboundAnswer,
@@ -86,9 +65,15 @@ async function readAnswer<R extends z.ZodType | null>(
   }
 
   const parsed = await parseResponse(request.response, body);
-  return parsed.ok
-    ? { ok: true, status, value: parsed.value }
-    : { ok: false, error: errorForUnexpectedBody(definition.id, status) };
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      error: errorForUnexpectedBody(definition.id, status),
+      problem: parsed.problem,
+    };
+  }
+
+  return { ok: true, status, value: parsed.value };
 }
 
 async function sendOnce<R extends z.ZodType | null>(
@@ -137,9 +122,10 @@ async function sendWithRetries<R extends z.ZodType | null>(
   env: ExternalServiceEnv,
   startedAt: number,
 ): Promise<CallEnding<ServiceResponse<R>>> {
+  const { definition, request, signal } = call;
   const prepared = prepareRequest(call, env);
-  const canRepeat = mayRepeat(call.request);
-  const deadline = startedAt + callTimeoutMs(call);
+  const canRepeat = clientMayRepeat(request);
+  const deadline = startedAt + callTimeoutMs(definition, request.timeoutMs);
   const remainingMs = () => deadline - performance.now();
 
   for (let attempts = 1; ; attempts += 1) {
@@ -160,7 +146,7 @@ async function sendWithRetries<R extends z.ZodType | null>(
       return { result, attempts, requestId };
     }
 
-    await waitFor(waitMs, call.signal);
+    await waitFor(waitMs, signal);
   }
 }
 
@@ -206,7 +192,7 @@ function report<R extends z.ZodType | null>(
 export async function callService<R extends z.ZodType | null>(
   call: ServiceCall<R>,
 ): Promise<ServiceResponse<R>> {
-  const { definition, signal } = call;
+  const { definition, request, signal } = call;
   const startedAt = performance.now();
   const env = definition.env();
   const ending =
@@ -222,7 +208,8 @@ export async function callService<R extends z.ZodType | null>(
   report(call, ending, startedAt);
 
   if (!ending.result.ok) {
-    throw ending.result.error;
+    const { error } = ending.result;
+    throw isRepeatable(request) ? error : withoutRetry(error);
   }
 
   return ending.result.value;

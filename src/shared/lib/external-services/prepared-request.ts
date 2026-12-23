@@ -6,7 +6,7 @@ import type {
   OutboundRequest,
 } from "@/shared/lib/outbound/transport";
 import { encodeContext, type ServiceContext } from "./caller-context";
-import { requestTarget } from "./request-target";
+import { requestTarget, ServiceRequestError } from "./request-target";
 import type { ServiceRequest } from "./service-request";
 import { signedHeaders } from "./signed-request";
 
@@ -25,6 +25,24 @@ interface PreparedRequest {
   idempotencyKey: string | null;
   secrets: readonly string[];
   fixedHeaders: Record<string, string>;
+}
+
+function stringified(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    // WHY: the TypeError names the properties of the body, so it must not leave this function.
+    return undefined;
+  }
+}
+
+function jsonText(body: unknown): string {
+  const text = stringified(body);
+  if (text === undefined) {
+    throw new ServiceRequestError("the body cannot be sent as JSON");
+  }
+
+  return text;
 }
 
 function signingSecrets({
@@ -48,8 +66,7 @@ export function prepareRequest(
   { context, request, signal }: RequestInput,
   env: ExternalServiceEnv,
 ): PreparedRequest {
-  const body =
-    request.body === undefined ? undefined : JSON.stringify(request.body);
+  const body = request.body === undefined ? undefined : jsonText(request.body);
 
   return {
     url: requestTarget(env.url, request.path, request),

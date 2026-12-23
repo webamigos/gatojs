@@ -21,13 +21,17 @@ function isWorthRepeating({ status, problem }: FailedAttempt): boolean {
   );
 }
 
-export function mayRepeat(request: ServiceRequest<z.ZodType | null>): boolean {
-  // WHY: a job has its own attempts; a second layer would multiply the load on a failing service.
-  if (isInJobScope()) {
-    return false;
-  }
-
+export function isRepeatable(
+  request: ServiceRequest<z.ZodType | null>,
+): boolean {
   return request.method === "GET" || typeof request.idempotencyKey === "string";
+}
+
+export function clientMayRepeat(
+  request: ServiceRequest<z.ZodType | null>,
+): boolean {
+  // WHY: a job has its own attempts; a second layer would multiply the load on a failing service.
+  return isRepeatable(request) && !isInJobScope();
 }
 
 export function waitBeforeRetryMs(input: {

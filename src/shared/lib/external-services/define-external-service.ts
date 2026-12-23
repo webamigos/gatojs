@@ -2,6 +2,7 @@ import "server-only";
 import type { ExternalServiceEnv } from "@gatojs/env";
 import type { z } from "zod";
 import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
+import { assertServiceLimits, type ServiceLimits } from "./call-limits";
 import {
   callerContext,
   systemContext,
@@ -13,12 +14,9 @@ import type { ServiceRequest, ServiceResponse } from "./service-request";
 
 const SERVICE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
-export interface ExternalServiceDefinition {
+export interface ExternalServiceDefinition extends ServiceLimits {
   id: string;
   env: () => ExternalServiceEnv | null;
-  timeoutMs?: number;
-  attemptTimeoutMs?: number;
-  maxResponseBytes?: number;
 }
 
 export interface ExternalService {
@@ -73,6 +71,7 @@ export function defineExternalService(
 ): ExternalService {
   const { id } = definition;
   assertValidId(id);
+  assertServiceLimits(definition);
 
   return {
     id,

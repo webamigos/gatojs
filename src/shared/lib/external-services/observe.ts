@@ -1,9 +1,11 @@
 import { logger } from "@/shared/lib/logger";
 import type { SafeFetchErrorCode } from "@/shared/lib/outbound/safe-fetch-error";
 import type { OutboundMethod } from "@/shared/lib/outbound/transport";
+import type { ResponseProblem } from "./response-body";
 import { isRefusedIdentity } from "./response-error";
 
-export type ServiceCallProblem = SafeFetchErrorCode | "not-configured";
+export type ServiceCallProblem =
+  SafeFetchErrorCode | ResponseProblem | "not-configured";
 
 export interface ServiceCallOutcome {
   service: string;
