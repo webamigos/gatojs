@@ -5,6 +5,10 @@
     "devtools.mail": {
       "stability": "experimental",
       "description": "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden"
+    },
+    "devtools.services": {
+      "stability": "experimental",
+      "description": "Services tab: path template, status, attempts, duration and caller of each external service call in the request; error code and problem of a failed one"
     }
   }
 }

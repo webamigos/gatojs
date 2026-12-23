@@ -9,5 +9,14 @@
     "no-template": "No template",
     "attachments": "Attachments",
     "preview": "Message preview"
+  },
+  "services": {
+    "title": "Services",
+    "empty": "No service calls in this request",
+    "system-call": "System call",
+    "attempts": "Attempts",
+    "organization": "Organization",
+    "user": "User",
+    "request": "Request"
   }
 }

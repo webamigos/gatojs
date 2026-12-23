@@ -8,4 +8,11 @@ export const devtoolsTabs = [
     kinds: ["devtools.mail"],
     component: () => import("./components/mail-tab"),
   }),
+  defineDevtoolsTab({
+    id: "devtools.services",
+    priority: 70,
+    label: "Services",
+    kinds: ["devtools.service-call"],
+    component: () => import("./components/services-tab"),
+  }),
 ];

@@ -34,6 +34,10 @@ describe("devtools extension points file", () => {
           description:
             "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden",
         },
+        "devtools.services": {
+          stability: "experimental",
+          description: expect.stringMatching(/^Services tab: \S/),
+        },
       },
     });
   });
