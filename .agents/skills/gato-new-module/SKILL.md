@@ -96,6 +96,15 @@ Works the same from a command, a subscriber and a job handler (it is worker-safe
 - No `npm run db:generate` after a migration: TypeScript doesn't know the model (`Property '<x>' does not exist on type 'PrismaClient'`).
 - A cross-organization read, and raw SQL, only through `withoutTenantScope(reason, fn)` with a reason. Usually this means a missing filter, not a need for an exception. A page needs the exit even when it works without one: another component may set the organization scope first. A subscriber that looks up all organizations of a user needs it too.
 - "is outside the organization of this request": the query names another organization, or a list in `include` or `select` has no filter of its own. Add `where: { organizationId }` to the list. A to-one relation such as `include: { customer: true }` needs none.
+- The same error also stops these forms (`"warn"` only logs them):
+
+  | Refused                                                                                                         | Write instead                                                                                                                |
+  | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+  | `customer: { disconnect: true }` in an invoice update                                                           | `customerId: null`                                                                                                           |
+  | `customer: { connect: { id } }`                                                                                 | `customer: { connect: { id, organizationId } }`                                                                              |
+  | `invoiceLine.findUnique({ where: { id }, include: { invoice: true } })`, a child table without `organizationId` | start from the parent: `invoice.findFirst({ where: { organizationId, lines: { some: { id } } }, include: { lines: true } })` |
+  | `organization.findUnique({ where: { slug } })`                                                                  | `where: { id: organizationId }`                                                                                              |
+
 - A route handler or a hand-written action (also one inside a page) does all its work in one wrapper; `runCommand` and pages need none:
 
   ```ts
