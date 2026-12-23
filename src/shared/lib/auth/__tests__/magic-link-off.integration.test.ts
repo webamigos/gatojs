@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),

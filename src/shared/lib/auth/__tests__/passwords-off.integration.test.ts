@@ -6,7 +6,9 @@ const { settings } = vi.hoisted(() => ({
   settings: { auth: { magicLink: true, password: { enabled: false } } },
 }));
 
-vi.mock("@/gato.config", () => ({ default: settings }));
+vi.mock("@/gato.config", () => ({
+  default: { ...settings, security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/server-registry.generated", async () => ({
   ...(await import("@/test/message-registry")).messageRegistry(),
   signupFieldDefinitions: [],
