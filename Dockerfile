@@ -48,6 +48,7 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 
 RUN cd /tmp && npm init -y > /dev/null 2>&1 \
+    && npm pkg set 'overrides.@prisma/config.effect=3.22.6' 'overrides.prisma.mysql2=3.27.0' \
     && npm install prisma@7.10.1 dotenv@17.4.2 > /dev/null 2>&1 \
     && cp -rP /tmp/node_modules/* /app/node_modules/ \
     && mkdir -p /app/node_modules/.bin \
