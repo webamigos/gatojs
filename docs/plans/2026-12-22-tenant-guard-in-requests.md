@@ -323,7 +323,7 @@ Exits, `withoutTenantScope(reason, …)`:
 | `src/features/users/services/commands/row-locks.ts:33`, `lockMembershipsOfUser`                | `users: lock the memberships of a user`                                           |
 | `src/features/jobs/outbox/insert.ts:78`                                                        | `jobs: wake the relay`. The early return for a job scope at `:75` stays before it |
 | `src/features/organizations/services/queries/default-organization-query.ts:9-41`               | `organizations: first organization of a user`                                     |
-| `src/features/organizations/services/signup-membership.ts:74`                                  | `sign-up: sign-up: invitation lookup by id and email`                     |
+| `src/features/organizations/services/signup-membership.ts:74`                                  | `sign-up: sign-up: invitation lookup by id and email`                             |
 | `src/shared/lib/auth/signup-decision.ts:57`                                                    | `sign-up: pending invitations of an email`                                        |
 | `src/features/organizations/services/queries/switchable-organizations-query.ts:19`, `:34`      | `organizations: switcher list`                                                    |
 | `src/features/jobs/services/queries/jobs-overview-query.ts:115`                                | `jobs admin: names of organizations with failed jobs`                             |
