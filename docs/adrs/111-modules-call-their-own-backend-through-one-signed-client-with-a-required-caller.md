@@ -27,7 +27,9 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 - The caller is an `OrgContext`, the `ctx` of an organization job, or a `JobOrigin` with an organization (for example in a route that uses an API key). It never comes from input.
 - The `gato-context` header is base64url JSON: `v`, `service`, `organizationId`, `reason` (system calls only), `actor`, `serviceMode` and `impersonatedBy`. It has no name, email, role or permission: GatoJS has already decided that the action is allowed.
 - During impersonation the actor is the impersonated user, and `impersonatedBy` is the real person. A job does not know about impersonation, so the field is absent there.
-- Inside an organization job, a caller of another organization is refused. In a request with an organization, a caller of another organization than the one of the request is refused as well, whatever `security.requestTenantGuard` says. The way out is `withoutTenantScope` or `runForOrganization` ([ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md)). The scope of a job goes before the one of a request. Without either, for example in a script, nothing is compared.
+- Inside an organization job, a caller of another organization is refused. In a request with an organization, a caller of another organization than the one of the request is refused as well, whatever `security.requestTenantGuard` says. The way out is `withoutTenantScope` or `runForOrganization` ([ADR-110](110-a-request-runs-in-the-scope-of-its-organization-and-the-tenant-guard-refuses-queries-that-leave-it.md)). The scope of a job goes before the one of a request. Without either, nothing is compared.
+- **The check in a request works only inside the scope of the request.** `runCommand` opens it, and `getOrgContext()` sets it for a page. A route handler or a hand-written server action opens it with `runInRequestOrganization(context, fn)` around all its work, after the service mode confirmation. Without that, a caller of any organization is sent. A script and a system job have no scope.
+- With `security.requestTenantGuard: "warn"`, a command called inside `withoutTenantScope` does not open its own scope, so its calls are not compared. The guard logs `command-inside-exit`. With `"error"` the command opens its scope and the calls are compared.
 
 ### Signature
 
@@ -52,6 +54,7 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 - By default a call has 10 seconds in total, with DNS and retries, and a response of at most 1 MiB. A call can lower its time, not raise it. `attemptTimeoutMs` limits one attempt; without it, a service that never answers uses all the time and leaves none for a retry.
 - **The schema runs after the timeout has ended**, and an abort does not stop it. Do not use slow async schemas.
 - The client repeats a `GET` or a write with a key, at most twice, after about 200 ms and 1 second. It does so after a failed connection, a timeout, `429`, `502`, `503` or `504`, but not after a DNS or TLS failure or a refused address. A longer `Retry-After` wins. A wait that does not fit in the time left ends the call.
+- In an organization job, `ctx` as the caller also stops the request when the job times out or the worker shuts down. A system job has no such caller. It passes `signal: ctx.signal` in the request, for `callAsSystem` and for `call` with a `JobOrigin`. Otherwise the request goes on, and the next attempt can send a second one next to it.
 - In a job the client sends once. The attempts of the job do the rest.
 - **A write with `idempotencyKey: null` is never repeated after a failed call**, neither by the client nor by a job: its error is always `retryable: false`.
 - **A job can still run again without a failed call.** After a job timeout, the next attempt starts from the beginning. After a worker crash, BullMQ runs the job once more. So a write from a job needs a key, from `ctx.jobId` or from the row. `attempts: 1` stops the repeat after a timeout, but not the one after a crash (`maxStalledCount: 1` in `src/features/jobs/runtime/consumer.ts`).
@@ -61,14 +64,14 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 - A failed call throws `ServiceCallError` with a `code`, `retryable` and `status`, and no `cause`. There are seven shared codes, `core.external-*`. A call can map an error code of the service to a code of the module with `errors`. Text from the service is never shown.
 - `handleCommandError` returns the code to the user. A job stops when `retryable` is `false`.
 - `ServiceRequestError` is a mistake in the calling code. Nothing is sent, and a job does not retry it.
-- A failed call gives one log line (an aborted one gives none), with the path template and without the query, body, headers, response or resolved address. `401`, `403` and a missing configuration are errors; the rest are warnings.
+- The client writes one log line for a failed call (none for an aborted one), with the path template and without the query, body, headers, response or resolved address. `401`, `403` and a missing configuration are errors; the rest are warnings. In a command, `handleCommandError` adds its own line at info level, also without text from the service.
 
 ### Writes on both sides
 
 - There is no shared transaction. Never call a service inside `prisma.$transaction`: it holds a database connection, and a rollback does not undo the call.
 - When both sides change, the command saves a pending row and enqueues a job with the same `tx`. The job calls the service and updates the row.
 - After a timeout or a bad response to a write, the result is unknown. The service may have done the work.
-- Deleting an organization does not reach the service. A subscriber of `organizations.deleted` enqueues a system job. That job uses `call` with a `JobOrigin` that names the deleted organization.
+- Deleting an organization does not reach the service. A subscriber of `organizations.deleted` enqueues a system job. That job uses `call` with a `JobOrigin` that names the deleted organization, and passes `signal: ctx.signal`.
 
 ### Tests
 
@@ -110,6 +113,7 @@ Tests without a path are in `src/shared/lib/external-services/__tests__/`. The d
 | Path, parameters and query                             | `request-target.test.ts`                                                                                                                                   |
 | Context, and its absence of personal data              | `caller-context.test.ts`                                                                                                                                   |
 | Organization of a caller and system calls inside a job | `service-call-request.test.ts`                                                                                                                             |
+| An entry point opens the scope of the request          | `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts`                                                                                |
 | Organization of a caller in a request                  | `service-call-request-organization.test.ts`                                                                                                                |
 | Signature and key rotation                             | `signed-request.test.ts`, `service-call-request.test.ts`                                                                                                   |
 | Env variables                                          | `packages/env/src/__tests__/external-service.test.ts`                                                                                                      |
@@ -126,6 +130,7 @@ No test holds these rules. The skills `gato-code-review` and `gato-security-revi
 
 - a service is called through this client, not with `fetch`;
 - the caller does not come from input;
+- a system job passes `signal: ctx.signal`;
 - `path` has no id written into it;
 - a write from a job has a key, and a key does not use `ctx.attempt`;
 - no call inside `prisma.$transaction`;

@@ -13,14 +13,14 @@ Run `git diff --no-renames --name-only origin/<base>` (it lists both the old and
 
 Paths:
 
-- `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mail/**`, `src/shared/lib/security-headers.ts`
+- `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mail/**`, `src/shared/lib/external-services/**`, `src/shared/lib/outbound/**`, `src/shared/lib/security-headers.ts`
 - `src/features/{auth,organizations,users,uploads,api-keys,encryption}/**`
 - `src/app/api/**`, `next.config.ts`, `packages/env/**`, `src/env.ts`, `.env.example`
 - `prisma/schema/**`, `Dockerfile`, `docker/**`, `docker-compose*.yml`, `deploy/helm/**`, `.github/workflows/**`
 - `package.json`, `package-lock.json`
 - any changed file under `src/features/*/services/**` or `src/app/**` that mentions `organizationId`, `getOrgContext`, `withoutTenantScope` or `requireModuleAccess` (a tenant-scope change in a module not listed above must still trigger)
 
-Keywords in the diff: `"use server"`, `route.ts`, `withoutTenantScope`, `$queryRaw`, `$executeRaw`, `dangerouslySetInnerHTML`, `child_process`, `fetch(` or `new URL(` with a non-literal argument, `redirect(`, `cookies(`, `headers()`, `NEXT_PUBLIC_`, `serviceMode`, `getOrgContext`, `organizationId`.
+Keywords in the diff: `"use server"`, `route.ts`, `withoutTenantScope`, `$queryRaw`, `$executeRaw`, `dangerouslySetInnerHTML`, `child_process`, `fetch(` or `new URL(` with a non-literal argument, `redirect(`, `cookies(`, `headers()`, `NEXT_PUBLIC_`, `serviceMode`, `getOrgContext`, `organizationId`, `defineExternalService`, `callAsSystem`, `safeFetch`.
 
 A new dependency in `package.json` also runs the review.
 

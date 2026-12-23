@@ -34,8 +34,9 @@ Two sub-agents run in parallel, each with fresh context: no shared conversation,
 
 A call to a backend service (`defineExternalService`, `src/shared/lib/external-services/`):
 
-- The caller comes from `getOrgContext()`, `requireModuleAccess()`, a job's `ctx` or the context of an API key, never from input. `call` refuses a caller of another organization than the running job or the request, but it compares nothing where neither has an organization (a script, a system job). A call inside `withoutTenantScope` or `runForOrganization` needs a real reason.
+- The caller comes from `getOrgContext()`, `requireModuleAccess()`, a job's `ctx` or the context of an API key, never from input. `call` refuses a caller of another organization than the running job or the request, but it compares nothing where neither has an organization: a script, a system job, and an action or route handler without `runInRequestOrganization(context, fn)` around its work. A call inside `withoutTenantScope` or `runForOrganization` needs a real reason.
 - `callAsSystem` only for a call that belongs to no organization, with a reason that says why.
+- A call from a system job passes `signal: ctx.signal`, also `call` with a `JobOrigin`. Otherwise the request goes on after the job has timed out.
 - `path` is a template with `params` (`/v1/reports/{reportId}`). It is logged as written, so an id written into it leaks to the logs.
 - No service call inside `prisma.$transaction`. When both sides change: a pending row and a job enqueued with the same `tx`.
 - `idempotencyKey` comes from the form, the row or `ctx.jobId`, never from `ctx.attempt`. A write from a job needs a key: with `null` a failed call is not repeated, but the job runs again after a timeout or a worker crash. `attempts: 1` stops only the repeat after a timeout.
