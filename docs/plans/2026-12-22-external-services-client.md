@@ -152,7 +152,7 @@ Total: 13 working days. Critical path after the webhooks release: E3 or E4, E5, 
 
 ## E1. Env helper for a service
 
-**Branch:** `feat/external-services-e1-env` · Depends on: none · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `feat/external-services-e1-env` · Depends on: none · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: every service needs the same three variables with the same checks. A wrong value must stop the app at startup, not at the first call. Spec D4.
 
@@ -197,7 +197,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- packages/env/src/externa
 
 ## E2. `ServiceCallError`, codes and job retries
 
-**Branch:** `feat/external-services-e2-errors` · Depends on: none · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/external-services-e2-errors` · Depends on: none · Status: done · Who: senior · Estimate: 1 day
 
 Why: a failed call must show the user a translated message in a command, and must be retried in a job only when that can help. A `DomainError` cannot do both: `toProcessorError` (`src/features/jobs/runtime/consumer.ts:66`) makes every `DomainError` final. Spec D7.
 
@@ -239,7 +239,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E3. Shared outbound transport and operator policy
 
-**Branch:** `feat/external-services-e3-transport` · Depends on: webhooks T6b, T7 and T10 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/external-services-e3-transport` · Depends on: webhooks T6b, T7 and T10 · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: `safeFetch` is built for URLs typed by an organization admin: `POST` only, public addresses only, the first 1,024 characters of the answer. A service URL comes from the operator and is usually private. The protection (resolve once, check every address, connect only to the checked one, follow no redirect) must exist once, not twice. Spec D5.
 
@@ -296,7 +296,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E4. Request building, context and signature
 
-**Branch:** `feat/external-services-e4-request` · Depends on: webhooks T6b and T10 · Status: todo · Who: senior · Estimate: 1.5 days
+**Branch:** `feat/external-services-e4-request` · Depends on: webhooks T6b and T10 · Status: done · Who: senior · Estimate: 1.5 days
 
 Why: the signature protects the organization, the path and the body only if both sides build exactly the same text. These are pure functions, so they are tested without a network and against a fixed vector. Spec D2, D3, D6.
 
@@ -344,7 +344,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; `npm run test:
 
 ## E5. The client: calls, retries, errors, logs
 
-**Branch:** `feat/external-services-e5-client` · Depends on: E1, E2, E3, E4 · Status: todo · Who: senior · Estimate: 2 days
+**Branch:** `feat/external-services-e5-client` · Depends on: E1, E2, E3, E4 · Status: done · Who: senior · Estimate: 2 days
 
 Why: this is what a module uses. It joins the earlier parts and adds the rules that hand-written clients miss: no call without a caller, no repeat of a write without a key, no second retry layer in a job, no unvalidated response. Spec D2, D5 to D8, D10.
 
@@ -447,7 +447,6 @@ Behaviors 29 to 34 come from the review of E5. Behavior 30 makes D2 (`null` mean
 
 A job that times out in the middle of a write with a `null` key still runs again by the rules of the job, as it does after a crash of the worker. The guide (E8) says it: a write from a job needs a key. `attempts: 1` stops the repeat after a timeout, but not after a crash (`maxStalledCount: 1`).
 
-
 Decided while writing the tests:
 
 - **Time and random values.** The client has no test option. It reads time only through the global `Date` (or `performance`), waits with one global `setTimeout` of exactly the delay from `retryDelayMs`, and leaves `random` to its default `Math.random`. No `AbortSignal.timeout` and no `node:timers/promises`: fake timers do not reach them. The tests fake these globals and keep real sockets.
@@ -469,7 +468,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; `npm run test:
 
 ## E6. Test fake
 
-**Branch:** `feat/external-services-e6-fake` · Depends on: E5 · Status: todo · Who: senior · Estimate: 1 day
+**Branch:** `feat/external-services-e6-fake` · Depends on: E5 · Status: done · Who: senior · Estimate: 1 day
 
 Why: if module authors mock the whole client, nobody tests the signature, the validation or the error mapping. The fake replaces only the network. It is shaped like `captureMail` (`src/shared/lib/mail/testing.ts:23`). Spec D10.
 
@@ -511,7 +510,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E7. "Services" tab in the dev console (can be dropped)
 
-**Branch:** `feat/external-services-e7-devtools` · Depends on: E5 · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `feat/external-services-e7-devtools` · Depends on: E5 · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: a developer sees which calls a request made, how long they took and why one failed, without reading logs. Spec D10; the first task to drop when time is short.
 
@@ -545,7 +544,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code
 
 ## E8. ADR, ADR-66 amendment, skills, `AGENTS.md`
 
-**Branch:** `docs/external-services-e8-adr` · Depends on: E5, E6 · Status: todo · Who: junior with senior review · Estimate: 1 day
+**Branch:** `docs/external-services-e8-adr` · Depends on: E5, E6 · Status: done · Who: junior with senior review · Estimate: 1 day
 
 Why: several rules cannot be checked by a test: a call inside a transaction, a write before the service mode confirmation. Reviewers and agents must find them. Spec D5, D9, D14.
 
@@ -577,7 +576,7 @@ Gates: `npm run verify`; the `gato-code-review` skill.
 
 ## E9. Versions, release note, reviews, PR to `main`
 
-**Branch:** `chore/external-services-e9-release` · Depends on: E1 to E8 (E7 unless dropped) · Status: todo · Who: junior with senior review · Estimate: 0.5 day
+**Branch:** `chore/external-services-e9-release` · Depends on: E1 to E8 (E7 unless dropped) · Status: in progress · Who: junior with senior review · Estimate: 0.5 day
 
 Why: an integration branch bumps versions once (ADR-87).
 
@@ -652,14 +651,16 @@ Gates: the checks of the gatojs-docs repository.
 
 ## Versions (the one bump, in E9)
 
-Read the versions on `main` again at that moment; the webhooks release moves them first.
+One bump, on top of `feat/tenant-guard`.
 
-| Package or module                                | From (at the base) | Bump                                         | Why                                                                        |
-| ------------------------------------------------ | ------------------ | -------------------------------------------- | -------------------------------------------------------------------------- |
-| core                                             | 0.79.1             | minor                                        | the client, its fake, the codes, the shared transport, the dev console tab |
-| `@gatojs/env`                                    | 0.8.0              | minor                                        | `externalServiceEnvSchema`, `readExternalServiceEnv`                       |
-| `jobs`                                           | 0.14.1             | patch, `requiresCore` = the new core version | `toProcessorError` imports `ServiceCallError` from core                    |
-| `gatoFormat`, `packages/gato-cli`, other modules |                    | none                                         | no generated shape or manifest field changes                               |
+| Package or module             | From           | To        | `requiresCore` | Why                                                                        |
+| ----------------------------- | -------------- | --------- | -------------- | -------------------------------------------------------------------------- |
+| core                          | 0.81.0         | 0.82.0    | -              | the client, its fake, the codes, the shared transport, the dev console tab |
+| `@gatojs/env`                 | 0.8.0          | 0.9.0     | -              | `externalServiceEnvSchema`, `readExternalServiceEnv`                       |
+| `jobs`                        | 0.15.2         | 0.15.3    | `>=0.82.0`     | `toProcessorError` imports `ServiceCallError` from core                    |
+| other modules                 | -              | unchanged | unchanged      | no shipped file changed                                                    |
+| `gatoFormat`                  | 24             | unchanged | -              | no generated shape or manifest field changes                               |
+| `gato-cli`, `create-gato-app` | 0.40.0, 0.6.13 | unchanged | -              | no change in these packages                                                |
 
 ## Not in this plan
 
