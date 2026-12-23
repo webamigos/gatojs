@@ -397,7 +397,7 @@ export function defineExternalService(
 - `response-error.ts`: `export function errorForStatus(service: string, status: number, body: Buffer, known: Readonly<Record<string, string>>): ServiceCallError`; `export function errorForTransport(service: string, error: unknown): ServiceCallError`.
 - `retry-policy.ts`: which failures are repeated, and the schedule `[200, 1000]` for `retryDelayMs`.
 - `observe.ts`: `export function reportServiceCall(outcome: ServiceCallOutcome): void`, the one place that logs; E7 adds the dev console record here. `ServiceCallOutcome` holds `service`, `method`, `path` (the template), `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId` (the last `webhook-id`), `organizationId`, `actorUserId`.
-- `src/shared/lib/outbound/retry.ts`: no change. T7 added the parser as `parseRetryAfter(value, now)`, so there is no `retryAfterSecondsFrom`; behavior 25 is covered by `parse-retry-after.test.ts` (a past date only through `retryDelayMs`).
+- `src/shared/lib/outbound/retry.ts`: no change. T7 added the parser as `parseRetryAfter(value, now)`, so there is no `retryAfterSecondsFrom`; behavior 25 is covered by `parse-retry-after.test.ts`.
 - `index.ts` exports `defineExternalService`, `ServiceCallError`, `ServiceRequestError` and the public types.
 
 Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxResponseBytes` 1,048,576; connect timeout 5,000. A call's `timeoutMs` can only lower the service's value.
@@ -433,6 +433,7 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 25. `parseRetryAfter`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
 26. `src/shared/lib/external-services/index.ts` exports exactly `defineExternalService`, `ServiceCallError` and `ServiceRequestError` (runtime names).
 27. Two calls of two organizations at the same time on one service -> each request has its own context, idempotency key, `webhook-id` and signature, and each call gets its own answer, also when the answers come in the reverse order.
+28. Inside `runInOrganizationScope(ORG-1, …)`, `callAsSystem("nightly cleanup", …)` -> `ServiceRequestError` `a job of an organization cannot call a service as the system`, nothing sent, no log line. In a system job (`runInJobScope` without an organization scope) -> sent.
 
 Decided while writing the tests:
 
@@ -445,7 +446,7 @@ Decided while writing the tests:
 
 ### Mutations to kill
 
-- The scope check removed -> 4. A retry allowed for a `null` key, for `500`, or in a job -> 12, 13, 15. The same `webhook-id` on a retry -> 11. A row of either mapping changed -> 7, 8. The schema result not used (raw JSON returned) -> 1, 9. `Object.hasOwn` replaced by a plain lookup -> 10. Known errors applied to `401` -> 10. The wait not compared with the time left -> 14. `Math.min` changed to `Math.max` -> 17. The filled path logged -> 22.
+- The scope check removed -> 4, 28. A retry allowed for a `null` key, for `500`, or in a job -> 12, 13, 15. The same `webhook-id` on a retry -> 11. A row of either mapping changed -> 7, 8. The schema result not used (raw JSON returned) -> 1, 9. `Object.hasOwn` replaced by a plain lookup -> 10. Known errors applied to `401` -> 10. The wait not compared with the time left -> 14. `Math.min` changed to `Math.max` -> 17. The filled path logged -> 22.
 
 Done when: behaviors pass, `npm run verify` is green (the worker graph test included), and `gato-security-review` reports no finding.
 

@@ -3,7 +3,9 @@ import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-ho
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ServiceRequestError } from "@/shared/lib/external-services";
+import { runInJobScope } from "@/shared/lib/jobs";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
+import { captureLogs } from "@/test/logs";
 import {
   CALLER,
   endWorld,
@@ -319,6 +321,44 @@ describe("a system call", () => {
     ).rejects.toBeInstanceOf(ServiceRequestError);
 
     expect(server.arrivals).toHaveLength(0);
+  });
+});
+
+describe("a system call inside a job", () => {
+  it("is refused in a job of an organization, without a request or a log", async () => {
+    const server = await startService(FOUND);
+    const logs = captureLogs();
+
+    try {
+      await expect(
+        runInOrganizationScope(ORG_1, () =>
+          reportsAt(server.url).callAsSystem("nightly cleanup", GET_REPORT),
+        ),
+      ).rejects.toThrow(
+        new ServiceRequestError(
+          "a job of an organization cannot call a service as the system",
+        ),
+      );
+    } finally {
+      logs.restore();
+    }
+
+    expect(server.arrivals).toHaveLength(0);
+    expect(logs.records).toEqual([]);
+  });
+
+  it("is sent in a system job", async () => {
+    const server = await startService(FOUND);
+
+    await runInJobScope(() =>
+      reportsAt(server.url).callAsSystem("nightly cleanup", GET_REPORT),
+    );
+
+    expect(server.arrivals).toHaveLength(1);
+    expect(sentContext(server.arrivals[0])).toMatchObject({
+      organizationId: null,
+      reason: "nightly cleanup",
+    });
   });
 });
 

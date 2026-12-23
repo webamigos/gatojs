@@ -43,6 +43,10 @@ describe("parseRetryAfter", () => {
     },
   );
 
+  it("reads a date in the past as 0 seconds", () => {
+    expect(parseRetryAfter("Sat, 19 Dec 2026 09:00:00 GMT", NOW)).toBe(0);
+  });
+
   it("rounds the time between two seconds up", () => {
     expect(
       parseRetryAfter(
