@@ -9,7 +9,14 @@ import {
   startService,
 } from "./service-world";
 
-const WRONG_LIMITS = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
+const WRONG_LIMITS = [
+  0,
+  -1,
+  1.5,
+  Number.NaN,
+  Number.POSITIVE_INFINITY,
+  2_147_483_648,
+];
 const LIST = { method: "GET", path: "/v1/reports", response: null } as const;
 
 beforeEach(() => freezeTime());
@@ -22,15 +29,14 @@ describe.each(["timeoutMs", "attemptTimeoutMs", "maxResponseBytes"] as const)(
       expect(() =>
         reportsAt("http://reports:8000", { [field]: value }),
       ).toThrow(
-        new ServiceRequestError(`${field} must be a positive whole number`),
+        new ServiceRequestError(
+          `${field} must be a whole number from 1 to 2147483647`,
+        ),
       );
     });
 
-    it("can be 1 or left out", () => {
-      expect(reportsAt("http://reports:8000", { [field]: 1 }).id).toBe(
-        "reports",
-      );
-      expect(reportsAt("http://reports:8000", { [field]: undefined }).id).toBe(
+    it.each([1, 2_147_483_647, undefined])("can be %s", (value) => {
+      expect(reportsAt("http://reports:8000", { [field]: value }).id).toBe(
         "reports",
       );
     });
@@ -44,10 +50,23 @@ describe("the limit timeoutMs of a call", () => {
     await expect(
       reportsAt(server.url).call(CALLER, { ...LIST, timeoutMs: value }),
     ).rejects.toThrow(
-      new ServiceRequestError("timeoutMs must be a positive whole number"),
+      new ServiceRequestError(
+        "timeoutMs must be a whole number from 1 to 2147483647",
+      ),
     );
 
     expect(server.arrivals).toHaveLength(0);
+  });
+
+  it("can be 2147483647", async () => {
+    const server = await startService({ status: 204 });
+
+    await reportsAt(server.url).call(CALLER, {
+      ...LIST,
+      timeoutMs: 2_147_483_647,
+    });
+
+    expect(server.arrivals).toHaveLength(1);
   });
 });
 

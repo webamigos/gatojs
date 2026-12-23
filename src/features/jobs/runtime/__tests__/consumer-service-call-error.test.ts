@@ -39,12 +39,14 @@ describe("toProcessorError with a ServiceCallError", () => {
 describe("toProcessorError with a ServiceRequestError", () => {
   it("makes it final with its message, because it is a mistake in the code", () => {
     const mapped = toProcessorError(
-      new ServiceRequestError("timeoutMs must be a positive whole number"),
+      new ServiceRequestError(
+        "timeoutMs must be a whole number from 1 to 2147483647",
+      ),
     );
 
     expect(mapped).toBeInstanceOf(UnrecoverableError);
     expect((mapped as Error).message).toBe(
-      "timeoutMs must be a positive whole number",
+      "timeoutMs must be a whole number from 1 to 2147483647",
     );
   });
 });

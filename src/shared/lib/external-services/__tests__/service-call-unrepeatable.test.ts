@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import dns from "node:dns/promises";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { runInJobScope } from "@/shared/lib/jobs";
+import { captureLogs } from "@/test/logs";
 import {
   CALLER,
   closedPortUrl,
@@ -33,6 +35,29 @@ const FAILING_STATUSES = [
   [503, "core.external-unavailable"],
   [504, "core.external-timeout"],
 ] as const;
+
+async function unresolvedUrl(): Promise<string> {
+  vi.spyOn(dns, "lookup").mockRejectedValue(new Error("getaddrinfo ENOTFOUND"));
+  return "http://reports:8000";
+}
+
+async function metadataUrl(): Promise<string> {
+  vi.spyOn(dns, "lookup").mockResolvedValue([
+    { address: "169.254.169.254", family: 4 },
+  ] as never);
+  return "http://reports:8000";
+}
+
+async function withoutTlsUrl(): Promise<string> {
+  const { url } = await startService({ status: 200 });
+  return url.replace("http:", "https:");
+}
+
+const NOTHING_SENT: [string, string, () => Promise<string>][] = [
+  ["a failed lookup", "dns", unresolvedUrl],
+  ["a blocked address", "blocked-address", metadataUrl],
+  ["a failed TLS handshake", "tls", withoutTlsUrl],
+];
 
 beforeEach(() => freezeTime());
 afterEach(endWorld);
@@ -94,6 +119,21 @@ describe("a write without a key tells a job not to send it again", () => {
     });
   });
 
+  it.each(NOTHING_SENT)("after %s (%s)", async (_label, problem, urlOf) => {
+    const url = await urlOf();
+    const logs = captureLogs();
+
+    const ending = await runInJobScope(() =>
+      endingOf(reportsAt(url).call(CALLER, WITHOUT_KEY)),
+    );
+    logs.restore();
+
+    expect(ending).toMatchObject({
+      error: { code: "core.external-unavailable", retryable: false },
+    });
+    expect(logs.records[0]?.attributes?.problem).toBe(problem);
+  });
+
   it("after a connection lost when the request had arrived", async () => {
     const server = await startService("reset");
 
@@ -149,6 +189,21 @@ describe.each([
     expect(ending).toMatchObject({
       error: { code: "core.external-unavailable", retryable: true },
     });
+  });
+
+  it.each(NOTHING_SENT)("after %s (%s)", async (_label, problem, urlOf) => {
+    const url = await urlOf();
+    const logs = captureLogs();
+
+    const ending = await runInJobScope(() =>
+      endingOf(reportsAt(url).call(CALLER, request)),
+    );
+    logs.restore();
+
+    expect(ending).toMatchObject({
+      error: { code: "core.external-unavailable", retryable: true },
+    });
+    expect(logs.records[0]?.attributes?.problem).toBe(problem);
   });
 
   it("after a timeout", async () => {
