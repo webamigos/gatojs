@@ -495,7 +495,9 @@ Seams:
 6. An answer function sees the call: for `ORG-1` it returns one report, for `ORG-2` none -> an isolation test with two organizations reads two different results.
 7. `503` then `200` (a function that counts) on a `GET` -> success, two entries in `calls`, and no real waiting.
 8. A second fake for the same service without `restore()` -> `a fake for reports is already active`. Fakes for two services work at the same time. After `restore()` the real transport is back. `clear()` empties `calls` and keeps the answers.
-9. Importing `testing.ts` from production code -> an architecture test fails, with the same finder pattern as E3.
+9. Production code that imports `testing.ts` -> an architecture test fails with `<file> imports the fake of external services; only tests may use it` (`findServiceFakeViolations(root)` in `scripts/lib/architecture/service-fake-imports.ts`). `transport-override.ts` may be imported only by the client and by `testing.ts`; any other production import fails with the same message.
+10. Every error the fake raises itself (a missing answer, a signature that does not verify, an answer function that throws) reaches the caller unchanged, not as a `ServiceCallError`, and `restore()` throws the first of them again. A command that catches errors cannot hide a broken test.
+11. A second `on` for the same method and path replaces the first answer.
 
 ### Mutations to kill
 
