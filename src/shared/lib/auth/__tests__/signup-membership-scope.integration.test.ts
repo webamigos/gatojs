@@ -9,14 +9,15 @@ import {
 } from "vitest";
 import type { DomainEvent } from "@/shared/lib/events";
 
-const { guard, received, handlerScopes, handler } = vi.hoisted(() => ({
-  guard: { security: { requestTenantGuard: "error" } },
+const { received, handlerScopes, handler } = vi.hoisted(() => ({
   received: [] as unknown[],
   handlerScopes: [] as unknown[],
   handler: { fails: false },
 }));
 
-vi.mock("@/gato.config", () => ({ default: guard }));
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock("@/server-registry.generated", async () => {
   const { currentRequestOrganization } =
     await import("@/shared/lib/tenant-scope/request-organization");
@@ -31,7 +32,7 @@ vi.mock("@/server-registry.generated", async () => {
   return {
     ...(await import("@/test/message-registry")).messageRegistry(),
     env: (await import("@gatojs/env")).createEnv([]),
-    gatoConfig: guard,
+    gatoConfig: (await import("@/gato.config")).default,
     authPlugins: [],
     auditSinks: [],
     moduleCommandHooks: [],
@@ -70,6 +71,7 @@ import { captureMail } from "@/shared/lib/mail/testing";
 
 const mailCapture = captureMail();
 
+import gatoConfig from "@/gato.config";
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
 import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
@@ -85,6 +87,10 @@ let orgA: { id: string };
 let orgB: { id: string };
 let invitationId: string;
 let logs: LogCapture;
+
+function setGuardMode(requestTenantGuard: "error" | "warn") {
+  Object.assign(gatoConfig, { security: { requestTenantGuard } });
+}
 
 function signUp() {
   return auth.api.signUpEmail({
@@ -122,7 +128,7 @@ function eventsInB(actorUserId: string) {
 }
 
 beforeEach(async () => {
-  guard.security.requestTenantGuard = "error";
+  setGuardMode("error");
   received.length = 0;
   handlerScopes.length = 0;
   handler.fails = false;
@@ -159,10 +165,10 @@ afterAll(async () => {
 });
 
 describe("a sign-up with an invitation to B inside the request scope of A", () => {
-  it.each(["error", "warn"])(
+  it.each(["error", "warn"] as const)(
     "creates the user with one membership, in B, and no guard warning in %s mode",
     async (mode) => {
-      guard.security.requestTenantGuard = mode;
+      setGuardMode(mode);
 
       await signUpInA();
 
@@ -255,10 +261,10 @@ describe("a sign-up with an invitation to B whose sign-up handler fails", () => 
     await expectUndoneSignup(signUp);
   });
 
-  it.each(["error", "warn"])(
+  it.each(["error", "warn"] as const)(
     "leaves the same inside the request scope of A in %s mode",
     async (mode) => {
-      guard.security.requestTenantGuard = mode;
+      setGuardMode(mode);
 
       await expectUndoneSignup(signUpInA);
     },

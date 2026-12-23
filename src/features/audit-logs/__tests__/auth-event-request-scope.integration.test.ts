@@ -9,16 +9,15 @@ import {
 } from "vitest";
 import { serializeSignedCookie } from "better-call";
 
-const { guard } = vi.hoisted(() => ({
-  guard: { security: { requestTenantGuard: "error" } },
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
 }));
-
-vi.mock("@/gato.config", () => ({ default: guard }));
 
 import { captureMail } from "@/shared/lib/mail/testing";
 
 const mailCapture = captureMail();
 
+import gatoConfig from "@/gato.config";
 import { auth } from "@/shared/lib/auth";
 import { prisma } from "@/shared/lib/prisma";
 import {
@@ -39,6 +38,10 @@ let orgA: { id: string };
 let orgB: { id: string };
 let headers: Headers;
 let logs: LogCapture;
+
+function setGuardMode(requestTenantGuard: "error" | "warn") {
+  Object.assign(gatoConfig, { security: { requestTenantGuard } });
+}
 
 async function headersFor(userId: string, organizationId: string) {
   const { id } = await createSession({
@@ -91,7 +94,7 @@ function problemMessages() {
 }
 
 beforeEach(async () => {
-  guard.security.requestTenantGuard = "error";
+  setGuardMode("error");
   await resetDatabase();
   alice = await createUser({ email: "alice@both.example", role: "admin" });
   orgA = await createOrganization({
@@ -118,10 +121,10 @@ afterAll(async () => {
 });
 
 describe("the audit row of an invitation sent through better-auth", () => {
-  it.each(["error", "warn"])(
+  it.each(["error", "warn"] as const)(
     "belongs to B when A's request invites to B in %s mode",
     async (mode) => {
-      guard.security.requestTenantGuard = mode;
+      setGuardMode(mode);
 
       const invitation = await inA(() => inviteTo(orgB.id));
 
