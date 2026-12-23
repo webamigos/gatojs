@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { E2E_ADMIN, E2E_DATABASE_URL } from "./env";
 import {
@@ -74,6 +74,19 @@ async function deleteUserAndOwnedOrganizations(email: string): Promise<void> {
     );
     await db.query(`delete from users where email = $1`, [email]);
   });
+}
+
+function accountCard(page: Page, title: string): Locator {
+  return page
+    .locator('[data-slot="card"]')
+    .filter({ has: page.getByText(title, { exact: true }) });
+}
+
+// WHY: the code page answers 404 when auth.twoFactor is off, so this spec runs on both builds.
+async function twoFactorIsOn(page: Page): Promise<boolean> {
+  const response = await page.request.get(`${EN_PREFIX}/two-factor`);
+  expect([200, 404]).toContain(response.status());
+  return response.status() === 200;
 }
 
 async function superadminOpens(page: Page, baseURL: string, url: string) {
@@ -190,7 +203,18 @@ test.describe("impersonation v2: MULTI_ORG=false", () => {
     await expect(
       page.getByRole("button", { name: en("auth.change-password-submit") }),
     ).toBeDisabled();
-    await expect(page.getByText(en("users.blocked-hint"))).toBeVisible();
+    await expect(
+      accountCard(page, en("auth.change-password-title")).getByText(
+        en("users.blocked-hint"),
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      accountCard(page, en("auth.two-factor-title")).getByText(
+        en("auth.two-factor-blocked"),
+        { exact: true },
+      ),
+    ).toHaveCount((await twoFactorIsOn(page)) ? 1 : 0);
 
     const result = await page.evaluate(async () => {
       const response = await fetch("/api/auth/change-password", {

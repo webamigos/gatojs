@@ -34,6 +34,9 @@ const CODE_PAGE = /\/two-factor$/;
 const CODE_PAGE_FOR_ACCOUNT = /\/two-factor\?next=%2Faccount$/;
 const ACCOUNT_PAGE = /\/account$/;
 const HOME_PAGE = /\/dashboard$/;
+// WHY: zod calls new Function("") once per page to learn whether eval is allowed and catches the
+// refusal; every page with a zod form reports it, with or without two-factor sign-in.
+const ZOD_EVAL_PROBE = { effectiveDirective: "script-src", blockedURI: "eval" };
 const BACKUP_CODE = /^[a-zA-Z0-9]{5}-[a-zA-Z0-9]{5}$/;
 
 type NextCode = () => Promise<string>;
@@ -180,15 +183,23 @@ async function expectSignedOut(page: Page): Promise<void> {
   await expect(page).toHaveURL(SIGN_IN_PAGE);
 }
 
-async function collectAllPolicyViolations(page: Page): Promise<string[]> {
+async function collectPolicyViolationsExceptZodProbe(
+  page: Page,
+): Promise<string[]> {
   const violations = collectPolicyViolations(page);
-  await page.addInitScript(() => {
+  await page.addInitScript((zodProbe) => {
     window.addEventListener("securitypolicyviolation", (event) => {
+      if (
+        event.effectiveDirective === zodProbe.effectiveDirective &&
+        event.blockedURI === zodProbe.blockedURI
+      ) {
+        return;
+      }
       console.error(
         `Content Security Policy event: ${event.effectiveDirective} ${event.blockedURI}`,
       );
     });
-  });
+  }, ZOD_EVAL_PROBE);
   return violations;
 }
 
@@ -385,7 +396,7 @@ test.describe("two-factor sign-in on the overlay build", () => {
   test("the QR step and both views of the code page break no content security policy", async ({
     page,
   }) => {
-    const violations = await collectAllPolicyViolations(page);
+    const violations = await collectPolicyViolationsExceptZodProbe(page);
     await signIn(page, TESSA.email, TESSA.password);
     await openQrStep(page);
     await page.waitForLoadState("networkidle");
