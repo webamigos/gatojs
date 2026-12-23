@@ -10,12 +10,30 @@ import {
   vi,
 } from "vitest";
 
-// WHY: Postgres looks for a deadlock only after a second of waiting. The shorter time applies
-// to the connections of this file alone.
-vi.hoisted(() => {
+// WHY: Postgres looks for a deadlock only after deadlock_timeout. A shorter time, for the
+// connections of this file alone, needs a right that a plain owner of the database lacks.
+const { deadlockTimeoutMs } = await vi.hoisted(async () => {
+  const pg = await import("pg");
   const url = new URL(process.env.DATABASE_URL ?? "");
-  url.searchParams.set("options", "-c deadlock_timeout=100ms");
-  process.env.DATABASE_URL = url.toString();
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  try {
+    await client.query("SET deadlock_timeout = '100ms'");
+    url.searchParams.set("options", "-c deadlock_timeout=100ms");
+    process.env.DATABASE_URL = url.toString();
+  } catch (error) {
+    if ((error as { code?: string }).code !== "42501") {
+      throw error;
+    }
+  }
+  try {
+    const { rows } = await client.query<{ ms: number }>(
+      "SELECT setting::int AS ms FROM pg_settings WHERE name = 'deadlock_timeout'",
+    );
+    return { deadlockTimeoutMs: rows[0]?.ms ?? 1000 };
+  } finally {
+    await client.end();
+  }
 });
 
 import { prisma } from "@/shared/lib/prisma";
@@ -25,7 +43,7 @@ import { existingCallLog } from "@/shared/lib/call-log/shared-call-log";
 import { flushCallLogOnShutdown } from "@/shared/lib/call-log/shutdown";
 import { resetDatabase } from "../database";
 
-const LONGER_THAN_DEADLOCK_TIMEOUT_MS = 400;
+const TIME_TO_REACH_A_LOCK_MS = 300;
 const INSERT = "INSERT%api_call_logs%";
 const TRUNCATE = "TRUNCATE%";
 
@@ -62,9 +80,9 @@ async function untilItWaits(statement: string): Promise<void> {
   );
 }
 
-function pause(): Promise<void> {
+function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, LONGER_THAN_DEADLOCK_TIMEOUT_MS);
+    setTimeout(resolve, ms);
   });
 }
 
@@ -107,7 +125,7 @@ describe("resetDatabase after calls that nobody waited for", () => {
     const reset = resultOf(resetDatabase());
     await untilItWaits(TRUNCATE);
     const flushed = flushCallLog();
-    await pause();
+    await pause(deadlockTimeoutMs + TIME_TO_REACH_A_LOCK_MS);
     const insertsBehindTheTruncate = await waitingForALock(INSERT);
     await holder.query("COMMIT");
 
@@ -124,7 +142,7 @@ describe("resetDatabase after calls that nobody waited for", () => {
     await untilItWaits(INSERT);
 
     const reset = resultOf(resetDatabase());
-    await pause();
+    await pause(TIME_TO_REACH_A_LOCK_MS);
     const truncatesBehindTheInsert = await waitingForALock(TRUNCATE);
     await holder.query("COMMIT");
 
