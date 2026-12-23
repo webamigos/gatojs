@@ -20,20 +20,31 @@ export interface ServiceContext {
 }
 
 function isOrgContext(caller: ServiceCaller): caller is OrgContext {
-  return "userId" in caller;
+  const { userId }: { organizationId: string; userId?: string } = caller;
+  return userId !== undefined;
+}
+
+function isBlank(id: string | undefined): boolean {
+  return !id?.trim();
+}
+
+function userActor(userId: string): ServiceActor {
+  if (isBlank(userId)) {
+    throw new ServiceRequestError("A call on behalf of a user needs a user id");
+  }
+
+  return { type: "user", userId };
 }
 
 function jobActor(actorUserId: string | null): ServiceActor {
-  return actorUserId === null
-    ? { type: "system" }
-    : { type: "user", userId: actorUserId };
+  return actorUserId === null ? { type: "system" } : userActor(actorUserId);
 }
 
 export function callerContext(
   service: string,
   caller: ServiceCaller,
 ): ServiceContext {
-  if (!caller.organizationId) {
+  if (isBlank(caller.organizationId)) {
     throw new ServiceRequestError(
       "A call on behalf of a caller needs an organizationId",
     );
@@ -49,7 +60,7 @@ export function callerContext(
   if (isOrgContext(caller)) {
     return {
       ...shared,
-      actor: { type: "user", userId: caller.userId },
+      actor: userActor(caller.userId),
       impersonatedBy: caller.impersonatedBy,
     };
   }

@@ -397,7 +397,7 @@ export function defineExternalService(
 - `response-error.ts`: `export function errorForStatus(service: string, status: number, body: Buffer, known: Readonly<Record<string, string>>): ServiceCallError`; `export function errorForTransport(service: string, error: unknown): ServiceCallError`.
 - `retry-policy.ts`: which failures are repeated, and the schedule `[200, 1000]` for `retryDelayMs`.
 - `observe.ts`: `export function reportServiceCall(outcome: ServiceCallOutcome): void`, the one place that logs; E7 adds the dev console record here. `ServiceCallOutcome` holds `service`, `method`, `path` (the template), `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId` (the last `webhook-id`), `organizationId`, `actorUserId`.
-- `src/shared/lib/outbound/retry.ts`: `retryAfterSecondsFrom`, only if T7 did not add it.
+- `src/shared/lib/outbound/retry.ts`: no change. T7 added the parser as `parseRetryAfter(value, now)`, so there is no `retryAfterSecondsFrom`; behavior 25 is covered by `parse-retry-after.test.ts`.
 - `index.ts` exports `defineExternalService`, `ServiceCallError`, `ServiceRequestError` and the public types.
 
 Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxResponseBytes` 1,048,576; connect timeout 5,000. A call's `timeoutMs` can only lower the service's value.
@@ -430,11 +430,36 @@ Defaults: `timeoutMs` 10,000 for the whole call, with retries and DNS; `maxRespo
 22. Logs: a failed call gives exactly one line, `[SERVICE] Call failed`, with `service`, `method`, `path: "/v1/reports/{reportId}"`, `status`, `code`, `problem`, `attempts`, `durationMs`, `requestId`; level `warn`, or `error` for `401`, `403` and `not-configured`. A successful call and an aborted call -> no line. In no case does the log contain the filled path, the query, the body, a header, the response text or a resolved address (search the captured output for planted values).
 23. With an active trace -> the request has the `traceparent` of `activeTraceContext()`. Without one -> no such header.
 24. Definition id `Reports`, `""` or `reports/x` -> `ServiceRequestError` when declared.
-25. `retryAfterSecondsFrom`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
+25. `parseRetryAfter`: `"120"` -> `120`; `"Tue, 22 Dec 2026 09:01:00 GMT"` at `2026-12-22T09:00:00Z` -> `60`; a date in the past -> `0`; `"soon"` or `undefined` -> `undefined`.
+26. `src/shared/lib/external-services/index.ts` exports exactly `defineExternalService`, `ServiceCallError` and `ServiceRequestError` (runtime names).
+27. Two calls of two organizations at the same time on one service -> each request has its own context, idempotency key, `webhook-id` and signature, and each call gets its own answer, also when the answers come in the reverse order.
+28. Inside `runInOrganizationScope(ORG-1, …)`, `callAsSystem("nightly cleanup", …)` -> `ServiceRequestError` `a job of an organization cannot call a service as the system`, nothing sent, no log line. In a system job (`runInJobScope` without an organization scope) -> sent.
+29. A schema whose transform or refinement throws (`BigInt("secret text")`), sync or async -> `core.external-bad-response`, one log line, and `secret text` in no error, `cause` or log.
+30. A write with `idempotencyKey: null` that fails in any way (a refused connection, a timeout, `dns`, `tls`, `blocked-address`, `429`, any `5xx`) -> the same code as before, but `retryable: false`, so a job does not send it again. With a key, and for `GET`, `retryable` stays as in behaviors 7 and 8.
+31. `timeoutMs`, `attemptTimeoutMs` or `maxResponseBytes` of `0`, `-1`, `1.5`, `NaN`, `Infinity` or `2147483648` in the declaration -> `ServiceRequestError` `timeoutMs must be a whole number from 1 to 2147483647` (with the name of the field) when declared; `2147483647` is accepted (a longer Node timer fires after 1 ms). A call's `timeoutMs` -> the same error, nothing sent.
+32. A body that JSON cannot hold (a circular object, a `BigInt`, a function) -> `ServiceRequestError` `the body cannot be sent as JSON`, without a `cause` and without a property name of the body; nothing sent.
+33. `problem` in the log for a `2xx` answer that cannot be used: `not-json` for a body that is not JSON, `schema-mismatch` for one that does not match or whose transform throws. The issues of the schema are not logged, because they can quote the response.
+34. A `ServiceRequestError` in a job is final: `toProcessorError` -> `UnrecoverableError`, and the in-memory runtime makes one attempt. It is a mistake in the code, and a repeat cannot help.
+35. A caller without a usable identity is refused and nothing is sent. A blank `organizationId` (`"  "`) -> `ServiceRequestError` `A call on behalf of a caller needs an organizationId`. A blank `userId` in an `OrgContext` or a blank `actorUserId` in a job origin (`""`, `"  "`) -> `ServiceRequestError` `A call on behalf of a user needs a user id`. A job origin that also has `userId: undefined` is still a job origin: the actor is its `actorUserId`.
+
+Behaviors 29 to 34 come from the review of E5. Behavior 30 makes D2 (`null` means "never repeat this call") hold in jobs too; the "retries" column of the table in D7 is about calls that may be repeated.
+
+A job that times out in the middle of a write with a `null` key still runs again by the rules of the job, as it does after a crash of the worker. The guide (E8) says it: a write from a job needs a key, or `attempts: 1`.
+
+Left for later: when the tenant guard (`feat/tenant-guard`) is on `main`, `call` in a request also refuses a caller of another organization than the scope of the request.
+
+Decided while writing the tests:
+
+- **Time and random values.** The client has no test option. It reads time only through the global `Date` (or `performance`), waits with one global `setTimeout` of exactly the delay from `retryDelayMs`, and leaves `random` to its default `Math.random`. No `AbortSignal.timeout` and no `node:timers/promises`: fake timers do not reach them. The tests fake these globals and keep real sockets.
+- The client itself repeats only the transport problems `connect` and `timeout` (D8). `dns`, `tls` and `blocked-address` stay `retryable: true` for a job, but the client does not repeat them.
+- A wait that would use up all the remaining time does not fit: the call fails at once.
+- Known errors are ignored for `403` as well as `401`, because D7 gives both the same meaning. A `503` with a known code is still repeated.
+- `problem` in the log is the `SafeFetchErrorCode`, `not-configured`, or one of the two values of behavior 33; it is empty for an error status. A call that was never sent has `attempts: 0` and no `requestId`. The organization and the actor are in `ServiceCallOutcome`, not in the log line.
+- `request.signal` works together with the signal of a job context: the first abort wins. A signal that is already aborted sends nothing. No listener and no timer is left when a call ends.
 
 ### Mutations to kill
 
-- The scope check removed -> 4. A retry allowed for a `null` key, for `500`, or in a job -> 12, 13, 15. The same `webhook-id` on a retry -> 11. A row of either mapping changed -> 7, 8. The schema result not used (raw JSON returned) -> 1, 9. `Object.hasOwn` replaced by a plain lookup -> 10. Known errors applied to `401` -> 10. The wait not compared with the time left -> 14. `Math.min` changed to `Math.max` -> 17. The filled path logged -> 22.
+- The scope check removed -> 4, 28. A retry allowed for a `null` key, for `500`, or in a job -> 12, 13, 15. The same `webhook-id` on a retry -> 11. A row of either mapping changed -> 7, 8. The schema result not used (raw JSON returned) -> 1, 9. `Object.hasOwn` replaced by a plain lookup -> 10. Known errors applied to `401` -> 10. The wait not compared with the time left -> 14. `Math.min` changed to `Math.max` -> 17. The filled path logged -> 22.
 
 Done when: behaviors pass, `npm run verify` is green (the worker graph test included), and `gato-security-review` reports no finding.
 

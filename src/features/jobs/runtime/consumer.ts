@@ -1,6 +1,7 @@
 import type { Logger } from "@gatojs/observability";
 import { trace, type Tracer } from "@opentelemetry/api";
 import { UnrecoverableError, Worker } from "bullmq";
+import { ServiceRequestError } from "@/shared/lib/external-services/request-target";
 import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import {
   JobFailure,
@@ -68,6 +69,7 @@ export function toProcessorError(error: unknown): unknown {
   if (
     ((error instanceof JobFailure || error instanceof ServiceCallError) &&
       !error.retryable) ||
+    error instanceof ServiceRequestError ||
     error instanceof DomainError ||
     error instanceof JobPayloadMismatchError
   ) {
