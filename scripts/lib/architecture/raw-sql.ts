@@ -72,7 +72,7 @@ function rawSqlOf(file: string, source: string): Finding[] {
     if (isRawSql(node) && !isInsideExit(node, names)) {
       findings.push({
         key: file,
-        message: `${file}:${lineOf(node)} runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId.`,
+        message: `${file}:${lineOf(node)} runs raw SQL outside withoutTenantScope(reason, …). The guard cannot read SQL: put it in an exit with a reason and filter by organizationId. If it needs no exit, add the file with a reason to rawSql in tenant-guard.project.json.`,
       });
     }
     ts.forEachChild(node, visit);
@@ -91,12 +91,19 @@ function isChecked(file: string): boolean {
 export function findUnscopedRawSql({
   files,
   exceptions,
+  shippedExceptions = new Map(),
 }: {
   files: ReadonlyMap<string, string>;
   exceptions: ReadonlyMap<string, string>;
+  shippedExceptions?: ReadonlyMap<string, string>;
 }): string[] {
   const findings = [...files]
-    .filter(([file, source]) => isChecked(file) && RAW_METHOD_TEXT.test(source))
+    .filter(
+      ([file, source]) =>
+        isChecked(file) &&
+        !shippedExceptions.has(file) &&
+        RAW_METHOD_TEXT.test(source),
+    )
     .flatMap(([file, source]) => rawSqlOf(file, source));
   return applyExceptions("rawSql", findings, exceptions);
 }

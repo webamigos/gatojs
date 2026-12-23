@@ -9,6 +9,7 @@ import {
   parse,
   ROUTE_FILE,
 } from "./module-entry-points";
+import { unique } from "./repo-files";
 import {
   DEFAULT_EXPORT,
   type ImportedValue,
@@ -38,7 +39,10 @@ const SCOPE_RUNNERS: ReadonlySet<string> = new Set([
 ]);
 const APP_DIRECTORY = "src/app/";
 const FEATURES_DIRECTORY = "src/features/";
-const FOLLOWED_DIRECTORIES = [FEATURES_DIRECTORY, "src/app/api/"];
+// WHY: a hook of the better-auth setup opens a scope of its own, so reading the setup would let
+// every entry point that reads a session pass without a wrapper.
+const AUTH_SETUP = "src/shared/lib/auth/index.ts";
+const RUNNER_DIRECTORY = "src/shared/lib/";
 const INLINE_ACTION_DIRECTORIES = [FEATURES_DIRECTORY, APP_DIRECTORY];
 const MODULE_SUFFIXES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 const USE_SERVER = "use server";
@@ -53,6 +57,8 @@ interface SourceUnit {
   exportLists: ReadonlyMap<string, ImportedValue>;
   reexportedModules: readonly string[];
 }
+
+type Target = LocalValue | ImportedValue;
 
 type UnitOf = (path: string) => SourceUnit | undefined;
 
@@ -99,11 +105,15 @@ function readUnit(path: string, source: string): SourceUnit {
   };
 }
 
+function isFollowed(path: string): boolean {
+  return isProductionSource(path) && path !== AUTH_SETUP;
+}
+
 function unitReader(files: ReadonlyMap<string, string>): UnitOf {
   const units = new Map<string, SourceUnit>();
   return (path) => {
     const source = files.get(path);
-    if (source !== undefined && !units.has(path)) {
+    if (source !== undefined && isFollowed(path) && !units.has(path)) {
       units.set(path, readUnit(path, source));
     }
     return units.get(path);
@@ -127,6 +137,14 @@ function isDefaultExport(statement: ts.Statement): boolean {
   );
 }
 
+function importCallIn(
+  node: ts.Node | null | undefined,
+): ts.CallExpression | undefined {
+  return node && ts.isAwaitExpression(node) && isDynamicImport(node.expression)
+    ? node.expression
+    : undefined;
+}
+
 // WHY: only a function is followed from a nested variable. Another value, such as the context of
 // the page around an inline action, was made before the action was called.
 function declaredValue(
@@ -134,6 +152,9 @@ function declaredValue(
   name: string,
 ): LocalValue {
   for (const statement of scope.statements) {
+    if (ts.isFunctionDeclaration(statement) && !statement.body) {
+      continue;
+    }
     if (
       (ts.isFunctionDeclaration(statement) && statement.name?.text === name) ||
       (name === DEFAULT_EXPORT && isDefaultExport(statement))
@@ -147,8 +168,12 @@ function declaredValue(
       : undefined;
     if (declaration !== undefined) {
       const { initializer } = declaration;
-      const isFollowed = ts.isSourceFile(scope) || isFunctionValue(initializer);
-      return isFollowed && initializer ? initializer : NOT_FOLLOWED;
+      const hasFollowedValue =
+        ts.isSourceFile(scope) ||
+        isFunctionValue(initializer) ||
+        (ts.isIdentifier(declaration.name) &&
+          importCallIn(initializer) !== undefined);
+      return hasFollowedValue && initializer ? initializer : NOT_FOLLOWED;
     }
   }
   return undefined;
@@ -172,6 +197,24 @@ function localValue(from: ts.Node, name: string): LocalValue {
   }
   const declared = ts.isBlock(from) ? declaredValue(from, name) : undefined;
   return declared === undefined ? localValue(from.parent, name) : declared;
+}
+
+function targetOf(unit: SourceUnit, from: ts.Node, name: string): Target {
+  const local = localValue(from, name);
+  if (local === undefined) {
+    return unit.imports.get(name);
+  }
+  const call = importCallIn(local);
+  return call === undefined
+    ? local
+    : {
+        modulePath: moduleOf(unit.path, call.arguments[0]),
+        name: WHOLE_MODULE,
+      };
+}
+
+function isImported(target: Target): target is ImportedValue {
+  return !!target && "modulePath" in target;
 }
 
 function isReference(node: ts.Node): node is ts.Identifier {
@@ -218,7 +261,8 @@ class Walk {
       this.visitImport(listed, called);
       return;
     }
-    this.visitName(unit, unit.sourceFile, listed?.name ?? name, called);
+    const target = targetOf(unit, unit.sourceFile, listed?.name ?? name);
+    this.visitTarget(unit, target, called);
     for (const modulePath of unit.reexportedModules) {
       this.visitImport({ modulePath, name }, called);
     }
@@ -248,33 +292,24 @@ class Walk {
 
   private visitReference(unit: SourceUnit, node: ts.Identifier): void {
     const { parent } = node;
-    const imported = unit.imports.get(node.text);
+    const target = targetOf(unit, parent, node.text);
     if (
-      imported?.name === WHOLE_MODULE &&
+      isImported(target) &&
+      target.name === WHOLE_MODULE &&
       ts.isPropertyAccessExpression(parent)
     ) {
-      const { modulePath } = imported;
-      this.visitImport(
-        { modulePath, name: parent.name.text },
-        isCallee(parent),
-      );
+      const member = { ...target, name: parent.name.text };
+      this.visitImport(member, isCallee(parent));
       return;
     }
-    this.visitName(unit, parent, node.text, isCallee(node));
+    this.visitTarget(unit, target, isCallee(node));
   }
 
-  private visitName(
-    unit: SourceUnit,
-    from: ts.Node,
-    name: string,
-    called: boolean,
-  ): void {
-    const local = localValue(from, name);
-    const imported = unit.imports.get(name);
-    if (local) {
-      this.visitFunction(unit, local);
-    } else if (local === undefined && imported !== undefined) {
-      this.visitImport(imported, called);
+  private visitTarget(unit: SourceUnit, target: Target, called: boolean): void {
+    if (isImported(target)) {
+      this.visitImport(target, called);
+    } else if (target) {
+      this.visitFunction(unit, target);
     }
   }
 
@@ -282,22 +317,20 @@ class Walk {
     { modulePath, name }: ImportedValue,
     called: boolean,
   ): void {
-    this.takesContext ||= CONTEXT_SOURCES.has(name);
-    const unit = this.followedUnit(modulePath);
-    if (unit !== undefined) {
-      this.visitExport(unit, name, called);
+    if (CONTEXT_SOURCES.has(name)) {
+      this.takesContext = true;
       return;
     }
-    this.entersScope ||= called && SCOPE_RUNNERS.has(name);
-  }
-
-  private followedUnit(modulePath: string): SourceUnit | undefined {
-    if (!isUnder(FOLLOWED_DIRECTORIES, modulePath)) {
-      return undefined;
+    if (SCOPE_RUNNERS.has(name) && modulePath.startsWith(RUNNER_DIRECTORY)) {
+      this.entersScope ||= called;
+      return;
     }
-    return MODULE_SUFFIXES.map((suffix) =>
+    const unit = MODULE_SUFFIXES.map((suffix) =>
       this.unitOf(`${modulePath}${suffix}`),
-    ).find((unit) => unit !== undefined);
+    ).find((candidate) => candidate !== undefined);
+    if (unit !== undefined) {
+      this.visitExport(unit, name, called);
+    }
   }
 }
 
@@ -314,10 +347,12 @@ function exportedEntryPoints(unit: SourceUnit): EntryPoint[] {
   if (!isAction && !isRoute(unit.path)) {
     return [];
   }
-  return unit.sourceFile.statements
+  const names = unit.sourceFile.statements
     .flatMap((statement) => exportedNames(statement, new Map()))
-    .filter(({ name }) => isAction || HTTP_METHODS.includes(name))
-    .map(({ name }) => ({
+    .map(({ name }) => name);
+  return unique(names)
+    .filter((name) => isAction || HTTP_METHODS.includes(name))
+    .map((name) => ({
       name,
       start: (walk) => walk.visitExport(unit, name, true),
     }));
@@ -358,7 +393,7 @@ function unscopedIn(unit: SourceUnit, unitOf: UnitOf): Finding[] {
     })
     .map(({ name }) => ({
       key: `${unit.path}#${name}`,
-      message: `${unit.path}#${name} takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command.`,
+      message: `${unit.path}#${name} takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.`,
     }));
 }
 
@@ -373,8 +408,7 @@ export function findUnscopedEntrypoints({
   const findings = [...files]
     .filter(
       ([path, source]) =>
-        isProductionSource(path) &&
-        (isRoute(path) || source.includes(USE_SERVER)),
+        isFollowed(path) && (isRoute(path) || source.includes(USE_SERVER)),
     )
     .flatMap(([path]) => {
       const unit = unitOf(path);

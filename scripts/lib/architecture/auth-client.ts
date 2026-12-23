@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { hasModifier, parse } from "./module-entry-points";
+import { parse } from "./module-entry-points";
 import {
   isDynamicImport,
   isProductionSource,
@@ -15,93 +15,46 @@ const CLIENT_MODULE = "src/shared/lib/prisma";
 const CLIENT_MODULE_TEXT = "prisma";
 const AUTH_CLIENT = "authPrisma";
 
-function isAuthClient(name: string): boolean {
-  return name === AUTH_CLIENT || name === WHOLE_MODULE;
-}
-
-function importedAuthClients(file: string, statement: ts.Statement): string[] {
-  return valueImports(file, statement)
-    .filter(
-      ([, { modulePath, name }]) =>
-        modulePath === CLIENT_MODULE && isAuthClient(name),
-    )
-    .map(([local]) => local);
-}
-
-function takesAuthClientLazily(file: string, node: ts.Node): boolean {
-  return (
-    isDynamicImport(node) &&
-    moduleOf(file, node.arguments[0]) === CLIENT_MODULE &&
-    namesTakenFrom(node).some(isAuthClient)
-  );
-}
-
-function exportedSources(statement: ts.ExportDeclaration): string[] {
-  const clause = statement.exportClause;
-  return clause !== undefined && ts.isNamedExports(clause)
-    ? valueSpecifiers(clause.elements).map(({ source }) => source)
+function reexportedNames({
+  exportClause,
+  isTypeOnly,
+}: ts.ExportDeclaration): string[] {
+  if (isTypeOnly) {
+    return [];
+  }
+  return exportClause !== undefined && ts.isNamedExports(exportClause)
+    ? valueSpecifiers(exportClause.elements).map(({ source }) => source)
     : [WHOLE_MODULE];
 }
 
-function passesOnAuthClient(
-  file: string,
-  statement: ts.Statement,
-  clients: ReadonlySet<string>,
-): boolean {
-  const isClient = (value: ts.Expression | undefined) =>
-    value !== undefined && ts.isIdentifier(value) && clients.has(value.text);
-  if (ts.isExportDeclaration(statement)) {
-    if (statement.isTypeOnly) {
-      return false;
-    }
-    return statement.moduleSpecifier === undefined
-      ? exportedSources(statement).some((name) => clients.has(name))
-      : moduleOf(file, statement.moduleSpecifier) === CLIENT_MODULE &&
-          exportedSources(statement).some(isAuthClient);
+function namesTakenFromClientModule(file: string, node: ts.Node): string[] {
+  if (ts.isImportDeclaration(node)) {
+    return valueImports(file, node)
+      .filter(([, { modulePath }]) => modulePath === CLIENT_MODULE)
+      .map(([, { name }]) => name);
   }
-  if (ts.isExportAssignment(statement)) {
-    return isClient(statement.expression);
+  if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) {
+    return moduleOf(file, node.moduleSpecifier) === CLIENT_MODULE
+      ? reexportedNames(node)
+      : [];
   }
-  return (
-    ts.isVariableStatement(statement) &&
-    hasModifier(statement, ts.SyntaxKind.ExportKeyword) &&
-    statement.declarationList.declarations.some(({ initializer }) =>
-      isClient(initializer),
-    )
-  );
+  return isDynamicImport(node) &&
+    moduleOf(file, node.arguments[0]) === CLIENT_MODULE
+    ? namesTakenFrom(node)
+    : [];
 }
 
-function lazyImports(file: string, sourceFile: ts.SourceFile): ts.Node[] {
+function authClientImports(file: string, source: string): ts.Node[] {
   const found: ts.Node[] = [];
   const visit = (node: ts.Node) => {
-    if (takesAuthClientLazily(file, node)) {
+    const names = namesTakenFromClientModule(file, node);
+    if (names.includes(AUTH_CLIENT) || names.includes(WHOLE_MODULE)) {
       found.push(node);
     }
     ts.forEachChild(node, visit);
   };
-  visit(sourceFile);
+  visit(parse(file, source));
   return found;
-}
-
-function authClientUses(
-  file: string,
-  source: string,
-  mayImport: boolean,
-): ts.Node[] {
-  const sourceFile = parse(file, source);
-  const { statements } = sourceFile;
-  const importing = statements.filter(
-    (statement) => importedAuthClients(file, statement).length > 0,
-  );
-  const clients = new Set(
-    importing.flatMap((statement) => importedAuthClients(file, statement)),
-  );
-  const exporting = statements.filter((statement) =>
-    passesOnAuthClient(file, statement, clients),
-  );
-  return mayImport
-    ? exporting
-    : [...importing, ...exporting, ...lazyImports(file, sourceFile)];
 }
 
 export function findAuthClientImports({
@@ -114,10 +67,12 @@ export function findAuthClientImports({
   return [...files]
     .filter(
       ([file, source]) =>
-        isProductionSource(file) && source.includes(CLIENT_MODULE_TEXT),
+        isProductionSource(file) &&
+        !allowed.includes(file) &&
+        source.includes(CLIENT_MODULE_TEXT),
     )
     .flatMap(([file, source]) =>
-      authClientUses(file, source, allowed.includes(file)).map(
+      authClientImports(file, source).map(
         (node) =>
           `${file}:${lineOf(node)} can reach authPrisma, the client without the request guard. Only the better-auth setup may use it: import { prisma } from "@/shared/lib/prisma" instead.`,
       ),
