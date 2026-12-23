@@ -297,6 +297,25 @@ describe("the organization of a call", () => {
   });
 });
 
+describe("a caller without a usable identity", () => {
+  it.each([
+    ["organization", { ...CALLER, organizationId: "  " }],
+    ["user", { ...CALLER, userId: "  " }],
+    [
+      "user of a job",
+      { organizationId: ORG_1, actorUserId: "", serviceMode: false },
+    ],
+  ])("because of a blank %s sends nothing", async (_label, caller) => {
+    const server = await startService(FOUND);
+
+    await expect(
+      reportsAt(server.url).call(caller, GET_REPORT),
+    ).rejects.toBeInstanceOf(ServiceRequestError);
+
+    expect(server.arrivals).toHaveLength(0);
+  });
+});
+
 describe("a system call", () => {
   it("names no organization and gives its reason", async () => {
     const server = await startService(FOUND);

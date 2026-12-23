@@ -112,6 +112,19 @@ describe("errorForStatus", () => {
   });
 });
 
+describe("errorForStatus without a code in the body", () => {
+  it.each([
+    ["an empty body", ""],
+    ["an error without a code", '{"error":{}}'],
+  ])("does not look up a known error for %s", (_label, body) => {
+    expect(
+      errorForStatus("reports", 422, Buffer.from(body), {
+        undefined: "reports.wrong",
+      }),
+    ).toMatchObject({ code: "core.external-rejected" });
+  });
+});
+
 describe("errorForTransport", () => {
   it.each<[SafeFetchErrorCode, string, boolean]>([
     ["dns", "core.external-unavailable", true],

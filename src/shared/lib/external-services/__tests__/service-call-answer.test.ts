@@ -1,4 +1,5 @@
 import dns from "node:dns/promises";
+import net from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -53,6 +54,7 @@ afterEach(endWorld);
 
 describe("an answer with a status that is not a success", () => {
   it.each([
+    [300, "core.external-bad-response", false],
     [302, "core.external-bad-response", false],
     [400, "core.external-rejected", false],
     [401, "core.external-rejected", false],
@@ -79,6 +81,30 @@ describe("an answer with a status that is not a success", () => {
       status,
     });
     expect(error).not.toHaveProperty("cause");
+  });
+
+  it("below 200 is a bad response, not a success", async () => {
+    const server = net.createServer((socket) => {
+      socket.once("data", () =>
+        socket.end(
+          'HTTP/1.1 099 Odd\r\nContent-Length: 12\r\n\r\n{"id":"r-1"}',
+        ),
+      );
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = server.address() as net.AddressInfo;
+
+    try {
+      expect(
+        await failureOf(
+          oneTryAt(`http://127.0.0.1:${port}`).call(CALLER, CREATE),
+        ),
+      ).toMatchObject({ code: "core.external-bad-response", status: 99 });
+    } finally {
+      server.close();
+    }
   });
 
   it("does not follow a redirect", async () => {

@@ -45,7 +45,9 @@ describe("defineExternalService", () => {
 
   it.each(["Reports", "", "reports/x"])("refuses the id %j", (id) => {
     expect(() => defineExternalService({ id, env: () => null })).toThrow(
-      ServiceRequestError,
+      new ServiceRequestError(
+        "A service id must be lowercase words joined by dashes",
+      ),
     );
   });
 

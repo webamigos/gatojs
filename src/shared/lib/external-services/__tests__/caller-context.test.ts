@@ -241,3 +241,52 @@ describe("encodeContext", () => {
     );
   });
 });
+
+describe("callerContext of a caller without a usable identity", () => {
+  it.each<[string, ServiceCaller]>([
+    ["a session", { ...ORG_CONTEXT, organizationId: "  " }],
+    ["a job", { ...JOB_CONTEXT, organizationId: "  " }],
+    ["a job origin", { ...JOB_ORIGIN, organizationId: "  " }],
+  ])("refuses a blank organization in %s", (_label, caller) => {
+    expect(() => callerContext("reports", caller)).toThrow(
+      new ServiceRequestError(
+        "A call on behalf of a caller needs an organizationId",
+      ),
+    );
+  });
+
+  it.each<[string, ServiceCaller]>([
+    ["an empty user in a session", { ...ORG_CONTEXT, userId: "" }],
+    ["a blank user in a session", { ...ORG_CONTEXT, userId: "  " }],
+    ["an empty user in a job", { ...JOB_CONTEXT, actorUserId: "" }],
+    ["a blank user in a job", { ...JOB_CONTEXT, actorUserId: "  " }],
+    ["an empty user in a job origin", { ...JOB_ORIGIN, actorUserId: "" }],
+    ["a blank user in a job origin", { ...JOB_ORIGIN, actorUserId: "  " }],
+    [
+      "a session that lost its user",
+      { ...ORG_CONTEXT, userId: undefined } as unknown as ServiceCaller,
+    ],
+  ])("refuses %s", (_label, caller) => {
+    expect(() => callerContext("reports", caller)).toThrow(
+      new ServiceRequestError("A call on behalf of a user needs a user id"),
+    );
+  });
+
+  it.each([
+    [USER_1, { type: "user", userId: USER_1 }],
+    [null, { type: "system" }],
+  ])(
+    "reads a job origin with an undefined userId and the actor %s as a job origin",
+    (actorUserId, actor) => {
+      const origin = { ...JOB_ORIGIN, actorUserId, userId: undefined };
+
+      expect(callerContext("reports", origin)).toStrictEqual({
+        v: 1,
+        service: "reports",
+        organizationId: ORG_1,
+        actor,
+        serviceMode: false,
+      });
+    },
+  );
+});

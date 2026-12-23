@@ -45,6 +45,7 @@ afterEach(async () => {
 describe("the log of a failed call", () => {
   it("is one warning with the template, the attempts and the last request id", async () => {
     const server = await startService({ status: 503 });
+    await pass(5000);
 
     const ending = endingOf(reportsAt(server.url).call(CALLER, GET_REPORT));
     await passWait(200);

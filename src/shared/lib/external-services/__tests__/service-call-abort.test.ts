@@ -131,9 +131,27 @@ describe("an abort outside a request", () => {
 
     expect(await failure).toBe(reason);
     expect(vi.getTimerCount()).toBe(0);
+    expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
     await pass(60_000);
     expect(server.arrivals).toHaveLength(1);
     expect(logs.records).toEqual([]);
+  });
+
+  it("after a good answer arrived does not take the result away", async () => {
+    const server = await startService(FOUND);
+
+    const ending = await endingOf(
+      reportsAt(server.url).call(CALLER, {
+        ...LIST,
+        response: LIST.response.transform(async (report) => {
+          controller.abort(reason);
+          return report;
+        }),
+        signal: controller.signal,
+      }),
+    );
+
+    expect(ending).toEqual({ value: { id: "r-1" }, atMs: 0 });
   });
 
   it("before the call sends nothing", async () => {
