@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   requestTarget,
   ServiceRequestError,
+  type ServiceQuery,
 } from "@/shared/lib/external-services/request-target";
 
 const BASE_URL = "http://reports:8000";
@@ -146,6 +147,11 @@ describe("requestTarget", () => {
     ["/v1/r{id}"],
     ["/v1/{id}r"],
     ["/v1//x"],
+    ["/v1/a%20b"],
+    ["/v1/100%"],
+    ["/v1/a\\b"],
+    ["/v1/a b"],
+    ["/v1/ł"],
   ])("refuses the template %j", (template) => {
     expect(() => requestTarget(BASE_URL, template, {})).toThrow(
       ServiceRequestError,
@@ -177,6 +183,16 @@ describe("requestTarget", () => {
     });
 
     expect(url.href).toBe("http://reports:8000/v1/reports?q=a%26b%3Dc%23d");
+  });
+
+  it.each<[string, ServiceQuery]>([
+    ["a value", { q: "a\ud800" }],
+    ["a value in a list", { tag: ["ok", "\udc00"] }],
+    ["a key", { "q\ud800": "1" }],
+  ])("refuses a lone surrogate in %s of the query", (_label, query) => {
+    expect(() => requestTarget(BASE_URL, "/v1/reports", { query })).toThrow(
+      ServiceRequestError,
+    );
   });
 
   it.each([

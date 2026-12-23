@@ -131,6 +131,18 @@ describe("callerContext from a job", () => {
     );
   });
 
+  it("never forwards the reason of a job origin", () => {
+    const context = callerContext("reports", {
+      ...JOB_ORIGIN,
+      reason: "planted reason",
+    });
+
+    expect(context).not.toHaveProperty("reason");
+    expect(sentJson(context)).toBe(
+      '{"v":1,"service":"reports","organizationId":"0190a000-0000-7000-8000-000000000001","actor":{"type":"user","userId":"0190a000-0000-7000-8000-000000000002"},"serviceMode":false}',
+    );
+  });
+
   it("keeps service mode of a job origin", () => {
     expect(
       sentJson(callerContext("reports", { ...JOB_ORIGIN, serviceMode: true })),
