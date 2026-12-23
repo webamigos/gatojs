@@ -1,6 +1,6 @@
 # ADR-110: A request runs in the scope of its organization, and the tenant guard refuses queries that leave it
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-23
 **Decided by:** the owner, with an agent (spec decisions D1 to D11, accepted on 2026-12-22)
 

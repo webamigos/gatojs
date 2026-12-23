@@ -11,7 +11,7 @@ import { logger } from "@/shared/lib/logger";
 
 const exporter = new InMemoryLogRecordExporter();
 const provider = new LoggerProvider({
-  processors: [new SimpleLogRecordProcessor(exporter)],
+  processors: [new SimpleLogRecordProcessor({ exporter })],
 });
 
 beforeAll(() => {

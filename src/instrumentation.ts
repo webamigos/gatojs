@@ -86,9 +86,11 @@ export async function register() {
     const { OTLPTraceExporter } =
       await import("@opentelemetry/exporter-trace-otlp-http");
     logProcessors.unshift(
-      new BatchLogRecordProcessor(
-        new OTLPLogExporter({ url: `${normalizedEndpoint}/v1/logs` }),
-      ),
+      new BatchLogRecordProcessor({
+        exporter: new OTLPLogExporter({
+          url: `${normalizedEndpoint}/v1/logs`,
+        }),
+      }),
     );
     spanProcessors.unshift(
       new BatchSpanProcessor(

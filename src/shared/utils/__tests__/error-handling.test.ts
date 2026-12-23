@@ -19,7 +19,7 @@ import { DomainError, handleCommandError } from "@/shared/utils/error-handling";
 
 const exporter = new InMemoryLogRecordExporter();
 const provider = new LoggerProvider({
-  processors: [new SimpleLogRecordProcessor(exporter)],
+  processors: [new SimpleLogRecordProcessor({ exporter })],
 });
 
 class KeyLimitError extends DomainError {}

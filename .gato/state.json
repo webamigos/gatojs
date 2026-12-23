@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.129.1",
+  "gatoVersion": "0.130.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 24,
   "project": {
@@ -180,6 +180,7 @@
           "src/__tests__/instrumentation-auth-startup-checks.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
           "src/__tests__/eslint-shared-config.test.ts",
+          "src/__tests__/instrumentation-log-export.test.ts",
           "src/__tests__/instrumentation-mail-transports.test.ts",
           "src/__tests__/instrumentation-production.test.ts",
           "src/__tests__/instrumentation.test.ts",
@@ -234,12 +235,12 @@
         "dependencies": {
           "@base-ui/react": "^1.10.0",
           "@hookform/resolvers": "^5.9.2",
-          "@opentelemetry/api-logs": "^0.218.0",
-          "@opentelemetry/exporter-logs-otlp-http": "^0.218.0",
-          "@opentelemetry/exporter-trace-otlp-http": "^0.218.0",
+          "@opentelemetry/api-logs": "^0.223.3",
+          "@opentelemetry/exporter-logs-otlp-http": "^0.223.3",
+          "@opentelemetry/exporter-trace-otlp-http": "^0.223.3",
           "@opentelemetry/resources": "^2.12.2",
-          "@opentelemetry/sdk-logs": "^0.218.0",
-          "@opentelemetry/sdk-trace-node": "^2.7.1",
+          "@opentelemetry/sdk-logs": "^0.223.3",
+          "@opentelemetry/sdk-trace-node": "^2.12.2",
           "@prisma/adapter-pg": "^7.4.2",
           "@prisma/client": "^7.4.2",
           "@react-email/components": "^1.0.11",
@@ -360,10 +361,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.3",
+      "version": "0.15.4",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.3",
+        "version": "0.15.4",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.82.0",

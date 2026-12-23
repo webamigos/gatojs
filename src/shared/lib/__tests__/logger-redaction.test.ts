@@ -20,7 +20,7 @@ import { project } from "@/shared/config/project";
 
 const exporter = new InMemoryLogRecordExporter();
 const provider = new LoggerProvider({
-  processors: [new SimpleLogRecordProcessor(exporter)],
+  processors: [new SimpleLogRecordProcessor({ exporter })],
 });
 
 const REDACTION_STATE = Symbol.for("gatojs.log-redaction");
