@@ -100,7 +100,11 @@ describe("the log of a failed call", () => {
     expect(logs.records).toHaveLength(1);
     expect(logs.records[0]).toMatchObject({
       level: "warn",
-      attributes: { status: 200, code: "core.external-bad-response" },
+      attributes: {
+        status: 200,
+        code: "core.external-bad-response",
+        problem: "not-json",
+      },
     });
   });
 

@@ -1,7 +1,11 @@
 import dns from "node:dns/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { ServiceCallError } from "@/shared/lib/external-services";
+import {
+  ServiceCallError,
+  type ExternalService,
+} from "@/shared/lib/external-services";
+import { runInJobScope } from "@/shared/lib/jobs";
 import {
   CALLER,
   closedPortUrl,
@@ -17,9 +21,19 @@ const REPORT = z.object({ id: z.string() });
 const CREATE = {
   method: "POST",
   path: "/v1/reports",
-  idempotencyKey: null,
+  idempotencyKey: "create-report-1",
   response: REPORT,
 } as const;
+
+function oneTryAt(
+  ...declared: Parameters<typeof reportsAt>
+): Pick<ExternalService, "call"> {
+  const service = reportsAt(...declared);
+  return {
+    call: (caller, request) =>
+      runInJobScope(() => service.call(caller, request)),
+  };
+}
 
 async function failureOf(call: Promise<unknown>): Promise<ServiceCallError> {
   const ending = await endingOf(call);
@@ -31,7 +45,7 @@ async function failureOf(call: Promise<unknown>): Promise<ServiceCallError> {
 
 async function failureFor(answer: Answer, errors?: Record<string, string>) {
   const server = await startService(answer);
-  return failureOf(reportsAt(server.url).call(CALLER, { ...CREATE, errors }));
+  return failureOf(oneTryAt(server.url).call(CALLER, { ...CREATE, errors }));
 }
 
 beforeEach(() => freezeTime());
@@ -73,7 +87,7 @@ describe("an answer with a status that is not a success", () => {
       { status: 200, body: '{"id":"r-1"}' },
     );
 
-    await failureOf(reportsAt(server.url).call(CALLER, CREATE));
+    await failureOf(oneTryAt(server.url).call(CALLER, CREATE));
 
     expect(server.arrivals).toHaveLength(1);
   });
@@ -83,7 +97,7 @@ describe("an answer with a status that is not a success", () => {
 
     expect(
       await failureOf(
-        reportsAt(server.url).call(CALLER, { ...CREATE, response: null }),
+        oneTryAt(server.url).call(CALLER, { ...CREATE, response: null }),
       ),
     ).toMatchObject({ code: "core.external-rejected" });
   });
@@ -114,7 +128,7 @@ describe("a successful status with an unexpected body", () => {
     const server = await startService(answer);
 
     await expect(
-      reportsAt(server.url).call(CALLER, { ...CREATE, response: null }),
+      oneTryAt(server.url).call(CALLER, { ...CREATE, response: null }),
     ).resolves.toBeUndefined();
   });
 
@@ -122,7 +136,7 @@ describe("a successful status with an unexpected body", () => {
     const server = await startService({ status: 201, body: '{"id":"r-1"}' });
 
     await expect(
-      reportsAt(server.url).call(CALLER, CREATE),
+      oneTryAt(server.url).call(CALLER, CREATE),
     ).resolves.toStrictEqual({ id: "r-1" });
   });
 });
@@ -160,7 +174,7 @@ describe("an error that the module knows", () => {
 describe("a request that gets no answer", () => {
   it("a refused connection is an unavailable service", async () => {
     const error = await failureOf(
-      reportsAt(await closedPortUrl()).call(CALLER, CREATE),
+      oneTryAt(await closedPortUrl()).call(CALLER, CREATE),
     );
 
     expect(error).toMatchObject({
@@ -176,7 +190,7 @@ describe("a request that gets no answer", () => {
 
     expect(
       await failureOf(
-        reportsAt(server.url.replace("http:", "https:")).call(CALLER, CREATE),
+        oneTryAt(server.url.replace("http:", "https:")).call(CALLER, CREATE),
       ),
     ).toMatchObject({ code: "core.external-unavailable", retryable: true });
     expect(server.arrivals).toHaveLength(0);
@@ -186,7 +200,7 @@ describe("a request that gets no answer", () => {
     vi.spyOn(dns, "lookup").mockRejectedValue(new Error("getaddrinfo planted"));
 
     expect(
-      await failureOf(reportsAt("http://reports:8000").call(CALLER, CREATE)),
+      await failureOf(oneTryAt("http://reports:8000").call(CALLER, CREATE)),
     ).toMatchObject({ code: "core.external-unavailable", retryable: true });
   });
 
@@ -196,7 +210,7 @@ describe("a request that gets no answer", () => {
     ] as never);
 
     const error = await failureOf(
-      reportsAt("http://reports:8000").call(CALLER, CREATE),
+      oneTryAt("http://reports:8000").call(CALLER, CREATE),
     );
 
     expect(error).toMatchObject({
@@ -217,7 +231,7 @@ describe("the size of an answer", () => {
       body: `"${"a".repeat(1_048_574)}"`,
     });
 
-    const text = await reportsAt(server.url).call(CALLER, TEXT);
+    const text = await oneTryAt(server.url).call(CALLER, TEXT);
 
     expect(text).toHaveLength(1_048_574);
   });
@@ -229,7 +243,7 @@ describe("the size of an answer", () => {
     });
 
     expect(
-      await failureOf(reportsAt(server.url).call(CALLER, TEXT)),
+      await failureOf(oneTryAt(server.url).call(CALLER, TEXT)),
     ).toMatchObject({
       code: "core.external-bad-response",
       retryable: false,
@@ -241,11 +255,11 @@ describe("the size of an answer", () => {
     const server = await startService({ status: 200, body: '"12345"' });
 
     await expect(
-      reportsAt(server.url, { maxResponseBytes: 7 }).call(CALLER, TEXT),
+      oneTryAt(server.url, { maxResponseBytes: 7 }).call(CALLER, TEXT),
     ).resolves.toBe("12345");
     expect(
       await failureOf(
-        reportsAt(server.url, { maxResponseBytes: 6 }).call(CALLER, TEXT),
+        oneTryAt(server.url, { maxResponseBytes: 6 }).call(CALLER, TEXT),
       ),
     ).toMatchObject({ code: "core.external-bad-response" });
   });

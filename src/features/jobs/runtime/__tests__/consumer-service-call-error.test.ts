@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { UnrecoverableError } from "bullmq";
 import { describe, expect, it } from "vitest";
+import { ServiceRequestError } from "@/shared/lib/external-services/request-target";
 import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import { DomainError } from "@/shared/utils/error-handling";
 import { toProcessorError } from "../consumer";
@@ -32,6 +33,19 @@ describe("toProcessorError with a ServiceCallError", () => {
 
     expect(mapped).toBe(error);
     expect(mapped).not.toBeInstanceOf(UnrecoverableError);
+  });
+});
+
+describe("toProcessorError with a ServiceRequestError", () => {
+  it("makes it final with its message, because it is a mistake in the code", () => {
+    const mapped = toProcessorError(
+      new ServiceRequestError("timeoutMs must be a positive whole number"),
+    );
+
+    expect(mapped).toBeInstanceOf(UnrecoverableError);
+    expect((mapped as Error).message).toBe(
+      "timeoutMs must be a positive whole number",
+    );
   });
 });
 

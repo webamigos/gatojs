@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { ServiceRequestError } from "@/shared/lib/external-services/request-target";
 import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import { DomainError } from "@/shared/utils/error-handling";
 import type { JobMap } from "../define-jobs";
@@ -67,6 +68,19 @@ describe("createMemoryJobRuntime with a failed service call", () => {
     expect(run).toHaveBeenCalledTimes(3);
     expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ status: "failed", attempts: 3 });
+    expect(runs[0].error).toBe(error);
+  });
+});
+
+describe("createMemoryJobRuntime with a mistake in a service request", () => {
+  it("runs the job once", async () => {
+    const error = new ServiceRequestError("the body cannot be sent as JSON");
+
+    const { runs, run } = await drainFailingJob(error);
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: "failed", attempts: 1 });
     expect(runs[0].error).toBe(error);
   });
 });
