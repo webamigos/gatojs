@@ -14,16 +14,22 @@ interface SignedParts {
 
 function bodyHash(body: string | undefined): string {
   return createHash("sha256")
-    .update(body ?? "", "utf8")
+    .update(body ?? "")
     .digest("hex");
 }
 
-function assertIdempotencyKey(key: string | null): void {
-  if (key !== null && !VISIBLE_ASCII_KEY.test(key)) {
+function idempotencyHeader(key: string | null): Record<string, string> {
+  if (key === null) {
+    return {};
+  }
+
+  if (!VISIBLE_ASCII_KEY.test(key)) {
     throw new ServiceRequestError(
       "idempotencyKey must have 1 to 255 visible ASCII characters",
     );
   }
+
+  return { "idempotency-key": key };
 }
 
 export function canonicalText(
@@ -48,7 +54,7 @@ export function signedHeaders(
   },
 ): Record<string, string> {
   const { url, secrets, id, timestamp, context, idempotencyKey } = input;
-  assertIdempotencyKey(idempotencyKey);
+  const keyHeader = idempotencyHeader(idempotencyKey);
 
   const text = canonicalText({
     method: input.method,
@@ -63,6 +69,6 @@ export function signedHeaders(
     "webhook-timestamp": String(timestamp),
     "webhook-signature": signWebhook({ secrets, id, timestamp, body: text }),
     "gato-context": context,
-    ...(idempotencyKey === null ? {} : { "idempotency-key": idempotencyKey }),
+    ...keyHeader,
   };
 }

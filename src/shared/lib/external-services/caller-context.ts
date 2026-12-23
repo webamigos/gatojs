@@ -90,5 +90,5 @@ export function encodeContext(context: ServiceContext): string {
     impersonatedBy: context.impersonatedBy,
   };
 
-  return Buffer.from(JSON.stringify(ordered), "utf8").toString("base64url");
+  return Buffer.from(JSON.stringify(ordered)).toString("base64url");
 }
