@@ -185,3 +185,103 @@ describe("createApiKeyCommand expiry day", () => {
     expect(createdExpiresAt()).toBeNull();
   });
 });
+
+describe("createApiKeyCommand expiry day range", () => {
+  it("accepts today, 2026-03-01 in Europe/Warsaw, ending at 2026-03-01T23:00:00.000Z", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2026-03-01",
+    });
+
+    expect(result.success).toBe(true);
+    expect(createdExpiresAt()).toEqual(new Date("2026-03-01T23:00:00.000Z"));
+  });
+
+  it("accepts the last allowed day, 2031-03-01 in Europe/Warsaw, ending at 2031-03-01T23:00:00.000Z", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2031-03-01",
+    });
+
+    expect(result.success).toBe(true);
+    expect(createdExpiresAt()).toEqual(new Date("2031-03-01T23:00:00.000Z"));
+  });
+
+  it.each(["2026-02-28", "2031-03-02", "2032-03-01", "9999-12-31"])(
+    "refuses %s with api-keys.expiry-out-of-range before any write or audit",
+    async (expiresOn) => {
+      mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+      const result = await createApiKeyCommand({ ...validInput, expiresOn });
+
+      expect(result).toMatchObject({
+        success: false,
+        code: "api-keys.expiry-out-of-range",
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+      expect(mockPrisma.apiKey.create).not.toHaveBeenCalled();
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a New York organization may pick its own today while the server is already on the next day", async () => {
+    vi.setSystemTime(new Date("2026-03-01T20:00:00.000Z"));
+    mockGetOrgContext.mockResolvedValue(contextIn("America/New_York"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2026-03-01",
+    });
+
+    expect(result.success).toBe(true);
+    expect(createdExpiresAt()).toEqual(new Date("2026-03-02T05:00:00.000Z"));
+  });
+
+  it("a Tokyo organization is refused the day that is still today in UTC", async () => {
+    vi.setSystemTime(new Date("2026-03-01T23:30:00.000Z"));
+    mockGetOrgContext.mockResolvedValue(contextIn("Asia/Tokyo"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2026-03-01",
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "api-keys.expiry-out-of-range",
+    });
+    expect(mockPrisma.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it("a New York organization is refused the day after its last allowed day even though the server is a day ahead", async () => {
+    vi.setSystemTime(new Date("2026-03-01T20:00:00.000Z"));
+    mockGetOrgContext.mockResolvedValue(contextIn("America/New_York"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresOn: "2031-03-02",
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "api-keys.expiry-out-of-range",
+    });
+    expect(mockPrisma.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it("a 365-day preset is still accepted", async () => {
+    mockGetOrgContext.mockResolvedValue(contextIn("Europe/Warsaw"));
+
+    const result = await createApiKeyCommand({
+      ...validInput,
+      expiresInDays: 365,
+    });
+
+    expect(result.success).toBe(true);
+    expect(mockPrisma.apiKey.create).toHaveBeenCalledTimes(1);
+  });
+});

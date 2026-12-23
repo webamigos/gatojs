@@ -36,6 +36,11 @@ const table: [string, string, string][] = [
   ],
   ["delete-failed", "Nie udało się usunąć klucza", "Could not delete the key"],
   ["key-not-found", "Nie znaleziono klucza", "Key not found"],
+  [
+    "expiry-out-of-range",
+    "Wybierz datę wygaśnięcia od dziś do 5 lat od dziś",
+    "Choose an expiry date from today up to 5 years from today",
+  ],
 ];
 
 describe("api-keys error messages", () => {
