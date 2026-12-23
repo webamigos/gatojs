@@ -530,7 +530,7 @@ Seams (the Mail tab is the model for each file):
 2. The entry has no filled path, query, body, header or secret.
 3. No dev console installed (production, worker) -> nothing recorded, the call works.
 4. `buildServiceRows`: two entries with `seq` 1 and 2 -> 2 first; an entry with `data: null`, an array or a missing `service` -> skipped.
-5. The tab with no rows -> `No service calls in this request` (`en`), `Brak wywołań usług w tym żądaniu` (`pl`). A system call -> `System call`. An error code is shown in an element with `role="alert"`.
+5. The tab with no rows -> `No service calls in this request` (`en`), `Brak wywołań usług w tym żądaniu` (`pl`). A system call -> `System call`. An error code is shown in an element with `role="alert"`. The ids have labels, because three bare UUIDs cannot be told apart: `Organization: …`, `User: …`, `Request: …` (`en`), `Organizacja: …`, `Użytkownik: …`, `Żądanie: …` (`pl`); a missing id has no label.
 6. `devtoolsTabs` holds `devtools.mail` and `devtools.services`. The existing test that expects exactly one tab (`src/features/devtools/__tests__/devtools-mail-registration.test.ts:15`) and `module.test.ts`, which checks the exact extension points, are updated by `test-writer`.
 
 ### Mutations to kill
