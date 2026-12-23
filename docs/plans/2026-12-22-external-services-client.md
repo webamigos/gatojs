@@ -212,7 +212,7 @@ Seams:
 - `src/shared/lib/jobs/testing.ts:112`: `stopsRetrying` follows the same rule for `ServiceCallError`.
 - `src/app/messages/{en,pl}.json`: the seven messages.
 - `src/shared/lib/commands/__tests__/error-code-coverage.test.ts:32`: the test that lists exactly five core codes now lists twelve, with literals for both locales (changed by `test-writer`).
-- `docs/19b-jobs-module-usage.md:232`: use `ctx.jobId`, plus a step name when one job makes several calls. Not `ctx.attempt`: a key that changes on every attempt deduplicates nothing.
+- `docs/19b-jobs-module-usage.md:232`: no change. It already gives the advice: use `ctx.jobId`, plus a step name when one job makes several calls, and never `ctx.attempt`.
 
 ### Behaviors
 
@@ -231,7 +231,7 @@ Seams:
 
 Done when: behaviors pass, `npm run verify` is green, and the existing tests of `error-handling` and `consumer` pass unchanged.
 
-How to verify yourself: `npm run test -- src/shared/utils src/shared/lib/commands src/shared/lib/jobs src/features/jobs/runtime`.
+How to verify yourself: `npm run test -- src/shared/utils src/shared/lib/commands src/shared/lib/jobs src/shared/lib/external-services src/features/jobs/runtime`.
 
 Gates: `npm run verify`; `npm run test:mutation:task -- <files>`; the `gato-code-review` skill.
 

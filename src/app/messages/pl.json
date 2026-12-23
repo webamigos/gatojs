@@ -60,7 +60,14 @@
       "session-expired": "Sesja wygasła. Zaloguj się ponownie.",
       "denied": "Brak uprawnień",
       "invalid-input": "Nieprawidłowe dane",
-      "impersonation-blocked": "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta."
+      "impersonation-blocked": "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
+      "external-unavailable": "Usługa jest teraz niedostępna. Spróbuj ponownie za chwilę.",
+      "external-timeout": "Usługa nie odpowiedziała na czas. Spróbuj ponownie.",
+      "external-busy": "Usługa jest przeciążona. Spróbuj ponownie za chwilę.",
+      "external-not-found": "Nie znaleziono elementu.",
+      "external-conflict": "Dane się zmieniły. Odśwież stronę i spróbuj ponownie.",
+      "external-rejected": "Usługa odrzuciła żądanie.",
+      "external-bad-response": "Usługa zwróciła nieoczekiwaną odpowiedź."
     },
     "auth-errors": {
       "signup-disabled": "Rejestracja jest wyłączona",
