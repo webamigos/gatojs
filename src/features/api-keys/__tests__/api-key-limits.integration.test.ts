@@ -37,6 +37,7 @@ let copies: AppCopy[] = [];
 let orgA: { id: string };
 let orgB: { id: string };
 let keyA: { id: string };
+let keyB: { id: string };
 
 async function importApp() {
   const [service, route, redisClient, database] = [
@@ -139,7 +140,7 @@ beforeEach(async () => {
     members: [{ userId: owner.id, role: "owner" }],
   });
   keyA = await seedKey(orgA.id, KEY_A);
-  await seedKey(orgB.id, KEY_B);
+  keyB = await seedKey(orgB.id, KEY_B);
   vi.stubEnv("REDIS_URL", REDIS_URL);
 });
 
@@ -161,8 +162,8 @@ afterAll(async () => {
 describe("the limit of a key over two processes", () => {
   it("accepts exactly 10 of 40 parallel calls when they share Redis", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "10");
-    const first = await startProcess("first");
-    const second = await startProcess("second");
+    const first = await startProcess("shared-redis-first");
+    const second = await startProcess("shared-redis-second");
     await connect(first);
     await connect(second);
 
@@ -185,8 +186,8 @@ describe("the limit of a key over two processes", () => {
 
   it("is counted by each process alone when Redis is stopped", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "10");
-    const first = await startProcess("first");
-    const second = await startProcess("second");
+    const first = await startProcess("stopped-redis-first");
+    const second = await startProcess("stopped-redis-second");
     vi.stubEnv("REDIS_URL", `redis://127.0.0.1:${await closedPort()}`);
 
     const ofFirst = await Promise.all(callFrom(first, 12));
@@ -204,7 +205,7 @@ describe("the limit of a key over two processes", () => {
 
   it("is 300 without the variable", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", undefined);
-    const app = await startProcess("only");
+    const app = await startProcess("default-limit");
     vi.stubEnv("REDIS_URL", `redis://127.0.0.1:${await closedPort()}`);
 
     const accepted = await Promise.all(callFrom(app, 300));
@@ -217,7 +218,7 @@ describe("the limit of a key over two processes", () => {
 describe("GET /api/v1/organization over the limit", () => {
   it("answers 429 for the key of A and still 200 for the key of B", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "3");
-    const app = await startProcess("only");
+    const app = await startProcess("two-keys");
     await connect(app);
     for (let index = 0; index < 3; index += 1) {
       expect((await app.GET(requestOf(KEY_A))).status).toBe(200);
@@ -235,5 +236,8 @@ describe("GET /api/v1/organization over the limit", () => {
       name: "Org B",
       slug: "org-b",
     });
+    const counters = "gato:rate-limit:api-key-limits-test:credential:api_key";
+    expect(await redis.get(`${counters}:${keyA.id}:default`)).toBe("4");
+    expect(await redis.get(`${counters}:${keyB.id}:default`)).toBe("1");
   });
 });

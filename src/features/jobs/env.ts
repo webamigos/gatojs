@@ -80,7 +80,7 @@ const readOnlyField = blankAsUndefined(
 ).transform((value) => value !== "false");
 
 function urlHasPassword(url: string): boolean {
-  return new URL(url).password !== "";
+  return URL.canParse(url) && new URL(url).password !== "";
 }
 
 const fields = z.object({
