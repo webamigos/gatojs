@@ -41,9 +41,14 @@ async function failureOf(work: () => Promise<unknown>): Promise<unknown> {
   throw new Error("the write did not fail");
 }
 
-function uniqueViolation(modelName: string, table: string, index: string) {
+function uniqueViolation(
+  modelName: string,
+  table: string,
+  index: string,
+  code = "P2002",
+) {
   return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
-    code: "P2002",
+    code,
     clientVersion: "7.10.1",
     meta: {
       modelName,
@@ -136,6 +141,26 @@ describe("withUniqueNumber", () => {
     ).rejects.toMatchObject(NUMBER_TAKEN);
   });
 
+  it("recognises an index name that Prisma cut to 63 characters", async () => {
+    const longField = { ...requests, field: "externalDocumentReference" };
+
+    await expect(
+      withUniqueNumber(longField, async () => {
+        throw uniqueViolation(
+          "OrganizationModuleSetup",
+          "organization_module_setups",
+          "organization_module_setups_organization_id_externalDocument_key",
+        );
+      }),
+    ).rejects.toMatchObject(NUMBER_TAKEN);
+  });
+
+  it("passes on a thrown null", async () => {
+    await expect(
+      withUniqueNumber(requests, () => Promise.reject(null)),
+    ).rejects.toBeNull();
+  });
+
   it.each([
     ["another unique field of the same model", duplicateId],
     ["a unique field of another model", duplicateMember],
@@ -156,6 +181,17 @@ describe("withUniqueNumber", () => {
           "OrganizationModuleSetup",
           "organization_module_setups",
           "organization_module_setups_organization_id_parent_module_key_key",
+        );
+      },
+    ],
+    [
+      "another error code with the index of the number",
+      async () => {
+        throw uniqueViolation(
+          "OrganizationModuleSetup",
+          "organization_module_setups",
+          "organization_module_setups_organization_id_module_key_key",
+          "P2010",
         );
       },
     ],

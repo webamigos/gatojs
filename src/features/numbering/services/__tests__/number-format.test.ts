@@ -121,6 +121,41 @@ describe("renderNumber", () => {
     ).toBe("$&A.B+(C)[D]*^|\\d?7$1$");
   });
 
+  it.each([
+    ["formats.text-before", "A{n}", "A7"],
+    ["formats.text-after", "{n}B", "7B"],
+    ["formats.token-name-in-text", "aMMb{n}-YY-", "aMMb7-YY-"],
+  ])("keeps the text around the counter of %s, %s", (key, format, number) => {
+    const numbering = defineNumbering({
+      ...target,
+      key,
+      format,
+      reset: "never",
+    });
+
+    expect(renderNumber(numbering, { value: 7, day: "2027-01-05" })).toBe(
+      number,
+    );
+    expect(parseNumber(numbering, number)).toEqual({ value: 7, period: "all" });
+  });
+
+  it("names the numbering, the value and the day it cannot write", () => {
+    expect(() =>
+      renderNumber(shortYear, { value: 1, day: "2100-01-01" }),
+    ).toThrow(
+      new RangeError(
+        "numbering formats.short-year: the format cannot hold the value 1 on 2100-01-01",
+      ),
+    );
+    expect(() =>
+      renderNumber(monthly, { value: 1_000_000_000, day: "2027-01-05" }),
+    ).toThrow(
+      new RangeError(
+        "numbering formats.monthly: the format cannot hold the value 1000000000 on 2027-01-05",
+      ),
+    );
+  });
+
   it.each(["2027-02-30", "31.01.2027"])("refuses the day %j", (day) => {
     expect(() => renderNumber(monthly, { value: 1, day })).toThrow(RangeError);
     expect(() => renderNumber(padded, { value: 1, day })).toThrow(RangeError);

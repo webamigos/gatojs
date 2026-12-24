@@ -68,6 +68,17 @@ describe("periodOf", () => {
     expect(periodOf(yearlyFromDecember, "2027-12-01")).toBe("FY2027");
   });
 
+  it("writes a year before 1000 with four digits", () => {
+    expect(periodOf(yearly, "0150-06-15")).toBe("0150");
+    expect(periodOf(yearlyFromApril, "0150-01-31")).toBe("FY0149");
+  });
+
+  it("names the day that is not in the calendar", () => {
+    expect(() => periodOf(monthly, "2027-02-30")).toThrow(
+      new RangeError("Invalid calendar day: 2027-02-30"),
+    );
+  });
+
   it.each(["2027-02-30", "31.01.2027"])(
     "refuses the day %j, also when the counter never resets",
     (day) => {

@@ -152,6 +152,8 @@ describe("defineNumbering", () => {
     ["requests.close", "REQ}/{n}"],
     ["requests.open-at-the-end", "REQ/{n}{"],
     ["requests.doubled", "REQ/{{n}}"],
+    ["requests.open-before-counter", "{x{n}"],
+    ["requests.close-after-counter", "{n}x}"],
   ])("refuses the lone brace of %s, format %s", (key, format) => {
     expect(
       definitionError({ key, format, reset: "never" }).startsWith(
@@ -213,14 +215,18 @@ describe("defineNumbering", () => {
     },
   );
 
-  it.each(["requests", "requests.", ".request"])(
-    "refuses the key %s",
-    (key) => {
-      expect(definitionError({ key, format: "{n}", reset: "never" })).toBe(
-        `numbering ${key}: the key must look like <module>.<name>`,
-      );
-    },
-  );
+  it.each([
+    "requests",
+    "requests.",
+    ".request",
+    "Requests requests.request",
+    "requests.request!",
+    "requests.request.line",
+  ])("refuses the key %s", (key) => {
+    expect(definitionError({ key, format: "{n}", reset: "never" })).toBe(
+      `numbering ${key}: the key must look like <module>.<name>`,
+    );
+  });
 
   it.each([
     ["requests.leading-space", " REQ/{n}"],
