@@ -10,7 +10,19 @@ interface AllowedLine {
   line: string;
 }
 
+interface Word {
+  text: string;
+  line: number;
+}
+
+interface Flags {
+  downloads: boolean;
+  packages: string[];
+  rest: Word[];
+}
+
 interface NpxCall {
+  line: number;
   canDownloadGato: boolean;
   runsGato: boolean;
   subcommand: string | undefined;
@@ -39,13 +51,21 @@ const EXECUTABLE_PATHS: RegExp[] = [
   /^ci\/[^/]+\.ya?ml$/,
   /^\.husky\//,
   /^\.claude\/hooks\//,
+  /\.[cm]?js$/,
   /^\.claude\/settings\.json$/,
   /(?:^|\/)(?:[^/]+\.)?Dockerfile$/,
   /^docker\//,
   /(?:^|\/)docker-compose[^/]*\.ya?ml$/,
   /^\.lintstagedrc\.json$/,
   /\.sh$/,
-  /^scripts\/(?!lib\/)(?!.*(?:__tests__\/|\.test\.)).*\.(?:ts|mjs)$/,
+  /^scripts\/(?!lib\/).*\.ts$/,
+];
+
+const NOT_EXECUTABLE_PATHS: RegExp[] = [
+  /^\.gato\/bin\//,
+  /(?:^|\/)__tests__\//,
+  /\.test\./,
+  /\.md$/,
 ];
 
 const LONG_FORM = "npm run gato --";
@@ -65,58 +85,106 @@ const SHELL_AND_QUOTE_CHARACTERS = /[\s"'`,;|&()[\]{}<>\\*]+/;
 const GATO_PACKAGE = /^gato(?:@.*)?$/;
 const NEVER_DOWNLOADS = new Set(["--no", "--no-install"]);
 const PACKAGE_FLAGS = new Set(["-p", "--package"]);
-const FLAGS_WITH_VALUE = new Set(["-w", "--workspace", "--prefix"]);
+const FLAGS_WITH_VALUE = new Set([
+  "-w",
+  "--workspace",
+  "-C",
+  "--prefix",
+  "--cache",
+  "--loglevel",
+  "--registry",
+  "--userconfig",
+]);
+const NPX = /(?:^|\/)npx(?:\.cmd)?$/;
+const NPM = /(?:^|\/)npm(?:\.cmd)?$/;
+const NPM_EXEC = /^(?:exec|x)$/;
 
-function readNpxCall(words: string[]): NpxCall {
+function wordsOf(content: string): Word[] {
+  return content.split("\n").flatMap((text, line) =>
+    text
+      .split(SHELL_AND_QUOTE_CHARACTERS)
+      .filter(Boolean)
+      .map((word) => ({ text: word, line })),
+  );
+}
+
+function readFlags(words: Word[]): Flags {
   const packages: string[] = [];
   let downloads = true;
   let index = 0;
-  for (; words[index]?.startsWith("-"); index += 1) {
-    const [flag = "", value] = words[index]!.split("=", 2);
+  for (; words[index]?.text.startsWith("-"); index += 1) {
+    const [flag = "", value] = words[index]!.text.split("=", 2);
     if (NEVER_DOWNLOADS.has(flag)) {
       downloads = false;
     } else if (PACKAGE_FLAGS.has(flag)) {
-      packages.push(value ?? words[(index += 1)] ?? "");
+      packages.push(value ?? words[(index += 1)]?.text ?? "");
     } else if (FLAGS_WITH_VALUE.has(flag) && value === undefined) {
       index += 1;
     }
   }
-  const command = words[index] ?? "";
+  return { downloads, packages, rest: words.slice(index) };
+}
+
+function readNpxCall(line: number, words: Word[]): NpxCall {
+  const { downloads, packages, rest } = readFlags(words);
+  const command = rest[0]?.text ?? "";
   const fetched = packages.length > 0 ? packages : [command];
   const fetchesGato = fetched.some((name) => GATO_PACKAGE.test(name));
   return {
+    line,
     canDownloadGato: downloads && fetchesGato,
     runsGato: fetchesGato && GATO_PACKAGE.test(command),
-    subcommand: words[index + 1],
+    subcommand: readFlags(rest.slice(1)).rest[0]?.text,
   };
 }
 
-function npxCalls(line: string): NpxCall[] {
-  const words = line.split(SHELL_AND_QUOTE_CHARACTERS).filter(Boolean);
-  return words.flatMap((word, index) => {
-    if (word === "npx") {
-      return [readNpxCall(words.slice(index + 1))];
+function withoutExec(words: Word[]): Word[] | null {
+  const execIndex = words.length - readFlags(words).rest.length;
+  return NPM_EXEC.test(words[execIndex]?.text ?? "")
+    ? words.toSpliced(execIndex, 1)
+    : null;
+}
+
+function npxCalls(content: string): NpxCall[] {
+  const words = wordsOf(content);
+  return words.flatMap(({ text, line }, index) => {
+    if (NPX.test(text)) {
+      return [readNpxCall(line, words.slice(index + 1))];
     }
-    if (word === "npm" && ["exec", "x"].includes(words[index + 1] ?? "")) {
-      return [readNpxCall(words.slice(index + 2))];
-    }
-    return [];
+    const npxWords = NPM.test(text)
+      ? withoutExec(words.slice(index + 1))
+      : null;
+    return npxWords === null ? [] : [readNpxCall(line, npxWords)];
   });
 }
 
 function reportLines(
   files: TextFile[],
-  isViolation: (line: string, file: TextFile) => boolean,
+  isViolation: (line: string, index: number, file: TextFile) => boolean,
 ): string[] {
   return files.flatMap((file) =>
     file.content
       .split("\n")
       .flatMap((line, index) =>
-        isViolation(line, file)
+        isViolation(line, index, file)
           ? [`${file.path}:${index + 1}: ${line.trim()}`]
           : [],
       ),
   );
+}
+
+function reportCalls(
+  files: TextFile[],
+  isViolation: (call: NpxCall) => boolean,
+): string[] {
+  return files.flatMap((file) => {
+    const lines = new Set(
+      npxCalls(file.content)
+        .filter(isViolation)
+        .map((call) => call.line),
+    );
+    return reportLines([file], (_line, index) => lines.has(index));
+  });
 }
 
 function isHistorical(filePath: string): boolean {
@@ -126,9 +194,7 @@ function isHistorical(filePath: string): boolean {
 }
 
 export function findUnsafeNpxGato(files: TextFile[]): string[] {
-  return reportLines(files, (line) =>
-    npxCalls(line).some((call) => call.canDownloadGato),
-  );
+  return reportCalls(files, (call) => call.canDownloadGato);
 }
 
 export function findNpxGatoCreate(files: TextFile[]): string[] {
@@ -137,17 +203,16 @@ export function findNpxGatoCreate(files: TextFile[]): string[] {
       !isHistorical(file.path) &&
       !FILES_NAMING_NPX_GATO_CREATE.includes(file.path),
   );
-  return reportLines(checked, (line) =>
-    npxCalls(line).some(
-      (call) => call.runsGato && /^create(?![\w-])/.test(call.subcommand ?? ""),
-    ),
+  return reportCalls(
+    checked,
+    (call) => call.runsGato && /^create(?![\w-])/.test(call.subcommand ?? ""),
   );
 }
 
 export function findLongForm(files: TextFile[]): string[] {
   return reportLines(
     files,
-    (line, file) =>
+    (line, _index, file) =>
       line.includes(LONG_FORM) &&
       !LONG_FORM_ALLOWED.some(
         (allowed) => allowed.path === file.path && allowed.line === line.trim(),
@@ -163,7 +228,7 @@ export function executableFiles(root: string): TextFile[] {
   return trackedTextFiles(root).filter(
     (file) =>
       file.path !== THIS_FILE &&
-      !file.path.endsWith(".md") &&
+      !NOT_EXECUTABLE_PATHS.some((pattern) => pattern.test(file.path)) &&
       EXECUTABLE_PATHS.some((pattern) => pattern.test(file.path)),
   );
 }

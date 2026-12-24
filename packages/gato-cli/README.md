@@ -114,6 +114,11 @@ touch `.env`; copy the module's new variables from the `gato:modules` region of 
 with `--dry-run`, which only prints the plan). Conflicts leave markers and exit with code 1; details in
 [gato/README.md](../README.md).
 
+`update` also keeps `gato-cli` in `package.json` in step with the CLI that runs it: a missing entry is added to
+`devDependencies` as `"*"`, and a range that excludes the running version becomes `"^<that version>"`. An entry in
+`dependencies` stays as it is. A `"*"` range never excludes a version, so `update` does not move it: run
+`npm update gato-cli` to install a newer one. With `--no-install`, run `npm install` afterwards.
+
 ## Where `add`, `list` and `update` find GatoJS
 
 In this order:

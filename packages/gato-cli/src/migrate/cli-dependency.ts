@@ -2,6 +2,7 @@ import { asRecord } from "./package-json.js";
 import type { PackageJson, PackageJsonMigration } from "./package-json.js";
 
 const CLI_PACKAGE = "gato-cli";
+export const ANY_VERSION = "*";
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const OPERATOR = /^[\^~=]/;
 
@@ -45,12 +46,34 @@ function rangeExcludes(range: string, running: Version): boolean {
   );
 }
 
+export function declaredCliRange(pkg: PackageJson): string | null {
+  const range = asRecord(pkg.devDependencies)?.[CLI_PACKAGE];
+  return typeof range === "string" ? range : null;
+}
+
+function withCliRange(pkg: PackageJson, range: string): PackageJsonMigration {
+  return {
+    pkg: {
+      ...pkg,
+      devDependencies: {
+        ...asRecord(pkg.devDependencies),
+        [CLI_PACKAGE]: range,
+      },
+    },
+    changed: true,
+  };
+}
+
 export function migrateCliDependency(
   pkg: PackageJson,
   runningVersion: string,
 ): PackageJsonMigration {
-  const devDependencies = asRecord(pkg.devDependencies) ?? {};
-  const range = devDependencies[CLI_PACKAGE];
+  const range = asRecord(pkg.devDependencies)?.[CLI_PACKAGE];
+  if (range === undefined) {
+    return asRecord(pkg.dependencies)?.[CLI_PACKAGE] === undefined
+      ? withCliRange(pkg, ANY_VERSION)
+      : { pkg, changed: false };
+  }
   const running = parseVersion(runningVersion);
   if (
     typeof range !== "string" ||
@@ -59,14 +82,5 @@ export function migrateCliDependency(
   ) {
     return { pkg, changed: false };
   }
-  return {
-    pkg: {
-      ...pkg,
-      devDependencies: {
-        ...devDependencies,
-        [CLI_PACKAGE]: `^${runningVersion}`,
-      },
-    },
-    changed: true,
-  };
+  return withCliRange(pkg, `^${runningVersion}`);
 }

@@ -469,7 +469,8 @@ export async function update(
   }
   const overlay = await migrationOverlay(projectDir, options.cliVersion, state);
   const migrationSteps = [...project.steps, ...overlay.steps];
-  const migrating = migrationSteps.length > 0;
+  const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
+  const migrating = migrationSteps.length > cliSteps;
   const names = {
     name: state.project.name,
     slug: state.project.slug,
@@ -594,11 +595,12 @@ export async function update(
   const undoLines = migrating
     ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)]
     : [UNDO_LINE];
-  const installLine = overlay.cliDependencyChanged
-    ? [
-        `Run npm install: package.json now asks for gato-cli ^${options.cliVersion} and package-lock.json does not yet`,
-      ]
-    : [];
+  const installLine =
+    overlay.cliDependencyRange === null
+      ? []
+      : [
+          `Run npm install: package.json now asks for gato-cli ${overlay.cliDependencyRange} and package-lock.json does not yet`,
+        ];
 
   if (hasConflict) {
     if (migrating) {

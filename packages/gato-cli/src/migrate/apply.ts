@@ -14,7 +14,11 @@ import { gatoFileHashes } from "../doctor/files.js";
 import { parseStateFile, validateProjectModules } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
 import { resolveDefaultLocale } from "../manifest/schema.js";
-import { migrateCliDependency } from "./cli-dependency.js";
+import {
+  ANY_VERSION,
+  declaredCliRange,
+  migrateCliDependency,
+} from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
 import { migrateEslintIgnores, migratePrettierIgnore } from "./ignore-lines.js";
 import {
@@ -57,7 +61,7 @@ export interface ProjectState {
 export interface MigrationOverlay {
   files: Map<string, Buffer>;
   steps: string[];
-  cliDependencyChanged: boolean;
+  cliDependencyRange: string | null;
 }
 
 async function readOptionalText(path: string): Promise<string | null> {
@@ -189,32 +193,43 @@ export async function readProjectState(
   return result;
 }
 
+function cliStep(range: string): string {
+  return range === ANY_VERSION
+    ? `migrate: add gato-cli to ${PACKAGE_JSON}`
+    : `migrate: set gato-cli to ${range} in ${PACKAGE_JSON}`;
+}
+
 function migratePackageJson(
   raw: string,
   cliVersion: string | undefined,
-): { content: string | null; steps: string[]; cliDependencyChanged: boolean } {
+): {
+  content: string | null;
+  steps: string[];
+  cliDependencyRange: string | null;
+} {
   const pkg = asRecord(JSON.parse(raw));
   if (pkg === null) {
-    return { content: null, steps: [], cliDependencyChanged: false };
+    return { content: null, steps: [], cliDependencyRange: null };
   }
   const scripts = migratePackageScripts(pkg);
   const dependency =
     cliVersion === undefined
       ? { pkg: scripts.pkg, changed: false }
       : migrateCliDependency(scripts.pkg, cliVersion);
+  const cliDependencyRange = dependency.changed
+    ? declaredCliRange(dependency.pkg)
+    : null;
   const steps = [
     ...(scripts.changed
       ? [`migrate: rename the wa scripts of ${PACKAGE_JSON} to gato`]
       : []),
-    ...(dependency.changed
-      ? [`migrate: set gato-cli to ^${cliVersion} in ${PACKAGE_JSON}`]
-      : []),
+    ...(cliDependencyRange === null ? [] : [cliStep(cliDependencyRange)]),
   ];
   return {
     content:
       steps.length > 0 ? `${JSON.stringify(dependency.pkg, null, 2)}\n` : null,
     steps,
-    cliDependencyChanged: dependency.changed,
+    cliDependencyRange,
   };
 }
 
@@ -272,7 +287,7 @@ export async function migrationOverlay(
       );
     }
   }
-  let cliDependencyChanged = false;
+  let cliDependencyRange: string | null = null;
   const packageJson = await readOptionalText(join(projectDir, PACKAGE_JSON));
   if (packageJson !== null) {
     const migrated = migratePackageJson(packageJson, cliVersion);
@@ -280,7 +295,7 @@ export async function migrationOverlay(
       files.set(PACKAGE_JSON, Buffer.from(migrated.content));
       steps.push(...migrated.steps);
     }
-    cliDependencyChanged = migrated.cliDependencyChanged;
+    cliDependencyRange = migrated.cliDependencyRange;
   }
   const gitignore = await readOptionalText(join(projectDir, GITIGNORE));
   if (gitignore !== null) {
@@ -308,7 +323,7 @@ export async function migrationOverlay(
       );
     }
   }
-  return { files, steps, cliDependencyChanged };
+  return { files, steps, cliDependencyRange };
 }
 
 async function checkIgnore(projectDir: string, flag: string): Promise<string> {
