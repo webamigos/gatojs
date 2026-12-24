@@ -85,7 +85,7 @@ Seams:
 23. E2E at 390 px, a users search without a result: the centre of the text is at most 1 px from the centre of the card, also after the table is scrolled to the right. At 1280 px the table has no horizontal scroll and the text is centred.
 24. Cancel of invitation 1 of 3 with the keyboard, then new props without it -> focus on Cancel of invitation 2.
 25. Cancel of the last of 3 -> focus on Cancel of invitation 2.
-26. Cancel of the only invitation -> focus on the heading (level 2) `Invite a person` (its `en` text in `organizations.invite-title`; also in `pl`).
+26. Cancel of the only invitation -> focus on the heading (level 2) `Invite someone` (`pl`: `Zaproś osobę`).
 27. A refused cancel (`error`), or a rejected call -> focus stays on the same Cancel button; a later refresh that drops the row for another reason does not move the focus because of the failed attempt.
 28. The person moved the focus to the email field before the row left -> focus stays in the field.
 29. Removing a member still moves the focus as before (existing tests).
