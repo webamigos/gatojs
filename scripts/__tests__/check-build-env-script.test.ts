@@ -37,8 +37,8 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function run(variables: Variables) {
-  return spawnSync(tsx, ["--tsconfig", tsconfig, script], {
+function run(variables: Variables, tsconfigPath = tsconfig) {
+  return spawnSync(tsx, ["--tsconfig", tsconfigPath, script], {
     cwd: dir,
     encoding: "utf8",
     env: {
@@ -240,6 +240,96 @@ describe("check-build-env script", () => {
         "canary",
       );
       expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "prints no storage or Amazon value when their providers are selected",
+    () => {
+      const result = run({
+        ...fullEnv,
+        GATO_BUILD_ENV_CHECK: "true",
+        APP_URL: "canary-value",
+        STORAGE_PROVIDER: "s3",
+        S3_ENDPOINT: "canary-value",
+        S3_REGION: "canary-value",
+        S3_ACCESS_KEY_ID: "canary-value",
+        S3_SECRET_ACCESS_KEY: "canary-value",
+        S3_SESSION_TOKEN: "canary-value",
+        S3_BUCKET: "canary-value",
+        S3_FORCE_PATH_STYLE: "canary-value",
+        MAIL_PROVIDER: "ses",
+        MAIL_MAX_MESSAGE_BYTES: "30000000",
+        SES_REGION: "canary-value",
+        SES_CONFIGURATION_SET: "canary-value",
+        AWS_REGION: "canary-value",
+        AWS_ACCESS_KEY_ID: "canary-value",
+        AWS_SECRET_ACCESS_KEY: "canary-value",
+        AWS_SESSION_TOKEN: "canary-value",
+      });
+
+      expect(result.stderr).toContain("- APP_URL: Invalid URL");
+      expect(result.stdout + result.stderr).not.toContain("canary");
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "fails without the error text when the module registry cannot load",
+    () => {
+      const registry = path.join(dir, "registry.ts");
+      const brokenTsconfig = path.join(dir, "tsconfig.json");
+      fs.writeFileSync(registry, 'throw new Error("canary-value");\n');
+      fs.writeFileSync(
+        brokenTsconfig,
+        JSON.stringify({
+          extends: tsconfig,
+          compilerOptions: {
+            baseUrl: repoRoot,
+            paths: {
+              "@/server-registry.generated": [registry],
+              "@/*": [path.join(repoRoot, "src/*")],
+            },
+          },
+        }),
+      );
+      const result = run(
+        { ...fullEnv, GATO_BUILD_ENV_CHECK: "true" },
+        brokenTsconfig,
+      );
+
+      expect(result.stderr).toContain(
+        "The build environment check could not run: Error",
+      );
+      expect(result.stdout + result.stderr).not.toContain("canary-value");
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "says nothing about an unreadable .env file when the project did not opt in",
+    () => {
+      fs.symlinkSync(".env", path.join(dir, ".env"));
+      const result = run(fullEnv);
+
+      expect(result.stderr).toBe("");
+      expect(result.stdout).toBe("");
+      expect(result.status).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "reports an unreadable .env file when the project opted in",
+    () => {
+      fs.symlinkSync(".env", path.join(dir, ".env"));
+      const result = run({ ...fullEnv, GATO_BUILD_ENV_CHECK: "true" });
+
+      expect(result.stderr).toContain("Failed to load env from .env");
+      expect(result.status).toBe(0);
     },
     TIMEOUT,
   );

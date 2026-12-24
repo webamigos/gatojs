@@ -318,6 +318,22 @@ describe("checkBuildEnv: module schemas", () => {
   );
 });
 
+describe("checkBuildEnv: a problem that names no variable", () => {
+  it("is invalid and reported as (env)", () => {
+    const pathless = z
+      .unknown()
+      .superRefine((_, ctx) => {
+        ctx.addIssue({ code: "custom", path: [], message: "pathless" });
+      })
+      .overwrite(() => ({}));
+
+    expect(checkBuildEnv(validCore, [pathless])).toStrictEqual({
+      invalid: [{ name: "(env)", message: "pathless" }],
+      missing: [],
+    });
+  });
+});
+
 describe("formatMissingEnvReport", () => {
   it("formats one problem", () => {
     expect(formatMissingEnvReport([{ name: "A", message: "m" }])).toBe(
@@ -343,6 +359,24 @@ describe("authEnvSchema", () => {
       TARGET_ENV: "local",
       AUTH_PUBLIC_SIGNUP: false,
       MULTI_ORG: false,
+    });
+  });
+
+  it("keeps the SMTP settings", () => {
+    expect(
+      authEnvSchema.parse({
+        SMTP_URL: "u",
+        SMTP_HOST: "h",
+        SMTP_USER: "a",
+        SMTP_PASS: "b",
+      }),
+    ).toMatchObject({
+      SMTP_URL: "u",
+      SMTP_HOST: "h",
+      SMTP_PORT: 587,
+      SMTP_USER: "a",
+      SMTP_PASS: "b",
+      SMTP_SECURE: false,
     });
   });
 
