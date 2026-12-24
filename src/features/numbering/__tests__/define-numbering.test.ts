@@ -18,6 +18,7 @@ interface LooseDefinition {
   format: string;
   reset: "monthly" | "yearly" | "never";
   yearStartsIn?: number;
+  manual?: "format" | "free";
 }
 
 const defineLoosely = defineNumbering as unknown as (
@@ -221,6 +222,28 @@ describe("defineNumbering", () => {
     },
   );
 
+  it.each([
+    ["requests.leading-space", " REQ/{n}"],
+    ["requests.trailing-space", "REQ/{n} "],
+    ["requests.trailing-no-break-space", "REQ/{n}\u00a0"],
+  ])("refuses the outer space of %s, format %j", (key, format) => {
+    expect(definitionError({ key, format, reset: "never" })).toBe(
+      `numbering ${key}: the format must not start or end with a space`,
+    );
+  });
+
+  it("keeps a space inside the format", () => {
+    const spaced = define({
+      key: "requests.inner-space",
+      format: "REQ {n} A",
+      reset: "never",
+    });
+
+    expect(renderNumber(spaced, { value: 7, day: "2027-01-05" })).toBe(
+      "REQ 7 A",
+    );
+  });
+
   it("accepts a module and a name with dashes in the key", () => {
     expect(
       definitionError({
@@ -248,6 +271,30 @@ describe("two definitions with one key", () => {
     define({ key, ...first });
 
     expect(definitionError({ key, ...first, ...change })).toBe(
+      `numbering ${key}: two definitions use this key`,
+    );
+  });
+
+  it.each([
+    [
+      "requests.other-reset",
+      { format: "{n}/{MM}/{YYYY}", reset: "monthly" },
+      { format: "{n}/{MM}/{YYYY}", reset: "yearly" },
+    ],
+    [
+      "requests.other-year-start",
+      { format: "{n}/{FY}", reset: "yearly" },
+      { format: "{n}/{FY}", reset: "yearly", yearStartsIn: 4 },
+    ],
+    [
+      "requests.other-manual",
+      { format: "{n}", reset: "never" },
+      { format: "{n}", reset: "never", manual: "free" },
+    ],
+  ] as const)("refuses %s", (key, known, changed) => {
+    define({ key, ...known });
+
+    expect(definitionError({ key, ...changed })).toBe(
       `numbering ${key}: two definitions use this key`,
     );
   });
