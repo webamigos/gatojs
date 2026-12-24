@@ -48,6 +48,14 @@ function writeCookie(storageKey: string, visibility: VisibilityState) {
   document.cookie = columnVisibilityCookie(storageKey, visibility);
 }
 
+function removeStored(storageKey: string) {
+  try {
+    window.localStorage.removeItem(`${STORAGE_PREFIX}${storageKey}`);
+  } catch {
+    // WHY: a browser that refuses to remove refuses to read too, so the cookie is used anyway.
+  }
+}
+
 function persist(storageKey: string | undefined, visibility: VisibilityState) {
   if (!storageKey) {
     return;
@@ -59,8 +67,8 @@ function persist(storageKey: string | undefined, visibility: VisibilityState) {
       JSON.stringify(visibility),
     );
   } catch {
-    // WHY: private browsing or a full quota refuses the write; the cookie and the page still
-    // have the choice, so there is nothing to tell the user.
+    // WHY: the older stored choice would win over the new cookie after a reload.
+    removeStored(storageKey);
   }
 }
 
