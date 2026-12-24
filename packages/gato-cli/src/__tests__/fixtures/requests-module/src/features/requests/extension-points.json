@@ -1,0 +1,28 @@
+{
+  "stability": "experimental",
+  "description": "Requests fixture module used by the assemble job as a contract test of the numbering module",
+  "nav": {
+    "requests.list": {
+      "stability": "experimental",
+      "description": "Requests link in the sidebar"
+    }
+  },
+  "permissions": {
+    "requests.set-number": {
+      "stability": "experimental",
+      "description": "Enter the number of a request by hand"
+    }
+  },
+  "events": {
+    "requests.created": {
+      "stability": "experimental",
+      "description": "A request was saved with its number"
+    }
+  },
+  "commands": {
+    "requests.create": {
+      "stability": "experimental",
+      "description": "Create a request with the next number or with a number entered by hand"
+    }
+  }
+}
