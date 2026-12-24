@@ -435,6 +435,14 @@ describe("detection when MAIL_PROVIDER is unset", () => {
     ).toStrictEqual({ provider: "console", explicit: false });
   });
 
+  it("the detection variable of a disabled transport does not select it", () => {
+    expect(
+      resolveMailConfig(mailEnv({ RESEND_API_KEY: "re_1" }), {
+        mailTransports: [{ ...RESEND, enabled: false }],
+      }),
+    ).toStrictEqual({ provider: "console", explicit: false });
+  });
+
   it("a blank detection variable does not select its transport", () => {
     expect(check({ RESEND_API_KEY: "   " }, [RESEND])).toMatchObject({
       ok: true,

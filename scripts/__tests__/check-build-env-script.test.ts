@@ -49,6 +49,26 @@ function run(variables: Variables, tsconfigPath = tsconfig) {
   });
 }
 
+function runWithRegistry(source: string) {
+  const registry = path.join(dir, "registry.ts");
+  const brokenTsconfig = path.join(dir, "tsconfig.json");
+  fs.writeFileSync(registry, source);
+  fs.writeFileSync(
+    brokenTsconfig,
+    JSON.stringify({
+      extends: tsconfig,
+      compilerOptions: {
+        baseUrl: repoRoot,
+        paths: {
+          "@/server-registry.generated": [registry],
+          "@/*": [path.join(repoRoot, "src/*")],
+        },
+      },
+    }),
+  );
+  return run({ ...fullEnv, GATO_BUILD_ENV_CHECK: "true" }, brokenTsconfig);
+}
+
 describe("check-build-env script", () => {
   it(
     "does and prints nothing when the project did not opt in",
@@ -279,30 +299,38 @@ describe("check-build-env script", () => {
   it(
     "fails without the error text when the module registry cannot load",
     () => {
-      const registry = path.join(dir, "registry.ts");
-      const brokenTsconfig = path.join(dir, "tsconfig.json");
-      fs.writeFileSync(registry, 'throw new Error("canary-value");\n');
-      fs.writeFileSync(
-        brokenTsconfig,
-        JSON.stringify({
-          extends: tsconfig,
-          compilerOptions: {
-            baseUrl: repoRoot,
-            paths: {
-              "@/server-registry.generated": [registry],
-              "@/*": [path.join(repoRoot, "src/*")],
-            },
-          },
-        }),
-      );
-      const result = run(
-        { ...fullEnv, GATO_BUILD_ENV_CHECK: "true" },
-        brokenTsconfig,
-      );
+      const result = runWithRegistry('throw new Error("canary-value");\n');
 
       expect(result.stderr).toContain(
         "The build environment check could not run: Error",
       );
+      expect(result.stdout + result.stderr).not.toContain("canary-value");
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "tells how to see the hidden text of a loading error",
+    () => {
+      const result = runWithRegistry('throw new Error("canary-value");\n');
+
+      expect(result.stderr.split("\n")).toContain(
+        "The error text is hidden because it can contain a value. Set GATO_BUILD_ENV_CHECK=false to see it from the build itself.",
+      );
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "prints the stack frames but not a message line that looks like one",
+    () => {
+      const result = runWithRegistry(
+        'throw new Error("first\\n    at canary-value");\n',
+      );
+
+      expect(result.stderr).toMatch(/^ {4}at .*registry\.ts/m);
       expect(result.stdout + result.stderr).not.toContain("canary-value");
       expect(result.status).toBe(1);
     },

@@ -318,6 +318,51 @@ describe("checkBuildEnv: module schemas", () => {
   );
 });
 
+describe("checkBuildEnv: RESEND_API_KEY without a usable transport", () => {
+  const onlyResendKey = {
+    ...validCore,
+    SMTP_URL: undefined,
+    RESEND_API_KEY: "re_1",
+  };
+
+  it("is missing when the module is not installed, because the host can hide SMTP_URL", () => {
+    expect(
+      checkBuildEnv(onlyResendKey, [], { mailTransports: [] }),
+    ).toStrictEqual({
+      invalid: [],
+      missing: [
+        {
+          name: "RESEND_API_KEY",
+          message:
+            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
+        },
+      ],
+    });
+  });
+
+  it("is missing when the module is disabled, because the host can hide SMTP_URL", () => {
+    expect(
+      checkBuildEnv(onlyResendKey, [], {
+        mailTransports: [
+          {
+            ...transport("resend", "mail-resend", "RESEND_API_KEY"),
+            enabled: false,
+          },
+        ],
+      }),
+    ).toStrictEqual({
+      invalid: [],
+      missing: [
+        {
+          name: "RESEND_API_KEY",
+          message:
+            'RESEND_API_KEY is read by module "mail-resend", which is disabled',
+        },
+      ],
+    });
+  });
+});
+
 describe("checkBuildEnv: a problem that names no variable", () => {
   it("is invalid and reported as (env)", () => {
     const pathless = z
@@ -359,24 +404,6 @@ describe("authEnvSchema", () => {
       TARGET_ENV: "local",
       AUTH_PUBLIC_SIGNUP: false,
       MULTI_ORG: false,
-    });
-  });
-
-  it("keeps the SMTP settings", () => {
-    expect(
-      authEnvSchema.parse({
-        SMTP_URL: "u",
-        SMTP_HOST: "h",
-        SMTP_USER: "a",
-        SMTP_PASS: "b",
-      }),
-    ).toMatchObject({
-      SMTP_URL: "u",
-      SMTP_HOST: "h",
-      SMTP_PORT: 587,
-      SMTP_USER: "a",
-      SMTP_PASS: "b",
-      SMTP_SECURE: false,
     });
   });
 
