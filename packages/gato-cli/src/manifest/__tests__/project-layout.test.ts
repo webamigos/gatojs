@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
+import { findProjectDir } from "../project-dir.js";
 import { readState, writeState } from "../state.js";
 import type { GatoState } from "../schema.js";
 
@@ -151,6 +152,14 @@ describe("readState reads only .gato/state.json", () => {
       "message",
       "This project uses GatoJS format 1; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
+  });
+});
+
+describe("findProjectDir in the .wa/ layout", () => {
+  it("stays in a .wa/ project that lies inside another project", async () => {
+    await putJson("outer/.gato/state.json", {});
+    await putJson("outer/old/.wa/kit.json", {});
+    expect(findProjectDir(join(tmp, "outer/old"))).toBe(join(tmp, "outer/old"));
   });
 });
 

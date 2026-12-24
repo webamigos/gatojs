@@ -3,11 +3,13 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { bundleCli } from "../../__tests__/bundle-cli.js";
 import {
   makeTempDir,
   removeTempDirs,
   snapshotDir,
 } from "../../__tests__/helpers.js";
+import { runProcess } from "../../__tests__/run-process.js";
 import { generate } from "../index.js";
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -84,6 +86,32 @@ describe("generate on a project in the .wa/ layout", () => {
     );
     expect(await snapshotDir(dir, [])).toEqual(before);
   });
+
+  // WHY: the test bundles src/bin.ts with esbuild and runs it with node; a loaded runner needs more than 5 s.
+  it("the CLI stops there and leaves the project around it alone", async () => {
+    const bundle = join(await makeTempDir("gato-layout-bundle-"), "gato.mjs");
+    await bundleCli({
+      outfile: bundle,
+      distribution: "bundle",
+      version: "0.42.0",
+    });
+    const outer = await copyMinimal();
+    await writeFile(join(outer, "src/modules.client.generated.ts"), "stale\n");
+    await mkdir(join(outer, "old/.wa"), { recursive: true });
+    await writeFile(join(outer, "old/.wa/kit.json"), "{}\n");
+    const before = await snapshotDir(outer, []);
+    const outcome = await runProcess("node", [bundle, "generate"], {
+      cwd: join(outer, "old"),
+    });
+    expect(outcome.code).toBe(1);
+    expect(outcome.stderr).toContain(
+      "This project uses the .wa/ layout of GatoJS 0.59 or older",
+    );
+    expect(await read(outer, "src/modules.client.generated.ts")).toBe(
+      "stale\n",
+    );
+    expect(await snapshotDir(outer, [])).toEqual(before);
+  }, 60_000);
 });
 
 describe("generate in the gato layout", () => {

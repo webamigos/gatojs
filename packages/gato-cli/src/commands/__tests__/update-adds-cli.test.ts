@@ -44,6 +44,7 @@ function lines(): string[] {
 
 function devDependenciesOfKit(
   devDependencies: Dependencies,
+  dependencies: Dependencies = { zod: "^4.3.6" },
 ): (kitDir: string) => Promise<void> {
   return async (kitDir) => {
     const path = join(kitDir, "gato/modules/core.json");
@@ -53,7 +54,7 @@ function devDependenciesOfKit(
     >;
     await writeFile(
       path,
-      `${JSON.stringify({ ...manifest, devDependencies }, null, 2)}\n`,
+      `${JSON.stringify({ ...manifest, dependencies, devDependencies }, null, 2)}\n`,
     );
   };
 }
@@ -61,10 +62,11 @@ function devDependenciesOfKit(
 async function setup(input: {
   base: Dependencies;
   target: Dependencies;
+  targetDependencies?: Dependencies;
   project?: (dir: string) => Promise<void>;
 }): Promise<Setup> {
   const kitDir = await makeTaggedKit(async (dir) => {
-    await devDependenciesOfKit(input.target)(dir);
+    await devDependenciesOfKit(input.target, input.targetDependencies)(dir);
     await writeFile(
       join(dir, "src/features/auth/module.ts"),
       "export const auth = 'kit';\n",
@@ -474,6 +476,32 @@ describe("update of a project that already has gato-cli", () => {
       husky: "^9.0.0",
     });
   });
+
+  it.each(["^0.20.0", "file:../gato-cli-0.20.0.tgz"])(
+    "merges cleanly and keeps %s in dependencies when the target bumps zod next to it",
+    async (value) => {
+      const project = await setup({
+        base: BASE,
+        target: BASE,
+        targetDependencies: { zod: "^4.4.0" },
+        project: withEntry("zod", `"gato-cli": "${value}"`),
+      });
+      expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+      const raw = await packageJson(project.dir);
+      expect(raw).not.toContain(CONFLICT_MARKER);
+      const pkg = parsed(raw);
+      expect(Object.entries(pkg.dependencies)).toEqual([
+        ["gato-cli", value],
+        ["zod", "^4.4.0"],
+      ]);
+      expect(pkg.devDependencies).toEqual({
+        "fast-check": "^4.0.0",
+        husky: "^9.0.0",
+      });
+      expect(lines()).not.toContain(ADD_STEP);
+      expect(lines()).not.toContain(INSTALL_LINE);
+    },
+  );
 
   it("shows no conflict on a dry run", async () => {
     const project = await setup({

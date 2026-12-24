@@ -268,19 +268,6 @@ describe("the project that a command picks", () => {
     );
   });
 
-  it("is not the outer one for a .wa/ project inside it", async () => {
-    const outer = await project("outer");
-    await put(outer, "old/.wa/kit.json", "{}\n");
-    const outcome = await cli(["generate"], join(outer, "old"));
-    expect(outcome.code).toBe(1);
-    expect(outcome.stderr).toContain(
-      "This project uses the .wa/ layout of GatoJS 0.59 or older",
-    );
-    expect(await text(outer, "src/modules.client.generated.ts")).toBe(
-      "stale\n",
-    );
-  });
-
   it.each([
     [["generate"], NOT_A_PROJECT],
     [["doctor", "--files"], NOT_A_PROJECT],

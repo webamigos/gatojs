@@ -57,12 +57,6 @@ describe("findProjectDir", () => {
       join(dir, "elsewhere/src"),
     );
   });
-
-  it("stays in a .wa/ project that lies inside another project", async () => {
-    await put("outer/.gato/state.json", "{}");
-    await put("outer/old/.wa/kit.json", "{}");
-    expect(findProjectDir(join(dir, "outer/old"))).toBe(join(dir, "outer/old"));
-  });
 });
 
 describe("fileFromUserDir", () => {
