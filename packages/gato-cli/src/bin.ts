@@ -1,4 +1,5 @@
 /* eslint-disable no-console -- the CLI entry point: the console is its output */
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -15,7 +16,12 @@ import {
 } from "./args.js";
 import { addFromSource } from "./commands/add.js";
 import { create } from "./commands/create.js";
-import { doctorAgents, doctorFiles, doctorJobs } from "./commands/doctor.js";
+import {
+  doctorAgents,
+  doctorFiles,
+  doctorJobs,
+  doctorLocalCli,
+} from "./commands/doctor.js";
 import { eject, undoEjectFromSource } from "./commands/eject.js";
 import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
@@ -34,10 +40,11 @@ import { SCAFFOLD_KINDS } from "./scaffold/kinds/index.js";
 import { GATO_STATE_PATH, readState } from "./manifest/state.js";
 import {
   cliDependency,
-  commandPrefix,
   createKitDir,
+  GATO_COMMAND,
   kitSourceFromEnv,
   runMetaCommand,
+  runnableCommands,
   type CliIdentity,
 } from "./cli.js";
 
@@ -48,6 +55,26 @@ const identity: CliIdentity = {
   distribution: __CLI_DISTRIBUTION__,
   version: __CLI_VERSION__,
 };
+
+function runnableHere(text: string): string {
+  const projectDir = process.cwd();
+  return runnableCommands(text, {
+    binInstalled: existsSync(join(projectDir, "node_modules/.bin/gato")),
+    bundlePresent: existsSync(join(projectDir, ".gato/bin/gato.mjs")),
+  });
+}
+
+function printLine(line: string): void {
+  console.log(runnableHere(line));
+}
+
+function printError(line: string): void {
+  console.error(runnableHere(line));
+}
+
+function checkLocalCli(): Promise<void> {
+  return doctorLocalCli({ projectDir: process.cwd(), log: printLine });
+}
 
 async function listCommand(kit: string | null): Promise<void> {
   const projectDir = process.cwd();
@@ -69,7 +96,7 @@ async function listCommand(kit: string | null): Promise<void> {
     } catch (error) {
       availableError = error instanceof Error ? error.message : String(error);
     }
-    list({ state, available, availableError, log: console.log });
+    list({ state, available, availableError, log: printLine });
   } finally {
     await rm(tmpDir, { recursive: true });
   }
@@ -83,7 +110,7 @@ async function ejectCommand(argv: string[]): Promise<void> {
       file,
       reason: reason ?? "",
       now: () => new Date(),
-      log: console.log,
+      log: printLine,
     });
     return;
   }
@@ -96,7 +123,7 @@ async function ejectCommand(argv: string[]): Promise<void> {
       envSource: kitSourceFromEnv(process.env),
       runner: spawnRunner,
       tmpDir,
-      log: console.log,
+      log: printLine,
     });
   } finally {
     await rm(tmpDir, { recursive: true });
@@ -105,8 +132,8 @@ async function ejectCommand(argv: string[]): Promise<void> {
 
 function printSkillLinks(report: SkillLinkReport): boolean {
   const { info, warnings } = skillLinkMessages(report);
-  info.forEach((line) => console.log(line));
-  warnings.forEach((line) => console.error(line));
+  info.forEach((line) => printLine(line));
+  warnings.forEach((line) => printError(line));
   return info.length + warnings.length > 0;
 }
 
@@ -118,17 +145,17 @@ async function main(argv: string[]): Promise<number> {
   const meta = runMetaCommand(argv, identity);
   if (meta !== null) {
     if (meta.stdout !== null) {
-      console.log(meta.stdout);
+      printLine(meta.stdout);
     }
     if (meta.stderr !== null) {
-      console.error(meta.stderr);
+      printError(meta.stderr);
     }
     return meta.exitCode;
   }
   const [command] = argv;
   if (command === "state") {
     const { changed } = await stateSync(process.cwd());
-    console.log(changed ? `Updated ${GATO_STATE_PATH}` : "No changes");
+    printLine(changed ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
   }
   if (command === "skills") {
@@ -149,7 +176,7 @@ async function main(argv: string[]): Promise<number> {
       envSource: kitSourceFromEnv(process.env),
       install,
       runner: spawnRunner,
-      log: console.log,
+      log: printLine,
       tmpRoot: tmpdir(),
     });
     return 0;
@@ -162,7 +189,7 @@ async function main(argv: string[]): Promise<number> {
       force,
       install,
       runner: spawnRunner,
-      log: console.log,
+      log: printLine,
     });
     return 0;
   }
@@ -172,20 +199,21 @@ async function main(argv: string[]): Promise<number> {
     if (doctorArgs.files) {
       ({ exitCode } = await doctorFiles({
         projectDir: process.cwd(),
-        cli: commandPrefix(identity.distribution),
-        log: console.log,
+        cli: GATO_COMMAND,
+        log: printLine,
       }));
     }
     if (doctorArgs.jobs) {
-      await doctorJobs({ projectDir: process.cwd(), log: console.log });
+      await doctorJobs({ projectDir: process.cwd(), log: printLine });
     }
     if (doctorArgs.agents) {
       const agents = await doctorAgents({
         projectDir: process.cwd(),
-        log: console.log,
+        log: printLine,
       });
       exitCode = Math.max(exitCode, agents.exitCode) as 0 | 1;
     }
+    await checkLocalCli();
     return exitCode;
   }
   if (command === "eject") {
@@ -197,7 +225,7 @@ async function main(argv: string[]): Promise<number> {
       projectDir: process.cwd(),
       ...parseLocalesArgs(argv.slice(1)),
     });
-    output.forEach((line) => console.log(line));
+    output.forEach((line) => printLine(line));
     return 0;
   }
   if (command === "list") {
@@ -211,9 +239,10 @@ async function main(argv: string[]): Promise<number> {
       envSource: kitSourceFromEnv(process.env),
       bundleKitDir: bundleKitDir(),
       runner: spawnRunner,
-      log: console.log,
+      log: printLine,
       tmpRoot: tmpdir(),
       cliVersion: identity.version,
+      afterUpdate: checkLocalCli,
     });
     return exitCode;
   }
@@ -221,12 +250,11 @@ async function main(argv: string[]): Promise<number> {
     const outcome = await runNew({
       argv: argv.slice(1),
       projectDir: process.cwd(),
-      distribution: identity.distribution,
       kinds: SCAFFOLD_KINDS,
       runGenerate: (dir) => generate(dir).then(() => undefined),
     });
-    process.stdout.write(outcome.stdout);
-    process.stderr.write(outcome.stderr);
+    process.stdout.write(runnableHere(outcome.stdout));
+    process.stderr.write(runnableHere(outcome.stderr));
     return outcome.exitCode;
   }
   if (command === "create") {
@@ -247,20 +275,20 @@ async function main(argv: string[]): Promise<number> {
       }),
       runner: spawnRunner,
       prompter: readlinePrompter,
-      log: console.log,
+      log: printLine,
     });
     return 0;
   }
   const { changed, skillLinks, notes } = await generate(process.cwd());
   for (const file of changed) {
-    console.log(`changed ${file}`);
+    printLine(`changed ${file}`);
   }
   const printedLinks = printSkillLinks(skillLinks);
   if (changed.length === 0 && !printedLinks) {
-    console.log("No changes");
+    printLine("No changes");
   }
   for (const note of notes) {
-    console.log(note);
+    printLine(note);
   }
   return 0;
 }
@@ -270,7 +298,7 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    printError(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   },
 );

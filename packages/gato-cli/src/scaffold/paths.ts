@@ -54,10 +54,10 @@ function ownershipProblem(
       return `Refusing to write a GatoJS file: ${path} (owned by ${owner})`;
     }
     if (facts.generatedFiles.includes(candidate)) {
-      return `Refusing to write a generated file: ${path} (run npm run gato -- generate instead)`;
+      return `Refusing to write a generated file: ${path} (run npx gato generate instead)`;
     }
     if (REGION_FILES.includes(candidate)) {
-      return `Refusing to write a file with GatoJS regions: ${path} (run npm run gato -- generate instead)`;
+      return `Refusing to write a file with GatoJS regions: ${path} (run npx gato generate instead)`;
     }
     if (isTestPath(candidate)) {
       return `Refusing to write a test file: ${path} (tests are written by the test-writer)`;

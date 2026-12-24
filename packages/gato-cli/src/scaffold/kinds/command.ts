@@ -1,4 +1,4 @@
-import { commandPrefix, type CliDistribution } from "../../cli.js";
+import { GATO_COMMAND } from "../../cli.js";
 import { MAX_DESCRIPTION_LENGTH } from "../../generate/extension-points.js";
 import {
   addCommandKey,
@@ -102,7 +102,6 @@ function permissionProblem(
 async function resolveModel(
   facts: ProjectFacts,
   request: CommandRequest,
-  distribution: CliDistribution,
 ): Promise<{ model: string | null } | { problem: string }> {
   if (request.kind === "custom") {
     return { model: null };
@@ -110,7 +109,7 @@ async function resolveModel(
   const binding = await bindModel(facts.projectDir, {
     feature: request.feature,
     requested: request.model,
-    noModelProblem: `Feature ${request.feature} has no model; run: ${commandPrefix(distribution)} new model ${request.feature} <Name>, or use --kind custom`,
+    noModelProblem: `Feature ${request.feature} has no model; run: ${GATO_COMMAND} new model ${request.feature} <Name>, or use --kind custom`,
   });
   if ("problem" in binding) {
     return binding;
@@ -227,11 +226,11 @@ export const commandKind: ScaffoldKind = {
     permission: { type: "string" },
     event: { type: "string" },
   },
-  async plan({ facts, positionals, values, distribution }) {
+  async plan({ facts, positionals, values }) {
     const [feature, name] = positionals;
     const kind = String(values.kind);
     const nameProblems = [
-      await existingFeatureNameProblem(feature, facts, distribution),
+      await existingFeatureNameProblem(feature, facts),
       kebabNameProblem("Command", name),
       kindProblem(kind, COMMAND_KINDS),
     ].filter((problem) => problem !== null);
@@ -255,7 +254,7 @@ export const commandKind: ScaffoldKind = {
         refused: [commandsRefusal(modulePath, commandKeyProblem(key))],
       };
     }
-    const resolved = await resolveModel(facts, request, distribution);
+    const resolved = await resolveModel(facts, request);
     const event =
       "problem" in resolved
         ? null

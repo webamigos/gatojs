@@ -24,8 +24,8 @@ Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 
 | Task | Where to look |
 | --- | --- |
-| Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npm run gato -- eject` |
-| New feature or module | `npm run gato -- new feature <x>` (then `new model`, `new query`, `new command`, `new page`; `--dry-run` previews); skill `gato-new-module`; `projectModules` in `.gato/state.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
+| Changing GatoJS behaviour (hide, replace, react, block) | `EXTENSION_POINTS.md`; skill `gato-extend` (`.agents/skills/gato-extend/SKILL.md`); never edit a Gato file without `npx gato eject` |
+| New feature or module | `npx gato new feature <x>` (then `new model`, `new query`, `new command`, `new page`; `--dry-run` previews); skill `gato-new-module`; `projectModules` in `.gato/state.json`; https://docs.gatojs.com/guides/build-a-feature, https://docs.gatojs.com/guides/finish-a-feature |
 | Data about a user (profile, per-member facts) | skill `gato-new-module`, section "Extending the user"; own a model keyed by `userId`, never write `User` outside users/auth/admin scripts (`only-owners-write-the-user-model.test.ts`) |
 | Query or command on organization data | `src/shared/lib/auth/org-context.ts`; "Data and organizations" below; https://docs.gatojs.com/concepts/organizations |
 | Cross-organization read | `withoutTenantScope(reason, fn)` from `src/shared/lib/tenant-scope/`, only with a reason; https://docs.gatojs.com/concepts/organizations |
@@ -46,7 +46,7 @@ Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 | Dates and timezone | `src/shared/lib/timezone/` (`formatDateTime`, `resolveTimezone`); `context.timezone` from `getOrgContext()`, `ctx.timezone` in a job; show and compute dates in the organization's timezone, never the server's |
 | See what a request did (commands, events, SQL, tenant-scope refusals) | the dev console, development only (`src/features/devtools/`, `GATO_DEVTOOLS=false` turns it off); a module tab: skill `gato-extend` (`devtools.ts`, `defineDevtoolsTab`) |
 | Project settings (name, metadata, home path, headers, next.config, font, user menu) | `src/gato.config.ts` (`app`, `security.csp` with origins per directive, `security.outbound`: `allowedHosts`, `allowPrivateNetworks` for user-supplied addresses), `src/gato.proxy.ts` (`defineProxyHooks` before/after), `src/gato.next.ts`, `src/gato.fonts.ts`; skill `gato-extend` |
-| Generated files, `gato` CLI | `npm run gato -- generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
+| Generated files, `gato` CLI | `npx gato generate`; https://docs.gatojs.com/concepts/module-registry, https://docs.gatojs.com/cli/overview |
 | Dependency upgrade | skill `gato-upgrade-dependency` |
 | Spec or plan for a feature | skills `gato-spec` (`.agents/skills/gato-spec/SKILL.md`), `gato-plan` (`.agents/skills/gato-plan/SKILL.md`); documents go to docs/specs/ and docs/plans/ in the project |
 | Plan task to pull request | skill `gato-ship` (`.agents/skills/gato-ship/SKILL.md`); one task, one branch, one PR; a human squash-merges it |
@@ -57,6 +57,8 @@ Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 | Security review of a change or of the project | skill `gato-security-review` (`.agents/skills/gato-security-review/SKILL.md`); read-only; run by gato-ship when the diff touches a sensitive area |
 
 ## Commands
+
+Run `npm install` first: without it `npx gato` downloads a stranger's package.
 
 ```bash
 npm run verify               # gate: lint → typecheck → test → build → hook tests → doctor --files
@@ -75,11 +77,11 @@ npm run task:guard -- --base <tests-commit>   # exits 1 when a test file changed
 npm run admin:create -- --email <email>   # first admin + first organization
 npm run admin:remove -- --email <email> [--yes]   # retire an account (server access, no actor)
 npm run admin:reset-two-factor -- --email <email> [--yes]   # lost phone: second factor off
-npm run gato -- doctor --agents   # agent setup: hooks, phase file, skill links, AGENTS.md size
-npm run gato -- generate   # refresh generated files and the .claude/skills links
-npm run gato -- new <kind> <args> # scaffold a feature, model, query, command or page (--dry-run, --json)
-npm run gato -- skills link   # only the .claude/skills links
-npm run gato -- update <version>   # move the project to a newer GatoJS version
+npx gato doctor --agents     # agent setup: hooks, phase file, skill links, AGENTS.md size
+npx gato generate            # refresh generated files and .claude/skills links
+npx gato new <kind> <args>   # scaffold a feature, model, query, command or page (--dry-run, --json)
+npx gato skills link         # only .claude/skills links
+npx gato update <version>    # move to a newer GatoJS version
 npx prisma migrate dev --name <name>     # new migration
 ```
 
@@ -87,13 +89,13 @@ npx prisma migrate dev --name <name>     # new migration
 
 - Project skills live in `.agents/skills/<name>/SKILL.md`, the one copy every agent reads (Codex and Cursor read
   `.agents/skills` natively). Add your own skills there too.
-- Claude Code reads only `.claude/skills/`, so `npm run gato -- generate`, `npm run gato -- skills link` and `postinstall`
+- Claude Code reads only `.claude/skills/`, so `npx gato generate`, `npx gato skills link` and `postinstall`
   create `.claude/skills/<name>` as a link to `.agents/skills/<name>`.
   The links are git-ignored. A real directory there is never overwritten: the command warns.
   On a clone without an install, the `SessionStart` hook runs the link step.
 - Hooks (`.claude/hooks/`) and the test subagents (`.claude/agents/`) work only in Claude Code. Other agents follow the
   same rules themselves: while `.gato/phase` says `implement`, don't edit `__tests__/`, `*.test.*`, `*.spec.*` or `e2e/`;
-  no comments in code (rules below); never edit a Gato file or a generated file (`npm run gato -- doctor --files`, part of
+  no comments in code (rules below); never edit a Gato file or a generated file (`npx gato doctor --files`, part of
   `npm run verify`, reports a changed Gato file); run `test-writer` and `test-reviewer` as separate sessions with the
   agent file as the prompt.
 
@@ -161,9 +163,9 @@ npx prisma migrate dev --name <name>     # new migration
   - `.github/workflows/ci.yml`, `.github/workflows/mutation.yml`: `# gato:ci-integration:start/end`
   - `Dockerfile`, `docker/worker.Dockerfile`: `# gato:workspaces:start/end`
 - Gato files (a content hash in `modules.*.files` of `.gato/state.json`) are protected: use an extension point from
-  `EXTENSION_POINTS.md`, or `npm run gato -- eject <file> --reason "<why>"`. The `.claude/hooks/protect-gato-files.mjs`
+  `EXTENSION_POINTS.md`, or `npx gato eject <file> --reason "<why>"`. The `.claude/hooks/protect-gato-files.mjs`
   hook blocks edits of one and of generated files.
-- Don't edit generated files or regions by hand. Run `npm run gato -- generate`. CI checks that `generate` leaves no diff.
+- Don't edit generated files or regions by hand. Run `npx gato generate`. CI checks that `generate` leaves no diff.
 - Features written in the project (not from GatoJS) have an entry in `projectModules` in `.gato/state.json`: just a
   `manifest` (with `src/features/<x>/**` in `files`), no version or hashes. `gato generate` registers them after the GatoJS
   modules; `gato state sync` leaves them alone. Core tests compare the registry with core modules only (`src/test/core-modules.ts`),

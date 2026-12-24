@@ -27,7 +27,7 @@ npm run dev
 ```
 
 A new project's languages: `npm create gato-app` takes `--locales <codes>` and `--default-locale <code>` (only `en` by default); later `npx gato locales <codes>`.
-Working in the GatoJS repository itself? Use `npm run gato -- <command>` there; the workspace CLI is not installed as a binary.
+Working in the GatoJS repository itself? Run `npm ci` first; `npx gato <command>` then works there too.
 
 One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app).
 
@@ -153,7 +153,7 @@ More in the [Railway guide](https://docs.gatojs.com/deployment/railway).
 
 ## GatoJS modules
 
-`npx gato <command>` runs the project's gato-cli; `npm run gato -- <command>` does the same.
+`npx gato <command>` runs the project's gato-cli; `npm run gato -- <command>` does the same without `node_modules`.
 
 ```bash
 npx gato list                       # installed modules and those available in GatoJS

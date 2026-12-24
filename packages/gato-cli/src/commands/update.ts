@@ -716,6 +716,7 @@ export async function updateFromSource(options: {
   log: (line: string) => void;
   tmpRoot: string;
   cliVersion?: string;
+  afterUpdate?: () => Promise<void>;
 }): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir, args, runner } = options;
   const { state } = await readProjectState(projectDir);
@@ -765,7 +766,7 @@ export async function updateFromSource(options: {
       args.fromKit === null
         ? await clone(args.version, "target")
         : resolve(args.fromKit);
-    return await update({
+    const outcome = await update({
       projectDir,
       version: args.version,
       baseKitDir: await clone(state.kitVersion, "base"),
@@ -776,6 +777,10 @@ export async function updateFromSource(options: {
       runner,
       log: options.log,
     });
+    if (!args.dryRun) {
+      await options.afterUpdate?.();
+    }
+    return outcome;
   } finally {
     await rm(tmpDir, { recursive: true });
   }

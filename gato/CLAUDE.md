@@ -13,10 +13,12 @@
 ## Bundel CLI
 
 - Po każdej zmianie w `packages/gato-cli/src` uruchom `npm run build --prefix packages/gato-cli` i zacommituj `.gato/bin/gato.mjs` razem ze zmianą.
-- Projekt uruchamia CLI jako `npm run gato -- <komenda>` (`node .gato/bin/gato.mjs`), bez budowania.
+- Projekt uruchamia CLI jako `npx gato <komenda>` po `npm install`, a bez `node_modules` jako `node .gato/bin/gato.mjs <komenda>`; bez budowania.
+- W tym repozytorium `npm install`/`npm ci` (nie z `--ignore-scripts`) uruchamia `prepare` (`link-workspace-bin.mjs`): zapisuje `dist/gato.mjs`
+  jako przekierowanie do zacommitowanego bundla, więc `npx gato` działa; po `npm run build` w `dist` jest prawdziwy build npm do następnej instalacji.
 - CI sprawdza `git diff --exit-code -- .gato/bin/gato.mjs`: nieaktualny bundel zatrzymuje job.
 - Ten sam build tworzy `packages/gato-cli/dist/gato.mjs` (pakiet npm `gato-cli`, komenda `gato`; nie commitujemy go). Bundle różnią się
-  tylko nazwą komendy; wersja z `packages/gato-cli/package.json` jest wbudowana w oba. Job `cli-package` w `gatojs.yml` pakuje CLI
+  tylko w `create` (źródło GatoJS i wpis `gato-cli` w `devDependencies`); wersja z `packages/gato-cli/package.json` jest wbudowana w oba. Job `cli-package` w `gatojs.yml` pakuje CLI
   (`npm pack`) i uruchamia `gato` z tarballa. Publikacja: `packages/gato-cli/README.md` („Publishing”).
 
 ## create-gato-app
@@ -114,7 +116,7 @@
 - Fixture `people` (`packages/gato-cli/src/__tests__/fixtures/people-module/`) adds one `users.table.columns` column and one `users.table.row-actions` action; `scripts/gato/ci/assemble-fixtures.sh` copies it into a generated project and runs its test there. Update it when either slot, its props or the props of `UsersManager` change.
 - Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `gato/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy każdym pushu na `main`: `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `gato/gato.json`, uruchamia `state sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
 - Po wydaniu `release.yml` wywołuje `.github/workflows/docker-publish.yml` (`workflow_call`) z wydaną wersją i publikuje obraz `ghcr.io/webamigos/gatojs` (`X.Y.Z`, `X.Y`, `latest`); sam tag `v<wersja>` niczego nie uruchamia, bo wskazuje commit `[skip ci]` ([ADR-67](../docs/adrs/67-projects-publish-their-own-multi-arch-image.md)).
-- `version` w `gato/gato.json` (i `gatoVersion` w `.gato/state.json`) zmienia tylko wydanie; nie edytuj ich ręcznie. `version` zmienionych modułów w `gato/modules/*.json` podbijasz ręcznie, potem `npm run gato -- state sync`.
+- `version` w `gato/gato.json` (i `gatoVersion` w `.gato/state.json`) zmienia tylko wydanie; nie edytuj ich ręcznie. `version` zmienionych modułów w `gato/modules/*.json` podbijasz ręcznie, potem `npx gato state sync`.
 - Paczka `gato/release/`: `npm ci --prefix gato/release`, testy `npm test --prefix gato/release` (job `release-scripts` w `gatojs.yml`). Nie dodawaj semantic-release do root `package.json`: trafiłby do projektów.
 - Opis dla użytkowników CLI: `gato/README.md`.
 
@@ -123,7 +125,7 @@
 ### Layout
 
 Skills shipped to projects live in `.agents/skills/<name>/SKILL.md` (owned by `core`, read natively by Codex and Cursor).
-`.claude/skills/<name>` is a git-ignored link created by `npm run gato -- skills link`, `generate` and `postinstall`
+`.claude/skills/<name>` is a git-ignored link created by `npx gato skills link`, `generate` and `postinstall`
 ([ADR-72](../docs/adrs/72-project-skills-live-in-agents-skills-and-claude-gets-links.md)). Edit skills only in `.agents/skills/`.
 
 ### Issue tracker

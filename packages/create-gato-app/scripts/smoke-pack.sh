@@ -169,11 +169,14 @@ kit_only_lock_entries=$(node -e '
   fail "the project lockfile keeps kit-only entries: $kit_only_lock_entries"
 
 if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
+  [ -x "$app/node_modules/.bin/gato" ] || fail "the project has no node_modules/.bin/gato"
   [ "$(cd "$app" && npx --no-install gato --version)" = "$gato_version" ] ||
     fail "the project's gato is not $gato_version"
   # WHY: the project depends on gato-cli from the registry, which may not have this version yet;
   # --no-save installs the packed one under the same name without touching package.json.
   (cd "$registry_app" && npm install --no-save --no-audit --no-fund --ignore-scripts --silent "$gato_tarball")
+  [ -x "$registry_app/node_modules/.bin/gato" ] ||
+    fail "a project created without --cli-source has no node_modules/.bin/gato"
   [ "$(cd "$registry_app" && npx --no-install gato --version)" = "$gato_version" ] ||
     fail "the gato of a project created without --cli-source is not $gato_version"
   check_project_env "$app"

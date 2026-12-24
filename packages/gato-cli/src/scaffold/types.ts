@@ -1,5 +1,4 @@
 import type { ParseArgsOptionsConfig } from "node:util";
-import type { CliDistribution } from "../cli.js";
 import type { GatoState } from "../manifest/schema.js";
 
 export type ScaffoldKindName =
@@ -48,7 +47,6 @@ export type ScaffoldKind = {
     facts: ProjectFacts;
     positionals: string[];
     values: Record<string, string | boolean | undefined>;
-    distribution: CliDistribution;
   }): Promise<ScaffoldPlan | ScaffoldRefusal>;
 };
 

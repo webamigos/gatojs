@@ -87,7 +87,7 @@ devtoolsProbe.record("billing.invoice-sync", () => ({
 
 From a client component use `useDevtoolsRecordOnce(kind, build)` from `@/shared/lib/devtools/use-record-once`.
 
-Then run `npm run gato -- generate`: it writes `src/devtools.generated.ts` and the "Dev console tabs" section of
+Then run `npx gato generate`: it writes `src/devtools.generated.ts` and the "Dev console tabs" section of
 `EXTENSION_POINTS.md`. The registry reports every problem at once: an id or kind without the module prefix, a duplicate id, a tab with
 no kinds, a component file without `"use client"`. A tab that throws shows its error in its own boundary and leaves the panel working.
 

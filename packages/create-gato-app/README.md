@@ -39,7 +39,7 @@ The order follows the rule "refuse before anything is written":
    then defaults to `own`, the Docker setup question to "no", and `--yes` keeps the Docker database without starting it
    (`--setup` still tries, and the run exits 1 when Docker is not available).
 5. **Asks the questions** (defaults with `--yes`): modules with their descriptions from that GatoJS version (none is
-   fine: add them later in the project with `npx gato add <module>`, the same as `npm run gato -- add <module>`), locales,
+   fine: add them later in the project, after `npm install`, with `npx gato add <module>`), locales,
    display name, first admin's email, file storage when `uploads` is chosen (`local`, or `s3` with endpoint and
    keys; the default endpoint `http://localhost:9000` is a local MinIO started with Docker), the database (`docker`:
    PostgreSQL, mailpit and Redis in containers, recommended; `own`: your own PostgreSQL without Docker, then its URL,

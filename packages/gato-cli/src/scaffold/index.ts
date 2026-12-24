@@ -1,5 +1,5 @@
 import { parseNewArgs } from "../args.js";
-import { commandPrefix, type CliDistribution } from "../cli.js";
+import { GATO_COMMAND } from "../cli.js";
 import { applyPlan, type ScaffoldFs } from "./apply.js";
 import { readProjectFacts } from "./project.js";
 import { humanReport, jsonReport } from "./report.js";
@@ -10,7 +10,6 @@ export type NewOutcome = { exitCode: number; stdout: string; stderr: string };
 type NewInput = {
   argv: string[];
   projectDir: string;
-  distribution: CliDistribution;
   kinds: readonly ScaffoldKind[];
   runGenerate: (projectDir: string) => Promise<void>;
   fs?: ScaffoldFs;
@@ -92,7 +91,6 @@ export async function runNew(input: NewInput): Promise<NewOutcome> {
       facts,
       positionals: parsed.positionals,
       values: parsed.values,
-      distribution: input.distribution,
     });
   } catch (error) {
     return printed({ ok: false, problems: [messageOf(error)] }, wantsJson);
@@ -114,7 +112,7 @@ export async function runNew(input: NewInput): Promise<NewOutcome> {
   if (applied.problems.length > 0) {
     return printed({ ok: false, problems: applied.problems }, parsed.json);
   }
-  const generateCommand = `${commandPrefix(input.distribution)} generate`;
+  const generateCommand = `${GATO_COMMAND} generate`;
   const runsGenerate = plan.generate && parsed.generate && !parsed.dryRun;
   const deferredGenerate = plan.generate && !parsed.generate;
   const report: ScaffoldReport = {

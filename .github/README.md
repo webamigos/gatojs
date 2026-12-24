@@ -108,6 +108,8 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `jobs`       | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page                            | Ready        |
 | MCP          | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7                                                         | Planned      |
 
+In a project, after `npm install`:
+
 ```bash
 npx gato add uploads
 ```

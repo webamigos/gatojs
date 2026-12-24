@@ -21,10 +21,15 @@ yourself (`npm install -g gato-cli@latest`).
 `gato` on npm is an unrelated package. `bin` is independent of `name`, so the command you type is
 still `gato`.
 
-The split only bites with `npx`, which resolves a **package**: `npx gato-cli <command>` works,
-`npx gato <command>` fetches the unrelated `gato` package. (It may appear to work on a machine that has
-`gato-cli` installed globally, because npx runs a binary it finds on `PATH` before it fetches
-anything.)
+The split only bites with `npx`, which runs an installed command first and otherwise downloads the **package**
+of that name:
+
+- In a project, after `npm install`, `npx gato <command>` runs the project's own CLI from `node_modules`.
+- Outside a project, or before the install, `npx gato <command>` would download the stranger's package. Use
+  `npx gato-cli@latest <command>` there.
+
+`gato doctor` (in every mode) and `gato update` print a line when `gato-cli` is missing from the project's
+`package.json` or is not installed. The line does not change the exit code.
 
 ## Commands
 
@@ -62,11 +67,11 @@ gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-
 | `--setup` | After install, start Docker, migrate and create the admin. Not with `--no-install`. |
 | `--no-install` | Skip `npm install`. |
 | `--no-git` | Skip `git init` and the first commit. `git` is still needed to read the GatoJS files. |
-| `--cli-source <tarball>` | Write `"gato-cli": "file:<absolute path>"` instead of `"^<version>"` into the project's `devDependencies` (CI: test a packed CLI). The file must exist. |
+| `--cli-source <tarball>` | Write `"gato-cli": "file:<absolute path>"` instead of the version range into the project's `devDependencies` (CI: test a packed CLI). The file must exist. |
 
 `gato create` adds `"gato-cli": "^<its own version>"` to the project's `devDependencies`, so
-`npx gato` in the project runs a matching CLI. `npm run gato -- create` leaves `devDependencies` as they
-are unless `--cli-source` is given.
+`npx gato` in the project runs a matching CLI after `npm install`. From a GatoJS checkout,
+`npm run gato -- create` writes `"gato-cli": "*"` instead, because the checkout's version may not be on npm yet.
 
 `create` copies the files git tracks in the checkout, so the checkout must be a git repository. Without
 `--no-git` the project gets a first commit, so `git` needs `user.name` and `user.email`.
@@ -123,12 +128,16 @@ source must be a git repository with both tags.
 A source is a local path or a `https://`, `ssh://`, `file://` or `git@` URL. A local checkout must have
 the same GatoJS version as the project (`gato/gato.json` vs `gatoVersion` in `.gato/state.json`).
 
-## `gato` and `npm run gato`
+## `npx gato` and `npm run gato`
 
-Projects created from GatoJS also carry the same CLI as a committed bundle, `.gato/bin/gato.mjs`, run as
-`npm run gato -- <command>`. Both are built from the same source in one build; they differ only in the
-name they print. Inside a GatoJS checkout, `npm run gato -- create <dir>` uses that checkout without
-`--source`.
+Projects created from GatoJS also carry the same CLI as a committed bundle, `.gato/bin/gato.mjs`. Where there is
+no `node_modules` (CI steps before the install, hooks, a fresh clone), run it as `node .gato/bin/gato.mjs <command>`;
+the package script `npm run gato` does the same. Both CLIs are built from the same source in one build. Inside a GatoJS
+checkout, the bundle's `create <dir>` uses that checkout without `--source`.
+
+In the GatoJS repository `npx gato` works after `npm install` or `npm ci` (not with `--ignore-scripts`): the
+package's `prepare` script, `link-workspace-bin.mjs`, writes `dist/gato.mjs` as a shim to the committed bundle.
+After `npm run build`, `dist/` holds the real npm build until the next install.
 
 ## Node
 
