@@ -95,9 +95,8 @@ describe("worker --check: MAIL_PROVIDER against the generated mail transport des
 
     const { exitCodes, written } = await runWorkerCheck();
 
-    expect(written).toContain('unknown mail provider "sess"');
     expect(written).toContain(
-      '- MAIL_PROVIDER: unknown mail provider "sess"; known: smtp, console, ses (did you mean "ses"?)',
+      '- MAIL_PROVIDER: unknown mail provider; known: smtp, console, ses (did you mean "ses"?)',
     );
     expect(exitCodes).toEqual([1]);
   }, 60_000);
@@ -118,7 +117,7 @@ describe("worker start with an invalid environment", () => {
 
     const { exitCodes, written } = await runWorker([]);
 
-    expect(written).toContain('- MAIL_PROVIDER: unknown mail provider "sess"');
+    expect(written).toContain("- MAIL_PROVIDER: unknown mail provider; known:");
     expect(exitCodes).toEqual([1]);
   }, 60_000);
 });

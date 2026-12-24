@@ -41,11 +41,12 @@ const RAILWAY_WITHOUT_VOLUME = {
   name: "STORAGE_PROVIDER",
   message:
     "on Railway without a volume, files are lost on redeploy: attach a volume or set STORAGE_PROVIDER=s3",
+  missing: ["RAILWAY_VOLUME_MOUNT_PATH"],
 };
 
 const OUTSIDE_DATA_VOLUME = {
   name: "STORAGE_LOCAL_PATH",
-  message: "must be inside the Railway volume (/data)",
+  message: "must be inside the Railway volume (RAILWAY_VOLUME_MOUNT_PATH)",
 };
 
 const PATH_REQUIRED = {
@@ -518,7 +519,7 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
       [OUTSIDE_DATA_VOLUME],
     ],
     [
-      "komunikat o ścieżce poza wolumenem podaje RAILWAY_VOLUME_MOUNT_PATH po trim()",
+      "komunikat o ścieżce poza wolumenem podaje nazwę RAILWAY_VOLUME_MOUNT_PATH, a nie jej wartość",
       {
         ...PRODUCTION_ON_RAILWAY,
         RAILWAY_VOLUME_MOUNT_PATH: " /data/ ",
@@ -527,7 +528,8 @@ describe("resolveStorageEnv: reguły produkcyjne providera local", () => {
       [
         {
           name: "STORAGE_LOCAL_PATH",
-          message: "must be inside the Railway volume (/data/)",
+          message:
+            "must be inside the Railway volume (RAILWAY_VOLUME_MOUNT_PATH)",
         },
       ],
     ],

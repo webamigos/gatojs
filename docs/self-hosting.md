@@ -48,21 +48,22 @@ committed `init` migration, each in a fresh clone with its own `COMPOSE_PROJECT_
 
 The TLS examples and the upgrade path have not been run (not verified).
 
-| Section                                                                | State                                                                                                                                                                                               |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Requirements](#requirements)                                          | written                                                                                                                                                                                             |
-| [Install](#install)                                                    | written, verified 2026-11-25                                                                                                                                                                        |
-| [First administrator](#first-administrator)                            | written, verified 2026-11-25                                                                                                                                                                        |
-| [Mail](#mail)                                                          | written                                                                                                                                                                                             |
-| [Environment (`TARGET_ENV`)](#environment-target_env)                  | written                                                                                                                                                                                             |
-| [Files (`storage`, used by `uploads`)](#files-storage-used-by-uploads) | written, local volume and `s3` profile verified 2026-11-25                                                                                                                                          |
-| [TLS](#tls)                                                            | written, examples not run                                                                                                                                                                           |
-| [Back up](#back-up) and [restore](#restore)                            | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
-| [Upgrade](#upgrade)                                                    | written                                                                                                                                                                                             |
-| [Published images](#published-images)                                  | written, not run (the first publish happens on `main` after merge)                                                                                                                                  |
-| [Railway](#railway)                                                    | written, not deployed                                                                                                                                                                               |
-| [Kubernetes (Helm)](#kubernetes-helm)                                  | written; chart lint, helm-unittest and kubeconform verified 2026-11-26, install on a cluster not verified                                                                                           |
-| [Prove nothing leaves the machine](#prove-nothing-leaves-the-machine)  | written, both legs verified 2026-11-27 on Docker 24; Docker 28 runs in CI                                                                                                                           |
+| Section                                                                           | State                                                                                                                                                                                               |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Requirements](#requirements)                                                     | written                                                                                                                                                                                             |
+| [Install](#install)                                                               | written, verified 2026-11-25                                                                                                                                                                        |
+| [First administrator](#first-administrator)                                       | written, verified 2026-11-25                                                                                                                                                                        |
+| [Mail](#mail)                                                                     | written                                                                                                                                                                                             |
+| [Environment (`TARGET_ENV`)](#environment-target_env)                             | written                                                                                                                                                                                             |
+| [Check the environment during the build](#check-the-environment-during-the-build) | written                                                                                                                                                                                             |
+| [Files (`storage`, used by `uploads`)](#files-storage-used-by-uploads)            | written, local volume and `s3` profile verified 2026-11-25                                                                                                                                          |
+| [TLS](#tls)                                                                       | written, examples not run                                                                                                                                                                           |
+| [Back up](#back-up) and [restore](#restore)                                       | written; scripts verified 2026-11-26 with stand-ins for `app` and `migrate` (MinIO path), the app on them not verified; the later folder name, `APP_IMAGE` branch and failed-start handling not run |
+| [Upgrade](#upgrade)                                                               | written                                                                                                                                                                                             |
+| [Published images](#published-images)                                             | written, not run (the first publish happens on `main` after merge)                                                                                                                                  |
+| [Railway](#railway)                                                               | written, not deployed                                                                                                                                                                               |
+| [Kubernetes (Helm)](#kubernetes-helm)                                             | written; chart lint, helm-unittest and kubeconform verified 2026-11-26, install on a cluster not verified                                                                                           |
+| [Prove nothing leaves the machine](#prove-nothing-leaves-the-machine)             | written, both legs verified 2026-11-27 on Docker 24; Docker 28 runs in CI                                                                                                                           |
 
 ## What runs
 
@@ -212,6 +213,46 @@ reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, nex
 The development console ([`21-dev-console.md`](21-dev-console.md)) is not part of the image. A production build replaces its client with
 a stub, `npm run check:devtools-stripped` fails the image build if any of it remains, and every `/api/gato/devtools/*` route and
 `/gato-devtools` answer `404` whatever `TARGET_ENV`, `GATO_DEVTOOLS` or cookies are set. There is nothing to configure or to close.
+
+## Check the environment during the build
+
+The server checks its environment variables when it starts, and stops if one is wrong. On a host that builds the app
+from the repository you can run the same check before `next build`, so a wrong value fails the build and the new
+version is never started. The check is off by default. Turn it on with a variable at the host:
+
+| `GATO_BUILD_ENV_CHECK`  | A wrong value   | A value that is not set                        |
+| ----------------------- | --------------- | ---------------------------------------------- |
+| unset, blank or `false` | no check        | no check                                       |
+| `true`                  | the build fails | a warning; the server checks it when it starts |
+| `strict`                | the build fails | the build fails                                |
+
+Any other value fails the build. Use `true` when the host hides some secrets during the build, and `strict` when the
+build sees every variable the server gets.
+
+- The messages and rules are the ones of the startup check. The rules are always those of a built server
+  (`NODE_ENV=production`), so set `TARGET_ENV=staging` for a staging build too.
+- The check reads the same `.env` files as `next build`. A variable set at the host wins over a file.
+- The build command of the host must be `npm run build`. The check is its `prebuild` script, so `next build` alone skips
+  it.
+- npm's `ignore-scripts=true` skips `prebuild` too, so the check does not run, even with `strict`, and nothing says so.
+- A project with its own `prebuild` script must chain the check: `tsx scripts/check-build-env.ts && <own command>`.
+  After `gato update`, check that `package.json` has only one `prebuild` key: a merge can leave two, and only the last
+  one runs.
+- A `Dockerfile` build sees only the variables passed as build arguments (`ARG`), and the `Dockerfile` of the project
+  passes none. Do not pass secrets as build arguments: they stay in the image history.
+- The rules that come with GatoJS never print a secret or a value typed as free text, only the name of the variable and
+  the problem. A message can name an option from a fixed list, such as `TARGET_ENV=production` or the id of a known mail
+  transport. A rule in your own module must not put the value in its message either.
+- A rule in your own module can name a variable that is set, although the real problem is another variable that is not
+  set. Add `params: { missing: ["NAME"] }` to that issue, with the name of the variable that is not set. With `true` it
+  is then a warning. `allOrNone` from `@gatojs/env` does this for you.
+- A rule over several variables in your own module (`.refine` or `.superRefine` on the object) does not run while a
+  required variable of the same object is not set. With `true` the build then shows only the warning, and the server
+  reports the wrong value when it starts.
+- If the check itself cannot run, for example because the Prisma client is not generated, the build fails and the error
+  text is hidden. Set `GATO_BUILD_ENV_CHECK=false` for one build to see it.
+
+The decision is in [ADR-48](adrs/48-env-is-validated-at-process-start-and-a-bad-configuration-stops-the-process.md).
 
 ## Logs
 

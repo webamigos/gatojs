@@ -78,51 +78,54 @@ const rawMailRules = z
   )
   .overwrite(() => ({}));
 
-const coreEnvObject = z
-  .object({
-    NODE_ENV: nodeEnvField(),
-    TARGET_ENV: targetEnvField(),
-    DATABASE_URL: z.string().min(1),
-    BETTER_AUTH_SECRET: z
-      .string()
-      .refine((value) => value.trim().length >= SECRET_MIN_LENGTH, {
-        message: `at least ${SECRET_MIN_LENGTH} characters, no leading or trailing spaces`,
-      }),
-    APP_URL: httpUrl(),
-    MAIL_PROVIDER: mailProvider(),
-    SMTP_URL: optionalString(),
-    SMTP_HOST: optionalString(),
-    SMTP_PORT: smtpPort(),
-    SMTP_USER: optionalString(),
-    SMTP_PASS: optionalString(),
-    SMTP_SECURE: flag(),
-    EMAIL_FROM: z.string().min(1),
-    MAIL_MAX_MESSAGE_BYTES: boundedInteger({
-      min: 1,
-      max: MAX_MAIL_MESSAGE_BYTES,
-      fallback: DEFAULT_MAIL_MAX_MESSAGE_BYTES,
+const coreEnvFields = z.object({
+  NODE_ENV: nodeEnvField(),
+  TARGET_ENV: targetEnvField(),
+  DATABASE_URL: z.string().min(1),
+  BETTER_AUTH_SECRET: z
+    .string()
+    .refine((value) => value.trim().length >= SECRET_MIN_LENGTH, {
+      message: `at least ${SECRET_MIN_LENGTH} characters, no leading or trailing spaces`,
     }),
-    AUTH_PUBLIC_SIGNUP: flag(),
-    MULTI_ORG: flag(),
-    ADMIN_IMPERSONATION: flag(),
-    IMPERSONATION_SESSION_SECONDS: boundedInteger({
-      min: MIN_IMPERSONATION_SESSION_SECONDS,
-      max: MAX_IMPERSONATION_SESSION_SECONDS,
-      fallback: DEFAULT_IMPERSONATION_SESSION_SECONDS,
-    }),
-    IMPERSONATION_NOTIFY: flagDefaultingTo(false),
-    ADMIN_EMAIL: optionalString(),
-    ADMIN_PASSWORD: optionalString(),
-    LOG_LEVEL: logLevelField(),
-    LOG_FORMAT: logFormatField(),
-    OTEL_EXPORTER_OTLP_ENDPOINT: blankAsUndefined(httpUrl().optional()),
-    REDIS_URL: optionalRedisUrl(),
-    CALL_LOG_RETENTION_DAYS: boundedInteger({
-      min: 1,
-      max: MAX_CALL_LOG_RETENTION_DAYS,
-      fallback: DEFAULT_CALL_LOG_RETENTION_DAYS,
-    }),
-  })
+  APP_URL: httpUrl(),
+  MAIL_PROVIDER: mailProvider(),
+  SMTP_URL: optionalString(),
+  SMTP_HOST: optionalString(),
+  SMTP_PORT: smtpPort(),
+  SMTP_USER: optionalString(),
+  SMTP_PASS: optionalString(),
+  SMTP_SECURE: flag(),
+  EMAIL_FROM: z.string().min(1),
+  MAIL_MAX_MESSAGE_BYTES: boundedInteger({
+    min: 1,
+    max: MAX_MAIL_MESSAGE_BYTES,
+    fallback: DEFAULT_MAIL_MAX_MESSAGE_BYTES,
+  }),
+  AUTH_PUBLIC_SIGNUP: flag(),
+  MULTI_ORG: flag(),
+  ADMIN_IMPERSONATION: flag(),
+  IMPERSONATION_SESSION_SECONDS: boundedInteger({
+    min: MIN_IMPERSONATION_SESSION_SECONDS,
+    max: MAX_IMPERSONATION_SESSION_SECONDS,
+    fallback: DEFAULT_IMPERSONATION_SESSION_SECONDS,
+  }),
+  IMPERSONATION_NOTIFY: flagDefaultingTo(false),
+  ADMIN_EMAIL: optionalString(),
+  ADMIN_PASSWORD: optionalString(),
+  LOG_LEVEL: logLevelField(),
+  LOG_FORMAT: logFormatField(),
+  OTEL_EXPORTER_OTLP_ENDPOINT: blankAsUndefined(httpUrl().optional()),
+  REDIS_URL: optionalRedisUrl(),
+  CALL_LOG_RETENTION_DAYS: boundedInteger({
+    min: 1,
+    max: MAX_CALL_LOG_RETENTION_DAYS,
+    fallback: DEFAULT_CALL_LOG_RETENTION_DAYS,
+  }),
+});
+
+// WHY: without `when`, zod skips the rule if any required variable is unset and the example
+// secret stays unreported until the next run. The fields may then be unparsed or absent.
+const coreEnvObject = coreEnvFields
   .refine(
     (value) =>
       !refusesExampleValues(withResolvedTargetEnv(value).TARGET_ENV) ||
@@ -130,9 +133,22 @@ const coreEnvObject = z
     {
       path: ["BETTER_AUTH_SECRET"],
       message: EXAMPLE_VALUE_REFUSED_MESSAGE,
+      when: ({ value }) => value instanceof Object,
     },
   )
   .transform(withResolvedTargetEnv);
+
+export const authEnvSchema = coreEnvFields
+  .pick({
+    NODE_ENV: true,
+    TARGET_ENV: true,
+    MAIL_PROVIDER: true,
+    AUTH_PUBLIC_SIGNUP: true,
+    MULTI_ORG: true,
+  })
+  .transform(withResolvedTargetEnv);
+
+export type AuthEnv = z.infer<typeof authEnvSchema>;
 
 export const coreEnvSchema = z.intersection(coreEnvObject, rawMailRules);
 

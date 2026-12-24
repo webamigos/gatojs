@@ -7,39 +7,15 @@ export async function register() {
 
   const { verifyEnvOnStartup, processStartupIo, resolveTargetEnv } =
     await import("@gatojs/env");
-  const {
-    moduleEnvSchemas,
-    logSinks,
-    gatoConfig,
-    mailTransportDescriptors,
-    signupFieldDefinitions,
-    authPlugins,
-  } = await import("@/server-registry.generated");
-  const { resolveAuthSettings } =
-    await import("@/shared/lib/modules/gato-config-auth");
-  const authSettings = resolveAuthSettings(gatoConfig);
-  const socialProviderIds = authSettings.socialProviders.map(
-    (provider) => provider.id,
-  );
-  verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas, {
-    mailTransports: mailTransportDescriptors,
-    socialProviderIds,
-  });
+  const { startupCheckInput } =
+    await import("@/shared/lib/env-check/startup-check-input");
+  const startupChecks = startupCheckInput(process.env, processStartupIo);
+  const { moduleSchemas, options } = startupChecks;
+  verifyEnvOnStartup(process.env, processStartupIo, moduleSchemas, options);
   const { verifyAuthOnStartup } =
     await import("@/shared/lib/auth/auth-startup-checks");
-  const { hasRequiredSignupField } =
-    await import("@/shared/lib/auth/signup-field-validation");
-  verifyAuthOnStartup({
-    source: process.env,
-    io: processStartupIo,
-    moduleSchemas: moduleEnvSchemas,
-    options: { mailTransports: mailTransportDescriptors, socialProviderIds },
-    settings: authSettings,
-    requiredSignupField: hasRequiredSignupField(signupFieldDefinitions),
-    authPluginIds: (authPlugins as readonly { id: string }[]).map(
-      ({ id }) => id,
-    ),
-  });
+  verifyAuthOnStartup(startupChecks);
+  const { logSinks, gatoConfig } = await import("@/server-registry.generated");
   const { installLogging, LOG_SINK_FLUSH_TIMEOUT_MS } =
     await import("@/shared/lib/logging-setup");
   installLogging({ sinks: logSinks, config: gatoConfig });
