@@ -139,6 +139,9 @@ describe("invitationIdFromNext on a path with a locale prefix", () => {
     `/\\evil.example/accept-invitation/${INV_TWICE_B}`,
     `/en\\accept-invitation/${INV_TWICE_B}`,
     `en/accept-invitation/${INV_TWICE_B}`,
+    `\\en/accept-invitation/${INV_TWICE_B}`,
+    `xen/accept-invitation/${INV_TWICE_B}`,
+    `?en/accept-invitation/${INV_TWICE_B}`,
   ])("ignores %s, which is not a path of the app", (next) => {
     expect(invitationIdFromNext(next)).toBeNull();
   });

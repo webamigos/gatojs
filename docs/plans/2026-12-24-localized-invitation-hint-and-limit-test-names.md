@@ -6,12 +6,12 @@ Integration branch: none.
 
 ## Checked against the code first
 
-| Point | State on `239c336` |
-| --- | --- |
-| "Send the link again" ignores `result.error` | Already fixed by #656: `resendVerification` in `sign-in-form.tsx` shows an error toast on a refusal, with `en` and `pl` tests. The endpoint answers the same for an unknown, a verified and an unverified address. Skipped. |
-| `invitationIdFromNext` and a locale prefix | Exists: `/en/accept-invitation/<id>` gives `null`. T1. |
-| Reused process names in `api-key-limits.integration.test.ts` | Exists. T2. |
-| `expectRenderedAgain` in `tenant-guard.spec.ts` | Already fixed by #656: every locator goes through `probe()`, scoped to `getByRole("main")`. Skipped. |
+| Point                                                        | State on `239c336`                                                                                                                                                                                                          |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Send the link again" ignores `result.error`                 | Already fixed by #656: `resendVerification` in `sign-in-form.tsx` shows an error toast on a refusal, with `en` and `pl` tests. The endpoint answers the same for an unknown, a verified and an unverified address. Skipped. |
+| `invitationIdFromNext` and a locale prefix                   | Exists: `/en/accept-invitation/<id>` gives `null`. T1.                                                                                                                                                                      |
+| Reused process names in `api-key-limits.integration.test.ts` | Exists. T2.                                                                                                                                                                                                                 |
+| `expectRenderedAgain` in `tenant-guard.spec.ts`              | Already fixed by #656: every locator goes through `probe()`, scoped to `getByRole("main")`. Skipped.                                                                                                                        |
 
 ## T1. The invitation hint of a localized path
 
@@ -29,7 +29,7 @@ Behaviors, with `ID` = `55555555-5555-4555-8555-555555555555` and the project lo
 4. `/accept-invitation/ID` → `ID` (unchanged).
 5. A locale the project does not have, `/de/accept-invitation/ID` → `null`. With project locales `de`, `pt-BR`: `/de/…` and `/pt-BR/…` → `ID`, `/en/…` → `null`.
 6. Two prefixes, `/en/pl/accept-invitation/ID` and `/en/en/accept-invitation/ID` → `null`.
-7. Outside the app → `null`: `https://evil.example/en/accept-invitation/ID`, `//evil.example/accept-invitation/ID`, `//en/accept-invitation/ID`, `/en//evil.example/accept-invitation/ID`, `/en//accept-invitation/ID`, `/\evil.example/accept-invitation/ID`, `/en\accept-invitation/ID`, `en/accept-invitation/ID`.
+7. Outside the app → `null`: `https://evil.example/en/accept-invitation/ID`, `//evil.example/accept-invitation/ID`, `//en/accept-invitation/ID`, `/en//evil.example/accept-invitation/ID`, `/en//accept-invitation/ID`, `/\evil.example/accept-invitation/ID`, `/en\accept-invitation/ID`, `en/accept-invitation/ID`, `\en/accept-invitation/ID`, `xen/accept-invitation/ID`, `?en/accept-invitation/ID`.
 8. `/en/accept-invitation/ID?x=1`, `/en/accept-invitation/ID/x`, `/en/refuse-invitation/ID`, `/english/accept-invitation/ID`, `/en`, `/en/`, `/`, `""` → `null`.
 9. On real better-auth and Postgres: a sign-in link requested with `callbackURL` `/en/accept-invitation/<invitation id>` for the invited address stores that invitation as the hint, and verify joins that invitation's organization, not the one of the oldest invitation. For an invitation of another address it stores no hint.
 
