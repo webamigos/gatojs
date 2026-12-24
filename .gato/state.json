@@ -585,6 +585,36 @@
       },
       "files": {}
     },
+    "numbering": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "numbering",
+        "version": "0.1.0",
+        "description": "Document numbers in a set format, with a counter per organization, key and period",
+        "requires": [],
+        "requiresCore": ">=0.89.1",
+        "files": [
+          "prisma/schema/numbering.prisma",
+          "src/features/numbering/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "Organization",
+            "field": "numberSequences NumberSequence[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "storage": {
       "version": "0.3.3",
       "manifest": {

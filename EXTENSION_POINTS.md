@@ -20,6 +20,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `mail-resend` | mail-resend | stable | Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone) |
 | `mail-ses` | mail-ses | experimental | Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses) |
+| `numbering` | numbering | experimental | Document numbers in a set format, with a counter per organization, key and period |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |

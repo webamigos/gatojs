@@ -1,0 +1,7 @@
+{
+  "errors": {
+    "number-taken": "This number is already taken",
+    "number-invalid": "The number does not match the required format",
+    "manual-not-allowed": "This number cannot be entered by hand"
+  }
+}
