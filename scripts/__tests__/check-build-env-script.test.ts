@@ -338,6 +338,36 @@ describe("check-build-env script", () => {
   );
 
   it(
+    "does not print a thrown value that is not an Error",
+    () => {
+      const result = runWithRegistry('throw "canary-value";\n');
+
+      expect(result.stderr).toContain(
+        "The build environment check could not run: a value that is not an Error",
+      );
+      expect(result.stdout + result.stderr).not.toContain("canary-value");
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "prints no old message from the stack when the error message has changed",
+    () => {
+      const result = runWithRegistry(
+        'const e = new Error("x\\n    at canary-value"); void e.stack; e.message = "other"; throw e;\n',
+      );
+
+      expect(result.stderr).toContain(
+        "The build environment check could not run: Error",
+      );
+      expect(result.stdout + result.stderr).not.toContain("canary-value");
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
     "says nothing about an unreadable .env file when the project did not opt in",
     () => {
       fs.symlinkSync(".env", path.join(dir, ".env"));
