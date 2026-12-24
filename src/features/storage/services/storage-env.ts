@@ -9,6 +9,7 @@ export const DEFAULT_LOCAL_STORAGE_PATH = "./volumes/uploads";
 export interface StorageEnvIssue {
   name: string;
   message: string;
+  missing?: readonly string[];
 }
 
 export type StorageEnvResult =
@@ -68,10 +69,17 @@ function resolveLocalEnv(source: EnvSource, cwd: string): StorageEnvResult {
     const onRailway =
       trimmedOrUndefined(source.RAILWAY_ENVIRONMENT_ID) !== undefined;
     if (onRailway && !volume) {
-      return invalid(
-        "STORAGE_PROVIDER",
-        "on Railway without a volume, files are lost on redeploy: attach a volume or set STORAGE_PROVIDER=s3",
-      );
+      return {
+        ok: false,
+        issues: [
+          {
+            name: "STORAGE_PROVIDER",
+            message:
+              "on Railway without a volume, files are lost on redeploy: attach a volume or set STORAGE_PROVIDER=s3",
+            missing: ["RAILWAY_VOLUME_MOUNT_PATH"],
+          },
+        ],
+      };
     }
     if (
       onRailway &&
@@ -81,7 +89,7 @@ function resolveLocalEnv(source: EnvSource, cwd: string): StorageEnvResult {
     ) {
       return invalid(
         "STORAGE_LOCAL_PATH",
-        `must be inside the Railway volume (${volume})`,
+        "must be inside the Railway volume (RAILWAY_VOLUME_MOUNT_PATH)",
       );
     }
     if (!onRailway && !explicit) {

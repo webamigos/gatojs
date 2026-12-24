@@ -1,0 +1,60 @@
+/* eslint-disable no-console -- a command-line script: the console is its output */
+import { createRequire } from "node:module";
+import { buildCheckMode } from "@/shared/lib/env-check/build-check-mode";
+
+type LoadEnvConfig = (
+  dir: string,
+  dev: boolean,
+  log: { info: () => void; error: (...args: unknown[]) => void },
+) => unknown;
+
+// WHY: @next/env is a dependency of next, not of the project, so strict installs find it only from next.
+function loadEnvFiles(): void {
+  const require = createRequire(import.meta.url);
+  const requireFromNext = createRequire(require.resolve("next/package.json"));
+  const { loadEnvConfig } = requireFromNext("@next/env") as {
+    loadEnvConfig: LoadEnvConfig;
+  };
+  loadEnvConfig(process.cwd(), false, {
+    info: () => undefined,
+    error: (...args) => console.error(...args),
+  });
+}
+
+async function main(): Promise<number> {
+  loadEnvFiles();
+  const mode = buildCheckMode(process.env.GATO_BUILD_ENV_CHECK);
+  if (mode === null) {
+    console.error("GATO_BUILD_ENV_CHECK must be true, strict or false");
+    return 1;
+  }
+  if (mode === "off") {
+    return 0;
+  }
+  const { processStartupIo } = await import("@gatojs/env");
+  const { startupCheckInput } =
+    await import("@/shared/lib/env-check/startup-check-input");
+  const { verifyAtBuild } =
+    await import("@/shared/lib/env-check/verify-at-build");
+  verifyAtBuild(startupCheckInput(process.env, processStartupIo), mode);
+  return 0;
+}
+
+// WHY: a module can read a variable while it loads, and the text of its error can hold the value.
+function describeWithoutMessage(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "a value that is not an Error";
+  }
+  const frames = error.stack?.match(/^ {4}at .*$/gm) ?? [];
+  return [error.name, ...frames].join("\n");
+}
+
+main().then(
+  (code) => process.exit(code),
+  (error: unknown) => {
+    console.error(
+      `The build environment check could not run: ${describeWithoutMessage(error)}`,
+    );
+    process.exit(1);
+  },
+);

@@ -23,8 +23,13 @@ export const envSchema = z
     if (result.ok) {
       return result.env;
     }
-    for (const { name, message } of result.issues) {
-      context.addIssue({ code: "custom", path: [name], message });
+    for (const { name, message, missing } of result.issues) {
+      context.addIssue({
+        code: "custom",
+        path: [name],
+        message,
+        ...(missing === undefined ? {} : { params: { missing } }),
+      });
     }
     return z.NEVER;
   });

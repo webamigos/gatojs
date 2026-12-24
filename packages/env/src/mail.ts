@@ -105,7 +105,7 @@ function detectionsOf(
 }
 
 function detectProvider(
-  env: MailEnv & Record<string, unknown>,
+  env: Partial<MailEnv> & Record<string, unknown>,
   options: MailEnvOptions | undefined,
 ): string | undefined {
   if (env.SMTP_URL || env.SMTP_HOST) {
@@ -114,11 +114,18 @@ function detectProvider(
   return detectionsOf(env, transportsOf(options).enabled)[0]?.id;
 }
 
+export function selectedMailProvider(
+  env: Partial<MailEnv> & Record<string, unknown>,
+  options?: MailEnvOptions,
+): string | undefined {
+  return env.MAIL_PROVIDER ?? detectProvider(env, options);
+}
+
 export function resolveMailConfig(
   env: MailEnv & Record<string, unknown>,
   options?: MailEnvOptions,
 ): MailConfig {
-  const provider = env.MAIL_PROVIDER ?? detectProvider(env, options);
+  const provider = selectedMailProvider(env, options);
   if (provider === "smtp") {
     return smtpConfig(env);
   }
@@ -274,10 +281,12 @@ function reportDuplicates(
     if (first === undefined) {
       firstModule.set(id, module);
     } else {
-      mailProviderIssue(
-        ctx,
-        `mail transport id "${id}" is declared by modules "${first}" and "${module}"`,
-      );
+      ctx.addIssue({
+        code: "custom",
+        path: ["MAIL_PROVIDER"],
+        message: `mail transport id "${id}" is declared by modules "${first}" and "${module}"`,
+        params: { missing: [] },
+      });
     }
   }
 }
@@ -312,7 +321,7 @@ function reportUnknownProvider(
   }
   mailProviderIssue(
     ctx,
-    `unknown mail provider "${provider}"; known: ${known.join(", ")}${suggestion(provider, known)}`,
+    `unknown mail provider; known: ${known.join(", ")}${suggestion(provider, known)}`,
   );
 }
 

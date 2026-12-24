@@ -1,6 +1,9 @@
 import {
+  authEnvSchema,
   checkEnv,
   resolveMailConfig,
+  selectedMailProvider,
+  type AuthEnv,
   type EnvCheckOptions,
   type EnvSource,
   type StartupIo,
@@ -74,7 +77,7 @@ export function authStartupFindings(
 
 const NEXT_PRODUCTION_BUILD_PHASE = "phase-production-build";
 
-export function verifyAuthOnStartup(input: {
+export interface AuthStartupCheckInput {
   source: EnvSource;
   io: StartupIo;
   moduleSchemas: readonly z.ZodType[];
@@ -82,21 +85,19 @@ export function verifyAuthOnStartup(input: {
   settings: AuthSettings;
   requiredSignupField: boolean;
   authPluginIds?: readonly string[];
-}): void {
-  if (input.source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
-    return;
-  }
-  const checked = checkEnv(input.source, input.moduleSchemas, input.options);
-  if (!checked.ok) {
-    return;
-  }
-  const mail = resolveMailConfig(checked.env, input.options);
+}
+
+function reportAuthFindings(
+  input: AuthStartupCheckInput,
+  env: Pick<AuthEnv, "TARGET_ENV" | "AUTH_PUBLIC_SIGNUP" | "MULTI_ORG">,
+  mailProvider: AuthStartupInput["mailProvider"],
+): void {
   const { errors, warnings } = authStartupFindings({
     settings: input.settings,
-    targetEnv: checked.env.TARGET_ENV,
-    mailProvider: mail.provider,
-    publicSignup: checked.env.AUTH_PUBLIC_SIGNUP,
-    multiOrg: checked.env.MULTI_ORG,
+    targetEnv: env.TARGET_ENV,
+    mailProvider,
+    publicSignup: env.AUTH_PUBLIC_SIGNUP,
+    multiOrg: env.MULTI_ORG,
     requiredSignupField: input.requiredSignupField,
     authPluginIds: input.authPluginIds,
   });
@@ -109,4 +110,31 @@ export function verifyAuthOnStartup(input: {
     }
     input.io.exit(1);
   }
+}
+
+export function verifyAuthOnStartup(input: AuthStartupCheckInput): void {
+  if (input.source.NEXT_PHASE === NEXT_PRODUCTION_BUILD_PHASE) {
+    return;
+  }
+  const checked = checkEnv(input.source, input.moduleSchemas, input.options);
+  if (!checked.ok) {
+    return;
+  }
+  reportAuthFindings(
+    input,
+    checked.env,
+    resolveMailConfig(checked.env, input.options).provider,
+  );
+}
+
+export function verifyAuthAtBuild(input: AuthStartupCheckInput): void {
+  const parsed = authEnvSchema.safeParse(input.source);
+  if (!parsed.success) {
+    return;
+  }
+  reportAuthFindings(
+    input,
+    parsed.data,
+    selectedMailProvider(parsed.data) === "console" ? "console" : null,
+  );
 }

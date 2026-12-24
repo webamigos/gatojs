@@ -13,7 +13,7 @@ Env validation was lazy only: the `env` object checked variables on the first re
 - `register()` in `src/instrumentation.ts`, only in the `nodejs` runtime and before configuring the log export, calls `verifyEnvOnStartup(process.env, processStartupIo, moduleEnvSchemas)` from `@gatojs/env` (`packages/env/src/check-env.ts`). `processStartupIo` from the same file passes the report to `console.error` and the exit code to `process.exit`, so `src/instrumentation.ts` does not refer to `process.exit`. The function checks the full schema, that is `coreEnvSchema` together with the module schemas from `moduleEnvSchemas`, the same schema `parseEnv` uses.
 - All problems go into one report (`formatEnvReport`): the first line `Invalid environment variables (<problem count>):`, then one line `- <name>: <message>` per problem. The name is the Zod issue path joined with dots, and an issue with no path is named `(env)` (`checkEnv`).
 - The report goes to `console.error`, not through `logger`, and the process then exits with code 1. This is an exception to [ADR-15](15-logging-goes-through-opentelemetry-instead-of-pino.md) only for the start report.
-- `next build` works without variables because it does not call `register()` (checked on Next.js 16.4.3). With `NEXT_PHASE` equal to `phase-production-build` (`PHASE_PRODUCTION_BUILD` from `next/constants`) `verifyEnvOnStartup` checks nothing anyway: a safeguard in case the build called `register()`.
+- `next build` works without variables (unless the project opts in to the build check, see the amendment of 2026-12-24) because it does not call `register()` (checked on Next.js 16.4.3). With `NEXT_PHASE` equal to `phase-production-build` (`PHASE_PRODUCTION_BUILD` from `next/constants`) `verifyEnvOnStartup` checks nothing anyway: a safeguard in case the build called `register()`.
 - The lazy `env` stays and protects the import in `next build` and in tests without a full environment ([ADR-17](17-env-validation-is-strict-and-fails-with-one-report.md)). `parseEnv` uses `checkEnv` and throws a one-line error.
 - The check has no "already checked" flag: with correct variables it prints nothing, and with bad ones the process exits on the first call, so a later `register()` call does not repeat the report.
 
@@ -26,6 +26,32 @@ for a warning. Today the only warning is "no mail provider configured for stagin
 `TARGET_ENV` (`packages/env/src/target-env.ts`: `local`, `test`, `e2e`, `ci`, `staging`, `production`; unset derives from `NODE_ENV`, so `NODE_ENV=production` alone still gives `production`): the example `API_KEY_PEPPER` stops a `staging` or `production` start, and a `NODE_ENV=production` server with
 `TARGET_ENV=e2e` or `ci` (the e2e and CI servers) starts with it.
 
+## Amendment (build check, 2026-12-24)
+
+A project can run the same check before `next build` ([issue #574](https://github.com/webamigos/gatojs/issues/574)), so
+a deployment with a bad variable fails its build instead of its start. The start check stays as it is.
+
+- `package.json` has `"prebuild": "tsx scripts/check-build-env.ts"`. It does nothing unless `GATO_BUILD_ENV_CHECK` is
+  `true` or `strict`; an unknown value fails the build. `next build` itself still never calls `register()`.
+- One set of rules: `src/shared/lib/env-check/startup-check-input.ts` reads the registry for both paths, and
+  `verifyAtBuild` runs `verifyEnvOnStartup` and `verifyAuthOnStartup` when the mode is `strict` or nothing is missing.
+- With `true`, `checkBuildEnv` (`packages/env/src/check-build-env.ts`) splits the issues of the same schema. A problem
+  that comes from an unset variable is a warning, because some hosts give a secret only to the running server; every
+  other problem fails the build. An issue with `params.missing` (a list of names) says itself which it is, and an empty
+  list means "not missing"; without it, the variable the issue names decides. The auth settings are then checked with
+  what is known: an unset mail provider is unknown, not `console`.
+- The check always uses `NODE_ENV=production` and ignores `NEXT_PHASE`, because that is how the built server runs.
+- Two messages no longer contain the value of a variable, at start too: an unknown `MAIL_PROVIDER`, and a
+  `STORAGE_LOCAL_PATH` outside the Railway volume. Build logs are often easier to read for more people than server logs.
+  An error thrown by a rule is reported by its type only.
+- The rule about the `.env.example` value of `BETTER_AUTH_SECRET` now runs also when another core variable is wrong or
+  unset, at start too, so one report shows both.
+
+Why a `prebuild` script and not `gato doctor --env`: the CLI is a published bundle that cannot load the project's
+TypeScript (module schemas, `gato.config.ts`). It would have to start `tsx` in the project, needs its own release, and
+every host would need a new build command. The script imports the same functions as `src/instrumentation.ts` and one
+variable turns it on.
+
 ## Rejected alternatives
 
 - Lazy validation only, on the first read of `env`: the state before this decision. Bad variables passed the healthcheck and the app returned 500 only at the first request that reads `env` (spec §4.2).
@@ -37,7 +63,7 @@ for a warning. Today the only warning is "no mail provider configured for stagin
 
 - Every `env` rule of the core and modules stops start, including the production rule for `API_KEY_PEPPER` of `api-keys`: a `.env.example` value with `NODE_ENV=production` ends the process with code 1. This is intended (spec §4.2).
 - A new deployment with bad variables does not pass the healthcheck, and Railway keeps traffic on the previous version (not verified on Railway). A container restart changes nothing, because every start ends with the same report.
-- Production conditions of a Zod schema are checked only after the basic rules of the same schema pass, so after fixing variables the next start may show a new report.
+- Production conditions of a Zod schema are checked only after the basic rules of the same schema pass (since 2026-12-24 not the `BETTER_AUTH_SECRET` one), so after fixing variables the next start may show a new report.
 - `npm run dev` with an incomplete `.env` ends with a report and exit code 1 instead of starting and reporting an error at the first read of `env`.
 - A missing required variable in `e2e/env.ts` stops the e2e servers at start.
 - Scripts (`npm run admin:create`) and tests do not call `register()`. Their variables are checked on the first read of `env`, and the error is a one-line exception from `parseEnv`.

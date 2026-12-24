@@ -50,7 +50,7 @@ function rawTransportRules(options: EnvCheckOptions): z.ZodType {
     .overwrite(() => ({}));
 }
 
-function fullSchema(
+export function fullSchema(
   moduleSchemas: readonly z.ZodType[],
   options: EnvCheckOptions,
 ): z.ZodType<CoreEnv> {
@@ -64,7 +64,7 @@ function fullSchema(
   );
 }
 
-function uniqueIssues(issues: readonly z.core.$ZodIssue[]): EnvIssue[] {
+export function uniqueIssues(issues: readonly z.core.$ZodIssue[]): EnvIssue[] {
   const seen = new Set<string>();
   const unique: EnvIssue[] = [];
   for (const issue of issues) {

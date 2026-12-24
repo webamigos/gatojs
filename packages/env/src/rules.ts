@@ -19,6 +19,7 @@ export function allOrNone(names: readonly string[], label: string): EnvRule {
       code: "custom",
       path: [names[0]],
       message: `${label} is half-configured: ${names.join(", ")} must all be set or all be omitted (missing: ${missing.join(", ")})`,
+      params: { missing },
     });
   };
 }
