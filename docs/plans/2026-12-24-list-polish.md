@@ -37,7 +37,7 @@ No new i18n key. New text only in the privacy templates:
 
 ## T1. List polish
 
-**Branch:** `fix/list-polish` · Depends on: none · Status: in progress
+**Branch:** `fix/list-polish` · Depends on: none · Status: done
 
 Versions: `core` 0.90.0 -> 0.90.1, `audit-logs` 0.13.0 -> 0.13.1, `legal` 0.3.0 -> 0.3.1.
 
