@@ -25,6 +25,7 @@ interface SignInMethodsListProps {
   impersonating: boolean;
   passwordEnabled?: boolean;
   magicLinkEnabled?: boolean;
+  secondFactorOn?: boolean;
 }
 
 export function SignInMethodsList({
@@ -34,6 +35,7 @@ export function SignInMethodsList({
   impersonating,
   passwordEnabled = true,
   magicLinkEnabled = false,
+  secondFactorOn = false,
 }: SignInMethodsListProps): ReactNode {
   const t = useTranslations("auth");
   const router = useRouter();
@@ -98,11 +100,19 @@ export function SignInMethodsList({
               key={method.accountId}
               className="flex items-center justify-between gap-3 p-3"
             >
-              <span className="text-sm font-medium">
-                {method.providerId === PASSWORD_PROVIDER_ID
-                  ? t("password-method")
-                  : method.label}
-              </span>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">
+                  {method.providerId === PASSWORD_PROVIDER_ID
+                    ? t("password-method")
+                    : method.label}
+                </p>
+                {secondFactorOn &&
+                method.providerId !== PASSWORD_PROVIDER_ID ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("two-factor-method-refused")}
+                  </p>
+                ) : null}
+              </div>
               {removable ? (
                 <Button
                   type="button"
@@ -121,7 +131,11 @@ export function SignInMethodsList({
           <li className="space-y-1 p-3">
             <p className="text-sm font-medium">{t("magic-link-method")}</p>
             <p className="text-xs text-muted-foreground">
-              {t("magic-link-method-hint")}
+              {t(
+                secondFactorOn
+                  ? "two-factor-method-refused"
+                  : "magic-link-method-hint",
+              )}
             </p>
           </li>
         ) : null}

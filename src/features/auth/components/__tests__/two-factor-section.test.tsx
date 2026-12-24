@@ -178,6 +178,8 @@ const EN = {
   turnOff: "Turn off",
   newCodes: "Create new backup codes",
   newCodesHint: "The previous codes will stop working.",
+  turnOffHint:
+    "Your backup codes stop working, and a password alone is enough to sign in.",
   scan: "Scan the code with your authenticator app or enter the key by hand.",
   qr: "QR code for your authenticator app",
   key: "Key",
@@ -220,6 +222,8 @@ const PL: typeof EN = {
   turnOff: "Wyłącz",
   newCodes: "Utwórz nowe kody zapasowe",
   newCodesHint: "Poprzednie kody przestaną działać.",
+  turnOffHint:
+    "Kody zapasowe przestaną działać, a do logowania wystarczy samo hasło.",
   scan: "Zeskanuj kod w aplikacji uwierzytelniającej albo wpisz klucz ręcznie.",
   qr: "Kod QR dla aplikacji uwierzytelniającej",
   key: "Klucz",
@@ -797,6 +801,61 @@ describe.each([EN, PL])("TwoFactorSection while on ($locale)", (texts) => {
     expect(document.body).not.toHaveTextContent(RAW_MESSAGE);
   });
 });
+
+describe.each([EN, PL])(
+  "TwoFactorSection before turning off ($locale)",
+  (texts) => {
+    it("says what happens above the password field, and only there", async () => {
+      const { user } = await open(ON_WITH_7, texts);
+      expect(screen.queryByText(texts.turnOffHint)).not.toBeInTheDocument();
+
+      await user.click(button(texts.turnOff));
+
+      const hint = screen.getByText(texts.turnOffHint);
+      expect(hint).toBeVisible();
+      expect(
+        hint.compareDocumentPosition(screen.getByLabelText(texts.password)) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(disable).not.toHaveBeenCalled();
+    });
+
+    it("does not say it before creating new codes", async () => {
+      const { user } = await open(ON_WITH_7, texts);
+
+      await user.click(button(texts.newCodes));
+
+      expect(screen.getByText(texts.newCodesHint)).toBeVisible();
+      expect(screen.queryByText(texts.turnOffHint)).not.toBeInTheDocument();
+    });
+  },
+);
+
+describe.each([
+  { texts: EN, cancel: "Cancel" },
+  { texts: PL, cancel: "Anuluj" },
+])(
+  "TwoFactorSection cancelled while on ($texts.locale)",
+  ({ texts, cancel }) => {
+    it.each([texts.turnOff, texts.newCodes])(
+      "%s goes back to both actions and changes nothing",
+      async (action) => {
+        const { user } = await open(ON_WITH_7, texts);
+        await user.click(button(action));
+        expect(screen.getByLabelText(texts.password)).toBeVisible();
+
+        await user.click(button(cancel));
+
+        expect(screen.queryByLabelText(texts.password)).not.toBeInTheDocument();
+        expect(screen.queryByText(texts.turnOffHint)).not.toBeInTheDocument();
+        expect(button(texts.turnOff)).toBeEnabled();
+        expect(button(texts.newCodes)).toBeEnabled();
+        expect(disable).not.toHaveBeenCalled();
+        expect(generateBackupCodes).not.toHaveBeenCalled();
+      },
+    );
+  },
+);
 
 describe("TwoFactorSection failures while on", () => {
   it.each([

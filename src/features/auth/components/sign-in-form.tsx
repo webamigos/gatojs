@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/routing";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import { authClient } from "@/shared/lib/auth/client";
-import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
 import { EMAIL_VERIFIED_CALLBACK_PATH } from "@/shared/lib/app/email-verification";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
+import { openNextPath } from "../lib/open-next-path";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { MagicLinkRequest } from "./magic-link-request";
 import { MethodsSection } from "./methods-section";
@@ -100,7 +100,7 @@ export function SignInForm({
         return;
       }
 
-      router.push(safeNextPath(next));
+      openNextPath(router, next);
     } catch {
       toast.error(te("connection"));
     }
@@ -109,10 +109,14 @@ export function SignInForm({
   async function resendVerification(email: string) {
     setResending(true);
     try {
-      await authClient.sendVerificationEmail({
+      const { error: refusal } = await authClient.sendVerificationEmail({
         email,
         callbackURL: EMAIL_VERIFIED_CALLBACK_PATH,
       });
+      if (refusal) {
+        toast.error(authErrorMessage(refusal, te("generic")));
+        return;
+      }
       toast.success(t("verify-email-resent"));
     } catch {
       toast.error(te("connection"));

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { E2E_DATABASE_URL } from "../env";
 import { signInThroughApi, signUp } from "../helpers";
@@ -72,6 +72,11 @@ async function signedIn(
   };
 }
 
+// WHY: while the page streams, React keeps a hidden copy outside main for a moment.
+function probe(page: Page, testId: string): Locator {
+  return page.getByRole("main").getByTestId(testId);
+}
+
 async function openProbeAsAda(
   page: Page,
   organizationId: string,
@@ -81,9 +86,7 @@ async function openProbeAsAda(
   await page.goto(
     `${PROBE}?organization=${organizationId}&actionOrganization=${actionOrganizationId}`,
   );
-  const renderId = await page
-    .getByTestId("probe-page")
-    .getAttribute("data-render");
+  const renderId = await probe(page, "probe-page").getAttribute("data-render");
   expect(renderId).toMatch(/^[0-9a-f-]{36}$/);
   return renderId!;
 }
@@ -92,11 +95,11 @@ async function expectRenderedAgain(
   page: Page,
   previousRenderId: string,
 ): Promise<void> {
-  await expect(page.getByTestId("probe-page")).not.toHaveAttribute(
+  await expect(probe(page, "probe-page")).not.toHaveAttribute(
     "data-render",
     previousRenderId,
   );
-  await expect(page.getByTestId("probe-child")).not.toHaveAttribute(
+  await expect(probe(page, "probe-child")).not.toHaveAttribute(
     "data-render",
     previousRenderId,
   );
@@ -136,8 +139,8 @@ test.describe("the organization of a request on the overlay build", () => {
   }) => {
     await openProbeAsAda(page, ada.organizationId, ada.organizationId);
 
-    await expect(page.getByTestId("probe-page")).toHaveText("1");
-    await expect(page.getByTestId("probe-child")).toHaveText("1");
+    await expect(probe(page, "probe-page")).toHaveText("1");
+    await expect(probe(page, "probe-child")).toHaveText("1");
   });
 
   test("a page and its suspended child are refused the members of another organization", async ({
@@ -145,8 +148,8 @@ test.describe("the organization of a request on the overlay build", () => {
   }) => {
     await openProbeAsAda(page, bo.organizationId, bo.organizationId);
 
-    await expect(page.getByTestId("probe-page")).toHaveText("refused");
-    await expect(page.getByTestId("probe-child")).toHaveText("refused");
+    await expect(probe(page, "probe-page")).toHaveText("refused");
+    await expect(probe(page, "probe-child")).toHaveText("refused");
   });
 
   test("an action without a wrapper gets today's check only, and the render after it still counts the own organization", async ({
@@ -162,10 +165,10 @@ test.describe("the organization of a request on the overlay build", () => {
       .getByRole("button", { name: "Count in an action", exact: true })
       .click();
 
-    await expect(page.getByTestId("probe-action")).toHaveText("1");
+    await expect(probe(page, "probe-action")).toHaveText("1");
     await expectRenderedAgain(page, firstRender);
-    await expect(page.getByTestId("probe-page")).toHaveText("1");
-    await expect(page.getByTestId("probe-child")).toHaveText("1");
+    await expect(probe(page, "probe-page")).toHaveText("1");
+    await expect(probe(page, "probe-child")).toHaveText("1");
   });
 
   test("the render after an action is refused the members of another organization", async ({
@@ -181,10 +184,10 @@ test.describe("the organization of a request on the overlay build", () => {
       .getByRole("button", { name: "Count in an action", exact: true })
       .click();
 
-    await expect(page.getByTestId("probe-action")).toHaveText("1");
+    await expect(probe(page, "probe-action")).toHaveText("1");
     await expectRenderedAgain(page, firstRender);
-    await expect(page.getByTestId("probe-page")).toHaveText("refused");
-    await expect(page.getByTestId("probe-child")).toHaveText("refused");
+    await expect(probe(page, "probe-page")).toHaveText("refused");
+    await expect(probe(page, "probe-child")).toHaveText("refused");
   });
 
   test("a wrapped action is refused another organization, and the render after it still counts the own one", async ({
@@ -200,10 +203,10 @@ test.describe("the organization of a request on the overlay build", () => {
       .getByRole("button", { name: "Count in a scoped action", exact: true })
       .click();
 
-    await expect(page.getByTestId("probe-scoped-action")).toHaveText("refused");
+    await expect(probe(page, "probe-scoped-action")).toHaveText("refused");
     await expectRenderedAgain(page, firstRender);
-    await expect(page.getByTestId("probe-page")).toHaveText("1");
-    await expect(page.getByTestId("probe-child")).toHaveText("1");
+    await expect(probe(page, "probe-page")).toHaveText("1");
+    await expect(probe(page, "probe-child")).toHaveText("1");
   });
 
   test("a wrapped action counts the members of the own organization", async ({
@@ -215,7 +218,7 @@ test.describe("the organization of a request on the overlay build", () => {
       .getByRole("button", { name: "Count in a scoped action", exact: true })
       .click();
 
-    await expect(page.getByTestId("probe-scoped-action")).toHaveText("1");
+    await expect(probe(page, "probe-scoped-action")).toHaveText("1");
   });
 
   test("a route handler is refused another organization only inside the wrapper", async ({

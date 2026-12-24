@@ -133,7 +133,7 @@ test.describe("magic link sign-in on the overlay build", () => {
 
     await page.evaluate((url) => window.location.assign(url), verifyUrl);
     await expect(page).toHaveURL(
-      /\/sign-in\?method=magic-link&error=INVALID_TOKEN/,
+      /\/sign-in\?method=magic-link(&next=%2F[^&/]*)?&error=INVALID_TOKEN/,
     );
     await expect(
       page.getByText(t("auth.error-magic-link-invalid")),

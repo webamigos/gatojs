@@ -101,7 +101,7 @@ describe("SocialProviderButtons", () => {
     expect(mockSocial).toHaveBeenCalledWith({
       provider: "google",
       callbackURL: "/en/users",
-      errorCallbackURL: "/en/sign-in?provider=google",
+      errorCallbackURL: "/en/sign-in?provider=google&next=%2Fusers",
       requestSignUp: false,
       additionalData: {},
     });

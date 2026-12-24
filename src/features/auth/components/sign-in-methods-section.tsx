@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
+import { twoFactorEnabled } from "@/shared/lib/app/two-factor-enabled";
 import { auth } from "@/shared/lib/auth";
 import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { configuredSocialProviders } from "@/shared/lib/auth/social-provider-credentials";
@@ -10,6 +11,7 @@ import {
   TESTED_SOCIAL_PROVIDERS,
 } from "@/shared/lib/modules/gato-config-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getTwoFactorStateQuery } from "../services/queries/two-factor-state-query";
 import { SignInMethodsList } from "./sign-in-methods-list";
 
 const PASSWORD_PROVIDER_ID = "credential";
@@ -56,6 +58,8 @@ export async function SignInMethodsSection(_props: {
         ? t("password-method")
         : labelOf(account.providerId),
   }));
+  const secondFactorOn =
+    twoFactorEnabled() && (await getTwoFactorStateQuery()).status === "on";
   const canConnect =
     context.userRole !== "superadmin" || settings.socialSignInForSuperadmin;
 
@@ -78,6 +82,7 @@ export async function SignInMethodsSection(_props: {
           impersonating={context.impersonatedBy !== null}
           passwordEnabled={settings.passwordEnabled}
           magicLinkEnabled={magicLinkEnabled}
+          secondFactorOn={secondFactorOn}
         />
       </CardContent>
     </Card>

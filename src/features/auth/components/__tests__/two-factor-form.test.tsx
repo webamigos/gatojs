@@ -219,6 +219,12 @@ describe.each([EN, PL])("TwoFactorForm lost phone ($locale)", (texts) => {
 });
 
 describe("TwoFactorForm code field", () => {
+  it("has the focus when the page opens", () => {
+    open();
+
+    expect(field("Code from the app")).toHaveFocus();
+  });
+
   it("opens the number keyboard and lets the phone fill the code in", () => {
     open();
 

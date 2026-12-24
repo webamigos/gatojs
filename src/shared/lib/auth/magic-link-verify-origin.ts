@@ -1,13 +1,8 @@
-import { defaultLocale, locales, type Locale } from "@/i18n/config";
+import { defaultLocale } from "@/i18n/config";
 import { magicLinkLandingUrl } from "./magic-link-url";
-import { safeNextPath } from "./safe-next-path";
+import { nextDestination, safeNextPath } from "./safe-next-path";
 
 const SAME_ORIGIN = "same-origin";
-
-function localeOfPath(path: string): Locale {
-  const firstSegment = path.split(/[/?#]/)[1];
-  return locales.find((locale) => locale === firstSegment) ?? defaultLocale;
-}
 
 export function magicLinkLandingRedirect(input: {
   request: Request | undefined;
@@ -24,7 +19,7 @@ export function magicLinkLandingRedirect(input: {
   const next = safeNextPath(input.callbackURL, input.homePath);
   return magicLinkLandingUrl({
     appUrl: input.appUrl,
-    locale: localeOfPath(next),
+    locale: nextDestination(next).locale ?? defaultLocale,
     token: input.token,
     next,
   });

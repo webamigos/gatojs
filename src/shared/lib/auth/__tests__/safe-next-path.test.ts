@@ -4,7 +4,12 @@ import { test } from "@fast-check/vitest";
 
 vi.mock("@/gato.config", () => ({ default: {} }));
 
-import { safeNextPath } from "../safe-next-path";
+import {
+  localizedNextPath,
+  nextDestination,
+  safeNextPath,
+  withNextParam,
+} from "../safe-next-path";
 
 describe("safeNextPath", () => {
   it.each([
@@ -157,4 +162,65 @@ describe("safeNextPath", () => {
   ])("accepts plain alphanumeric paths unchanged", (value) => {
     expect(safeNextPath(value)).toBe(value);
   });
+});
+
+describe("nextDestination", () => {
+  it.each([
+    ["/", { path: "/" }],
+    ["/invoices?page=2", { path: "/invoices?page=2" }],
+    ["/english-course", { path: "/english-course" }],
+    ["/en", { path: "/projects", locale: "en" }],
+    ["/en/", { path: "/projects", locale: "en" }],
+    ["/pl/", { path: "/projects", locale: "pl" }],
+    ["/en/invoices?page=2", { path: "/invoices?page=2", locale: "en" }],
+    ["/EN/invoices", { path: "/invoices", locale: "en" }],
+    ["/en?tab=1", { path: "/?tab=1", locale: "en" }],
+    ["/en#top", { path: "/#top", locale: "en" }],
+    ["/en//evil.example", { path: "/projects" }],
+    ["/en/pl//evil.example", { path: "/projects" }],
+    [undefined, { path: "/projects" }],
+  ])("splits %j into %j", (value, destination) => {
+    expect(nextDestination(value, "/projects")).toEqual(destination);
+  });
+
+  it("uses the home path of the app without an own fallback", () => {
+    expect(nextDestination("/en/")).toEqual({
+      path: "/dashboard",
+      locale: "en",
+    });
+  });
+});
+
+describe("localizedNextPath", () => {
+  it.each([
+    ["/", "/en/"],
+    ["/invoices", "/en/invoices"],
+    ["/pl/", "/pl/projects"],
+    ["/pl?tab=1", "/pl/?tab=1"],
+    ["/pl//evil.example", "/en/projects"],
+  ])("turns %s on an English page into %s", (value, address) => {
+    expect(localizedNextPath(value, "/en", "/projects")).toBe(address);
+  });
+});
+
+describe("withNextParam", () => {
+  it.each([
+    ["/sign-in", "/sign-in?next=%2Finvoices%3Fpage%3D2"],
+    [
+      "/sign-in?method=magic-link",
+      "/sign-in?method=magic-link&next=%2Finvoices%3Fpage%3D2",
+    ],
+  ])("adds the next path to %s", (address, expected) => {
+    expect(withNextParam(address, "/invoices?page=2")).toBe(expected);
+  });
+
+  it.each(["//evil.example", "/en//evil.example", "", undefined])(
+    "leaves the address alone for %j",
+    (value) => {
+      expect(withNextParam("/sign-in", value)).toBe("/sign-in");
+      expect(withNextParam("/sign-in?provider=google", value)).toBe(
+        "/sign-in?provider=google",
+      );
+    },
+  );
 });

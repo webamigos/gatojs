@@ -22,11 +22,11 @@ export default async function AuthLayout({
   const hasFooter =
     visibleContributions(moduleSlots, "auth.footer", viewer).length > 0;
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-background">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-background px-4">
       {logo !== undefined && <BrandLogo logo={logo} />}
       {children}
       {hasFooter && (
-        <footer className="flex justify-center px-4">
+        <footer className="flex justify-center">
           <Slot id="auth.footer" context={{ locale }} viewer={viewer} />
         </footer>
       )}

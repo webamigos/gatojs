@@ -68,7 +68,7 @@ export function ImpersonationBanner({
   return (
     <div
       role="status"
-      className="sticky top-0 z-50 flex items-center justify-center gap-3 border-b border-warning/30 bg-[color-mix(in_oklch,var(--warning)_15%,transparent)] px-4 py-2 text-sm font-medium text-warning"
+      className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warning/30 bg-[color-mix(in_oklch,var(--warning)_15%,transparent)] px-4 py-2 text-sm font-medium text-warning"
     >
       <UserCog className="h-4 w-4 shrink-0" />
       <span>{t("banner-active", { name: userName })}</span>

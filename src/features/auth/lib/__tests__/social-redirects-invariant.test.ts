@@ -72,3 +72,33 @@ describe("socialCallbackUrls callbackURL invariants", () => {
     expect(callbackURL).not.toContain("\n");
   });
 });
+
+describe("socialCallbackUrls errorCallbackURL invariants", () => {
+  test.prop([
+    fc.oneof(
+      fc.string(),
+      fc.string().map((rest) => `//${rest}`),
+      fc.string().map((rest) => `/\\${rest}`),
+      fc.webUrl(),
+      fc.webPath().map((path) => `/a${path}`),
+    ),
+    fc.constantFrom("en", "pl"),
+  ])("stays on the sign-in page for any next", (next, locale) => {
+    const { errorCallbackURL } = socialCallbackUrls({
+      mode: "sign-in",
+      locale,
+      defaultLocale: "pl",
+      next,
+      provider: "google",
+    });
+    const page = new URL(errorCallbackURL, ORIGIN);
+
+    expect(page.origin).toBe(ORIGIN);
+    expect(page.pathname).toMatch(/^(\/en)?\/sign-in$/);
+    expect(page.searchParams.getAll("provider")).toEqual(["google"]);
+    for (const kept of page.searchParams.getAll("next")) {
+      expect(kept).toBe(next);
+      expect(new URL(kept, ORIGIN).origin).toBe(ORIGIN);
+    }
+  });
+});

@@ -147,23 +147,67 @@ describe("SignInForm when the email is not verified", () => {
     });
   });
 
-  it("answers with the same neutral text when sending again fails", async () => {
-    mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
-    mockSendVerificationEmail.mockResolvedValue({
-      data: null,
-      error: {
-        code: "TOO_MANY_REQUESTS",
-        message: "Too many requests",
-        status: 429,
-        statusText: "Too Many Requests",
+  it.each([
+    [
+      "a server error in English",
+      EN,
+      { status: 500, message: "raw server text" },
+      ["Something went wrong. Please try again."],
+    ],
+    [
+      "a server error in Polish",
+      PL,
+      { status: 500, message: "raw server text" },
+      ["Wystąpił błąd. Spróbuj ponownie."],
+    ],
+    [
+      "a known code",
+      EN,
+      {
+        status: 403,
+        code: "PASSWORD_SIGN_IN_DISABLED",
+        message: "raw server text",
       },
-    });
-    const user = await submit(PL);
+      ["Password sign-in is turned off. Use a sign-in link."],
+    ],
+    [
+      "too many requests in English",
+      EN,
+      { status: 429, message: "raw server text" },
+      [
+        "Something went wrong. Please try again.",
+        "Too many attempts. Wait a minute and try again.",
+      ],
+    ],
+    [
+      "too many requests in Polish",
+      PL,
+      { status: 429, message: "raw server text" },
+      [
+        "Wystąpił błąd. Spróbuj ponownie.",
+        "Zbyt wiele prób. Odczekaj minutę i spróbuj ponownie.",
+      ],
+    ],
+  ])(
+    "tells that sending again was refused: %s",
+    async (_case, texts, error, answers) => {
+      mockSignIn.mockResolvedValue(NOT_VERIFIED_ERROR);
+      mockSendVerificationEmail.mockResolvedValue({
+        data: null,
+        error: { statusText: "x", ...error },
+      });
+      const user = await submit(texts);
 
-    await user.click(await screen.findByRole("button", { name: PL.resend }));
+      const resend = await screen.findByRole("button", { name: texts.resend });
+      await user.click(resend);
 
-    await waitFor(() => expect(shownText()).toContain(PL.resent));
-  });
+      await waitFor(() => expect(resend).toBeEnabled());
+      expect(shownText()).not.toContain(texts.resent);
+      expect(toastSpies.success).not.toHaveBeenCalled();
+      expect(toastSpies.error).toHaveBeenCalledTimes(1);
+      expect(answers).toContain(toastSpies.error.mock.calls[0]?.[0]);
+    },
+  );
 
   it("shows no send-again button for a wrong password", async () => {
     mockSignIn.mockResolvedValue(WRONG_PASSWORD_ERROR);

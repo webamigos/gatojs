@@ -21,7 +21,7 @@ describe("magicLinkVerifyUrl", () => {
         homePath: "/dashboard",
       }),
     ).toBe(
-      "/api/auth/magic-link/verify?token=abc&callbackURL=%2Fen%2Fsettings&newUserCallbackURL=%2Fen%2Fdashboard&errorCallbackURL=%2Fen%2Fsign-in%3Fmethod%3Dmagic-link",
+      "/api/auth/magic-link/verify?token=abc&callbackURL=%2Fen%2Fsettings&newUserCallbackURL=%2Fen%2Fdashboard&errorCallbackURL=%2Fen%2Fsign-in%3Fmethod%3Dmagic-link%26next%3D%252Fsettings",
     );
   });
 
@@ -34,7 +34,7 @@ describe("magicLinkVerifyUrl", () => {
         homePath: "/dashboard",
       }),
     ).toBe(
-      "/api/auth/magic-link/verify?token=abc&callbackURL=%2Fsettings&newUserCallbackURL=%2Fdashboard&errorCallbackURL=%2Fsign-in%3Fmethod%3Dmagic-link",
+      "/api/auth/magic-link/verify?token=abc&callbackURL=%2Fsettings&newUserCallbackURL=%2Fdashboard&errorCallbackURL=%2Fsign-in%3Fmethod%3Dmagic-link%26next%3D%252Fsettings",
     );
   });
 
@@ -113,9 +113,15 @@ describe("magicLinkVerifyUrl", () => {
       expect(parsed.origin).toBe(ORIGIN);
       expect(parsed.pathname).toBe("/api/auth/magic-link/verify");
       expect(parsed.searchParams.get("token")).toBe(token);
-      expect(parsed.searchParams.get("errorCallbackURL")).toBe(
-        "/en/sign-in?method=magic-link",
-      );
+      const errorCallbackURL = parsed.searchParams.get("errorCallbackURL");
+      const errorPage = new URL(errorCallbackURL ?? "", ORIGIN);
+      expect(errorPage.origin).toBe(ORIGIN);
+      expect(errorPage.pathname).toBe("/en/sign-in");
+      expect(errorPage.searchParams.getAll("method")).toEqual(["magic-link"]);
+      for (const kept of errorPage.searchParams.getAll("next")) {
+        expect(kept).toBe(next);
+        expect(new URL(kept, ORIGIN).origin).toBe(ORIGIN);
+      }
       expect(parsed.searchParams.get("newUserCallbackURL")).toBe(
         "/en/dashboard",
       );
@@ -123,6 +129,105 @@ describe("magicLinkVerifyUrl", () => {
       expect(callbackURL.startsWith("/en")).toBe(true);
       expect(callbackURL.startsWith("//")).toBe(false);
       expect(new URL(callbackURL, ORIGIN).origin).toBe(ORIGIN);
+    },
+  );
+});
+
+describe("magicLinkVerifyUrl error callback", () => {
+  function errorCallback(next: unknown, locale: "en" | "pl"): string | null {
+    return verifyParams(
+      magicLinkVerifyUrl({
+        token: "abc",
+        next,
+        locale,
+        homePath: "/dashboard",
+      }),
+    ).get("errorCallbackURL");
+  }
+
+  it.each([
+    ["en", "/en/sign-in?method=magic-link&next=%2Finvoices%3Fpage%3D2"],
+    ["pl", "/sign-in?method=magic-link&next=%2Finvoices%3Fpage%3D2"],
+  ] as const)(
+    "carries the next path back to the sign-in page in %s",
+    (locale, address) => {
+      expect(errorCallback("/invoices?page=2", locale)).toBe(address);
+    },
+  );
+
+  it("lets a next path add no parameter of its own", () => {
+    const query = new URL(
+      errorCallback("/invoices?a=1&next=//evil.example&method=x", "en") ?? "",
+      ORIGIN,
+    ).searchParams;
+
+    expect([...query.entries()]).toEqual([
+      ["method", "magic-link"],
+      ["next", "/invoices?a=1&next=//evil.example&method=x"],
+    ]);
+  });
+
+  it.each([
+    "//evil.example",
+    "https://evil.example",
+    "/\\evil.example",
+    "\\\\evil.example",
+    "javascript:alert(1)",
+    "%2F%2Fevil.example",
+    "/\n/evil.example",
+    "/\t/evil.example",
+    " //evil.example",
+    "invoices",
+    `/${"a".repeat(512)}`,
+    "",
+    undefined,
+    null,
+    42,
+    ["/invoices"],
+  ])("carries no next at all for %j", (next) => {
+    expect(errorCallback(next, "en")).toBe("/en/sign-in?method=magic-link");
+    expect(errorCallback(next, "pl")).toBe("/sign-in?method=magic-link");
+  });
+});
+
+describe("magicLinkVerifyUrl with a locale in the next path", () => {
+  function callbacks(locale: "en" | "pl", next: string): URLSearchParams {
+    return verifyParams(
+      magicLinkVerifyUrl({
+        token: "abc",
+        next,
+        locale,
+        homePath: "/dashboard",
+      }),
+    );
+  }
+
+  it.each([
+    ["en", "/en/invoices?page=2", "/en/invoices?page=2"],
+    ["en", "/pl/invoices?page=2", "/pl/invoices?page=2"],
+    ["en", "/en", "/en/dashboard"],
+    ["en", "/pl", "/pl/dashboard"],
+    ["en", "/english-course", "/en/english-course"],
+    ["en", "/enough", "/en/enough"],
+    ["en", "/plan", "/en/plan"],
+    ["en", "/en//evil.example", "/en/dashboard"],
+    ["en", "/pl//evil.example", "/en/dashboard"],
+    ["en", "/en/\\evil.example", "/en/dashboard"],
+    ["pl", "/en/invoices", "/en/invoices"],
+    ["pl", "/en", "/en/dashboard"],
+    ["pl", "/english-course", "/english-course"],
+    ["pl", "/en//evil.example", "/dashboard"],
+    ["pl", "/pl//evil.example", "/dashboard"],
+  ] as const)("on the %s page next %s leads to %s", (locale, next, address) => {
+    expect(callbacks(locale, next).get("callbackURL")).toBe(address);
+  });
+
+  it.each(["/en//evil.example", "/pl//evil.example", "/en/\\evil.example"])(
+    "carries no next to the sign-in page for %s",
+    (next) => {
+      expect(callbacks("en", next).get("errorCallbackURL")).toBe(
+        "/en/sign-in?method=magic-link",
+      );
     },
   );
 });

@@ -8,6 +8,7 @@ import {
   magicLinkEmailForToken,
   needsSecondFactor,
 } from "@/shared/lib/auth/magic-link-preview";
+import { withNextParam } from "@/shared/lib/auth/safe-next-path";
 import { MagicLinkContinue } from "@/features/auth/components/magic-link-continue";
 import {
   Card,
@@ -82,7 +83,10 @@ export default async function MagicLinkPage({
           <CardDescription>{t("error-second-factor")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Link href="/sign-in" className="text-sm text-primary underline">
+          <Link
+            href={withNextParam("/sign-in", firstValue(query.next))}
+            className="text-sm text-primary underline"
+          >
             {t("forgot-password-back")}
           </Link>
         </CardContent>

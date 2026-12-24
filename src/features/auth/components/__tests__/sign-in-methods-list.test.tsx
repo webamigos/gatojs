@@ -502,3 +502,20 @@ describe("SignInMethodsList connect error returned in the address", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 });
+
+describe("SignInMethodsList without a word about the second factor", () => {
+  it("describes the email link as available and the provider without a refusal", () => {
+    renderList({ magicLinkEnabled: true });
+
+    expect(
+      screen.getByText(
+        "Always available: you sign in with a link sent to your email address.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(
+        "Not available while two-factor authentication is on.",
+      ),
+    ).not.toBeInTheDocument();
+  });
+});

@@ -1,4 +1,7 @@
-import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
+import {
+  localizedNextPath,
+  withNextParam,
+} from "@/shared/lib/auth/safe-next-path";
 
 interface SocialCallbackInput {
   mode: "sign-in" | "sign-up";
@@ -17,12 +20,14 @@ function withLocale(
   return locale === defaultLocale ? path : `/${locale}${path}`;
 }
 
-function errorQuery(input: SocialCallbackInput): string {
+function errorPath(input: SocialCallbackInput): string {
   const provider = `provider=${encodeURIComponent(input.provider)}`;
-  if (input.mode === "sign-in" || input.invitationId === undefined) {
-    return provider;
+  if (input.mode === "sign-in") {
+    return withNextParam(`/sign-in?${provider}`, input.next);
   }
-  return `invitationId=${encodeURIComponent(input.invitationId)}&${provider}`;
+  return input.invitationId === undefined
+    ? `/sign-up?${provider}`
+    : `/sign-up?invitationId=${encodeURIComponent(input.invitationId)}&${provider}`;
 }
 
 export function socialCallbackUrls(input: SocialCallbackInput): {
@@ -31,11 +36,10 @@ export function socialCallbackUrls(input: SocialCallbackInput): {
 } {
   const { locale, defaultLocale } = input;
   return {
-    callbackURL: withLocale(safeNextPath(input.next), locale, defaultLocale),
-    errorCallbackURL: withLocale(
-      `/${input.mode}?${errorQuery(input)}`,
-      locale,
-      defaultLocale,
+    callbackURL: localizedNextPath(
+      input.next,
+      withLocale("", locale, defaultLocale),
     ),
+    errorCallbackURL: withLocale(errorPath(input), locale, defaultLocale),
   };
 }

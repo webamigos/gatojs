@@ -48,7 +48,7 @@ vi.mock("next-intl/server", async () => {
 import MagicLinkPage, { metadata } from "../page";
 
 const VERIFY_URL_EN =
-  "/api/auth/magic-link/verify?token=abc&callbackURL=%2Fen%2Fsettings&newUserCallbackURL=%2Fen%2Fdashboard&errorCallbackURL=%2Fen%2Fsign-in%3Fmethod%3Dmagic-link";
+  "/api/auth/magic-link/verify?token=abc&callbackURL=%2Fen%2Fsettings&newUserCallbackURL=%2Fen%2Fdashboard&errorCallbackURL=%2Fen%2Fsign-in%3Fmethod%3Dmagic-link%26next%3D%252Fsettings";
 const INVALID_EN =
   "This sign-in link has expired or was already used. Request a new one.";
 const INVALID_PL =

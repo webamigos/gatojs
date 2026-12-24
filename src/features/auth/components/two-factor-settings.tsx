@@ -197,12 +197,15 @@ export function TwoFactorSettings({
         </>
       )}
       {flow.step === "confirm-disable" && (
-        <TwoFactorPasswordForm
-          submitLabel={t("two-factor-disable")}
-          refreshing={refreshing}
-          onSubmit={disable}
-          onCancel={() => setFlow(IDLE)}
-        />
+        <>
+          <p className="text-sm">{t("two-factor-disable-hint")}</p>
+          <TwoFactorPasswordForm
+            submitLabel={t("two-factor-disable")}
+            refreshing={refreshing}
+            onSubmit={disable}
+            onCancel={() => setFlow(IDLE)}
+          />
+        </>
       )}
     </div>
   );

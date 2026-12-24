@@ -132,8 +132,10 @@ describe("insideProject: wiszące dowiązania", () => {
 });
 
 describe("insideProject: niezmienniki", () => {
+  // WHY: a stray file in the shared temp folder would turn "../<segment>/x.ts" into ENOTDIR.
   beforeAll(async () => {
-    await project();
+    dir = join(await makeTempDir("gato-inside-parent-"), "project");
+    await mkdir(join(dir, "src"), { recursive: true });
   });
 
   afterAll(async () => {

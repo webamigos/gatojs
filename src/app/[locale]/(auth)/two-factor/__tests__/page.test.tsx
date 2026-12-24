@@ -122,6 +122,14 @@ describe("two-factor code page", () => {
 
   it.each([
     [{ next: "/invoices" }, "/invoices"],
+    [
+      {
+        method: "magic-link",
+        next: "/invoices?page=2",
+        error: "SECOND_FACTOR_REQUIRED",
+      },
+      "/invoices?page=2",
+    ],
     [{ next: ["/invoices", "//evil.example"] }, "/invoices"],
     [{ next: ["//evil.example", "/invoices"] }, "/dashboard"],
     [{ next: "//evil.example" }, "/dashboard"],

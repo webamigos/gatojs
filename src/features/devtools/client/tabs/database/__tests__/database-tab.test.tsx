@@ -175,7 +175,7 @@ describe("DatabaseTab", () => {
 
       renderTab(<DatabaseTab />, { locale });
 
-      expect(screen.getByText(label).className).toContain("text-warning");
+      expect(screen.getByText(label).className).toContain("bg-warning/15");
       expect(screen.getByText("outside-request-organization")).toBeTruthy();
       expect(
         screen

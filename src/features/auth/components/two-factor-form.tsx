@@ -6,11 +6,11 @@ import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { Link, useRouter } from "@/i18n/routing";
 import { authClient } from "@/shared/lib/auth/client";
-import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { openNextPath } from "../lib/open-next-path";
 import { normalizeBackupCode, normalizeTotpCode } from "../lib/two-factor-code";
 import { twoFactorErrorKey } from "../lib/two-factor-error";
 
@@ -88,7 +88,7 @@ export function TwoFactorForm({ next }: TwoFactorFormProps) {
         return;
       }
       setAccepted(true);
-      router.push(safeNextPath(next));
+      openNextPath(router, next);
     } catch {
       setErrorKey(CONNECTION_ERROR_KEY);
     }
@@ -125,6 +125,7 @@ export function TwoFactorForm({ next }: TwoFactorFormProps) {
               key={view.label}
               id="code"
               type="text"
+              autoFocus
               aria-invalid={!!errors.code}
               {...view.inputProps}
               {...register("code", {

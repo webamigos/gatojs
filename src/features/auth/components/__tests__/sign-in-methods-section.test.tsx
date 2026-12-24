@@ -7,15 +7,18 @@ import corePl from "@/app/messages/pl.json";
 import authEn from "../../i18n/en.json";
 import authPl from "../../i18n/pl.json";
 
-const { state, getOrgContext, listUserAccounts } = vi.hoisted(() => ({
-  state: {
-    locale: "en" as "en" | "pl",
-    config: {} as Record<string, unknown>,
-    messages: {} as Record<string, Record<string, string>>,
-  },
-  getOrgContext: vi.fn(),
-  listUserAccounts: vi.fn(),
-}));
+const { state, getOrgContext, listUserAccounts, readFactor } = vi.hoisted(
+  () => ({
+    state: {
+      locale: "en" as "en" | "pl",
+      config: {} as Record<string, unknown>,
+      messages: {} as Record<string, Record<string, string>>,
+    },
+    getOrgContext: vi.fn(),
+    listUserAccounts: vi.fn(),
+    readFactor: vi.fn(),
+  }),
+);
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "session=abc" }),
@@ -31,6 +34,9 @@ vi.mock("next-intl/server", () => ({
 vi.mock("@/shared/lib/auth/org-context", () => ({ getOrgContext }));
 vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { listUserAccounts } },
+}));
+vi.mock("../../services/queries/two-factor-state-query", () => ({
+  getTwoFactorStateQuery: readFactor,
 }));
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: { linkSocial: vi.fn(), unlinkAccount: vi.fn() },
@@ -128,6 +134,7 @@ beforeEach(() => {
   vi.stubEnv("AUTH_GITHUB_CLIENT_ID", "id-h");
   vi.stubEnv("AUTH_GITHUB_CLIENT_SECRET", "secret-h");
   useSession();
+  readFactor.mockResolvedValue({ status: "off" });
   listUserAccounts.mockResolvedValue([PASSWORD_ROW, GITHUB_ROW]);
 });
 
@@ -678,5 +685,94 @@ describe("auth slot contribution of the section", () => {
       ?.component();
 
     expect(loaded?.default).toBe(SignInMethodsSection);
+  });
+});
+
+describe("SignInMethodsSection with two-factor authentication", () => {
+  const ON = { status: "on", remainingBackupCodes: 7 };
+  const REFUSED_EN = "Not available while two-factor authentication is on.";
+  const REFUSED_PL =
+    "Niedostępne, gdy włączone jest uwierzytelnianie dwuskładnikowe.";
+  const ALWAYS_EN =
+    "Always available: you sign in with a link sent to your email address.";
+  const ALWAYS_PL =
+    "Zawsze dostępna: logujesz się linkiem wysłanym na Twój adres e-mail.";
+
+  function useFactorSetting(twoFactor: boolean) {
+    useConfig({
+      auth: {
+        twoFactor,
+        magicLink: true,
+        socialProviders: [{ id: "google" }, { id: "github" }],
+      },
+    });
+  }
+
+  function row(name: string): HTMLElement {
+    const item = screen.getByText(name).closest("li");
+    expect(item).not.toBeNull();
+    return item as HTMLElement;
+  }
+
+  it.each([
+    ["en", REFUSED_EN, ALWAYS_EN, "Email link", "Password"],
+    ["pl", REFUSED_PL, ALWAYS_PL, "Link e-mail", "Hasło"],
+  ] as const)(
+    "says in %s that the email link and the linked provider are refused",
+    async (locale, refused, always, emailLink, password) => {
+      useFactorSetting(true);
+      readFactor.mockResolvedValue(ON);
+
+      await renderSection(locale);
+
+      expect(within(row(emailLink)).getByText(refused)).toBeVisible();
+      expect(within(row("GitHub")).getByText(refused)).toBeVisible();
+      expect(within(row(password)).queryByText(refused)).toBeNull();
+      expect(within(row("Google")).queryByText(refused)).toBeNull();
+      expect(screen.queryByText(always)).not.toBeInTheDocument();
+    },
+  );
+
+  it("still lets the user disconnect the refused provider", async () => {
+    useFactorSetting(true);
+    readFactor.mockResolvedValue(ON);
+
+    await renderSection();
+
+    expect(
+      within(row("GitHub")).getByRole("button", { name: "Disconnect" }),
+    ).toBeEnabled();
+  });
+
+  it("says the same while someone acts as this user", async () => {
+    useFactorSetting(true);
+    readFactor.mockResolvedValue(ON);
+    useSession({ impersonatedBy: "22222222-2222-4222-8222-222222222222" });
+
+    await renderSection();
+
+    expect(within(row("Email link")).getByText(REFUSED_EN)).toBeVisible();
+    expect(within(row("GitHub")).getByText(REFUSED_EN)).toBeVisible();
+  });
+
+  it.each([
+    ["the factor off", true, { status: "off" }],
+    ["no password", true, { status: "needs-password" }],
+    ["the factor on but the setting off", false, ON],
+  ])("keeps today's description with %s", async (_case, setting, factor) => {
+    useFactorSetting(setting);
+    readFactor.mockResolvedValue(factor);
+
+    await renderSection();
+
+    expect(within(row("Email link")).getByText(ALWAYS_EN)).toBeVisible();
+    expect(screen.queryByText(REFUSED_EN)).not.toBeInTheDocument();
+  });
+
+  it("does not promise anything when the state cannot be read", async () => {
+    useFactorSetting(true);
+    readFactor.mockRejectedValue(new Error("database down"));
+
+    await expect(renderSection()).rejects.toThrow("database down");
   });
 });

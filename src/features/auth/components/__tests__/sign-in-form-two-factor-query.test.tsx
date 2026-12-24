@@ -65,6 +65,16 @@ describe("SignInForm with the real auth client and a user with the factor on", (
     ],
     ["/en/sign-in", "?next=%2Finvoices", "/en/two-factor?next=%2Finvoices"],
     [
+      "/en/sign-in",
+      "?provider=google&next=%2Finvoices%3Fpage%3D2&error=SECOND_FACTOR_REQUIRED",
+      "/en/two-factor?provider=google&next=%2Finvoices%3Fpage%3D2&error=SECOND_FACTOR_REQUIRED",
+    ],
+    [
+      "/sign-in",
+      "?provider=google&next=%2F%2Fevil.example&error=SECOND_FACTOR_REQUIRED",
+      "/two-factor?provider=google&error=SECOND_FACTOR_REQUIRED",
+    ],
+    [
       "/sign-in",
       "?client_id=c-1&email=anna%40example.com&password=Password-123&sig=s-1",
       "/two-factor?client_id=c-1&sig=s-1",

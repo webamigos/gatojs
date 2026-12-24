@@ -20,7 +20,7 @@ export default async function AccountPage({ params }: AccountPageProps) {
   const t = await getTranslations("account");
   const showPassword = passwordEnabled();
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title={t("title")}
         description={t(
