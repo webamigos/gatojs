@@ -242,22 +242,22 @@ describe("disabled and missing transport modules", () => {
     expect(check({}, [SES_OFF])).toMatchObject({ ok: true });
   });
 
-  it("MAIL_PROVIDER=resend without the option → run npm run gato -- add mail-resend", () => {
+  it("MAIL_PROVIDER=resend without the option → run npx gato add mail-resend", () => {
     expect(issuesOf({ MAIL_PROVIDER: "resend" })).toEqual([
       {
         name: "MAIL_PROVIDER",
         message:
-          'mail transport "resend" is provided by module "mail-resend"; run npm run gato -- add mail-resend',
+          'mail transport "resend" is provided by module "mail-resend"; run npx gato add mail-resend',
       },
     ]);
   });
 
-  it("MAIL_PROVIDER=ses with an empty transport list → run npm run gato -- add mail-ses", () => {
+  it("MAIL_PROVIDER=ses with an empty transport list → run npx gato add mail-ses", () => {
     expect(issuesOf({ MAIL_PROVIDER: "ses" }, [])).toEqual([
       {
         name: "MAIL_PROVIDER",
         message:
-          'mail transport "ses" is provided by module "mail-ses"; run npm run gato -- add mail-ses',
+          'mail transport "ses" is provided by module "mail-ses"; run npx gato add mail-ses',
       },
     ]);
   });
@@ -455,7 +455,7 @@ describe("detection without the transport module", () => {
         {
           name: "RESEND_API_KEY",
           message:
-            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
+            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npx gato add mail-resend',
         },
       ],
     });
@@ -466,7 +466,7 @@ describe("detection without the transport module", () => {
       {
         name: "RESEND_API_KEY",
         message:
-          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
+          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npx gato add mail-resend',
       },
     ]);
   });
@@ -502,7 +502,7 @@ describe("detection without the transport module", () => {
       {
         name: "RESEND_API_KEY",
         message:
-          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
+          'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npx gato add mail-resend',
       },
     ]);
   });

@@ -116,7 +116,6 @@ async function run(
   return runNew({
     argv,
     projectDir: options.dir ?? projectDir,
-    distribution: "bundle",
     kinds: options.kinds ?? [thingKind()],
     runGenerate,
     fs: options.fs,
@@ -317,15 +316,13 @@ describe("runNew and gato generate", () => {
     const outcome = await run(["thing", "notes", "--no-generate", "--json"]);
     expect(outcome.exitCode).toBe(0);
     expect(runGenerate).not.toHaveBeenCalled();
-    expect(JSON.parse(outcome.stdout).nextSteps).toEqual([
-      "npm run gato -- generate",
-    ]);
+    expect(JSON.parse(outcome.stdout).nextSteps).toEqual(["npx gato generate"]);
   });
 
   it("--no-generate prints the generate step in the human report", async () => {
     const outcome = await run(["thing", "notes", "--no-generate"]);
     expect(outcome.exitCode).toBe(0);
-    expect(outcome.stdout).toContain("npm run gato -- generate");
+    expect(outcome.stdout).toContain("npx gato generate");
     expect(runGenerate).not.toHaveBeenCalled();
   });
 
@@ -343,7 +340,7 @@ describe("runNew and gato generate", () => {
     const outcome = await run(["thing", "notes"]);
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stderr).toBe(
-      "Files written; gato generate failed: boom. Fix it and run npm run gato -- generate\n",
+      "Files written; gato generate failed: boom. Fix it and run npx gato generate\n",
     );
     expect(
       await readFile(join(projectDir, "src/features/notes/thing.ts"), "utf8"),
@@ -456,7 +453,7 @@ describe("runNew --json on failures", () => {
     expect(JSON.parse(outcome.stdout)).toEqual({
       ok: false,
       problems: [
-        "Files written; gato generate failed: boom. Fix it and run npm run gato -- generate",
+        "Files written; gato generate failed: boom. Fix it and run npx gato generate",
       ],
     });
   });

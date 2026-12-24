@@ -115,7 +115,6 @@ function run(name: string, options: string[], dir = projectDir) {
   return runNew({
     argv: ["command", "invoices", name, ...options],
     projectDir: dir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });

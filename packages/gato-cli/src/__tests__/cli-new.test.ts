@@ -11,15 +11,9 @@ const kind = {
 } as const;
 
 describe("usage of new", () => {
-  it("the bundle distribution lists new with npm run gato --", () => {
-    expect(usage("bundle")).toContain(
-      "npm run gato -- new <kind> <args> [--dry-run] [--json] [--no-generate]",
-    );
-  });
-
-  it("the npm distribution lists new with gato", () => {
-    expect(usage("npm")).toContain(
-      "  gato new <kind> <args> [--dry-run] [--json] [--no-generate]",
+  it("lists new with npx gato", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato new <kind> <args> [--dry-run] [--json] [--no-generate]",
     );
   });
 });

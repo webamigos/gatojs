@@ -258,7 +258,7 @@ describe("gato-code-review keeps the standards invariants", () => {
   it.each([
     [2, "getOrgContext()"],
     [3, "assertServiceModeConfirmed"],
-    [4, "npm run gato -- generate"],
+    [4, "npx gato generate"],
     [5, "test-writer"],
     [7, "locales"],
   ])("section %i still cites %s", (n, needle) => {

@@ -26,7 +26,7 @@ const RESEND_WITH_SECRET: Manifest = {
 };
 
 const SINGLE_HINT =
-  "RESEND_API_KEY is now read by module mail-resend, which is not installed: run npm run gato -- add mail-resend";
+  "RESEND_API_KEY is now read by module mail-resend, which is not installed: run npx gato add mail-resend";
 
 describe("movedVariableHints", () => {
   it("points at the module that now reads a variable the project sets", () => {
@@ -90,7 +90,7 @@ describe("movedVariableHints", () => {
         target: target([RESEND_WITH_SECRET]),
       }),
     ).toEqual([
-      "RESEND_API_KEY, RESEND_WEBHOOK_SECRET are now read by module mail-resend, which is not installed: run npm run gato -- add mail-resend",
+      "RESEND_API_KEY, RESEND_WEBHOOK_SECRET are now read by module mail-resend, which is not installed: run npx gato add mail-resend",
     ]);
   });
 
@@ -115,7 +115,7 @@ describe("movedVariableHints", () => {
     });
     expect([...hints].sort()).toEqual([
       SINGLE_HINT,
-      "SES_REGION is now read by module mail-ses, which is not installed: run npm run gato -- add mail-ses",
+      "SES_REGION is now read by module mail-ses, which is not installed: run npx gato add mail-ses",
     ]);
   });
 

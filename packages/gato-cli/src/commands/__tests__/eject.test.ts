@@ -289,11 +289,11 @@ describe("eject", () => {
     expect(await readFile(join(dir, "src/a.ts"), "utf8")).toBe("y");
   });
 
-  it("logs that wa update will merge the file", async () => {
+  it("logs that npx gato update will merge the file", async () => {
     const dir = await makeProject();
     await eject(ejectOptions(dir, "src/a.ts", "custom login"));
     expect(log).toHaveBeenCalledWith(
-      "Ejected src/a.ts; wa update will merge it instead of replacing it",
+      "Ejected src/a.ts; npx gato update will merge it instead of replacing it",
     );
   });
 
@@ -314,49 +314,49 @@ describe("eject", () => {
       "src/modules.generated.ts",
       "src/modules.generated.ts",
       "x",
-      "src/modules.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/modules.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "src/modules.client.generated.ts",
       "src/modules.client.generated.ts",
       "x",
-      "src/modules.client.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/modules.client.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "src/i18n/locales.generated.ts",
       "src/i18n/locales.generated.ts",
       "x",
-      "src/i18n/locales.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/i18n/locales.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "EXTENSION_POINTS.md",
       "EXTENSION_POINTS.md",
       "x",
-      "EXTENSION_POINTS.md is generated; change the manifest or module files and run npm run gato -- generate",
+      "EXTENSION_POINTS.md is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "src/extension-points.generated.ts",
       "src/extension-points.generated.ts",
       "x",
-      "src/extension-points.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/extension-points.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "src/public-files.generated.ts",
       "src/public-files.generated.ts",
       "x",
-      "src/public-files.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/public-files.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "src/nav-icons.generated.ts",
       "src/nav-icons.generated.ts",
       "x",
-      "src/nav-icons.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/nav-icons.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "a managed file",
       "package.json",
       "x",
-      "package.json is managed by GatoJS (wa update merges it); it needs no eject",
+      "package.json is managed by GatoJS (npx gato update merges it); it needs no eject",
     ],
     [
       "a seed file",
@@ -392,7 +392,7 @@ describe("eject", () => {
       "a generated file before a blank reason",
       "src/modules.generated.ts",
       " ",
-      "src/modules.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/modules.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "a project file before a blank reason",
@@ -635,11 +635,11 @@ describe("undoEject", () => {
     ["../x.ts", "Path outside the project: ../x.ts"],
     [
       "src/modules.generated.ts",
-      "src/modules.generated.ts is generated; change the manifest or module files and run npm run gato -- generate",
+      "src/modules.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
       "package.json",
-      "package.json is managed by GatoJS (wa update merges it); it needs no eject",
+      "package.json is managed by GatoJS (npx gato update merges it); it needs no eject",
     ],
     [
       "src/features/notes/module.ts",

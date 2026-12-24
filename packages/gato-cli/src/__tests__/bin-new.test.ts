@@ -102,7 +102,7 @@ describe("the bundled CLI runs new", () => {
     const outcome = await cli(["help"], projectDir);
     expect(outcome.code).toBe(0);
     expect(outcome.stdout).toContain(
-      "  npm run gato -- new <kind> <args> [--dry-run] [--json] [--no-generate]\n",
+      "  npx gato-cli@latest new <kind> <args> [--dry-run] [--json] [--no-generate]\n",
     );
   });
 });

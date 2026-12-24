@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { usage, type CliDistribution } from "../../cli.js";
+import { usage } from "../../cli.js";
 import { removeTempDirs, snapshotDir } from "../../__tests__/helpers.js";
 import { runNew } from "../index.js";
 import { SCAFFOLD_KINDS } from "../kinds/index.js";
@@ -33,14 +33,10 @@ afterAll(async () => {
   await removeTempDirs();
 });
 
-async function run(
-  argv: string[],
-  options: { dir?: string; distribution?: CliDistribution } = {},
-) {
+async function run(argv: string[], options: { dir?: string } = {}) {
   return runNew({
     argv,
     projectDir: options.dir ?? projectDir,
-    distribution: options.distribution ?? "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -58,7 +54,7 @@ function read(path: string, dir = projectDir): Promise<string> {
 async function expectRefusal(
   argv: string[],
   message: string,
-  options: { dir?: string; distribution?: CliDistribution } = {},
+  options: { dir?: string } = {},
 ) {
   const dir = options.dir ?? projectDir;
   const before = await snapshotDir(dir, []);
@@ -204,17 +200,8 @@ describe("gato new query: model binding", () => {
     const dir = await makeDataProject({ notesPrisma: null });
     await expectRefusal(
       ["query", "notes", "list-notes"],
-      "Feature notes has no model; run: npm run gato -- new model notes <Name>",
+      "Feature notes has no model; run: npx gato new model notes <Name>",
       { dir },
-    );
-  });
-
-  it("names the npm command in the no-model refusal of the npm distribution", async () => {
-    const dir = await makeDataProject({ notesPrisma: null });
-    await expectRefusal(
-      ["query", "notes", "list-notes"],
-      "Feature notes has no model; run: gato new model notes <Name>",
-      { dir, distribution: "npm" },
     );
   });
 
@@ -306,14 +293,14 @@ describe("gato new query: refusals", () => {
   it("refuses a feature that is not a project feature", async () => {
     await expectRefusal(
       ["query", "billing", "list-invoices"],
-      "Feature billing is not a project feature; run: npm run gato -- new feature billing",
+      "Feature billing is not a project feature; run: npx gato new feature billing",
     );
   });
 
   it("refuses a GatoJS module as the feature", async () => {
     await expectRefusal(
       ["query", "api-keys", "list-keys"],
-      "Feature api-keys is not a project feature; run: npm run gato -- new feature api-keys",
+      "Feature api-keys is not a project feature; run: npx gato new feature api-keys",
     );
   });
 
@@ -341,15 +328,9 @@ describe("gato new query: refusals", () => {
 });
 
 describe("usage of new query", () => {
-  it("the bundle distribution lists the query kind with its options", () => {
-    expect(usage("bundle")).toContain(
-      "npm run gato -- new query <feature> <name> [--kind list|get] [--model <Name>]",
-    );
-  });
-
-  it("the npm distribution lists the query kind with gato", () => {
-    expect(usage("npm")).toContain(
-      "gato new query <feature> <name> [--kind list|get] [--model <Name>]",
+  it("the usage lists the query kind with its options", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato new query <feature> <name> [--kind list|get] [--model <Name>]",
     );
   });
 

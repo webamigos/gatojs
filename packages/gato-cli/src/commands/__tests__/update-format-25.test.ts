@@ -120,7 +120,7 @@ async function doctorLines(dir: string) {
   const lines: string[] = [];
   const { exitCode } = await doctorFiles({
     projectDir: dir,
-    cli: "npm run gato --",
+    cli: "npx gato",
     log: (line) => lines.push(line),
     env: { NODE_ENV: "test" },
   });

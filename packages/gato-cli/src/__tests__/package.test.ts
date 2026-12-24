@@ -6,6 +6,7 @@ type PackageJson = {
   version: string;
   files: string[];
   bin: Record<string, string>;
+  scripts: Record<string, string>;
 };
 
 async function gatoCliPackageJson(): Promise<PackageJson> {
@@ -30,5 +31,11 @@ describe("gato-cli package.json", () => {
     expect((await gatoCliPackageJson()).bin).toEqual({
       gato: "dist/gato.mjs",
     });
+  });
+
+  it("writes the workspace bin in prepare, before npm links bins", async () => {
+    expect((await gatoCliPackageJson()).scripts["prepare"]).toBe(
+      "node link-workspace-bin.mjs",
+    );
   });
 });

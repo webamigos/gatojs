@@ -153,7 +153,7 @@ describe("featureNameProblem for an existing feature", () => {
 
   it("refuses a name that is not a project feature and says how to create it", async () => {
     expect(await featureNameProblem("billing", facts, "existing")).toBe(
-      "Feature billing is not a project feature; run: npm run gato -- new feature billing",
+      "Feature billing is not a project feature; run: npx gato new feature billing",
     );
   });
 

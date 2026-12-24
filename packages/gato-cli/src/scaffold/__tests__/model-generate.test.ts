@@ -17,7 +17,6 @@ describe("gato new model with the real gato generate", () => {
     const feature = await runNew({
       argv: ["feature", "notes"],
       projectDir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
@@ -25,7 +24,6 @@ describe("gato new model with the real gato generate", () => {
     const model = await runNew({
       argv: ["model", "notes", "Note"],
       projectDir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
@@ -48,14 +46,12 @@ describe("gato new model with the real gato generate", () => {
     await runNew({
       argv: ["feature", "notes"],
       projectDir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
     const outcome = await runNew({
       argv: ["model", "notes", "Organization"],
       projectDir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });

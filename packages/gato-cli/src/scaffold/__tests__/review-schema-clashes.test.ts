@@ -81,7 +81,6 @@ async function expectRefusal(dir: string, argv: string[], problem: string) {
   const outcome = await runNew({
     argv,
     projectDir: dir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -111,7 +110,6 @@ describe("gato new model: a relation field Organization already declares", () =>
     const outcome = await runNew({
       argv: ["model", "notes", "ModuleSetup"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
@@ -128,7 +126,6 @@ describe("gato new model: a schema file with two models", () => {
     const outcome = await runNew({
       argv: ["model", "notes", "Note"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
@@ -185,7 +182,6 @@ describe("gato new model: a table another model already maps", () => {
     const outcome = await runNew({
       argv: ["model", "notes", "Note", "--table", "note_items"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
@@ -202,7 +198,6 @@ describe("gato new model: appending to a schema file that ends in a blank line",
     const outcome = await runNew({
       argv: ["model", "notes", "Tag"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });

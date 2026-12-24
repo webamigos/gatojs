@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 const HINT =
-  "RESEND_API_KEY is now read by module mail-resend, which is not installed: run npm run gato -- add mail-resend";
+  "RESEND_API_KEY is now read by module mail-resend, which is not installed: run npx gato add mail-resend";
 
 async function editJson(
   dir: string,

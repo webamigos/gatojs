@@ -2,11 +2,12 @@ import { join } from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
+  GATO_COMMAND,
   cliDependency,
-  commandPrefix,
   createKitDir,
   kitSourceFromEnv,
   runMetaCommand,
+  runnableCommands,
   usage,
 } from "../cli.js";
 
@@ -17,119 +18,124 @@ function linesOf(text: string): string[] {
   return text.split("\n");
 }
 
+describe("GATO_COMMAND", () => {
+  it("is npx gato", () => {
+    expect(GATO_COMMAND).toBe("npx gato");
+  });
+});
+
 describe("usage", () => {
-  it("first line of the npm distribution names the gato command", () => {
-    expect(linesOf(usage("npm"))[0]).toBe("Usage: gato <command> [options]");
+  it("first line names npx gato", () => {
+    expect(linesOf(usage())[0]).toBe("Usage: npx gato <command> [options]");
   });
 
-  it("first line of the bundle distribution names npm run gato --", () => {
-    expect(linesOf(usage("bundle"))[0]).toBe(
-      "Usage: npm run gato -- <command> [options]",
+  it.each([
+    "  npx gato-cli@latest create <dir>",
+    "  npx gato add <module>",
+    "  npx gato remove <module>",
+    "  npx gato list",
+    "  npx gato generate",
+    "  npx gato state sync",
+    "  npx gato skills link",
+    "  npx gato help",
+    "  npx gato version",
+    "  npx gato doctor --files | --jobs",
+    "  npx gato eject <file> --reason",
+    "  npx gato eject --undo <file>",
+  ])("lists a line starting with %s", (prefix) => {
+    expect(linesOf(usage()).some((line) => line.startsWith(prefix))).toBe(true);
+  });
+
+  it("only create leaves npx gato: every other command line starts with it", () => {
+    const commandLines = linesOf(usage()).filter((line) =>
+      line.startsWith("  "),
+    );
+    expect(commandLines).toHaveLength(21);
+    expect(
+      commandLines.filter((line) => !line.startsWith("  npx gato ")),
+    ).toEqual([
+      "  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]",
+    ]);
+  });
+
+  it("never names npx gato create or npm run gato", () => {
+    expect(usage()).not.toContain("npx gato create");
+    expect(usage()).not.toContain("npm run gato");
+  });
+
+  it("lists state sync and no kit sync", () => {
+    const lines = linesOf(usage());
+    expect(lines.filter((line) => line.endsWith("state sync"))).toHaveLength(1);
+    expect(lines.filter((line) => line.includes("kit sync"))).toEqual([]);
+  });
+
+  it("documents --source and GATO_SOURCE only", () => {
+    const text = usage();
+    expect(text).toContain("[--source <path|url>]");
+    expect(text).toContain("GATO_SOURCE");
+    expect(text).not.toContain("--kit");
+    expect(text).not.toContain("KIT_SOURCE");
+    expect(text).not.toContain("WA_");
+    expect(text).not.toContain("kitRepo");
+    expect(text).not.toContain(".wa/");
+  });
+
+  it("has the exact update and source order lines", () => {
+    const lines = linesOf(usage());
+    expect(lines).toContain(
+      "  npx gato update <version> [--source <path|url>] [--dry-run] [--no-install]",
+    );
+    expect(lines).toContain(
+      "then the gatoRepo from .gato/state.json at tag v<gatoVersion>.",
+    );
+  });
+
+  it("has the exact line for skills link", () => {
+    expect(linesOf(usage())).toContain("  npx gato skills link");
+  });
+});
+
+describe("runnableCommands", () => {
+  const installed = { binInstalled: true, bundlePresent: true };
+  const installedOnly = { binInstalled: true, bundlePresent: false };
+  const bundleOnly = { binInstalled: false, bundlePresent: true };
+  const nothing = { binInstalled: false, bundlePresent: false };
+
+  it.each([
+    ["the bin and the bundle", installed, "run npx gato generate"],
+    ["the bin without the bundle", installedOnly, "run npx gato generate"],
+    ["the bundle without the bin", bundleOnly, "run npm run gato -- generate"],
+    [
+      "neither the bin nor the bundle",
+      nothing,
+      "run npx gato-cli@latest generate",
+    ],
+  ])("with %s names a command that runs there", (_name, project, expected) => {
+    expect(runnableCommands("run npx gato generate", project)).toBe(expected);
+  });
+
+  it("replaces every occurrence with the bundle command", () => {
+    expect(runnableCommands("npx gato a, npx gato b", bundleOnly)).toBe(
+      "npm run gato -- a, npm run gato -- b",
+    );
+  });
+
+  it("replaces every occurrence with the published package", () => {
+    expect(runnableCommands("npx gato a\nnpx gato b", nothing)).toBe(
+      "npx gato-cli@latest a\nnpx gato-cli@latest b",
     );
   });
 
   it.each([
-    "  gato create <dir>",
-    "  gato add <module>",
-    "  gato remove <module>",
-    "  gato list",
-    "  gato generate",
-    "  gato state sync",
-    "  gato skills link",
-    "  gato help",
-    "  gato version",
-    "  gato doctor --files | --jobs",
-    "  gato eject <file> --reason",
-    "  gato eject --undo <file>",
-  ])("npm usage lists a line starting with %s", (prefix) => {
-    expect(linesOf(usage("npm")).some((line) => line.startsWith(prefix))).toBe(
-      true,
+    ["the bin and the bundle", installed],
+    ["the bin without the bundle", installedOnly],
+    ["the bundle without the bin", bundleOnly],
+    ["neither the bin nor the bundle", nothing],
+  ])("with %s keeps gato-cli and other package names", (_name, project) => {
+    expect(runnableCommands("npx gato-cli@latest create x", project)).toBe(
+      "npx gato-cli@latest create x",
     );
-  });
-
-  it.each([
-    "  npm run gato -- create <dir>",
-    "  npm run gato -- add <module>",
-    "  npm run gato -- remove <module>",
-    "  npm run gato -- list",
-    "  npm run gato -- generate",
-    "  npm run gato -- state sync",
-    "  npm run gato -- skills link",
-    "  npm run gato -- help",
-    "  npm run gato -- version",
-    "  npm run gato -- doctor --files | --jobs",
-    "  npm run gato -- eject <file> --reason",
-    "  npm run gato -- eject --undo <file>",
-  ])("bundle usage lists a line starting with %s", (prefix) => {
-    expect(
-      linesOf(usage("bundle")).some((line) => line.startsWith(prefix)),
-    ).toBe(true);
-  });
-
-  it("npm usage has no command line with the npm run prefix", () => {
-    expect(
-      linesOf(usage("npm")).filter((line) => line.startsWith("  npm run")),
-    ).toEqual([]);
-  });
-
-  it("bundle usage has no bare gato command line", () => {
-    expect(
-      linesOf(usage("bundle")).filter((line) => line.startsWith("  gato ")),
-    ).toEqual([]);
-  });
-
-  it.each(["npm", "bundle"] as const)(
-    "%s usage lists state sync and no kit sync",
-    (distribution) => {
-      const lines = linesOf(usage(distribution));
-      expect(lines.filter((line) => line.endsWith("state sync"))).toHaveLength(
-        1,
-      );
-      expect(lines.filter((line) => line.includes("kit sync"))).toEqual([]);
-    },
-  );
-
-  it.each(["npm", "bundle"] as const)(
-    "%s usage documents --source and GATO_SOURCE only",
-    (distribution) => {
-      const text = usage(distribution);
-      expect(text).toContain("[--source <path|url>]");
-      expect(text).toContain("GATO_SOURCE");
-      expect(text).not.toContain("--kit");
-      expect(text).not.toContain("KIT_SOURCE");
-      expect(text).not.toContain("WA_");
-      expect(text).not.toContain("kitRepo");
-      expect(text).not.toContain(".wa/");
-    },
-  );
-
-  it.each([
-    ["npm", "gato"],
-    ["bundle", "npm run gato --"],
-  ] as const)(
-    "%s usage has the exact update and source order lines",
-    (distribution, prefix) => {
-      const lines = linesOf(usage(distribution));
-      expect(lines).toContain(
-        `  ${prefix} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
-      );
-      expect(lines).toContain(
-        "then the gatoRepo from .gato/state.json at tag v<gatoVersion>.",
-      );
-    },
-  );
-
-  it("create usage documents --source <path>", () => {
-    expect(usage("npm")).toContain(
-      "[--no-git] [--source <path>] [--cli-source <tarball>]",
-    );
-  });
-
-  it.each([
-    ["npm", "  gato skills link"],
-    ["bundle", "  npm run gato -- skills link"],
-  ] as const)("%s usage has the exact line %j", (distribution, line) => {
-    expect(linesOf(usage(distribution))).toContain(line);
+    expect(runnableCommands("npx gatos x", project)).toBe("npx gatos x");
   });
 });
 
@@ -138,42 +144,40 @@ describe("runMetaCommand", () => {
     const outcome = runMetaCommand([], npm);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
-    expect(outcome?.stderr).toBe(usage("npm"));
-    expect(outcome?.stderr?.startsWith("Usage: gato <command> [options]")).toBe(
-      true,
-    );
+    expect(outcome?.stderr).toBe(usage());
+    expect(
+      outcome?.stderr?.startsWith("Usage: npx gato <command> [options]"),
+    ).toBe(true);
   });
 
-  it("empty argv for the bundle prints the npm run usage", () => {
+  it("empty argv for the bundle prints the same usage", () => {
     const outcome = runMetaCommand([], bundle);
     expect(outcome?.exitCode).toBe(1);
     expect(
-      outcome?.stderr?.startsWith("Usage: npm run gato -- <command> [options]"),
+      outcome?.stderr?.startsWith("Usage: npx gato <command> [options]"),
     ).toBe(true);
   });
 
   it.each([["help"], ["--help"], ["-h"]])(
-    "%s prints npm usage to stdout and exits 0",
+    "%s prints usage to stdout and exits 0",
     (arg) => {
       const outcome = runMetaCommand([arg], npm);
       expect(outcome?.exitCode).toBe(0);
       expect(outcome?.stderr).toBeNull();
-      expect(outcome?.stdout).toBe(usage("npm"));
+      expect(outcome?.stdout).toBe(usage());
       expect(
-        outcome?.stdout?.startsWith("Usage: gato <command> [options]"),
+        outcome?.stdout?.startsWith("Usage: npx gato <command> [options]"),
       ).toBe(true);
     },
   );
 
   it.each([["help"], ["--help"], ["-h"]])(
-    "%s for the bundle prints bundle usage to stdout",
+    "%s for the bundle prints the same usage to stdout",
     (arg) => {
       const outcome = runMetaCommand([arg], bundle);
-      expect(outcome?.stdout).toBe(usage("bundle"));
+      expect(outcome?.stdout).toBe(usage());
       expect(
-        outcome?.stdout?.startsWith(
-          "Usage: npm run gato -- <command> [options]",
-        ),
+        outcome?.stdout?.startsWith("Usage: npx gato <command> [options]"),
       ).toBe(true);
     },
   );
@@ -220,21 +224,21 @@ describe("runMetaCommand", () => {
     const outcome = runMetaCommand(["nope"], npm);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
-    expect(outcome?.stderr).toBe("Unknown command: nope\n\n" + usage("npm"));
+    expect(outcome?.stderr).toBe("Unknown command: nope\n\n" + usage());
     expect(
       outcome?.stderr?.startsWith(
-        "Unknown command: nope\n\nUsage: gato <command> [options]",
+        "Unknown command: nope\n\nUsage: npx gato <command> [options]",
       ),
     ).toBe(true);
   });
 
-  it("unknown command for the bundle appends bundle usage", () => {
+  it("unknown command for the bundle appends the same usage", () => {
     const outcome = runMetaCommand(["nope"], bundle);
     expect(outcome?.exitCode).toBe(1);
     expect(outcome?.stdout).toBeNull();
     expect(
       outcome?.stderr?.startsWith(
-        "Unknown command: nope\n\nUsage: npm run gato -- <command> [options]",
+        "Unknown command: nope\n\nUsage: npx gato <command> [options]",
       ),
     ).toBe(true);
   });
@@ -273,7 +277,7 @@ describe("runMetaCommand", () => {
     expect(outcome).toEqual({
       exitCode: 1,
       stdout: null,
-      stderr: "Unknown command: skills nope\n\n" + usage("npm"),
+      stderr: "Unknown command: skills nope\n\n" + usage(),
     });
   });
 
@@ -301,7 +305,7 @@ describe("runMetaCommand", () => {
     expect(runMetaCommand(["state"], npm)).toEqual({
       exitCode: 1,
       stdout: null,
-      stderr: "Unknown command: state\n\n" + usage("npm"),
+      stderr: "Unknown command: state\n\n" + usage(),
     });
   });
 
@@ -309,7 +313,7 @@ describe("runMetaCommand", () => {
     expect(runMetaCommand(["state", "link", "extra"], npm)).toEqual({
       exitCode: 1,
       stdout: null,
-      stderr: "Unknown command: state link\n\n" + usage("npm"),
+      stderr: "Unknown command: state link\n\n" + usage(),
     });
   });
 
@@ -322,7 +326,7 @@ describe("runMetaCommand", () => {
   it("help as the first argument wins over a following unknown word", () => {
     expect(runMetaCommand(["--help", "nope"], npm)).toEqual({
       exitCode: 0,
-      stdout: usage("npm"),
+      stdout: usage(),
       stderr: null,
     });
   });
@@ -507,7 +511,7 @@ describe("cliDependency", () => {
     ).toBe("file:/abs/x.tgz");
   });
 
-  it("bundle without a source adds no dependency", () => {
+  it("bundle without a source depends on any version, because its own may not be published", () => {
     expect(
       cliDependency({
         distribution: "bundle",
@@ -515,7 +519,7 @@ describe("cliDependency", () => {
         cliSource: null,
         cwd: "/w",
       }),
-    ).toBeNull();
+    ).toBe("*");
   });
 
   it("bundle with a source depends on the resolved file", () => {
@@ -559,14 +563,4 @@ describe("cliDependency", () => {
       ).toBe(`file:${source}`);
     },
   );
-});
-
-describe("commandPrefix", () => {
-  it("the npm distribution runs its commands as gato", () => {
-    expect(commandPrefix("npm")).toBe("gato");
-  });
-
-  it("the bundle distribution runs its commands through npm run gato --", () => {
-    expect(commandPrefix("bundle")).toBe("npm run gato --");
-  });
 });
