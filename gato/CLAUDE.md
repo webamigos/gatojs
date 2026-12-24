@@ -14,7 +14,7 @@
 
 - Po każdej zmianie w `packages/gato-cli/src` uruchom `npm run build --prefix packages/gato-cli` i zacommituj `.gato/bin/gato.mjs` razem ze zmianą.
 - Projekt uruchamia CLI jako `npx gato <komenda>` po `npm install`, a bez `node_modules` jako `node .gato/bin/gato.mjs <komenda>`; bez budowania.
-- W tym repozytorium `npm install`/`npm ci` (nie z `--ignore-scripts`) uruchamia `prepare` (`link-workspace-bin.mjs`): zapisuje `dist/gato.mjs`
+- W tym repozytorium `npm install`/`npm ci` uruchamia `prepare` (`link-workspace-bin.mjs`; npm 10 także z `--ignore-scripts`): zapisuje `dist/gato.mjs`
   jako przekierowanie do zacommitowanego bundla, więc `npx gato` działa; po `npm run build` w `dist` jest prawdziwy build npm do następnej instalacji.
 - CI sprawdza `git diff --exit-code -- .gato/bin/gato.mjs`: nieaktualny bundel zatrzymuje job.
 - Ten sam build tworzy `packages/gato-cli/dist/gato.mjs` (pakiet npm `gato-cli`, komenda `gato`; nie commitujemy go). Bundle różnią się

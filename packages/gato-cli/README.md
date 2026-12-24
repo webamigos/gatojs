@@ -140,8 +140,10 @@ no `node_modules` (CI steps before the install, hooks, a fresh clone), run it as
 the package script `npm run gato` does the same. Both CLIs are built from the same source in one build. Inside a GatoJS
 checkout, the bundle's `create <dir>` uses that checkout without `--source`.
 
-In the GatoJS repository `npx gato` works after `npm install` or `npm ci` (not with `--ignore-scripts`): the
-package's `prepare` script, `link-workspace-bin.mjs`, writes `dist/gato.mjs` as a shim to the committed bundle.
+In the GatoJS repository `npx gato` works after `npm install` or `npm ci`: the package's `prepare` script runs
+`link-workspace-bin.mjs`, which writes `dist/gato.mjs` as a shim to the committed bundle. npm 10 runs the `prepare` of a
+workspace even with `--ignore-scripts`. Where only the `package.json` files are there, as in the `deps` stage of the
+Dockerfiles, `prepare` does nothing and the bin is not linked.
 After `npm run build`, `dist/` holds the real npm build until the next install.
 
 ## Node

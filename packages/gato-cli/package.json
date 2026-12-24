@@ -60,7 +60,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "prepare": "node link-workspace-bin.mjs",
+    "prepare": "node -e \"fs.existsSync('link-workspace-bin.mjs') && import('./link-workspace-bin.mjs')\"",
     "typecheck": "node ../../node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "build": "npm run typecheck && node bundle.mjs",
