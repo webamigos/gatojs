@@ -1,5 +1,12 @@
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -130,6 +137,45 @@ describe.runIf(existsSync(gatoBundle))(
         { cwd: root, env },
       );
       expect(gato).toEqual({ code: 0, stdout: `${version}\n`, stderr: "" });
+    });
+
+    it.each([
+      ["npm install", []],
+      ["npm install --ignore-scripts", ["--ignore-scripts"]],
+    ])(
+      "%s succeeds and links no bin when the workspace holds only package.json",
+      async (_name, flags) => {
+        await writeWorkspace();
+        await rm(join(cliDir, "link-workspace-bin.mjs"));
+        await rm(join(root, ".gato"), { recursive: true });
+        const install = await runProcess(
+          "npm",
+          ["install", "--offline", "--no-audit", "--no-fund", ...flags],
+          { cwd: root, env },
+        );
+        expect(install.code, install.stderr).toBe(0);
+        expect(await readdir(cliDir)).toEqual(["package.json"]);
+        const installed = await readdir(join(root, "node_modules"), {
+          recursive: true,
+        });
+        expect(installed).toContain("gato-cli");
+        expect(installed).not.toContain(".bin/gato");
+      },
+    );
+
+    it("npm install fails with the error of a link-workspace-bin.mjs that throws", async () => {
+      await writeWorkspace();
+      await writeFile(
+        join(cliDir, "link-workspace-bin.mjs"),
+        'throw new Error("planted shim failure");\n',
+      );
+      const install = await runProcess(
+        "npm",
+        ["install", "--offline", "--no-audit", "--no-fund"],
+        { cwd: root, env },
+      );
+      expect(install.code).toBe(1);
+      expect(install.stderr).toContain("planted shim failure");
     });
 
     it("npm pack ships the bundle prepack built, not the shim", async () => {

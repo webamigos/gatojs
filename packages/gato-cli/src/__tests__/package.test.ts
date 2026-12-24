@@ -34,8 +34,8 @@ describe("gato-cli package.json", () => {
   });
 
   it("writes the workspace bin in prepare, before npm links bins", async () => {
-    expect((await gatoCliPackageJson()).scripts["prepare"]).toBe(
-      "node link-workspace-bin.mjs",
+    expect((await gatoCliPackageJson()).scripts["prepare"]).toContain(
+      "link-workspace-bin.mjs",
     );
   });
 });
