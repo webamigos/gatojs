@@ -449,6 +449,15 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "numbering",
+        [
+          {
+            model: "Organization",
+            field: "numberSequences NumberSequence[]",
+          },
+        ],
+      ],
+      [
         "uploads",
         [
           { model: "User", field: "uploads Upload[]" },

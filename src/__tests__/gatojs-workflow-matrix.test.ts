@@ -41,10 +41,11 @@ interface Workflow {
   jobs: {
     assemble: Job;
     "assemble-fixtures": Job;
+    "assemble-locales": Job;
   };
 }
 
-type JobName = "assemble" | "assemble-fixtures";
+type JobName = keyof Workflow["jobs"];
 
 function loadWorkflow(): Workflow {
   return parse(readFileSync(workflowPath, "utf8")) as Workflow;
@@ -115,6 +116,23 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
 
   it("keeps the uploads combo with uploads alone", () => {
     expect(combo("uploads")).toEqual({ name: "uploads", modules: "uploads" });
+  });
+
+  it("has the numbering-only combo", () => {
+    expect(combo("numbering")).toEqual({
+      name: "numbering",
+      modules: "numbering",
+    });
+  });
+
+  it.each([
+    ["assemble", "all"],
+    ["assemble-fixtures", "all"],
+    ["assemble-locales", "pl"],
+    ["assemble-locales", "en"],
+    ["assemble-locales", "de-en"],
+  ] as const)("installs numbering in the %s combo %s", (job, name) => {
+    expect(combo(name, job)?.modules.split(",")).toContain("numbering");
   });
 
   it("lists storage and uploads explicitly in the all combo", () => {
