@@ -55,11 +55,11 @@ Do not add the module for data the database is allowed to read (filters, sorting
 ## Install and remove
 
 ```bash
-npm run gato -- add encryption
+npx gato add encryption
 npx prisma migrate dev --name add-encryption
 ```
 
-Then set `ENCRYPTION_MASTER_KEY` in `.env` (next section). `npm run gato -- remove encryption` removes the files; the
+Then set `ENCRYPTION_MASTER_KEY` in `.env` (next section). `npx gato remove encryption` removes the files; the
 `organization_data_keys` table stays until a migration drops it, and payloads written by other modules stay
 unreadable without it.
 

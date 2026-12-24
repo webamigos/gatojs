@@ -51,7 +51,7 @@ describe("generate: a configured locale without its core message file", () => {
     await put(dir, "src/app/messages/en.json", "{}\n");
 
     await expect(generate(dir)).rejects.toThrow(
-      "Missing src/app/messages/de.json: run npm run gato -- locales fill de",
+      "Missing src/app/messages/de.json: run npx gato locales fill de",
     );
   });
 
@@ -82,7 +82,7 @@ describe("generate: a configured locale without its core message file", () => {
     await put(dir, "src/app/messages/en.json", "{}\n");
 
     await expect(generate(dir)).rejects.toThrow(
-      "Missing src/app/messages/pt-BR.json: run npm run gato -- locales fill pt-BR",
+      "Missing src/app/messages/pt-BR.json: run npx gato locales fill pt-BR",
     );
   });
 
@@ -93,7 +93,7 @@ describe("generate: a configured locale without its core message file", () => {
     await put(dir, "src/app/messages/pl.json", "{}\n");
 
     await expect(generate(dir)).rejects.toThrow(
-      "Missing src/app/messages/fr.json: run npm run gato -- locales fill fr",
+      "Missing src/app/messages/fr.json: run npx gato locales fill fr",
     );
   });
 

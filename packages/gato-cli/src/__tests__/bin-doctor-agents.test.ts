@@ -106,6 +106,8 @@ async function healthyProject(): Promise<void> {
     join(dir, ".claude/skills/gato-task"),
   );
   await put("AGENTS.md", "a".repeat(24093));
+  await put("package.json", '{ "devDependencies": { "gato-cli": "*" } }\n');
+  await put("node_modules/.bin/gato", "bin\n");
 }
 
 beforeAll(async () => {

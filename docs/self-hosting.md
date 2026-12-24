@@ -76,7 +76,7 @@ The TLS examples and the upgrade path have not been run (not verified).
 | `minio`, `minio-init` | from the `storage` module                                       | Profile `s3`: a self-hosted S3 store and its bucket. Only in projects with `storage` (`uploads` requires it).                                                                    |
 
 There is no mail relay in the stack (see [Mail](#mail)). Modules add their services and variables through the regions
-`# gato:services:start/end` and `# gato:modules:start/end`, which `npm run gato -- generate` fills from the manifests.
+`# gato:services:start/end` and `# gato:modules:start/end`, which `npx gato generate` fills from the manifests.
 
 ## Requirements
 
@@ -208,7 +208,7 @@ What it changes:
 
 `npm run admin:create` is not a seed and works in every environment. The test suites check it too: the e2e database
 reset needs `TARGET_ENV=e2e` and the integration reset needs `test` or `ci`, next to the database name suffix.
-`npm run gato -- doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
+`node .gato/bin/gato.mjs doctor --files` prints the resolved value and whether it was derived from `NODE_ENV`.
 
 The development console ([`21-dev-console.md`](21-dev-console.md)) is not part of the image. A production build replaces its client with
 a stub, `npm run check:devtools-stripped` fails the image build if any of it remains, and every `/api/gato/devtools/*` route and
@@ -488,7 +488,7 @@ Run it in the same shell as the restore, or define `dc` and `WITH_MINIO` again f
 
 1. Back up ([Back up](#back-up)). This is the set a failed upgrade restores.
 2. Move the project to the new GatoJS version in a development checkout, not on the server:
-   `npm run gato -- update <version>`, resolve conflicts, create the migrations the new schema needs
+   `npm ci`, `npx gato update <version>`, resolve conflicts, create the migrations the new schema needs
    (`npx prisma migrate dev --name <name>`), run `npm run verify`, commit.
 3. Compare the variables: a new line in `.env.selfhost.example` goes into `.env.selfhost` before the start.
 

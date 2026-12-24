@@ -1200,6 +1200,41 @@ describe("a link from an invitation page", () => {
     ).toEqual([{ value: "55555555-5555-4555-8555-555555555555" }]);
   });
 
+  it("joins the invitation a page with a locale prefix named, not the oldest", async () => {
+    const token = await requestedToken("twice@example.com", {
+      callbackURL: `/en/accept-invitation/${INV_TWICE_B}`,
+    });
+
+    expect(
+      await prisma.verification.findMany({
+        where: { identifier: { startsWith: "magic-link-invitation:" } },
+        select: { value: true },
+      }),
+    ).toEqual([{ value: "55555555-5555-4555-8555-555555555555" }]);
+
+    await verify(token);
+
+    expect(await membershipsOf("twice@example.com")).toEqual([
+      { organizationId: world.orgB, role: "member" },
+    ]);
+    expect(await statusOf(INV_TWICE_B)).toBe("accepted");
+    expect(await statusOf(INV_TWICE_A)).toBe("pending");
+  });
+
+  it("stores no hint for another address's invitation on a page with a locale prefix", async () => {
+    const token = await requestedToken("twice@example.com", {
+      callbackURL: `/en/accept-invitation/${INV_B}`,
+    });
+
+    expect(await rowsWithIdentifierPrefix("magic-link-invitation:")).toBe(0);
+    await verify(token);
+
+    expect(await membershipsOf("twice@example.com")).toEqual([
+      { organizationId: world.orgA, role: "member" },
+    ]);
+    expect(await statusOf(INV_B)).toBe("pending");
+  });
+
   it("without an invitation page the oldest invitation wins", async () => {
     const token = await requestedToken("twice@example.com");
 

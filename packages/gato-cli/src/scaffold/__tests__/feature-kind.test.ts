@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { usage, type CliDistribution } from "../../cli.js";
+import { usage } from "../../cli.js";
 import {
   makeTempDir,
   removeTempDirs,
@@ -203,14 +203,10 @@ afterAll(async () => {
   await removeTempDirs();
 });
 
-async function run(
-  argv: string[],
-  options: { dir?: string; distribution?: CliDistribution } = {},
-) {
+async function run(argv: string[], options: { dir?: string } = {}) {
   return runNew({
     argv,
     projectDir: options.dir ?? projectDir,
-    distribution: options.distribution ?? "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -387,7 +383,7 @@ describe("gato new feature: what it writes", () => {
       },
     ]);
     expect(report.nextSteps).toEqual([
-      "npm run gato -- new model notes <Name>",
+      "npx gato new model notes <Name>",
       "npm run verify",
     ]);
     expect(report.skipped).toEqual([]);
@@ -556,7 +552,7 @@ describe("gato new feature: a hyphenated name", () => {
       },
     ]);
     expect(report.nextSteps).toEqual([
-      "npm run gato -- new model time-off <Name>",
+      "npx gato new model time-off <Name>",
       "npm run verify",
     ]);
   });
@@ -687,15 +683,9 @@ describe("gato new feature: placeholders and test paths", () => {
 });
 
 describe("usage of new feature", () => {
-  it("the bundle distribution lists the feature kind with its options", () => {
-    expect(usage("bundle")).toContain(
-      "npm run gato -- new feature <name> [--icon <lucide-name>] [--no-page]",
-    );
-  });
-
-  it("the npm distribution lists the feature kind with gato", () => {
-    expect(usage("npm")).toContain(
-      "gato new feature <name> [--icon <lucide-name>] [--no-page]",
+  it("the usage lists the feature kind with its options", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato new feature <name> [--icon <lucide-name>] [--no-page]",
     );
   });
 

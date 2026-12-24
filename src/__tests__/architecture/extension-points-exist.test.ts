@@ -188,7 +188,7 @@ describe("findExtensionPointProblems", { timeout: SCAN_TIMEOUT_MS }, () => {
       write("src/features/billing/module.ts", USERS_MODULE);
       remove("src/app/dashboard/page.tsx");
       await expect(problems()).resolves.toEqual([
-        "src/extension-points.generated.ts: missing; run npm run gato -- generate",
+        "src/extension-points.generated.ts: missing; run npx gato generate",
       ]);
     });
   });

@@ -111,7 +111,6 @@ describe("a project scaffolded with gato new and gato generate", () => {
       const outcome = await runNew({
         argv,
         projectDir,
-        distribution: "bundle",
         kinds: SCAFFOLD_KINDS,
         runGenerate: (dir) => generate(dir).then(() => undefined),
       });

@@ -120,7 +120,7 @@ async function doctorLines(dir: string) {
   const lines: string[] = [];
   const { exitCode } = await doctorFiles({
     projectDir: dir,
-    cli: "npm run gato --",
+    cli: "npx gato",
     log: (line) => lines.push(line),
     env: { NODE_ENV: "test" },
   });
@@ -203,14 +203,14 @@ describe("update across the gatoFormat 25 bump", () => {
     expect(await generatedNavIcons(dir)).toEqual({ webhook: "WebhookIcon" });
   });
 
-  it("a target on gatoFormat 26 is refused with the update gato-cli message and changes nothing", async () => {
-    const kitDir = await makeKit(26);
+  it("a target on gatoFormat 27 is refused with the update gato-cli message and changes nothing", async () => {
+    const kitDir = await makeKit(27);
     const dir = await format24Project(kitDir);
     const before = await snapshotDir(dir, IGNORE);
 
     await expect(updateTo020(kitDir, dir)).rejects.toThrow(
       new Error(
-        "This project uses GatoJS format 26; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 27; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
       ),
     );
 

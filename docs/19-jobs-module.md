@@ -203,7 +203,7 @@ connects to Redis once, with a 3 second timeout, using `ioredis` from the projec
 
 | Situation                                                       | Line                                                                                                             |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| a module declares schedules but `jobs` is not installed         | `jobs: <file> declares schedules, but the jobs module is not installed (add it with gato add jobs)`              |
+| a module declares schedules but `jobs` is not installed         | `jobs: <file> declares schedules, but the jobs module is not installed (add it with npx gato add jobs)`          |
 | `jobs` installed, `REDIS_URL` empty                             | `jobs: REDIS_URL is not set, skipped the worker check`                                                           |
 | Redis cannot be reached                                         | `jobs: cannot reach Redis at <url without credentials>: <reason>`                                                |
 | no heartbeat younger than 60 seconds under `<prefix>:workers:*` | `jobs: no worker is running (no heartbeat under <prefix>:workers:*): jobs are queued but nothing processes them` |

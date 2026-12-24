@@ -23,13 +23,13 @@ async function gatoFilePath(
   const path = relative(resolve(projectDir), absolute).split(sep).join("/");
   if (GENERATED_FILES.includes(path)) {
     throw new Error(
-      `${path} is generated; change the manifest or module files and run npm run gato -- generate`,
+      `${path} is generated; change the manifest or module files and run npx gato generate`,
     );
   }
   const hash = recordedHashes(state).get(path);
   if (hash === "managed") {
     throw new Error(
-      `${path} is managed by GatoJS (wa update merges it); it needs no eject`,
+      `${path} is managed by GatoJS (npx gato update merges it); it needs no eject`,
     );
   }
   if (hash === "seed") {
@@ -78,7 +78,7 @@ export async function eject(options: {
     },
   });
   options.log(
-    `Ejected ${path}; wa update will merge it instead of replacing it`,
+    `Ejected ${path}; npx gato update will merge it instead of replacing it`,
   );
 }
 
@@ -148,6 +148,7 @@ export async function undoEjectFromSource(options: {
     kitFlag: options.kitFlag,
     envSource: options.envSource,
     state,
+    projectDir: options.projectDir,
     runner: options.runner,
     tmpDir: options.tmpDir,
   });

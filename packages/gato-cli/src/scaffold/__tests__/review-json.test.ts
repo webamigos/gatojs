@@ -48,7 +48,6 @@ async function runWith(
   return runNew({
     argv,
     projectDir: dir,
-    distribution: "bundle",
     kinds,
     runGenerate,
   });

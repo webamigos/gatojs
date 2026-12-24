@@ -56,7 +56,7 @@ describe("jobsDoctorLines: schedules without the jobs module", () => {
         }),
       ),
     ).toEqual([
-      "jobs: src/features/invoices/jobs.ts declares schedules, but the jobs module is not installed (add it with gato add jobs)",
+      "jobs: src/features/invoices/jobs.ts declares schedules, but the jobs module is not installed (add it with npx gato add jobs)",
     ]);
   });
 
@@ -70,8 +70,8 @@ describe("jobsDoctorLines: schedules without the jobs module", () => {
         }),
       ),
     ).toEqual([
-      "jobs: src/gato.config.ts declares schedules, but the jobs module is not installed (add it with gato add jobs)",
-      "jobs: src/features/a/jobs.ts declares schedules, but the jobs module is not installed (add it with gato add jobs)",
+      "jobs: src/gato.config.ts declares schedules, but the jobs module is not installed (add it with npx gato add jobs)",
+      "jobs: src/features/a/jobs.ts declares schedules, but the jobs module is not installed (add it with npx gato add jobs)",
     ]);
   });
 

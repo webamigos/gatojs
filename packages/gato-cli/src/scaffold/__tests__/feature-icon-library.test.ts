@@ -29,7 +29,6 @@ function newInvoices(projectDir: string, options: string[]) {
   return runNew({
     argv: ["feature", "invoices", ...options],
     projectDir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate: (dir) => generate(dir).then(() => undefined),
   });

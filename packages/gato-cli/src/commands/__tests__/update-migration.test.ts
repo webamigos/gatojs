@@ -358,6 +358,27 @@ describe("M4: the gato-cli devDependency", () => {
     });
   });
 
+  it("replaces * with the running ^0.21.0 and asks for npm install", async () => {
+    const dir = await withCliDependency("*");
+    await runUpdate(dir);
+    expect((await readJson(dir, "package.json")).devDependencies).toEqual({
+      "gato-cli": "^0.21.0",
+    });
+    expect(lines()).toContain(INSTALL_LINE);
+  });
+
+  it.each(["file:../gato-cli.tgz", "workspace:*"])(
+    "leaves gato-cli %s and asks for no npm install",
+    async (range) => {
+      const dir = await withCliDependency(range);
+      await runUpdate(dir);
+      expect((await readJson(dir, "package.json")).devDependencies).toEqual({
+        "gato-cli": range,
+      });
+      expect(lines()).not.toContain(INSTALL_LINE);
+    },
+  );
+
   it("asks for npm install with --no-install after changing the range", async () => {
     const dir = await withCliDependency("^0.20.0");
     await runUpdate(dir, { install: false });
@@ -380,11 +401,45 @@ describe("M4: the gato-cli devDependency", () => {
     });
   });
 
-  it("adds no gato-cli entry to a project without one", async () => {
+  it("adds gato-cli with a caret on the running version to a project without one and asks for npm install", async () => {
     const dir = await makeLegacyProject();
     await runUpdate(dir, { install: false });
-    expect((await readJson(dir, "package.json")).devDependencies).toEqual({});
+    expect((await readJson(dir, "package.json")).devDependencies).toEqual({
+      "gato-cli": "^0.21.0",
+    });
+    expect(
+      lines().filter((line) => line.startsWith("Run npm install")),
+    ).toEqual([INSTALL_LINE]);
+  });
+
+  it("does not ask for npm install when update runs it after adding gato-cli", async () => {
+    const dir = await makeLegacyProject();
+    await runUpdate(dir, { install: true });
+    expect((await readJson(dir, "package.json")).devDependencies).toEqual({
+      "gato-cli": "^0.21.0",
+    });
+    expect(runner).toHaveBeenCalledWith("npm", ["install"], dir);
     expect(lines()).not.toContain(INSTALL_LINE);
+  });
+
+  it("leaves gato-cli declared in dependencies and asks for no npm install", async () => {
+    const dir = await makeLegacyProject(async (project) => {
+      const pkg = JSON.parse(await readText(project, "package.json")) as {
+        dependencies: Record<string, string>;
+      };
+      pkg.dependencies["gato-cli"] = "^0.20.0";
+      await writeFile(
+        join(project, "package.json"),
+        `${JSON.stringify(pkg, null, 2)}\n`,
+      );
+    });
+    await runUpdate(dir, { install: false });
+    const pkg = await readJson(dir, "package.json");
+    expect(pkg.dependencies).toMatchObject({ "gato-cli": "^0.20.0" });
+    expect(pkg.devDependencies).toEqual({});
+    expect(lines().some((line) => line.startsWith("Run npm install"))).toBe(
+      false,
+    );
   });
 });
 

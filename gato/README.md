@@ -44,7 +44,7 @@ Without `--no-git` the project gets `git init` and a first commit, so `git` must
 
 ## Commands in a project
 
-Run as `npm run gato -- <command>` (the `.gato/bin/gato.mjs` bundle). The same CLI is the npm package `gato-cli` (the `gato` command): [packages/gato-cli/README.md](../packages/gato-cli/README.md).
+Run as `npx gato <command>` after `npm install`: it is the project's own CLI, the npm package `gato-cli` (the `gato` command). Before the install npx would download a stranger's package named `gato`; there use the committed bundle, `node .gato/bin/gato.mjs <command>`. More: [packages/gato-cli/README.md](../packages/gato-cli/README.md).
 
 The kit source for `add`, `list` and `update` (`--source` or the `GATO_SOURCE` variable) is `https://...`, `ssh://...`, `file://...`, `git@...` or a local path.
 
@@ -77,7 +77,7 @@ Details: [GatoJS repository](https://docs.gatojs.com/contributing/kit-repository
 
 - CLI gate: `npm run verify --prefix packages/gato-cli` (lint → typecheck → tests → bundle build). In CI: the `cli` job in `.github/workflows/gatojs.yml`.
 - After a change in `packages/gato-cli/src`, build the bundle (`npm run build --prefix packages/gato-cli`) and commit `.gato/bin/gato.mjs` with the change; CI checks that the bundle is up to date.
-- After changing module manifests (`gato/modules/*.json`) or `gato/gato.json`, run `npm run gato -- state sync` to refresh `.gato/state.json`.
+- After changing module manifests (`gato/modules/*.json`) or `gato/gato.json`, run `npx gato state sync` to refresh `.gato/state.json`.
 - The file ownership test (`packages/gato-cli/src/source/__tests__/ownership.test.ts`) ensures every repository file belongs to exactly one module or to `gatoOnly`. Add a new file to the right module's manifest.
 - If you change a module's files, bump `version` in its manifest. The kit version (`gato/gato.json`) determines the tag.
 - The `assemble` job in `.github/workflows/gatojs.yml` assembles a project from the kit for every module combination (the `combo` matrix), runs `verify`, integration tests (for combinations with `uploads`, after starting MinIO and creating the bucket) and a Docker image build (the `core` and `all` combinations) in it, and checks project module registration. The workflow holds the current list of combinations. Add a new GatoJS module to the matrix and to the `all` combination. To check created projects locally before a pull request, run `npx tsx scripts/gato/verify-assembled.ts` (variants `core` and `jobs`; other variants as arguments, for example `jobs+audit-logs`).

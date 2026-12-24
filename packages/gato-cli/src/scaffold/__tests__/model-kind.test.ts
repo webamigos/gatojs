@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { usage, type CliDistribution } from "../../cli.js";
+import { usage } from "../../cli.js";
 import {
   makeTempDir,
   removeTempDirs,
@@ -123,14 +123,10 @@ afterAll(async () => {
   await removeTempDirs();
 });
 
-async function run(
-  argv: string[],
-  options: { dir?: string; distribution?: CliDistribution } = {},
-) {
+async function run(argv: string[], options: { dir?: string } = {}) {
   return runNew({
     argv,
     projectDir: options.dir ?? projectDir,
-    distribution: options.distribution ?? "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -242,7 +238,7 @@ describe("gato new model: the first model of a feature", () => {
     ]);
     expect(runGenerate).not.toHaveBeenCalled();
     expect(report.nextSteps).toEqual([
-      "npm run gato -- generate",
+      "npx gato generate",
       "npx prisma migrate dev --name add-note",
       "npm run db:generate",
     ]);
@@ -389,14 +385,14 @@ describe("gato new model: refusals", () => {
   it("refuses a feature that is not a project feature", async () => {
     await expectRefusal(
       ["model", "billing", "Invoice"],
-      "Feature billing is not a project feature; run: npm run gato -- new feature billing",
+      "Feature billing is not a project feature; run: npx gato new feature billing",
     );
   });
 
   it("refuses a GatoJS module as the feature", async () => {
     await expectRefusal(
       ["model", "api-keys", "Token"],
-      "Feature api-keys is not a project feature; run: npm run gato -- new feature api-keys",
+      "Feature api-keys is not a project feature; run: npx gato new feature api-keys",
     );
   });
 
@@ -412,7 +408,7 @@ describe("gato new model: refusals", () => {
     const outcome = await run(["model", "billing", "note", "--table", "Notes"]);
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stderr).toBe(
-      'Nothing was written:\n- Feature billing is not a project feature; run: npm run gato -- new feature billing\n- Model name "note": start with a capital letter, then letters and digits, 2 to 50 characters\n- Table name "Notes": use lowercase letters, digits and underscores, start with a letter\n',
+      'Nothing was written:\n- Feature billing is not a project feature; run: npx gato new feature billing\n- Model name "note": start with a capital letter, then letters and digits, 2 to 50 characters\n- Table name "Notes": use lowercase letters, digits and underscores, start with a letter\n',
     );
     expect(await snapshotDir(projectDir, [])).toEqual(before);
   });
@@ -579,15 +575,9 @@ describe("gato new model: no process is spawned", () => {
 });
 
 describe("usage of new model", () => {
-  it("the bundle distribution lists the model kind with its option", () => {
-    expect(usage("bundle")).toContain(
-      "npm run gato -- new model <feature> <Name> [--table <name>]",
-    );
-  });
-
-  it("the npm distribution lists the model kind with gato", () => {
-    expect(usage("npm")).toContain(
-      "gato new model <feature> <Name> [--table <name>]",
+  it("the usage lists the model kind with its option", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato new model <feature> <Name> [--table <name>]",
     );
   });
 

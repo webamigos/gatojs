@@ -108,7 +108,6 @@ async function run(argv: string[], dir = projectDir) {
   return runNew({
     argv: ["page", ...argv],
     projectDir: dir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -479,7 +478,7 @@ describe("gato new page: refusals", () => {
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stderr).toBe(
       refusal(
-        "Feature billing is not a project feature; run: npm run gato -- new feature billing",
+        "Feature billing is not a project feature; run: npx gato new feature billing",
       ),
     );
     expect(await snapshotDir(projectDir, [])).toEqual(before);
@@ -768,15 +767,9 @@ describe("gato new page: --query refusals", () => {
 });
 
 describe("usage of new page", () => {
-  it("the bundle distribution lists the page kind with its option", () => {
-    expect(usage("bundle")).toContain(
-      "npm run gato -- new page <feature> <path> [--query <name>]",
-    );
-  });
-
-  it("the npm distribution lists the page kind with gato", () => {
-    expect(usage("npm")).toContain(
-      "gato new page <feature> <path> [--query <name>]",
+  it("the usage lists the page kind with its option", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato new page <feature> <path> [--query <name>]",
     );
   });
 

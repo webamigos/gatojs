@@ -16,7 +16,7 @@ export type PlannedFile = {
 
 export type UpdatePlan = { files: PlannedFile[]; mismatchedBase: string[] };
 
-type PlanInput = {
+export type PlanInput = {
   base: SourceSnapshot;
   target: SourceSnapshot;
   recordedHashes: Record<string, string>;

@@ -109,6 +109,8 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `numbering`  | Document numbers such as `REQ/12/01/2027` in your format, without duplicates when many people save at once, with monthly, yearly or fiscal-year periods | Experimental |
 | MCP          | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7                                                                          | Planned      |
 
+In a project, after `npm install`:
+
 ```bash
 npx gato add uploads
 ```

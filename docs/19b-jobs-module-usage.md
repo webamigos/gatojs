@@ -33,7 +33,7 @@ Sources:
 ## Declaring jobs
 
 A module declares jobs and schedules in `src/features/<x>/jobs.ts`, next to `module.ts`. The generator picks the file up
-(`npm run gato -- generate`) and every declaration is validated by the job registry check on `npm test`, whether the
+(`npx gato generate`) and every declaration is validated by the job registry check on `npm test`, whether the
 module is enabled or not, so a bad key or payload fails before it runs.
 
 ```ts

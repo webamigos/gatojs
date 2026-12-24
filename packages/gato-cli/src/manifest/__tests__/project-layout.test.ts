@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
+import { findProjectDir } from "../project-dir.js";
 import { readState, writeState } from "../state.js";
 import type { GatoState } from "../schema.js";
 
@@ -137,11 +138,11 @@ describe("readState reads only .gato/state.json", () => {
     expect((await readState(tmp)).kitFormat).toBe(19);
   });
 
-  it("rejects gatoFormat 26 at .gato/state.json", async () => {
-    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 26 });
+  it("rejects gatoFormat 27 at .gato/state.json", async () => {
+    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 27 });
     await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses GatoJS format 26; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 27; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 
@@ -151,6 +152,14 @@ describe("readState reads only .gato/state.json", () => {
       "message",
       "This project uses GatoJS format 1; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
+  });
+});
+
+describe("findProjectDir in the .wa/ layout", () => {
+  it("stays in a .wa/ project that lies inside another project", async () => {
+    await putJson("outer/.gato/state.json", {});
+    await putJson("outer/old/.wa/kit.json", {});
+    expect(findProjectDir(join(tmp, "outer/old"))).toBe(join(tmp, "outer/old"));
   });
 });
 
@@ -181,11 +190,11 @@ describe("readState in the gato layout", () => {
     expect(state.project).toEqual({ name: "Acme", slug: "acme" });
   });
 
-  it("rejects gatoFormat 26 with the update gato-cli message", async () => {
-    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 26 });
+  it("rejects gatoFormat 27 with the update gato-cli message", async () => {
+    await putJson(".gato/state.json", { ...GATO_STATE_2_0_0, gatoFormat: 27 });
     await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses GatoJS format 26; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 27; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
     );
   });
 

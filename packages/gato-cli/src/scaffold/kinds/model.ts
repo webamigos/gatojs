@@ -105,13 +105,13 @@ export const modelKind: ScaffoldKind = {
   usage: "model <feature> <Name> [--table <name>]",
   positionals: ["feature", "Name"],
   options: { table: { type: "string" } },
-  async plan({ facts, positionals, values, distribution }) {
+  async plan({ facts, positionals, values }) {
     const [feature, model] = positionals;
     const table =
       typeof values.table === "string" ? values.table : snakePlural(model);
     const relationField = relationFieldName(model);
     const problems = [
-      await existingFeatureNameProblem(feature, facts, distribution),
+      await existingFeatureNameProblem(feature, facts),
       await modelProblem(facts, model, table),
       typeof values.table === "string" ? tableProblem(table) : null,
     ].filter((problem) => problem !== null);

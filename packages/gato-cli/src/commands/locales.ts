@@ -77,7 +77,7 @@ async function fillOne(projectDir: string, locale: string): Promise<string[]> {
   }
   if (!state.locales.includes(locale)) {
     throw new Error(
-      `locale "${locale}" is not in locales: ${state.locales.join(", ")}; add it with gato locales`,
+      `locale "${locale}" is not in locales: ${state.locales.join(", ")}; add it with npx gato locales`,
     );
   }
   const planned = await planLocaleFill(projectDir, state, locale);

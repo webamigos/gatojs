@@ -28,7 +28,6 @@ async function expectRefusal(dir: string, argv: string[], problem: string) {
   const outcome = await runNew({
     argv,
     projectDir: dir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -188,7 +187,6 @@ describe("applying a plan when a file appears after the check", () => {
     const outcome = await runNew({
       argv: ["pair", "notes"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: [pairKind()],
       runGenerate,
       fs: fsWhereFileAppears("src/features/notes/b.ts"),

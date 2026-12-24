@@ -43,7 +43,7 @@ what your project adds.
 ## Your own documents
 
 The content and config files are **seed files**: the project gets them once and owns them. Edit them directly; no
-eject is needed, `npm run gato -- doctor --files` stays clean, `gato update` never overwrites them, and the protect hook
+eject is needed, `npx gato doctor --files` stays clean, `gato update` never overwrites them, and the protect hook
 lets agents edit them:
 
 ```
@@ -53,7 +53,7 @@ src/features/legal/content/{terms,privacy}.{pl,en}.tsx
 ```
 
 Seed files import nothing from the module (only core paths such as `@/shared/config/project`, or each other; a kit test
-enforces it). So `npm run gato -- remove legal` can leave them behind and the project still compiles: `remove` keeps them,
+enforces it). So `npx gato remove legal` can leave them behind and the project still compiles: `remove` keeps them,
 because they are yours, and lists them (`Kept seed files of legal …`). Delete them yourself if you no longer need the
 text. The "Change cookie settings" button under the privacy policy is rendered by the module, not by the content file.
 

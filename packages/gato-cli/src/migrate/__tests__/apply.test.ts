@@ -1,4 +1,4 @@
-import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -284,12 +284,12 @@ describe("leftoverLines", () => {
   });
 });
 
-async function overlayOf(dir: string) {
-  const overlay = await migrationOverlay(dir, "0.21.0");
+async function overlayOf(dir: string, cliVersion: string | undefined) {
+  const overlay = await migrationOverlay(dir, cliVersion);
   return {
     files: [...overlay.files.keys()],
     steps: overlay.steps,
-    cliDependencyChanged: overlay.cliDependencyChanged,
+    cliDependencyRange: overlay.cliDependencyRange,
   };
 }
 
@@ -299,10 +299,10 @@ describe("migrationOverlay", () => {
     async (content) => {
       const dir = await makeTempDir("gato-apply-overlay-");
       await writeFile(join(dir, "package.json"), content);
-      expect(await overlayOf(dir)).toEqual({
+      expect(await overlayOf(dir, "0.21.0")).toEqual({
         files: [],
         steps: [],
-        cliDependencyChanged: false,
+        cliDependencyRange: null,
       });
     },
   );
@@ -311,10 +311,79 @@ describe("migrationOverlay", () => {
     const dir = await makeTempDir("gato-apply-overlay-");
     await mkdir(join(dir, ".gitignore"));
     await mkdir(join(dir, ".env.example"));
-    expect(await overlayOf(dir)).toEqual({
+    expect(await overlayOf(dir, "0.21.0")).toEqual({
       files: [],
       steps: [],
-      cliDependencyChanged: false,
+      cliDependencyRange: null,
+    });
+  });
+
+  async function projectWithPackageJson(pkg: unknown): Promise<string> {
+    const dir = await makeTempDir("gato-apply-overlay-");
+    await writeFile(join(dir, "package.json"), JSON.stringify(pkg));
+    return dir;
+  }
+
+  it("leaves a missing gato-cli out, because the entry is added after the merge", async () => {
+    const dir = await projectWithPackageJson({ name: "acme" });
+    expect(await overlayOf(dir, "0.21.0")).toEqual({
+      files: [],
+      steps: [],
+      cliDependencyRange: null,
+    });
+  });
+
+  it("holds the renamed scripts without the missing gato-cli and leaves the file on disk", async () => {
+    const dir = await projectWithPackageJson({
+      scripts: { wa: "node .wa/bin/wa.mjs" },
+    });
+    const { files } = await migrationOverlay(dir, "0.21.0");
+    expect(JSON.parse(String(files.get("package.json")))).toEqual({
+      scripts: { gato: "node .gato/bin/gato.mjs" },
+    });
+    expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
+      '{"scripts":{"wa":"node .wa/bin/wa.mjs"}}',
+    );
+  });
+
+  it.each(["^0.20.0", "*"])(
+    "gives the new caret and the set step for %s",
+    async (range) => {
+      const dir = await projectWithPackageJson({
+        devDependencies: { "gato-cli": range },
+      });
+      expect(await overlayOf(dir, "0.21.0")).toEqual({
+        files: ["package.json"],
+        steps: ["migrate: set gato-cli to ^0.21.0 in package.json"],
+        cliDependencyRange: "^0.21.0",
+      });
+    },
+  );
+
+  it.each([
+    ["a missing entry", { name: "acme" }],
+    ["an old range", { devDependencies: { "gato-cli": "^0.20.0" } }],
+  ])(
+    "has no step and no range without a CLI version: %s",
+    async (_name, pkg) => {
+      const dir = await projectWithPackageJson(pkg);
+      expect(await overlayOf(dir, undefined)).toEqual({
+        files: [],
+        steps: [],
+        cliDependencyRange: null,
+      });
+    },
+  );
+
+  it.each([
+    ["a covering range", { devDependencies: { "gato-cli": "^0.21.0" } }],
+    ["an entry in dependencies", { dependencies: { "gato-cli": "^0.20.0" } }],
+  ])("has no step and no range for %s", async (_name, pkg) => {
+    const dir = await projectWithPackageJson(pkg);
+    expect(await overlayOf(dir, "0.21.0")).toEqual({
+      files: [],
+      steps: [],
+      cliDependencyRange: null,
     });
   });
 

@@ -78,7 +78,7 @@ export function jobsDoctorLines(input: JobsDoctorInput): string[] {
   if (!input.jobsInstalled) {
     return input.scheduleFiles.map(
       (file) =>
-        `jobs: ${file} declares schedules, but the jobs module is not installed (add it with gato add jobs)`,
+        `jobs: ${file} declares schedules, but the jobs module is not installed (add it with npx gato add jobs)`,
     );
   }
   return workerLines(input);

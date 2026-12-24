@@ -105,7 +105,7 @@ export function movedVariableHints(input: {
       }
       const verb = setNames.length === 1 ? "is" : "are";
       return [
-        `${setNames.join(", ")} ${verb} now read by module ${manifest.name}, which is not installed: run npm run gato -- add ${manifest.name}`,
+        `${setNames.join(", ")} ${verb} now read by module ${manifest.name}, which is not installed: run npx gato add ${manifest.name}`,
       ];
     });
 }

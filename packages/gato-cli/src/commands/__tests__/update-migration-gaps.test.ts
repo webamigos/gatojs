@@ -50,6 +50,8 @@ const REGION_STEPS = [
   "migrate: rename the wa: region markers of prisma/schema/organizations.prisma to gato:",
 ];
 const SCRIPTS_STEP = "migrate: rename the wa scripts of package.json to gato";
+const SET_CLI_STEP = "migrate: set gato-cli to ^0.21.0 in package.json";
+const ADD_CLI_STEP = "migrate: add gato-cli to package.json";
 const GITIGNORE_STEP =
   "migrate: replace the .gato/ line of .gitignore with the .gato/ allowlist";
 const DRY_HEADER = "Update plan for GatoJS 1.0.0 → 2.0.0 (project not changed)";
@@ -140,6 +142,13 @@ async function trackCurrentState(dir: string): Promise<void> {
   await writeFile(join(dir, ".gato/state.json"), await gatoStateFrom(dir));
   await git(dir, ["add", "-f", ".gato/state.json"]);
   await git(dir, ["commit", "-q", "--no-verify", "-m", "current state"]);
+}
+
+async function ignoreGatoDirectory(dir: string): Promise<string> {
+  const excludes = join(await makeTempDir("gato-excludes-"), "ignore");
+  await writeFile(excludes, ".gato/\n");
+  await git(dir, ["config", "core.excludesFile", excludes]);
+  return excludes;
 }
 
 async function editPackageJson(
@@ -281,11 +290,12 @@ describe("leftovers on a successful migration", () => {
   it("lists a project file that still mentions npm run wa, then the undo lines", async () => {
     const dir = await makeLegacyProject(legacyMention);
     expect(await runUpdate(dir)).toEqual({ exitCode: 0 });
-    expect(lines().slice(-4)).toEqual([
+    expect(lines().slice(-5)).toEqual([
       LEFTOVERS_HEADER,
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
+      INSTALL_LINE,
     ]);
   });
 
@@ -297,21 +307,42 @@ describe("leftovers on a successful migration", () => {
 });
 
 describe("--dry-run lists every migration step", () => {
-  it("lists the move, the markers, the scripts and the .gitignore before the plan", async () => {
+  it("lists the move, the markers, the scripts, gato-cli and the .gitignore before the plan", async () => {
     const dir = await makeLegacyProject();
     await runUpdate(dir, { dryRun: true });
     const all = lines();
-    expect(all.slice(0, all.indexOf(DRY_HEADER) + 1)).toEqual([
+    const beforePlan = all.slice(0, all.indexOf(DRY_HEADER) + 1);
+    expect(beforePlan.filter((line) => line !== ADD_CLI_STEP)).toEqual([
       MOVE_STEP,
       ...REGION_STEPS,
       SCRIPTS_STEP,
       GITIGNORE_STEP,
       DRY_HEADER,
     ]);
+    expect(beforePlan.filter((line) => line === ADD_CLI_STEP)).toEqual([
+      ADD_CLI_STEP,
+    ]);
   });
 
-  it("lists only the removal of .wa/kit.json for a half-migrated project", async () => {
+  it("lists the removal of .wa/kit.json and the added gato-cli for a half-migrated project", async () => {
     const dir = await makeLegacyProject(halfMigrated);
+    await trackCurrentState(dir);
+    await runUpdate(dir, { dryRun: true });
+    const all = lines();
+    expect(all.slice(0, all.indexOf(DRY_HEADER) + 1)).toEqual([
+      DROP_STEP,
+      ADD_CLI_STEP,
+      DRY_HEADER,
+    ]);
+  });
+
+  it("lists only the removal of .wa/kit.json when gato-cli is current too", async () => {
+    const dir = await makeLegacyProject(async (project) => {
+      await halfMigrated(project);
+      await editPackageJson(project, (pkg) => {
+        pkg.devDependencies = { "gato-cli": "^0.21.0" };
+      });
+    });
     await trackCurrentState(dir);
     await runUpdate(dir, { dryRun: true });
     const all = lines();
@@ -333,7 +364,7 @@ describe("--dry-run lists every migration step", () => {
     expect(all.slice(0, all.indexOf(DRY_HEADER) + 1)).toEqual([
       MOVE_STEP,
       ...REGION_STEPS,
-      "migrate: set gato-cli to ^0.21.0 in package.json",
+      SET_CLI_STEP,
       GITIGNORE_STEP,
       DRY_HEADER,
     ]);
@@ -349,11 +380,12 @@ describe("a half-migrated project still runs the checks after writing", () => {
     await trackCurrentState(dir);
     expect(await runUpdate(dir)).toEqual({ exitCode: 0 });
     expect(existsSync(join(dir, ".wa/kit.json"))).toBe(false);
-    expect(lines().slice(-4)).toEqual([
+    expect(lines().slice(-5)).toEqual([
       LEFTOVERS_HEADER,
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/bin/gato.mjs && rmdir .gato/bin",
+      INSTALL_LINE,
     ]);
   });
 
@@ -366,6 +398,23 @@ describe("a half-migrated project still runs the checks after writing", () => {
     const error: unknown = await runUpdate(dir).catch((caught) => caught);
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toContain(excludes);
+  });
+});
+
+describe("one real migration step is a migration", () => {
+  it("stops when an excludes file ignores .gato/ and the only step removes .wa/kit.json", async () => {
+    const dir = await makeLegacyProject(async (project) => {
+      await halfMigrated(project);
+      await editPackageJson(project, (pkg) => {
+        pkg.devDependencies = { "gato-cli": "^0.21.0" };
+      });
+    });
+    await trackCurrentState(dir);
+    const excludes = await ignoreGatoDirectory(dir);
+    const error: unknown = await runUpdate(dir).catch((caught) => caught);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain(excludes);
+    expect(existsSync(join(dir, ".wa/kit.json"))).toBe(true);
   });
 });
 
@@ -398,6 +447,21 @@ describe("M4 edge cases", () => {
       (JSON.parse(raw) as { devDependencies: Record<string, string> })
         .devDependencies,
     ).toEqual({ "gato-cli": "^0.20.0" });
+    expect(lines().some((line) => line.startsWith("Run npm install"))).toBe(
+      false,
+    );
+  });
+
+  it("adds no gato-cli without a running CLI version", async () => {
+    const dir = await makeLegacyProject();
+    await runUpdate(dir, { cliVersion: undefined });
+    expect(
+      (
+        JSON.parse(await readText(dir, "package.json")) as {
+          devDependencies: Record<string, string>;
+        }
+      ).devDependencies,
+    ).toEqual({});
     expect(lines().some((line) => line.startsWith("Run npm install"))).toBe(
       false,
     );
@@ -514,7 +578,10 @@ describe("the report when the target changes a region file too", () => {
 });
 
 describe("a plain update of a .gato/ project runs no migration check", () => {
-  async function plainProject(projectChange?: string) {
+  async function plainProject(
+    projectChange?: string,
+    devDependencies: Record<string, string> = {},
+  ) {
     const kitDir = await makeTaggedKit(async (kit) => {
       await writeFile(
         join(kit, "src/features/auth/module.ts"),
@@ -526,6 +593,9 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
     if (projectChange !== undefined) {
       await writeFile(join(dir, "src/features/auth/module.ts"), projectChange);
     }
+    await editPackageJson(dir, (pkg) => {
+      pkg.devDependencies = devDependencies;
+    });
     await git(dir, ["add", "-A"]);
     await git(dir, ["commit", "-q", "--no-verify", "-m", "project"]);
     return {
@@ -535,13 +605,16 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
     };
   }
 
-  function plainUpdate(setup: { dir: string; base: string; target: string }) {
+  function plainUpdate(
+    setup: { dir: string; base: string; target: string },
+    dryRun = false,
+  ) {
     return update({
       projectDir: setup.dir,
       version: "0.2.0",
       baseKitDir: setup.base,
       targetKitDir: setup.target,
-      dryRun: false,
+      dryRun,
       install: false,
       cliVersion: "0.21.0",
       runner,
@@ -557,6 +630,90 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
     expect(await plainUpdate(setup)).toEqual({ exitCode: 0 });
     expect(undoLines()).toEqual([]);
     expect(existsSync(join(setup.dir, ".gato/state.json.bak"))).toBe(false);
+  });
+
+  it("adds gato-cli with a caret on the running version and asks for npm install", async () => {
+    const setup = await plainProject();
+    expect(await plainUpdate(setup)).toEqual({ exitCode: 0 });
+    expect(
+      (
+        JSON.parse(await readText(setup.dir, "package.json")) as {
+          devDependencies: Record<string, string>;
+        }
+      ).devDependencies,
+    ).toEqual({ "gato-cli": "^0.21.0" });
+    expect(lines()).toContain(ADD_CLI_STEP);
+    expect(lines()).toContain(INSTALL_LINE);
+  });
+
+  it("names the added gato-cli once on a dry run and writes nothing", async () => {
+    const setup = await plainProject();
+    const before = await snapshotDir(setup.dir, SNAPSHOT_IGNORE);
+    expect(await plainUpdate(setup, true)).toEqual({ exitCode: 0 });
+    expect(lines().filter((line) => line === ADD_CLI_STEP)).toEqual([
+      ADD_CLI_STEP,
+    ]);
+    expect(await snapshotDir(setup.dir, SNAPSHOT_IGNORE)).toEqual(before);
+  });
+
+  it("moves a gato-cli range without being stopped by an excludes file that ignores .gato/", async () => {
+    const setup = await plainProject(undefined, { "gato-cli": "^0.20.0" });
+    await ignoreGatoDirectory(setup.dir);
+    expect(await plainUpdate(setup)).toEqual({ exitCode: 0 });
+    expect(lines()).toContain(SET_CLI_STEP);
+    expect(lines()).toContain(INSTALL_LINE);
+    expect(lines()).not.toContain(LEFTOVERS_HEADER);
+    expect(undoLines()).toEqual([]);
+  });
+
+  it("moves a gato-cli range and prints no leftover list on a conflict", async () => {
+    const setup = await plainProject("export const auth = 'project';\n", {
+      "gato-cli": "^0.20.0",
+    });
+    await ignoreGatoDirectory(setup.dir);
+    expect(await plainUpdate(setup)).toEqual({ exitCode: 1 });
+    expect(lines()).toContain(SET_CLI_STEP);
+    expect(lines()).not.toContain(LEFTOVERS_HEADER);
+    expect(lines()).not.toContain("  NOTES.md");
+    expect(undoLines()).toEqual([]);
+  });
+
+  it("merges the added gato-cli with a target that bumps the last dev dependency", async () => {
+    const withYaml = (version: string) => async (kit: string) => {
+      const path = join(kit, "gato/modules/core.json");
+      const manifest = JSON.parse(await readFile(path, "utf8")) as Record<
+        string,
+        unknown
+      >;
+      manifest.devDependencies = {
+        "@types/node": "^22.0.0",
+        vitest: "^4.0.0",
+        yaml: version,
+      };
+      await writeFile(path, `${JSON.stringify(manifest, null, 2)}\n`);
+    };
+    const kitDir = await makeTaggedKit(withYaml("^2.1.0"), withYaml("^2.0.0"));
+    const dir = await createProjectFromTag(kitDir, "app", []);
+    expect(
+      await plainUpdate({
+        dir,
+        base: await checkoutVersion(kitDir, "0.1.0"),
+        target: await checkoutVersion(kitDir, "0.2.0"),
+      }),
+    ).toEqual({ exitCode: 0 });
+    const raw = await readText(dir, "package.json");
+    expect(raw).not.toContain("<<<<<<<");
+    expect(
+      Object.entries(
+        (JSON.parse(raw) as { devDependencies: Record<string, string> })
+          .devDependencies,
+      ),
+    ).toEqual([
+      ["@types/node", "^22.0.0"],
+      ["gato-cli", "^0.21.0"],
+      ["vitest", "^4.0.0"],
+      ["yaml", "^2.1.0"],
+    ]);
   });
 
   it("prints no leftover list on a conflict", async () => {

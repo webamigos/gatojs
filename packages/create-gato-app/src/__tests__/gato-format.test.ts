@@ -70,9 +70,9 @@ describe("gatoFormatOf", () => {
 });
 
 describe("SUPPORTED_GATO_FORMATS", () => {
-  it("includes format 13, the first GatoJS format, and format 25", () => {
+  it("includes format 13, the first GatoJS format, and format 26", () => {
     expect(SUPPORTED_GATO_FORMATS).toContain(13);
-    expect(SUPPORTED_GATO_FORMATS).toContain(25);
+    expect(SUPPORTED_GATO_FORMATS).toContain(26);
   });
 });
 
@@ -103,7 +103,7 @@ describe("formatRefusal", () => {
     expect(
       formatRefusal({
         gatoVersion: "0.121.1",
-        format: 26,
+        format: 27,
         packageVersion: "0.6.5",
         target: "./apps/web",
       }),
@@ -123,7 +123,7 @@ describe("formatRefusal", () => {
     ).toBeNull();
   });
 
-  it.each([13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25])(
+  it.each([13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26])(
     "returns null for supported format %i, from a download and from a source",
     (format) => {
       expect(
@@ -159,7 +159,7 @@ describe("formatRefusal", () => {
     }
   });
 
-  it.each([12, 26, 0, -1, 99])("refuses unsupported format %i", (format) => {
+  it.each([12, 27, 0, -1, 99])("refuses unsupported format %i", (format) => {
     expect(
       formatRefusal({
         gatoVersion: "0.120.1",
@@ -171,7 +171,7 @@ describe("formatRefusal", () => {
   });
 
   test.prop([
-    fc.integer().filter((format) => format < 13 || format > 25),
+    fc.integer().filter((format) => format < 13 || format > 26),
     fc.stringMatching(/^[a-z][a-z0-9-]{1,20}$/),
     fc.stringMatching(/^\d{1,2}\.\d{1,3}\.\d{1,3}$/),
   ])(

@@ -186,7 +186,7 @@ async function assertCoreMessageFiles(
   for (const locale of locales) {
     if (!(await exists(join(messagesDir, `${locale}.json`)))) {
       throw new Error(
-        `Missing src/app/messages/${locale}.json: run npm run gato -- locales fill ${locale}`,
+        `Missing src/app/messages/${locale}.json: run npx gato locales fill ${locale}`,
       );
     }
   }

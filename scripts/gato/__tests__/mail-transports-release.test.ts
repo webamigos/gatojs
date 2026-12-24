@@ -41,21 +41,21 @@ describe("the versions of the mail transports release", () => {
     expect(json("packages/env/package.json").version).toBe("0.10.0");
   });
 
-  it("has gato-cli at 0.41.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.41.0");
+  it("has gato-cli at 0.42.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.42.0");
   });
 
-  it("has create-gato-app at 0.6.16 pinning gato-cli 0.41.0", () => {
+  it("has create-gato-app at 0.6.17 pinning gato-cli 0.42.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.16");
+    expect(creator.version).toBe("0.6.17");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.41.0",
+      "0.42.0",
     );
   });
 
-  it("declares gatoFormat 25 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(25);
-    expect(json(".gato/state.json").gatoFormat).toBe(25);
+  it("declares gatoFormat 26 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(26);
+    expect(json(".gato/state.json").gatoFormat).toBe(26);
   });
 
   it("records the new module versions in the repository's state", () => {

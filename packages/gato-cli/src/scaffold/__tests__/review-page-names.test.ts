@@ -36,7 +36,6 @@ async function pageFor(
   const outcome = await runNew({
     argv: ["page", "notes", pagePath, "--query", query],
     projectDir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -97,7 +96,6 @@ describe("gato new page --query get: an item name equal to a route param", () =>
     const outcome = await runNew({
       argv: ["page", "notes", "notes/[note]", "--query", "get-note"],
       projectDir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
