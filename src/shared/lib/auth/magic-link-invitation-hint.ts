@@ -9,7 +9,7 @@ const INVITATION_PAGE = "/accept-invitation/";
 const HINT_PREFIX = "magic-link-invitation:";
 
 export function invitationIdFromNext(next: string): string | null {
-  const { path } = nextDestination(next, "");
+  const { path } = nextDestination(next);
   if (!path.startsWith(INVITATION_PAGE)) {
     return null;
   }
