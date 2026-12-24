@@ -9,27 +9,32 @@ type LoadEnvConfig = (
 ) => unknown;
 
 // WHY: @next/env is a dependency of next, not of the project, so strict installs find it only from next.
-function loadEnvFiles(): void {
+function loadEnvFiles(): unknown[][] {
   const require = createRequire(import.meta.url);
   const requireFromNext = createRequire(require.resolve("next/package.json"));
   const { loadEnvConfig } = requireFromNext("@next/env") as {
     loadEnvConfig: LoadEnvConfig;
   };
+  const errors: unknown[][] = [];
   loadEnvConfig(process.cwd(), false, {
     info: () => undefined,
-    error: (...args) => console.error(...args),
+    error: (...args) => errors.push(args),
   });
+  return errors;
 }
 
 async function main(): Promise<number> {
-  loadEnvFiles();
+  const loadErrors = loadEnvFiles();
   const mode = buildCheckMode(process.env.GATO_BUILD_ENV_CHECK);
+  if (mode === "off") {
+    return 0;
+  }
+  for (const loadError of loadErrors) {
+    console.error(...loadError);
+  }
   if (mode === null) {
     console.error("GATO_BUILD_ENV_CHECK must be true, strict or false");
     return 1;
-  }
-  if (mode === "off") {
-    return 0;
   }
   const { processStartupIo } = await import("@gatojs/env");
   const { startupCheckInput } =
