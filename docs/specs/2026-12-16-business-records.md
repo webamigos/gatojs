@@ -1,14 +1,15 @@
 # Business records: status workflows, document numbering, company and person identifiers, archive, document generation
 
-Status: launch scope accepted 2026-12-22, the rest is a draft (no code). Date: 2026-12-16, against `main` at `e5f966a7` (GatoJS 0.114.0, core 0.71.0).
+Status: 1.0 scope (sections 1 and 2) accepted 2026-12-22 and planned 2026-12-24, the rest is a draft (no code). Date: 2026-12-16, against `main` at `e5f966a7` (GatoJS 0.114.0, core 0.71.0).
 Context: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md), sections 3.8, 5.6 and 8.
-Plan: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md), "Business records".
+Plan for sections 1 and 2: [`docs/plans/2026-12-24-status-workflows-and-numbering.md`](../plans/2026-12-24-status-workflows-and-numbering.md). Where it differs from this spec, the plan proposes a change and lists it in "Questions for the owner".
+Earlier overview: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md), "Business records".
 
-## Launch scope (decided 2026-12-22)
+## Scope for the 1.0 milestone (decided 2026-12-22)
 
-The owner decided to ship two blocks before the public launch, after the MCP work: **status workflows** (section 1) and **document numbering** (section 2). Numbering allows a manual override with a uniqueness check, so historical documents can be imported.
+The owner decided to ship two blocks before the 1.0 milestone, after the MCP work: **status workflows** (section 1) and **document numbering** (section 2). Numbering allows a manual override with a uniqueness check, so historical documents can be imported.
 
-After the launch: archive, company and person identifiers with country packs, document generation, and status changes driven by time. The sections below keep their design, but only sections 1 and 2 get a plan now.
+After 1.0: archive, company and person identifiers with country packs, document generation, and status changes driven by time. The sections below keep their design, but only sections 1 and 2 get a plan now.
 
 ## Goals
 
@@ -169,7 +170,7 @@ The core ships with no pack; the first pack is built by the first project that n
 
 ## Open questions
 
-1. [answered: after the launch] Do workflows need time-based transitions (for example "a request expires after 30 days")? That would use `jobs` schedules.
+1. [answered: after 1.0] Do workflows need time-based transitions (for example "a request expires after 30 days")? That would use `jobs` schedules.
 2. [answered: yes, with a uniqueness check] Should numbering allow manual override with a uniqueness check (imported historical documents)?
 3. Numbering formats: are there legal requirements per country (for example invoice numbering rules) that the numbering block must allow, without encoding any one country?
 4. Which registers (per country) need API keys or contracts, and who holds them: GatoJS docs or each project?
