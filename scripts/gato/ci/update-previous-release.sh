@@ -57,7 +57,20 @@ update() {
   commit_project "chore: update to gatojs $next"
 }
 
+# The update asks for the gato-cli version of $SOURCE, which npm gets only after the release:
+# install that CLI from a local package, without the scripts npm would run for a file: dependency.
+use_cli_of_source() {
+  local package="$RUNNER_TEMP/gato-cli"
+  mkdir -p "$package/dist"
+  cp "$SOURCE/packages/gato-cli/package.json" "$package/package.json"
+  cp "$SOURCE/.gato/bin/gato.mjs" "$package/dist/gato.mjs"
+  chmod +x "$package/dist/gato.mjs"
+  (cd "$package" && npm pkg delete scripts devDependencies)
+  (cd "$OLD_PROJECT" && npm pkg set "devDependencies.gato-cli=file:$package")
+}
+
 verify() {
+  use_cli_of_source
   (
     cd "$OLD_PROJECT"
     npm install --no-audit --no-fund
