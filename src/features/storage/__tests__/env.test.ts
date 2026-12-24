@@ -276,6 +276,7 @@ describe("envSchema uploads: reguły produkcyjne", () => {
         code: "custom",
         path: ["STORAGE_PROVIDER"],
         message: RAILWAY_WITHOUT_VOLUME,
+        params: { missing: ["RAILWAY_VOLUME_MOUNT_PATH"] },
       },
     ]);
   });

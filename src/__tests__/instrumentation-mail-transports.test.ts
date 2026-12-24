@@ -78,10 +78,8 @@ describe("register: MAIL_PROVIDER against the generated mail transport descripto
     expect(output.exit.mock.calls).toEqual([[1]]);
     expect(output.error).toHaveBeenCalledTimes(1);
     expect(output.error.mock.calls[0][0]).toContain(
-      '- MAIL_PROVIDER: unknown mail provider "sess"',
+      '- MAIL_PROVIDER: unknown mail provider; known: smtp, console, ses (did you mean "ses"?)',
     );
-    expect(output.error.mock.calls[0][0]).toContain(
-      '- MAIL_PROVIDER: unknown mail provider "sess"; known: smtp, console, ses (did you mean "ses"?)',
-    );
+    expect(output.error.mock.calls[0][0]).not.toContain("sess");
   });
 });

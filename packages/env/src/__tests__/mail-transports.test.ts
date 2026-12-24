@@ -149,7 +149,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
         {
           name: "MAIL_PROVIDER",
           message:
-            'unknown mail provider "sess"; known: smtp, console, ses, resend (did you mean "ses"?)',
+            'unknown mail provider; known: smtp, console, ses, resend (did you mean "ses"?)',
         },
       ],
     });
@@ -159,7 +159,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
     expect(issuesOf({ MAIL_PROVIDER: "postmark" }, [SES])).toEqual([
       {
         name: "MAIL_PROVIDER",
-        message: 'unknown mail provider "postmark"; known: smtp, console, ses',
+        message: "unknown mail provider; known: smtp, console, ses",
       },
     ]);
   });
@@ -169,7 +169,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
       {
         name: "MAIL_PROVIDER",
         message:
-          'unknown mail provider "smpt"; known: smtp, console (did you mean "smtp"?)',
+          'unknown mail provider; known: smtp, console (did you mean "smtp"?)',
       },
     ]);
   });
@@ -179,7 +179,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
       {
         name: "MAIL_PROVIDER",
         message:
-          'unknown mail provider "sesxy"; known: smtp, console, ses (did you mean "ses"?)',
+          'unknown mail provider; known: smtp, console, ses (did you mean "ses"?)',
       },
     ]);
   });
@@ -194,7 +194,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
       {
         name: "MAIL_PROVIDER",
         message:
-          'unknown mail provider "sas"; known: smtp, console, ses, sns (did you mean "ses"?)',
+          'unknown mail provider; known: smtp, console, ses, sns (did you mean "ses"?)',
       },
     ]);
   });
@@ -209,7 +209,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
       {
         name: "MAIL_PROVIDER",
         message:
-          'unknown mail provider "sas"; known: smtp, console, sns, ses (did you mean "sns"?)',
+          'unknown mail provider; known: smtp, console, sns, ses (did you mean "sns"?)',
       },
     ]);
   });
@@ -218,7 +218,7 @@ describe("unknown MAIL_PROVIDER and suggestions", () => {
     expect(issuesOf({ MAIL_PROVIDER: "sxyz" }, [SES])).toEqual([
       {
         name: "MAIL_PROVIDER",
-        message: 'unknown mail provider "sxyz"; known: smtp, console, ses',
+        message: "unknown mail provider; known: smtp, console, ses",
       },
     ]);
   });
@@ -695,7 +695,9 @@ describe("createEnv and verifyEnvOnStartup pass the transports on", () => {
     const env = createEnv([], { mailTransports: [SES] });
 
     expect(() => env.MAIL_PROVIDER).toThrow(Error);
-    expect(() => env.MAIL_PROVIDER).toThrow('unknown mail provider "sess"');
+    expect(() => env.MAIL_PROVIDER).toThrow(
+      'unknown mail provider; known: smtp, console, ses (did you mean "ses"?)',
+    );
   });
 
   it("verifyEnvOnStartup with a typo prints the report and exits with 1", () => {
@@ -711,7 +713,7 @@ describe("createEnv and verifyEnvOnStartup pass the transports on", () => {
 
     expect(io.error.mock.calls).toEqual([
       [
-        'Invalid environment variables (1):\n- MAIL_PROVIDER: unknown mail provider "sess"; known: smtp, console, ses (did you mean "ses"?)',
+        'Invalid environment variables (1):\n- MAIL_PROVIDER: unknown mail provider; known: smtp, console, ses (did you mean "ses"?)',
       ],
     ]);
     expect(io.exit.mock.calls).toEqual([[1]]);

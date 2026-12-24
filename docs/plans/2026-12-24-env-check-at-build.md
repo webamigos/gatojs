@@ -50,7 +50,7 @@ Seams:
 - `src/shared/lib/env-check/startup-check-input.ts`: `startupCheckInput(source: EnvSource, io: StartupIo): AuthStartupCheckInput`, the one place that reads the registry; `src/instrumentation.ts` uses it.
 - `src/shared/lib/env-check/build-check-mode.ts`: `type BuildCheckMode = "off" | "tolerant" | "strict"`, `buildCheckMode(value: string | undefined): BuildCheckMode | null` (`null` = unknown value).
 - `src/shared/lib/env-check/verify-at-build.ts`: `verifyAtBuild(input: AuthStartupCheckInput, mode: "tolerant" | "strict"): void`.
-- `scripts/check-build-env.ts` (entry), `package.json`: `"prebuild": "tsx scripts/check-build-env.ts"`.
+- `scripts/check-build-env.ts` (entry), `package.json`: `"prebuild": "tsx scripts/check-build-env.ts"`, a commented line in `.env.example`.
 
 ### Behaviors
 
@@ -98,7 +98,7 @@ Auth (`verifyAuthAtBuild`; a fake `io`):
 25. Invalid and missing, tolerant -> the error lists only the invalid one, the warning lists the missing one, exit 1 once, and the auth check does not run.
 26. Missing only, tolerant, with the auth problem of behavior 16 -> warning, the auth error, exit 1.
 27. `NODE_ENV: "development"` or unset, no `TARGET_ENV`, the example `BETTER_AUTH_SECRET` -> still an error: production rules apply. `NEXT_PHASE: "phase-production-build"` does not switch the check off in either mode.
-28. A module schema that throws `new TypeError("canary-value")` -> `io.error` with `The build environment check failed: a rule threw TypeError`, exit 1, and `canary-value` nowhere.
+28. A module schema that throws `new TypeError("canary-value")` -> `io.error` with `The build environment check failed: a rule threw TypeError`, exit 1, and `canary-value` nowhere. A thrown value that is not an `Error` -> `The build environment check failed: a rule threw a value that is not an Error`.
 
 The script (spawned with `tsx`, `cwd` in an empty temporary directory, `--tsconfig` of the repository, an explicit environment; it must pass with any set of installed modules and must not depend on a local `.env`):
 
