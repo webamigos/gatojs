@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { fc, test } from "@fast-check/vitest";
-import { checkEnv } from "@gatojs/env";
+import { checkEnv, verifyEnvOnStartup } from "@gatojs/env";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { project } from "@/shared/config/project";
 import { envSchema, readJobsEnv, type JobsEnv } from "../env";
@@ -153,6 +153,44 @@ describe("REDIS_PASSWORD", () => {
       ...DEFAULTS,
       REDIS_PASSWORD: "secret",
     });
+  });
+});
+
+describe("REDIS_URL that cannot be used, with and without REDIS_PASSWORD", () => {
+  it.each([
+    ["cannot be read", "redis://user:fake#part@host:6379", "pw"],
+    ["is plain text", "not a url", "pw"],
+    ["has another scheme", "http://host", "pw"],
+    ["cannot be read", "redis://user:fake#part@host:6379", undefined],
+    ["is plain text", "not a url", undefined],
+  ])(
+    "names only REDIS_URL when the address %s (%j, REDIS_PASSWORD %j)",
+    (_label, url, password) => {
+      expect(
+        issuesOf(parse({ REDIS_URL: url, REDIS_PASSWORD: password })),
+      ).toEqual([{ path: ["REDIS_URL"], message: SCHEME_MESSAGE }]);
+    },
+  );
+
+  it("does not repeat an address that cannot be read in the result", () => {
+    const result = parse({
+      REDIS_URL: "redis://user:fake#part@host:6379",
+      REDIS_PASSWORD: "pw",
+    });
+
+    expect(result.success).toBe(false);
+    const report = JSON.stringify(result.error?.issues);
+    expect(report).not.toContain("fake");
+    expect(report).not.toContain("part@host");
+  });
+
+  it("names REDIS_URL and REDIS_PASSWORD when an http:// address has its own password", () => {
+    expect(
+      issuesOf(parse({ REDIS_URL: "http://u:p@host", REDIS_PASSWORD: "pw" })),
+    ).toEqual([
+      { path: ["REDIS_URL"], message: SCHEME_MESSAGE },
+      { path: ["REDIS_PASSWORD"], message: DOUBLE_PASSWORD_MESSAGE },
+    ]);
   });
 });
 
@@ -372,6 +410,30 @@ describe("startup report with the jobs module", () => {
       ok: false,
       issues: [{ name: "REDIS_URL", message: REQUIRED_MESSAGE }],
     });
+  });
+
+  it("names REDIS_URL when the address cannot be read and REDIS_PASSWORD is set", () => {
+    const errors: string[] = [];
+    const exitCodes: number[] = [];
+
+    verifyEnvOnStartup(
+      {
+        ...validCore,
+        REDIS_URL: "redis://user:fake#part@host:6379",
+        REDIS_PASSWORD: "pw",
+      },
+      {
+        error: (message) => errors.push(message),
+        warn: () => undefined,
+        exit: (code) => exitCodes.push(code),
+      },
+      [envSchema],
+    );
+
+    expect(errors).toEqual([
+      "Invalid environment variables (1):\n- REDIS_URL: must be a redis:// or rediss:// URL",
+    ]);
+    expect(exitCodes).toEqual([1]);
   });
 
   it("passes with REDIS_URL set", () => {
