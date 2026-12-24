@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.136.0",
+  "gatoVersion": "0.136.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 25,
   "project": {
@@ -373,10 +373,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.6",
+      "version": "0.15.7",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.6",
+        "version": "0.15.7",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.84.0",
