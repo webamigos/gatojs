@@ -10,7 +10,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import coreEn from "@/app/messages/en.json";
 import { TestIntlProvider } from "@/test/intl";
@@ -392,5 +392,42 @@ describe("changing the columns", () => {
     await user.click(await screen.findByRole("button", { name: "Reset" }));
 
     expect(headersIn(document)).toContain("Email");
+  });
+});
+
+describe("one hook that serves two lists", () => {
+  it("shows the choice of the list it moves to, and changes that one", () => {
+    window.localStorage.setItem("data-table:columns:members", '{"role":false}');
+    const { result, rerender } = renderHook(
+      ({ list }) => useColumnVisibility(list),
+      { initialProps: { list: "users" } },
+    );
+    act(() => result.current[1]({ email: false }));
+    expect(result.current[0]).toEqual({ email: false });
+
+    rerender({ list: "members" });
+
+    expect(result.current[0]).toEqual({ role: false });
+    expect(cookies()).toContain(
+      "data-table-columns-members=%7B%22role%22%3Afalse%7D",
+    );
+
+    act(() => result.current[1]((previous) => ({ ...previous, name: false })));
+
+    expect(result.current[0]).toEqual({ role: false, name: false });
+  });
+
+  it("two changes at the same time both take effect", () => {
+    const { result } = renderHook(() => useColumnVisibility("users"));
+
+    act(() => {
+      result.current[1]((previous) => ({ ...previous, email: false }));
+      result.current[1]((previous) => ({ ...previous, role: false }));
+    });
+
+    expect(result.current[0]).toEqual({ email: false, role: false });
+    expect(window.localStorage.getItem(STORED_USERS)).toBe(
+      '{"email":false,"role":false}',
+    );
   });
 });

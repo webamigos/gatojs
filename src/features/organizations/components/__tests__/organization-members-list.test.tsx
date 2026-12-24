@@ -1403,6 +1403,14 @@ describe("OrganizationMembers: the invite card", () => {
       table(),
     );
   });
+
+  it("has a title that can take the focus but is not a Tab stop", () => {
+    render(list({ invitations: INVITATIONS }));
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Invite someone" }),
+    ).toHaveAttribute("tabindex", "-1");
+  });
 });
 
 describe("OrganizationMembers: the focus after a row action", () => {
