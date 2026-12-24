@@ -168,7 +168,7 @@ A number such as `REQ/12/01/2027` comes from the `numbering` module (`npm run ga
    - The counter is locked until the transaction ends: no mail, HTTP or other slow work in it. Keep the default isolation level.
    - The module checks no permission. A typed number goes through `claimNumber` after `can(context, "<x>.set-number")`; `raiseSequence` needs a check too.
    - A document with its own date passes `{ day: "2027-01-20" }`, validated with `z.iso.date()`.
-   - After an import, and before a change of `reset`, call `raiseSequence` once per period.
+   - After an import, and before a change of `reset` or `yearStartsIn`, call `raiseSequence` once per period.
 
 5. **UI:** `previewNextNumber` reserves nothing, so say that the number can change until the record is saved. Sort the list by `createdAt`, not by the number.
 6. **Tests:** two organizations both get number 1; 20 saves at once give 1 to 20; a failed save leaves the counter alone; a typed number without the permission, and one that is taken.

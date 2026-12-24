@@ -58,7 +58,7 @@ A document number (`numbering`, ADR-116):
 - `nextNumber` or `claimNumber` and the write of the record use the same `tx` of `prisma.$transaction`. No slow work after them (mail, HTTP, a file, a job without `tx`): the counter stays locked until the transaction ends.
 - No check of uniqueness in code (`findFirst` before the save, `count() + 1`, `max + 1`): `@@unique([organizationId, <field>])` decides. `withUniqueNumber` goes around `$transaction`, and nothing inside catches the unique error.
 - The module checks no permission: `can(...)` comes before `claimNumber` and `raiseSequence`, on the server, also when the form hides the field.
-- One key per model and field. An import, or a change of `reset`, calls `raiseSequence`. No `isolationLevel` on the transaction.
+- One key per model and field. An import, or a change of `reset` or `yearStartsIn`, calls `raiseSequence`. No `isolationLevel` on the transaction.
 - A `day` from input is validated. A form that shows `previewNextNumber` says that the number can change.
 
 ## 3. Service mode

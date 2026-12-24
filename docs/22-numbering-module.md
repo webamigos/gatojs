@@ -61,9 +61,9 @@ model Request {
 }
 ```
 
-Without `@@unique([organizationId, number])` the next file does not compile. The constraint is what makes a duplicate impossible.
+Without `@@unique([organizationId, number])` the next file does not compile. The same happens when the fields are in the other order or the constraint has a `name:`. The constraint is what makes a duplicate impossible.
 
-Keep the default name of the unique index. With a name of your own (`@@unique([organizationId, number], map: "my_name")`) the data is still safe, but the module does not recognise the error, and the person sees the general message of your command in place of "This number is already taken".
+Keep the default name of the unique index. With a name of your own (`@@unique([organizationId, number], map: "my_name")`) the data is still safe, but the module does not recognise the error, and the person sees the general message of your command instead of "This number is already taken".
 
 **2. The numbers**, `src/features/requests/request-numbers.ts`:
 
@@ -156,9 +156,9 @@ The module trusts its caller. These rules are yours to keep:
 1. **Permission, organization, service mode.** No function of the module checks a permission. Take the context from `getOrgContext()`, `requireModuleAccess()` or the `run` of a command, never build it from input. Check `can(context, …)` before `claimNumber` and before a command that calls `raiseSequence`. `runCommand` confirms service mode; a hand-written action calls `assertServiceModeConfirmed(context, confirmation)` first.
 2. **One transaction.** `nextNumber`, `claimNumber` and `raiseSequence` take the `tx` of `prisma.$transaction`, never `prisma` itself, and the record is saved with the same `tx`. Outside the transaction a failed save leaves a gap, and the lock on the counter ends too early.
 3. **`withUniqueNumber` goes around `$transaction`.** Do not catch the unique error inside: Postgres refuses every statement after a failed one in the same transaction.
-4. **A short transaction.** The counter row is locked until the transaction ends. Send mail, call another service and render a PDF after it. Everyone who saves a record with the same counter waits, and every waiting save holds a connection of the database pool, so one slow transaction can slow down the whole app.
+4. **A short transaction.** The counter row is locked until the transaction ends. Send mail, call another service and render a PDF after it. Everyone who saves a record with the same counter waits, and every waiting save holds a connection of the database pool, so one slow transaction can slow down the whole app. Prisma's defaults set a limit: `maxWait` is 2 seconds to get a connection, `timeout` is 5 seconds for the whole transaction, the wait for the counter included. When one transaction holds the counter longer, the other saves **fail**, and the person sees the general error of the command ("The request could not be saved" in the fixture).
 5. **Several counters in one order.** When one transaction takes numbers from two definitions, take them in the same order everywhere, or two transactions can block each other. Postgres then stops one of them, and Prisma reports `P2034`: run the whole transaction again.
-6. **The default isolation level.** Do not pass `isolationLevel`: with `RepeatableRead` or `Serializable`, saves at the same moment fail with `P2034` in place of waiting.
+6. **The default isolation level.** Do not pass `isolationLevel`: with `RepeatableRead` or `Serializable`, a save that meets another one waits first, and then fails with `P2034` if the first one commits.
 7. **One key per model and field.** Two definitions for one field have two counters that do not know about each other, so they can produce the same number, and saving fails. When a field needs two series, give each a different fixed part in the format.
 
 ## The format
@@ -179,7 +179,7 @@ Everything else is plain text. `{n}` appears exactly once, and a number can have
 | `"yearly"` with `yearStartsIn` from 2 to 12 | every fiscal year  | `{FY}` or `{FYE}`                        |
 | `"never"`                                   | never              | nothing more                             |
 
-A definition that breaks a rule stops the app at startup, with the key and the reason in the error.
+A definition that breaks a rule throws an error with the key and the reason when its file is loaded. In development that is when you open the page or call the command that uses it, not when the server starts. A unit test that imports the file finds the mistake earlier.
 
 **A fiscal year.** `yearStartsIn: 4` starts the year in April, the same for all organizations of the project. With `INV/{n}/{FY}` the day `2028-03-31` gives `INV/1/2027` and `2028-04-01` gives `INV/1/2028`.
 
@@ -205,12 +205,14 @@ const { number } = await nextNumber(tx, context, requestNumbers, {
 | `"format"` | a number in the format of the definition                 |
 | `"free"`   | one line of text, up to 64 characters, for old documents |
 
+The period comes from the typed number, not from today and not from the date of the document: `REQ/9/03/2027` typed in January moves the counter of March. When the number must agree with the date of the document, check that in your command.
+
 Spaces, and also a line break, at both ends of the text are removed. The result is `{ number, value, skipped }`:
 
 - The number equals or passes the next one: the counter moves up to it. After 5, a manual `REQ/100/01/2027` makes the next number 101, and `skipped` is 94.
 - The number is lower: it fills a gap, and the counter stays. When a record has the number already, saving fails with "This number is already taken".
 - Free text that does not fit the format: `value` is `null` and the counter stays. **Free text that does fit the format counts as a number and moves the counter.**
-- The number is more than `maxSkip` ahead of the counter (10,000 unless the definition says otherwise): refused with `numbering.number-too-far-ahead`.
+- The number is more than `maxSkip` ahead of the counter (10,000 unless the definition says otherwise): refused with `numbering.number-too-far-ahead`. `maxSkip` has no effect without `manual`.
 
 The skipped numbers are not used again by the counter, and nothing moves the counter down. So give the right to type a number to few people, with a permission of its own:
 
@@ -227,7 +229,7 @@ The skipped numbers are not used again by the counter, and nothing moves the cou
 
 ## Show the next number
 
-`previewNextNumber(context, requestNumbers)` reads the counter and reserves nothing: another person can save first. It checks no permission either, so call it on a page that did. Say in the form that the number can change; the fixture has:
+`previewNextNumber(context, requestNumbers)` reads the counter and reserves nothing: another person can save first. It checks no permission either, so call it on a page that did, and only for a person who sees the number. When the period has no numbers left it throws `numbering.numbers-used-up`: catch that code, or the whole page fails (`src/features/requests/services/preview-request-number.ts` in the fixture). Say in the form that the number can change; the fixture has:
 
 ```json
 "number-hint": "Leave it empty to use the next number: {number}. It can change until you save."
@@ -249,17 +251,18 @@ After saving show the number from the result of the command, not the preview.
    );
    ```
 
-The next number of January is then `REQ/58/01/2027`. `raiseSequence` never moves a counter down, takes any day of the period, and has no `maxSkip`. Without this step the first new record gets a number that exists and cannot be saved. Do not call `nextNumber` for thousands of rows: each one waits for the counter.
+The next number of January is then `REQ/58/01/2027`. `raiseSequence` never moves a counter down, takes any day of the period, and has no `maxSkip`. Without this step a new record gets a number that exists and cannot be saved. The failed save gives the number back, so every retry fails in the same way until you call `raiseSequence`. Do not call `nextNumber` for thousands of rows: each one waits for the counter.
 
-## Change the format or the reset
+## Change the format, the reset or the fiscal year
 
 - **The format:** change it at any time. The counter belongs to the key and the period, not to the format, so after `REQ/5/01/2027` comes `R-6-01-2027`.
 - **`reset`:** change it when a new period starts. The new kind of period has its own counter, which starts at 1, so its numbers can repeat those you have. When you cannot wait, call `raiseSequence` for the new period before the first save.
+- **`yearStartsIn`:** take the same care. It changes the period too: when `INV/{n}/{FY}` goes from 1 to 4, a new counter starts and gives `INV/1/2027` again.
 - **The key:** do not change it. A new key starts at 1.
 
 ## Deleted records and gaps
 
-A deleted record leaves a gap: its number is not given again, because the document can still be in someone's hands. When your numbers must have no gaps, cancel the record in place of deleting it. A manual number that skips some also leaves a gap.
+A deleted record leaves a gap: its number is not given again, because the document can still be in someone's hands. When your numbers must have no gaps, cancel the record instead of deleting it. A manual number that skips some also leaves a gap.
 
 Deleting an organization deletes its counters.
 
@@ -277,4 +280,4 @@ Sort by `createdAt`, not by the number: as text, `REQ/10/01/2027` comes before `
 | `numbering.number-too-far-ahead` | the typed number passes `maxSkip`                  | This number is too far ahead of the last one  |
 | `numbering.numbers-used-up`      | the counter is at 999,999,999                      | This period has no numbers left               |
 
-A command that lets these errors through shows the text in the language of the person.
+A command that goes through `runCommand` shows the text in the language of the person. An action written without it returns the code only: pass its result through `translateActionResult`.
