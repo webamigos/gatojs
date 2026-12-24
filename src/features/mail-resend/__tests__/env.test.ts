@@ -112,7 +112,7 @@ describe("mail-resend env through checkEnv", () => {
     });
   });
 
-  it("points a repository without the module at npx gato add mail-resend when only RESEND_API_KEY is set", () => {
+  it("points a repository without the module at npm run gato -- add mail-resend when only RESEND_API_KEY is set", () => {
     expect(
       checkEnv({ ...BASE, RESEND_API_KEY: "re_1" }, [], {
         mailTransports: [],
@@ -123,13 +123,13 @@ describe("mail-resend env through checkEnv", () => {
         {
           name: "RESEND_API_KEY",
           message:
-            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npx gato add mail-resend',
+            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
         },
       ],
     });
   });
 
-  it("points a repository without the module at npx gato add mail-resend when MAIL_PROVIDER is resend", () => {
+  it("points a repository without the module at npm run gato -- add mail-resend when MAIL_PROVIDER is resend", () => {
     expect(
       checkEnv({ ...BASE, MAIL_PROVIDER: "resend" }, [], {
         mailTransports: [],
@@ -140,7 +140,7 @@ describe("mail-resend env through checkEnv", () => {
         {
           name: "MAIL_PROVIDER",
           message:
-            'mail transport "resend" is provided by module "mail-resend"; run npx gato add mail-resend',
+            'mail transport "resend" is provided by module "mail-resend"; run npm run gato -- add mail-resend',
         },
       ],
     });

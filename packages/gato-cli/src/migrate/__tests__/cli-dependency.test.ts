@@ -58,7 +58,7 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
-  it("adds a missing entry with any version and keeps the other entries", () => {
+  it("adds a missing entry with a caret on the running version and keeps the other entries", () => {
     expect(
       migrateCliDependency(
         {
@@ -72,7 +72,7 @@ describe("migrateCliDependency (M4)", () => {
       pkg: {
         name: "acme-shop",
         dependencies: { zod: "^4.3.6" },
-        devDependencies: { vitest: "^4.0.0", "gato-cli": "*" },
+        devDependencies: { vitest: "^4.0.0", "gato-cli": "^0.21.0" },
       },
       changed: true,
     });
@@ -80,7 +80,7 @@ describe("migrateCliDependency (M4)", () => {
 
   it("adds devDependencies to a package.json without them", () => {
     expect(migrateCliDependency({ name: "acme-shop" }, "0.21.0")).toEqual({
-      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "*" } },
+      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "^0.21.0" } },
       changed: true,
     });
   });
@@ -121,7 +121,7 @@ describe("migrateCliDependency (M4)", () => {
     expect(Object.keys(pkg.devDependencies as object)).toEqual(keys);
     expect(pkg.devDependencies).toEqual({
       ...devDependencies,
-      "gato-cli": "*",
+      "gato-cli": "^0.21.0",
     });
   });
 
@@ -144,7 +144,7 @@ describe("migrateCliDependency (M4)", () => {
   });
 
   it.each([["dev"], ["0.0.0-test"], ["0.21.0-beta.1"], [""]])(
-    "adds a missing entry when the running version %j is not plain x.y.z",
+    "adds a missing entry with any version when the running version %j is not plain x.y.z",
     (running) => {
       expect(migrateCliDependency({ devDependencies: {} }, running)).toEqual({
         pkg: { devDependencies: { "gato-cli": "*" } },
@@ -186,7 +186,7 @@ describe("migrateCliDependency (M4)", () => {
   it("a second pass after adding the entry changes nothing", () => {
     const first = migrateCliDependency({ name: "acme-shop" }, "0.21.0");
     expect(migrateCliDependency(first.pkg, "0.21.0")).toEqual({
-      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "*" } },
+      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "^0.21.0" } },
       changed: false,
     });
   });
@@ -252,7 +252,9 @@ describe("migrateCliDependency (M4)", () => {
     ["^0.19.0 || ^0.20.0"],
     ["latest"],
     ["workspace:*"],
-    ["*"],
+    ["file:../gato-cli-0.20.0.tgz"],
+    ["git+https://github.com/webamigos/gatojs.git#v0.20.0"],
+    ["github:webamigos/gatojs"],
   ])("leaves the range %s it cannot parse unchanged", (range) => {
     expect(migrateCliDependency(dependency(range), "0.21.0")).toEqual({
       pkg: { devDependencies: { "gato-cli": range } },
@@ -279,6 +281,26 @@ describe("migrateCliDependency (M4)", () => {
     (running) => {
       expect(migrateCliDependency(dependency("^0.20.0"), running)).toEqual({
         pkg: { devDependencies: { "gato-cli": "^0.20.0" } },
+        changed: false,
+      });
+    },
+  );
+
+  it.each([
+    ["0.42.0", "^0.42.0"],
+    ["1.0.0", "^1.0.0"],
+  ])("replaces * with a caret on the running %s", (running, expected) => {
+    expect(migrateCliDependency(dependency("*"), running)).toEqual({
+      pkg: { devDependencies: { "gato-cli": expected } },
+      changed: true,
+    });
+  });
+
+  it.each([["dev"], ["0.0.0-test"], [""]])(
+    "leaves * when the running version %j is not plain x.y.z",
+    (running) => {
+      expect(migrateCliDependency(dependency("*"), running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": "*" } },
         changed: false,
       });
     },
@@ -337,11 +359,11 @@ describe("migrateCliDependency (M4)", () => {
     },
   );
 
-  test.prop([fc.string()])(
-    "a missing entry is added with any version whatever version runs",
+  test.prop([versionArbitrary])(
+    "a missing entry is added with a caret on the running version",
     (running) => {
       expect(migrateCliDependency({}, running)).toEqual({
-        pkg: { devDependencies: { "gato-cli": "*" } },
+        pkg: { devDependencies: { "gato-cli": `^${running}` } },
         changed: true,
       });
     },

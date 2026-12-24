@@ -19,6 +19,7 @@ import {
   makeTempDir,
   removeTempDirs,
 } from "./helpers.js";
+import { commitAll } from "./migration-fixture.js";
 import { runProcess, type Outcome } from "./run-process.js";
 
 // WHY: the test bundles src/bin.ts once with esbuild and runs it with node; a loaded runner needs more than 5 s.
@@ -86,7 +87,7 @@ beforeAll(async () => {
   await bundleCli({
     outfile: bundle,
     distribution: "bundle",
-    version: "0.0.0-test",
+    version: "0.42.0",
   });
 });
 
@@ -129,6 +130,18 @@ describe("the bundled CLI: doctor in a project without gato-cli", () => {
     );
   });
 
+  it("doctor --files says nothing about gato-cli when package.json has conflict markers", async () => {
+    await writeState(dir, state({}));
+    await put(
+      "package.json",
+      '{\n  "devDependencies": {\n<<<<<<< project\n    "yaml": "^9.0.0"\n=======\n    "yaml": "^2.1.0"\n>>>>>>> v0.2.0\n  }\n}\n',
+    );
+    const outcome = await cli(["doctor", "--files"]);
+    expect(outcome.code).toBe(0);
+    expect(outcome.stdout).toContain("GatoJS files: no changes");
+    expect(outcome.stdout + outcome.stderr).not.toContain("gato-cli");
+  });
+
   it("doctor --files names npm install when gato-cli is declared but not installed", async () => {
     await writeState(dir, state({}));
     await put("package.json", '{ "devDependencies": { "gato-cli": "*" } }\n');
@@ -169,7 +182,7 @@ describe("the bundled CLI: update in a project without gato-cli", () => {
       "--no-install",
     ]);
     expect(outcome.code, outcome.stderr).toBe(0);
-    expect(await devDependencies()).toEqual({ "gato-cli": "*" });
+    expect(await devDependencies()).toEqual({ "gato-cli": "^0.42.0" });
     expect(warnings(outcome)).toEqual([NOT_INSTALLED]);
   });
 
@@ -186,8 +199,70 @@ describe("the bundled CLI: update in a project without gato-cli", () => {
       "--no-install",
     ]);
     expect(outcome.code, outcome.stderr).toBe(0);
-    expect(await devDependencies()).toEqual({ "gato-cli": "*" });
+    expect(await devDependencies()).toEqual({ "gato-cli": "^0.42.0" });
     expect(warnings(outcome)).toEqual([NOT_INSTALLED]);
+  });
+});
+
+describe("the bundled CLI: update that merges package.json", () => {
+  const RESOLVE_LINE =
+    "Resolve the conflicts, then run: npm run gato -- generate && npm install";
+
+  function kitWith(devDependencies: Record<string, string>) {
+    return async (kitDir: string): Promise<void> => {
+      const path = join(kitDir, "gato/modules/core.json");
+      const manifest = JSON.parse(await readFile(path, "utf8")) as Record<
+        string,
+        unknown
+      >;
+      await writeFile(
+        path,
+        JSON.stringify({ ...manifest, devDependencies }, null, 2),
+      );
+      await cp(bundle, join(kitDir, ".gato/bin/gato.mjs"));
+    };
+  }
+
+  function update(kitDir: string): Promise<Outcome> {
+    return cli(["update", "0.2.0", "--source", kitDir, "--no-install"]);
+  }
+
+  it("adds gato-cli next to a bumped fast-check and exits 0", async () => {
+    const kitDir = await makeTaggedKit(
+      kitWith({ "fast-check": "^4.11.1", vitest: "^4.0.0" }),
+      kitWith({ "fast-check": "^4.0.0", vitest: "^4.0.0" }),
+    );
+    dir = await createProjectFromTag(kitDir, "app", []);
+    const outcome = await update(kitDir);
+    expect(outcome.code, outcome.stdout + outcome.stderr).toBe(0);
+    const raw = await readFile(join(dir, "package.json"), "utf8");
+    expect(
+      Object.entries(
+        (JSON.parse(raw) as { devDependencies: Record<string, string> })
+          .devDependencies,
+      ),
+    ).toEqual([
+      ["fast-check", "^4.11.1"],
+      ["gato-cli", "^0.42.0"],
+      ["vitest", "^4.0.0"],
+    ]);
+  });
+
+  it("names only the conflict when package.json has one", async () => {
+    const kitDir = await makeTaggedKit(
+      kitWith({ yaml: "^2.1.0" }),
+      kitWith({ yaml: "^2.0.0" }),
+    );
+    dir = await createProjectFromTag(kitDir, "app", []);
+    const path = join(dir, "package.json");
+    const text = await readFile(path, "utf8");
+    await writeFile(path, text.replace("^2.0.0", "^9.0.0"));
+    await commitAll(dir, "project");
+    const outcome = await update(kitDir);
+    expect(outcome.code).toBe(1);
+    expect(outputLines(outcome)).toContain(RESOLVE_LINE);
+    expect(await readFile(path, "utf8")).toContain("<<<<<<<");
+    expect(outcome.stdout + outcome.stderr).not.toContain("gato-cli");
   });
 });
 

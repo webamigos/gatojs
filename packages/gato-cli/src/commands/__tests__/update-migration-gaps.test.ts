@@ -39,8 +39,6 @@ const LEFTOVERS_HEADER =
   "These files still mention the .wa/ layout; update them by hand:";
 const INSTALL_LINE =
   "Run npm install: package.json now asks for gato-cli ^0.21.0 and package-lock.json does not yet";
-const ADDED_INSTALL_LINE =
-  "Run npm install: package.json now asks for gato-cli * and package-lock.json does not yet";
 const MOVE_STEP = "migrate: move .wa/kit.json to .gato/state.json";
 const DROP_STEP = "migrate: remove .wa/kit.json; keep .gato/state.json";
 const BACKUP_STEP =
@@ -297,7 +295,7 @@ describe("leftovers on a successful migration", () => {
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
-      ADDED_INSTALL_LINE,
+      INSTALL_LINE,
     ]);
   });
 
@@ -313,13 +311,16 @@ describe("--dry-run lists every migration step", () => {
     const dir = await makeLegacyProject();
     await runUpdate(dir, { dryRun: true });
     const all = lines();
-    expect(all.slice(0, all.indexOf(DRY_HEADER) + 1)).toEqual([
+    const beforePlan = all.slice(0, all.indexOf(DRY_HEADER) + 1);
+    expect(beforePlan.filter((line) => line !== ADD_CLI_STEP)).toEqual([
       MOVE_STEP,
       ...REGION_STEPS,
       SCRIPTS_STEP,
-      ADD_CLI_STEP,
       GITIGNORE_STEP,
       DRY_HEADER,
+    ]);
+    expect(beforePlan.filter((line) => line === ADD_CLI_STEP)).toEqual([
+      ADD_CLI_STEP,
     ]);
   });
 
@@ -384,7 +385,7 @@ describe("a half-migrated project still runs the checks after writing", () => {
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/bin/gato.mjs && rmdir .gato/bin",
-      ADDED_INSTALL_LINE,
+      INSTALL_LINE,
     ]);
   });
 
@@ -631,7 +632,7 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
     expect(existsSync(join(setup.dir, ".gato/state.json.bak"))).toBe(false);
   });
 
-  it("adds gato-cli with any version and asks for npm install", async () => {
+  it("adds gato-cli with a caret on the running version and asks for npm install", async () => {
     const setup = await plainProject();
     expect(await plainUpdate(setup)).toEqual({ exitCode: 0 });
     expect(
@@ -640,9 +641,9 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
           devDependencies: Record<string, string>;
         }
       ).devDependencies,
-    ).toEqual({ "gato-cli": "*" });
+    ).toEqual({ "gato-cli": "^0.21.0" });
     expect(lines()).toContain(ADD_CLI_STEP);
-    expect(lines()).toContain(ADDED_INSTALL_LINE);
+    expect(lines()).toContain(INSTALL_LINE);
   });
 
   it("names the added gato-cli once on a dry run and writes nothing", async () => {
@@ -709,7 +710,7 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
       ),
     ).toEqual([
       ["@types/node", "^22.0.0"],
-      ["gato-cli", "*"],
+      ["gato-cli", "^0.21.0"],
       ["vitest", "^4.0.0"],
       ["yaml", "^2.1.0"],
     ]);

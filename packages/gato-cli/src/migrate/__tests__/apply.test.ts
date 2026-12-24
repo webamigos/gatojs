@@ -324,37 +324,41 @@ describe("migrationOverlay", () => {
     return dir;
   }
 
-  it("adds a missing gato-cli with its own step and any version as the range", async () => {
+  it("leaves a missing gato-cli out, because the entry is added after the merge", async () => {
     const dir = await projectWithPackageJson({ name: "acme" });
     expect(await overlayOf(dir, "0.21.0")).toEqual({
-      files: ["package.json"],
-      steps: ["migrate: add gato-cli to package.json"],
-      cliDependencyRange: "*",
+      files: [],
+      steps: [],
+      cliDependencyRange: null,
     });
   });
 
-  it("holds the package.json with the added entry and leaves the file on disk", async () => {
-    const dir = await projectWithPackageJson({ name: "acme" });
+  it("holds the renamed scripts without the missing gato-cli and leaves the file on disk", async () => {
+    const dir = await projectWithPackageJson({
+      scripts: { wa: "node .wa/bin/wa.mjs" },
+    });
     const { files } = await migrationOverlay(dir, "0.21.0");
     expect(JSON.parse(String(files.get("package.json")))).toEqual({
-      name: "acme",
-      devDependencies: { "gato-cli": "*" },
+      scripts: { gato: "node .gato/bin/gato.mjs" },
     });
     expect(await readFile(join(dir, "package.json"), "utf8")).toBe(
-      '{"name":"acme"}',
+      '{"scripts":{"wa":"node .wa/bin/wa.mjs"}}',
     );
   });
 
-  it("gives the new caret and the set step for a moved range", async () => {
-    const dir = await projectWithPackageJson({
-      devDependencies: { "gato-cli": "^0.20.0" },
-    });
-    expect(await overlayOf(dir, "0.21.0")).toEqual({
-      files: ["package.json"],
-      steps: ["migrate: set gato-cli to ^0.21.0 in package.json"],
-      cliDependencyRange: "^0.21.0",
-    });
-  });
+  it.each(["^0.20.0", "*"])(
+    "gives the new caret and the set step for %s",
+    async (range) => {
+      const dir = await projectWithPackageJson({
+        devDependencies: { "gato-cli": range },
+      });
+      expect(await overlayOf(dir, "0.21.0")).toEqual({
+        files: ["package.json"],
+        steps: ["migrate: set gato-cli to ^0.21.0 in package.json"],
+        cliDependencyRange: "^0.21.0",
+      });
+    },
+  );
 
   it.each([
     ["a missing entry", { name: "acme" }],

@@ -69,6 +69,14 @@ describe("doctorLocalCli", () => {
     expect(await lines()).toEqual([NOT_INSTALLED]);
   });
 
+  it("prints nothing for a package.json with conflict markers and no bin", async () => {
+    await put(
+      "package.json",
+      '{\n  "devDependencies": {\n<<<<<<< project\n    "yaml": "^9.0.0"\n=======\n    "yaml": "^2.1.0"\n>>>>>>> v0.2.0\n  }\n}\n',
+    );
+    expect(await lines()).toEqual([]);
+  });
+
   it("counts a dangling bin link as not installed", async () => {
     await put("package.json", DEV);
     await linkBin("../gato-cli/dist/gato.mjs");

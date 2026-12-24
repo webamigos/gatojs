@@ -11,6 +11,20 @@ const PROD = '{ "dependencies": { "gato-cli": "^1.0.0" } }';
 const WITHOUT =
   '{ "dependencies": { "zod": "^4" }, "devDependencies": { "vitest": "^4" } }';
 
+const CONFLICTED = `{
+  "devDependencies": {
+<<<<<<< project
+    "gato-cli": "^1.0.0",
+    "vitest": "^4.0.0"
+||||||| v0.1.0
+    "vitest": "^4.0.0"
+=======
+    "vitest": "^4.1.0"
+>>>>>>> v0.2.0
+  }
+}
+`;
+
 describe("localCliLines", () => {
   it.each([
     ["devDependencies", DEV],
@@ -52,8 +66,6 @@ describe("localCliLines", () => {
 
   it.each([
     ["no package.json", null],
-    ["text that is not JSON", "{ not json"],
-    ["an empty file", ""],
     ["JSON null", "null"],
     ["a JSON array", "[]"],
     ["a JSON string", '"gato-cli"'],
@@ -64,6 +76,22 @@ describe("localCliLines", () => {
     expect(
       localCliLines({ packageJson, binInstalled: true, workspaceCli: false }),
     ).toEqual([NOT_DECLARED]);
+  });
+
+  it.each([
+    ["conflict markers", CONFLICTED],
+    ["text that is not JSON", "{ not json"],
+    ["an empty file", ""],
+  ])("is silent for a package.json with %s", (_name, packageJson) => {
+    const silent: string[] = [];
+    for (const binInstalled of [true, false]) {
+      for (const workspaceCli of [true, false]) {
+        silent.push(
+          ...localCliLines({ packageJson, binInstalled, workspaceCli }),
+        );
+      }
+    }
+    expect(silent).toEqual([]);
   });
 
   it("is silent in the GatoJS repository with the bin", () => {

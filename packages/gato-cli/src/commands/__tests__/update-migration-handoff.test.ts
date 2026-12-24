@@ -217,7 +217,7 @@ describe("generate failing after a migration wrote files", () => {
         "Updated to GatoJS 2.0.0, but generate failed. Run: npm install, then npm run gato -- generate",
         "To undo the whole update: git restore . && git clean -fd",
         "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
-        "Run npm install: package.json now asks for gato-cli * and package-lock.json does not yet",
+        "Run npm install: package.json now asks for gato-cli ^0.21.0 and package-lock.json does not yet",
       ].join("\n"),
     );
   });
