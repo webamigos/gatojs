@@ -64,7 +64,7 @@ const EXECUTABLE_PATHS: RegExp[] = [
 const NOT_EXECUTABLE_PATHS: RegExp[] = [
   /^\.gato\/bin\//,
   /(?:^|\/)__tests__\//,
-  /\.test\./,
+  /\.test\.(?:ts|[cm]?js)$/,
   /\.md$/,
 ];
 

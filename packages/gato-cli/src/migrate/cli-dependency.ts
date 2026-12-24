@@ -1,3 +1,4 @@
+import { compareCodePoint } from "../compare.js";
 import { asRecord } from "./package-json.js";
 import type { PackageJson, PackageJsonMigration } from "./package-json.js";
 
@@ -51,27 +52,28 @@ export function declaredCliRange(pkg: PackageJson): string | null {
   return typeof range === "string" ? range : null;
 }
 
-function withCliRange(pkg: PackageJson, range: string): PackageJsonMigration {
-  return {
-    pkg: {
-      ...pkg,
-      devDependencies: {
-        ...asRecord(pkg.devDependencies),
-        [CLI_PACKAGE]: range,
-      },
-    },
-    changed: true,
-  };
+function withMissingCli(devDependencies: PackageJson): PackageJson {
+  const entries = Object.entries(devDependencies);
+  const later = entries.findIndex(
+    ([name]) => compareCodePoint(name, CLI_PACKAGE) === 1,
+  );
+  const position = later === -1 ? entries.length : later;
+  entries.splice(position, 0, [CLI_PACKAGE, ANY_VERSION]);
+  return Object.fromEntries(entries);
 }
 
 export function migrateCliDependency(
   pkg: PackageJson,
   runningVersion: string,
 ): PackageJsonMigration {
-  const range = asRecord(pkg.devDependencies)?.[CLI_PACKAGE];
+  const devDependencies = asRecord(pkg.devDependencies) ?? {};
+  const range = devDependencies[CLI_PACKAGE];
   if (range === undefined) {
     return asRecord(pkg.dependencies)?.[CLI_PACKAGE] === undefined
-      ? withCliRange(pkg, ANY_VERSION)
+      ? {
+          pkg: { ...pkg, devDependencies: withMissingCli(devDependencies) },
+          changed: true,
+        }
       : { pkg, changed: false };
   }
   const running = parseVersion(runningVersion);
@@ -82,5 +84,14 @@ export function migrateCliDependency(
   ) {
     return { pkg, changed: false };
   }
-  return withCliRange(pkg, `^${runningVersion}`);
+  return {
+    pkg: {
+      ...pkg,
+      devDependencies: {
+        ...devDependencies,
+        [CLI_PACKAGE]: `^${runningVersion}`,
+      },
+    },
+    changed: true,
+  };
 }

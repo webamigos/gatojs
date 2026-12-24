@@ -595,12 +595,11 @@ export async function update(
   const undoLines = migrating
     ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)]
     : [UNDO_LINE];
-  const installLine =
-    overlay.cliDependencyRange === null
-      ? []
-      : [
-          `Run npm install: package.json now asks for gato-cli ${overlay.cliDependencyRange} and package-lock.json does not yet`,
-        ];
+  const installLine = overlay.cliDependencyRange
+    ? [
+        `Run npm install: package.json now asks for gato-cli ${overlay.cliDependencyRange} and package-lock.json does not yet`,
+      ]
+    : [];
 
   if (hasConflict) {
     if (migrating) {

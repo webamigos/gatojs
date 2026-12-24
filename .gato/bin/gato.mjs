@@ -22309,13 +22309,15 @@ var MESSAGES_SECTION = [
   "Messages",
   "Override any message of core and modules per locale in `src/gato.messages.ts` with `defineMessageOverrides`; keys live in `src/app/messages/` and `src/features/<module>/i18n/`. Email copy is under `<module>.emails.<name>`."
 ];
-var LOCALES_SECTION = [
-  "Locales",
-  "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English."
-];
 var MARKDOWN_INTRO = "Change GatoJS behaviour through these keys, not by editing Gato files (skill: `.agents/skills/gato-extend/SKILL.md`). A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release. Labels and descriptions live in each module's `extension-points.json`.";
 function renderTextSection([heading, sentence]) {
   return [`## ${heading}`, "", sentence, ""];
+}
+function localesSection() {
+  return renderTextSection([
+    "Locales",
+    "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `npx gato locales <codes> [--default <code>]`; `npx gato locales fill <code>` copies missing keys from English."
+  ]);
 }
 function webhookCell(row) {
   if (row.webhookDeprecated !== void 0) {
@@ -22350,10 +22352,7 @@ function renderExtensionPointsMarkdown(catalog) {
       "",
       ...renderMarkdownTable(kind, catalog[kind]),
       "",
-      ...kind === "emails" ? [
-        ...renderTextSection(MESSAGES_SECTION),
-        ...renderTextSection(LOCALES_SECTION)
-      ] : []
+      ...kind === "emails" ? [...renderTextSection(MESSAGES_SECTION), ...localesSection()] : []
     ])
   ].join("\n");
 }
@@ -24995,28 +24994,38 @@ function declaredCliRange(pkg) {
   const range = asRecord(pkg.devDependencies)?.[CLI_PACKAGE2];
   return typeof range === "string" ? range : null;
 }
-function withCliRange(pkg, range) {
-  return {
-    pkg: {
-      ...pkg,
-      devDependencies: {
-        ...asRecord(pkg.devDependencies),
-        [CLI_PACKAGE2]: range
-      }
-    },
-    changed: true
-  };
+function withMissingCli(devDependencies) {
+  const entries = Object.entries(devDependencies);
+  const later = entries.findIndex(
+    ([name]) => compareCodePoint(name, CLI_PACKAGE2) === 1
+  );
+  const position = later === -1 ? entries.length : later;
+  entries.splice(position, 0, [CLI_PACKAGE2, ANY_VERSION]);
+  return Object.fromEntries(entries);
 }
 function migrateCliDependency(pkg, runningVersion) {
-  const range = asRecord(pkg.devDependencies)?.[CLI_PACKAGE2];
+  const devDependencies = asRecord(pkg.devDependencies) ?? {};
+  const range = devDependencies[CLI_PACKAGE2];
   if (range === void 0) {
-    return asRecord(pkg.dependencies)?.[CLI_PACKAGE2] === void 0 ? withCliRange(pkg, ANY_VERSION) : { pkg, changed: false };
+    return asRecord(pkg.dependencies)?.[CLI_PACKAGE2] === void 0 ? {
+      pkg: { ...pkg, devDependencies: withMissingCli(devDependencies) },
+      changed: true
+    } : { pkg, changed: false };
   }
   const running = parseVersion2(runningVersion);
   if (typeof range !== "string" || running === null || !rangeExcludes(range, running)) {
     return { pkg, changed: false };
   }
-  return withCliRange(pkg, `^${runningVersion}`);
+  return {
+    pkg: {
+      ...pkg,
+      devDependencies: {
+        ...devDependencies,
+        [CLI_PACKAGE2]: `^${runningVersion}`
+      }
+    },
+    changed: true
+  };
 }
 
 // src/migrate/gitignore.ts
@@ -26196,9 +26205,9 @@ async function update(options) {
   });
   [...migrationSteps, ...installing2, ...report].forEach((line) => log(line));
   const undoLines = migrating ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)] : [UNDO_LINE];
-  const installLine = overlay.cliDependencyRange === null ? [] : [
+  const installLine = overlay.cliDependencyRange ? [
     `Run npm install: package.json now asks for gato-cli ${overlay.cliDependencyRange} and package-lock.json does not yet`
-  ];
+  ] : [];
   if (hasConflict) {
     if (migrating) {
       (await leftoverLines(projectDir)).forEach((line) => log(line));

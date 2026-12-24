@@ -256,7 +256,7 @@ Override any message of core and modules per locale in `src/gato.messages.ts` wi
 
 ## Locales
 
-A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `gato locales <codes> [--default <code>]`; `gato locales fill <code>` copies missing keys from English.
+A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `npx gato locales <codes> [--default <code>]`; `npx gato locales fill <code>` copies missing keys from English.
 
 ## Dev console tabs
 
