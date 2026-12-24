@@ -17,6 +17,7 @@ export default defineModule({
     { action: "organization.entered", labelKey: "action-organization-entered" },
     { action: "member.invited", labelKey: "action-member-invited" },
     { action: "invitation.canceled", labelKey: "action-invitation-canceled" },
+    { action: "invitation.resent", labelKey: "action-invitation-resent" },
     { action: "invitation.accepted", labelKey: "action-invitation-accepted" },
     { action: "member.role_changed", labelKey: "action-member-role-changed" },
     { action: "member.removed", labelKey: "action-member-removed" },

@@ -39,6 +39,10 @@
       "description": "An invitation was canceled before it was accepted",
       "webhook": true
     },
+    "users.invitation-resent": {
+      "stability": "experimental",
+      "description": "A pending invitation was extended and its email was sent again; also emitted when the email could not be delivered"
+    },
     "users.banned": {
       "stability": "stable",
       "description": "A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin"

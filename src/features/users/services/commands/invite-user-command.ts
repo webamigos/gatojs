@@ -9,6 +9,7 @@ import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { signInPageUrl } from "@/shared/lib/auth/magic-link-url";
 import { prisma } from "@/shared/lib/prisma";
 import { logger } from "@/shared/lib/logger";
+import { BETTER_AUTH_DEFAULT_INVITATION_LIFETIME_MS } from "@/shared/lib/auth/invitation-lifetime";
 import { withInviteSignup } from "@/shared/lib/auth/invite-signup-scope";
 import { createWelcomeSetPasswordUrl } from "@/shared/lib/auth/welcome-set-password";
 import { getLocale } from "next-intl/server";
@@ -35,8 +36,6 @@ type InviteUserResult = OperationResult<{ userId: string }> & {
 };
 
 type WelcomeRecipient = { name: string; email: string; userId: string };
-
-const INVITATION_TTL_MS = 48 * 60 * 60 * 1000;
 
 const inviteUser = defineCommand({
   key: "users.invite",
@@ -67,7 +66,9 @@ const inviteUser = defineCommand({
         email,
         role,
         inviterId: context.userId,
-        expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+        expiresAt: new Date(
+          Date.now() + BETTER_AUTH_DEFAULT_INVITATION_LIFETIME_MS,
+        ),
       },
       select: { id: true },
     });

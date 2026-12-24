@@ -3,6 +3,7 @@
   "action-organization-entered": "Entered organization",
   "action-member-invited": "Member invited",
   "action-invitation-canceled": "Invitation canceled",
+  "action-invitation-resent": "Invitation sent again",
   "action-invitation-accepted": "Invitation accepted",
   "action-member-role-changed": "Member role changed",
   "action-member-removed": "Member removed",

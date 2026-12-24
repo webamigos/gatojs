@@ -8,6 +8,7 @@ export interface FakeTables {
   organizations: Row[];
   members: Row[];
   sessions: Row[];
+  invitations?: Row[];
 }
 
 type TableName = keyof FakeTables;
@@ -54,6 +55,20 @@ const RELATIONS: Record<TableName, Record<string, Relation>> = {
   sessions: {
     user: { table: "users", kind: "one", localKey: "userId", foreignKey: "id" },
   },
+  invitations: {
+    organization: {
+      table: "organizations",
+      kind: "one",
+      localKey: "organizationId",
+      foreignKey: "id",
+    },
+    inviter: {
+      table: "users",
+      kind: "one",
+      localKey: "inviterId",
+      foreignKey: "id",
+    },
+  },
 };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -79,9 +94,41 @@ function sortDirection(value: unknown): "asc" | "desc" {
   return value;
 }
 
+function matchesInsensitively(value: unknown, pattern: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    typeof pattern === "string" &&
+    value.toLowerCase() === pattern.replace(/\\(.)/g, "$1").toLowerCase()
+  );
+}
+
+const ORDER_OPERATORS: Record<string, (difference: number) => boolean> = {
+  gt: (difference) => difference > 0,
+  gte: (difference) => difference >= 0,
+  lt: (difference) => difference < 0,
+  lte: (difference) => difference <= 0,
+};
+
+function matchesOrder(
+  accepts: (difference: number) => boolean,
+  value: unknown,
+  operand: unknown,
+): boolean {
+  if (value === null || value === undefined) {
+    return false;
+  }
+  if (!(value instanceof Date) || !(operand instanceof Date)) {
+    throw new Error("fake-prisma: only dates can be ordered");
+  }
+  return accepts(value.getTime() - operand.getTime());
+}
+
 function matchesScalar(value: unknown, condition: unknown): boolean {
   if (!isPlainObject(condition)) {
     return sameValue(value, condition);
+  }
+  if (condition.mode === "insensitive") {
+    return matchesInsensitively(value, condition.equals);
   }
   return Object.entries(condition).every(([operator, operand]) => {
     if (operator === "equals") {
@@ -96,16 +143,21 @@ function matchesScalar(value: unknown, condition: unknown): boolean {
     if (operator === "notIn") {
       return !(operand as unknown[]).some((item) => sameValue(value, item));
     }
+    const accepts = ORDER_OPERATORS[operator];
+    if (accepts !== undefined) {
+      return matchesOrder(accepts, value, operand);
+    }
     throw new Error(`fake-prisma: unsupported operator ${operator}`);
   });
 }
 
 export function createFakePrisma(initial: FakeTables) {
-  const tables: FakeTables = {
+  const tables: Required<FakeTables> = {
     users: initial.users.map((row) => ({ ...row })),
     organizations: initial.organizations.map((row) => ({ ...row })),
     members: initial.members.map((row) => ({ ...row })),
     sessions: initial.sessions.map((row) => ({ ...row })),
+    invitations: (initial.invitations ?? []).map((row) => ({ ...row })),
   };
 
   function related(table: TableName, row: Row, field: string): Row[] {
@@ -349,6 +401,7 @@ export function createFakePrisma(initial: FakeTables) {
     organization: model("organizations"),
     member: model("members"),
     session: model("sessions"),
+    invitation: model("invitations"),
     $transaction: vi.fn(async (operations: unknown) => {
       if (typeof operations === "function") {
         return (operations as (client: unknown) => unknown)(prisma);

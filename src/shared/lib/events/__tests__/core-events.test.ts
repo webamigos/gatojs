@@ -6,7 +6,7 @@ function accepts(name: keyof typeof coreEvents, payload: unknown): boolean {
 }
 
 describe("coreEvents", () => {
-  it("declares exactly the twenty-five core events", () => {
+  it("declares exactly the twenty-six core events", () => {
     expect(Object.keys(coreEvents).sort()).toEqual([
       "account.backup-code-used",
       "account.backup-codes-regenerated",
@@ -26,6 +26,7 @@ describe("coreEvents", () => {
       "users.impersonation-stopped",
       "users.invitation-accepted",
       "users.invitation-canceled",
+      "users.invitation-resent",
       "users.invited",
       "users.password-reset-sent",
       "users.removed",
@@ -308,6 +309,24 @@ describe("coreEvents", () => {
       expect(
         accepts("users.invited", { invitationId: "i1", role: "member" }),
       ).toBe(false);
+    });
+  });
+
+  describe("users.invitation-resent", () => {
+    const resent: Record<string, { safeParse(value: unknown): object }> =
+      coreEvents;
+
+    it.each([
+      [{ invitationId: "i1", email: "a@b.c", role: "member" }, true],
+      [{ invitationId: "i1", email: "a@b.c", role: "boss" }, false],
+      [{ invitationId: "i1", role: "member" }, false],
+      [{ email: "a@b.c", role: "member" }, false],
+      [{ invitationId: "i1", email: "a@b.c" }, false],
+    ])("the payload %j is valid: %s", (payload, valid) => {
+      expect(resent["users.invitation-resent"]).toBeDefined();
+      expect(
+        resent["users.invitation-resent"]?.safeParse(payload),
+      ).toMatchObject({ success: valid });
     });
   });
 

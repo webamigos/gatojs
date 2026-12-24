@@ -32,6 +32,7 @@ describe("core user events", () => {
     "users.invited",
     "users.invitation-accepted",
     "users.invitation-canceled",
+    "users.invitation-resent",
     "users.impersonation-started",
     "users.impersonation-stopped",
   ])("%s stays an organization event", (name) => {

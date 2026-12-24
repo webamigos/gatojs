@@ -91,6 +91,7 @@ export async function getOrganizationMembersQuery(): Promise<OrganizationMembers
       role: invitation.role,
       status: invitation.status,
       expiresAt: invitation.expiresAt?.toISOString() ?? null,
+      expired: (invitation.expiresAt?.getTime() ?? 0) <= now.getTime(),
     })),
     inviteRoles: rolesAssignableTo(actor, null),
   };

@@ -42,6 +42,18 @@ export const organizationAuditSubscribers = defineSubscribers({
       });
     },
   },
+  "users.invitation-resent": {
+    id: "audit-logs.invitation-resent",
+    run: async (event) => {
+      await trackAudit({
+        ...auditOrigin(event),
+        action: "invitation.resent",
+        entityType: "invitation",
+        entityId: event.payload.invitationId,
+        newData: { email: event.payload.email, role: event.payload.role },
+      });
+    },
+  },
   "users.invitation-accepted": {
     id: "audit-logs.invitation-accepted",
     run: async (event) => {

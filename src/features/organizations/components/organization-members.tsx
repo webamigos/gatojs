@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
+import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { BusyButton } from "@/shared/components/busy-button";
 import { PageHeader } from "@/shared/components/page-header";
 import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
@@ -33,6 +35,7 @@ import type {
   OrganizationInvitationRow,
   OrganizationMemberRow,
 } from "../contracts/organization-members.types";
+import { resendInvitationCommand } from "../services/commands/resend-invitation-command";
 
 interface OrganizationMembersProps {
   organizationName: string;
@@ -61,6 +64,7 @@ export function OrganizationMembers({
   const authErrorMessage = useAuthErrorMessage();
   const router = useRouter();
   const labelOf = useRoleLabel();
+  const { run, dialog } = useServiceModeAction();
   const canManage = inviteRoles.length > 0;
 
   const [inviteEmail, setInviteEmail] = useState("");
@@ -124,6 +128,30 @@ export function OrganizationMembers({
       () => authClient.organization.cancelInvitation({ invitationId }),
       t("toast-invitation-cancelled"),
     );
+  }
+
+  async function onResendInvitation({ id, email }: OrganizationInvitationRow) {
+    setBusyId(id);
+    try {
+      const result = await run(resendInvitationCommand, { invitationId: id });
+      if (result === null) {
+        return;
+      }
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      if (result.warning === "mail-failed") {
+        toast.warning(t("toast-invitation-resend-mail-failed", { email }));
+      } else {
+        toast.success(t("toast-invitation-resent", { email }));
+      }
+      router.refresh();
+    } catch {
+      toast.error(t("toast-generic-error"));
+    } finally {
+      setBusyId(null);
+    }
   }
 
   function onRemoveMember(member: OrganizationMemberRow) {
@@ -313,27 +341,53 @@ export function OrganizationMembers({
                   {pendingInvitations.map((invitation) => (
                     <li
                       key={invitation.id}
-                      className="flex items-center gap-3 py-2"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2"
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">
+                      <span className="min-w-40 flex-1">
+                        <span
+                          className="block truncate text-sm"
+                          title={invitation.email}
+                        >
                           {invitation.email}
                         </span>
-                        <span
-                          className="block truncate text-xs text-muted-foreground"
-                          title={labelOf(invitation.role)}
-                        >
-                          {labelOf(invitation.role)}
+                        <span className="flex items-center gap-2">
+                          <span
+                            className="block truncate text-xs text-muted-foreground"
+                            title={labelOf(invitation.role)}
+                          >
+                            {labelOf(invitation.role)}
+                          </span>
+                          {invitation.expired && (
+                            <Badge variant="outline" size="sm">
+                              {t("invitation-expired")}
+                            </Badge>
+                          )}
                         </span>
                       </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busyId === invitation.id}
-                        onClick={() => onCancelInvitation(invitation.id)}
-                      >
-                        {tCommon("cancel")}
-                      </Button>
+                      <span className="ml-auto flex flex-wrap justify-end gap-1">
+                        <BusyButton
+                          variant="outline"
+                          size="sm"
+                          aria-label={t("invitation-resend-for", {
+                            email: invitation.email,
+                          })}
+                          disabled={busyId === invitation.id}
+                          onClick={() => onResendInvitation(invitation)}
+                        >
+                          {t("invitation-resend")}
+                        </BusyButton>
+                        <BusyButton
+                          variant="ghost"
+                          size="sm"
+                          aria-label={t("invitation-cancel-for", {
+                            email: invitation.email,
+                          })}
+                          disabled={busyId === invitation.id}
+                          onClick={() => onCancelInvitation(invitation.id)}
+                        >
+                          {tCommon("cancel")}
+                        </BusyButton>
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -342,6 +396,7 @@ export function OrganizationMembers({
           </CardContent>
         </Card>
       )}
+      {dialog}
     </div>
   );
 }

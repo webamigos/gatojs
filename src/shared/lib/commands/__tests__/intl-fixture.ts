@@ -20,6 +20,15 @@ const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.timezone-denied":
         "You do not have permission to change the organization settings",
       "errors.timezone-invalid": "Invalid time zone",
+      "errors.invitation-resend-failed": "Could not send the invitation again",
+      "errors.invitation-not-pending":
+        "This invitation is no longer pending. Refresh the page.",
+      "errors.invitation-already-member":
+        "This person is already a member of the organization",
+      "errors.invitation-other-active":
+        "Another invitation for this address is still valid. Send that one again or cancel it.",
+      "errors.invitation-resend-limit":
+        "This invitation was sent recently. Try again later.",
     },
     account: {
       "errors.name-invalid": "Enter your full name (1 to 100 characters).",
@@ -54,6 +63,15 @@ const MESSAGES: Record<Locale, Record<string, Record<string, string>>> = {
       "errors.timezone-failed": "Nie udało się zmienić strefy czasowej",
       "errors.timezone-denied": "Brak uprawnień do zmiany ustawień organizacji",
       "errors.timezone-invalid": "Nieprawidłowa strefa czasowa",
+      "errors.invitation-resend-failed":
+        "Nie udało się ponownie wysłać zaproszenia",
+      "errors.invitation-not-pending":
+        "To zaproszenie nie jest już oczekujące. Odśwież stronę.",
+      "errors.invitation-already-member": "Ta osoba już należy do organizacji",
+      "errors.invitation-other-active":
+        "Dla tego adresu istnieje inne ważne zaproszenie. Wyślij ponownie tamto albo je anuluj.",
+      "errors.invitation-resend-limit":
+        "To zaproszenie wysłano niedawno. Spróbuj ponownie później.",
     },
     account: {
       "errors.name-invalid": "Podaj imię i nazwisko (od 1 do 100 znaków).",

@@ -7,6 +7,9 @@ import coreEn from "@/app/messages/en.json";
 import organizationsPl from "../../i18n/pl.json";
 import organizationsEn from "../../i18n/en.json";
 
+vi.mock("../../services/commands/resend-invitation-command", () => ({
+  resendInvitationCommand: vi.fn(),
+}));
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: {
     organization: {

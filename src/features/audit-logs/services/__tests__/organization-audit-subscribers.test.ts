@@ -57,6 +57,7 @@ describe("organizationAuditSubscribers: subscriptions", () => {
       "users.impersonation-stopped",
       "users.invitation-accepted",
       "users.invitation-canceled",
+      "users.invitation-resent",
       "users.invited",
     ]);
   });
@@ -64,6 +65,7 @@ describe("organizationAuditSubscribers: subscriptions", () => {
   it.each([
     ["users.invited", "audit-logs.member-invited"],
     ["users.invitation-canceled", "audit-logs.invitation-canceled"],
+    ["users.invitation-resent", "audit-logs.invitation-resent"],
     ["users.invitation-accepted", "audit-logs.invitation-accepted"],
     ["organizations.member-role-changed", "audit-logs.member-role-changed"],
     ["organizations.member-removed", "audit-logs.member-removed"],
@@ -102,6 +104,7 @@ describe("organizationAuditSubscribers: subscriptions", () => {
       "users.impersonation-stopped",
       "users.invitation-accepted",
       "users.invitation-canceled",
+      "users.invitation-resent",
       "users.invited",
       "users.password-reset-sent",
       "users.removed",
@@ -132,6 +135,26 @@ describe.each([false, true])(
         action: "member.invited",
         entityType: "invitation",
         entityId: "inv-1",
+        newData: { email: "nowy@a.example", role: "member" },
+      });
+    });
+
+    it("users.invitation-resent writes invitation.resent with the email and role in newData", async () => {
+      await onlySubscriberOf("users.invitation-resent").run(
+        event(
+          "users.invitation-resent",
+          { invitationId: "inv-4", email: "nowy@a.example", role: "member" },
+          serviceMode,
+        ),
+      );
+
+      expect(onlyAuditEntry()).toEqual({
+        organizationId: "org-a",
+        actorUserId: "user-actor",
+        serviceMode,
+        action: "invitation.resent",
+        entityType: "invitation",
+        entityId: "inv-4",
         newData: { email: "nowy@a.example", role: "member" },
       });
     });
@@ -444,6 +467,10 @@ describe("organizationAuditSubscribers: impersonation attribution", () => {
 
   it.each([
     ["users.invitation-canceled", { invitationId: "inv-2" }],
+    [
+      "users.invitation-resent",
+      { invitationId: "inv-4", email: "nowy@a.example", role: "member" },
+    ],
     ["users.invitation-accepted", { invitationId: "inv-3", userId: "u-m" }],
     [
       "organizations.member-role-changed",

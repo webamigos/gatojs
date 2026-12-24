@@ -109,6 +109,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `users.impersonation-stopped` | users | stable | The impersonator ended an impersonation session, with its duration in seconds |  |
 | `users.invitation-accepted` | users | stable | An invitation was accepted by its recipient, on the acceptance page or by signing up with it; not emitted for an admin invite | yes |
 | `users.invitation-canceled` | users | stable | An invitation was canceled before it was accepted | yes |
+| `users.invitation-resent` | users | experimental | A pending invitation was extended and its email was sent again; also emitted when the email could not be delivered |  |
 | `users.invited` | users | stable | A user was invited to the organization by email | yes |
 | `users.password-reset-sent` | users | stable | An admin sent a password reset link to a user; user-scoped: organizationId is null; actorUserId is the admin |  |
 | `users.removed` | users | stable | An admin removed a user account; user-scoped: organizationId is null; actorUserId is the admin (null when removed by the admin:remove script) |  |
@@ -137,6 +138,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
 | `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
 | `jobs.run-now` | jobs | stable | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
+| `organizations.resend-invitation` | organizations | experimental | Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |

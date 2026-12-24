@@ -6,6 +6,15 @@ import { coreEvents } from "../core-events";
 import { webhookEventNames, webhookEventProblems } from "../webhook-events";
 
 describe("webhook events of the generated catalog", () => {
+  it("lists users.invitation-resent without publishing it to webhooks", () => {
+    expect(extensionPoints.events.map(({ key }) => key)).toContain(
+      "users.invitation-resent",
+    );
+    expect(webhookEventNames(extensionPoints)).not.toContain(
+      "users.invitation-resent",
+    );
+  });
+
   it("every webhook event is an organization event declared on the bus", () => {
     expect(
       webhookEventProblems({

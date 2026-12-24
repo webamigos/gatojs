@@ -29,6 +29,12 @@
   "toast-invited": "Wysłano zaproszenie do {email}",
   "toast-invite-error": "Nie udało się wysłać zaproszenia",
   "toast-invitation-cancelled": "Zaproszenie zostało anulowane",
+  "invitation-resend": "Wyślij ponownie",
+  "invitation-resend-for": "Wyślij ponownie do {email}",
+  "invitation-cancel-for": "Anuluj zaproszenie dla {email}",
+  "invitation-expired": "Wygasło",
+  "toast-invitation-resent": "Ponownie wysłano zaproszenie do {email}",
+  "toast-invitation-resend-mail-failed": "Zaproszenie przedłużono, ale wiadomość do {email} nie została wysłana. Spróbuj ponownie później.",
   "toast-member-removed": "Członek został usunięty",
   "toast-role-changed": "Rola została zmieniona",
   "accept-title": "Zaproszenie do organizacji",
@@ -66,7 +72,12 @@
     "no-access": "Brak dostępu do organizacji",
     "timezone-failed": "Nie udało się zmienić strefy czasowej",
     "timezone-denied": "Brak uprawnień do zmiany ustawień organizacji",
-    "timezone-invalid": "Nieprawidłowa strefa czasowa"
+    "timezone-invalid": "Nieprawidłowa strefa czasowa",
+    "invitation-resend-failed": "Nie udało się ponownie wysłać zaproszenia",
+    "invitation-not-pending": "To zaproszenie nie jest już oczekujące. Odśwież stronę.",
+    "invitation-already-member": "Ta osoba już należy do organizacji",
+    "invitation-other-active": "Dla tego adresu istnieje inne ważne zaproszenie. Wyślij ponownie tamto albo je anuluj.",
+    "invitation-resend-limit": "To zaproszenie wysłano niedawno. Spróbuj ponownie później."
   },
   "emails": {
     "invitation": {

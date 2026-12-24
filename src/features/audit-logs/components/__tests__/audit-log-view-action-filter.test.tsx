@@ -95,6 +95,7 @@ describe("action filter of the organization tab", () => {
       "Impersonation started",
       "Invitation accepted",
       "Invitation canceled",
+      "Invitation sent again",
       "Member invited",
       "Member removed",
       "Member role changed",

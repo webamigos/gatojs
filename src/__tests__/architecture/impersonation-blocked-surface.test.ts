@@ -95,6 +95,7 @@ const FLAGGED_COMMANDS = [
   "api-keys.create",
   "api-keys.delete",
   "api-keys.revoke",
+  "organizations.resend-invitation",
   "users.ban",
   "users.invite",
   "users.remove",

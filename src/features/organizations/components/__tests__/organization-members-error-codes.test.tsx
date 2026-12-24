@@ -19,6 +19,9 @@ const {
   mockToastError: vi.fn(),
 }));
 
+vi.mock("../../services/commands/resend-invitation-command", () => ({
+  resendInvitationCommand: vi.fn(),
+}));
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: {
     organization: {

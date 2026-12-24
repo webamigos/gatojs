@@ -4,6 +4,7 @@ import {
   readInvitationLinkValue,
   type InvitationReference,
 } from "@/shared/lib/auth/invitation-link-value";
+import { idSchema } from "@/shared/lib/ids";
 
 const invitationLinkValueSchema = z
   .string()
@@ -16,3 +17,5 @@ export const acceptInvitationSchema = z.object({
 });
 
 export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
+
+export const resendInvitationSchema = z.object({ invitationId: idSchema });

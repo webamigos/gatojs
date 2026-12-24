@@ -21,7 +21,7 @@ import { deleteOrganizationCalls } from "@/shared/lib/call-log/delete-organizati
 import { logger } from "@/shared/lib/logger";
 import { authPrisma, prisma } from "@/shared/lib/prisma";
 import { assertNotImpersonating } from "./impersonation-block";
-import { createInvitationLinkValue } from "./invitation-link";
+import { sendInvitationMail } from "./invitation-mail";
 import {
   assertInvitationAddressConfirmed,
   readInvitationRequest,
@@ -592,15 +592,12 @@ export const auth = betterAuth({
         },
       },
       async sendInvitationEmail(data, request) {
-        await sendCoreMail(request, (mail, emails, locale) =>
-          mail.sendEmail({
-            template: emails.organizationInvitationEmail,
-            to: data.email,
-            props: {
-              organizationName: data.organization.name,
-              inviterName: data.inviter.user.name,
-              acceptUrl: `${env.APP_URL.replace(/\/$/, "")}/accept-invitation/${createInvitationLinkValue(data)}`,
-            },
+        await sendCoreMail(request, (_mail, _emails, locale) =>
+          sendInvitationMail({
+            id: data.id,
+            email: data.email,
+            organizationName: data.organization.name,
+            inviterName: data.inviter.user.name,
             locale,
           }),
         );

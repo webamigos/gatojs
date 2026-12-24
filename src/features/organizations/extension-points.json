@@ -17,6 +17,10 @@
     "organizations.update-timezone": {
       "stability": "stable",
       "description": "Change the organization timezone (null = the app default); emits organizations.timezone-changed"
+    },
+    "organizations.resend-invitation": {
+      "stability": "experimental",
+      "description": "Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused"
     }
   },
   "events": {

@@ -29,6 +29,12 @@
   "toast-invited": "Invitation sent to {email}",
   "toast-invite-error": "Could not send the invitation",
   "toast-invitation-cancelled": "Invitation cancelled",
+  "invitation-resend": "Send again",
+  "invitation-resend-for": "Send again to {email}",
+  "invitation-cancel-for": "Cancel the invitation of {email}",
+  "invitation-expired": "Expired",
+  "toast-invitation-resent": "Invitation sent again to {email}",
+  "toast-invitation-resend-mail-failed": "The invitation was extended, but the email to {email} was not sent. Try again later.",
   "toast-member-removed": "Member removed",
   "toast-role-changed": "Role changed",
   "accept-title": "Organization invitation",
@@ -66,7 +72,12 @@
     "no-access": "You do not have access to this organization",
     "timezone-failed": "Could not change the time zone",
     "timezone-denied": "You do not have permission to change the organization settings",
-    "timezone-invalid": "Invalid time zone"
+    "timezone-invalid": "Invalid time zone",
+    "invitation-resend-failed": "Could not send the invitation again",
+    "invitation-not-pending": "This invitation is no longer pending. Refresh the page.",
+    "invitation-already-member": "This person is already a member of the organization",
+    "invitation-other-active": "Another invitation for this address is still valid. Send that one again or cancel it.",
+    "invitation-resend-limit": "This invitation was sent recently. Try again later."
   },
   "emails": {
     "invitation": {

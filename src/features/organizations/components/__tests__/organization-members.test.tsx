@@ -17,6 +17,9 @@ const {
   mockRefresh: vi.fn(),
 }));
 
+vi.mock("../../services/commands/resend-invitation-command", () => ({
+  resendInvitationCommand: vi.fn(),
+}));
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: {
     organization: {
@@ -66,6 +69,7 @@ const INVITATIONS = [
     role: "member",
     status: "pending",
     expiresAt: "2026-06-08T00:00:00.000Z",
+    expired: false,
   },
   {
     id: "inv-2",
@@ -73,6 +77,7 @@ const INVITATIONS = [
     role: "member",
     status: "canceled",
     expiresAt: "2026-06-01T00:00:00.000Z",
+    expired: false,
   },
 ];
 

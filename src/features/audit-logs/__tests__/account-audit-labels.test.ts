@@ -6,6 +6,12 @@ import auditLogsModule from "../module";
 
 const ACTIONS = [
   [
+    "invitation.resent",
+    "action-invitation-resent",
+    "Ponownie wysłano zaproszenie",
+    "Invitation sent again",
+  ],
+  [
     "account.profile_updated",
     "action-account-profile-updated",
     "Zaktualizowano profil",
@@ -55,7 +61,7 @@ const ACTIONS = [
   ],
 ] as const;
 
-describe("labels of the account audit actions", () => {
+describe("labels of the invitation and account audit actions", () => {
   it.each(ACTIONS)(
     "declares %s once with the label key %s",
     (action, labelKey) => {

@@ -38,6 +38,16 @@ function organizationWith(user: Record<string, unknown>) {
   };
 }
 
+function pendingInvitation(expiresAt: Date | null) {
+  return {
+    id: "inv-1",
+    email: "bob@example.com",
+    role: "member",
+    status: "pending",
+    expiresAt,
+  };
+}
+
 describe("getOrganizationMembersQuery", () => {
   beforeEach(() => {
     mockFindUniqueOrThrow.mockReset();
@@ -130,5 +140,49 @@ describe("getOrganizationMembersQuery", () => {
     expect((await getOrganizationMembersQuery()).members[0]?.suspended).toBe(
       false,
     );
+  });
+
+  it.each([
+    ["2026-12-23T11:59:59.999Z", true],
+    ["2026-12-23T12:00:00.000Z", true],
+    ["2026-12-23T12:00:00.001Z", false],
+  ])(
+    "at 2026-12-23T12:00:00.000Z a pending invitation valid until %s is expired: %s",
+    async (expiresAt, expired) => {
+      vi.useFakeTimers({
+        toFake: ["Date"],
+        now: new Date("2026-12-23T12:00:00.000Z"),
+      });
+      mockFindUniqueOrThrow.mockResolvedValue({
+        ...organizationWith({ banned: false, banExpires: null }),
+        invitations: [pendingInvitation(new Date(expiresAt))],
+      });
+
+      const { invitations } = await getOrganizationMembersQuery().finally(() =>
+        vi.useRealTimers(),
+      );
+
+      expect(invitations).toEqual([
+        {
+          id: "inv-1",
+          email: "bob@example.com",
+          role: "member",
+          status: "pending",
+          expiresAt,
+          expired,
+        },
+      ]);
+    },
+  );
+
+  it("a pending invitation without an expiry date is expired", async () => {
+    mockFindUniqueOrThrow.mockResolvedValue({
+      ...organizationWith({ banned: false, banExpires: null }),
+      invitations: [pendingInvitation(null)],
+    });
+
+    const { invitations } = await getOrganizationMembersQuery();
+
+    expect(invitations[0]).toMatchObject({ expiresAt: null, expired: true });
   });
 });

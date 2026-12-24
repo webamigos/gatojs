@@ -80,6 +80,7 @@ describe("users extension points", () => {
         "users.invited",
         "users.invitation-accepted",
         "users.invitation-canceled",
+        "users.invitation-resent",
       ]),
     );
   });

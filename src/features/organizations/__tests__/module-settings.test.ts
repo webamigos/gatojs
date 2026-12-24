@@ -97,6 +97,45 @@ describe("organizations module: settings extension points", () => {
   });
 });
 
+describe("organizations module: sending an invitation again", () => {
+  it("declares and documents the command organizations.resend-invitation", () => {
+    expect(organizationsModule.commands).toContain(
+      "organizations.resend-invitation",
+    );
+    expect(
+      catalog.commands?.["organizations.resend-invitation"]?.description,
+    ).toEqual(expect.stringContaining("users.invitation-resent"));
+  });
+
+  it.each([
+    ["invitation-resend", "Send again", "Wyślij ponownie"],
+    [
+      "invitation-resend-for",
+      "Send again to {email}",
+      "Wyślij ponownie do {email}",
+    ],
+    [
+      "invitation-cancel-for",
+      "Cancel the invitation of {email}",
+      "Anuluj zaproszenie dla {email}",
+    ],
+    ["invitation-expired", "Expired", "Wygasło"],
+    [
+      "toast-invitation-resent",
+      "Invitation sent again to {email}",
+      "Ponownie wysłano zaproszenie do {email}",
+    ],
+    [
+      "toast-invitation-resend-mail-failed",
+      "The invitation was extended, but the email to {email} was not sent. Try again later.",
+      "Zaproszenie przedłużono, ale wiadomość do {email} nie została wysłana. Spróbuj ponownie później.",
+    ],
+  ])("%s reads %s in en and %s in pl", (key, inEnglish, inPolish) => {
+    expect(en).toHaveProperty([key], inEnglish);
+    expect(pl).toHaveProperty([key], inPolish);
+  });
+});
+
 describe("organizations module: settings messages", () => {
   it.each(SETTINGS_KEYS)("%s exists in en and pl", (key) => {
     expect(en).toHaveProperty([key], expect.any(String));

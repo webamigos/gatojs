@@ -22,6 +22,9 @@ const {
   mockToastSuccess: vi.fn(),
 }));
 
+vi.mock("../../services/commands/resend-invitation-command", () => ({
+  resendInvitationCommand: vi.fn(),
+}));
 vi.mock("@/shared/lib/auth/client", () => ({
   authClient: {
     organization: {
@@ -76,7 +79,7 @@ const ADMIN_SELF = row({
 function invitation(
   overrides: Pick<OrganizationInvitationRow, "id" | "email" | "role">,
 ): OrganizationInvitationRow {
-  return { status: "pending", expiresAt: null, ...overrides };
+  return { status: "pending", expiresAt: null, expired: false, ...overrides };
 }
 
 function renderMembers(input: {

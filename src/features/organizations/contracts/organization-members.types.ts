@@ -14,4 +14,5 @@ export interface OrganizationInvitationRow {
   role: string;
   status: string;
   expiresAt: string | null;
+  expired: boolean;
 }

@@ -46,6 +46,31 @@ const table: [string, string, string][] = [
     "You do not have permission to change the organization settings",
   ],
   ["timezone-invalid", "Nieprawidłowa strefa czasowa", "Invalid time zone"],
+  [
+    "invitation-resend-failed",
+    "Nie udało się ponownie wysłać zaproszenia",
+    "Could not send the invitation again",
+  ],
+  [
+    "invitation-not-pending",
+    "To zaproszenie nie jest już oczekujące. Odśwież stronę.",
+    "This invitation is no longer pending. Refresh the page.",
+  ],
+  [
+    "invitation-already-member",
+    "Ta osoba już należy do organizacji",
+    "This person is already a member of the organization",
+  ],
+  [
+    "invitation-resend-limit",
+    "To zaproszenie wysłano niedawno. Spróbuj ponownie później.",
+    "This invitation was sent recently. Try again later.",
+  ],
+  [
+    "invitation-other-active",
+    "Dla tego adresu istnieje inne ważne zaproszenie. Wyślij ponownie tamto albo je anuluj.",
+    "Another invitation for this address is still valid. Send that one again or cancel it.",
+  ],
 ];
 
 describe("the text of an old invitation link", () => {

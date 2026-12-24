@@ -14,7 +14,10 @@ export default defineModule({
   ],
   routePrefixes: ["/accept-invitation", "/no-organization", "/organization"],
   public: true,
-  commands: ["organizations.update-timezone"],
+  commands: [
+    "organizations.update-timezone",
+    "organizations.resend-invitation",
+  ],
   permissions: {
     "organizations.manage-settings": {
       defaultRoles: ["owner", "admin"],

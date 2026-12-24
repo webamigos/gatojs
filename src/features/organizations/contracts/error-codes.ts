@@ -6,6 +6,11 @@ export const ORGANIZATIONS_ERROR_CODES = [
   "organizations.timezone-failed",
   "organizations.timezone-denied",
   "organizations.timezone-invalid",
+  "organizations.invitation-resend-failed",
+  "organizations.invitation-not-pending",
+  "organizations.invitation-already-member",
+  "organizations.invitation-other-active",
+  "organizations.invitation-resend-limit",
 ] as const;
 
 export type OrganizationsErrorCode = (typeof ORGANIZATIONS_ERROR_CODES)[number];
