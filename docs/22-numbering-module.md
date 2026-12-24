@@ -159,7 +159,7 @@ The module trusts its caller. These rules are yours to keep:
 4. **A short transaction.** The counter row is locked until the transaction ends. Send mail, call another service and render a PDF after it. Everyone who saves a record with the same counter waits, and every waiting save holds a connection of the database pool, so one slow transaction can slow down the whole app. Prisma's defaults set a limit: `maxWait` is 2 seconds to get a connection, `timeout` is 5 seconds for the whole transaction, the wait for the counter included. When one transaction holds the counter longer, the other saves **fail**, and the person sees the general error of the command ("The request could not be saved" in the fixture).
 5. **Several counters in one order.** When one transaction takes numbers from two definitions, take them in the same order everywhere, or two transactions can block each other. Postgres then stops one of them, and Prisma reports `P2034`: run the whole transaction again.
 6. **The default isolation level.** Do not pass `isolationLevel`: with `RepeatableRead` or `Serializable`, a save that meets another one waits first, and then fails with `P2034` if the first one commits.
-7. **One key per model and field.** Two definitions for one field have two counters that do not know about each other, so they can produce the same number, and saving fails. When a field needs two series, give each a different fixed part in the format.
+7. **One key per model and field.** Two definitions for one field have two counters that do not know about each other, so they can produce the same number, and saving fails. When a field needs two series, give each a different fixed part in the format. A second definition with the same model, field and format throws an error when its file is loaded, except in development, where files are loaded again after each change.
 
 ## The format
 
@@ -225,7 +225,7 @@ The skipped numbers are not used again by the counter, and nothing moves the cou
   },
 ```
 
-`skipped` lets a form ask "Skip 94 numbers?" before the save is final: refuse inside the transaction when `skipped` is above zero and the person has not confirmed, and send the confirmation with the second call. The refusal rolls the counter back. The fixture does not ask.
+`skipped` lets a form ask "Skip 94 numbers?" before the save is final: refuse inside the transaction when `skipped` is above zero and the person has not confirmed, and send the confirmation with the second call. Refuse with a **thrown** error, `throw codedError("<module>.<code>")` from `@/shared/lib/commands/command-errors`: it rolls the counter back. A returned `failure()` does not: the transaction commits, and the numbers stay skipped although no record was saved. The fixture does not ask.
 
 ## Show the next number
 
