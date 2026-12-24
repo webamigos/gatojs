@@ -6,6 +6,8 @@ Base when written: `afba83b9` (branch `feat/lists-last-gaps`, GatoJS 0.134.0, co
 
 Integration branches: `feat/numbering` for N1 to N3, `feat/workflows` for W1 to W6. Both start from `origin/main`. `main` gets each module once, complete.
 
+**Changes after the plan was accepted (numbering).** A manual number may be at most `maxSkip` (default 10,000) ahead of the counter; a larger one is refused with `numbering.number-too-far-ahead`. A period without free numbers gives `numbering.numbers-used-up`. Two keys with the same model, field and format are refused. The functions that move the counter do not accept the root Prisma client, only a transaction. Where a task below says something else, this paragraph is right.
+
 ## The plan in short
 
 - Two optional modules, `numbering` and `workflows`. Neither needs the other.
@@ -396,7 +398,7 @@ In the behaviors below, `A` and `B` are organizations, ANNA is `owner` of `A`, B
 
 ## N1. `numbering` module: format, periods, definition
 
-**Branch** `feat/numbering-format` · Depends on: none · Status: todo · J, 2 days · D25, D26, D28, D29
+**Branch** `feat/numbering-format` · Depends on: none · Status: built, not released · J, 2 days · D25, D26, D28, D29
 
 **Why.** All later code trusts the format. A wrong format must stop the app at start, not give two documents the same number a year later.
 
@@ -488,7 +490,7 @@ Every error starts with `numbering requests.request: `.
 
 ## N2. `numbering`: counter, manual numbers, preview
 
-**Branch** `feat/numbering-counter` · Depends on: N1 · Status: todo · S, 2 days · D19 to D24, D27, D29
+**Branch** `feat/numbering-counter` · Depends on: N1 · Status: built, not released · S, 2 days · D19 to D24, D27, D29
 
 **Why.** This is the promise of the module: no duplicates and no gaps, also when many people save at once.
 
@@ -549,7 +551,7 @@ Definition: `REQ/{n}/{MM}/{YYYY}`, monthly. Zone of `A`: `Europe/Warsaw`.
 
 ## N3. `numbering`: fixture, generated project, docs, release
 
-**Branch** `feat/numbering-release` · Depends on: N2 · Status: todo · J, 2 days
+**Branch** `feat/numbering-release` · Depends on: N2 · Status: in progress · J, 2 days
 
 **Why.** The module is for generated projects. It is done when a new project can use it, not when the tests here are green.
 
