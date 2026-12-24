@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import {
+  MAX_NUMBER_LENGTH,
   longestNumber,
   numberPattern,
   readFormat,
@@ -61,13 +62,16 @@ export interface Numbering<
   readonly manual: "format" | "free" | undefined;
 }
 
-const MAX_NUMBER_LENGTH = 64;
 const KEY_PATTERN = /^[a-z0-9-]+\.[a-z0-9-]+$/;
 
 const definitionsByKey = new Map<string, string>();
 
 function definitionProblem(
-  { key, reset }: Pick<NumberingDefinition<NumberedModel>, "key" | "reset">,
+  {
+    key,
+    format,
+    reset,
+  }: Pick<NumberingDefinition<NumberedModel>, "key" | "format" | "reset">,
   yearStartsIn: number,
   parts: readonly NumberPart[],
 ): string | undefined {
@@ -78,6 +82,9 @@ function definitionProblem(
 
   if (!KEY_PATTERN.test(key)) {
     return "the key must look like <module>.<name>";
+  }
+  if (format !== format.trim()) {
+    return "the format must not start or end with a space";
   }
   if (unknown !== undefined) {
     return `unknown token ${unknown}`;
@@ -139,7 +146,7 @@ export function defineNumbering<const Model extends NumberedModel>({
     manual,
   });
   const problem =
-    definitionProblem({ key, reset }, yearStartsIn, parts) ??
+    definitionProblem({ key, format, reset }, yearStartsIn, parts) ??
     (isKeyUsedByAnother(key, definition)
       ? "two definitions use this key"
       : undefined);

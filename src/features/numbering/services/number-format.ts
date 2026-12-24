@@ -26,6 +26,7 @@ export interface NumberFormat extends NumberingPeriod {
   readonly pattern: RegExp;
 }
 
+export const MAX_NUMBER_LENGTH = 64;
 const MAX_COUNTER_DIGITS = 9;
 const CENTURY = 2000;
 const BRACED = /(\{[^{}]*\})/;
