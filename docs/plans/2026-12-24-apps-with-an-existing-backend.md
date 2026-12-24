@@ -1,7 +1,7 @@
 # Apps with an existing backend and large files: plan
 
 Spec: [`2026-12-24-apps-with-an-existing-backend.md`](../specs/2026-12-24-apps-with-an-existing-backend.md). Base: `origin/main` at `e5185fa8`. Task mode: strict.
-Status: **draft, waits for the owner's answers to the spec's open questions.**
+Status: **accepted by the owner on 2026-12-24.** Part of the 1.0 milestone, after MCP and next to business records.
 
 Integration branch: `feat/apps-with-a-backend`, created from `origin/main` before the first task. One pull request to `main` at the end of each wave.
 
@@ -10,7 +10,7 @@ Integration branch: `feat/apps-with-a-backend`, created from `origin/main` befor
 1. `test-writer` writes the tests from the Behaviors and shows the red run for the right reason.
 2. The implementer makes them green with the tests locked.
 3. `test-reviewer` runs its checklist. Mutation testing runs once per wave on the changed files.
-4. Gates: `npm run verify`, `npm run test:integration`, `gato-code-review`. T1, T2, T3, T4 and T7 also get `gato-security-review`.
+4. Gates: `npm run verify`, `npm run test:integration`, `gato-code-review`. T1, T2, T3 and T4 also get `gato-security-review`.
 
 ## Waves
 
@@ -19,10 +19,10 @@ Integration branch: `feat/apps-with-a-backend`, created from `origin/main` befor
 | 0    | T0         | The two risky decisions are measured                              |
 | 1    | T1, T2, T3 | Large files work: browser to storage, storage to service and back |
 | 2    | T4, T5, T6 | Long work in a service, with progress on the page                 |
-| 3    | T7, T8     | Accounts move; one command starts everything                      |
+| 3    | T7, T8     | A service in any language; one command starts everything          |
 | 4    | T9, T10    | Public guides and a proof in a created project                    |
 
-T2 needs T1. T5 needs T2 and T4. T3, T4, T6, T7 and T8 are independent of each other. T9 and T10 need the rest.
+T2 needs T1. T5 needs T2 and T4. T7 needs T4 and shares its folder with T5, so it follows T5. T3, T4, T6 and T8 are independent of each other. T9 and T10 need the rest.
 
 ## Messages
 
@@ -193,32 +193,22 @@ Seams:
 5. `refresh()` while an older answer is on its way -> the older answer is ignored.
 6. The component goes away -> no call and no state change.
 
-## T7. Import of existing accounts
+## T7. The protocol page and its test vectors
 
-**Branch:** `feat/accounts-import` · Depends on: none · Status: todo
+**Branch:** `feat/service-protocol-vectors`, and a pull request to the documentation repository · Depends on: T4 · Status: todo
 
 Seams:
 
-- `scripts/accounts-import.ts`, `npm run accounts:import -- --file <path> [--apply] [--map <path>]`; it is shipped to projects.
-- Input: `{ organizations: [{ id, name, slug, createdAt? }], users: [{ id, name, email, emailVerified, passwordHash?, createdAt? }], members: [{ userId, organizationId, role }] }`.
+- `gato/examples/service/protocol-vectors.json`: `[{ name, secret, previousSecret?, now, request: { method, target, headers, body }, expected: "accepted" | "refused", signedText }]`.
+- Documentation: `concepts/service-protocol.mdx`, linked from the FastAPI guide.
 
 ### Behaviors
 
-1. One organization, two users and two members, with `--apply` -> `Created: 1 organization, 2 users, 2 members`. A user signs in with the old password.
-2. Without `--apply` -> the same summary starting with `Would create`, and no row is written.
-3. The same file again -> `Created: 0 organizations, 0 users, 0 members`, and the same map.
-4. `Anna@Example.com` when `anna@example.com` already exists and did not come from this import -> exit code 1, and no row is written.
-5. The role `editor` -> `Unknown role "editor" of member …; use owner, admin, member or a role from src/gato.config.ts`.
-6. A user object with `role: "admin"` -> it is refused: `accounts:import creates regular users only`.
-7. `passwordHash: "$2b$10$…"` -> `The password of user … cannot be moved; leave passwordHash out and ask the user for a reset`.
-8. An organization without an owner -> it is refused by name.
-9. A failure in the middle -> no row is left.
-10. The output contains no hash. The map file has mode `0600`; a path inside the repository that git does not ignore is refused.
-11. `emailVerified: false` stays `false`.
-
-### Mutations to kill
-
-- Accepting a global role -> 6. Writing outside one transaction -> 9. Comparing emails with their letter case -> 4.
+1. The TypeScript client, with the clock and the request id of a vector, sends the headers of that vector byte for byte.
+2. The Python example gives the `expected` answer for every vector.
+3. Vectors exist for: an empty body, non-ASCII text in the body, an encoded slash in the path, a query with a repeated name, an idempotency key and none, a second secret, a system call, a changed body, a changed method, another service name, a timestamp 301 seconds old, an unknown context version.
+4. The vectors contain only secrets that staging and production refuse.
+5. The page has the signed text of the first vector, and a test compares it with the file.
 
 ## T8. `dev:local` starts the service
 
@@ -244,7 +234,7 @@ Seams:
 
 - ADR: files go to a service as short-lived links, and long work is one streamed call.
 - Guide "Large files and long work in your own backend": upload, job, stream, write link, progress on the page, a newer request, deletion of files with the record, failure cases.
-- Guide "Move an existing application to GatoJS": what to move first, accounts, ids, own data, files, running both versions, the day of the change, going back.
+- A short section "Bring your own application" in the same guide: keep the service, move the pages, give users and organizations new ids, keep a map from old ids to new ones, move files under the keys of the organization, and practise on a copy first. No script.
 - The existing guide "External backend" takes its Python code from T5.
 - `gato-code-review` and `gato-security-review` get the rules from D1 and D5.
 
@@ -265,4 +255,4 @@ Everything that was unclear or missing goes back to T9.
 
 ## Versions
 
-Bumped once per wave, in its pull request: `core` minor (T4, T6, T7, T8), `storage` minor (T1, T2), `uploads` minor (T3), `jobs` patch (T6). `src/app/api/storage/links/[token]/route.ts` and `scripts/lib/accounts-import/` are proposed for the critical list in `mutation-gate.json`; a human adds them.
+Bumped once per wave, in its pull request: `core` minor (T4, T6, T8), `storage` minor (T1, T2), `uploads` minor (T3), `jobs` patch (T6). `src/app/api/storage/links/[token]/route.ts` is proposed for the critical list in `mutation-gate.json`; a human adds it.
