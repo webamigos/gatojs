@@ -322,6 +322,55 @@ describe("changing the columns", () => {
     expect(cookies()).toEqual([EMAIL_HIDDEN_COOKIE]);
   });
 
+  describe("when the browser storage is full and holds an older choice", () => {
+    const EMAIL_HIDDEN_ROLE_SHOWN_COOKIE =
+      "data-table-columns-users=%7B%22role%22%3Atrue%2C%22email%22%3Afalse%7D";
+
+    async function hideEmailAndShowRole() {
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Columns" }));
+      await user.click(await screen.findByRole("switch", { name: "Email" }));
+      await user.click(screen.getByRole("switch", { name: "Role" }));
+    }
+
+    beforeEach(() => {
+      window.localStorage.setItem(STORED_USERS, '{"role":false}');
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    });
+
+    it("the new choice stays after a reload", async () => {
+      const { unmount } = render(people({ users: { role: false } }));
+      expect(headersIn(document)).toEqual(["Name", "Email"]);
+      await hideEmailAndShowRole();
+      expect(headersIn(document)).toEqual(["Name", "Role"]);
+      expect(cookies()).toEqual([EMAIL_HIDDEN_ROLE_SHOWN_COOKIE]);
+      unmount();
+
+      const tree = people({ users: { role: true, email: false } });
+      const html = renderToString(tree);
+      expect(headersOfHtml(html)).toEqual(["Name", "Role"]);
+      const { container, onRecoverableError } = openServerPage(tree, html);
+
+      expect(headersIn(container)).toEqual(["Name", "Role"]);
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(cookies()).toEqual([EMAIL_HIDDEN_ROLE_SHOWN_COOKIE]);
+    });
+
+    it("the columns still change on the page when the older choice cannot be removed", async () => {
+      vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+        throw new DOMException("denied", "SecurityError");
+      });
+      render(people({ users: { role: false } }));
+
+      await hideEmailAndShowRole();
+
+      expect(headersIn(document)).toEqual(["Name", "Role"]);
+      expect(cookies()).toEqual([EMAIL_HIDDEN_ROLE_SHOWN_COOKIE]);
+    });
+  });
+
   it("without a storage key works on the page and stores nothing", async () => {
     render(peopleWithoutKey({ users: { role: false } }));
     expect(headersIn(document)).toEqual(["Name", "Email", "Role"]);
