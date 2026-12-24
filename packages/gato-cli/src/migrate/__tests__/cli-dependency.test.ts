@@ -85,6 +85,64 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
+  it.each([
+    [
+      "before the first later key",
+      { "@types/node": "^22", vitest: "^4.0.0", yaml: "^2.0.0" },
+      ["@types/node", "gato-cli", "vitest", "yaml"],
+    ],
+    [
+      "last without a later key",
+      { "@types/node": "^22", eslint: "^9.0.0" },
+      ["@types/node", "eslint", "gato-cli"],
+    ],
+    [
+      "first when every key is later",
+      { vitest: "^4.0.0", yaml: "^2.0.0" },
+      ["gato-cli", "vitest", "yaml"],
+    ],
+    [
+      "between a prefix and a longer name",
+      { gato: "^1.0.0", "gato-cli-extra": "^1.0.0" },
+      ["gato", "gato-cli", "gato-cli-extra"],
+    ],
+    [
+      "before the first later key of an unsorted list, which stays unsorted",
+      { yaml: "^2.0.0", "@types/node": "^22", vitest: "^4.0.0" },
+      ["gato-cli", "yaml", "@types/node", "vitest"],
+    ],
+    [
+      "after an earlier unsorted pair",
+      { eslint: "^9.0.0", "@types/node": "^22", vitest: "^4.0.0" },
+      ["eslint", "@types/node", "gato-cli", "vitest"],
+    ],
+  ])("places a missing entry %s", (_name, devDependencies, keys) => {
+    const { pkg } = migrateCliDependency({ devDependencies }, "0.21.0");
+    expect(Object.keys(pkg.devDependencies as object)).toEqual(keys);
+    expect(pkg.devDependencies).toEqual({
+      ...devDependencies,
+      "gato-cli": "*",
+    });
+  });
+
+  it("keeps the place of a moved range among unsorted keys", () => {
+    const { pkg } = migrateCliDependency(
+      {
+        devDependencies: {
+          yaml: "^2.0.0",
+          "gato-cli": "^0.20.0",
+          "@types/node": "^22",
+        },
+      },
+      "0.21.0",
+    );
+    expect(Object.entries(pkg.devDependencies as object)).toEqual([
+      ["yaml", "^2.0.0"],
+      ["gato-cli", "^0.21.0"],
+      ["@types/node", "^22"],
+    ]);
+  });
+
   it.each([["dev"], ["0.0.0-test"], ["0.21.0-beta.1"], [""]])(
     "adds a missing entry when the running version %j is not plain x.y.z",
     (running) => {

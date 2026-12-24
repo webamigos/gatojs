@@ -76,6 +76,30 @@ describe("findUnsafeNpxGato", () => {
     "npx --workspace x gato list",
     "npx --workspace=x gato list",
     "npx gato update 1.0.0 --no-install",
+    "npx -w x gato list",
+    "npx -C x gato list",
+    "npx --registry http://localhost gato list",
+    "npx --userconfig x gato list",
+    "/usr/bin/npm exec gato",
+    "npx -p gato -p x y",
+    "npm -p gato exec y",
+    "'npx gato x'",
+    '"npx gato x"',
+    "`npx gato x`",
+    "true;npx gato x",
+    "true|npx gato x",
+    "true&&npx gato x",
+    "$(npx gato x)",
+    "$(npx gato)",
+    "{npx gato}",
+    "[npx gato]",
+    "{npx gato x}",
+    "[npx gato x]",
+    "<npx gato x>",
+    "*npx gato x*",
+    "a,npx gato,x",
+    "npx gato>out",
+    "npx gato a && npx gato b",
   ])("reports %s with its path and line", (command) => {
     expect(
       findUnsafeNpxGato([
@@ -98,6 +122,15 @@ describe("findUnsafeNpxGato", () => {
     "npx --no-install --cache /tmp/x gato x",
     "npx --cache /tmp/x --no-install gato x",
     "npm --prefix x run gato -- list",
+    "mynpx gato x",
+    "npxify gato x",
+    "npx-cmd gato x",
+    "mynpm exec gato",
+    "npmrc exec gato",
+    "npm prefix gato",
+    "npm execute gato",
+    "npm --no-install exec gato",
+    "npx @acme/gato x",
   ])("accepts %s", (command) => {
     expect(
       findUnsafeNpxGato([
@@ -308,6 +341,81 @@ describe("executableFiles", () => {
     expect(pathsOf(executableFiles(dir))).toEqual([".github/workflows/x.yaml"]);
   });
 
+  it.each([
+    "deep/package.json",
+    "gato/modules/x.json",
+    ".github/workflows/x.test.yml",
+    "ci/x.yaml",
+    ".husky/pre-push",
+    ".claude/hooks/pre",
+    ".claude/settings.json",
+    "deep/x.Dockerfile",
+    "docker/x.conf",
+    "deep/docker-compose.x.yaml",
+    "docker-compose.test.yml",
+    ".lintstagedrc.json",
+    "deep/x.sh",
+    "deep/x.test.sh",
+    "deep/x.js",
+    "deep/x.mjs",
+    "deep/x.cjs",
+    "deep/.gato/bin/x.mjs",
+    "scripts/lib/x.mjs",
+    "my__tests__/x.mjs",
+    "docs/x.md.mjs",
+    "scripts/deep/x.ts",
+    "scripts/latest.ts",
+  ])("holds %s", (file) => {
+    expect(pathsOf(executableFiles(repositoryWith({ [file]: "a\n" })))).toEqual(
+      [file],
+    );
+  });
+
+  it.each([
+    "deep/x.json",
+    "xpackage.json",
+    "package.json.bak",
+    "deep/gato/modules/x.json",
+    "gato/modules/deep/x.json",
+    "gato/modules/x.json.bak",
+    "deep/.github/workflows/x.yml",
+    ".github/workflows/deep/x.yml",
+    ".github/workflows/x.yml.bak",
+    "deep/ci/x.yml",
+    "ci/deep/x.yml",
+    "ci/x.yml.bak",
+    "deep/.husky/pre-push",
+    "deep/.claude/hooks/pre",
+    "deep/.claude/settings.json",
+    ".claude/settings.json.bak",
+    "deep/xDockerfile",
+    "Dockerfile.bak",
+    "deep/docker/x.conf",
+    "xdocker-compose.yml",
+    "docker-compose.yml.bak",
+    "deep/.lintstagedrc.json",
+    ".lintstagedrc.json.bak",
+    "x.sh.bak",
+    "x.mjs.bak",
+    "x.jsx",
+    "deep/scripts/x.ts",
+    "scripts/x.ts.bak",
+    "scripts/lib/x.ts",
+    "scripts/x.test.ts",
+    "deep/x.test.js",
+    "deep/x.test.mjs",
+    "deep/x.test.cjs",
+    ".claude/hooks/x.test.mjs",
+    ".gato/bin/x.mjs",
+    "__tests__/helper.mjs",
+    "deep/__tests__/helper.mjs",
+    ".claude/hooks/README.md",
+  ])("leaves out %s", (file) => {
+    expect(pathsOf(executableFiles(repositoryWith({ [file]: "a\n" })))).toEqual(
+      [],
+    );
+  });
+
   it("lets the check find npx gato in every kind of executable file", () => {
     const dir = repositoryWith({
       ".claude/hooks/x.mjs": 'run("npx gato generate");\n',
@@ -405,7 +513,9 @@ describe("findNpxGatoCreate", () => {
     "npx gato -- create a",
     "npx gato --yes create a",
     "npx -p gato gato create a",
-  ])("reports %s", (line) => {
+    "Run npx gato create.",
+    "npx gato create a, npx gato create b",
+  ])("reports %s once", (line) => {
     expect(
       findNpxGatoCreate([{ path: "docs/x.md", content: `a\n${line}\n` }]),
     ).toEqual([`docs/x.md:2: ${line}`]);
@@ -419,11 +529,31 @@ describe("findNpxGatoCreate", () => {
     "npx -p gato y create",
     "npx gato create-x",
     "npx gato list create",
+    "npx -p gato-cli gato create a",
+    "npx gato recreate",
+    "npx gato created",
   ])("accepts %s", (line) => {
     expect(
       findNpxGatoCreate([{ path: "docs/x.md", content: `${line}\n` }]),
     ).toEqual([]);
   });
+
+  it.each([
+    ["a continued shell line", "npx \\\n  gato create a", "2: npx \\"],
+    ["an argument array", 'run("npx",\n  ["gato", "create"])', '2: run("npx",'],
+    [
+      "a subcommand on the last line",
+      "npx --yes \\\n  gato \\\n  create a",
+      "2: npx --yes \\",
+    ],
+  ])(
+    "reports create split over lines at its npx word: %s",
+    (_name, command, reported) => {
+      expect(
+        findNpxGatoCreate([{ path: "x.md", content: `a\n${command}\nb\n` }]),
+      ).toEqual([`x.md:${reported}`]);
+    },
+  );
 
   it.each([
     "docs/plans/2026-12-24-npx-gato.md",
@@ -539,6 +669,17 @@ describe("readableFiles", () => {
   ])("holds %s", (file) => {
     expect(pathsOf(readableFiles(repoRoot))).toContain(file);
   });
+
+  it("leaves out Markdown of tests, history and other file types", () => {
+    const dir = repositoryWith({
+      "a.md": "a\n",
+      "a.md.txt": "a\n",
+      "deep/__tests__/b.md": "a\n",
+      "docs/plans/c.md": "a\n",
+    });
+
+    expect(pathsOf(readableFiles(dir))).toEqual(["a.md"]);
+  });
 });
 
 describe("this repository", () => {
@@ -553,6 +694,16 @@ describe("this repository", () => {
 
     expect(jobsDocument?.content).toContain(
       "`jobs: <file> declares schedules, but the jobs module is not installed (add it with npx gato add jobs)`",
+    );
+  });
+
+  it("names npx gato locales in EXTENSION_POINTS.md", () => {
+    const catalog = trackedTextFiles(repoRoot).find(
+      (file) => file.path === "EXTENSION_POINTS.md",
+    );
+
+    expect(catalog?.content).toContain(
+      "Change them with `npx gato locales <codes> [--default <code>]`; `npx gato locales fill <code>` copies missing keys from English.",
     );
   });
 
