@@ -11,19 +11,30 @@ const PROFILE_PROBLEM_MESSAGES: Readonly<Record<ProfileProblem, string>> = {
 
 type ProfileWrite = { name?: unknown; image?: unknown };
 
-function checkedProfile(
-  data: ProfileWrite,
-): { data: { name: string } } | undefined {
-  const [problem] = profileProblems({ name: data.name, image: data.image });
+function assertProfileAllowed({ name, image }: ProfileWrite): void {
+  const [problem] = profileProblems({ name, image });
   if (problem !== undefined) {
     throw new APIError("BAD_REQUEST", {
       code: problem,
       message: PROFILE_PROBLEM_MESSAGES[problem],
     });
   }
+}
+
+function checkedProfile(
+  data: ProfileWrite,
+): { data: { name: string } } | undefined {
+  assertProfileAllowed(data);
   return typeof data.name === "string"
     ? { data: { name: data.name.trim() } }
     : undefined;
+}
+
+export function withCheckedProfile<
+  Profile extends { name: string; image?: unknown },
+>(profile: Profile): Profile {
+  assertProfileAllowed(profile);
+  return { ...profile, name: profile.name.trim() };
 }
 
 // WHY: database hooks see the user row better-auth is about to write, after every endpoint hook

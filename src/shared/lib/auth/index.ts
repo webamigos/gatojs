@@ -59,7 +59,8 @@ import { orgRoleGuardPlugin } from "./org-role-guard-plugin";
 import { joinUndeclaredInvitationRoleAsMember } from "./invitation-role";
 import { betterAuthOrganizationRoles } from "./organization-access";
 import { roleCatalog } from "./project-roles";
-import { profileRulesPlugin } from "./profile-rules-plugin";
+import { profileRulesPlugin, withCheckedProfile } from "./profile-rules-plugin";
+import { buildSyntheticUser } from "./synthetic-user";
 import { assertProfileUpdateNotFromHttp } from "./profile-update-path";
 import { readImpersonationStart } from "./impersonation-start-scope";
 import { ACCOUNT_OPTIONS, WITHOUT_ID_TOKEN } from "./account-linking";
@@ -286,6 +287,13 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60 * 48,
     revokeSessionsOnPasswordReset: true,
+    customSyntheticUser: ({ coreFields, additionalFields, id }) =>
+      buildSyntheticUser({
+        coreFields: withCheckedProfile(coreFields),
+        additionalFields,
+        id,
+        twoFactorOn,
+      }),
     async onPasswordReset({ user }) {
       await cleanUpAfterPasswordReset({
         settingOn: twoFactorOn,
