@@ -59,7 +59,7 @@ async function writeProjectFile(
 }
 
 const NOT_INSTALLED_LINE = (file: string) =>
-  `jobs: ${file} declares schedules, but the jobs module is not installed (add it with gato add jobs)`;
+  `jobs: ${file} declares schedules, but the jobs module is not installed (add it with npx gato add jobs)`;
 
 describe("doctorJobs", () => {
   let log: ReturnType<typeof vi.fn<(line: string) => void>>;

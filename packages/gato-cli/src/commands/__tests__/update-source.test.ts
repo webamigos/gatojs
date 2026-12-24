@@ -426,6 +426,17 @@ describe("updateFromSource — afterUpdate", () => {
     expect(authWhenCalled[0]).toContain("<<<<<<<");
   });
 
+  it("does not run after a dry run with --from-source", async () => {
+    const fromKit = await cloneTag("0.2.0");
+    expect(
+      await run(
+        { fromKit, dryRun: true },
+        { bundleKitDir: fromKit, afterUpdate },
+      ),
+    ).toEqual({ exitCode: 0 });
+    expect(afterUpdate).not.toHaveBeenCalled();
+  });
+
   it("does not run after a handover to the target bundle", async () => {
     expect(await run({}, { afterUpdate })).toEqual({ exitCode: 0 });
     expect(callsOf("node")).toHaveLength(1);

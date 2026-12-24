@@ -376,7 +376,7 @@ describe("runNew outside a project", () => {
       exitCode: 1,
       stdout: "",
       stderr:
-        "Nothing was written:\n- No .gato/state.json here: run gato new inside a GatoJS project\n",
+        "Nothing was written:\n- No .gato/state.json here: run npx gato new inside a GatoJS project\n",
     });
     expect(await snapshotDir(emptyDir, [])).toEqual({});
   });
@@ -466,7 +466,7 @@ describe("runNew --json on failures", () => {
     expect(JSON.parse(outcome.stdout)).toEqual({
       ok: false,
       problems: [
-        "No .gato/state.json here: run gato new inside a GatoJS project",
+        "No .gato/state.json here: run npx gato new inside a GatoJS project",
       ],
     });
   });

@@ -61,6 +61,21 @@ describe("findUnsafeNpxGato", () => {
     '"gato:x": "npx gato generate"',
     'spawn("npx", ["gato", "generate"]);',
     'spawn("npx", ["-y", "gato"]);',
+    "/usr/bin/npx gato x",
+    "node_modules/.bin/npx gato x",
+    "npx.cmd gato x",
+    "npm.cmd exec gato",
+    "npx --cache /tmp/x gato x",
+    "npx --loglevel silent gato x",
+    "npm --prefix x exec gato",
+    "npm x gato list",
+    "npx -p x -p gato y",
+    "npx --package x --package gato y",
+    "npx --package=gato y",
+    "npx -p gato y",
+    "npx --workspace x gato list",
+    "npx --workspace=x gato list",
+    "npx gato update 1.0.0 --no-install",
   ])("reports %s with its path and line", (command) => {
     expect(
       findUnsafeNpxGato([
@@ -79,6 +94,10 @@ describe("findUnsafeNpxGato", () => {
     "npx prisma generate",
     'spawn("npx", ["--no-install", "gato"]);',
     'spawn("npx", ["prisma", "generate"]);',
+    "npx -p gato-cli gato list",
+    "npx --no-install --cache /tmp/x gato x",
+    "npx --cache /tmp/x --no-install gato x",
+    "npm --prefix x run gato -- list",
   ])("accepts %s", (command) => {
     expect(
       findUnsafeNpxGato([
@@ -121,6 +140,95 @@ describe("findUnsafeNpxGato", () => {
       "a.sh:2: npx gato c",
     ]);
   });
+
+  it.each([
+    ["an argument array", 'run("npx",\n  ["gato", "x"])', '3: run("npx",'],
+    [
+      "an argument array with one item per line",
+      'run(\n  "npx",\n  [\n    "-y",\n    "gato",\n  ],\n)',
+      '4: "npx",',
+    ],
+    ["a continued shell line", "npx \\\n  gato list", "3: npx \\"],
+    [
+      "a shell command continued after its flags",
+      "npx \\\n  --yes \\\n  gato list",
+      "3: npx \\",
+    ],
+    ["a continued npm exec", "npm exec \\\n  gato list", "3: npm exec \\"],
+  ])(
+    "reports %s once, at the line of its npx or npm word",
+    (_name, command, reported) => {
+      expect(
+        findUnsafeNpxGato([
+          { path: "scripts/x.mjs", content: `a\nb\n${command}\nc\n` },
+        ]),
+      ).toEqual([`scripts/x.mjs:${reported}`]);
+    },
+  );
+
+  it.each([
+    ["an argument array", 'run("npx",\n  ["--no-install", "gato", "x"])'],
+    ["a continued shell line", "npx \\\n  --no-install \\\n  gato list"],
+    ["another package", 'run("npx",\n  ["gato-cli", "x"])'],
+  ])("accepts a safe command split over lines: %s", (_name, command) => {
+    expect(
+      findUnsafeNpxGato([
+        { path: "scripts/x.mjs", content: `a\n${command}\nb\n` },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("reports the unsafe command on the line after a safe one", () => {
+    expect(
+      findUnsafeNpxGato([
+        {
+          path: "x.sh",
+          content: "npx --no-install gato list\nnpx gato list\n",
+        },
+      ]),
+    ).toEqual(["x.sh:2: npx gato list"]);
+  });
+
+  const harmlessFlags = fc.array(
+    fc.constantFrom(
+      "-y",
+      "--yes",
+      "--quiet",
+      "--cache /tmp/x",
+      "--cache=/tmp/x",
+      "--loglevel silent",
+      "--loglevel=silent",
+      "--workspace x",
+      "--workspace=x",
+    ),
+    { maxLength: 5 },
+  );
+
+  test.prop([harmlessFlags])(
+    "reports npx gato behind any mix of harmless flags",
+    (flags) => {
+      const command = ["npx", ...flags, "gato list"].join(" ");
+      expect(
+        findUnsafeNpxGato([{ path: "x.sh", content: `ok\n${command}\n` }]),
+      ).toEqual([`x.sh:2: ${command}`]);
+    },
+  );
+
+  test.prop([harmlessFlags, harmlessFlags])(
+    "accepts npx gato with --no-install anywhere among harmless flags",
+    (before, after) => {
+      const command = [
+        "npx",
+        ...before,
+        "--no-install",
+        ...after,
+        "gato list",
+      ].join(" ");
+      expect(
+        findUnsafeNpxGato([{ path: "x.sh", content: `ok\n${command}\n` }]),
+      ).toEqual([]);
+    },
+  );
 
   it("returns nothing for an empty file list", () => {
     expect(findUnsafeNpxGato([])).toEqual([]);
@@ -165,6 +273,12 @@ describe("executableFiles", () => {
     "scripts/dev.ts",
     "scripts/gato/e2e/build-app.mjs",
     "scripts/gato/verify-assembled.ts",
+    "gato/release/set-gato-version.mjs",
+    "gato/release/release.config.mjs",
+    "packages/gato-cli/bundle.mjs",
+    "packages/gato-cli/link-workspace-bin.mjs",
+    ".agents/skills/gato-ui-screenshots/scripts/capture.mjs",
+    "eslint.config.mjs",
   ])("holds %s of this repository", (file) => {
     expect(pathsOf(executableFiles(repoRoot))).toContain(file);
   });
@@ -173,6 +287,8 @@ describe("executableFiles", () => {
     "scripts/lib/architecture/extension-points.ts",
     "scripts/gato/npx-gato.ts",
     "scripts/gato/__tests__/no-legacy-names.test.ts",
+    ".gato/bin/gato.mjs",
+    "gato/release/__tests__/set-gato-version.test.mjs",
   ])("leaves out %s of this repository", (file) => {
     expect(pathsOf(executableFiles(repoRoot))).not.toContain(file);
   });
@@ -183,6 +299,15 @@ describe("executableFiles", () => {
     ).toEqual([]);
   });
 
+  it("holds a workflow with the .yaml extension", () => {
+    const dir = repositoryWith({
+      ".github/workflows/x.yaml": "on: push\n",
+      ".github/x.yaml": "a: b\n",
+    });
+
+    expect(pathsOf(executableFiles(dir))).toEqual([".github/workflows/x.yaml"]);
+  });
+
   it("lets the check find npx gato in every kind of executable file", () => {
     const dir = repositoryWith({
       ".claude/hooks/x.mjs": 'run("npx gato generate");\n',
@@ -191,6 +316,13 @@ describe("executableFiles", () => {
       ".github/workflows/x.yml": "jobs:\n  a:\n    run: npx gato generate\n",
       ".husky/pre-push": "\nnpx gato doctor\n",
       Dockerfile: "FROM node\nRUN npx -y gato generate\n",
+      ".github/workflows/y.yaml": "jobs:\n  a:\n    run: npx gato list\n",
+      "deep/er/x.mjs": '\nrun("npx",\n  ["gato", "list"]);\n',
+      "deep/er/x.cjs": "\nnpx gato list\n",
+      "deep/er/x.js": "\nnpx gato list\n",
+      ".gato/bin/gato.mjs": "npx gato list\n",
+      "deep/__tests__/x.test.mjs": "npx gato list\n",
+      "deep/er/x.test.js": "npx gato list\n",
       "ci/x.yml": "steps:\n  - run: npx gato list\n",
       "docker-compose.x.yml": "services:\n  command: npx gato list\n",
       "docker/x.Dockerfile": "FROM node\nRUN npx gato list\n",
@@ -217,6 +349,10 @@ describe("executableFiles", () => {
         '.claude/hooks/x.mjs:1: run("npx gato generate");',
         '.claude/settings.json:3: "command": "npx gato skills link"',
         ".github/workflows/x.yml:3: run: npx gato generate",
+        ".github/workflows/y.yaml:3: run: npx gato list",
+        'deep/er/x.mjs:2: run("npx",',
+        "deep/er/x.cjs:2: npx gato list",
+        "deep/er/x.js:2: npx gato list",
         ".husky/pre-push:2: npx gato doctor",
         "Dockerfile:2: RUN npx -y gato generate",
         "ci/x.yml:2: - run: npx gato list",
@@ -266,10 +402,23 @@ describe("findNpxGatoCreate", () => {
   });
 
   it.each([
+    "npx gato -- create a",
+    "npx gato --yes create a",
+    "npx -p gato gato create a",
+  ])("reports %s", (line) => {
+    expect(
+      findNpxGatoCreate([{ path: "docs/x.md", content: `a\n${line}\n` }]),
+    ).toEqual([`docs/x.md:2: ${line}`]);
+  });
+
+  it.each([
     "npx gato-cli@latest create app",
     "npx -y gato-cli@latest create app",
     "npx gato new feature create",
     "npm run gato -- create app",
+    "npx -p gato y create",
+    "npx gato create-x",
+    "npx gato list create",
   ])("accepts %s", (line) => {
     expect(
       findNpxGatoCreate([{ path: "docs/x.md", content: `${line}\n` }]),
@@ -395,6 +544,16 @@ describe("readableFiles", () => {
 describe("this repository", () => {
   it("runs no npx gato in a script, workflow, hook or Dockerfile", () => {
     expect(findUnsafeNpxGato(executableFiles(repoRoot))).toEqual([]);
+  });
+
+  it("quotes the doctor line about schedules with npx gato in the jobs document", () => {
+    const jobsDocument = trackedTextFiles(repoRoot).find(
+      (file) => file.path === "docs/19-jobs-module.md",
+    );
+
+    expect(jobsDocument?.content).toContain(
+      "`jobs: <file> declares schedules, but the jobs module is not installed (add it with npx gato add jobs)`",
+    );
   });
 
   it("names npx gato create nowhere", () => {

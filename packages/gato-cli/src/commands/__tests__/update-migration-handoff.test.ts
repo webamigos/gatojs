@@ -209,8 +209,24 @@ describe("generate failing after a migration wrote files", () => {
     });
   });
 
-  it("has only the undo lines without leftovers or a changed range, and runs no npm install", async () => {
+  it("names the added gato-cli in the npm install line of the error", async () => {
     const dir = await makeLegacyProject(brokenSelfhostRegion);
+    await expect(runUpdate(dir, false)).rejects.toHaveProperty(
+      "message",
+      [
+        "Updated to GatoJS 2.0.0, but generate failed. Run: npm install, then npm run gato -- generate",
+        "To undo the whole update: git restore . && git clean -fd",
+        "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
+        "Run npm install: package.json now asks for gato-cli * and package-lock.json does not yet",
+      ].join("\n"),
+    );
+  });
+
+  it("has only the undo lines without leftovers or a changed range, and runs no npm install", async () => {
+    const dir = await makeLegacyProject(async (project) => {
+      await brokenSelfhostRegion(project);
+      await setCliRange(project, "^0.21.0");
+    });
     await expect(runUpdate(dir, true)).rejects.toHaveProperty(
       "message",
       [

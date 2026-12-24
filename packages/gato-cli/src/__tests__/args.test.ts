@@ -539,7 +539,7 @@ describe("parseDoctorArgs", () => {
 
   it("without a flag reports that --files, --jobs or --agents is required", () => {
     expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Run gato doctor with --files, --jobs or --agents",
+      "Run npx gato doctor with --files, --jobs or --agents",
     );
   });
 

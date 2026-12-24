@@ -146,10 +146,19 @@ describe("the bundled CLI: update in a project without gato-cli", () => {
   }
 
   function warnings(outcome: Outcome): string[] {
-    return outputLines(outcome).filter((line) => line === NOT_DECLARED);
+    return outputLines(outcome).filter((line) =>
+      [NOT_DECLARED, NOT_INSTALLED].includes(line),
+    );
   }
 
-  it("prints the warning once when it hands over to the target bundle", async () => {
+  async function devDependencies(): Promise<Record<string, string>> {
+    const packageJson = JSON.parse(
+      await readFile(join(dir, "package.json"), "utf8"),
+    ) as { devDependencies: Record<string, string> };
+    return packageJson.devDependencies;
+  }
+
+  it("adds gato-cli and asks once to install it when it hands over to the target bundle", async () => {
     const kitDir = await taggedKit();
     dir = await createProjectFromTag(kitDir, "app", []);
     const outcome = await cli([
@@ -160,10 +169,11 @@ describe("the bundled CLI: update in a project without gato-cli", () => {
       "--no-install",
     ]);
     expect(outcome.code, outcome.stderr).toBe(0);
-    expect(warnings(outcome)).toEqual([NOT_DECLARED]);
+    expect(await devDependencies()).toEqual({ "gato-cli": "*" });
+    expect(warnings(outcome)).toEqual([NOT_INSTALLED]);
   });
 
-  it("prints the warning once when it updates by itself with --from-source", async () => {
+  it("adds gato-cli and asks once to install it when it updates by itself with --from-source", async () => {
     const kitDir = await taggedKit();
     dir = await createProjectFromTag(kitDir, "app", []);
     const outcome = await cli([
@@ -176,7 +186,8 @@ describe("the bundled CLI: update in a project without gato-cli", () => {
       "--no-install",
     ]);
     expect(outcome.code, outcome.stderr).toBe(0);
-    expect(warnings(outcome)).toEqual([NOT_DECLARED]);
+    expect(await devDependencies()).toEqual({ "gato-cli": "*" });
+    expect(warnings(outcome)).toEqual([NOT_INSTALLED]);
   });
 });
 

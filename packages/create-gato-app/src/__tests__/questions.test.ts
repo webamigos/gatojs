@@ -22,7 +22,7 @@ const M_MODULES = "Modules (optional: space to toggle, enter to confirm)";
 const NONE_OPTION = {
   value: "",
   label: "None",
-  hint: "add modules later with: npx gato add <module>",
+  hint: "add modules later in the project with: npx gato add <module>",
 };
 const M_LANGUAGES: string = expect.stringMatching(/^Languages/);
 const M_OTHER_LOCALES: string = expect.stringMatching(/^Other language codes/);

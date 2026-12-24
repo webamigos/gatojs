@@ -39,6 +39,8 @@ const LEFTOVERS_HEADER =
   "These files still mention the .wa/ layout; update them by hand:";
 const INSTALL_LINE =
   "Run npm install: package.json now asks for gato-cli ^0.21.0 and package-lock.json does not yet";
+const ADDED_INSTALL_LINE =
+  "Run npm install: package.json now asks for gato-cli * and package-lock.json does not yet";
 const MOVE_STEP = "migrate: move .wa/kit.json to .gato/state.json";
 const DROP_STEP = "migrate: remove .wa/kit.json; keep .gato/state.json";
 const BACKUP_STEP =
@@ -50,6 +52,7 @@ const REGION_STEPS = [
   "migrate: rename the wa: region markers of prisma/schema/organizations.prisma to gato:",
 ];
 const SCRIPTS_STEP = "migrate: rename the wa scripts of package.json to gato";
+const ADD_CLI_STEP = "migrate: add gato-cli to package.json";
 const GITIGNORE_STEP =
   "migrate: replace the .gato/ line of .gitignore with the .gato/ allowlist";
 const DRY_HEADER = "Update plan for GatoJS 1.0.0 → 2.0.0 (project not changed)";
@@ -281,11 +284,12 @@ describe("leftovers on a successful migration", () => {
   it("lists a project file that still mentions npm run wa, then the undo lines", async () => {
     const dir = await makeLegacyProject(legacyMention);
     expect(await runUpdate(dir)).toEqual({ exitCode: 0 });
-    expect(lines().slice(-4)).toEqual([
+    expect(lines().slice(-5)).toEqual([
       LEFTOVERS_HEADER,
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
+      ADDED_INSTALL_LINE,
     ]);
   });
 
@@ -297,7 +301,7 @@ describe("leftovers on a successful migration", () => {
 });
 
 describe("--dry-run lists every migration step", () => {
-  it("lists the move, the markers, the scripts and the .gitignore before the plan", async () => {
+  it("lists the move, the markers, the scripts, gato-cli and the .gitignore before the plan", async () => {
     const dir = await makeLegacyProject();
     await runUpdate(dir, { dryRun: true });
     const all = lines();
@@ -305,13 +309,31 @@ describe("--dry-run lists every migration step", () => {
       MOVE_STEP,
       ...REGION_STEPS,
       SCRIPTS_STEP,
+      ADD_CLI_STEP,
       GITIGNORE_STEP,
       DRY_HEADER,
     ]);
   });
 
-  it("lists only the removal of .wa/kit.json for a half-migrated project", async () => {
+  it("lists the removal of .wa/kit.json and the added gato-cli for a half-migrated project", async () => {
     const dir = await makeLegacyProject(halfMigrated);
+    await trackCurrentState(dir);
+    await runUpdate(dir, { dryRun: true });
+    const all = lines();
+    expect(all.slice(0, all.indexOf(DRY_HEADER) + 1)).toEqual([
+      DROP_STEP,
+      ADD_CLI_STEP,
+      DRY_HEADER,
+    ]);
+  });
+
+  it("lists only the removal of .wa/kit.json when gato-cli is current too", async () => {
+    const dir = await makeLegacyProject(async (project) => {
+      await halfMigrated(project);
+      await editPackageJson(project, (pkg) => {
+        pkg.devDependencies = { "gato-cli": "^0.21.0" };
+      });
+    });
     await trackCurrentState(dir);
     await runUpdate(dir, { dryRun: true });
     const all = lines();
@@ -349,11 +371,12 @@ describe("a half-migrated project still runs the checks after writing", () => {
     await trackCurrentState(dir);
     expect(await runUpdate(dir)).toEqual({ exitCode: 0 });
     expect(existsSync(join(dir, ".wa/kit.json"))).toBe(false);
-    expect(lines().slice(-4)).toEqual([
+    expect(lines().slice(-5)).toEqual([
       LEFTOVERS_HEADER,
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/bin/gato.mjs && rmdir .gato/bin",
+      ADDED_INSTALL_LINE,
     ]);
   });
 
@@ -398,6 +421,21 @@ describe("M4 edge cases", () => {
       (JSON.parse(raw) as { devDependencies: Record<string, string> })
         .devDependencies,
     ).toEqual({ "gato-cli": "^0.20.0" });
+    expect(lines().some((line) => line.startsWith("Run npm install"))).toBe(
+      false,
+    );
+  });
+
+  it("adds no gato-cli without a running CLI version", async () => {
+    const dir = await makeLegacyProject();
+    await runUpdate(dir, { cliVersion: undefined });
+    expect(
+      (
+        JSON.parse(await readText(dir, "package.json")) as {
+          devDependencies: Record<string, string>;
+        }
+      ).devDependencies,
+    ).toEqual({});
     expect(lines().some((line) => line.startsWith("Run npm install"))).toBe(
       false,
     );
@@ -535,13 +573,16 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
     };
   }
 
-  function plainUpdate(setup: { dir: string; base: string; target: string }) {
+  function plainUpdate(
+    setup: { dir: string; base: string; target: string },
+    dryRun = false,
+  ) {
     return update({
       projectDir: setup.dir,
       version: "0.2.0",
       baseKitDir: setup.base,
       targetKitDir: setup.target,
-      dryRun: false,
+      dryRun,
       install: false,
       cliVersion: "0.21.0",
       runner,
@@ -557,6 +598,30 @@ describe("a plain update of a .gato/ project runs no migration check", () => {
     expect(await plainUpdate(setup)).toEqual({ exitCode: 0 });
     expect(undoLines()).toEqual([]);
     expect(existsSync(join(setup.dir, ".gato/state.json.bak"))).toBe(false);
+  });
+
+  it("adds gato-cli with any version and asks for npm install", async () => {
+    const setup = await plainProject();
+    expect(await plainUpdate(setup)).toEqual({ exitCode: 0 });
+    expect(
+      (
+        JSON.parse(await readText(setup.dir, "package.json")) as {
+          devDependencies: Record<string, string>;
+        }
+      ).devDependencies,
+    ).toEqual({ "gato-cli": "*" });
+    expect(lines()).toContain(ADD_CLI_STEP);
+    expect(lines()).toContain(ADDED_INSTALL_LINE);
+  });
+
+  it("names the added gato-cli once on a dry run and writes nothing", async () => {
+    const setup = await plainProject();
+    const before = await snapshotDir(setup.dir, SNAPSHOT_IGNORE);
+    expect(await plainUpdate(setup, true)).toEqual({ exitCode: 0 });
+    expect(lines().filter((line) => line === ADD_CLI_STEP)).toEqual([
+      ADD_CLI_STEP,
+    ]);
+    expect(await snapshotDir(setup.dir, SNAPSHOT_IGNORE)).toEqual(before);
   });
 
   it("prints no leftover list on a conflict", async () => {

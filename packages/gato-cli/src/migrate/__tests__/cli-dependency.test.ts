@@ -58,20 +58,85 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
-  it("does not add an absent entry", () => {
+  it("adds a missing entry with any version and keeps the other entries", () => {
     expect(
-      migrateCliDependency({ devDependencies: { vitest: "^4.0.0" } }, "0.21.0"),
+      migrateCliDependency(
+        {
+          name: "acme-shop",
+          dependencies: { zod: "^4.3.6" },
+          devDependencies: { vitest: "^4.0.0" },
+        },
+        "0.21.0",
+      ),
     ).toEqual({
-      pkg: { devDependencies: { vitest: "^4.0.0" } },
+      pkg: {
+        name: "acme-shop",
+        dependencies: { zod: "^4.3.6" },
+        devDependencies: { vitest: "^4.0.0", "gato-cli": "*" },
+      },
+      changed: true,
+    });
+  });
+
+  it("adds devDependencies to a package.json without them", () => {
+    expect(migrateCliDependency({ name: "acme-shop" }, "0.21.0")).toEqual({
+      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "*" } },
+      changed: true,
+    });
+  });
+
+  it.each([["dev"], ["0.0.0-test"], ["0.21.0-beta.1"], [""]])(
+    "adds a missing entry when the running version %j is not plain x.y.z",
+    (running) => {
+      expect(migrateCliDependency({ devDependencies: {} }, running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": "*" } },
+        changed: true,
+      });
+    },
+  );
+
+  it.each([["^0.20.0"], ["^0.21.0"], ["*"]])(
+    "leaves gato-cli %s declared only in dependencies and adds no second entry",
+    (range) => {
+      expect(
+        migrateCliDependency(
+          {
+            dependencies: { "gato-cli": range },
+            devDependencies: { vitest: "^4.0.0" },
+          },
+          "0.21.0",
+        ),
+      ).toEqual({
+        pkg: {
+          dependencies: { "gato-cli": range },
+          devDependencies: { vitest: "^4.0.0" },
+        },
+        changed: false,
+      });
+    },
+  );
+
+  it("adds no devDependencies when gato-cli is in dependencies", () => {
+    expect(
+      migrateCliDependency({ dependencies: { "gato-cli": "*" } }, "0.21.0"),
+    ).toEqual({
+      pkg: { dependencies: { "gato-cli": "*" } },
       changed: false,
     });
   });
 
-  it("does not add devDependencies to a package.json without them", () => {
-    expect(migrateCliDependency({ name: "acme-shop" }, "0.21.0")).toEqual({
-      pkg: { name: "acme-shop" },
+  it("a second pass after adding the entry changes nothing", () => {
+    const first = migrateCliDependency({ name: "acme-shop" }, "0.21.0");
+    expect(migrateCliDependency(first.pkg, "0.21.0")).toEqual({
+      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "*" } },
       changed: false,
     });
+  });
+
+  it("does not modify a package.json without the entry", () => {
+    const input = { devDependencies: { vitest: "^4.0.0" } };
+    migrateCliDependency(input, "0.21.0");
+    expect(input).toEqual({ devDependencies: { vitest: "^4.0.0" } });
   });
 
   it("a second pass changes nothing", () => {
@@ -209,6 +274,16 @@ describe("migrateCliDependency (M4)", () => {
     ({ range, running }) => {
       expect(migrateCliDependency(dependency(range), running)).toEqual({
         pkg: { devDependencies: { "gato-cli": `^${running}` } },
+        changed: true,
+      });
+    },
+  );
+
+  test.prop([fc.string()])(
+    "a missing entry is added with any version whatever version runs",
+    (running) => {
+      expect(migrateCliDependency({}, running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": "*" } },
         changed: true,
       });
     },

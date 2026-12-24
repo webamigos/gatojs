@@ -46,7 +46,7 @@ describe("parseDoctorArgs with --jobs", () => {
 
   it("without a flag throws the message naming --files, --jobs or --agents", () => {
     expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Run gato doctor with --files, --jobs or --agents",
+      "Run npx gato doctor with --files, --jobs or --agents",
     );
   });
 
