@@ -4,8 +4,8 @@ import {
   type NumberingContext,
   type NumberingTransaction,
 } from "./counter";
-import { renderNumber } from "./number-format";
 import { periodOf } from "./period";
+import { renderNextNumber } from "./render-next-number";
 
 export async function nextNumber(
   tx: NumberingTransaction,
@@ -25,5 +25,5 @@ export async function nextNumber(
     update: { lastValue: { increment: 1 } },
     select: { lastValue: true },
   });
-  return { number: renderNumber(numbering, { value, day }), value, period };
+  return { number: renderNextNumber(numbering, { value, day }), value, period };
 }

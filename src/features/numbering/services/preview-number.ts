@@ -1,8 +1,8 @@
 import { prisma } from "@/shared/lib/prisma";
 import type { Numbering } from "../define-numbering";
 import { todayOf, type NumberingContext } from "./counter";
-import { renderNumber } from "./number-format";
 import { periodOf } from "./period";
+import { renderNextNumber } from "./render-next-number";
 
 export async function previewNextNumber(
   context: NumberingContext,
@@ -20,5 +20,5 @@ export async function previewNextNumber(
     select: { lastValue: true },
   });
   const value = (counter?.lastValue ?? 0) + 1;
-  return { number: renderNumber(numbering, { value, day }), value };
+  return { number: renderNextNumber(numbering, { value, day }), value };
 }

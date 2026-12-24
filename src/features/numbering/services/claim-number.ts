@@ -1,4 +1,3 @@
-import { DomainError } from "@/shared/utils/error-handling";
 import type { Numbering } from "../define-numbering";
 import {
   raiseCounter,
@@ -6,10 +5,9 @@ import {
   type NumberingTransaction,
 } from "./counter";
 import { MAX_NUMBER_LENGTH, parseNumber } from "./number-format";
+import { refusal } from "./refusal";
 
-function refusal(code: string): DomainError {
-  return new DomainError(code, { code });
-}
+const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 
 function isOneLineOfText(text: string): boolean {
   return (
@@ -30,10 +28,9 @@ export async function claimNumber(
   }
   const number = text.trim();
   const parsed = parseNumber(numbering, number);
-  if (
-    !isOneLineOfText(number) ||
-    (parsed === null && numbering.manual === "format")
-  ) {
+  const isFreeText =
+    numbering.manual === "free" && !HIDDEN_CHARACTER.test(number);
+  if (!isOneLineOfText(number) || (parsed === null && !isFreeText)) {
     throw refusal("numbering.number-invalid");
   }
   if (parsed === null) {
@@ -44,6 +41,7 @@ export async function claimNumber(
     tx,
     { organizationId, key: numbering.key, period },
     value,
+    numbering.maxSkip,
   );
   return { number, value, skipped: Math.max(0, value - previous - 1) };
 }

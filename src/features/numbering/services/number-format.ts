@@ -28,6 +28,7 @@ export interface NumberFormat extends NumberingPeriod {
 
 export const MAX_NUMBER_LENGTH = 64;
 const MAX_COUNTER_DIGITS = 9;
+export const MAX_COUNTER_VALUE = 10 ** MAX_COUNTER_DIGITS - 1;
 const CENTURY = 2000;
 const BRACED = /(\{[^{}]*\})/;
 const COUNTER = /\{n(?::([1-9]))?\}/;

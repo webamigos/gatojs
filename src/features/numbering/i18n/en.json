@@ -2,6 +2,8 @@
   "errors": {
     "number-taken": "This number is already taken",
     "number-invalid": "The number does not match the required format",
-    "manual-not-allowed": "This number cannot be entered by hand"
+    "manual-not-allowed": "This number cannot be entered by hand",
+    "number-too-far-ahead": "This number is too far ahead of the last one",
+    "numbers-used-up": "This period has no numbers left"
   }
 }

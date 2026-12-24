@@ -52,6 +52,7 @@ export interface NumberingDefinition<Model extends NumberedModel> {
   reset: NumberingPeriod["reset"];
   yearStartsIn?: number;
   manual?: "format" | "free";
+  maxSkip?: number;
 }
 
 export interface Numbering<
@@ -60,11 +61,17 @@ export interface Numbering<
   readonly model: Model;
   readonly field: string;
   readonly manual: "format" | "free" | undefined;
+  readonly maxSkip: number;
 }
 
 const KEY_PATTERN = /^[a-z0-9-]+\.[a-z0-9-]+$/;
 
-const definitionsByKey = new Map<string, string>();
+const DEFAULT_MAX_SKIP = 10_000;
+
+const definitionsByKey = new Map<
+  string,
+  { definition: string; numbers: string }
+>();
 
 function definitionProblem(
   {
@@ -117,14 +124,23 @@ function definitionProblem(
   return undefined;
 }
 
-function isKeyUsedByAnother(key: string, definition: string): boolean {
-  const known = definitionsByKey.get(key);
+function conflictProblem(
+  key: string,
+  definition: string,
+  numbers: string,
+): string | undefined {
   // WHY: a dev-server reload evaluates a changed definition file again.
-  return (
-    known !== undefined &&
-    known !== definition &&
-    process.env.NODE_ENV !== "development"
+  if (process.env.NODE_ENV === "development") {
+    return undefined;
+  }
+  const known = definitionsByKey.get(key);
+  if (known !== undefined && known.definition !== definition) {
+    return "two definitions use this key";
+  }
+  const twin = [...definitionsByKey].find(
+    ([otherKey, other]) => otherKey !== key && other.numbers === numbers,
   );
+  return twin && `${twin[0]} has the same model, field and format`;
 }
 
 export function defineNumbering<const Model extends NumberedModel>({
@@ -135,7 +151,13 @@ export function defineNumbering<const Model extends NumberedModel>({
   reset,
   yearStartsIn = 1,
   manual,
+  maxSkip = DEFAULT_MAX_SKIP,
 }: NumberingDefinition<Model>): Numbering<Model> {
+  if (!Number.isInteger(maxSkip) || maxSkip < 1) {
+    throw new RangeError(
+      `numbering ${key}: maxSkip must be a whole number from 1`,
+    );
+  }
   const parts = readFormat(format);
   const definition = JSON.stringify({
     model,
@@ -144,16 +166,16 @@ export function defineNumbering<const Model extends NumberedModel>({
     reset,
     yearStartsIn,
     manual,
+    maxSkip,
   });
+  const numbers = JSON.stringify({ model, field, format });
   const problem =
     definitionProblem({ key, format, reset }, yearStartsIn, parts) ??
-    (isKeyUsedByAnother(key, definition)
-      ? "two definitions use this key"
-      : undefined);
+    conflictProblem(key, definition, numbers);
   if (problem !== undefined) {
     throw new Error(`numbering ${key}: ${problem}`);
   }
-  definitionsByKey.set(key, definition);
+  definitionsByKey.set(key, { definition, numbers });
   return Object.freeze({
     key,
     model,
@@ -161,6 +183,7 @@ export function defineNumbering<const Model extends NumberedModel>({
     reset,
     yearStartsIn,
     manual,
+    maxSkip,
     parts,
     pattern: numberPattern(parts),
   });
