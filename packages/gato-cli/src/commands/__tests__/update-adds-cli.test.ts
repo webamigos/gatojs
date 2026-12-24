@@ -19,6 +19,7 @@ import { update } from "../update.js";
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const ADD_STEP = "migrate: add gato-cli to package.json";
+const SET_STEP = "migrate: set gato-cli to ^0.42.0 in package.json";
 const INSTALL_LINE =
   "Run npm install: package.json now asks for gato-cli ^0.42.0 and package-lock.json does not yet";
 const RESOLVE_LINE =
@@ -312,4 +313,223 @@ describe("update keeps the formatting of package.json when it adds gato-cli", ()
     expect(await runUpdate(project)).toEqual({ exitCode: 0 });
     expect(await packageJson(project.dir)).toBe(after);
   });
+});
+
+describe("update of a project that already has gato-cli", () => {
+  function withEntry(
+    before: string,
+    entry: string,
+  ): (dir: string) => Promise<void> {
+    return (dir) =>
+      editText(
+        join(dir, "package.json"),
+        `    "${before}"`,
+        `    ${entry},\n    "${before}"`,
+      );
+  }
+
+  function parsed(raw: string): {
+    dependencies: Dependencies;
+    devDependencies: Dependencies;
+  } {
+    return JSON.parse(raw) as {
+      dependencies: Dependencies;
+      devDependencies: Dependencies;
+    };
+  }
+
+  const BASE = { "fast-check": "^4.0.0", husky: "^9.0.0" };
+
+  it.each<[string, Dependencies, [string, string][]]>([
+    [
+      "bumps fast-check, the entry before it",
+      { "fast-check": "^4.11.1", husky: "^9.0.0" },
+      [
+        ["fast-check", "^4.11.1"],
+        ["gato-cli", "^0.42.0"],
+        ["husky", "^9.0.0"],
+      ],
+    ],
+    [
+      "bumps husky, the entry after it",
+      { "fast-check": "^4.0.0", husky: "^9.1.7" },
+      [
+        ["fast-check", "^4.0.0"],
+        ["gato-cli", "^0.42.0"],
+        ["husky", "^9.1.7"],
+      ],
+    ],
+    [
+      "bumps both neighbours",
+      { "fast-check": "^4.11.1", husky: "^9.1.7" },
+      [
+        ["fast-check", "^4.11.1"],
+        ["gato-cli", "^0.42.0"],
+        ["husky", "^9.1.7"],
+      ],
+    ],
+    [
+      "removes the entry before it",
+      { husky: "^9.0.0" },
+      [
+        ["gato-cli", "^0.42.0"],
+        ["husky", "^9.0.0"],
+      ],
+    ],
+  ])(
+    "merges cleanly and keeps a current range when the target %s",
+    async (_name, target, expected) => {
+      const project = await setup({
+        base: BASE,
+        target,
+        project: withEntry("husky", '"gato-cli": "^0.42.0"'),
+      });
+      expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+      const raw = await packageJson(project.dir);
+      expect(raw).not.toContain(CONFLICT_MARKER);
+      expect(Object.entries(parsed(raw).devDependencies)).toEqual(expected);
+      expect(lines()).not.toContain(ADD_STEP);
+      expect(lines()).not.toContain(SET_STEP);
+      expect(lines()).not.toContain(INSTALL_LINE);
+    },
+  );
+
+  it("merges cleanly when gato-cli is the last entry", async () => {
+    const project = await setup({
+      base: { "fast-check": "^4.0.0" },
+      target: { "fast-check": "^4.11.1" },
+      project: (dir) =>
+        editText(
+          join(dir, "package.json"),
+          '"fast-check": "^4.0.0"',
+          '"fast-check": "^4.0.0",\n    "gato-cli": "^0.42.0"',
+        ),
+    });
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    expect(
+      Object.entries(parsed(await packageJson(project.dir)).devDependencies),
+    ).toEqual([
+      ["fast-check", "^4.11.1"],
+      ["gato-cli", "^0.42.0"],
+    ]);
+  });
+
+  it.each(["^0.20.0", "*"])(
+    "merges cleanly and moves %s to the running version",
+    async (range) => {
+      const project = await setup({
+        base: BASE,
+        target: { "fast-check": "^4.11.1", husky: "^9.1.7" },
+        project: withEntry("husky", `"gato-cli": "${range}"`),
+      });
+      expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+      expect(
+        Object.entries(parsed(await packageJson(project.dir)).devDependencies),
+      ).toEqual([
+        ["fast-check", "^4.11.1"],
+        ["gato-cli", "^0.42.0"],
+        ["husky", "^9.1.7"],
+      ]);
+      expect(lines().filter((line) => line === SET_STEP)).toEqual([SET_STEP]);
+      expect(lines()).not.toContain(ADD_STEP);
+      expect(lines()).toContain(INSTALL_LINE);
+    },
+  );
+
+  it.each([
+    "file:../gato-cli-0.20.0.tgz",
+    "git+https://github.com/webamigos/gatojs.git#v0.20.0",
+    "workspace:*",
+  ])("merges cleanly and leaves %s as it is", async (value) => {
+    const project = await setup({
+      base: BASE,
+      target: { "fast-check": "^4.11.1", husky: "^9.0.0" },
+      project: withEntry("husky", `"gato-cli": "${value}"`),
+    });
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    expect(
+      Object.entries(parsed(await packageJson(project.dir)).devDependencies),
+    ).toEqual([
+      ["fast-check", "^4.11.1"],
+      ["gato-cli", value],
+      ["husky", "^9.0.0"],
+    ]);
+    expect(lines()).not.toContain(INSTALL_LINE);
+  });
+
+  it("leaves an entry in dependencies there and adds no second one", async () => {
+    const project = await setup({
+      base: BASE,
+      target: { "fast-check": "^4.11.1", husky: "^9.0.0" },
+      project: withEntry("zod", '"gato-cli": "^0.20.0"'),
+    });
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    const pkg = parsed(await packageJson(project.dir));
+    expect(pkg.dependencies).toEqual({
+      "gato-cli": "^0.20.0",
+      zod: "^4.3.6",
+    });
+    expect(pkg.devDependencies).toEqual({
+      "fast-check": "^4.11.1",
+      husky: "^9.0.0",
+    });
+  });
+
+  it("shows no conflict on a dry run", async () => {
+    const project = await setup({
+      base: BASE,
+      target: { "fast-check": "^4.11.1", husky: "^9.0.0" },
+      project: withEntry("husky", '"gato-cli": "^0.42.0"'),
+    });
+    expect(await runUpdate(project, true)).toEqual({ exitCode: 0 });
+    expect(lines()).toContain("  merged         package.json");
+    expect(lines().filter((line) => line.startsWith("  conflict"))).toEqual([]);
+  });
+
+  it("does not touch package.json when the target leaves it alone", async () => {
+    const before =
+      '{\n\t"name": "app",\n\t"devDependencies": {\n\t\t"husky": "^9.0.0",\n\t\t"gato-cli": "^0.42.0"\n\t}\n}';
+    const project = await setup({
+      base: BASE,
+      target: BASE,
+      project: (dir) => writeFile(join(dir, "package.json"), before),
+    });
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    expect(await packageJson(project.dir)).toBe(before);
+    expect(lines().filter((line) => line.endsWith("package.json"))).toEqual([]);
+  });
+
+  it.each([
+    ["devDependencies", "husky", "^0.42.0"],
+    ["devDependencies", "husky", "file:../gato-cli-0.20.0.tgz"],
+    ["dependencies", "zod", "^0.20.0"],
+  ])(
+    "keeps the entry of %s before %s as %s when another line conflicts",
+    async (_section, before, value) => {
+      const project = await setup({
+        base: { ...BASE, vitest: "^4.0.0", yaml: "^2.0.0" },
+        target: {
+          "fast-check": "^4.11.1",
+          husky: "^9.0.0",
+          vitest: "^4.0.0",
+          yaml: "^2.1.0",
+        },
+        project: async (dir) => {
+          await withEntry(before, `"gato-cli": "${value}"`)(dir);
+          await editText(
+            join(dir, "package.json"),
+            '"yaml": "^2.0.0"',
+            '"yaml": "^9.0.0"',
+          );
+        },
+      });
+      expect(await runUpdate(project)).toEqual({ exitCode: 1 });
+      const raw = await packageJson(project.dir);
+      expect(raw).toContain(CONFLICT_MARKER);
+      expect(raw).toContain('"yaml": "^9.0.0"');
+      expect(raw).toContain('"yaml": "^2.1.0"');
+      expect(raw.split(`"gato-cli": "${value}"`)).toHaveLength(2);
+      expect(lines()).toContain(RESOLVE_LINE);
+    },
+  );
 });
