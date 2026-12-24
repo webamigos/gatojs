@@ -128,6 +128,51 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
    - Show "nothing here yet" only without a search and a filter. `DataTable` shows "No results" itself.
 5. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 
+## A document number
+
+A number such as `REQ/12/01/2027` comes from the `numbering` module (`npm run gato -- add numbering`, then a migration). Never `count() + 1` or `max + 1`: two saves at once get the same number. Why it works this way: ADR-116.
+
+1. **Requires:** `requires: ["numbering"]` in `module.ts` and in the manifest.
+2. **Model:** a text field and `@@unique([organizationId, number])` with its default name. Without the constraint the definition does not compile; with a `map:` of your own the person does not see "already taken".
+3. **Definition**, one key per model and field, in `src/features/<x>/<x>-numbers.ts`:
+
+   ```ts
+   import { defineNumbering } from "@/features/numbering/define-numbering";
+
+   export const requestNumbers = defineNumbering({
+     key: "requests.request",
+     model: "Request",
+     field: "number",
+     format: "REQ/{n}/{MM}/{YYYY}",
+     reset: "monthly",
+     manual: "format",
+   });
+   ```
+
+   Leave out `manual` when nobody may type a number.
+
+4. **Command:** take the number and save the record with the same `tx`; `withUniqueNumber` goes around the transaction:
+
+   ```ts
+   const request = await withUniqueNumber(requestNumbers, () =>
+     prisma.$transaction(async (tx) => {
+       const { number } = await nextNumber(tx, context, requestNumbers);
+       return tx.request.create({
+         data: { organizationId: context.organizationId, number, title },
+         select: { id: true, number: true },
+       });
+     }),
+   );
+   ```
+
+   - The counter is locked until the transaction ends: no mail, HTTP or other slow work in it. Keep the default isolation level.
+   - The module checks no permission. A typed number goes through `claimNumber` after `can(context, "<x>.set-number")`; `raiseSequence` needs a check too.
+   - A document with its own date passes `{ day: "2027-01-20" }`, validated with `z.iso.date()`.
+   - After an import, and before a change of `reset`, call `raiseSequence` once per period.
+
+5. **UI:** `previewNextNumber` reserves nothing, so say that the number can change until the record is saved. Sort the list by `createdAt`, not by the number.
+6. **Tests:** two organizations both get number 1; 20 saves at once give 1 to 20; a failed save leaves the counter alone; a typed number without the permission, and one that is taken.
+
 ## Extending the user
 
 `User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:
