@@ -42,8 +42,7 @@ Seams:
   - `interface BuildEnvFindings { invalid: EnvIssue[]; missing: EnvIssue[] }`
   - `checkBuildEnv(source: EnvSource, moduleSchemas: readonly z.ZodType[], options?: EnvCheckOptions): BuildEnvFindings`
   - `formatMissingEnvReport(issues: readonly EnvIssue[]): string`
-- `packages/env/src/mail.ts`, exported: `selectedMailProvider(env: Partial<MailEnv> & Record<string, unknown>, options?: MailEnvOptions): string | undefined` (the explicit or detected provider id; never throws).
-- `packages/env/src/core-env-schema.ts`, exported: `authEnvSchema`, `type AuthEnv` (`TARGET_ENV` resolved, `MAIL_PROVIDER`, `SMTP_*`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`; no required variable).
+- `packages/env/src/core-env-schema.ts`, exported: `authEnvSchema`, `type AuthEnv` (`TARGET_ENV` resolved, `MAIL_PROVIDER`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`; no required variable).
 - `packages/env/src/rules.ts`, `external-service.ts`, `mail.ts`, `src/features/storage/env.ts`: `params: { missing: [...] }` on problems that name a set variable but come from an unset one, and `missing: []` on the duplicate transport problem.
 - `src/features/storage/services/storage-env.ts`: `StorageEnvIssue` gets `missing?: readonly string[]`.
 - `src/shared/lib/auth/auth-startup-checks.ts`: `interface AuthStartupCheckInput` (today's inline input of `verifyAuthOnStartup`), `verifyAuthAtBuild(input: AuthStartupCheckInput): void`.
@@ -70,7 +69,7 @@ Seams:
 
 Mail (`@gatojs/env`):
 
-12. `selectedMailProvider`: `{ MAIL_PROVIDER: "smtp" }` without a host -> `"smtp"`, no throw; `{}` -> `undefined`; `{ SMTP_URL: "smtp://x" }` -> `"smtp"`; `{ SMTP_HOST: "h" }` -> `"smtp"`; an enabled transport with `detectFrom: "RESEND_API_KEY"` and that key set -> `"resend"`; `{ MAIL_PROVIDER: "console", SMTP_URL: "smtp://x" }` -> `"console"`.
+12. Dropped in the code review: `verifyAuthAtBuild` needs only an explicit `MAIL_PROVIDER`, so provider detection is not exported.
 13. `MAIL_PROVIDER: "sess"`, `[SES]` -> `unknown mail provider; known: smtp, console, ses (did you mean "ses"?)`. The typed value is not in the message. Existing tests that hold the old text change to this one.
 
 Storage:
@@ -114,8 +113,16 @@ Added after the test review:
 35. A module schema problem with an empty path and the message `pathless` -> `checkBuildEnv` gives `invalid: [{ name: "(env)", message: "pathless" }]`, `missing: []`.
 36. The module registry throws `new Error("canary-value")` while it loads, `GATO_BUILD_ENV_CHECK=true` -> stderr has `The build environment check could not run: Error`, no `canary-value` anywhere, exit 1.
 37. An unreadable `.env` (a symlink to itself): not opted in -> stdout and stderr empty, exit 0 (`next build` reports the file itself). With `GATO_BUILD_ENV_CHECK=true` in the process environment and a valid environment -> stderr has `Failed to load env from .env`, exit 0.
-38. `authEnvSchema` on `{ SMTP_URL: "u", SMTP_HOST: "h", SMTP_USER: "a", SMTP_PASS: "b" }` keeps the four values and gives `SMTP_PORT: 587`, `SMTP_SECURE: false`.
+38. Dropped in the code review with behavior 12: `authEnvSchema` has no `SMTP_*` field.
 39. Behavior 33 with `STORAGE_PROVIDER=s3` and canary values in the `S3_*` variables, and with `MAIL_PROVIDER=ses` and canary values in the `SES_*` and `AWS_*` variables -> `canary` nowhere.
+
+Added after the code review:
+
+40. No `MAIL_PROVIDER`, `SMTP_URL` or `SMTP_HOST`, `RESEND_API_KEY` set. `mail-resend` not installed -> `checkBuildEnv` lists `RESEND_API_KEY` with `RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend` in `missing`, `invalid: []`; the transport's module disabled -> the same for `RESEND_API_KEY is read by module "mail-resend", which is disabled`. The host can hide `SMTP_URL` during the build, and with it the server starts.
+41. The registry throws an error whose message is `first\n    at canary-value` while it loads -> `canary-value` nowhere, a real stack frame (`   at`) still printed, exit 1.
+42. Behavior 36 also prints the line `The error text is hidden because it can contain a value. Set GATO_BUILD_ENV_CHECK=false to see it from the build itself.`
+
+Mutations to kill: dropping `params.missing` at either place -> 40; matching frames in the whole stack -> 41.
 
 `src/instrumentation.ts`: existing tests stay green (the messages of behavior 13 aside).
 

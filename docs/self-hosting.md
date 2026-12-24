@@ -236,11 +236,17 @@ build sees every variable the server gets.
   it.
 - A `Dockerfile` build sees only the variables passed as build arguments (`ARG`), and the `Dockerfile` of the project
   passes none. Do not pass secrets as build arguments: they stay in the image history.
-- The rules that come with GatoJS never print the value of a variable, only its name and the problem. A rule in your own
-  module must not put the value in its message either.
+- The rules that come with GatoJS never print a secret or a value typed as free text, only the name of the variable and
+  the problem. A message can name an option from a fixed list, such as `TARGET_ENV=production` or the id of a known mail
+  transport. A rule in your own module must not put the value in its message either.
 - A rule in your own module can name a variable that is set, although the real problem is another variable that is not
   set. Add `params: { missing: ["NAME"] }` to that issue, with the name of the variable that is not set. With `true` it
   is then a warning. `allOrNone` from `@gatojs/env` does this for you.
+- A rule over several variables in your own module (`.refine` or `.superRefine` on the object) does not run while a
+  required variable of the same object is not set. With `true` the build then shows only the warning, and the server
+  reports the wrong value when it starts.
+- If the check itself cannot run, for example because the Prisma client is not generated, the build fails and the error
+  text is hidden. Set `GATO_BUILD_ENV_CHECK=false` for one build to see it.
 
 The decision is in [ADR-48](adrs/48-env-is-validated-at-process-start-and-a-bad-configuration-stops-the-process.md).
 
