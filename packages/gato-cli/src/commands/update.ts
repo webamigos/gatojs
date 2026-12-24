@@ -28,10 +28,17 @@ import {
   leftoverLines,
   migrateBaseFile,
   migrationOverlay,
+  PACKAGE_JSON,
   readProjectState,
   STATE_BACKUP_PATH,
   undoMigrationLine,
 } from "../migrate/apply.js";
+import {
+  addCliDependency,
+  cliRangeFor,
+  removeCliDependency,
+  restoreCliDependency,
+} from "../migrate/cli-dependency.js";
 import {
   cloneSourceCheckout,
   cloneSourceVersion,
@@ -50,7 +57,7 @@ import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
 import { installingLines, newRequiredModules } from "../update/new-modules.js";
 import { planUpdate } from "../update/plan.js";
-import type { PlannedFile, UpdatePlan } from "../update/plan.js";
+import type { PlannedFile, PlanInput, UpdatePlan } from "../update/plan.js";
 import {
   movedVariableHints,
   planReport,
@@ -346,6 +353,76 @@ function inGatoLayout(base: SourceSnapshot): SourceSnapshot {
   return { ...base, files };
 }
 
+function onlyPackageJson(snapshot: SourceSnapshot): SourceSnapshot {
+  const file = snapshot.files.get(PACKAGE_JSON);
+  return {
+    ...snapshot,
+    files: new Map(file === undefined ? [] : [[PACKAGE_JSON, file]]),
+  };
+}
+
+// WHY: git reports a conflict when the target changes a line next to the project's gato-cli entry,
+// so a conflicted package.json is merged once more without the entry, which then returns.
+async function planKeepingCli(input: PlanInput): Promise<UpdatePlan> {
+  const plan = await planUpdate(input);
+  const conflicted = plan.files.some(
+    ({ path, action }) => path === PACKAGE_JSON && action === "conflict",
+  );
+  const project = conflicted ? await input.readProject(PACKAGE_JSON) : null;
+  const withoutCli =
+    project === null ? null : removeCliDependency(project.toString("utf8"));
+  if (project === null || withoutCli === null) {
+    return plan;
+  }
+  const retry = await planUpdate({
+    ...input,
+    base: onlyPackageJson(input.base),
+    target: onlyPackageJson(input.target),
+    readProject: async () => Buffer.from(withoutCli),
+  });
+  if (retry.files.some(({ action }) => action === "conflict")) {
+    return plan;
+  }
+  const merged = retry.files.map((file): PlannedFile => ({
+    ...file,
+    action: "merged",
+    content: Buffer.from(
+      restoreCliDependency(String(file.content), project.toString("utf8")),
+    ),
+  }));
+  return {
+    ...plan,
+    files: plan.files.flatMap((file) =>
+      file.path === PACKAGE_JSON ? merged : [file],
+    ),
+  };
+}
+
+async function packageJsonWithAddedCli(
+  plan: UpdatePlan,
+  cliVersion: string | undefined,
+  readProject: PlanInput["readProject"],
+): Promise<Buffer | null> {
+  const planned = plan.files.find(({ path }) => path === PACKAGE_JSON);
+  const content = planned ? planned.content : await readProject(PACKAGE_JSON);
+  const added =
+    content === null || cliVersion === undefined
+      ? null
+      : addCliDependency(content.toString("utf8"), cliVersion);
+  return added === null ? null : Buffer.from(added);
+}
+
+function withPackageJson(plan: UpdatePlan, content: Buffer): UpdatePlan {
+  return {
+    ...plan,
+    files: plan.files.map((file) =>
+      file.path === PACKAGE_JSON
+        ? { ...file, action: "merged", content }
+        : file,
+    ),
+  };
+}
+
 function withOverlayMerges(
   plan: UpdatePlan,
   overlay: Map<string, Buffer>,
@@ -468,9 +545,6 @@ export async function update(
     await assertCleanTree(projectDir);
   }
   const overlay = await migrationOverlay(projectDir, options.cliVersion, state);
-  const migrationSteps = [...project.steps, ...overlay.steps];
-  const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
-  const migrating = migrationSteps.length > cliSteps;
   const names = {
     name: state.project.name,
     slug: state.project.slug,
@@ -515,18 +589,33 @@ export async function update(
     {},
     ...Object.values(state.modules).map((entry) => entry.files),
   ) as Record<string, string>;
+  const readProject = async (path: string) =>
+    overlay.files.get(path) ??
+    readIfExists(await insideProject(projectDir, path));
+  const mergedPlan = await planKeepingCli({
+    base,
+    target,
+    recordedHashes,
+    readProject,
+  });
+  const addedCli = await packageJsonWithAddedCli(
+    mergedPlan,
+    options.cliVersion,
+    readProject,
+  );
+  if (addedCli !== null) {
+    overlay.files.set(PACKAGE_JSON, addedCli);
+    overlay.steps.push(`migrate: add gato-cli to ${PACKAGE_JSON}`);
+    overlay.cliDependencyRange = cliRangeFor(options.cliVersion as string);
+  }
   const plan = withOverlayMerges(
-    await planUpdate({
-      base,
-      target,
-      recordedHashes,
-      readProject: async (path) =>
-        overlay.files.get(path) ??
-        readIfExists(await insideProject(projectDir, path)),
-    }),
+    addedCli === null ? mergedPlan : withPackageJson(mergedPlan, addedCli),
     overlay.files,
     target,
   );
+  const migrationSteps = [...project.steps, ...overlay.steps];
+  const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
+  const migrating = migrationSteps.length > cliSteps;
   const report = planReport({
     plan,
     from: state.kitVersion,
@@ -732,6 +821,7 @@ export async function updateFromSource(options: {
     kitFlag: args.kit,
     envSource: options.envSource,
     state,
+    projectDir,
   });
   const bundleVersion =
     args.fromKit === null ? await bundleKitVersion(options.bundleKitDir) : null;

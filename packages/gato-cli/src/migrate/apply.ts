@@ -14,11 +14,7 @@ import { gatoFileHashes } from "../doctor/files.js";
 import { parseStateFile, validateProjectModules } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
 import { resolveDefaultLocale } from "../manifest/schema.js";
-import {
-  ANY_VERSION,
-  declaredCliRange,
-  migrateCliDependency,
-} from "./cli-dependency.js";
+import { declaredCliRange, migrateCliDependency } from "./cli-dependency.js";
 import { migrateGitignore } from "./gitignore.js";
 import { migrateEslintIgnores, migratePrettierIgnore } from "./ignore-lines.js";
 import {
@@ -28,7 +24,7 @@ import {
 } from "./leftovers.js";
 import type { OwnershipState } from "./leftovers.js";
 import type { ProjectFile } from "./leftovers.js";
-import { asRecord } from "./package-json.js";
+import { asRecord, formatPackageJson } from "./package-json.js";
 import { migrateRegionMarkers } from "./regions.js";
 import {
   LEGACY_STATE_PATH,
@@ -41,7 +37,7 @@ import { migrateLegacyState } from "./state.js";
 import type { MigratedState } from "./state.js";
 
 const execFileAsync = promisify(execFile);
-const PACKAGE_JSON = "package.json";
+export const PACKAGE_JSON = "package.json";
 const GITIGNORE = ".gitignore";
 const UNREADABLE_CODES = new Set<string | undefined>(["ENOENT", "EISDIR"]);
 const LEFTOVERS_HEADER =
@@ -193,12 +189,6 @@ export async function readProjectState(
   return result;
 }
 
-function cliStep(range: string): string {
-  return range === ANY_VERSION
-    ? `migrate: add gato-cli to ${PACKAGE_JSON}`
-    : `migrate: set gato-cli to ${range} in ${PACKAGE_JSON}`;
-}
-
 function migratePackageJson(
   raw: string,
   cliVersion: string | undefined,
@@ -213,7 +203,7 @@ function migratePackageJson(
   }
   const scripts = migratePackageScripts(pkg);
   const dependency =
-    cliVersion === undefined
+    cliVersion === undefined || declaredCliRange(scripts.pkg) === null
       ? { pkg: scripts.pkg, changed: false }
       : migrateCliDependency(scripts.pkg, cliVersion);
   const cliDependencyRange = dependency.changed
@@ -223,11 +213,12 @@ function migratePackageJson(
     ...(scripts.changed
       ? [`migrate: rename the wa scripts of ${PACKAGE_JSON} to gato`]
       : []),
-    ...(cliDependencyRange === null ? [] : [cliStep(cliDependencyRange)]),
+    ...(cliDependencyRange === null
+      ? []
+      : [`migrate: set gato-cli to ${cliDependencyRange} in ${PACKAGE_JSON}`]),
   ];
   return {
-    content:
-      steps.length > 0 ? `${JSON.stringify(dependency.pkg, null, 2)}\n` : null,
+    content: steps.length > 0 ? formatPackageJson(dependency.pkg, raw) : null,
     steps,
     cliDependencyRange,
   };

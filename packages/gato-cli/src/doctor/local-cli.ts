@@ -4,17 +4,12 @@ const NOT_INSTALLED =
   "node_modules/.bin/gato is missing, so npx can download a stranger's package named gato. Run: npm install";
 
 type Dependencies = Record<string, unknown> | null;
+type ParsedPackageJson = {
+  dependencies?: Dependencies;
+  devDependencies?: Dependencies;
+} | null;
 
-function declaresCli(packageJson: string | null): boolean {
-  let parsed: {
-    dependencies?: Dependencies;
-    devDependencies?: Dependencies;
-  } | null;
-  try {
-    parsed = JSON.parse(packageJson ?? "null");
-  } catch {
-    return false;
-  }
+function declaresCli(parsed: ParsedPackageJson): boolean {
   return [parsed?.dependencies, parsed?.devDependencies].some(
     (dependencies) => dependencies?.["gato-cli"] !== undefined,
   );
@@ -25,7 +20,14 @@ export function localCliLines(input: {
   binInstalled: boolean;
   workspaceCli: boolean;
 }): string[] {
-  if (!input.workspaceCli && !declaresCli(input.packageJson)) {
+  let parsed: ParsedPackageJson;
+  try {
+    parsed = JSON.parse(input.packageJson ?? "null");
+  } catch {
+    // WHY: a package.json with conflict markers does not parse; resolving the conflict comes first.
+    return [];
+  }
+  if (!input.workspaceCli && !declaresCli(parsed)) {
     return [NOT_DECLARED];
   }
   return input.binInstalled ? [] : [NOT_INSTALLED];

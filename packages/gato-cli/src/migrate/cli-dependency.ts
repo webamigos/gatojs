@@ -1,9 +1,14 @@
 import { compareCodePoint } from "../compare.js";
-import { asRecord } from "./package-json.js";
+import {
+  asRecord,
+  formatPackageJson,
+  parsePackageJson,
+} from "./package-json.js";
 import type { PackageJson, PackageJsonMigration } from "./package-json.js";
 
 const CLI_PACKAGE = "gato-cli";
-export const ANY_VERSION = "*";
+const ANY_VERSION = "*";
+const SECTIONS = ["dependencies", "devDependencies"] as const;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const OPERATOR = /^[\^~=]/;
 
@@ -52,13 +57,19 @@ export function declaredCliRange(pkg: PackageJson): string | null {
   return typeof range === "string" ? range : null;
 }
 
-function withMissingCli(devDependencies: PackageJson): PackageJson {
-  const entries = Object.entries(devDependencies);
+export function cliRangeFor(runningVersion: string): string {
+  return parseVersion(runningVersion) === null
+    ? ANY_VERSION
+    : `^${runningVersion}`;
+}
+
+function withCli(dependencies: PackageJson, value: unknown): PackageJson {
+  const entries = Object.entries(dependencies);
   const later = entries.findIndex(
     ([name]) => compareCodePoint(name, CLI_PACKAGE) === 1,
   );
   const position = later === -1 ? entries.length : later;
-  entries.splice(position, 0, [CLI_PACKAGE, ANY_VERSION]);
+  entries.splice(position, 0, [CLI_PACKAGE, value]);
   return Object.fromEntries(entries);
 }
 
@@ -71,7 +82,13 @@ export function migrateCliDependency(
   if (range === undefined) {
     return asRecord(pkg.dependencies)?.[CLI_PACKAGE] === undefined
       ? {
-          pkg: { ...pkg, devDependencies: withMissingCli(devDependencies) },
+          pkg: {
+            ...pkg,
+            devDependencies: withCli(
+              devDependencies,
+              cliRangeFor(runningVersion),
+            ),
+          },
           changed: true,
         }
       : { pkg, changed: false };
@@ -80,7 +97,7 @@ export function migrateCliDependency(
   if (
     typeof range !== "string" ||
     running === null ||
-    !rangeExcludes(range, running)
+    (range !== ANY_VERSION && !rangeExcludes(range, running))
   ) {
     return { pkg, changed: false };
   }
@@ -89,9 +106,55 @@ export function migrateCliDependency(
       ...pkg,
       devDependencies: {
         ...devDependencies,
-        [CLI_PACKAGE]: `^${runningVersion}`,
+        [CLI_PACKAGE]: cliRangeFor(runningVersion),
       },
     },
     changed: true,
   };
+}
+
+function sectionsWithCli(pkg: PackageJson): (typeof SECTIONS)[number][] {
+  return SECTIONS.filter(
+    (section) => asRecord(pkg[section])?.[CLI_PACKAGE] !== undefined,
+  );
+}
+
+export function addCliDependency(
+  raw: string,
+  runningVersion: string,
+): string | null {
+  const pkg = parsePackageJson(raw);
+  if (pkg === null || sectionsWithCli(pkg).length > 0) {
+    return null;
+  }
+  return formatPackageJson(migrateCliDependency(pkg, runningVersion).pkg, raw);
+}
+
+export function removeCliDependency(raw: string): string | null {
+  const pkg = parsePackageJson(raw);
+  const sections = pkg === null ? [] : sectionsWithCli(pkg);
+  if (pkg === null || sections.length === 0) {
+    return null;
+  }
+  const without = { ...pkg };
+  for (const section of sections) {
+    without[section] = Object.fromEntries(
+      Object.entries(pkg[section] as PackageJson).filter(
+        ([name]) => name !== CLI_PACKAGE,
+      ),
+    );
+  }
+  return formatPackageJson(without, raw);
+}
+
+export function restoreCliDependency(raw: string, original: string): string {
+  const pkg = JSON.parse(raw) as PackageJson;
+  const source = JSON.parse(original) as PackageJson;
+  for (const section of sectionsWithCli(source)) {
+    pkg[section] = withCli(
+      asRecord(pkg[section]) ?? {},
+      (source[section] as PackageJson)[CLI_PACKAGE],
+    );
+  }
+  return formatPackageJson(pkg, raw);
 }

@@ -148,6 +148,7 @@ export async function undoEjectFromSource(options: {
     kitFlag: options.kitFlag,
     envSource: options.envSource,
     state,
+    projectDir: options.projectDir,
     runner: options.runner,
     tmpDir: options.tmpDir,
   });
