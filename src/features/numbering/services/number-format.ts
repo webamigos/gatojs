@@ -30,7 +30,7 @@ export const MAX_NUMBER_LENGTH = 64;
 const MAX_COUNTER_DIGITS = 9;
 const CENTURY = 2000;
 const BRACED = /(\{[^{}]*\})/;
-const COUNTER = /^\{n(?::([1-9]))?\}$/;
+const COUNTER = /\{n(?::([1-9]))?\}/;
 
 function isDateToken(name: string): name is DateToken {
   return Object.hasOwn(DATE_TOKEN_DIGITS, name);
@@ -54,16 +54,13 @@ function readPart(text: string): NumberPart {
 }
 
 export function readFormat(format: string): NumberPart[] {
-  return format
-    .split(BRACED)
-    .filter((text) => text !== "")
-    .map(readPart);
+  return format.split(BRACED).map(readPart);
 }
 
-export function unknownToken(parts: readonly NumberPart[]): string | undefined {
-  return parts
-    .filter((part) => typeof part === "string")
-    .find((text) => /[{}]/.test(text));
+export function unknownToken(format: string): string | undefined {
+  return format
+    .split(BRACED)
+    .find((text) => /[{}]/.test(text) && typeof readPart(text) === "string");
 }
 
 export function tokensOf(parts: readonly NumberPart[]): Token[] {

@@ -35,12 +35,10 @@ export async function raiseCounter(
     data: { lastValue: { increment: 0 } },
     select: { lastValue: true },
   });
-  if (previous < value) {
-    await tx.numberSequence.update({
-      where,
-      data: { lastValue: value },
-      select: { lastValue: true },
-    });
-  }
+  await tx.numberSequence.update({
+    where,
+    data: { lastValue: Math.max(previous, value) },
+    select: { lastValue: true },
+  });
   return { previous };
 }

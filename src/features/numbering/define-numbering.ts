@@ -78,7 +78,7 @@ function definitionProblem(
   const tokens = tokensOf(parts);
   const has = (...names: typeof tokens) =>
     names.some((name) => tokens.includes(name));
-  const unknown = unknownToken(parts);
+  const unknown = unknownToken(format);
 
   if (!KEY_PATTERN.test(key)) {
     return "the key must look like <module>.<name>";
