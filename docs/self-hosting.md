@@ -234,6 +234,10 @@ build sees every variable the server gets.
 - The check reads the same `.env` files as `next build`. A variable set at the host wins over a file.
 - The build command of the host must be `npm run build`. The check is its `prebuild` script, so `next build` alone skips
   it.
+- npm's `ignore-scripts=true` skips `prebuild` too, so the check does not run, even with `strict`, and nothing says so.
+- A project with its own `prebuild` script must chain the check: `tsx scripts/check-build-env.ts && <own command>`.
+  After `gato update`, check that `package.json` has only one `prebuild` key: a merge can leave two, and only the last
+  one runs.
 - A `Dockerfile` build sees only the variables passed as build arguments (`ARG`), and the `Dockerfile` of the project
   passes none. Do not pass secrets as build arguments: they stay in the image history.
 - The rules that come with GatoJS never print a secret or a value typed as free text, only the name of the variable and
