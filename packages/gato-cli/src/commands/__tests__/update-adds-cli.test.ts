@@ -42,6 +42,16 @@ function lines(): string[] {
   return log.mock.calls.map(([line]) => line);
 }
 
+function reportedFiles(): string[] {
+  return lines().filter((line) =>
+    /^ {2}(?:updated|merged|added|removed|conflict|needs decision) /.test(line),
+  );
+}
+
+function authModule(dir: string): Promise<string> {
+  return readFile(join(dir, "src/features/auth/module.ts"), "utf8");
+}
+
 function devDependenciesOfKit(
   devDependencies: Dependencies,
   dependencies: Dependencies = { zod: "^4.3.6" },
@@ -228,6 +238,19 @@ describe("update adds gato-cli after the merge of package.json", () => {
     });
     expect(await runUpdate(project)).toEqual({ exitCode: 0 });
     expect(lines()).toContain("  merged         package.json");
+  });
+
+  it("reports a planned package.json once as merged and still updates the other files", async () => {
+    const project = await setup({
+      base: { "fast-check": "^4.0.0" },
+      target: { "fast-check": "^4.11.1" },
+    });
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    expect(reportedFiles()).toEqual([
+      "  updated        src/features/auth/module.ts",
+      "  merged         package.json",
+    ]);
+    expect(await authModule(project.dir)).toBe("export const auth = 'kit';\n");
   });
 
   it("adds the entry when another file has the conflict", async () => {
@@ -500,6 +523,71 @@ describe("update of a project that already has gato-cli", () => {
       });
       expect(lines()).not.toContain(ADD_STEP);
       expect(lines()).not.toContain(INSTALL_LINE);
+    },
+  );
+
+  it("still updates the other files after the second merge of package.json", async () => {
+    const project = await setup({
+      base: BASE,
+      target: { "fast-check": "^4.11.1", husky: "^9.0.0" },
+      project: withEntry("husky", '"gato-cli": "^0.42.0"'),
+    });
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    expect(reportedFiles()).toEqual([
+      "  updated        src/features/auth/module.ts",
+      "  merged         package.json",
+    ]);
+    expect(await authModule(project.dir)).toBe("export const auth = 'kit';\n");
+  });
+
+  it("leaves package.json alone when the project already made the target's bump", async () => {
+    const project = await setup({
+      base: BASE,
+      target: { "fast-check": "^4.11.1", husky: "^9.0.0" },
+      project: async (dir) => {
+        await withEntry("husky", '"gato-cli": "^0.42.0"')(dir);
+        await editText(
+          join(dir, "package.json"),
+          '"fast-check": "^4.0.0"',
+          '"fast-check": "^4.11.1"',
+        );
+      },
+    });
+    const before = await packageJson(project.dir);
+    expect(await runUpdate(project)).toEqual({ exitCode: 0 });
+    expect(await packageJson(project.dir)).toBe(before);
+    expect(reportedFiles()).toEqual([
+      "  updated        src/features/auth/module.ts",
+    ]);
+  });
+
+  it.each([
+    ["no other file conflicts", "", 0],
+    ["another file conflicts", "export const auth = 'project';\n", 1],
+  ])(
+    "keeps an inline array of a cleanly merged package.json when %s",
+    async (_name, auth, exitCode) => {
+      const project = await setup({
+        base: BASE,
+        target: BASE,
+        targetDependencies: { zod: "^4.4.0" },
+        project: async (dir) => {
+          await withEntry("husky", '"gato-cli": "^0.42.0"')(dir);
+          await editText(
+            join(dir, "package.json"),
+            '  "private": true,',
+            '  "private": true,\n  "files": ["dist", "docs"],',
+          );
+          if (auth !== "") {
+            await writeFile(join(dir, "src/features/auth/module.ts"), auth);
+          }
+        },
+      });
+      const before = await packageJson(project.dir);
+      expect(await runUpdate(project)).toEqual({ exitCode });
+      const raw = await packageJson(project.dir);
+      expect(raw).toContain('\n  "files": ["dist", "docs"],\n');
+      expect(raw).toBe(before.replace('"zod": "^4.3.6"', '"zod": "^4.4.0"'));
     },
   );
 
