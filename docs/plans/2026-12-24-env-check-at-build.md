@@ -109,6 +109,14 @@ The script (spawned with `tsx`, `cwd` in an empty temporary directory, `--tsconf
 33. Every variable of a full environment set to an invalid value that contains `canary` (and `MAIL_PROVIDER=canary-value`) -> exit 1, `canary` nowhere in stdout or stderr.
 34. `package.json`: `scripts.prebuild` is `tsx scripts/check-build-env.ts` and `scripts.build` is still `next build`.
 
+Added after the test review:
+
+35. A module schema problem with an empty path and the message `pathless` -> `checkBuildEnv` gives `invalid: [{ name: "(env)", message: "pathless" }]`, `missing: []`.
+36. The module registry throws `new Error("canary-value")` while it loads, `GATO_BUILD_ENV_CHECK=true` -> stderr has `The build environment check could not run: Error`, no `canary-value` anywhere, exit 1.
+37. An unreadable `.env` (a symlink to itself): not opted in -> stdout and stderr empty, exit 0 (`next build` reports the file itself). With `GATO_BUILD_ENV_CHECK=true` in the process environment and a valid environment -> stderr has `Failed to load env from .env`, exit 0.
+38. `authEnvSchema` on `{ SMTP_URL: "u", SMTP_HOST: "h", SMTP_USER: "a", SMTP_PASS: "b" }` keeps the four values and gives `SMTP_PORT: 587`, `SMTP_SECURE: false`.
+39. Behavior 33 with `STORAGE_PROVIDER=s3` and canary values in the `S3_*` variables, and with `MAIL_PROVIDER=ses` and canary values in the `SES_*` and `AWS_*` variables -> `canary` nowhere.
+
 `src/instrumentation.ts`: existing tests stay green (the messages of behavior 13 aside).
 
 ### Mutations to kill
