@@ -96,6 +96,79 @@ describe("invitationIdFromNext", () => {
   });
 });
 
+describe("invitationIdFromNext on a path with a locale prefix", () => {
+  it.each([
+    ["en", `/en/accept-invitation/${INV_TWICE_B}`],
+    ["pl", `/pl/accept-invitation/${INV_TWICE_B}`],
+    ["an upper-case EN", `/EN/accept-invitation/${INV_TWICE_B}`],
+  ])("reads the id of an invitation page under %s", (_label, next) => {
+    expect(invitationIdFromNext(next)).toBe(
+      "55555555-5555-4555-8555-555555555555",
+    );
+  });
+
+  it("reads the bare id out of a link value under a locale", () => {
+    expect(
+      invitationIdFromNext(
+        `/en/accept-invitation/${INV_TWICE_B}_kC70qL7cFIh1Kqhf1RbilgroltsN_kOuz2FS4ixEllk`,
+      ),
+    ).toBe("55555555-5555-4555-8555-555555555555");
+  });
+
+  it.each([
+    [
+      "a locale the project does not have",
+      `/de/accept-invitation/${INV_TWICE_B}`,
+    ],
+    [
+      "a word that starts with a locale",
+      `/english/accept-invitation/${INV_TWICE_B}`,
+    ],
+    ["two different locales", `/en/pl/accept-invitation/${INV_TWICE_B}`],
+    ["the same locale twice", `/en/en/accept-invitation/${INV_TWICE_B}`],
+  ])("ignores an invitation page under %s", (_label, next) => {
+    expect(invitationIdFromNext(next)).toBeNull();
+  });
+
+  it.each([
+    `https://evil.example/en/accept-invitation/${INV_TWICE_B}`,
+    `//evil.example/accept-invitation/${INV_TWICE_B}`,
+    `//en/accept-invitation/${INV_TWICE_B}`,
+    `/en//evil.example/accept-invitation/${INV_TWICE_B}`,
+    `/en//accept-invitation/${INV_TWICE_B}`,
+    `/\\evil.example/accept-invitation/${INV_TWICE_B}`,
+    `/en\\accept-invitation/${INV_TWICE_B}`,
+    `en/accept-invitation/${INV_TWICE_B}`,
+  ])("ignores %s, which is not a path of the app", (next) => {
+    expect(invitationIdFromNext(next)).toBeNull();
+  });
+
+  it.each([
+    ["a query after the id", `/en/accept-invitation/${INV_TWICE_B}?x=1`],
+    ["a longer path", `/en/accept-invitation/${INV_TWICE_B}/x`],
+    ["another page", `/en/refuse-invitation/${INV_TWICE_B}`],
+    ["only a locale", "/en"],
+    ["only a locale and a slash", "/en/"],
+    ["the home path", "/"],
+    ["an empty value", ""],
+  ])("ignores %s", (_label, next) => {
+    expect(invitationIdFromNext(next)).toBeNull();
+  });
+
+  test.prop([
+    fc
+      .stringMatching(/^[A-Za-z]{2,3}(-[A-Za-z]{2})?$/)
+      .filter((prefix) => !/^(pl|en)$/i.test(prefix)),
+  ])(
+    "never reads an id under a prefix that is not a project locale",
+    (prefix) => {
+      expect(
+        invitationIdFromNext(`/${prefix}/accept-invitation/${INV_TWICE_B}`),
+      ).toBeNull();
+    },
+  );
+});
+
 describe("magicLinkInvitationHintIdentifier", () => {
   it("is magic-link-invitation: and the base64url SHA-256 of the token", () => {
     expect(magicLinkInvitationHintIdentifier("fixture-token-gate")).toBe(
