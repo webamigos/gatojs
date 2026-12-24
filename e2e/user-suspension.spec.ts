@@ -51,6 +51,36 @@ function isProject(name: string): boolean {
   return test.info().project.name === name;
 }
 
+async function withDb<T>(run: (db: Client) => Promise<T>): Promise<T> {
+  const db = new Client({ connectionString: E2E_DATABASE_URL });
+  await db.connect();
+  try {
+    return await run(db);
+  } finally {
+    await db.end();
+  }
+}
+
+async function deleteUserAndOwnedOrganizations(email: string): Promise<void> {
+  await withDb(async (db) => {
+    await db.query(
+      `delete from organizations where id in (
+         select m.organization_id from members m join users u on u.id = m.user_id
+         where u.email = $1 and m.role = 'owner')`,
+      [email],
+    );
+    await db.query(`delete from users where email = $1`, [email]);
+  });
+}
+
+async function userIdOf(email: string): Promise<string> {
+  const { rows } = await withDb((db) =>
+    db.query<{ id: string }>(`select id from users where email = $1`, [email]),
+  );
+  expect(rows).toHaveLength(1);
+  return rows[0].id;
+}
+
 async function pauseForSignInWindow(page: Page): Promise<void> {
   await page.waitForTimeout(SIGN_IN_WINDOW_MS);
 }
@@ -107,6 +137,14 @@ test.describe("user suspension: MULTI_ORG=false", () => {
   test.beforeEach(() => {
     test.skip(!isProject("core-auth"), "core-auth project only");
     test.setTimeout(120_000);
+  });
+
+  // WHY: a retry runs the whole file again; a new Ann has a new id, so the audit rows
+  // of the failed attempt are not counted.
+  test.beforeAll(async () => {
+    if (isProject("core-auth")) {
+      await deleteUserAndOwnedOrganizations(ANN.email);
+    }
   });
 
   test("1: the admin invites Ann and she sets a password", async ({
@@ -214,13 +252,17 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     expect(extractLink(mail, "/reset-password/")).toContain("/reset-password/");
   });
 
-  test("6: the audit log lists the suspension and the restoration", async ({
+  test("6: the audit log lists one suspension and one restoration of Ann", async ({
     page,
     baseURL,
   }) => {
     test.skip(!auditLogsInstalled, "the audit-logs module is not installed");
-    await adminOpens(page, baseURL!, "/audit-log");
-    const rows = page.getByRole("table").getByRole("row");
+    const annId = await userIdOf(ANN.email);
+    await adminOpens(page, baseURL!, `/audit-log?entityId=${annId}`);
+    const rows = page
+      .getByRole("table")
+      .getByRole("row")
+      .filter({ hasText: annId });
     await expect(
       rows.filter({ hasText: t("audit-logs.action-user-suspended") }),
     ).toHaveCount(1);
@@ -285,6 +327,13 @@ test.describe("user suspension: MULTI_ORG=true", () => {
     test.setTimeout(120_000);
   });
 
+  test.beforeAll(async () => {
+    if (isProject("multi-org")) {
+      await deleteUserAndOwnedOrganizations(OLGA.email);
+      await deleteUserAndOwnedOrganizations(CARL.email);
+    }
+  });
+
   test("7: an organization owner sees Zawieszony for a suspended member and no reason text", async ({
     page,
   }) => {
@@ -297,34 +346,31 @@ test.describe("user suspension: MULTI_ORG=true", () => {
     await pauseForSignInWindow(page);
     await signIn(page, OLGA.email, OLGA.password);
 
-    const db = new Client({ connectionString: E2E_DATABASE_URL });
-    await db.connect();
-    try {
+    const carlId = await userIdOf(CARL.email);
+    await withDb(async (db) => {
       const org = await db.query<{ organization_id: string }>(
         `select m.organization_id from members m join users u on u.id = m.user_id where u.email = $1`,
         [OLGA.email],
       );
-      const carl = await db.query<{ id: string }>(
-        `select id from users where email = $1`,
-        [CARL.email],
-      );
       await db.query(
         `insert into members (id, organization_id, user_id, role, created_at) values ($1, $2, $3, 'member', now())`,
-        [randomUUID(), org.rows[0].organization_id, carl.rows[0].id],
+        [randomUUID(), org.rows[0].organization_id, carlId],
       );
       await db.query(
         `update users set banned = true, ban_reason = 'secret-reason' where id = $1`,
-        [carl.rows[0].id],
+        [carlId],
       );
-    } finally {
-      await db.end();
-    }
+    });
 
     await page.goto("/users");
     const carlRow = page.getByRole("row").filter({ hasText: CARL.email });
+    // WHY: the row holds one badge under the name and one in the status column; the
+    // window width shows only one of them.
     await expect(
-      carlRow.getByText(t("organizations.member-suspended")),
-    ).toBeVisible();
+      carlRow
+        .getByText(t("organizations.member-suspended"))
+        .filter({ visible: true }),
+    ).toHaveCount(1);
     await expect(page.getByText("secret-reason")).toHaveCount(0);
   });
 });
