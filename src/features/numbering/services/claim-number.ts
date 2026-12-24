@@ -10,11 +10,7 @@ import { refusal } from "./refusal";
 const HIDDEN_CHARACTER = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 
 function isOneLineOfText(text: string): boolean {
-  return (
-    text.length <= MAX_NUMBER_LENGTH &&
-    /^.+$/.test(text) &&
-    !text.includes("\0")
-  );
+  return text.length <= MAX_NUMBER_LENGTH && /^.+$/.test(text);
 }
 
 export async function claimNumber(

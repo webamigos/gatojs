@@ -1,9 +1,8 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { previewNextNumber } from "@/features/numbering/api";
 import { CreateRequestForm } from "@/features/requests/components/create-request-form";
 import { RequestsTable } from "@/features/requests/components/requests-table";
 import { readRequestListFilters } from "@/features/requests/contracts/request-list.schemas";
-import { requestNumbers } from "@/features/requests/request-numbers";
+import { previewRequestNumber } from "@/features/requests/services/preview-request-number";
 import { listRequestsQuery } from "@/features/requests/services/queries/list-requests-query";
 import { PageHeader } from "@/shared/components/page-header";
 import { can } from "@/shared/lib/auth/permissions";
@@ -21,21 +20,19 @@ export default async function RequestsPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const context = await requireModuleAccess("requests");
+  const canSetNumber = can(context, "requests.set-number");
   const input = await searchParams;
 
-  const [t, result, next] = await Promise.all([
+  const [t, result, nextNumber] = await Promise.all([
     getTranslations("requests"),
     listRequestsQuery(input),
-    previewNextNumber(context, requestNumbers),
+    canSetNumber ? previewRequestNumber(context) : null,
   ]);
 
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} />
-      <CreateRequestForm
-        nextNumber={next.number}
-        canSetNumber={can(context, "requests.set-number")}
-      />
+      <CreateRequestForm nextNumber={nextNumber} canSetNumber={canSetNumber} />
       <RequestsTable result={result} filters={readRequestListFilters(input)} />
     </div>
   );

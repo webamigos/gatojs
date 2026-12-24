@@ -15,7 +15,7 @@ import {
 import { createRequestCommand } from "../services/commands/create-request-command";
 
 interface CreateRequestFormProps {
-  nextNumber: string;
+  nextNumber: string | null;
   canSetNumber: boolean;
 }
 
@@ -79,17 +79,21 @@ export function CreateRequestForm({
             <Label htmlFor={`${id}-number`}>{t("field-number")}</Label>
             <Input
               id={`${id}-number`}
-              aria-describedby={`${id}-number-hint`}
+              aria-describedby={
+                nextNumber === null ? undefined : `${id}-number-hint`
+              }
               value={number}
               onChange={(event) => setNumber(event.target.value)}
               autoComplete="off"
             />
-            <p
-              id={`${id}-number-hint`}
-              className="text-xs text-muted-foreground"
-            >
-              {t("number-hint", { number: nextNumber })}
-            </p>
+            {nextNumber !== null && (
+              <p
+                id={`${id}-number-hint`}
+                className="text-xs text-muted-foreground"
+              >
+                {t("number-hint", { number: nextNumber })}
+              </p>
+            )}
           </div>
         )}
         <BusyButton type="submit" busy={busy} disabled={!title.trim()}>
