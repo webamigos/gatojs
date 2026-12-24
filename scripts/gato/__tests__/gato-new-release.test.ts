@@ -42,7 +42,7 @@ describe("the versions of the gato new release", () => {
   });
 
   it("leaves the unrelated modules on their versions", () => {
-    expect(json("gato/modules/jobs.json").version).toBe("0.15.6");
+    expect(json("gato/modules/jobs.json").version).toBe("0.15.7");
     expect(json("gato/modules/legal.json").version).toBe("0.3.0");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
   });
