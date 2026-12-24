@@ -50,20 +50,6 @@
       "reason": "log only: the log text and payload are not a contract"
     },
     {
-      "file": "src/features/organizations/services/queries/organization-queries.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{ createdAt: \"asc\" }",
-      "replacement": "{}",
-      "reason": "UI list display order; the spec does not define an order"
-    },
-    {
-      "file": "src/features/organizations/services/queries/organization-queries.ts",
-      "mutator": "ObjectLiteral",
-      "original": "{ createdAt: \"desc\" }",
-      "replacement": "{}",
-      "reason": "UI list display order; the spec does not define an order"
-    },
-    {
       "file": "src/features/users/services/commands/impersonation-commands.ts",
       "mutator": "StringLiteral",
       "original": "\"Nie udało się zapisać zdarzenia impersonacji\"",

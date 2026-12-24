@@ -81,6 +81,7 @@ export default defineConfig({
             "**/core-auth.spec.ts",
             "**/production-bypass.spec.ts",
             "**/jobs-admin.spec.ts",
+            "**/user-lists.spec.ts",
             "**/user-suspension.spec.ts",
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",
@@ -98,6 +99,7 @@ export default defineConfig({
           name: "multi-org",
           testMatch: [
             "**/multi-org.spec.ts",
+            "**/user-lists.spec.ts",
             "**/user-suspension.spec.ts",
             "**/impersonation.spec.ts",
             "**/csp.spec.ts",

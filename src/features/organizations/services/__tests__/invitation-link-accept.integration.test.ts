@@ -72,7 +72,7 @@ import {
 } from "@/test/integration/database";
 import { captureLogs } from "@/test/logs";
 import { acceptInvitationCommand } from "../commands/accept-invitation-command";
-import { getOrganizationMembersQuery } from "../queries/organization-queries";
+import { listOrganizationMembersQuery } from "../queries/organization-queries";
 
 const ORIGIN = "http://localhost:3000";
 const ID_LENGTH = 36;
@@ -757,7 +757,7 @@ describe("where the proof is written", () => {
     ];
     const texts = [
       ...(await Promise.all(reads.map((response) => response.text()))),
-      JSON.stringify(await getOrganizationMembersQuery()),
+      JSON.stringify(await listOrganizationMembersQuery({})),
     ];
 
     expect(reads.map((response) => response.status)).toEqual([

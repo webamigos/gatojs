@@ -38,6 +38,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("sonner", () => ({
   toast: { success: mockToastSuccess, error: mockToastError },
 }));
@@ -51,6 +54,7 @@ vi.mock("@/modules.data.generated", async () => {
 });
 
 import { OrganizationMembers } from "../organization-members";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 const MESSAGES = {
   en: { ...coreEn, organizations: organizationsEn },
@@ -93,7 +97,8 @@ function renderMembers(input: {
         organizationName="Acme"
         currentUserId="admin-1"
         currentRole="admin"
-        members={[ADMIN_SELF]}
+        result={onlyPage([ADMIN_SELF])}
+        filters={OLDEST_FIRST}
         invitations={input.invitations ?? []}
         inviteRoles={["admin", "member", "office-admin"]}
       />

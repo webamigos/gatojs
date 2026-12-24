@@ -350,7 +350,9 @@ test.describe("two-factor sign-in on the overlay build", () => {
     await adminPage
       .getByRole("row")
       .filter({ hasText: TESSA.email })
-      .getByRole("button", { name: t("users.action-menu") })
+      .getByRole("button", {
+        name: t("users.action-menu", { name: TESSA.name }),
+      })
       .click();
     await adminPage
       .getByRole("menuitem", { name: t("users.action-reset-two-factor") })

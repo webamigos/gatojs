@@ -11,6 +11,11 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import {
+  rowControlProps,
+  useFocusAfterBusy,
+  useRowMayLeave,
+} from "@/shared/hooks/use-row-focus";
 import { useRoleLabel } from "@/features/organizations/components/use-role-label";
 import { setOrganizationRoleCommand } from "../services/commands/set-organization-role-command";
 import { ORG_ROLES, storedRoleIncludesOwner } from "@/shared/lib/auth/roles";
@@ -35,6 +40,8 @@ export function OrganizationRoleCell({
   const labelOf = useRoleLabel();
   const serviceModeAction = useServiceModeAction();
   const [pending, setPending] = useState(false);
+  const rowMayLeave = useRowMayLeave();
+  const triggerRef = useFocusAfterBusy(pending);
 
   if (organizationRole === null) {
     return (
@@ -83,6 +90,7 @@ export function OrganizationRoleCell({
         return;
       }
       toast.success(t("toast-organization-role-changed"));
+      rowMayLeave(userId, "role");
       router.refresh();
     } finally {
       setPending(false);
@@ -98,7 +106,9 @@ export function OrganizationRoleCell({
         }
       >
         <SelectTrigger
-          className="w-40"
+          ref={triggerRef}
+          {...rowControlProps("role", userId)}
+          className="w-40 scroll-mr-28"
           aria-label={t("organization-role-of", { name: userName })}
           title={labelOf(currentRole)}
           disabled={disabled || pending}

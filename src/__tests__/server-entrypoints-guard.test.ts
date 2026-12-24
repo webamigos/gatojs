@@ -26,6 +26,10 @@ const UNGUARDED_ALLOWED = new Map([
     "called by the session.create.before hook with the userId of the session being created",
   ],
   [
+    "src/features/organizations/services/queries/member-list-where.ts#memberListWhere",
+    "pure function with no I/O; the caller passes the organizationId of its own context",
+  ],
+  [
     "src/features/jobs/services/queries/failed-reason.ts#truncateFailedReason",
     "pure function with no I/O, called only from getJobsOverviewQuery after requireModuleAccess",
   ],
@@ -40,6 +44,10 @@ const UNGUARDED_ALLOWED = new Map([
   [
     "src/features/jobs/services/queries/outbox-stats.ts#readOutboxStats",
     "platform-wide outbox read called only from getJobsOverviewQuery after requireModuleAccess",
+  ],
+  [
+    "src/features/users/services/queries/user-list-where.ts#userListWhere",
+    "pure function with no I/O, called only from listUserAccountsQuery after the admin check",
   ],
 ]);
 

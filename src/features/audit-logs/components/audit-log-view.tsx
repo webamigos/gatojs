@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import type { SortingState } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,14 +16,14 @@ import {
 } from "@/components/ui/select";
 import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import { clientModules } from "@/modules.client.generated";
+import { useListSorting } from "@/shared/hooks/use-list-sorting";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
+import { ListRegion } from "@/shared/components/list/list-region";
 import type { PaginatedResult } from "@/shared/types/common";
 import {
-  AUDIT_LOG_SORT_COLUMNS,
   type AuditLogActorOption,
   type AuditLogFilters,
   type AuditLogRow,
-  type AuditLogSortColumn,
 } from "../contracts/audit-log.types";
 import { ACCOUNT_ONLY_AUDIT_ACTIONS } from "../contracts/account-audit-log.types";
 import {
@@ -55,10 +54,6 @@ const organizationActions = registry
   .flatMap((moduleDef) => moduleDef.auditActions ?? [])
   .map(({ action }) => action)
   .filter((action) => !accountOnlyActions.includes(action));
-
-function isSortColumn(id: string): id is AuditLogSortColumn {
-  return (AUDIT_LOG_SORT_COLUMNS as readonly string[]).includes(id);
-}
 
 interface TextFilterFieldProps {
   id: string;
@@ -110,27 +105,11 @@ function TextFilterField({
 export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
-  const { update, setFilter, clear } = useAuditLogUrlParams("/audit-log");
+  const { update, setFilter, clear, isPending } =
+    useAuditLogUrlParams("/audit-log");
+  const { sorting, onSortingChange } = useListSorting(filters, update);
 
   const actionLabel = useAuditActionLabel();
-
-  const sorting: SortingState = [
-    { id: filters.sortBy, desc: filters.sortDir === "desc" },
-  ];
-
-  function handleSortingChange(next: SortingState) {
-    const [first] = next;
-    update((params) => {
-      if (first && isSortColumn(first.id)) {
-        params.set("sortBy", first.id);
-        params.set("sortDir", first.desc ? "desc" : "asc");
-      } else {
-        params.delete("sortBy");
-        params.delete("sortDir");
-      }
-      params.delete("page");
-    });
-  }
 
   const [columnVisibility, setColumnVisibility] =
     useColumnVisibility("audit-log");
@@ -279,30 +258,32 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
         </CardContent>
       </Card>
 
-      {result.items.length === 0 ? (
-        <div className="py-12 text-center text-muted-foreground">
-          {t("no-results")}
-        </div>
-      ) : (
-        <>
-          <Card className="py-0">
-            <CardContent className="p-0">
-              <DataTable
-                columns={columns}
-                data={result.items}
-                sorting={sorting}
-                onSortingChange={handleSortingChange}
-                enableMultiSort={false}
-                emptyMessage={t("no-results")}
-                columnVisibility={columnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                renderSubRow={renderChangeDetails}
-              />
-            </CardContent>
-          </Card>
-          <AuditLogPagination result={result} update={update} />
-        </>
-      )}
+      <ListRegion isPending={isPending}>
+        {result.items.length === 0 ? (
+          <div className="py-12 text-center text-muted-foreground">
+            {t("no-results")}
+          </div>
+        ) : (
+          <>
+            <Card className="py-0">
+              <CardContent className="p-0">
+                <DataTable
+                  columns={columns}
+                  data={result.items}
+                  sorting={sorting}
+                  onSortingChange={onSortingChange}
+                  enableMultiSort={false}
+                  emptyMessage={t("no-results")}
+                  columnVisibility={columnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  renderSubRow={renderChangeDetails}
+                />
+              </CardContent>
+            </Card>
+            <AuditLogPagination result={result} update={update} />
+          </>
+        )}
+      </ListRegion>
     </div>
   );
 }

@@ -136,7 +136,6 @@ const TEXTS: ReadonlyArray<readonly [string, string, string]> = [
   ["common.table.rows-per-page", "Wierszy na stronę", "Rows per page"],
   ["common.table.previous", "Poprzednia", "Previous"],
   ["common.table.next", "Następna", "Next"],
-  ["common.table.range", "{from}–{to} z {total}", "{from}–{to} of {total}"],
 ];
 
 describe("core message texts for auth errors and tables", () => {
@@ -155,6 +154,28 @@ describe("core message texts for auth errors and tables", () => {
       format("en", resolve(readMessages("en"), "common.table.range"), values),
     ).toBe("1–10 of 42");
   });
+
+  it.each([
+    ["en", { from: 4951, to: 5000, total: 5000 }, "4,951–5,000 of 5,000"],
+    ["pl", { from: 4951, to: 5000, total: 5000 }, "4951–5000 z 5000"],
+    ["en", { from: 11951, to: 12000, total: 12345 }, "11,951–12,000 of 12,345"],
+    [
+      "pl",
+      { from: 11951, to: 12000, total: 12345 },
+      "11\u00a0951–12\u00a0000 z 12\u00a0345",
+    ],
+  ] as const)(
+    "groups the digits of common.table.range as %s does: %j",
+    (locale, values, text) => {
+      expect(
+        format(
+          locale,
+          resolve(readMessages(locale), "common.table.range"),
+          values,
+        ),
+      ).toBe(text);
+    },
+  );
 
   it("keeps common.no-results as the empty table text", () => {
     expect(resolve(readMessages("pl"), "common.no-results")).toBe(

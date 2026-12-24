@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -8,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
+import { isBusy, isDimmed, slowPages } from "@/test/slow-pages";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
 import auditLogsEn from "../../i18n/en.json";
@@ -667,5 +669,100 @@ describe("AccountAuditLogView column choice", () => {
     expect(
       screen.queryByRole("button", { name: "Columns" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("AccountAuditLogView: waiting for the next page", () => {
+  type Result = ViewProps["result"];
+  const actions: [
+    string,
+    (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+  ][] = [
+    [
+      "cleared filters",
+      (user) =>
+        user.click(screen.getByRole("button", { name: "Clear filters" })),
+    ],
+    [
+      "the next page",
+      (user) => user.click(screen.getByRole("button", { name: "Next" })),
+    ],
+  ];
+
+  const OLD: Result = {
+    items: [makeRow({ subject: { ...ANN, name: "Old Person" } })],
+    totalItems: 60,
+    totalPages: 3,
+    currentPage: 1,
+    pageSize: 25,
+  };
+  const NEW: Result = {
+    ...OLD,
+    items: [makeRow({ subject: { ...ANN, name: "New Person" } })],
+  };
+
+  function tree(result: Result) {
+    return (
+      <TestIntlProvider
+        locale="en"
+        messages={{ ...coreEn, "audit-logs": auditLogsEn }}
+      >
+        <AccountAuditLogView
+          result={result}
+          filters={{
+            page: 1,
+            pageSize: 25,
+            tab: "accounts",
+            action: "account.profile_updated",
+          }}
+        />
+      </TestIntlProvider>
+    );
+  }
+
+  it.each(actions)(
+    "after %s the table is busy and dimmed until the page arrives",
+    async (_label, perform) => {
+      const user = userEvent.setup();
+      const { Pages, arrive } = slowPages<Result>(stableRouter);
+      render(<Pages first={OLD}>{(result) => tree(result)}</Pages>);
+      expect(isBusy(screen.getByRole("table"))).toBe(false);
+      expect(isDimmed(screen.getByRole("table"))).toBe(false);
+
+      await act(() => perform(user));
+
+      expect(screen.getByText("Old Person")).toBeInTheDocument();
+      expect(isBusy(screen.getByRole("table"))).toBe(true);
+      expect(isDimmed(screen.getByRole("table"))).toBe(true);
+
+      await arrive(NEW);
+
+      expect(screen.getByText("New Person")).toBeInTheDocument();
+      expect(isBusy(screen.getByRole("table"))).toBe(false);
+      expect(isDimmed(screen.getByRole("table"))).toBe(false);
+    },
+  );
+
+  it("the text of an empty list is busy and dimmed too", async () => {
+    const user = userEvent.setup();
+    const { Pages, arrive } = slowPages<Result>(stableRouter);
+    render(
+      <Pages first={{ ...OLD, items: [], totalItems: 0 }}>
+        {(result) => tree(result)}
+      </Pages>,
+    );
+    expect(isBusy(screen.getByText("No entries"))).toBe(false);
+    expect(isDimmed(screen.getByText("No entries"))).toBe(false);
+
+    await act(() =>
+      user.click(screen.getByRole("button", { name: "Clear filters" })),
+    );
+
+    expect(isBusy(screen.getByText("No entries"))).toBe(true);
+    expect(isDimmed(screen.getByText("No entries"))).toBe(true);
+
+    await arrive(NEW);
+
+    expect(isBusy(screen.getByRole("table"))).toBe(false);
   });
 });

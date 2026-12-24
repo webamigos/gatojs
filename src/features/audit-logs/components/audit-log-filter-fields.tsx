@@ -10,9 +10,10 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
+import { FILTER_ALL } from "@/shared/hooks/use-list-url-params";
 import { cn } from "@/shared/lib/utils";
 
-export const FILTER_ALL = "all";
+export { FILTER_ALL };
 
 interface FilterFieldProps {
   label: string;

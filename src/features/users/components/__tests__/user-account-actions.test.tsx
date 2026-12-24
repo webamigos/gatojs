@@ -55,7 +55,7 @@ type Viewer = (typeof SUPERADMIN_VIEWER | typeof ADMIN_VIEWER) & {
 
 const COPY = {
   en: {
-    trigger: "Account actions",
+    trigger: /^Account actions/,
     suspend: "Suspend account",
     unsuspend: "Restore access",
     reset: "Send password reset link",
@@ -72,7 +72,7 @@ const COPY = {
     toastActionError: "The action failed",
   },
   pl: {
-    trigger: "Akcje konta",
+    trigger: /^Akcje konta/,
     suspend: "Zawieś konto",
     unsuspend: "Przywróć dostęp",
     reset: "Wyślij link do resetu hasła",
@@ -155,11 +155,22 @@ beforeEach(() => {
   mockRevoke.mockResolvedValue({ success: true, data: { userId: "u1" } });
 });
 
+describe("UserAccountActions menu name", () => {
+  it.each([
+    ["en", "Account actions: Jan Kowalski"],
+    ["pl", "Akcje konta: Jan Kowalski"],
+  ] as const)("in %s the menu button is named %s", (locale, name) => {
+    renderActions(locale);
+
+    expect(screen.getByRole("button", { name })).toBeEnabled();
+  });
+});
+
 describe("UserAccountActions menu visibility", () => {
   it("shows no menu for any viewer on their own row", () => {
     renderActions("en", { user: { ...ACTIVE_USER, id: "me" } });
     expect(
-      screen.queryByRole("button", { name: "Account actions" }),
+      screen.queryByRole("button", { name: /^Account actions/ }),
     ).toBeNull();
   });
 
@@ -169,21 +180,21 @@ describe("UserAccountActions menu visibility", () => {
       viewer: ADMIN_VIEWER,
     });
     expect(
-      screen.queryByRole("button", { name: "Account actions" }),
+      screen.queryByRole("button", { name: /^Account actions/ }),
     ).toBeNull();
   });
 
   it("shows the menu for a superadmin viewer on a superadmin row", () => {
     renderActions("en", { user: { ...ACTIVE_USER, role: "superadmin" } });
     expect(
-      screen.getByRole("button", { name: "Account actions" }),
+      screen.getByRole("button", { name: /^Account actions/ }),
     ).toBeInTheDocument();
   });
 
   it("shows the menu for an admin viewer on a regular user row", () => {
     renderActions("en", { viewer: ADMIN_VIEWER });
     expect(
-      screen.getByRole("button", { name: "Account actions" }),
+      screen.getByRole("button", { name: /^Account actions/ }),
     ).toBeInTheDocument();
   });
 

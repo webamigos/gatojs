@@ -26,25 +26,31 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
   })),
 }));
 vi.mock("@/features/users/services/queries/user-account-queries", () => ({
-  getUserAccountsQuery: vi.fn(async () => [
-    {
-      id: "u1",
-      name: "Jan Kowalski",
-      email: "jan@example.com",
-      role: "user",
-      emailVerified: true,
-      organizationRole: "member",
-      twoFactorEnabled: true,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
-      suspended: false,
-      banReason: null,
-      banExpires: null,
-    },
-  ]),
+  listUserAccountsQuery: vi.fn(async () => ({
+    items: [
+      {
+        id: "u1",
+        name: "Jan Kowalski",
+        email: "jan@example.com",
+        role: "user",
+        emailVerified: true,
+        organizationRole: "member",
+        twoFactorEnabled: true,
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+        suspended: false,
+        banReason: null,
+        banExpires: null,
+      },
+    ],
+    totalItems: 1,
+    totalPages: 1,
+    currentPage: 1,
+    pageSize: 50,
+  })),
 }));
 vi.mock(
   "@/features/organizations/services/queries/organization-queries",
-  () => ({ getOrganizationMembersQuery: vi.fn() }),
+  () => ({ listOrganizationMembersQuery: vi.fn() }),
 );
 vi.mock("@/features/organizations/components/organization-members", () => ({
   OrganizationMembers: () => null,
@@ -111,7 +117,10 @@ beforeEach(() => {
 });
 
 async function openAccountMenu(): Promise<(string | null)[]> {
-  const page = await UsersPage({ params: Promise.resolve({ locale: "en" }) });
+  const page = await UsersPage({
+    params: Promise.resolve({ locale: "en" }),
+    searchParams: Promise.resolve({}),
+  });
   render(
     <TestIntlProvider
       locale="en"
@@ -122,7 +131,7 @@ async function openAccountMenu(): Promise<(string | null)[]> {
   );
   await userEvent
     .setup()
-    .click(screen.getByRole("button", { name: "Account actions" }));
+    .click(screen.getByRole("button", { name: /^Account actions/ }));
   await screen.findByRole("menu");
   return screen.getAllByRole("menuitem").map((item) => item.textContent);
 }

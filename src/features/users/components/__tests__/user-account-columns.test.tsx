@@ -199,6 +199,21 @@ describe("buildUserAccountColumns", () => {
   });
 });
 
+describe("buildUserAccountColumns: the first sort direction", () => {
+  it.each([
+    ["t:col-name", false],
+    ["t:col-email", false],
+    ["t:col-role", false],
+    ["t:col-status", false],
+    ["t:col-created", true],
+    ["t:role-label", false],
+  ])("%s starts descending: %s", (header, descendingFirst) => {
+    expect(
+      columns.find((column) => column.header === header)?.sortDescFirst,
+    ).toBe(descendingFirst);
+  });
+});
+
 describe("kolumna roli", () => {
   it("superadmin → badge „Serwis (Web Amigos)”", () => {
     renderRoleCell("superadmin");

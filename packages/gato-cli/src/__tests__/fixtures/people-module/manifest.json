@@ -1,0 +1,14 @@
+{
+  "name": "people",
+  "version": "0.1.0",
+  "description": "A column and a row action in the users table",
+  "requires": [],
+  "files": ["src/features/people/**"],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [],
+  "compose": null,
+  "ciSteps": null,
+  "workspaces": []
+}

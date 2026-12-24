@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
 import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
 import { useColumnVisibility } from "@/components/ui/use-column-visibility";
+import { ListRegion } from "@/shared/components/list/list-region";
 import type { PaginatedResult } from "@/shared/types/common";
 import {
   changedFieldsDataSchema,
@@ -98,7 +99,7 @@ export function AccountAuditLogView({
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
   const actionLabel = useAuditActionLabel();
-  const { update, setFilter, clear } = useAuditLogUrlParams(
+  const { update, setFilter, clear, isPending } = useAuditLogUrlParams(
     "/audit-log?tab=accounts",
   );
 
@@ -180,27 +181,29 @@ export function AccountAuditLogView({
         </CardContent>
       </Card>
 
-      {result.items.length === 0 ? (
-        <div className="py-12 text-center text-muted-foreground">
-          {hasNoRowsAtAll ? t("accounts-empty") : t("no-results")}
-        </div>
-      ) : (
-        <>
-          <Card className="py-0">
-            <CardContent className="p-0">
-              <DataTable
-                columns={columns}
-                data={result.items}
-                enableSorting={false}
-                columnVisibility={columnVisibility}
-                onColumnVisibilityChange={setColumnVisibility}
-                renderSubRow={renderChangeDetails}
-              />
-            </CardContent>
-          </Card>
-          <AuditLogPagination result={result} update={update} />
-        </>
-      )}
+      <ListRegion isPending={isPending}>
+        {result.items.length === 0 ? (
+          <div className="py-12 text-center text-muted-foreground">
+            {hasNoRowsAtAll ? t("accounts-empty") : t("no-results")}
+          </div>
+        ) : (
+          <>
+            <Card className="py-0">
+              <CardContent className="p-0">
+                <DataTable
+                  columns={columns}
+                  data={result.items}
+                  enableSorting={false}
+                  columnVisibility={columnVisibility}
+                  onColumnVisibilityChange={setColumnVisibility}
+                  renderSubRow={renderChangeDetails}
+                />
+              </CardContent>
+            </Card>
+            <AuditLogPagination result={result} update={update} />
+          </>
+        )}
+      </ListRegion>
     </div>
   );
 }

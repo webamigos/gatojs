@@ -23,7 +23,7 @@ The data of all organizations sits in one database. A query that omits the organ
 
 - The author of each new query writes the filter. Since [ADR-51](51-the-runtime-tenant-guard-throws-member-and-invitation-are-outside-it-and-without-tenant-scope-is-the-only-exit.md), a missing filter on a model with `organizationId` (except `Member` and `Invitation`) fails with `TenantScopeError`. A filter on the wrong organization passes the guard, so every new query and command gets an isolation test with two organizations (`AGENTS.md`).
 - A missing organization ends in an error or a redirect, never in an empty filter that would return every organization's data.
-- Accounts (`User`) are global, not domain data. The account list for a global admin (`getUserAccountsQuery`) does not filter by organization.
+- Accounts (`User`) are global, not domain data. The account list for a global admin (`listUserAccountsQuery`) does not filter by organization.
 
 ## Enforcement
 

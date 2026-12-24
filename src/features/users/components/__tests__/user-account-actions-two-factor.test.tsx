@@ -44,7 +44,7 @@ import type { UserAccountViewer } from "../user-account-columns";
 
 const COPY = {
   en: {
-    trigger: "Account actions",
+    trigger: /^Account actions/,
     item: "Reset two-factor authentication",
     title: "Reset two-factor authentication for Jan Kowalski?",
     hint: "First confirm this person's identity outside the app. All their sessions will end.",
@@ -53,7 +53,7 @@ const COPY = {
     mailFailed: "It was reset, but the email to the user could not be sent",
   },
   pl: {
-    trigger: "Akcje konta",
+    trigger: /^Akcje konta/,
     item: "Zresetuj uwierzytelnianie dwuskładnikowe",
     title:
       "Zresetować uwierzytelnianie dwuskładnikowe użytkownika Jan Kowalski?",
@@ -201,7 +201,7 @@ describe("the two-factor reset in the account menu", () => {
     renderActions({ user: { ...PROTECTED_USER, ...change } });
 
     expect(
-      screen.queryByRole("button", { name: "Account actions" }),
+      screen.queryByRole("button", { name: /^Account actions/ }),
     ).toBeNull();
   });
 });
@@ -259,7 +259,7 @@ describe("the two-factor reset dialog", () => {
         </TestIntlProvider>,
       );
       await viewer.click(
-        screen.getAllByRole("button", { name: "Account actions" })[row],
+        screen.getAllByRole("button", { name: /^Account actions/ })[row],
       );
       await viewer.click(
         await screen.findByRole("menuitem", {

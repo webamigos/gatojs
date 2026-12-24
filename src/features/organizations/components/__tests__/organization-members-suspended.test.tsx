@@ -1,7 +1,8 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
+import { showOn } from "@/test/screen-width";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
 import organizationsPl from "../../i18n/pl.json";
@@ -23,9 +24,13 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { OrganizationMembers } from "../organization-members";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 const MESSAGES = {
   pl: { ...corePl, organizations: organizationsPl },
@@ -74,6 +79,18 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
 });
 
+let restoreWidth = () => {};
+
+afterEach(() => {
+  restoreWidth();
+});
+
+function statusCellOnAWideScreen(email: string): HTMLElement {
+  restoreWidth = showOn("desktop");
+  const row = screen.getAllByText(email)[0].closest("tr") as HTMLElement;
+  return within(row).getAllByRole("cell")[3];
+}
+
 function renderMembers(locale: "pl" | "en") {
   return render(
     <TestIntlProvider locale={locale} messages={MESSAGES[locale]}>
@@ -81,7 +98,8 @@ function renderMembers(locale: "pl" | "en") {
         organizationName="Firma"
         currentUserId="user-1"
         currentRole="owner"
-        members={MEMBERS}
+        result={onlyPage(MEMBERS)}
+        filters={OLDEST_FIRST}
         invitations={[]}
         inviteRoles={["admin", "member"]}
       />
@@ -95,13 +113,13 @@ describe("OrganizationMembers suspended member", () => {
     async (locale) => {
       const user = userEvent.setup();
       renderMembers(locale);
-      const badges = screen.getAllByText(COPY[locale].badge);
-      expect(badges).toHaveLength(1);
-      const row = screen
-        .getByText("anna@example.com")
-        .closest("li, tr, div") as HTMLElement;
-      expect(row.parentElement).toContainElement(badges[0]);
-      await user.hover(badges[0]);
+      const suspended = statusCellOnAWideScreen("anna@example.com");
+      const badge = within(suspended).getByText(COPY[locale].badge);
+      const activeRow = screen
+        .getAllByText("jan@example.com")[0]
+        .closest("tr") as HTMLElement;
+      expect(within(activeRow).queryByText(COPY[locale].badge)).toBeNull();
+      await user.hover(badge);
       expect(await screen.findByText(COPY[locale].hint)).toBeInTheDocument();
     },
   );
@@ -109,7 +127,11 @@ describe("OrganizationMembers suspended member", () => {
   it("never renders the ban reason", async () => {
     const user = userEvent.setup();
     renderMembers("en");
-    await user.hover(screen.getByText("Suspended"));
+    await user.hover(
+      within(statusCellOnAWideScreen("anna@example.com")).getByText(
+        "Suspended",
+      ),
+    );
     await screen.findByText("This account is suspended by an administrator");
     expect(screen.queryByText("spam")).toBeNull();
     expect(screen.queryByText(/spam/)).toBeNull();
@@ -119,7 +141,7 @@ describe("OrganizationMembers suspended member", () => {
     renderMembers("en");
     expect(
       screen.queryByRole("button", {
-        name: /Suspend|Restore access|Sign out everywhere|Account actions/,
+        name: /Suspend account|Restore access|Sign out everywhere|Account actions/,
       }),
     ).toBeNull();
     expect(within(document.body).queryByText("Account actions")).toBeNull();
@@ -136,13 +158,18 @@ describe("OrganizationMembers active members", () => {
             organizationName="Firma"
             currentUserId="user-1"
             currentRole="owner"
-            members={MEMBERS.map((member) => ({ ...member, suspended: false }))}
+            result={onlyPage(
+              MEMBERS.map((member) => ({ ...member, suspended: false })),
+            )}
+            filters={OLDEST_FIRST}
             invitations={[]}
             inviteRoles={["admin", "member"]}
           />
         </TestIntlProvider>,
       );
-      expect(screen.queryByText(COPY[locale].badge)).toBeNull();
+      expect(
+        within(screen.getByRole("table")).queryByText(COPY[locale].badge),
+      ).toBeNull();
     },
   );
 });

@@ -13,6 +13,7 @@ declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
     className?: string;
+    cellClassName?: string;
     label?: string;
   }
 }
@@ -51,6 +52,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useColumnVisibility } from "@/components/ui/use-column-visibility";
+import { usePaginationFocus } from "@/components/ui/use-pagination-focus";
 import {
   DataTableColumnVisibility,
   getHideableColumnDefs,
@@ -88,6 +90,7 @@ export function DataTablePagination({
   nextLabel,
 }: DataTablePaginationProps) {
   const t = useTranslations("common.table");
+  const { previousRef, nextRef } = usePaginationFocus(page);
   const formatResults =
     resultsLabel ?? ((from, to, tot) => t("range", { from, to, total: tot }));
   const pageSizeText = pageSizeLabel ?? t("rows-per-page");
@@ -122,6 +125,7 @@ export function DataTablePagination({
           </SelectContent>
         </Select>
         <Button
+          ref={previousRef}
           variant="outline"
           size="sm"
           aria-label={previousText}
@@ -132,6 +136,7 @@ export function DataTablePagination({
           <span className="hidden sm:inline">{previousText}</span>
         </Button>
         <Button
+          ref={nextRef}
           variant="outline"
           size="sm"
           aria-label={nextText}
@@ -405,7 +410,10 @@ export function DataTable<TData>({
                       }
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id}>
+                        <TableCell
+                          key={cell.id}
+                          className={cell.column.columnDef.meta?.cellClassName}
+                        >
                           {flexRender(
                             cell.column.columnDef.cell,
                             cell.getContext(),

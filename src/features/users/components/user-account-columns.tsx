@@ -3,6 +3,15 @@ import type { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { type ColumnDef } from "@/components/ui/data-table";
+import {
+  LG_COLUMN,
+  stickyActionsColumn,
+  XL_COLUMN,
+} from "@/shared/components/list/list-columns";
+import {
+  PersonEmailCell,
+  PersonNameCell,
+} from "@/shared/components/list/person-cells";
 import { DEFAULT_TIMEZONE, formatDateTime } from "@/shared/lib/timezone";
 import { ClientSlot } from "@/shared/components/client-slot";
 import { canImpersonate } from "@/shared/lib/auth/impersonation-policy";
@@ -53,24 +62,23 @@ export function buildUserAccountColumns(
   return [
     {
       accessorKey: "name",
+      sortDescFirst: false,
       header: t("col-name"),
       meta: { label: t("col-name") },
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.name}</span>
+        <PersonNameCell name={row.original.name} email={row.original.email} />
       ),
     },
     {
       accessorKey: "email",
+      sortDescFirst: false,
       header: t("col-email"),
-      meta: { label: t("col-email") },
-      cell: ({ row }) => (
-        <span className="text-sm text-muted-foreground">
-          {row.original.email}
-        </span>
-      ),
+      meta: { label: t("col-email"), ...XL_COLUMN },
+      cell: ({ row }) => <PersonEmailCell email={row.original.email} />,
     },
     {
       accessorKey: "role",
+      sortDescFirst: false,
       header: t("col-role"),
       meta: { label: t("col-role") },
       cell: ({ row }) => {
@@ -90,8 +98,9 @@ export function buildUserAccountColumns(
     },
     {
       accessorKey: "createdAt",
+      sortDescFirst: true,
       header: t("col-created"),
-      meta: { label: t("col-created") },
+      meta: { label: t("col-created"), ...LG_COLUMN },
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-sm text-muted-foreground">
           {formatDateTime(new Date(row.original.createdAt), {
@@ -104,6 +113,7 @@ export function buildUserAccountColumns(
     },
     {
       id: "organizationRole",
+      sortDescFirst: false,
       accessorFn: (row) => row.organizationRole ?? "",
       header: t("role-label"),
       meta: { label: t("role-label") },
@@ -119,9 +129,7 @@ export function buildUserAccountColumns(
     },
     ...contributedColumns,
     {
-      id: "actions",
-      enableSorting: false,
-      enableHiding: false,
+      ...stickyActionsColumn(t("col-actions")),
       cell: ({ row }) => {
         const showImpersonate =
           !row.original.suspended &&

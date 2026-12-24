@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The assemble-fixtures job: project-module fixtures are applied to a project created from the
 # checked-out kit, then verified together in one run. Run it in the project directory.
-# Usage: assemble-fixtures.sh <comma-separated fixtures: reports,notes,invoices>
+# Usage: assemble-fixtures.sh <comma-separated fixtures: reports,notes,people,invoices>
 set -euo pipefail
 
 : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is not set}"
@@ -61,6 +61,11 @@ apply_notes() {
   '
 }
 
+apply_people() {
+  cp -R "$FIXTURES_DIR/people-module/src" .
+  register_from_manifest_file people "$FIXTURES_DIR/people-module/manifest.json"
+}
+
 apply_invoices() {
   cp -R "$FIXTURES_DIR/invoices-module/prisma" "$FIXTURES_DIR/invoices-module/src" .
   register_from_manifest_file invoices "$FIXTURES_DIR/invoices-module/manifest.json"
@@ -80,13 +85,14 @@ assert_gato_files_unchanged() {
 IFS=',' read -r -a requested_names <<<"$REQUESTED"
 for name in "${requested_names[@]}"; do
   case "$name" in
-    reports | notes | invoices) ;;
+    reports | notes | people | invoices) ;;
     *) fail "unknown fixture: $name" ;;
   esac
 done
 
 if wants reports; then apply_reports; fi
 if wants notes; then apply_notes; fi
+if wants people; then apply_people; fi
 if wants invoices; then apply_invoices; fi
 
 npm run gato -- generate

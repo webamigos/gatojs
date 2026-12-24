@@ -370,7 +370,7 @@ jobs:
         combo:
           - name: core
             modules: ""
-            fixtures: "notes"
+            fixtures: "notes,people"
           - name: storage
             modules: "storage"
             fixtures: "reports"
@@ -379,7 +379,7 @@ jobs:
             fixtures: "invoices"
           - name: all
             modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks"
-            fixtures: "reports,notes,invoices"
+            fixtures: "reports,notes,people,invoices"
     services:
       postgres:
         image: postgres:16

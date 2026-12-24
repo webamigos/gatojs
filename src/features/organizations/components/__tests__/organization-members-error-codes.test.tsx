@@ -36,12 +36,16 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: mockToastError },
 }));
 
 import { OrganizationMembers } from "../organization-members";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 const MEMBERS = [
   {
@@ -88,7 +92,8 @@ function renderMembers(locale: typeof PL) {
         organizationName="Firma"
         currentUserId="user-1"
         currentRole="owner"
-        members={MEMBERS}
+        result={onlyPage(MEMBERS)}
+        filters={OLDEST_FIRST}
         invitations={[]}
         inviteRoles={["admin", "member"]}
       />
@@ -223,7 +228,7 @@ describe("OrganizationMembers server error codes", () => {
     });
     renderMembers(EN);
 
-    const row = screen.getByText("anna@example.com").closest("li");
+    const row = screen.getAllByText("anna@example.com")[0].closest("tr");
     expect(row).not.toBeNull();
     await user.click(within(row as HTMLElement).getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: EN.newRole }));

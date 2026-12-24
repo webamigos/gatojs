@@ -36,6 +36,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("sonner", () => ({
   toast: { success: mockToastSuccess, error: mockToastError },
 }));
@@ -49,6 +52,7 @@ vi.mock("@/modules.data.generated", async () => {
 });
 
 import { OrganizationMembers } from "../organization-members";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 const MESSAGES = {
   en: { ...coreEn, organizations: organizationsEn },
@@ -94,7 +98,8 @@ function renderMembers(input: {
         organizationName="Acme"
         currentUserId={input.currentUserId}
         currentRole={input.currentRole}
-        members={input.members}
+        result={onlyPage(input.members)}
+        filters={OLDEST_FIRST}
         invitations={[]}
         inviteRoles={input.inviteRoles}
       />
@@ -103,7 +108,7 @@ function renderMembers(input: {
 }
 
 function rowOf(email: string): HTMLElement {
-  const item = screen.getByText(email).closest("li");
+  const item = screen.getAllByText(email)[0].closest("tr");
   if (!(item instanceof HTMLElement)) {
     throw new Error(`No row for ${email}`);
   }
@@ -503,7 +508,7 @@ describe("OrganizationMembers remove button and accessible names under custom ro
     expect(within(filesRow).queryByRole("combobox")).toBeNull();
     expect(within(filesRow).getByText("Files admin")).toBeInTheDocument();
     expect(
-      within(filesRow).getByRole("button", { name: "Remove" }),
+      within(filesRow).getByRole("button", { name: /^Remove/ }),
     ).toBeInTheDocument();
   });
 
@@ -517,7 +522,7 @@ describe("OrganizationMembers remove button and accessible names under custom ro
 
     expect(
       within(rowOf("owner@acme.test")).queryByRole("button", {
-        name: "Remove",
+        name: /^Remove/,
       }),
     ).toBeNull();
   });
@@ -532,7 +537,7 @@ describe("OrganizationMembers remove button and accessible names under custom ro
 
     expect(
       within(rowOf("admin@acme.test")).queryByRole("button", {
-        name: "Remove",
+        name: /^Remove/,
       }),
     ).toBeNull();
   });
@@ -545,7 +550,7 @@ describe("OrganizationMembers remove button and accessible names under custom ro
       members: [ADMIN_SELF, FILES_ADMIN],
     });
 
-    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 
   it("names the role select of a member row Role of the member's name in en", () => {

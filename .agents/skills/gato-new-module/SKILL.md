@@ -77,6 +77,57 @@ A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touch
 
 Works the same from a command, a subscriber and a job handler (it is worker-safe).
 
+## A list page
+
+A list that can grow reads one page at a time on the server (ADR-114). The state of the list (`page`, `pageSize`, `search`, `sortBy`, `sortDir`, your filters) is in the URL. Models: `src/features/users/` (the table and its state) and `src/features/organizations/` (stable cells, two reads next to the list).
+
+1. **Input:** in `contracts/<x>-list.schemas.ts` list the sort columns and write `read<X>ListFilters(input: unknown)` with `readListParams(input, { sortColumns, defaultSort })` from `@/shared/lib/list/list-params`. It returns safe values for any input. Read your own filter with `valueOrUndefined(schema, toRecord(input).<name>)` from the same file.
+2. **Query:** `list<X>Query(input: unknown)` in `services/queries/` calls the session guard, reads the filters itself and returns `loadPage(...)` from `@/shared/lib/list/load-page`, a `PaginatedResult`:
+
+   ```ts
+   const { organizationId } = await requireModuleAccess("invoices");
+   const { page, pageSize, search, sortBy, sortDir } =
+     readInvoiceListFilters(input);
+   const where = {
+     organizationId,
+     ...(search === undefined ? {} : { number: containsText(search) }),
+   };
+   return loadPage({
+     page,
+     pageSize,
+     groups: [
+       {
+         count: () => prisma.invoice.count({ where }),
+         find: (window) =>
+           prisma.invoice.findMany({
+             ...window,
+             where,
+             orderBy: [
+               { [sortBy]: sortDir },
+               { createdAt: "desc" },
+               { id: "asc" },
+             ],
+             select: { id: true, number: true, createdAt: true },
+           }),
+       },
+     ],
+   });
+   ```
+
+   - `count` and `find` use the same `where`, always with `organizationId`. Search goes through `containsText` from `@/shared/lib/list/search-text`, which reads `%` and `_` as text. End `orderBy` with a unique field, or rows repeat or get lost between pages.
+   - Every name in `sortColumns` must be a field that `orderBy` accepts; map the others, as `MEMBER_ORDER` does in `organization-queries.ts`. For an order Prisma cannot express, such as a calculated status, pass two groups in the order they are shown.
+
+3. **Page:** `page.tsx` awaits `searchParams` and passes them to the query, and `read<X>ListFilters(searchParams)` to the client component as `filters`, next to `result`.
+4. **Table** (client component):
+   - `useListUrlParams("/<x>")` gives `update`, `setFilter` and `isPending`; `useListSorting(filters, update)` gives `sorting` and `onSortingChange`. A new search, filter, order or size goes back to page 1.
+   - `SearchField`, then `ListRegion` (`label`, `isPending`) around `DataTable` and `ListPagination` (`result`, `update`), all from `@/shared/components/list/`. For a list of people `AccountListToolbar` has the search and the "Suspended" filter.
+   - `DataTable` gets `getRowId={(row) => row.id}`, `sorting`, `onSortingChange` and `enableMultiSort={false}`. Without `getRowId` the state of a row moves to another record on the next page.
+   - The `id` or `accessorKey` of a sortable column equals its name in `sortColumns`; set `sortDescFirst` on it, and `enableSorting: false` on the others. Create the cell components once, outside the render, as `organization-member-columns.tsx` does: a new function remounts the cells on every refresh and drops the focus.
+   - Narrow windows: spread `LG_COLUMN` or `XL_COLUMN` into the `meta` of a less important column, and `stickyActionsColumn(label)` into the actions column (all from `list-columns`).
+   - When a row action can remove the row from the page, `useRowFocus(ids)` and `rowControlProps` move the focus to the next row. They know the controls `role`, `remove` and `menu`.
+   - Show "nothing here yet" only without a search and a filter. `DataTable` shows "No results" itself.
+5. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
+
 ## Extending the user
 
 `User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:

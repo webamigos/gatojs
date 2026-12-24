@@ -96,13 +96,17 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       combo("jobs+audit-logs+uploads", "assemble-fixtures")?.fixtures,
     ).toBe("invoices");
     expect(combo("all", "assemble-fixtures")?.fixtures).toBe(
-      "reports,notes,invoices",
+      "reports,notes,people,invoices",
     );
   });
 
   it("runs the notes fixture for the core and all combos, and only for those", () => {
     expect(comboNamesWithFixture("notes")).toEqual(["core", "all"]);
-    expect(combo("core", "assemble-fixtures")?.fixtures).toBe("notes");
+    expect(combo("core", "assemble-fixtures")?.fixtures).toBe("notes,people");
+  });
+
+  it("runs the people fixture for the core and all combos, and only for those", () => {
+    expect(comboNamesWithFixture("people")).toEqual(["core", "all"]);
   });
 
   it("has the storage-only combo", () => {
@@ -197,6 +201,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     it.each([
       "reports-module",
       "project-module",
+      "people-module",
       "invoices-module",
       "npm run gato -- generate",
       "npm run typecheck",

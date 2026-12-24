@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
@@ -152,4 +154,88 @@ describe("DataTable pagination footer", () => {
     expect(screen.getByText("Per page")).toBeInTheDocument();
     expect(screen.getByText("1 to 10 (42)")).toBeInTheDocument();
   });
+});
+
+describe("DataTable: focus in the pagination", () => {
+  function Pages({ first }: { first: number }) {
+    const [page, setPage] = useState(first);
+    return (
+      <>
+        <button onClick={() => setPage(1)}>To the start</button>
+        <button onClick={() => setPage(3)}>To the end</button>
+        <DataTable
+          columns={COLUMNS}
+          data={ROWS}
+          pagination={{
+            page,
+            pageSize: 10,
+            total: 30,
+            onPageChange: setPage,
+            onPageSizeChange: () => {},
+          }}
+        />
+      </>
+    );
+  }
+
+  function button(name: string): HTMLElement {
+    return screen.getByRole("button", { name });
+  }
+
+  it.each([
+    ["Next", 2, "21–30 of 30", "Next", "Previous"],
+    ["Previous", 2, "1–10 of 30", "Previous", "Next"],
+  ])(
+    "%s from page %i to %s disables %s and moves the focus to %s",
+    async (pressed, first, range, disabled, focused) => {
+      const user = userEvent.setup();
+      inLocale("en", <Pages first={first} />);
+      act(() => button(pressed).focus());
+
+      await user.keyboard("{Enter}");
+
+      expect(screen.getByText(range)).toBeInTheDocument();
+      expect(button(disabled)).toBeDisabled();
+      expect(button(focused)).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ["Next", 1],
+    ["Previous", 3],
+  ])("%s from page %i to page 2 keeps the focus", async (pressed, first) => {
+    const user = userEvent.setup();
+    inLocale("en", <Pages first={first} />);
+    act(() => button(pressed).focus());
+
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByText("11–20 of 30")).toBeInTheDocument();
+    expect(button(pressed)).toHaveFocus();
+  });
+
+  it.each([
+    ["To the end", "21–30 of 30"],
+    ["To the start", "1–10 of 30"],
+  ])(
+    "%s leaves the focus where it was, outside the pagination",
+    async (pressed, range) => {
+      const user = userEvent.setup();
+      inLocale("en", <Pages first={2} />);
+
+      await user.click(button(pressed));
+
+      expect(screen.getByText(range)).toBeInTheDocument();
+      expect(button(pressed)).toHaveFocus();
+    },
+  );
+
+  it.each([[1], [3]])(
+    "opening the table on page %i takes no focus",
+    (first) => {
+      inLocale("en", <Pages first={first} />);
+
+      expect(document.body).toHaveFocus();
+    },
+  );
 });

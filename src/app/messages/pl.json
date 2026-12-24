@@ -30,7 +30,7 @@
       "rows-per-page": "Wierszy na stronę",
       "previous": "Poprzednia",
       "next": "Następna",
-      "range": "{from}–{to} z {total}"
+      "range": "{from, number}–{to, number} z {total, number}"
     }
   },
   "errors": {

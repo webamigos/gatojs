@@ -33,7 +33,6 @@ const DETAILS_LABEL = consoleText("entries.details");
 const RESIZE_LABEL = consoleText("panel.resize");
 const POPOUT_LABEL = consoleText("panel.popout");
 const SUSPEND = {
-  menu: t("users.action-menu"),
   item: t("users.action-suspend"),
   reason: t("users.suspend-reason-label"),
   sevenDays: t("users.duration-7d"),
@@ -83,9 +82,14 @@ async function inviteUser(
   await dialog.getByRole("button", { name: LABELS.inviteSubmit }).click();
 }
 
-async function suspend(page: Page, email: string): Promise<void> {
-  const row = page.getByRole("row").filter({ hasText: email });
-  await row.getByRole("button", { name: SUSPEND.menu }).click();
+async function suspend(
+  page: Page,
+  user: { name: string; email: string },
+): Promise<void> {
+  const row = page.getByRole("row").filter({ hasText: user.email });
+  await row
+    .getByRole("button", { name: t("users.action-menu", { name: user.name }) })
+    .click();
   await page.getByRole("menuitem", { name: SUSPEND.item }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel(SUSPEND.reason).fill("spam");
@@ -333,10 +337,10 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
       stale.getByRole("row").filter({ hasText: victim.email }),
     ).toBeVisible();
 
-    await suspend(page, victim.email);
+    await suspend(page, victim);
     await expect(page.getByText(t("users.toast-suspended"))).toBeVisible();
 
-    await suspend(stale, victim.email);
+    await suspend(stale, victim);
     await expect(
       stale.getByText(t("users.errors.already-suspended")),
     ).toBeVisible();

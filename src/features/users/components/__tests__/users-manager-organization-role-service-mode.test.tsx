@@ -7,6 +7,7 @@ import coreEn from "@/app/messages/en.json";
 import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "../../i18n/en.json";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 
 const { mockSetOrganizationRoleCommand, mockToastSuccess } = vi.hoisted(() => ({
   mockSetOrganizationRoleCommand: vi.fn(),
@@ -91,7 +92,8 @@ function renderUsers(serviceMode: boolean) {
         organizationName="Acme"
       >
         <UsersManager
-          users={[ACCOUNTANT_U]}
+          result={onlyPage([ACCOUNTANT_U])}
+          filters={NEWEST_FIRST}
           currentUserId="super-1"
           currentUserRole="superadmin"
           adminImpersonation={false}
@@ -114,7 +116,9 @@ function renderUsers(serviceMode: boolean) {
 }
 
 async function chooseFilesAdmin(user: ReturnType<typeof userEvent.setup>) {
-  const row = screen.getByText("ula@acme.test").closest("tr") as HTMLElement;
+  const row = screen
+    .getAllByText("ula@acme.test")[0]
+    .closest("tr") as HTMLElement;
   await user.click(within(row).getByRole("combobox"));
   await user.click(await screen.findByRole("option", { name: "Files admin" }));
 }

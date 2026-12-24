@@ -14,11 +14,17 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
 }));
 vi.mock("@/features/users/services/queries/user-account-queries", () => ({
-  getUserAccountsQuery: vi.fn().mockResolvedValue([]),
+  listUserAccountsQuery: vi.fn().mockResolvedValue({
+    items: [],
+    totalItems: 0,
+    totalPages: 0,
+    currentPage: 1,
+    pageSize: 50,
+  }),
 }));
 vi.mock(
   "@/features/organizations/services/queries/organization-queries",
-  () => ({ getOrganizationMembersQuery: vi.fn() }),
+  () => ({ listOrganizationMembersQuery: vi.fn() }),
 );
 vi.mock("@/features/users/components/users-manager", () => ({
   UsersManager: (props: unknown) => {
@@ -61,7 +67,7 @@ describe("/users under custom organization roles", () => {
         timezone: "UTC",
       });
 
-      render(await UsersPage({ params }));
+      render(await UsersPage({ params, searchParams: Promise.resolve({}) }));
 
       expect(usersManagerProps).toHaveBeenCalledWith(
         expect.objectContaining({

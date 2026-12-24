@@ -7,15 +7,21 @@ import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
 import { assignableRoles } from "@/shared/lib/auth/role-assignment";
 import { UsersManager } from "@/features/users/components/users-manager";
-import { getUserAccountsQuery } from "@/features/users/services/queries/user-account-queries";
+import { readUserListFilters } from "@/features/users/contracts/user-list.schemas";
+import { listUserAccountsQuery } from "@/features/users/services/queries/user-account-queries";
 import { OrganizationMembers } from "@/features/organizations/components/organization-members";
-import { getOrganizationMembersQuery } from "@/features/organizations/services/queries/organization-queries";
+import { readMemberListFilters } from "@/features/organizations/contracts/member-list.schemas";
+import { listOrganizationMembersQuery } from "@/features/organizations/services/queries/organization-queries";
 
 interface UsersPageProps {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-export default async function UsersPage({ params }: UsersPageProps) {
+export default async function UsersPage({
+  params,
+  searchParams,
+}: UsersPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
 
@@ -28,11 +34,14 @@ export default async function UsersPage({ params }: UsersPageProps) {
     impersonatedBy,
   } = await requireModuleAccess("users");
 
+  const query = await searchParams;
+
   if (isGlobalAdmin(userRole)) {
-    const users = await getUserAccountsQuery();
+    const result = await listUserAccountsQuery(query);
     return (
       <UsersManager
-        users={users}
+        result={result}
+        filters={readUserListFilters(query)}
         currentUserId={userId}
         currentUserRole={userRole}
         adminImpersonation={env.ADMIN_IMPERSONATION}
@@ -51,13 +60,14 @@ export default async function UsersPage({ params }: UsersPageProps) {
     );
   }
 
-  const data = await getOrganizationMembersQuery();
+  const data = await listOrganizationMembersQuery(query);
   return (
     <OrganizationMembers
       organizationName={data.organizationName}
       currentUserId={data.currentUserId}
       currentRole={data.currentRole}
-      members={data.members}
+      result={data.members}
+      filters={readMemberListFilters(query)}
       invitations={data.invitations}
       inviteRoles={data.inviteRoles}
     />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useMemo, useOptimistic, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
@@ -9,18 +9,11 @@ import { BusyButton } from "@/shared/components/busy-button";
 import { PageHeader } from "@/shared/components/page-header";
 import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
+import { useRowFocus, type RowControl } from "@/shared/hooks/use-row-focus";
 import { authClient } from "@/shared/lib/auth/client";
-import { ORG_ROLES } from "@/shared/lib/auth/roles";
-import { initials } from "@/shared/lib/initials";
 import { useRoleLabel } from "./use-role-label";
 import { defaultInviteRole } from "./role-label";
 import { Badge } from "@/components/ui/badge";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,17 +24,22 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
+import type { PaginatedResult } from "@/shared/types/common";
+import type { MemberListFilters } from "../contracts/member-list.schemas";
 import type {
   OrganizationInvitationRow,
+  OrganizationMemberListItem,
   OrganizationMemberRow,
 } from "../contracts/organization-members.types";
 import { resendInvitationCommand } from "../services/commands/resend-invitation-command";
+import { OrganizationMembersTable } from "./organization-members-table";
 
 interface OrganizationMembersProps {
   organizationName: string;
   currentUserId: string;
   currentRole: string;
-  members: OrganizationMemberRow[];
+  result: PaginatedResult<OrganizationMemberListItem>;
+  filters: MemberListFilters;
   invitations: OrganizationInvitationRow[];
   inviteRoles: string[];
 }
@@ -55,7 +53,8 @@ type InvitationRole = Parameters<
 export function OrganizationMembers({
   organizationName,
   currentUserId,
-  members,
+  result,
+  filters,
   invitations,
   inviteRoles,
 }: OrganizationMembersProps) {
@@ -73,6 +72,16 @@ export function OrganizationMembers({
   );
   const [inviting, setInviting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyControl, setBusyControl] = useState<RowControl | null>(null);
+  const [removedIds, addRemovedId] = useOptimistic<string[], string>(
+    [],
+    (ids, id) => [...ids, id],
+  );
+  const memberIds = useMemo(
+    () => result.items.map((member) => member.memberId),
+    [result.items],
+  );
+  const { regionRef, rowMayLeave } = useRowFocus(memberIds);
 
   const pendingInvitations = invitations.filter(
     (invitation) => invitation.status === "pending",
@@ -82,8 +91,10 @@ export function OrganizationMembers({
     id: string,
     mutation: () => Promise<{ error: AuthErrorLike | null }>,
     successMessage: string,
+    memberControl: RowControl | null = null,
   ) {
     setBusyId(id);
+    setBusyControl(memberControl);
     try {
       const result = await mutation();
       if (result.error) {
@@ -91,7 +102,15 @@ export function OrganizationMembers({
         return;
       }
       toast.success(successMessage);
-      router.refresh();
+      if (memberControl) {
+        rowMayLeave(id, memberControl);
+      }
+      startTransition(() => {
+        if (memberControl === "remove") {
+          addRemovedId(id);
+        }
+        router.refresh();
+      });
     } catch {
       toast.error(t("toast-generic-error"));
     } finally {
@@ -165,6 +184,7 @@ export function OrganizationMembers({
           memberIdOrEmail: member.memberId,
         }),
       t("toast-member-removed"),
+      "remove",
     );
   }
 
@@ -177,114 +197,16 @@ export function OrganizationMembers({
           role,
         }),
       t("toast-role-changed"),
+      "role",
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="space-y-6">
       <PageHeader title={organizationName} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("members-title")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="divide-y">
-            {members.map((member) => {
-              const isSelf = member.userId === currentUserId;
-              const isChangeable = member.assignableRoles.length > 0;
-              const isRemovable =
-                canManage && member.role !== ORG_ROLES.OWNER && !isSelf;
-              return (
-                <li
-                  key={member.memberId}
-                  className="flex items-center gap-3 py-3"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
-                    {initials(member.name) || "?"}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {member.name}
-                      {isSelf && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          ({t("you")})
-                        </span>
-                      )}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {member.email}
-                    </span>
-                  </span>
-                  {member.suspended && (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={<Badge variant="destructive" />}
-                        >
-                          {t("member-suspended")}
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t("member-suspended-hint")}
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  )}
-                  {isChangeable ? (
-                    <Select
-                      value={member.role}
-                      onValueChange={(value) =>
-                        value &&
-                        value !== member.role &&
-                        onChangeRole(member, value)
-                      }
-                    >
-                      <SelectTrigger
-                        className="w-36"
-                        aria-label={t("role-of", { name: member.name })}
-                        title={labelOf(member.role)}
-                        disabled={busyId === member.memberId}
-                      >
-                        <span className="min-w-0 truncate">
-                          {labelOf(member.role)}
-                        </span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {member.assignableRoles.map((role) => (
-                          <SelectItem key={role} value={role}>
-                            {labelOf(role)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <span
-                      className="max-w-36 truncate text-sm text-muted-foreground"
-                      title={labelOf(member.role)}
-                    >
-                      {labelOf(member.role)}
-                    </span>
-                  )}
-                  {isRemovable && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busyId === member.memberId}
-                      onClick={() => onRemoveMember(member)}
-                    >
-                      {t("remove")}
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </CardContent>
-      </Card>
-
       {canManage && (
-        <Card>
+        <Card className="max-w-3xl">
           <CardHeader>
             <CardTitle>{t("invite-title")}</CardTitle>
           </CardHeader>
@@ -293,7 +215,7 @@ export function OrganizationMembers({
               onSubmit={onInvite}
               className="flex flex-wrap items-end gap-3"
             >
-              <div className="min-w-48 flex-1 space-y-2">
+              <div className="flex min-w-48 flex-1 flex-col gap-2">
                 <Label htmlFor="invite-email">{t("invite-email")}</Label>
                 <Input
                   id="invite-email"
@@ -303,7 +225,7 @@ export function OrganizationMembers({
                   required
                 />
               </div>
-              <div className="space-y-2">
+              <div className="flex flex-col gap-2">
                 <Label htmlFor="invite-role">{t("invite-role")}</Label>
                 <Select
                   value={inviteRole}
@@ -396,6 +318,19 @@ export function OrganizationMembers({
           </CardContent>
         </Card>
       )}
+
+      <OrganizationMembersTable
+        result={result}
+        filters={filters}
+        currentUserId={currentUserId}
+        canManage={canManage}
+        busyId={busyId}
+        busyControl={busyControl}
+        removedIds={removedIds}
+        regionRef={regionRef}
+        onChangeRole={onChangeRole}
+        onRemove={onRemoveMember}
+      />
       {dialog}
     </div>
   );

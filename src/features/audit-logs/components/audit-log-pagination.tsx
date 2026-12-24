@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { DataTablePagination } from "@/components/ui/data-table";
+import { ListPagination } from "@/shared/components/list/list-pagination";
 import type { PaginatedResult } from "@/shared/types/common";
 import { AUDIT_LOG_PAGE_SIZES } from "../contracts/audit-log.types";
 import type { UpdateUrlParams } from "./use-audit-log-url-params";
@@ -17,20 +17,10 @@ export function AuditLogPagination({
 }: AuditLogPaginationProps) {
   const t = useTranslations("audit-logs");
   return (
-    <DataTablePagination
-      page={result.currentPage}
-      pageSize={result.pageSize}
-      total={result.totalItems}
-      pageSizeOptions={[...AUDIT_LOG_PAGE_SIZES]}
-      onPageChange={(page) =>
-        update((params) => params.set("page", String(page)))
-      }
-      onPageSizeChange={(size) =>
-        update((params) => {
-          params.set("pageSize", String(size));
-          params.delete("page");
-        })
-      }
+    <ListPagination
+      result={result}
+      update={update}
+      pageSizeOptions={AUDIT_LOG_PAGE_SIZES}
       resultsLabel={(from, to, total) => t("results", { from, to, total })}
       pageSizeLabel={t("page-size")}
       previousLabel={t("previous")}

@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { rowControlProps, useRowMayLeave } from "@/shared/hooks/use-row-focus";
 import { accountActionRefusal } from "@/shared/lib/auth/account-action-policy";
 import { cn } from "@/shared/lib/utils";
 import type { OperationResult } from "@/shared/types/common";
@@ -69,6 +70,7 @@ export function UserAccountActions({
   const t = useTranslations("users");
   const tc = useTranslations("common");
   const router = useRouter();
+  const rowMayLeave = useRowMayLeave();
   const serviceModeAction = useServiceModeAction();
   const [pending, setPending] = useState<PendingAction | null>(null);
 
@@ -112,6 +114,7 @@ export function UserAccountActions({
     } else {
       toast.success(t(SUCCESS_KEYS[action]));
     }
+    rowMayLeave(user.id, "menu");
     router.refresh();
   }
 
@@ -123,7 +126,8 @@ export function UserAccountActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label={t("action-menu")}
+          {...rowControlProps("menu", user.id)}
+          aria-label={t("action-menu", { name: user.name })}
           disabled={viewer.impersonating === true}
           className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
         >

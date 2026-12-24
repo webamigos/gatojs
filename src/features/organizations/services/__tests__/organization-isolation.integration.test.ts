@@ -57,8 +57,8 @@ import {
   NoOrganizationError,
 } from "@/shared/lib/auth/org-context";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
-import { getUserAccountsQuery } from "@/features/users/services/queries/user-account-queries";
-import { getOrganizationMembersQuery } from "../queries/organization-queries";
+import { listUserAccountsQuery } from "@/features/users/services/queries/user-account-queries";
+import { listOrganizationMembersQuery } from "../queries/organization-queries";
 import { getDefaultActiveOrganizationId } from "../queries/default-organization-query";
 import { resolveSignupMembership } from "../signup-membership";
 import { joinOrganizationCommand } from "../commands/member-commands";
@@ -159,10 +159,10 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
   it("lista członków organizacji A zawiera tylko jej członków i oczekujące zaproszenia", async () => {
     await signInAs(world.alice, world.orgA);
 
-    const data = await getOrganizationMembersQuery();
+    const data = await listOrganizationMembersQuery({});
 
     expect(data.organizationName).toBe("Org A");
-    expect(data.members.map((member) => member.email).sort()).toEqual([
+    expect(data.members.items.map((member) => member.email).sort()).toEqual([
       "admin@a.example",
       "alice@a.example",
       "carol@a.example",
@@ -175,9 +175,9 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
   it("lista członków organizacji B nie widzi niczego z organizacji A", async () => {
     await signInAs(world.bob, world.orgB);
 
-    const data = await getOrganizationMembersQuery();
+    const data = await listOrganizationMembersQuery({});
 
-    expect(data.members.map((member) => member.email)).toEqual([
+    expect(data.members.items.map((member) => member.email)).toEqual([
       "bob@b.example",
     ]);
     expect(data.invitations.map((invitation) => invitation.email)).toEqual([
@@ -185,11 +185,20 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
     ]);
   });
 
+  it("a plain member of organization A gets no invitations", async () => {
+    await signInAs(world.carol, world.orgA);
+
+    const data = await listOrganizationMembersQuery({});
+
+    expect(data.members.totalItems).toBe(3);
+    expect(data.invitations).toEqual([]);
+  });
+
   it("aktywna organizacja, do której użytkownik nie należy → NoOrganizationError", async () => {
     await signInAs(world.alice, world.orgB);
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
-    await expect(getOrganizationMembersQuery()).rejects.toBeInstanceOf(
+    await expect(listOrganizationMembersQuery({})).rejects.toBeInstanceOf(
       NoOrganizationError,
     );
   });
@@ -227,11 +236,12 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
 
   it("lista wszystkich kont tylko dla globalnego admina", async () => {
     await signInAs(world.alice, world.orgA);
-    await expect(getUserAccountsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(listUserAccountsQuery({})).rejects.toThrow("NEXT_NOT_FOUND");
 
     await signInAs(world.admin, world.orgA, "admin");
-    const accounts = await getUserAccountsQuery();
-    expect(accounts).toHaveLength(4);
+    const accounts = await listUserAccountsQuery({});
+    expect(accounts.items).toHaveLength(4);
+    expect(accounts.totalItems).toBe(4);
   });
 
   it("domyślna aktywna organizacja to najstarsze członkostwo", async () => {
@@ -279,7 +289,9 @@ describe("izolacja organizacji na prawdziwej bazie", () => {
   it("lista kont zwraca tylko jawnie wybrane pola", async () => {
     await signInAs(world.admin, world.orgA, "admin");
 
-    const [account] = await getUserAccountsQuery();
+    const {
+      items: [account],
+    } = await listUserAccountsQuery({});
 
     expect(Object.keys(account ?? {}).sort()).toEqual([
       "banExpires",
@@ -492,9 +504,9 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
     await expect(readActiveOrganizationId(session.id)).resolves.toBe(
       world.orgB.id,
     );
-    const data = await getOrganizationMembersQuery();
+    const data = await listOrganizationMembersQuery({});
     expect(data.organizationName).toBe("Org B");
-    expect(data.members.map((member) => member.email)).toEqual([
+    expect(data.members.items.map((member) => member.email)).toEqual([
       "bob@b.example",
     ]);
     expect(data.invitations.map((invitation) => invitation.email)).toEqual([
@@ -625,7 +637,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
       timezone: "UTC",
       impersonatedBy: null,
     });
-    const data = await getOrganizationMembersQuery();
+    const data = await listOrganizationMembersQuery({});
     expect(data.organizationName).toBe("Org B");
   });
 
@@ -634,7 +646,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
     await signInAs(superadmin, { id: testId("nie-istnieje") }, "superadmin");
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
-    await expect(getOrganizationMembersQuery()).rejects.toBeInstanceOf(
+    await expect(listOrganizationMembersQuery({})).rejects.toBeInstanceOf(
       NoOrganizationError,
     );
   });
@@ -644,7 +656,7 @@ describe("superadmin wchodzi do organizacji na prawdziwej bazie", () => {
     await signInAs(superadmin, null, "superadmin");
 
     await expect(getOrgContext()).rejects.toBeInstanceOf(NoOrganizationError);
-    await expect(getOrganizationMembersQuery()).rejects.toBeInstanceOf(
+    await expect(listOrganizationMembersQuery({})).rejects.toBeInstanceOf(
       NoOrganizationError,
     );
   });

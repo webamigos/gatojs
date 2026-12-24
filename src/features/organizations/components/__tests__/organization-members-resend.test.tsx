@@ -6,6 +6,7 @@ import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
 import organizationsPl from "../../i18n/pl.json";
 import organizationsEn from "../../i18n/en.json";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 const { mockResend, mockCancelInvitation, mockInvite, mockRefresh, mockToast } =
   vi.hoisted(() => ({
@@ -31,6 +32,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 }));
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: mockRefresh, push: vi.fn() }),
+}));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("sonner", () => ({ toast: mockToast }));
 
@@ -80,7 +84,8 @@ function renderMembers(
           organizationName="Acme"
           currentUserId="user-1"
           currentRole="owner"
-          members={[]}
+          result={onlyPage([])}
+          filters={OLDEST_FIRST}
           invitations={[BOB, CAROL]}
           inviteRoles={options.inviteRoles ?? ["admin", "member"]}
         />

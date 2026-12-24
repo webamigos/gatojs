@@ -7,6 +7,7 @@ import coreEn from "@/app/messages/en.json";
 import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "../../i18n/en.json";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 
 const {
   mockRun,
@@ -136,7 +137,8 @@ function renderUsers(input: { impersonating?: boolean } = {}) {
       messages={{ ...coreEn, users: usersEn, organizations: organizationsEn }}
     >
       <UsersManager
-        users={[ACCOUNTANT_U, OWNER_O, OWNER_AND_ADMIN_P]}
+        result={onlyPage([ACCOUNTANT_U, OWNER_O, OWNER_AND_ADMIN_P])}
+        filters={NEWEST_FIRST}
         currentUserId="admin-1"
         currentUserRole="admin"
         adminImpersonation={false}
@@ -151,7 +153,7 @@ function renderUsers(input: { impersonating?: boolean } = {}) {
 }
 
 function rowOf(email: string): HTMLElement {
-  const row = screen.getByText(email).closest("tr");
+  const row = screen.getAllByText(email)[0].closest("tr");
   if (!(row instanceof HTMLElement)) {
     throw new Error(`No row for ${email}`);
   }

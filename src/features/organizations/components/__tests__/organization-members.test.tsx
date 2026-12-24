@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
@@ -34,12 +34,16 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: mockRefresh, push: vi.fn() }),
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 import { OrganizationMembers } from "../organization-members";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 const MEMBERS = [
   {
@@ -93,7 +97,8 @@ function renderMembers(
         organizationName="Firma"
         currentUserId="user-1"
         currentRole="owner"
-        members={MEMBERS}
+        result={onlyPage(MEMBERS)}
+        filters={OLDEST_FIRST}
         invitations={INVITATIONS}
         inviteRoles={["admin", "member"]}
         {...overrides}
@@ -123,7 +128,9 @@ describe("OrganizationMembers", () => {
     expect(screen.getByText(/Jan Kowalski/)).toBeInTheDocument();
     expect(screen.getByText("Właściciel")).toBeInTheDocument();
     expect(screen.getByText("(Ty)")).toBeInTheDocument();
-    expect(screen.getByText("anna@example.com")).toBeInTheDocument();
+    expect(
+      screen.getByRole("cell", { name: "anna@example.com" }),
+    ).toBeInTheDocument();
   });
 
   it("nazwa organizacji jest jedynym nagłówkiem h1 w nagłówku strony", () => {
@@ -151,11 +158,18 @@ describe("OrganizationMembers", () => {
       currentRole: "member",
       currentUserId: "user-2",
       inviteRoles: [],
-      members: MEMBERS.map((member) => ({ ...member, assignableRoles: [] })),
+      result: onlyPage(
+        MEMBERS.map((member) => ({ ...member, assignableRoles: [] })),
+      ),
     });
 
     expect(screen.queryByText("Zaproś osobę")).not.toBeInTheDocument();
     expect(screen.queryByText("Usuń")).not.toBeInTheDocument();
+    expect(screen.queryByText("nowy@example.com")).not.toBeInTheDocument();
+    expect(screen.queryByText("Oczekujące zaproszenia")).toBeNull();
+    expect(
+      within(screen.getByRole("table")).queryByRole("combobox"),
+    ).toBeNull();
   });
 
   it("zaprasza po adresie email", async () => {

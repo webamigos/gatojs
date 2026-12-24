@@ -566,7 +566,7 @@ Two `allowed` entries for this file (`mutation-gate.json:48,55`) may become stal
 
 ## L5. Members page and table
 
-**Branch** `feat/lists-members-table` · Depends on: L3, L4 · Status: todo · Spec D4
+**Branch** `feat/lists-members-table` · Depends on: L3, L4 · Status: done · Spec D4
 
 **Files**
 
@@ -599,7 +599,7 @@ Two `allowed` entries for this file (`mutation-gate.json:48,55`) may become stal
 
 ## L6. E2E, repository measurement, screenshots
 
-**Branch** `test/lists-e2e` · Depends on: L5, S2, M1 · Status: todo
+**Branch** `test/lists-e2e` · Depends on: L5, S2, M1 · Status: done
 
 **Files:** `e2e/user-lists.spec.ts` (new), changes in `e2e/user-suspension.spec.ts` and `e2e/multi-org.spec.ts` where they look for rows.
 
@@ -625,7 +625,7 @@ Also measure a search, a sort by status, and the last page. Limits for time assu
 
 ## L7. Generated project and update path
 
-**Branch** `test/lists-generated-project` · Depends on: L6 · Status: todo
+**Branch** `test/lists-generated-project` · Depends on: L6 · Status: done
 
 **Why.** GatoJS lives in projects too. This task proves the change there.
 
@@ -647,7 +647,7 @@ Also measure a search, a sort by status, and the last page. Limits for time assu
 
 ## L8. Versions, ADR, skills, release note, PR to `main`
 
-**Branch** `feat/server-side-lists` · Depends on: L7, T1 · Status: todo
+**Branch** `feat/server-side-lists` · Depends on: L7, T1 · Status: done
 
 - `docs/adrs/`: a new ADR with the next free number (111 is the highest now; two-factor and MCP also want one): lists are paged on the server, the shared pieces, two groups instead of raw SQL, contributed columns are display only.
 - `.agents/skills/gato-new-module/SKILL.md`: "A list page" with the shared pieces. `.agents/skills/gato-extend/SKILL.md`: a contributed column shows data for the current page and cannot be sorted. Do not add a row to `AGENTS.md`: it has 30 bytes left in its budget.
@@ -659,7 +659,7 @@ Also measure a search, a sort by status, and the last page. Limits for time assu
 
 > The users and members lists now load one page at a time, with search, sorting and filters in the database. Members are shown in a table.
 >
-> `BREAKING CHANGE:` `getUserAccountsQuery()` and `getOrganizationMembersQuery()` are removed. For a page, use `listUserAccountsQuery(searchParams)` or `listOrganizationMembersQuery(searchParams)`; the rows are in `items`. For a select, write a small query with `getOrgContext()`, `where: { organizationId }` and `take`. If you ejected `users-manager.tsx`, `organization-members.tsx` or the users page, take the new version and add your change again. Contributed columns and row actions work as before.
+> `BREAKING CHANGE:` `getUserAccountsQuery()` and `getOrganizationMembersQuery()` are removed. For a page, use `listUserAccountsQuery(searchParams)` or `listOrganizationMembersQuery(searchParams)`; the rows are in `items` for users and in `members.items` for members. For a select, write a small query with `getOrgContext()`, `where: { organizationId }` and `take`. If you ejected `users-manager.tsx`, `organization-members.tsx` or the users page, take the new version and add your change again. Contributed columns and row actions work as before.
 
 The footer makes a minor release, not 1.0 (`gato/release/release.config.mjs:11`).
 

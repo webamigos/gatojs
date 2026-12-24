@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 import { usersMessages } from "./messages";
 
 vi.mock("../../services/commands/ban-user-command", () => ({
@@ -62,7 +63,8 @@ function renderIn(locale: string) {
     <TestIntlProvider locale={locale} messages={usersMessages}>
       <TimezoneProvider timezone="UTC">
         <UsersManager
-          users={[USER]}
+          result={onlyPage([USER])}
+          filters={NEWEST_FIRST}
           currentUserId="admin-1"
           currentUserRole="superadmin"
           adminImpersonation={false}

@@ -6,6 +6,7 @@ import coreMessagesEn from "@/app/messages/en.json";
 import organizationsEn from "@/features/organizations/i18n/en.json";
 import usersEn from "../../i18n/en.json";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 
 vi.mock("../../services/commands/ban-user-command", () => ({
   banUserCommand: vi.fn(),
@@ -72,7 +73,8 @@ function renderManager(impersonating: boolean) {
   return render(
     <TestIntlProvider locale="en" messages={messages}>
       <UsersManager
-        users={[TARGET]}
+        result={onlyPage([TARGET])}
+        filters={NEWEST_FIRST}
         currentUserId="admin-1"
         currentUserRole="superadmin"
         adminImpersonation={false}
@@ -108,7 +110,7 @@ describe("UsersManager while impersonating", () => {
     renderManager(true);
 
     expect(
-      screen.getByRole("button", { name: "Account actions" }),
+      screen.getByRole("button", { name: /^Account actions/ }),
     ).toBeDisabled();
   });
 
@@ -126,7 +128,7 @@ describe("UsersManager while not impersonating", () => {
     expect(screen.getByRole("button", { name: "Invite user" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Sign in as" })).toBeEnabled();
     expect(
-      screen.getByRole("button", { name: "Account actions" }),
+      screen.getByRole("button", { name: /^Account actions/ }),
     ).toBeEnabled();
   });
 

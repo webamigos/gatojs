@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { useRowMayLeave } from "@/shared/hooks/use-row-focus";
 import { isUsersErrorCode } from "../contracts/error-codes";
 import {
   BAN_DURATIONS,
@@ -64,6 +65,7 @@ export function SuspendUserDialog({
   const t = useTranslations("users");
   const tc = useTranslations("common");
   const router = useRouter();
+  const rowMayLeave = useRowMayLeave();
   const serviceModeAction = useServiceModeAction();
   const {
     register,
@@ -91,6 +93,7 @@ export function SuspendUserDialog({
     if (result.success) {
       toast.success(t("toast-suspended"));
       close();
+      rowMayLeave(user.id, "menu");
       router.refresh();
     } else {
       toast.error(result.error ?? t("toast-action-error"));

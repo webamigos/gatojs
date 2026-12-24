@@ -14,11 +14,17 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
 }));
 vi.mock("@/features/users/services/queries/user-account-queries", () => ({
-  getUserAccountsQuery: vi.fn().mockResolvedValue([]),
+  listUserAccountsQuery: vi.fn().mockResolvedValue({
+    items: [],
+    totalItems: 0,
+    totalPages: 0,
+    currentPage: 1,
+    pageSize: 50,
+  }),
 }));
 vi.mock(
   "@/features/organizations/services/queries/organization-queries",
-  () => ({ getOrganizationMembersQuery: vi.fn() }),
+  () => ({ listOrganizationMembersQuery: vi.fn() }),
 );
 vi.mock("@/features/users/components/users-manager", () => ({
   UsersManager: (props: unknown) => {
@@ -44,7 +50,12 @@ function contextWith(impersonatedBy: string | null) {
 }
 
 async function renderPage() {
-  render(await UsersPage({ params: Promise.resolve({ locale: "en" }) }));
+  render(
+    await UsersPage({
+      params: Promise.resolve({ locale: "en" }),
+      searchParams: Promise.resolve({}),
+    }),
+  );
 }
 
 describe("/users impersonation wiring", () => {

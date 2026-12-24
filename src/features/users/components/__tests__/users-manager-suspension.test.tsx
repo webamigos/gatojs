@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 import {
   ACTIVE_USER,
   LOCALES,
@@ -58,18 +58,14 @@ const COPY = {
     status: "Status",
     active: "Active",
     suspended: "Suspended",
-    all: "All",
     signIn: "Sign in as",
-    actions: "Account actions",
     created: "Created",
   },
   pl: {
     status: "Status",
     active: "Aktywne",
     suspended: "Zawieszone",
-    all: "Wszystkie",
     signIn: "Zaloguj jako",
-    actions: "Akcje konta",
     created: "Utworzono",
   },
 };
@@ -110,7 +106,8 @@ function renderManager(
   return render(
     <TestIntlProvider locale={locale} messages={suspensionMessages[locale]}>
       <UsersManager
-        users={users}
+        result={onlyPage(users)}
+        filters={NEWEST_FIRST}
         currentUserId="me"
         currentUserRole="superadmin"
         adminImpersonation={false}
@@ -124,24 +121,6 @@ function renderManager(
   );
 }
 
-function bodyRows(): HTMLElement[] {
-  return screen
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => row as HTMLElement);
-}
-
-function emailsInOrder(): string[] {
-  return bodyRows().map((row) => {
-    const cell = within(row)
-      .getAllByRole("cell")
-      .find((candidate) =>
-        /^[^@\s]+@firma\.pl$/.test(candidate.textContent ?? ""),
-      );
-    return cell?.textContent ?? "";
-  });
-}
-
 describe("UsersManager suspension UI", () => {
   it.each(LOCALES)(
     "shows a Status column header and a badge per row in %s",
@@ -152,10 +131,10 @@ describe("UsersManager suspension UI", () => {
         screen.getByRole("columnheader", { name: new RegExp(c.status) }),
       ).toBeInTheDocument();
       const bobRow = screen
-        .getByText("bob@firma.pl")
+        .getAllByText("bob@firma.pl")[0]
         .closest("tr") as HTMLElement;
       const aliceRow = screen
-        .getByText("alice@firma.pl")
+        .getAllByText("alice@firma.pl")[0]
         .closest("tr") as HTMLElement;
       expect(within(bobRow).getByText(c.suspended)).toBeInTheDocument();
       expect(within(aliceRow).getByText(c.active)).toBeInTheDocument();
@@ -174,10 +153,10 @@ describe("UsersManager suspension UI", () => {
   it("hides Sign in as on a suspended row only", () => {
     renderManager("en");
     const bobRow = screen
-      .getByText("bob@firma.pl")
+      .getAllByText("bob@firma.pl")[0]
       .closest("tr") as HTMLElement;
     const aliceRow = screen
-      .getByText("alice@firma.pl")
+      .getAllByText("alice@firma.pl")[0]
       .closest("tr") as HTMLElement;
     expect(
       within(bobRow).queryByRole("button", { name: "Sign in as" }),
@@ -190,56 +169,7 @@ describe("UsersManager suspension UI", () => {
   it("renders the actions menu trigger on every row", () => {
     renderManager("en");
     expect(
-      screen.getAllByRole("button", { name: "Account actions" }),
+      screen.getAllByRole("button", { name: /^Account actions/ }),
     ).toHaveLength(3);
   });
-
-  it.each(LOCALES)(
-    "filter Suspended leaves only suspended rows and All restores them in %s",
-    async (locale) => {
-      const user = userEvent.setup();
-      renderManager(locale);
-      const c = COPY[locale];
-      await user.click(screen.getByRole("button", { name: c.suspended }));
-      expect(emailsInOrder()).toEqual(["bob@firma.pl"]);
-      await user.click(screen.getByRole("button", { name: c.all }));
-      expect(emailsInOrder()).toEqual([
-        "alice@firma.pl",
-        "bob@firma.pl",
-        "carl@firma.pl",
-      ]);
-    },
-  );
-
-  it("sorts suspended rows last on ascending status and first on descending", async () => {
-    const user = userEvent.setup();
-    renderManager("en", [BOB, ALICE, CARL]);
-    const header = screen.getByRole("columnheader", { name: /Status/ });
-    await user.click(within(header).getByRole("button"));
-    expect(emailsInOrder()).toEqual([
-      "alice@firma.pl",
-      "carl@firma.pl",
-      "bob@firma.pl",
-    ]);
-    await user.click(within(header).getByRole("button"));
-    expect(emailsInOrder()[0]).toBe("bob@firma.pl");
-  });
-});
-
-describe("UsersManager status filter state", () => {
-  it.each(LOCALES)(
-    "All is pressed first and Suspended becomes pressed after a click in %s",
-    async (locale) => {
-      const user = userEvent.setup();
-      renderManager(locale);
-      const c = COPY[locale];
-      const all = screen.getByRole("button", { name: c.all });
-      const suspended = screen.getByRole("button", { name: c.suspended });
-      expect(all).toHaveAttribute("aria-pressed", "true");
-      expect(suspended).toHaveAttribute("aria-pressed", "false");
-      await user.click(suspended);
-      expect(suspended).toHaveAttribute("aria-pressed", "true");
-      expect(all).toHaveAttribute("aria-pressed", "false");
-    },
-  );
 });

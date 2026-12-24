@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import type { UserRole } from "@/shared/lib/auth/roles";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 import { usersMessages } from "./messages";
 
 const {
@@ -110,7 +111,8 @@ function managerElement(users: UserAccountListItem[], viewer: Viewer) {
   return (
     <TestIntlProvider locale="pl" messages={usersMessages}>
       <UsersManager
-        users={users}
+        result={onlyPage(users)}
+        filters={NEWEST_FIRST}
         currentUserId={viewer.currentUserId}
         currentUserRole={viewer.currentUserRole}
         adminImpersonation={viewer.adminImpersonation}
@@ -132,7 +134,7 @@ function renderManager(
 }
 
 function rowOf(email: string): HTMLElement {
-  const row = screen.getByText(email).closest("tr");
+  const row = screen.getAllByText(email)[0].closest("tr");
   if (!row) {
     throw new Error(`Brak wiersza dla ${email}`);
   }
@@ -545,7 +547,8 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     render(
       <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
-          users={[]}
+          result={onlyPage([])}
+          filters={NEWEST_FIRST}
           currentUserId="viewer"
           currentUserRole="admin"
           adminImpersonation={false}
@@ -571,7 +574,8 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     render(
       <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
-          users={[]}
+          result={onlyPage([])}
+          filters={NEWEST_FIRST}
           currentUserId="viewer"
           currentUserRole="superadmin"
           adminImpersonation={false}
@@ -597,7 +601,8 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     render(
       <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
-          users={[]}
+          result={onlyPage([])}
+          filters={NEWEST_FIRST}
           currentUserId="viewer"
           currentUserRole="user"
           adminImpersonation={false}
@@ -627,7 +632,8 @@ describe("UsersManager: widz przekazany do InviteUserDialog", () => {
     return (
       <TestIntlProvider locale="pl" messages={usersMessages}>
         <UsersManager
-          users={[]}
+          result={onlyPage([])}
+          filters={NEWEST_FIRST}
           currentUserId="viewer"
           currentUserRole={props.currentUserRole}
           adminImpersonation={false}
@@ -740,28 +746,6 @@ describe("UsersManager table layout", () => {
     expect(row).toContainElement(suspended);
     expect(row).not.toContainElement(screen.getByRole("table"));
     expect(suspended).toAppearBefore(columns);
-  });
-
-  it("hides a column and keeps it hidden after the filter changes", async () => {
-    const user = userEvent.setup();
-    renderManager([makeUser({ suspended: true })]);
-    expect(
-      screen.getByRole("columnheader", { name: "Email" }),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Kolumny" }));
-    await user.click(await screen.findByRole("switch", { name: "Email" }));
-    expect(
-      screen.queryByRole("columnheader", { name: "Email" }),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Zawieszone" }));
-
-    expect(
-      screen.queryByRole("columnheader", { name: "Email" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("columnheader", { name: "Status" }),
-    ).toBeInTheDocument();
   });
 
   it("puts the table alone in a card", () => {

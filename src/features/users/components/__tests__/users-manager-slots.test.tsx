@@ -7,8 +7,11 @@ import {
   vi,
   type MockInstance,
 } from "vitest";
+import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
+import { showOn } from "@/test/screen-width";
 import type { OrgRole, UserRole } from "@/shared/lib/auth/roles";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type {
@@ -17,6 +20,7 @@ import type {
   SlotComponentProps,
 } from "@/shared/lib/modules/slots";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 import { usersMessages } from "./messages";
 
 const { registry, stableRouter } = vi.hoisted(() => ({
@@ -140,16 +144,17 @@ interface ManagerViewer {
   currentOrgRole: OrgRole | null;
 }
 
-function renderManager(
-  viewer: ManagerViewer = {
-    currentUserRole: "superadmin",
-    currentOrgRole: null,
-  },
-) {
-  return render(
+const SUPERADMIN: ManagerViewer = {
+  currentUserRole: "superadmin",
+  currentOrgRole: null,
+};
+
+function manager(viewer: ManagerViewer, users: UserAccountListItem[]) {
+  return (
     <TestIntlProvider locale="pl" messages={MESSAGES}>
       <UsersManager
-        users={[ULA, ADAM]}
+        result={onlyPage(users)}
+        filters={NEWEST_FIRST}
         currentUserId="admin-1"
         currentUserRole={viewer.currentUserRole}
         adminImpersonation={false}
@@ -159,8 +164,12 @@ function renderManager(
         multiOrg={false}
         roles={["admin", "member"]}
       />
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderManager(viewer: ManagerViewer = SUPERADMIN) {
+  return render(manager(viewer, [ULA, ADAM]));
 }
 
 function setContributions(...contributions: RegisteredContribution[]) {
@@ -232,7 +241,7 @@ function cellLoader(label: string): SlotComponentLoader {
 }
 
 function rowOf(email: string): HTMLElement {
-  const row = screen.getByText(email).closest("tr");
+  const row = screen.getAllByText(email)[0].closest("tr");
   if (!row) {
     throw new Error(`no row for ${email}`);
   }
@@ -259,7 +268,7 @@ describe("UsersManager without contributions", () => {
   it("shows the built-in headers and the actions column only", () => {
     renderManager();
 
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, ""]);
+    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Akcje"]);
     expect(within(rowOf("ula@firma.pl")).getAllByRole("cell")).toHaveLength(7);
   });
 });
@@ -321,7 +330,7 @@ describe("UsersManager: row actions", () => {
     renderManager();
 
     await screen.findAllByTestId("row-action");
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, ""]);
+    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Akcje"]);
   });
 });
 
@@ -333,7 +342,7 @@ describe("UsersManager: contributed columns", () => {
   it("puts the translated header after Utworzone and before the actions column", () => {
     renderManager();
 
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", ""]);
+    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", "Akcje"]);
   });
 
   it("the cell of each row shows that row and the organization, between the built-in cells and the actions", async () => {
@@ -385,7 +394,64 @@ describe("UsersManager: contributed columns", () => {
     );
     renderManager();
 
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", "Etap", ""]);
+    expect(headerTexts()).toEqual([
+      ...BUILT_IN_HEADERS,
+      "Ocena",
+      "Etap",
+      "Akcje",
+    ]);
+  });
+
+  it("a contributed column stays on a phone next to the built-in ones that fit", async () => {
+    const restoreWidth = showOn("phone");
+    try {
+      renderManager();
+
+      expect(headerTexts()).toEqual([
+        "Imię i nazwisko",
+        "Rola",
+        "Status",
+        "Rola w organizacji",
+        "Ocena",
+        "Akcje",
+      ]);
+      expect(
+        await screen.findByText("score u-1 ula@firma.pl org-1"),
+      ).toBeVisible();
+    } finally {
+      restoreWidth();
+    }
+  });
+
+  it("a refresh of the list keeps the focus and the state of a contributed cell and gives it the new row", async () => {
+    function Notes({ row }: SlotComponentProps) {
+      const [opened, setOpened] = useState(0);
+      const { id, name } = row as UserAccountListItem;
+      return (
+        <button onClick={() => setOpened(opened + 1)}>
+          {`notes ${id} ${name} opened ${opened}`}
+        </button>
+      );
+    }
+    setContributions(
+      column("crm.score", "col-score", () =>
+        Promise.resolve({ default: Notes }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { rerender } = renderManager();
+    const notes = await screen.findByRole("button", {
+      name: "notes u-1 Ula opened 0",
+    });
+    await user.click(notes);
+    expect(notes).toHaveTextContent("notes u-1 Ula opened 1");
+
+    rerender(manager(SUPERADMIN, [ADAM, { ...ULA, name: "Ula Nowak" }]));
+
+    expect(
+      screen.getByRole("button", { name: "notes u-1 Ula Nowak opened 1" }),
+    ).toBe(notes);
+    expect(notes).toHaveFocus();
   });
 
   it("a contribution whose roles exclude the viewer is still shown to a global admin", () => {
@@ -394,7 +460,73 @@ describe("UsersManager: contributed columns", () => {
     );
     renderManager({ currentUserRole: "admin", currentOrgRole: "member" });
 
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Tylko owner", ""]);
+    expect(headerTexts()).toEqual([
+      ...BUILT_IN_HEADERS,
+      "Tylko owner",
+      "Akcje",
+    ]);
+  });
+});
+
+describe("UsersManager: contributions on a full page", () => {
+  it("shows the column and the row action for each of the 50 rows", async () => {
+    setContributions(
+      column("crm.score", "col-score", cellLoader("score")),
+      rowAction("crm.action", actionLoader("action")),
+    );
+    const accounts = Array.from({ length: 50 }, (_, index) => ({
+      ...ULA,
+      id: `u-${index + 1}`,
+      email: `ula-${index + 1}@firma.pl`,
+    }));
+    render(
+      <TestIntlProvider locale="pl" messages={MESSAGES}>
+        <UsersManager
+          result={{
+            items: accounts,
+            totalItems: 5000,
+            totalPages: 100,
+            currentPage: 1,
+            pageSize: 50,
+          }}
+          filters={NEWEST_FIRST}
+          currentUserId="admin-1"
+          currentUserRole="superadmin"
+          adminImpersonation={false}
+          impersonating={false}
+          organizationId="org-1"
+          currentOrgRole={null}
+          multiOrg={false}
+          roles={["admin", "member"]}
+        />
+      </TestIntlProvider>,
+    );
+
+    expect(await screen.findAllByTestId("cell")).toHaveLength(50);
+    expect(await screen.findAllByTestId("row-action")).toHaveLength(50);
+    const lastRow = within(rowOf("ula-50@firma.pl"));
+    expect(
+      lastRow.getByText("score u-50 ula-50@firma.pl org-1"),
+    ).toBeInTheDocument();
+    expect(
+      lastRow.getByText("action userId=u-50 organizationId=org-1"),
+    ).toBeInTheDocument();
+  });
+
+  it("the contributed header has no sort button, the built-in headers have one", () => {
+    setContributions(column("crm.score", "col-score", cellLoader("score")));
+    renderManager();
+
+    expect(
+      within(screen.getByRole("columnheader", { name: "Email" })).getByRole(
+        "button",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("columnheader", { name: "Ocena" })).queryByRole(
+        "button",
+      ),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -413,7 +545,7 @@ describe("UsersManager: a disabled module contributes nothing", () => {
     expect(
       await screen.findByText("score u-1 ula@firma.pl org-1"),
     ).toBeInTheDocument();
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", ""]);
+    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Ocena", "Akcje"]);
     expect(cellTexts("ula@firma.pl")).toHaveLength(8);
     expect(screen.queryByText(/ghost/)).not.toBeInTheDocument();
     expect(screen.queryByText("Duch")).not.toBeInTheDocument();
@@ -448,9 +580,14 @@ describe("UsersManager: a failing contribution leaves the table", () => {
     expect(
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Ocena", ""]);
+    expect(headerTexts()).toEqual([
+      ...BUILT_IN_HEADERS,
+      "Wybuch",
+      "Ocena",
+      "Akcje",
+    ]);
     expect(cellTexts("ula@firma.pl")[6]).toBe("");
-    expect(screen.getByText("ula@firma.pl")).toBeInTheDocument();
+    expect(rowOf("ula@firma.pl")).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(
       "Slot contribution failed to render:",
       "crm.boom",
@@ -469,10 +606,15 @@ describe("UsersManager: a failing contribution leaves the table", () => {
     expect(
       await screen.findByText("score u-2 adam@firma.pl org-1"),
     ).toBeInTheDocument();
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Ocena", ""]);
+    expect(headerTexts()).toEqual([
+      ...BUILT_IN_HEADERS,
+      "Wybuch",
+      "Ocena",
+      "Akcje",
+    ]);
     expect(cellTexts("adam@firma.pl")[6]).toBe("");
     expect(cellTexts("adam@firma.pl")[7]).toBe("score u-2 adam@firma.pl org-1");
-    expect(screen.getByText("adam@firma.pl")).toBeInTheDocument();
+    expect(rowOf("adam@firma.pl")).toBeInTheDocument();
   });
 
   it("a cell still loading does not hold back the table", () => {
@@ -481,8 +623,8 @@ describe("UsersManager: a failing contribution leaves the table", () => {
     );
     renderManager();
 
-    expect(screen.getByText("ula@firma.pl")).toBeInTheDocument();
-    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", ""]);
+    expect(rowOf("ula@firma.pl")).toBeInTheDocument();
+    expect(headerTexts()).toEqual([...BUILT_IN_HEADERS, "Wybuch", "Akcje"]);
   });
 
   it("a throwing row action: the impersonate button and the other row action stay", async () => {

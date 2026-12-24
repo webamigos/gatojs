@@ -30,7 +30,7 @@
       "rows-per-page": "Rows per page",
       "previous": "Previous",
       "next": "Next",
-      "range": "{from}–{to} of {total}"
+      "range": "{from, number}–{to, number} of {total, number}"
     }
   },
   "errors": {

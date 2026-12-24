@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestIntlProvider } from "@/test/intl";
 import type { UserAccountListItem } from "../../contracts/user-account.types";
+import { NEWEST_FIRST, onlyPage } from "./users-page-fixture";
 import { usersMessages } from "./messages";
 
 vi.hoisted(() => {
@@ -66,7 +67,8 @@ function renderIn(timezone: string) {
     <TestIntlProvider locale="pl" messages={usersMessages}>
       <TimezoneProvider timezone={timezone}>
         <UsersManager
-          users={[USER]}
+          result={onlyPage([USER])}
+          filters={NEWEST_FIRST}
           currentUserId="admin-1"
           currentUserRole="superadmin"
           adminImpersonation={false}

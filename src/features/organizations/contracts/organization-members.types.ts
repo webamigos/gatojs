@@ -8,6 +8,10 @@ export interface OrganizationMemberRow {
   assignableRoles: string[];
 }
 
+export interface OrganizationMemberListItem extends OrganizationMemberRow {
+  joinedAt: string;
+}
+
 export interface OrganizationInvitationRow {
   id: string;
   email: string;

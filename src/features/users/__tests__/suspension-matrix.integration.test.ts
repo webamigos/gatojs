@@ -71,7 +71,7 @@ afterAll(() => {
   mailCapture.restore();
 });
 
-import { getOrganizationMembersQuery } from "@/features/organizations/services/queries/organization-queries";
+import { listOrganizationMembersQuery } from "@/features/organizations/services/queries/organization-queries";
 import { prisma } from "@/shared/lib/prisma";
 import {
   createOrganization,
@@ -83,7 +83,7 @@ import { banUserCommand } from "../services/commands/ban-user-command";
 import { revokeUserSessionsCommand } from "../services/commands/revoke-user-sessions-command";
 import { sendPasswordResetCommand } from "../services/commands/send-password-reset-command";
 import { unbanUserCommand } from "../services/commands/unban-user-command";
-import { getUserAccountsQuery } from "../services/queries/user-account-queries";
+import { listUserAccountsQuery } from "../services/queries/user-account-queries";
 import {
   FAILURES,
   MESSAGES,
@@ -392,24 +392,25 @@ describe("query isolation and reason exposure", () => {
 
   it("the members of org-1 seen by o1 omit the org-2 owner and hide the reason", async () => {
     const data = await as(world.headers.o1, () =>
-      getOrganizationMembersQuery(),
+      listOrganizationMembersQuery({}),
     );
 
-    expect(data.members.map((member) => member.userId).sort()).toEqual(
+    expect(data.members.items.map((member) => member.userId).sort()).toEqual(
       [world.a1.id, world.o1.id, world.m1.id, world.u1.id].sort(),
     );
     expect(
-      data.members.find((member) => member.userId === world.u1.id)?.suspended,
+      data.members.items.find((member) => member.userId === world.u1.id)
+        ?.suspended,
     ).toBe(true);
     expect(JSON.stringify(data)).not.toContain("secret-reason-xyz");
   });
 
   it("the members of org-2 seen by o2 omit the org-1 users", async () => {
     const data = await as(world.headers.o2, () =>
-      getOrganizationMembersQuery(),
+      listOrganizationMembersQuery({}),
     );
 
-    expect(data.members.map((member) => member.userId).sort()).toEqual(
+    expect(data.members.items.map((member) => member.userId).sort()).toEqual(
       [world.o2.id, world.u1.id].sort(),
     );
     expect(JSON.stringify(data)).not.toContain("secret-reason-xyz");
@@ -419,15 +420,17 @@ describe("query isolation and reason exposure", () => {
     "the account list for %s is not found and leaks no reason",
     async (actor) => {
       await expect(
-        as(world.headers[actor], () => getUserAccountsQuery()),
+        as(world.headers[actor], () => listUserAccountsQuery({})),
       ).rejects.toThrow("NEXT_NOT_FOUND");
     },
   );
 
   it("the account list for a1 shows the reason, as the positive control", async () => {
-    const list = await as(world.headers.a1, () => getUserAccountsQuery());
+    const { items } = await as(world.headers.a1, () =>
+      listUserAccountsQuery({}),
+    );
 
-    expect(list.find((item) => item.id === world.u1.id)).toMatchObject({
+    expect(items.find((item) => item.id === world.u1.id)).toMatchObject({
       suspended: true,
       banReason: "secret-reason-xyz",
     });
@@ -445,9 +448,11 @@ describe("expired ban", () => {
   });
 
   it("the users query shows suspended false and no reason", async () => {
-    const list = await as(world.headers.a1, () => getUserAccountsQuery());
+    const { items } = await as(world.headers.a1, () =>
+      listUserAccountsQuery({}),
+    );
 
-    expect(list.find((item) => item.id === world.u1.id)).toMatchObject({
+    expect(items.find((item) => item.id === world.u1.id)).toMatchObject({
       suspended: false,
       banReason: null,
       banExpires: null,
@@ -514,7 +519,7 @@ describe("stale role after demotion", () => {
     await suspend(world.u1.id);
 
     await expect(
-      as(world.headers.a1, () => getUserAccountsQuery()),
+      as(world.headers.a1, () => listUserAccountsQuery({})),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });

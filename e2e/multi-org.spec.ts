@@ -55,7 +55,9 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
         name: t("organizations.default-organization-name", { name: AMY.name }),
       }),
     ).toBeVisible();
-    await expect(page.getByText(AMY.email)).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("cell", { name: AMY.email }),
+    ).toBeVisible();
   });
 
   test("on a phone Amy finds the switcher in the drawer", async ({ page }) => {
@@ -89,7 +91,9 @@ test.describe("MULTI_ORG=true, AUTH_PUBLIC_SIGNUP=true", () => {
         name: t("organizations.default-organization-name", { name: BEN.name }),
       }),
     ).toBeVisible();
-    await expect(page.getByText(BEN.email)).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("cell", { name: BEN.email }),
+    ).toBeVisible();
     await expect(page.getByText(AMY.email)).toHaveCount(0);
     await expect(page.getByText(AMY.name, { exact: true })).toHaveCount(0);
   });

@@ -21,6 +21,9 @@ vi.mock("@/shared/lib/auth/client", () => ({
 vi.mock("@/i18n/routing", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -32,6 +35,7 @@ vi.mock("@/modules.data.generated", async () => ({
 }));
 
 import { OrganizationMembers } from "../organization-members";
+import { OLDEST_FIRST, onlyPage } from "./members-page-fixture";
 
 beforeAll(() => {
   global.ResizeObserver = class {
@@ -54,7 +58,8 @@ function renderAsAdmin() {
         currentRole="admin"
         inviteRoles={["admin", "member"]}
         invitations={[]}
-        members={[
+        filters={OLDEST_FIRST}
+        result={onlyPage([
           {
             memberId: "m-admin",
             userId: "admin-1",
@@ -73,7 +78,7 @@ function renderAsAdmin() {
             suspended: false,
             assignableRoles: ["admin", "member"],
           },
-        ]}
+        ])}
       />
     </TestIntlProvider>,
   );
@@ -99,8 +104,8 @@ describe("OrganizationMembers without organization roles in the config", () => {
     renderAsAdmin();
 
     const memberRow = screen
-      .getByText("member@acme.test")
-      .closest("li") as HTMLElement;
+      .getAllByText("member@acme.test")[0]
+      .closest("tr") as HTMLElement;
     expect(await optionTextsOf(memberRow)).toEqual(["Admin", "Member"]);
   });
 });

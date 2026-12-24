@@ -91,7 +91,7 @@ async function suspendAnn(
 
 function suspendLabels(locale: string) {
   return {
-    menu: text(locale, "users.action-menu"),
+    menu: text(locale, "users.action-menu", { name: ANN.name }),
     item: text(locale, "users.action-suspend"),
     reason: text(locale, "users.suspend-reason-label"),
     sevenDays: text(locale, "users.duration-7d"),
@@ -175,7 +175,7 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     await adminOpens(page, baseURL!, "/users");
     await openMenuItem(
       page,
-      t("users.action-menu"),
+      t("users.action-menu", { name: ANN.name }),
       t("users.action-unsuspend"),
     );
     await page
@@ -201,7 +201,7 @@ test.describe("user suspension: MULTI_ORG=false", () => {
     await adminOpens(page, baseURL!, "/users");
     await openMenuItem(
       page,
-      t("users.action-menu"),
+      t("users.action-menu", { name: ANN.name }),
       t("users.action-send-reset"),
     );
     await page
@@ -321,7 +321,7 @@ test.describe("user suspension: MULTI_ORG=true", () => {
     }
 
     await page.goto("/users");
-    const carlRow = page.getByRole("listitem").filter({ hasText: CARL.email });
+    const carlRow = page.getByRole("row").filter({ hasText: CARL.email });
     await expect(
       carlRow.getByText(t("organizations.member-suspended")),
     ).toBeVisible();

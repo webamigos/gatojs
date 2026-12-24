@@ -3,16 +3,16 @@ import { render, screen } from "@testing-library/react";
 
 const {
   mockRequireModuleAccess,
-  mockGetUserAccountsQuery,
-  mockGetOrganizationMembersQuery,
+  mockListUserAccountsQuery,
+  mockListOrganizationMembersQuery,
   usersManagerProps,
   organizationMembersProps,
   mockEnv,
   gatoConfig,
 } = vi.hoisted(() => ({
   mockRequireModuleAccess: vi.fn(),
-  mockGetUserAccountsQuery: vi.fn(),
-  mockGetOrganizationMembersQuery: vi.fn(),
+  mockListUserAccountsQuery: vi.fn(),
+  mockListOrganizationMembersQuery: vi.fn(),
   usersManagerProps: vi.fn(),
   organizationMembersProps: vi.fn(),
   mockEnv: { ADMIN_IMPERSONATION: false, MULTI_ORG: false },
@@ -31,11 +31,11 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
 }));
 vi.mock("@/features/users/services/queries/user-account-queries", () => ({
-  getUserAccountsQuery: mockGetUserAccountsQuery,
+  listUserAccountsQuery: mockListUserAccountsQuery,
 }));
 vi.mock(
   "@/features/organizations/services/queries/organization-queries",
-  () => ({ getOrganizationMembersQuery: mockGetOrganizationMembersQuery }),
+  () => ({ listOrganizationMembersQuery: mockListOrganizationMembersQuery }),
 );
 vi.mock("@/features/users/components/users-manager", () => ({
   UsersManager: (props: unknown) => {
@@ -53,13 +53,26 @@ vi.mock("@/features/organizations/components/organization-members", () => ({
 import UsersPage from "../page";
 
 const params = Promise.resolve({ locale: "pl" });
-const ACCOUNTS = [{ id: "u2", email: "u2@firma.pl" }];
+const searchParams = Promise.resolve({});
+const ACCOUNTS = {
+  items: [{ id: "u2", email: "u2@firma.pl" }],
+  totalItems: 120,
+  totalPages: 3,
+  currentPage: 2,
+  pageSize: 50,
+};
 const MEMBERS_DATA = {
   organizationName: "Org",
   currentUserId: "u1",
   currentRole: "owner",
-  members: [],
-  invitations: [],
+  members: {
+    items: [{ memberId: "m1", email: "m1@firma.pl" }],
+    totalItems: 70,
+    totalPages: 2,
+    currentPage: 2,
+    pageSize: 50,
+  },
+  invitations: [{ id: "i1", email: "i1@firma.pl" }],
   inviteRoles: ["admin", "member"],
 };
 
@@ -78,14 +91,14 @@ describe("/users", () => {
     mockEnv.ADMIN_IMPERSONATION = false;
     mockEnv.MULTI_ORG = false;
     gatoConfig.auth = {};
-    mockGetUserAccountsQuery.mockResolvedValue(ACCOUNTS);
-    mockGetOrganizationMembersQuery.mockResolvedValue(MEMBERS_DATA);
+    mockListUserAccountsQuery.mockResolvedValue(ACCOUNTS);
+    mockListOrganizationMembersQuery.mockResolvedValue(MEMBERS_DATA);
   });
 
   it("strona jest chroniona dostępem do modułu users", async () => {
     mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
 
-    render(await UsersPage({ params }));
+    render(await UsersPage({ params, searchParams }));
 
     expect(mockRequireModuleAccess).toHaveBeenCalledWith("users");
   });
@@ -95,16 +108,16 @@ describe("/users", () => {
     async (userRole) => {
       mockRequireModuleAccess.mockResolvedValue(contextFor(userRole));
 
-      render(await UsersPage({ params }));
+      render(await UsersPage({ params, searchParams }));
 
       expect(screen.getByText("users-manager")).toBeInTheDocument();
       expect(
         screen.queryByText("organization-members"),
       ).not.toBeInTheDocument();
       expect(usersManagerProps).toHaveBeenCalledWith(
-        expect.objectContaining({ users: ACCOUNTS, currentUserId: "u1" }),
+        expect.objectContaining({ result: ACCOUNTS, currentUserId: "u1" }),
       );
-      expect(mockGetOrganizationMembersQuery).not.toHaveBeenCalled();
+      expect(mockListOrganizationMembersQuery).not.toHaveBeenCalled();
     },
   );
 
@@ -119,7 +132,7 @@ describe("/users", () => {
       mockEnv.ADMIN_IMPERSONATION = adminImpersonation;
       mockRequireModuleAccess.mockResolvedValue(contextFor(userRole));
 
-      render(await UsersPage({ params }));
+      render(await UsersPage({ params, searchParams }));
 
       expect(usersManagerProps).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -135,7 +148,7 @@ describe("/users", () => {
     mockEnv.MULTI_ORG = true;
     mockRequireModuleAccess.mockResolvedValue(contextFor("admin", "member"));
 
-    render(await UsersPage({ params }));
+    render(await UsersPage({ params, searchParams }));
 
     expect(usersManagerProps).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -152,7 +165,7 @@ describe("/users", () => {
       organizationId: "org-2",
     });
 
-    render(await UsersPage({ params }));
+    render(await UsersPage({ params, searchParams }));
 
     expect(usersManagerProps).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -177,7 +190,7 @@ describe("/users", () => {
       gatoConfig.auth = authSettings;
       mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
 
-      render(await UsersPage({ params }));
+      render(await UsersPage({ params, searchParams }));
 
       expect(usersManagerProps).toHaveBeenLastCalledWith(
         expect.objectContaining({ passwordEnabled }),
@@ -185,10 +198,10 @@ describe("/users", () => {
     },
   );
 
-  it("UsersManager gets exactly the users, the viewer and the organization props", async () => {
+  it("UsersManager gets exactly the page of users, the filters, the viewer and the organization props", async () => {
     mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
 
-    render(await UsersPage({ params }));
+    render(await UsersPage({ params, searchParams }));
 
     expect(
       Object.keys(usersManagerProps.mock.calls[0][0] as object).sort(),
@@ -197,13 +210,14 @@ describe("/users", () => {
       "currentOrgRole",
       "currentUserId",
       "currentUserRole",
+      "filters",
       "impersonating",
       "multiOrg",
       "organizationId",
       "passwordEnabled",
+      "result",
       "roles",
       "twoFactorEnabled",
-      "users",
     ]);
   });
 
@@ -212,7 +226,7 @@ describe("/users", () => {
     async (userRole) => {
       mockRequireModuleAccess.mockResolvedValue(contextFor(userRole));
 
-      render(await UsersPage({ params }));
+      render(await UsersPage({ params, searchParams }));
 
       expect(usersManagerProps).toHaveBeenCalledWith(
         expect.objectContaining({ roles: ["admin", "member"] }),
@@ -222,13 +236,13 @@ describe("/users", () => {
 
   it("organization admin → OrganizationMembers gets the invitation roles of the members data", async () => {
     mockRequireModuleAccess.mockResolvedValue(contextFor("user", "admin"));
-    mockGetOrganizationMembersQuery.mockResolvedValue({
+    mockListOrganizationMembersQuery.mockResolvedValue({
       ...MEMBERS_DATA,
       currentRole: "admin",
       inviteRoles: ["member"],
     });
 
-    render(await UsersPage({ params }));
+    render(await UsersPage({ params, searchParams }));
 
     expect(organizationMembersProps).toHaveBeenCalledWith(
       expect.objectContaining({ inviteRoles: ["member"] }),
@@ -240,11 +254,240 @@ describe("/users", () => {
     async (orgRole) => {
       mockRequireModuleAccess.mockResolvedValue(contextFor("user", orgRole));
 
-      render(await UsersPage({ params }));
+      render(await UsersPage({ params, searchParams }));
 
       expect(screen.getByText("organization-members")).toBeInTheDocument();
       expect(screen.queryByText("users-manager")).not.toBeInTheDocument();
-      expect(mockGetUserAccountsQuery).not.toHaveBeenCalled();
+      expect(mockListUserAccountsQuery).not.toHaveBeenCalled();
     },
   );
+
+  it.each([["owner"], ["admin"], ["member"]])(
+    "an organization %s who is not a global admin sees the members and the address does not start the users query",
+    async (orgRole) => {
+      mockRequireModuleAccess.mockResolvedValue(contextFor("user", orgRole));
+
+      render(
+        await UsersPage({
+          params,
+          searchParams: Promise.resolve({ search: "jan", page: "2" }),
+        }),
+      );
+
+      expect(organizationMembersProps).toHaveBeenCalledWith({
+        organizationName: "Org",
+        currentUserId: "u1",
+        currentRole: "owner",
+        result: {
+          items: [{ memberId: "m1", email: "m1@firma.pl" }],
+          totalItems: 70,
+          totalPages: 2,
+          currentPage: 2,
+          pageSize: 50,
+        },
+        filters: {
+          search: "jan",
+          status: undefined,
+          sortBy: "joinedAt",
+          sortDir: "asc",
+          pageSize: 50,
+          page: 2,
+        },
+        invitations: [{ id: "i1", email: "i1@firma.pl" }],
+        inviteRoles: ["admin", "member"],
+      });
+      expect(usersManagerProps).not.toHaveBeenCalled();
+      expect(mockListUserAccountsQuery).not.toHaveBeenCalled();
+    },
+  );
+
+  it("gives the members query and OrganizationMembers the filters from the address", async () => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("user", "owner"));
+
+    render(
+      await UsersPage({
+        params,
+        searchParams: Promise.resolve({
+          search: " jan ",
+          status: "suspended",
+          sortBy: "email",
+          sortDir: "desc",
+          pageSize: "25",
+          page: "2",
+        }),
+      }),
+    );
+
+    expect(mockListOrganizationMembersQuery).toHaveBeenCalledTimes(1);
+    const [input] = mockListOrganizationMembersQuery.mock.calls[0];
+    expect(String(input.search).trim()).toBe("jan");
+    expect(input).toMatchObject({
+      status: "suspended",
+      sortBy: "email",
+      sortDir: "desc",
+    });
+    expect(String(input.pageSize)).toBe("25");
+    expect(String(input.page)).toBe("2");
+    expect(organizationMembersProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: {
+          search: "jan",
+          status: "suspended",
+          sortBy: "email",
+          sortDir: "desc",
+          pageSize: 25,
+          page: 2,
+        },
+      }),
+    );
+  });
+
+  it.each([
+    ["nothing", {}],
+    [
+      "values that are not allowed",
+      {
+        search: "   ",
+        status: "banned",
+        sortBy: "createdAt",
+        sortDir: "sideways",
+        pageSize: "5000",
+        page: "-1",
+      },
+    ],
+    [
+      "repeated parameters",
+      { search: ["jan", "ann"], sortBy: ["name", "email"], page: ["2", "3"] },
+    ],
+  ])("an address with %s gives the oldest members", async (_label, raw) => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("user", "owner"));
+
+    render(await UsersPage({ params, searchParams: Promise.resolve(raw) }));
+
+    expect(organizationMembersProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: {
+          search: undefined,
+          status: undefined,
+          sortBy: "joinedAt",
+          sortDir: "asc",
+          pageSize: 50,
+          page: 1,
+        },
+      }),
+    );
+  });
+
+  it("fails instead of showing an empty list when the members cannot be read", async () => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("user", "owner"));
+    mockListOrganizationMembersQuery.mockRejectedValue(
+      new Error("DATABASE_DOWN"),
+    );
+
+    await expect(UsersPage({ params, searchParams })).rejects.toThrow(
+      "DATABASE_DOWN",
+    );
+  });
+
+  it("reads no list when the module access is refused", async () => {
+    mockRequireModuleAccess.mockRejectedValue(new Error("NEXT_NOT_FOUND"));
+
+    await expect(UsersPage({ params, searchParams })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+    expect(mockListUserAccountsQuery).not.toHaveBeenCalled();
+    expect(mockListOrganizationMembersQuery).not.toHaveBeenCalled();
+  });
+
+  it("fails instead of showing an empty list when the users cannot be read", async () => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
+    mockListUserAccountsQuery.mockRejectedValue(new Error("DATABASE_DOWN"));
+
+    await expect(UsersPage({ params, searchParams })).rejects.toThrow(
+      "DATABASE_DOWN",
+    );
+  });
+
+  it("gives the query and UsersManager the filters from the address", async () => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
+
+    render(
+      await UsersPage({
+        params,
+        searchParams: Promise.resolve({
+          search: " jan ",
+          status: "suspended",
+          sortBy: "name",
+          sortDir: "desc",
+          pageSize: "25",
+          page: "2",
+        }),
+      }),
+    );
+
+    expect(mockListUserAccountsQuery).toHaveBeenCalledTimes(1);
+    const [input] = mockListUserAccountsQuery.mock.calls[0];
+    expect(String(input.search).trim()).toBe("jan");
+    expect(input).toMatchObject({
+      status: "suspended",
+      sortBy: "name",
+      sortDir: "desc",
+    });
+    expect(String(input.pageSize)).toBe("25");
+    expect(String(input.page)).toBe("2");
+    expect(usersManagerProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: {
+          search: "jan",
+          status: "suspended",
+          sortBy: "name",
+          sortDir: "desc",
+          pageSize: 25,
+          page: 2,
+        },
+      }),
+    );
+  });
+
+  it.each([
+    ["nothing", {}],
+    [
+      "values that are not allowed",
+      {
+        search: "   ",
+        status: "banned",
+        sortBy: "banReason",
+        sortDir: "sideways",
+        pageSize: "5000",
+        page: "-1",
+      },
+    ],
+    [
+      "repeated parameters",
+      {
+        search: ["jan", "ann"],
+        status: ["suspended", "suspended"],
+        sortBy: ["name", "email"],
+        pageSize: ["25", "100"],
+        page: ["2", "3"],
+      },
+    ],
+  ])("an address with %s gives the newest accounts", async (_label, raw) => {
+    mockRequireModuleAccess.mockResolvedValue(contextFor("admin"));
+
+    render(await UsersPage({ params, searchParams: Promise.resolve(raw) }));
+
+    expect(usersManagerProps).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: {
+          search: undefined,
+          status: undefined,
+          sortBy: "createdAt",
+          sortDir: "desc",
+          pageSize: 50,
+          page: 1,
+        },
+      }),
+    );
+  });
 });
