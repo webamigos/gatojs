@@ -32,7 +32,7 @@ Version bumps (no check requires one), publishing, `Dockerfile` build arguments.
 
 ## T1. Check the environment before `next build`
 
-**Branch:** `feat/env-check-at-build` · Depends on: none · Status: in progress
+**Branch:** `feat/env-check-at-build` · Depends on: none · Status: done
 
 Versions: none.
 
