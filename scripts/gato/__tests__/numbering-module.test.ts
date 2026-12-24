@@ -31,8 +31,8 @@ describe("the numbering manifest", () => {
     });
   });
 
-  it("requires core 0.89.1 or newer", () => {
-    expect(manifest().requiresCore).toBe(">=0.89.1");
+  it("requires core 0.91.0 or newer", () => {
+    expect(manifest().requiresCore).toBe(">=0.91.0");
   });
 
   it("owns the schema and the feature", () => {
@@ -84,7 +84,7 @@ describe("numbering in the repository", () => {
     expect(state.modules.numbering?.manifest).toMatchObject({
       name: "numbering",
       version: "0.1.0",
-      requiresCore: ">=0.89.1",
+      requiresCore: ">=0.91.0",
     });
   });
 });

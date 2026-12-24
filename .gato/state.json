@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.90.0",
+      "version": "0.91.0",
       "manifest": {
         "name": "core",
-        "version": "0.90.0",
+        "version": "0.91.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -592,7 +592,7 @@
         "version": "0.1.0",
         "description": "Document numbers in a set format, with a counter per organization, key and period",
         "requires": [],
-        "requiresCore": ">=0.89.1",
+        "requiresCore": ">=0.91.0",
         "files": [
           "prisma/schema/numbering.prisma",
           "src/features/numbering/**"
