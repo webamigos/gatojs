@@ -1,6 +1,6 @@
 # Status workflows and document numbering: plan
 
-Status: **draft, waits for the owner's answers to "Questions for the owner".** Spec: [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md), sections 1 and 2 only. The owner accepted that scope on 2026-12-22. Everything else in the spec is out.
+Status: **accepted by the owner on 2026-12-24**, with every recommendation in "Questions for the owner". Spec: [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md), sections 1 and 2 only. The owner accepted that scope on 2026-12-22. Everything else in the spec is out.
 
 Base when written: `afba83b9` (branch `feat/lists-last-gaps`, GatoJS 0.134.0, core 0.89.0, audit-logs 0.13.0, gato-cli 0.41.0, create-gato-app 0.6.16, `gatoFormat` 25). Line numbers are from it. Task mode: strict.
 
@@ -887,6 +887,8 @@ Semantic-release makes one GatoJS minor release from each `feat` merge.
 Archive, company and person identifiers, document generation, transitions driven by time, workflows edited in the browser, parallel branches, approvals by several people, a number format per organization, a `gato new workflow` command, MCP write tools.
 
 ## Questions for the owner
+
+Answered on 2026-12-24: yes to all seven recommendations.
 
 "Yes to all" accepts every recommendation.
 

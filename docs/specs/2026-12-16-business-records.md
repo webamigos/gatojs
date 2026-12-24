@@ -2,7 +2,7 @@
 
 Status: 1.0 scope (sections 1 and 2) accepted 2026-12-22 and planned 2026-12-24, the rest is a draft (no code). Date: 2026-12-16, against `main` at `e5f966a7` (GatoJS 0.114.0, core 0.71.0).
 Context: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md), sections 3.8, 5.6 and 8.
-Plan for sections 1 and 2: [`docs/plans/2026-12-24-status-workflows-and-numbering.md`](../plans/2026-12-24-status-workflows-and-numbering.md). Where it differs from this spec, the plan proposes a change and lists it in "Questions for the owner".
+Plan for sections 1 and 2: [`docs/plans/2026-12-24-status-workflows-and-numbering.md`](../plans/2026-12-24-status-workflows-and-numbering.md). **Where the two differ, the plan is right:** the owner accepted its changes on 2026-12-24 (typed objects and a command of the project instead of a registry and one shared command).
 Earlier overview: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md), "Business records".
 
 ## Scope for the 1.0 milestone (decided 2026-12-22)
