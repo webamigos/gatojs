@@ -97,16 +97,6 @@ export const ALLOWLIST: AllowEntry[] = [
     reason: "tests the kit/kit.json stub rewrite",
   },
   {
-    path: "packages/gato-cli/src/__tests__/bin-subfolder.test.ts",
-    kind: "file",
-    reason: "tests that a .wa/ project inside another project is not skipped",
-  },
-  {
-    path: "packages/gato-cli/src/manifest/__tests__/project-dir.test.ts",
-    kind: "file",
-    reason: "tests that the search for the project stops at a .wa/ project",
-  },
-  {
     path: "packages/gato-cli/src/__tests__/cli.test.ts",
     kind: "file",
     reason: "asserts legacy paths are absent",
