@@ -239,6 +239,8 @@ describe("claimNumber", () => {
     ["a line break", "OLD\n17"],
     ["a carriage return", "OLD\r17"],
     ["a null character", "OLD\u000017"],
+    ["a line separator", "OLD\u202817"],
+    ["a paragraph separator", "OLD\u202917"],
   ])("refuses free text with %s", async (_problem, text) => {
     await expect(
       transact(world.orgA, ({ claim }) => claim(text), freeText),

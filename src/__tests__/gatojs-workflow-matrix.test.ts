@@ -18,6 +18,10 @@ const fixtureManifestPath = path.join(
   repoRoot,
   "packages/gato-cli/src/__tests__/fixtures/invoices-module/manifest.json",
 );
+const requestsManifestPath = path.join(
+  repoRoot,
+  "packages/gato-cli/src/__tests__/fixtures/requests-module/manifest.json",
+);
 
 interface Step {
   name?: string;
@@ -97,8 +101,17 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       combo("jobs+audit-logs+uploads", "assemble-fixtures")?.fixtures,
     ).toBe("invoices");
     expect(combo("all", "assemble-fixtures")?.fixtures).toBe(
-      "reports,notes,people,invoices",
+      "reports,notes,people,invoices,requests",
     );
+  });
+
+  it("runs the requests fixture for the numbering and all combos, and only for those", () => {
+    expect(comboNamesWithFixture("requests")).toEqual(["numbering", "all"]);
+    expect(combo("numbering", "assemble-fixtures")).toEqual({
+      name: "numbering",
+      modules: "numbering",
+      fixtures: "requests",
+    });
   });
 
   it("runs the notes fixture for the core and all combos, and only for those", () => {
@@ -165,7 +178,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     expect(combo("storage", "assemble-fixtures")?.fixtures).toBe("reports");
   });
 
-  it.each(["core", "storage", "jobs+audit-logs+uploads", "all"])(
+  it.each(["core", "storage", "jobs+audit-logs+uploads", "numbering", "all"])(
     "gives the assemble-fixtures combo %s the same modules as the assemble combo",
     (name) => {
       const fixtureCombo = combo(name, "assemble-fixtures");
@@ -175,12 +188,18 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     },
   );
 
-  it("has exactly the four assemble-fixtures combos", () => {
+  it("has exactly the five assemble-fixtures combos", () => {
     expect(
       loadWorkflow().jobs["assemble-fixtures"].strategy.matrix.combo.map(
         (entry) => entry.name,
       ),
-    ).toEqual(["core", "storage", "jobs+audit-logs+uploads", "all"]);
+    ).toEqual([
+      "core",
+      "storage",
+      "jobs+audit-logs+uploads",
+      "numbering",
+      "all",
+    ]);
   });
 
   it.each(["Start MinIO", "Create MinIO bucket"])(
@@ -221,6 +240,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       "project-module",
       "people-module",
       "invoices-module",
+      "requests-module",
       "npm run gato -- generate",
       "npm run typecheck",
       "npm test",
@@ -266,3 +286,23 @@ describe.skipIf(!existsSync(fixtureManifestPath))(
     });
   },
 );
+
+describe.skipIf(!existsSync(workflowPath))("requests fixture manifest", () => {
+  it("requires only numbering, owns its files and adds its relations", () => {
+    expect(
+      JSON.parse(readFileSync(requestsManifestPath, "utf8")),
+    ).toMatchObject({
+      name: "requests",
+      requires: ["numbering"],
+      files: [
+        "prisma/schema/requests.prisma",
+        "src/features/requests/**",
+        "src/app/[locale]/(app)/requests/**",
+      ],
+      schemaRelations: [
+        { model: "Organization", field: "requests Request[]" },
+        { model: "User", field: "requests Request[]" },
+      ],
+    });
+  });
+});
