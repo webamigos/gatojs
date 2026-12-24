@@ -11,6 +11,7 @@ const messages = {
 
 export const englishIntl = {
   getLocale: async () => "en",
+  setRequestLocale: () => undefined,
   getTranslations: async (namespace: string) =>
     createTranslator({
       locale: "en",
