@@ -50,8 +50,12 @@ function describeWithoutMessage(error: unknown): string {
   if (!(error instanceof Error)) {
     return "a value that is not an Error";
   }
-  const frames = error.stack?.match(/^ {4}at .*$/gm) ?? [];
-  return [error.name, ...frames].join("\n");
+  const { name, message, stack = "" } = error;
+  const messageStart = stack.indexOf(message);
+  const afterMessage =
+    messageStart === -1 ? "" : stack.slice(messageStart + message.length);
+  const frames = afterMessage.match(/^ {4}at .*$/gm) ?? [];
+  return [name, ...frames].join("\n");
 }
 
 main().then(
@@ -59,6 +63,9 @@ main().then(
   (error: unknown) => {
     console.error(
       `The build environment check could not run: ${describeWithoutMessage(error)}`,
+    );
+    console.error(
+      "The error text is hidden because it can contain a value. Set GATO_BUILD_ENV_CHECK=false to see it from the build itself.",
     );
     process.exit(1);
   },

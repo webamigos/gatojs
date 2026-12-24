@@ -143,12 +143,6 @@ export const authEnvSchema = coreEnvFields
     NODE_ENV: true,
     TARGET_ENV: true,
     MAIL_PROVIDER: true,
-    SMTP_URL: true,
-    SMTP_HOST: true,
-    SMTP_PORT: true,
-    SMTP_USER: true,
-    SMTP_PASS: true,
-    SMTP_SECURE: true,
     AUTH_PUBLIC_SIGNUP: true,
     MULTI_ORG: true,
   })

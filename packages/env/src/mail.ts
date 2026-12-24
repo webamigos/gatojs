@@ -105,7 +105,7 @@ function detectionsOf(
 }
 
 function detectProvider(
-  env: Partial<MailEnv> & Record<string, unknown>,
+  env: MailEnv & Record<string, unknown>,
   options: MailEnvOptions | undefined,
 ): string | undefined {
   if (env.SMTP_URL || env.SMTP_HOST) {
@@ -114,18 +114,11 @@ function detectProvider(
   return detectionsOf(env, transportsOf(options).enabled)[0]?.id;
 }
 
-export function selectedMailProvider(
-  env: Partial<MailEnv> & Record<string, unknown>,
-  options?: MailEnvOptions,
-): string | undefined {
-  return env.MAIL_PROVIDER ?? detectProvider(env, options);
-}
-
 export function resolveMailConfig(
   env: MailEnv & Record<string, unknown>,
   options?: MailEnvOptions,
 ): MailConfig {
-  const provider = selectedMailProvider(env, options);
+  const provider = env.MAIL_PROVIDER ?? detectProvider(env, options);
   if (provider === "smtp") {
     return smtpConfig(env);
   }
@@ -263,8 +256,20 @@ function suggestion(value: string, known: readonly string[]): string {
     : "";
 }
 
-function addIssue(ctx: z.RefinementCtx, name: string, message: string): void {
-  ctx.addIssue({ code: "custom", path: [name], message });
+const MAIL_SELECTORS = ["MAIL_PROVIDER", "SMTP_URL", "SMTP_HOST"] as const;
+
+function addIssue(
+  ctx: z.RefinementCtx,
+  name: string,
+  message: string,
+  missing?: readonly string[],
+): void {
+  ctx.addIssue({
+    code: "custom",
+    path: [name],
+    message,
+    ...(missing === undefined ? {} : { params: { missing } }),
+  });
 }
 
 function mailProviderIssue(ctx: z.RefinementCtx, message: string): void {
@@ -281,12 +286,12 @@ function reportDuplicates(
     if (first === undefined) {
       firstModule.set(id, module);
     } else {
-      ctx.addIssue({
-        code: "custom",
-        path: ["MAIL_PROVIDER"],
-        message: `mail transport id "${id}" is declared by modules "${first}" and "${module}"`,
-        params: { missing: [] },
-      });
+      addIssue(
+        ctx,
+        "MAIL_PROVIDER",
+        `mail transport id "${id}" is declared by modules "${first}" and "${module}"`,
+        [],
+      );
     }
   }
 }
@@ -351,6 +356,7 @@ function reportDetection(
       ctx,
       variable,
       `${variable} is read by module "${module}", which is disabled`,
+      MAIL_SELECTORS,
     );
   }
   const notInstalled = MODULE_MAIL_TRANSPORT_HINTS.filter(
@@ -361,6 +367,7 @@ function reportDetection(
       ctx,
       variable,
       `${variable} is read by module "${module}", which is not installed; run npm run gato -- add ${module}`,
+      MAIL_SELECTORS,
     );
   }
 }

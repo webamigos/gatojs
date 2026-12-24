@@ -2,7 +2,6 @@ import {
   authEnvSchema,
   checkEnv,
   resolveMailConfig,
-  selectedMailProvider,
   type AuthEnv,
   type EnvCheckOptions,
   type EnvSource,
@@ -135,6 +134,6 @@ export function verifyAuthAtBuild(input: AuthStartupCheckInput): void {
   reportAuthFindings(
     input,
     parsed.data,
-    selectedMailProvider(parsed.data) === "console" ? "console" : null,
+    parsed.data.MAIL_PROVIDER === "console" ? "console" : null,
   );
 }

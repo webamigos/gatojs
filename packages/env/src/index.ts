@@ -39,7 +39,6 @@ export {
   mailTransportRules,
   MODULE_MAIL_TRANSPORT_HINTS,
   resolveMailConfig,
-  selectedMailProvider,
   type MailConfig,
   type MailEnv,
   type MailEnvOptions,
