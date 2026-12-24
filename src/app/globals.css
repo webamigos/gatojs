@@ -164,11 +164,6 @@
   }
 }
 
-[data-slot="card"]:has([data-slot="table-container"]) {
-  border-radius: 0;
-  --tw-ring-shadow: 0 0 0 0 transparent;
-}
-
 .sticky-col {
   position: sticky;
   z-index: 10;

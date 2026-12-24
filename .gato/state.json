@@ -62,10 +62,10 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.13.0",
+      "version": "0.13.1",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.13.0",
+        "version": "0.13.1",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
         "requiresCore": ">=0.89.0",
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.90.0",
+      "version": "0.90.1",
       "manifest": {
         "name": "core",
-        "version": "0.90.0",
+        "version": "0.90.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -486,10 +486,10 @@
       "files": {}
     },
     "legal": {
-      "version": "0.3.0",
+      "version": "0.3.1",
       "manifest": {
         "name": "legal",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
         "requiresCore": ">=0.76.0",

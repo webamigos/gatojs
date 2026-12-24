@@ -1,6 +1,12 @@
 "use client";
 
-import { startTransition, useMemo, useOptimistic, useState } from "react";
+import {
+  startTransition,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+} from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
@@ -9,7 +15,11 @@ import { BusyButton } from "@/shared/components/busy-button";
 import { PageHeader } from "@/shared/components/page-header";
 import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
-import { useRowFocus, type RowControl } from "@/shared/hooks/use-row-focus";
+import {
+  rowControlProps,
+  useRowFocus,
+  type RowControl,
+} from "@/shared/hooks/use-row-focus";
 import { authClient } from "@/shared/lib/auth/client";
 import { useRoleLabel } from "./use-role-label";
 import { defaultInviteRole } from "./role-label";
@@ -83,18 +93,26 @@ export function OrganizationMembers({
   );
   const { regionRef, rowMayLeave } = useRowFocus(memberIds);
 
-  const pendingInvitations = invitations.filter(
-    (invitation) => invitation.status === "pending",
+  const pendingInvitations = useMemo(
+    () => invitations.filter((invitation) => invitation.status === "pending"),
+    [invitations],
   );
+  const pendingInvitationIds = useMemo(
+    () => pendingInvitations.map((invitation) => invitation.id),
+    [pendingInvitations],
+  );
+  const inviteTitleRef = useRef<HTMLHeadingElement>(null);
+  const { regionRef: invitationsRef, rowMayLeave: invitationMayLeave } =
+    useRowFocus(pendingInvitationIds, inviteTitleRef);
 
   async function runMutation(
     id: string,
     mutation: () => Promise<{ error: AuthErrorLike | null }>,
     successMessage: string,
-    memberControl: RowControl | null = null,
+    rowControl: RowControl,
   ) {
     setBusyId(id);
-    setBusyControl(memberControl);
+    setBusyControl(rowControl);
     try {
       const result = await mutation();
       if (result.error) {
@@ -102,11 +120,13 @@ export function OrganizationMembers({
         return;
       }
       toast.success(successMessage);
-      if (memberControl) {
-        rowMayLeave(id, memberControl);
+      if (rowControl === "cancel-invitation") {
+        invitationMayLeave(id, rowControl);
+      } else {
+        rowMayLeave(id, rowControl);
       }
       startTransition(() => {
-        if (memberControl === "remove") {
+        if (rowControl === "remove") {
           addRemovedId(id);
         }
         router.refresh();
@@ -146,6 +166,7 @@ export function OrganizationMembers({
       invitationId,
       () => authClient.organization.cancelInvitation({ invitationId }),
       t("toast-invitation-cancelled"),
+      "cancel-invitation",
     );
   }
 
@@ -208,7 +229,15 @@ export function OrganizationMembers({
       {canManage && (
         <Card className="max-w-3xl">
           <CardHeader>
-            <CardTitle>{t("invite-title")}</CardTitle>
+            <CardTitle>
+              <h2
+                ref={inviteTitleRef}
+                tabIndex={-1}
+                className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {t("invite-title")}
+              </h2>
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-6">
             <form
@@ -255,7 +284,7 @@ export function OrganizationMembers({
             </form>
 
             {pendingInvitations.length > 0 && (
-              <div>
+              <div ref={invitationsRef}>
                 <p className="mb-2 text-sm font-medium">
                   {t("pending-invitations")}
                 </p>
@@ -299,6 +328,10 @@ export function OrganizationMembers({
                           {t("invitation-resend")}
                         </BusyButton>
                         <BusyButton
+                          {...rowControlProps(
+                            "cancel-invitation",
+                            invitation.id,
+                          )}
                           variant="ghost"
                           size="sm"
                           aria-label={t("invitation-cancel-for", {
