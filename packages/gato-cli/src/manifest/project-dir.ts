@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { GATO_STATE_PATH, LEGACY_STATE_PATH } from "./state.js";
 
 function isProjectDir(dir: string): boolean {
@@ -27,6 +27,6 @@ export function fileFromUserDir(input: {
 }): string {
   const fromUser = resolve(input.userDir, input.file);
   return existsSync(fromUser)
-    ? relative(input.projectDir, fromUser)
+    ? relative(input.projectDir, fromUser).split(sep).join("/")
     : input.file;
 }

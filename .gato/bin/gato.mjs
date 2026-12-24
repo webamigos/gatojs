@@ -31189,7 +31189,7 @@ var SCAFFOLD_KINDS = [
 
 // src/manifest/project-dir.ts
 import { existsSync as existsSync15 } from "node:fs";
-import { dirname as dirname13, join as join34, relative as relative6, resolve as resolve10 } from "node:path";
+import { dirname as dirname13, join as join34, relative as relative6, resolve as resolve10, sep as sep7 } from "node:path";
 function isProjectDir(dir) {
   return [GATO_STATE_PATH, LEGACY_STATE_PATH].some(
     (path2) => existsSync15(join34(dir, path2))
@@ -31208,7 +31208,7 @@ function findProjectDir(startDir) {
 }
 function fileFromUserDir(input2) {
   const fromUser = resolve10(input2.userDir, input2.file);
-  return existsSync15(fromUser) ? relative6(input2.projectDir, fromUser) : input2.file;
+  return existsSync15(fromUser) ? relative6(input2.projectDir, fromUser).split(sep7).join("/") : input2.file;
 }
 
 // src/bin.ts
