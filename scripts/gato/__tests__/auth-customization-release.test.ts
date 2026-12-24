@@ -15,8 +15,8 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the auth customization release", () => {
-  it("has core at 0.90.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.90.0");
+  it("has core at 0.90.1", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.90.1");
   });
 
   it("has legal at 0.3.0 requiring core 0.76.0 or newer", () => {
@@ -29,26 +29,26 @@ describe("the versions of the auth customization release", () => {
     expect(json("packages/env/package.json").version).toBe("0.10.0");
   });
 
-  it("has gato-cli at 0.41.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.41.0");
+  it("has gato-cli at 0.42.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.42.0");
   });
 
-  it("has create-gato-app at 0.6.16 pinning gato-cli 0.41.0", () => {
+  it("has create-gato-app at 0.6.17 pinning gato-cli 0.42.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.16");
+    expect(creator.version).toBe("0.6.17");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.41.0",
+      "0.42.0",
     );
   });
 
-  it("declares gatoFormat 25 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(25);
-    expect(json(".gato/state.json").gatoFormat).toBe(25);
+  it("declares gatoFormat 26 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(26);
+    expect(json(".gato/state.json").gatoFormat).toBe(26);
   });
 
-  it("records core 0.90.0 and legal 0.3.0 in the repository's state", () => {
+  it("records core 0.90.1 and legal 0.3.0 in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.90.0");
+    expect(modules.core.version).toBe("0.90.1");
     expect(modules.legal.version).toBe("0.3.0");
   });
 

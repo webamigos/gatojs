@@ -207,8 +207,8 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { existsSync as existsSync15 } from "node:fs";
-import { dirname as dirname13, join as join34, resolve as resolve10 } from "node:path";
+import { existsSync as existsSync16 } from "node:fs";
+import { dirname as dirname14, join as join35, resolve as resolve11 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -5310,7 +5310,7 @@ var recursive = /* @__PURE__ */ new WeakMap();
 var NONE = 0;
 var ASSUMED = 1;
 var PROVEN = 2;
-function isRecursive(inst, stack, resolve11) {
+function isRecursive(inst, stack, resolve12) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -5320,7 +5320,7 @@ function isRecursive(inst, stack, resolve11) {
   let result = NONE;
   const check3 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve11);
+      const answer = isRecursive(child, stack, resolve12);
       if (answer > result)
         result = answer;
     }
@@ -5331,7 +5331,7 @@ function isRecursive(inst, stack, resolve11) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve11) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve12) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -5395,7 +5395,7 @@ function isRecursive(inst, stack, resolve11) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve11 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve12 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -20572,14 +20572,14 @@ async function readIfExists(path2) {
     throw error62;
   });
 }
-async function localeMessageFiles(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
+async function localeMessageFiles(projectDir2, state, locale, overrides = /* @__PURE__ */ new Map()) {
   const shipped = shippedPaths(state);
   const pairs = [
     { path: coreMessagePath(locale), source: coreMessagePath(SOURCE_LOCALE) }
   ];
   for (const feature of registeredFeatures(state)) {
     const source = featureMessagePath(feature, SOURCE_LOCALE);
-    if (overrides.has(source) || await exists(join(projectDir, source))) {
+    if (overrides.has(source) || await exists(join(projectDir2, source))) {
       pairs.push({ path: featureMessagePath(feature, locale), source });
     }
   }
@@ -20600,15 +20600,15 @@ function parseTargetMessages(raw, path2) {
   }
   return messages;
 }
-async function planFill(projectDir, file2, overrides) {
-  const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir, file2.source));
+async function planFill(projectDir2, file2, overrides) {
+  const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir2, file2.source));
   if (source === null) {
     throw new Error(
       `Missing ${file2.source}: the English messages are the source for other locales`
     );
   }
   const sourceMessages = parseMessages(source, file2.source);
-  const current = await readIfExists(join(projectDir, file2.path));
+  const current = await readIfExists(join(projectDir2, file2.path));
   if (current === null) {
     return {
       path: file2.path,
@@ -20633,32 +20633,32 @@ async function planFill(projectDir, file2, overrides) {
     preview: `would fill ${filled.length} ${noun} in ${file2.path}`
   };
 }
-async function planLocaleFill(projectDir, state, locale, overrides = /* @__PURE__ */ new Map()) {
-  const files = await localeMessageFiles(projectDir, state, locale, overrides);
+async function planLocaleFill(projectDir2, state, locale, overrides = /* @__PURE__ */ new Map()) {
+  const files = await localeMessageFiles(projectDir2, state, locale, overrides);
   const planned2 = [];
   for (const file2 of files) {
     if (file2.shipped || file2.path === file2.source) {
       continue;
     }
-    const write = await planFill(projectDir, file2, overrides);
+    const write = await planFill(projectDir2, file2, overrides);
     if (write !== null) {
       planned2.push(write);
     }
   }
   return planned2;
 }
-async function applyLocaleFill(projectDir, planned2) {
+async function applyLocaleFill(projectDir2, planned2) {
   for (const { path: path2, content } of planned2) {
-    const target = join(projectDir, path2);
+    const target = join(projectDir2, path2);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content);
   }
   return planned2.map(({ report }) => report);
 }
-async function fillLocale(projectDir, state, locale) {
+async function fillLocale(projectDir2, state, locale) {
   return applyLocaleFill(
-    projectDir,
-    await planLocaleFill(projectDir, state, locale)
+    projectDir2,
+    await planLocaleFill(projectDir2, state, locale)
   );
 }
 
@@ -20666,12 +20666,12 @@ async function fillLocale(projectDir, state, locale) {
 import { existsSync } from "node:fs";
 import { join as join2 } from "node:path";
 var CORE_SOURCE_PATH = "src/app/messages/en.json";
-function hasEnglishSource(projectDir, overrides) {
-  return overrides.has(CORE_SOURCE_PATH) || existsSync(join2(projectDir, CORE_SOURCE_PATH));
+function hasEnglishSource(projectDir2, overrides) {
+  return overrides.has(CORE_SOURCE_PATH) || existsSync(join2(projectDir2, CORE_SOURCE_PATH));
 }
-async function planProjectFill(projectDir, state, overrides) {
+async function planProjectFill(projectDir2, state, overrides) {
   const planned2 = [];
-  if (!hasEnglishSource(projectDir, overrides)) {
+  if (!hasEnglishSource(projectDir2, overrides)) {
     return planned2;
   }
   for (const locale of state.locales) {
@@ -20679,7 +20679,7 @@ async function planProjectFill(projectDir, state, overrides) {
       continue;
     }
     planned2.push(
-      ...await planLocaleFill(projectDir, state, locale, overrides)
+      ...await planLocaleFill(projectDir2, state, locale, overrides)
     );
   }
   return planned2;
@@ -20782,14 +20782,14 @@ var selfhostEnvBody = envBodyWith(
   (v) => v.selfhostExample ?? v.example
 );
 function composeBodyWith(pickFile) {
-  return async ({ modules, projectDir }) => {
+  return async ({ modules, projectDir: projectDir2 }) => {
     const parts = [];
     for (const m of modules) {
       const file2 = pickFile(m);
       if (file2 === null) {
         continue;
       }
-      const content = await readFile2(join3(projectDir, file2), "utf8");
+      const content = await readFile2(join3(projectDir2, file2), "utf8");
       parts.push(indent(content.replace(/\n+$/, "")));
     }
     return parts.join("\n");
@@ -20799,14 +20799,14 @@ var composeBody = composeBodyWith((m) => m.compose);
 var selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
 async function ciStepsBody({
   modules,
-  projectDir
+  projectDir: projectDir2
 }) {
   const parts = [];
   for (const m of modules) {
     if (m.ciSteps === null) {
       continue;
     }
-    const content = await readFile2(join3(projectDir, m.ciSteps), "utf8");
+    const content = await readFile2(join3(projectDir2, m.ciSteps), "utf8");
     parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
   }
   return parts.join("\n\n");
@@ -20821,8 +20821,8 @@ async function isFile(file2) {
     throw error62;
   }
 }
-async function packageDirectories(projectDir) {
-  const packagesDir = join3(projectDir, "packages");
+async function packageDirectories(projectDir2) {
+  const packagesDir = join3(projectDir2, "packages");
   let entries;
   try {
     entries = await readdir(packagesDir, { withFileTypes: true });
@@ -20841,9 +20841,9 @@ async function packageDirectories(projectDir) {
   return names.sort(compareCodePoint);
 }
 async function workspacesBody({
-  projectDir
+  projectDir: projectDir2
 }) {
-  return (await packageDirectories(projectDir)).map(
+  return (await packageDirectories(projectDir2)).map(
     (name) => `COPY packages/${name}/package.json ./packages/${name}/package.json`
   ).join("\n");
 }
@@ -21405,7 +21405,8 @@ var SUPPORTED_GATO_FORMATS = [
   22,
   23,
   24,
-  25
+  25,
+  26
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21432,7 +21433,8 @@ var SUPPORTED_BASE_FORMATS = [
   22,
   23,
   24,
-  25
+  25,
+  26
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21446,8 +21448,8 @@ function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
 var GATO_STATE_PATH = ".gato/state.json";
 var LEGACY_STATE_PATH = ".wa/kit.json";
 var LEGACY_LAYOUT_MESSAGE = "This project uses the .wa/ layout of GatoJS 0.59 or older. Migrate it: npx gato-cli@latest update <version>";
-function isLegacyLayout(projectDir) {
-  return !existsSync2(join6(projectDir, GATO_STATE_PATH)) && existsSync2(join6(projectDir, LEGACY_STATE_PATH));
+function isLegacyLayout(projectDir2) {
+  return !existsSync2(join6(projectDir2, GATO_STATE_PATH)) && existsSync2(join6(projectDir2, LEGACY_STATE_PATH));
 }
 function fromGatoKeys(raw) {
   if (typeof raw !== "object" || raw === null) {
@@ -21464,17 +21466,17 @@ function fromGatoKeys(raw) {
 function parseStateFile(raw) {
   return stateSchema.parse(fromGatoKeys(JSON.parse(raw)));
 }
-async function readState(projectDir) {
+async function readState(projectDir2) {
   let raw;
   try {
-    raw = await readFile4(join6(projectDir, GATO_STATE_PATH), "utf8");
+    raw = await readFile4(join6(projectDir2, GATO_STATE_PATH), "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
-      if (isLegacyLayout(projectDir)) {
+      if (isLegacyLayout(projectDir2)) {
         throw new Error(LEGACY_LAYOUT_MESSAGE);
       }
       throw new Error(
-        `No ${GATO_STATE_PATH} in ${projectDir}; this is not a GatoJS project`
+        `No ${GATO_STATE_PATH} in ${projectDir2}; this is not a GatoJS project`
       );
     }
     throw error62;
@@ -21545,8 +21547,8 @@ function renderState(state) {
   )}
 `;
 }
-async function writeState(projectDir, state) {
-  const target = join6(projectDir, GATO_STATE_PATH);
+async function writeState(projectDir2, state) {
+  const target = join6(projectDir2, GATO_STATE_PATH);
   await mkdir4(dirname4(target), { recursive: true });
   await writeFile3(target, renderState(state));
 }
@@ -22139,7 +22141,7 @@ function emptyCatalog() {
 function compareRows(a, b) {
   return compareCodePoint(a.key, b.key) || compareCodePoint(a.module, b.module);
 }
-async function readExtensionPoints(projectDir, features) {
+async function readExtensionPoints(projectDir2, features) {
   const catalog = emptyCatalog();
   const addPoints = (parsed) => {
     for (const kind of CATALOG_KINDS) {
@@ -22148,7 +22150,7 @@ async function readExtensionPoints(projectDir, features) {
   };
   for (const feature of features) {
     const file2 = `src/features/${feature.name}/extension-points.json`;
-    const text = await readIfExists2(join7(projectDir, file2));
+    const text = await readIfExists2(join7(projectDir2, file2));
     const parsed = text === null ? {} : parseExtensionPointsFile(file2, text, feature.name);
     addPoints({ ...parsed, modules: [] });
     if (feature.hasModuleTs) {
@@ -22161,7 +22163,7 @@ async function readExtensionPoints(projectDir, features) {
     }
   }
   const appText = await readIfExists2(
-    join7(projectDir, APP_EXTENSION_POINTS_FILE)
+    join7(projectDir2, APP_EXTENSION_POINTS_FILE)
   );
   if (appText !== null) {
     addPoints({
@@ -22644,9 +22646,9 @@ function iconExportName(name) {
   const words = name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1));
   return `${words.join("")}Icon`;
 }
-function findLibrary(projectDir) {
+function findLibrary(projectDir2) {
   const projectRequire = createProjectRequire(
-    join8(resolve2(projectDir), "package.json")
+    join8(resolve2(projectDir2), "package.json")
   );
   try {
     const packageJson = projectRequire.resolve("lucide-react/package.json");
@@ -22662,8 +22664,8 @@ function findLibrary(projectDir) {
     throw error62;
   }
 }
-async function readIconLibrary(projectDir) {
-  const { isInstalled, directory } = findLibrary(projectDir);
+async function readIconLibrary(projectDir2) {
+  const { isInstalled, directory } = findLibrary(projectDir2);
   if (directory === null) {
     return { isInstalled, names: null };
   }
@@ -22678,8 +22680,8 @@ async function readIconLibrary(projectDir) {
   }
   return { isInstalled, names: null };
 }
-async function readLucideNames(projectDir) {
-  return (await readIconLibrary(projectDir)).names;
+async function readLucideNames(projectDir2) {
+  return (await readIconLibrary(projectDir2)).names;
 }
 function editDistance(from, to) {
   let previous = Array.from({ length: to.length + 1 }, (_, index) => index);
@@ -22711,15 +22713,15 @@ function uncheckedNotes(library, names) {
   }
   return [library.isInstalled ? NO_LIST_NOTE : NOT_INSTALLED_NOTE];
 }
-async function checkNavIcons(projectDir, state) {
-  const library = await readIconLibrary(projectDir);
+async function checkNavIcons(projectDir2, state) {
+  const library = await readIconLibrary(projectDir2);
   const known = library.names;
   const names = [];
   const problems = [];
   const missing = /* @__PURE__ */ new Set();
   for (const feature of registeredFeatures2(state)) {
     const file2 = feature.moduleFile;
-    const source = await readIfExists3(join8(projectDir, file2));
+    const source = await readIfExists3(join8(projectDir2, file2));
     if (source === null) {
       continue;
     }
@@ -22801,8 +22803,8 @@ async function walk(directory, urlPrefix) {
   }
   return paths;
 }
-async function listPublicFiles(projectDir) {
-  const paths = await walk(join9(projectDir, "public"), "");
+async function listPublicFiles(projectDir2) {
+  const paths = await walk(join9(projectDir2, "public"), "");
   return paths.sort(compareCodePoint);
 }
 function renderPublicFiles(paths) {
@@ -22857,8 +22859,8 @@ async function readIfExists4(path2) {
     throw error62;
   });
 }
-async function messageLocales(projectDir, projectLocales) {
-  const files = await readdir4(join10(projectDir, "src", "app", "messages")).catch(
+async function messageLocales(projectDir2, projectLocales) {
+  const files = await readdir4(join10(projectDir2, "src", "app", "messages")).catch(
     (error62) => {
       if (error62.code === "ENOENT") {
         return [];
@@ -22869,8 +22871,8 @@ async function messageLocales(projectDir, projectLocales) {
   const onDisk = files.filter((file2) => file2.endsWith(".json")).map((file2) => file2.slice(0, -".json".length)).filter((code) => LOCALE_CODE.test(code) && !projectLocales.includes(code)).sort(compareCodePoint);
   return [...projectLocales, ...onDisk];
 }
-async function detectFeature(projectDir, name, version2, configuredLocales) {
-  const base = join10(projectDir, "src", "features", name);
+async function detectFeature(projectDir2, name, version2, configuredLocales) {
+  const base = join10(projectDir2, "src", "features", name);
   const locales2 = [];
   for (const locale of configuredLocales) {
     if (await exists2(join10(base, "i18n", `${locale}.json`))) {
@@ -22903,8 +22905,8 @@ async function detectFeature(projectDir, name, version2, configuredLocales) {
     locales: locales2
   };
 }
-async function declaredEnums(projectDir) {
-  const schemaDir = join10(projectDir, "prisma", "schema");
+async function declaredEnums(projectDir2) {
+  const schemaDir = join10(projectDir2, "prisma", "schema");
   const files = await readdir4(schemaDir).catch(
     (error62) => {
       if (error62.code === "ENOENT") {
@@ -22927,8 +22929,8 @@ function isEnumRelationLine(field, enums) {
     (name) => new RegExp(`^\\s*\\w+[ \\t]+${name}(?:\\?|\\[\\])`).test(field)
   );
 }
-async function assertRelationsAreNotEnums(projectDir, manifests) {
-  const enums = await declaredEnums(projectDir);
+async function assertRelationsAreNotEnums(projectDir2, manifests) {
+  const enums = await declaredEnums(projectDir2);
   for (const manifest of manifests) {
     for (const relation of manifest.schemaRelations) {
       if (isEnumRelationLine(relation.field, enums)) {
@@ -22937,8 +22939,8 @@ async function assertRelationsAreNotEnums(projectDir, manifests) {
     }
   }
 }
-async function assertCoreMessageFiles(projectDir, locales2) {
-  const messagesDir = join10(projectDir, "src", "app", "messages");
+async function assertCoreMessageFiles(projectDir2, locales2) {
+  const messagesDir = join10(projectDir2, "src", "app", "messages");
   if (!await exists2(join10(messagesDir, "en.json"))) {
     return;
   }
@@ -22950,25 +22952,25 @@ async function assertCoreMessageFiles(projectDir, locales2) {
     }
   }
 }
-async function generate(projectDir) {
-  const state = await readState(projectDir);
-  await assertCoreMessageFiles(projectDir, state.locales);
+async function generate(projectDir2) {
+  const state = await readState(projectDir2);
+  await assertCoreMessageFiles(projectDir2, state.locales);
   const manifests = registeredModules(state);
-  await assertRelationsAreNotEnums(projectDir, manifests);
-  const loaderLocales = await messageLocales(projectDir, state.locales);
+  await assertRelationsAreNotEnums(projectDir2, manifests);
+  const loaderLocales = await messageLocales(projectDir2, state.locales);
   const features = [];
   for (const { name, version: version2 } of registeredFeatures2(state)) {
     features.push(
-      await detectFeature(projectDir, name, version2, loaderLocales)
+      await detectFeature(projectDir2, name, version2, loaderLocales)
     );
   }
   const registry2 = renderRegistry(features, loaderLocales, {
-    hasGatoConfig: await exists2(join10(projectDir, GATO_CONFIG_FILE)),
-    hasGatoComponents: await exists2(join10(projectDir, GATO_COMPONENTS_FILE)),
-    hasGatoMessages: await exists2(join10(projectDir, GATO_MESSAGES_FILE))
+    hasGatoConfig: await exists2(join10(projectDir2, GATO_CONFIG_FILE)),
+    hasGatoComponents: await exists2(join10(projectDir2, GATO_COMPONENTS_FILE)),
+    hasGatoMessages: await exists2(join10(projectDir2, GATO_MESSAGES_FILE))
   });
-  const navIcons = await checkNavIcons(projectDir, state);
-  const catalog = await readExtensionPoints(projectDir, features);
+  const navIcons = await checkNavIcons(projectDir2, state);
+  const catalog = await readExtensionPoints(projectDir2, features);
   const pending = [];
   for (const [file2, next] of [
     [DATA_REGISTRY, registry2.data],
@@ -22978,15 +22980,15 @@ async function generate(projectDir) {
     [DEVTOOLS_FILE, registry2.devtools],
     [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
     [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
-    [PUBLIC_FILES_FILE, renderPublicFiles(await listPublicFiles(projectDir))],
+    [PUBLIC_FILES_FILE, renderPublicFiles(await listPublicFiles(projectDir2))],
     [NAV_ICONS_FILE, renderNavIcons(navIcons.names)],
     [EXTENSION_POINTS_TS, renderExtensionPointsTs(catalog)],
     [EXTENSION_POINTS_MD, renderExtensionPointsMarkdown(catalog)]
   ]) {
-    const current = await readIfExists4(join10(projectDir, file2));
+    const current = await readIfExists4(join10(projectDir2, file2));
     pending.push({ file: file2, current, next });
   }
-  const packageJson = await readIfExists4(join10(projectDir, PACKAGE_JSON));
+  const packageJson = await readIfExists4(join10(projectDir2, PACKAGE_JSON));
   if (packageJson !== null) {
     pending.push({
       file: PACKAGE_JSON,
@@ -22997,14 +22999,14 @@ async function generate(projectDir) {
   for (const target of regionTargets) {
     const rendered = await renderRegionTarget(target, {
       modules: manifests,
-      projectDir,
+      projectDir: projectDir2,
       project: state.project
     });
     if (rendered) {
       pending.push(rendered);
     }
   }
-  if (!await exists2(join10(projectDir, PROJECT_WEBHOOK_SCHEMAS_FILE))) {
+  if (!await exists2(join10(projectDir2, PROJECT_WEBHOOK_SCHEMAS_FILE))) {
     pending.push({
       file: PROJECT_WEBHOOK_SCHEMAS_FILE,
       current: null,
@@ -23013,12 +23015,12 @@ async function generate(projectDir) {
   }
   const changed = pending.filter((p) => p.current !== p.next);
   for (const { file: file2, next } of changed) {
-    const target = join10(projectDir, file2);
+    const target = join10(projectDir2, file2);
     await mkdir5(dirname6(target), { recursive: true });
     await writeFile4(target, next);
   }
   const skillLinks = await linkAgentSkills({
-    projectDir,
+    projectDir: projectDir2,
     platform: process.platform
   });
   return {
@@ -23193,11 +23195,15 @@ async function cloneSourceVersion(input2) {
   return (await cloneSourceCheckout(input2)).dir;
 }
 function sourceLocation(input2) {
-  const source = input2.kitFlag ?? input2.envSource ?? input2.state.kitRepo;
+  const fromUser = input2.kitFlag ?? input2.envSource;
+  const source = fromUser ?? input2.state.kitRepo;
   if (source.startsWith("-") || !isRemote(source) && looksLikeTransport(source)) {
     throw new Error(`Invalid GatoJS source: ${source}`);
   }
-  return isRemote(source) ? source : resolve3(source);
+  if (isRemote(source)) {
+    return source;
+  }
+  return fromUser === void 0 ? resolve3(input2.projectDir ?? "", source) : resolve3(source);
 }
 async function resolveSource(input2) {
   const { state } = input2;
@@ -23239,9 +23245,9 @@ function parseProjectEnv(text) {
   });
   return Object.fromEntries(entries);
 }
-async function readProjectEnv(projectDir) {
+async function readProjectEnv(projectDir2) {
   try {
-    return parseProjectEnv(await readFile9(join13(projectDir, ".env"), "utf8"));
+    return parseProjectEnv(await readFile9(join13(projectDir2, ".env"), "utf8"));
   } catch {
     return {};
   }
@@ -23332,11 +23338,11 @@ function successHints(base, target, extra) {
 }
 
 // src/commands/add.ts
-function missingDirectories(projectDir, files) {
+function missingDirectories(projectDir2, files) {
   const missing = /* @__PURE__ */ new Set();
   for (const file2 of files) {
     let directory = dirname7(file2);
-    while (!existsSync3(join14(projectDir, directory))) {
+    while (!existsSync3(join14(projectDir2, directory))) {
       missing.add(directory);
       directory = dirname7(directory);
     }
@@ -23385,28 +23391,28 @@ async function restoreFile(path2, original) {
   }
 }
 async function rollbackAdd(input2) {
-  const { projectDir, log } = input2;
+  const { projectDir: projectDir2, log } = input2;
   const steps = [
     ...input2.files.map((file2) => ({
       path: file2,
-      run: () => removeModuleFile(join14(projectDir, file2))
+      run: () => removeModuleFile(join14(projectDir2, file2))
     })),
-    ...input2.createdDirectories.filter((directory) => existsSync3(join14(projectDir, directory))).map((directory) => ({
+    ...input2.createdDirectories.filter((directory) => existsSync3(join14(projectDir2, directory))).map((directory) => ({
       path: directory,
-      run: () => rmdir2(join14(projectDir, directory))
+      run: () => rmdir2(join14(projectDir2, directory))
     })),
     ...input2.originalPackageJson === null ? [] : [
       {
         path: PACKAGE_JSON2,
         run: () => restoreFile(
-          join14(projectDir, PACKAGE_JSON2),
+          join14(projectDir2, PACKAGE_JSON2),
           input2.originalPackageJson ?? ""
         )
       }
     ],
     {
       path: GATO_STATE_PATH,
-      run: () => restoreFile(join14(projectDir, GATO_STATE_PATH), input2.originalKitState)
+      run: () => restoreFile(join14(projectDir2, GATO_STATE_PATH), input2.originalKitState)
     }
   ];
   for (const step of steps) {
@@ -23430,8 +23436,8 @@ async function englishSources(input2) {
   return sources;
 }
 async function add(options) {
-  const { projectDir, module, kitDir, runner, log } = options;
-  const state = await readState(projectDir);
+  const { projectDir: projectDir2, module, kitDir, runner, log } = options;
+  const state = await readState(projectDir2);
   if (module in state.modules) {
     throw new Error(`Module ${module} is already installed`);
   }
@@ -23457,7 +23463,7 @@ async function add(options) {
   }));
   const candidates = [...new Set(filesByModule.flatMap(({ files }) => files))];
   const occupied = await Promise.all(
-    candidates.map((file2) => pathOccupied(join14(projectDir, file2)))
+    candidates.map((file2) => pathOccupied(join14(projectDir2, file2)))
   );
   const collisions = candidates.filter((_, index) => occupied[index]).sort(compareCodePoint);
   if (collisions.length > 0) {
@@ -23472,15 +23478,15 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     snake: state.project.slug.replaceAll("-", "_")
   };
   const modules = { ...state.modules };
-  const packageJsonPath = join14(projectDir, PACKAGE_JSON2);
+  const packageJsonPath = join14(projectDir2, PACKAGE_JSON2);
   const originalPackageJson = await readFileIfPresent(packageJsonPath);
   const originalKitState = await readFile10(
-    join14(projectDir, GATO_STATE_PATH),
+    join14(projectDir2, GATO_STATE_PATH),
     "utf8"
   );
   const plannedFiles = filesByModule.flatMap(({ files }) => files);
   const plannedFill = await planProjectFill(
-    projectDir,
+    projectDir2,
     {
       ...state,
       modules: {
@@ -23495,14 +23501,14 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     },
     await englishSources({ kitDir, files: plannedFiles, config: config2, names })
   );
-  const createdDirectories = missingDirectories(projectDir, plannedFiles);
-  await checkNavIcons(projectDir, state);
+  const createdDirectories = missingDirectories(projectDir2, plannedFiles);
+  await checkNavIcons(projectDir2, state);
   try {
     let packageJson = originalPackageJson;
     for (const { manifest, files } of filesByModule) {
       const hashes = await copyFiles({
         kitDir,
-        projectDir,
+        projectDir: projectDir2,
         files,
         config: config2,
         names
@@ -23523,10 +23529,10 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     if (packageJson !== null) {
       await writeFile5(packageJsonPath, packageJson);
     }
-    await writeState(projectDir, { ...state, modules });
+    await writeState(projectDir2, { ...state, modules });
   } catch (error62) {
     await rollbackAdd({
-      projectDir,
+      projectDir: projectDir2,
       files: plannedFiles,
       createdDirectories,
       originalPackageJson,
@@ -23535,20 +23541,20 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     });
     throw error62;
   }
-  const filled = await applyLocaleFill(projectDir, plannedFill);
+  const filled = await applyLocaleFill(projectDir2, plannedFill);
   filled.forEach((line) => log(line));
-  const { notes } = await generate(projectDir);
+  const { notes } = await generate(projectDir2);
   notes.forEach((note) => log(note));
   if (options.install) {
     try {
-      await runner("npm", ["install"], projectDir);
+      await runner("npm", ["install"], projectDir2);
     } catch {
       throw new Error("Module added, but npm install failed. Run: npm install");
     }
   }
   log(`npx prisma migrate dev --name add-${module}`);
   const missingVariables = missingRequiredVariables({
-    projectEnv: await readProjectEnv(projectDir),
+    projectEnv: await readProjectEnv(projectDir2),
     manifests: toAdd
   });
   if (missingVariables.length > 0) {
@@ -23558,7 +23564,7 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
   }
   const added = toAdd.map((manifest) => manifest.name);
   for (const name of added) {
-    if (existsSync3(join14(projectDir, "src", "features", name, "setup.ts"))) {
+    if (existsSync3(join14(projectDir2, "src", "features", name, "setup.ts"))) {
       log(
         `Existing organizations did not run ${name}'s setup: npm run setup:organizations -- --module ${name}`
       );
@@ -23574,6 +23580,7 @@ async function addFromSource(options) {
       kitFlag: options.kitFlag,
       envSource: options.envSource,
       state,
+      projectDir: options.projectDir,
       runner: options.runner,
       tmpDir
     });
@@ -23832,7 +23839,7 @@ async function discardAssembly(dir, existed) {
 async function assemble(input2) {
   const {
     options,
-    projectDir,
+    projectDir: projectDir2,
     config: config2,
     manifests,
     catalog,
@@ -23845,21 +23852,21 @@ async function assemble(input2) {
   for (const manifest of manifests) {
     const files = await copyFiles({
       kitDir: options.kitDir,
-      projectDir,
+      projectDir: projectDir2,
       files: moduleFiles(manifest, available),
       config: config2,
       names
     });
     modules[manifest.name] = { version: manifest.version, manifest, files };
   }
-  const agentsProjectPath = join15(projectDir, "AGENTS.project.md");
+  const agentsProjectPath = join15(projectDir2, "AGENTS.project.md");
   if (!existsSync4(agentsProjectPath)) {
     await writeFile6(
       agentsProjectPath,
       renderAgentsProject({ projectName: names.name })
     );
   }
-  const packageJsonPath = join15(projectDir, "package.json");
+  const packageJsonPath = join15(projectDir2, "package.json");
   await writeFile6(
     packageJsonPath,
     withCliDependency(
@@ -23875,7 +23882,7 @@ async function assemble(input2) {
       options.cliDependency ?? null
     )
   );
-  const packageLockPath = join15(projectDir, "package-lock.json");
+  const packageLockPath = join15(projectDir2, "package-lock.json");
   await writeFile6(
     packageLockPath,
     projectPackageLock(await readFile11(packageLockPath, "utf8"), {
@@ -23883,7 +23890,7 @@ async function assemble(input2) {
       names
     })
   );
-  await writeState(projectDir, {
+  await writeState(projectDir2, {
     kitVersion: config2.version,
     kitRepo: config2.repo,
     kitFormat: config2.gatoFormat,
@@ -23894,14 +23901,14 @@ async function assemble(input2) {
     projectModules: {},
     ejected: {}
   });
-  const state = await readState(projectDir);
+  const state = await readState(projectDir2);
   for (const locale of locales2) {
-    await fillLocale(projectDir, state, locale);
+    await fillLocale(projectDir2, state, locale);
   }
-  await generate(projectDir);
+  await generate(projectDir2);
 }
-async function writeEnvFile(projectDir, adminEmail, manifests) {
-  const example = await readFile11(join15(projectDir, ".env.example"), "utf8");
+async function writeEnvFile(projectDir2, adminEmail, manifests) {
+  const example = await readFile11(join15(projectDir2, ".env.example"), "utf8");
   let env = withGeneratedSecrets(
     example,
     generatedVariables(manifests),
@@ -23910,14 +23917,14 @@ async function writeEnvFile(projectDir, adminEmail, manifests) {
   if (adminEmail !== null) {
     env = env.replace(/^ADMIN_EMAIL=.*/m, () => `ADMIN_EMAIL=${adminEmail}`);
   }
-  const envPath = join15(projectDir, ".env");
+  const envPath = join15(projectDir2, ".env");
   await writeFile6(envPath, env, { mode: 384 });
   await chmod2(envPath, 384);
 }
-async function commitInitial(options, projectDir, version2) {
+async function commitInitial(options, projectDir2, version2) {
   const { runner, log } = options;
   try {
-    await runner("git", ["add", "-A"], projectDir);
+    await runner("git", ["add", "-A"], projectDir2);
     await runner(
       "git",
       [
@@ -23927,7 +23934,7 @@ async function commitInitial(options, projectDir, version2) {
         "-m",
         `chore: initial commit from GatoJS v${version2}`
       ],
-      projectDir
+      projectDir2
     );
   } catch (error62) {
     const message = error62 instanceof Error ? error62.message : String(error62);
@@ -23936,19 +23943,19 @@ async function commitInitial(options, projectDir, version2) {
     );
   }
 }
-async function runSetup(options, projectDir, adminEmail) {
+async function runSetup(options, projectDir2, adminEmail) {
   const { runner } = options;
-  await runner("docker", ["compose", "up", "-d", "--wait"], projectDir);
+  await runner("docker", ["compose", "up", "-d", "--wait"], projectDir2);
   await runner(
     "npx",
     ["prisma", "migrate", "dev", "--name", "init"],
-    projectDir
+    projectDir2
   );
   if (adminEmail !== null) {
     await runner(
       "npm",
       ["run", "admin:create", "--", "--email", adminEmail],
-      projectDir
+      projectDir2
     );
   }
 }
@@ -23983,14 +23990,14 @@ function assertKitDir(kitDir) {
   }
 }
 async function create(options) {
-  const projectDir = resolve4(options.target);
+  const projectDir2 = resolve4(options.target);
   if (options.cliSource && !existsSync4(options.cliSource)) {
     throw new Error(`--cli-source: ${options.cliSource} does not exist`);
   }
-  const names = projectNames(projectDir, options.title);
-  const existed = existsSync4(projectDir);
-  if (await isNonEmptyDirectory(projectDir)) {
-    throw new Error(`Directory ${projectDir} exists and is not empty`);
+  const names = projectNames(projectDir2, options.title);
+  const existed = existsSync4(projectDir2);
+  if (await isNonEmptyDirectory(projectDir2)) {
+    throw new Error(`Directory ${projectDir2} exists and is not empty`);
   }
   assertKitDir(options.kitDir);
   const config2 = await readSourceConfig(options.kitDir);
@@ -23999,15 +24006,15 @@ async function create(options) {
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;
   const resolved = resolveModules(answers.modules, available);
-  const finalNames = projectNames(projectDir, answers.title);
-  if (await isNonEmptyDirectory(projectDir)) {
-    throw new Error(`Directory ${projectDir} exists and is not empty`);
+  const finalNames = projectNames(projectDir2, answers.title);
+  if (await isNonEmptyDirectory(projectDir2)) {
+    throw new Error(`Directory ${projectDir2} exists and is not empty`);
   }
-  await mkdir6(projectDir, { recursive: true });
+  await mkdir6(projectDir2, { recursive: true });
   try {
     await assemble({
       options,
-      projectDir,
+      projectDir: projectDir2,
       config: config2,
       manifests: resolved,
       catalog: available,
@@ -24016,44 +24023,44 @@ async function create(options) {
       defaultLocale: answers.defaultLocale
     });
   } catch (error62) {
-    await discardAssembly(projectDir, existed).catch(() => void 0);
+    await discardAssembly(projectDir2, existed).catch(() => void 0);
     throw error62;
   }
-  await writeEnvFile(projectDir, answers.adminEmail, resolved);
+  await writeEnvFile(projectDir2, answers.adminEmail, resolved);
   if (options.git) {
-    await options.runner("git", ["init", "-q"], projectDir);
+    await options.runner("git", ["init", "-q"], projectDir2);
   }
   if (options.install) {
     try {
-      await options.runner("npm", ["install"], projectDir);
+      await options.runner("npm", ["install"], projectDir2);
     } catch {
       throw new Error(
-        `Project created at ${projectDir}, but npm install failed. Run: cd ${projectDir} && npm install`
+        `Project created at ${projectDir2}, but npm install failed. Run: cd ${projectDir2} && npm install`
       );
     }
   }
   if (options.git && options.install) {
-    await commitInitial(options, projectDir, config2.version);
+    await commitInitial(options, projectDir2, config2.version);
   }
   if (runSetupSteps) {
     try {
-      await runSetup(options, projectDir, answers.adminEmail);
+      await runSetup(options, projectDir2, answers.adminEmail);
     } catch (error62) {
       const message = error62 instanceof Error ? error62.message : String(error62);
       const steps = [
-        `cd ${projectDir}`,
+        `cd ${projectDir2}`,
         ...setupSteps(answers.adminEmail),
         "npm run dev"
       ];
       throw new Error(
-        `Project created at ${projectDir}, but the setup failed (${message}). Continue with:
+        `Project created at ${projectDir2}, but the setup failed (${message}). Continue with:
 ${steps.join("\n")}`,
         { cause: error62 }
       );
     }
   }
   for (const step of nextSteps({
-    projectDir,
+    projectDir: projectDir2,
     install: options.install,
     git: options.git,
     setupDone: runSetupSteps,
@@ -24061,7 +24068,7 @@ ${steps.join("\n")}`,
   })) {
     options.log(step);
   }
-  return { projectDir, modules: resolved.map((manifest) => manifest.name) };
+  return { projectDir: projectDir2, modules: resolved.map((manifest) => manifest.name) };
 }
 
 // src/commands/doctor.ts
@@ -24262,10 +24269,10 @@ var MissingIoredisError = class extends Error {
     super(MISSING_IOREDIS_REASON);
   }
 };
-async function loadRedisConstructor(projectDir) {
+async function loadRedisConstructor(projectDir2) {
   let resolved;
   try {
-    resolved = createProjectRequire2(join16(projectDir, "package.json")).resolve(
+    resolved = createProjectRequire2(join16(projectDir2, "package.json")).resolve(
       "ioredis"
     );
   } catch {
@@ -24274,8 +24281,8 @@ async function loadRedisConstructor(projectDir) {
   const loaded = await import(pathToFileURL(resolved).href);
   return loaded.Redis ?? loaded.default?.default ?? loaded.default;
 }
-async function createIoredisClient(projectDir, url2, password) {
-  const Redis = await loadRedisConstructor(projectDir);
+async function createIoredisClient(projectDir2, url2, password) {
+  const Redis = await loadRedisConstructor(projectDir2);
   const client = new Redis(url2, {
     lazyConnect: true,
     connectTimeout: CONNECT_TIMEOUT_MS,
@@ -24346,19 +24353,19 @@ async function probeJobsRedis(options) {
 // src/doctor/local-cli.ts
 var NOT_DECLARED = "gato-cli is not in package.json, so npx can download a stranger's package named gato. Run: npm install -D gato-cli@latest";
 var NOT_INSTALLED = "node_modules/.bin/gato is missing, so npx can download a stranger's package named gato. Run: npm install";
-function declaresCli(packageJson) {
-  let parsed;
-  try {
-    parsed = JSON.parse(packageJson ?? "null");
-  } catch {
-    return false;
-  }
+function declaresCli(parsed) {
   return [parsed?.dependencies, parsed?.devDependencies].some(
     (dependencies) => dependencies?.["gato-cli"] !== void 0
   );
 }
 function localCliLines(input2) {
-  if (!input2.workspaceCli && !declaresCli(input2.packageJson)) {
+  let parsed;
+  try {
+    parsed = JSON.parse(input2.packageJson ?? "null");
+  } catch {
+    return [];
+  }
+  if (!input2.workspaceCli && !declaresCli(parsed)) {
     return [NOT_DECLARED];
   }
   return input2.binInstalled ? [] : [NOT_INSTALLED];
@@ -24433,9 +24440,9 @@ async function realpathOfDeepestAncestor(path2) {
     }
   }
 }
-async function insideProject(projectDir, file2) {
-  const root = await realpath(projectDir);
-  const absolute = resolve5(projectDir, file2);
+async function insideProject(projectDir2, file2) {
+  const root = await realpath(projectDir2);
+  const absolute = resolve5(projectDir2, file2);
   const real = await realpathOfDeepestAncestor(absolute);
   if (!real.startsWith(root + sep2)) {
     throw new Error(`Path outside the project: ${file2}`);
@@ -24452,13 +24459,13 @@ async function readIfExists5(path2) {
     throw error62;
   }
 }
-async function changedFiles(projectDir, files) {
+async function changedFiles(projectDir2, files) {
   const changed = [];
   for (const [file2, savedHash] of Object.entries(files)) {
     if (savedHash === SEED) {
       continue;
     }
-    const content = await readIfExists5(await insideProject(projectDir, file2));
+    const content = await readIfExists5(await insideProject(projectDir2, file2));
     if (content === null) {
       continue;
     }
@@ -24478,8 +24485,8 @@ async function lstatIfExists(path2) {
     throw error62;
   }
 }
-async function removeEmptyParents(projectDir, start) {
-  const root = resolve5(projectDir);
+async function removeEmptyParents(projectDir2, start) {
+  const root = resolve5(projectDir2);
   let current = dirname8(start);
   while (current.startsWith(root + sep2)) {
     const stats = await lstatIfExists(current);
@@ -24495,13 +24502,13 @@ async function removeEmptyParents(projectDir, start) {
     current = dirname8(current);
   }
 }
-async function keptSeedFiles(projectDir, files) {
+async function keptSeedFiles(projectDir2, files) {
   const kept = [];
   for (const [file2, hash2] of Object.entries(files)) {
     if (hash2 !== SEED) {
       continue;
     }
-    if (await lstatIfExists(await insideProject(projectDir, file2)) !== null) {
+    if (await lstatIfExists(await insideProject(projectDir2, file2)) !== null) {
       kept.push(file2);
     }
   }
@@ -24517,19 +24524,19 @@ async function readdirIfExists(path2) {
     }
   );
 }
-async function generatedLocaleFiles(projectDir, entry2) {
+async function generatedLocaleFiles(projectDir2, entry2) {
   const features = new Set(
     entry2.manifest.files.map(featureNameFromGlob).filter((name) => !!name)
   );
   const found = [];
   for (const feature of features) {
     const directory = `src/features/${feature}/i18n`;
-    const items = await readdirIfExists(join17(projectDir, directory));
+    const items = await readdirIfExists(join17(projectDir2, directory));
     for (const item of items) {
       const code = LOCALE_FILE.exec(item.name)?.[1] ?? "";
       const file2 = `${directory}/${item.name}`;
       if (item.isFile() && LOCALE_CODE.test(code) && !(file2 in entry2.files)) {
-        await insideProject(projectDir, file2);
+        await insideProject(projectDir2, file2);
         found.push(file2);
       }
     }
@@ -24537,14 +24544,14 @@ async function generatedLocaleFiles(projectDir, entry2) {
   return found.sort(compareCodePoint);
 }
 async function remove(options) {
-  const { projectDir, module, runner, log } = options;
-  const state = await readState(projectDir);
+  const { projectDir: projectDir2, module, runner, log } = options;
+  const state = await readState(projectDir2);
   assertRemovable(state, module);
   const entry2 = state.modules[module];
   const absolutePaths = await Promise.all(
-    Object.entries(entry2.files).filter(([, hash2]) => hash2 !== SEED).map(([file2]) => insideProject(projectDir, file2))
+    Object.entries(entry2.files).filter(([, hash2]) => hash2 !== SEED).map(([file2]) => insideProject(projectDir2, file2))
   );
-  const changed = await changedFiles(projectDir, entry2.files);
+  const changed = await changedFiles(projectDir2, entry2.files);
   if (changed.length > 0 && !options.force) {
     throw new Error(
       `Changed files in module ${module} (use --force):
@@ -24557,7 +24564,7 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
     ...Object.values(modules).map((remainingEntry) => remainingEntry.manifest),
     ...projectModuleManifests(state)
   ];
-  const packageJsonPath = join17(projectDir, "package.json");
+  const packageJsonPath = join17(projectDir2, "package.json");
   const nextPackageJson = removeModuleScripts(
     removeDependencies(
       await readFile12(packageJsonPath, "utf8"),
@@ -24567,26 +24574,26 @@ ${changed.map((file2) => `  ${file2}`).join("\n")}`
     entry2.manifest,
     remaining
   );
-  const kept = await keptSeedFiles(projectDir, entry2.files);
-  const localeFiles = await generatedLocaleFiles(projectDir, entry2);
+  const kept = await keptSeedFiles(projectDir2, entry2.files);
+  const localeFiles = await generatedLocaleFiles(projectDir2, entry2);
   const nextState2 = { ...state, modules };
-  await checkNavIcons(projectDir, nextState2);
+  await checkNavIcons(projectDir2, nextState2);
   for (const path2 of absolutePaths) {
     await rm3(path2, { force: true });
-    await removeEmptyParents(projectDir, path2);
+    await removeEmptyParents(projectDir2, path2);
   }
   for (const file2 of localeFiles) {
-    const path2 = join17(projectDir, file2);
+    const path2 = join17(projectDir2, file2);
     await rm3(path2);
-    await removeEmptyParents(projectDir, path2);
+    await removeEmptyParents(projectDir2, path2);
   }
   await writeFile7(packageJsonPath, nextPackageJson);
-  await writeState(projectDir, nextState2);
-  const { notes } = await generate(projectDir);
+  await writeState(projectDir2, nextState2);
+  const { notes } = await generate(projectDir2);
   notes.forEach((note) => log(note));
   if (options.install) {
     try {
-      await runner("npm", ["install"], projectDir);
+      await runner("npm", ["install"], projectDir2);
     } catch {
       throw new Error(
         "Module removed, but npm install failed. Run: npm install"
@@ -24704,11 +24711,11 @@ function coreRangeMismatches(state) {
   });
 }
 async function doctorFiles(options) {
-  const { projectDir } = options;
-  const state = await readState(projectDir);
+  const { projectDir: projectDir2 } = options;
+  const state = await readState(projectDir2);
   const report = await checkGatoFiles({
     state,
-    readProject: async (path2) => readIfExists6(await insideProject(projectDir, path2))
+    readProject: async (path2) => readIfExists6(await insideProject(projectDir2, path2))
   });
   const { exitCode, lines: lines2 } = doctorFilesReport(report, {
     mode: options.mode ?? FILE_PROTECTION_MODE,
@@ -24753,15 +24760,15 @@ async function readDirNames(path2) {
     throw error62;
   }
 }
-async function scheduleFilesOf(projectDir) {
-  const features = await readDirNames(join18(projectDir, FEATURES_DIR));
+async function scheduleFilesOf(projectDir2) {
+  const features = await readDirNames(join18(projectDir2, FEATURES_DIR));
   const candidates = [
     SCHEDULE_CONFIG_FILE,
     ...features.map((name) => `${FEATURES_DIR}/${name}/${FEATURE_JOBS_FILE}`)
   ];
   const declaring = [];
   for (const path2 of candidates) {
-    const source = await readIfExists6(join18(projectDir, path2));
+    const source = await readIfExists6(join18(projectDir2, path2));
     if (source !== null && declaresSchedules(source.toString("utf8"))) {
       declaring.push(path2);
     }
@@ -24769,21 +24776,21 @@ async function scheduleFilesOf(projectDir) {
   return declaring.sort();
 }
 async function doctorJobs(options) {
-  const { projectDir } = options;
+  const { projectDir: projectDir2 } = options;
   const env = options.env ?? process.env;
   const now = options.now ?? Date.now();
   const probe = options.probe ?? probeJobsRedis;
-  const state = await readState(projectDir);
+  const state = await readState(projectDir2);
   const jobsInstalled = state.modules.jobs !== void 0;
-  const scheduleFiles = await scheduleFilesOf(projectDir);
-  const dotenv = await readIfExists6(join18(projectDir, ".env"));
+  const scheduleFiles = await scheduleFilesOf(projectDir2);
+  const dotenv = await readIfExists6(join18(projectDir2, ".env"));
   const redisUrl = nonBlank(env.REDIS_URL) ?? (dotenv === null ? void 0 : dotenvValue(dotenv.toString("utf8"), "REDIS_URL"));
   const prefix = nonBlank(env.JOBS_PREFIX) ?? state.project.slug;
   let redis = { status: "skipped" };
   if (jobsInstalled && redisUrl !== void 0) {
     const password = nonBlank(env.REDIS_PASSWORD);
     redis = await probe({
-      projectDir,
+      projectDir: projectDir2,
       redisUrl,
       prefix,
       now,
@@ -24802,18 +24809,18 @@ async function doctorJobs(options) {
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
 }
-async function readProjectFile(projectDir, path2) {
-  return readIfExists6(await insideProject(projectDir, path2));
+async function readProjectFile(projectDir2, path2) {
+  return readIfExists6(await insideProject(projectDir2, path2));
 }
-async function linkedSkillNames(projectDir, names) {
+async function linkedSkillNames(projectDir2, names) {
   const linked = [];
   for (const name of names) {
     const link = await insideProject(
-      projectDir,
+      projectDir2,
       `${CLAUDE_SKILLS_DIR}/${name}`
     );
     const target = await insideProject(
-      projectDir,
+      projectDir2,
       `${AGENT_SKILLS_DIR}/${name}`
     );
     const entry2 = await lstatIfExists(link);
@@ -24842,14 +24849,14 @@ function parseSettings(source) {
   }
 }
 async function doctorAgents(options) {
-  const { projectDir } = options;
-  const phase = await readProjectFile(projectDir, ".gato/phase");
-  const settings = await readProjectFile(projectDir, ".claude/settings.json");
-  const agentsMd = await readProjectFile(projectDir, "AGENTS.md");
+  const { projectDir: projectDir2 } = options;
+  const phase = await readProjectFile(projectDir2, ".gato/phase");
+  const settings = await readProjectFile(projectDir2, ".claude/settings.json");
+  const agentsMd = await readProjectFile(projectDir2, "AGENTS.md");
   const skillDirs = await agentSkillNames(
-    await insideProject(projectDir, AGENT_SKILLS_DIR)
+    await insideProject(projectDir2, AGENT_SKILLS_DIR)
   ) ?? [];
-  const skillLinks = await linkedSkillNames(projectDir, skillDirs);
+  const skillLinks = await linkedSkillNames(projectDir2, skillDirs);
   const { exitCode, lines: lines2 } = agentsReport({
     phase: phase === null ? null : phase.toString("utf8").trim(),
     settings: parseSettings(settings),
@@ -24861,13 +24868,13 @@ async function doctorAgents(options) {
   return { exitCode };
 }
 async function doctorLocalCli(options) {
-  const { projectDir } = options;
-  const packageJson = await readIfExists6(join18(projectDir, "package.json"));
+  const { projectDir: projectDir2 } = options;
+  const packageJson = await readIfExists6(join18(projectDir2, "package.json"));
   localCliLines({
     packageJson: packageJson === null ? null : packageJson.toString("utf8"),
-    binInstalled: existsSync5(join18(projectDir, "node_modules/.bin/gato")),
+    binInstalled: existsSync5(join18(projectDir2, "node_modules/.bin/gato")),
     workspaceCli: existsSync5(
-      join18(projectDir, "packages/gato-cli/package.json")
+      join18(projectDir2, "packages/gato-cli/package.json")
     )
   }).forEach((line) => options.log(line));
 }
@@ -24956,10 +24963,23 @@ function asRecord(value) {
   }
   return value;
 }
+function parsePackageJson(raw) {
+  try {
+    return asRecord(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+function formatPackageJson(pkg, original) {
+  const indent2 = /^[ \t]+(?=")/m.exec(original)?.[0] ?? "  ";
+  const end = original.endsWith("\n") ? "\n" : "";
+  return `${JSON.stringify(pkg, null, indent2)}${end}`;
+}
 
 // src/migrate/cli-dependency.ts
 var CLI_PACKAGE2 = "gato-cli";
 var ANY_VERSION = "*";
+var SECTIONS2 = ["dependencies", "devDependencies"];
 var VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 var OPERATOR = /^[\^~=]/;
 function parseVersion2(value) {
@@ -24994,13 +25014,16 @@ function declaredCliRange(pkg) {
   const range = asRecord(pkg.devDependencies)?.[CLI_PACKAGE2];
   return typeof range === "string" ? range : null;
 }
-function withMissingCli(devDependencies) {
-  const entries = Object.entries(devDependencies);
+function cliRangeFor(runningVersion) {
+  return parseVersion2(runningVersion) === null ? ANY_VERSION : `^${runningVersion}`;
+}
+function withCli(dependencies, value) {
+  const entries = Object.entries(dependencies);
   const later = entries.findIndex(
     ([name]) => compareCodePoint(name, CLI_PACKAGE2) === 1
   );
   const position = later === -1 ? entries.length : later;
-  entries.splice(position, 0, [CLI_PACKAGE2, ANY_VERSION]);
+  entries.splice(position, 0, [CLI_PACKAGE2, value]);
   return Object.fromEntries(entries);
 }
 function migrateCliDependency(pkg, runningVersion) {
@@ -25008,12 +25031,18 @@ function migrateCliDependency(pkg, runningVersion) {
   const range = devDependencies[CLI_PACKAGE2];
   if (range === void 0) {
     return asRecord(pkg.dependencies)?.[CLI_PACKAGE2] === void 0 ? {
-      pkg: { ...pkg, devDependencies: withMissingCli(devDependencies) },
+      pkg: {
+        ...pkg,
+        devDependencies: withCli(
+          devDependencies,
+          cliRangeFor(runningVersion)
+        )
+      },
       changed: true
     } : { pkg, changed: false };
   }
   const running = parseVersion2(runningVersion);
-  if (typeof range !== "string" || running === null || !rangeExcludes(range, running)) {
+  if (typeof range !== "string" || running === null || range !== ANY_VERSION && !rangeExcludes(range, running)) {
     return { pkg, changed: false };
   }
   return {
@@ -25021,11 +25050,50 @@ function migrateCliDependency(pkg, runningVersion) {
       ...pkg,
       devDependencies: {
         ...devDependencies,
-        [CLI_PACKAGE2]: `^${runningVersion}`
+        [CLI_PACKAGE2]: cliRangeFor(runningVersion)
       }
     },
     changed: true
   };
+}
+function sectionsWithCli(pkg) {
+  return SECTIONS2.filter(
+    (section2) => asRecord(pkg[section2])?.[CLI_PACKAGE2] !== void 0
+  );
+}
+function addCliDependency(raw, runningVersion) {
+  const pkg = parsePackageJson(raw);
+  if (pkg === null || sectionsWithCli(pkg).length > 0) {
+    return null;
+  }
+  return formatPackageJson(migrateCliDependency(pkg, runningVersion).pkg, raw);
+}
+function removeCliDependency(raw) {
+  const pkg = parsePackageJson(raw);
+  const sections = pkg === null ? [] : sectionsWithCli(pkg);
+  if (pkg === null || sections.length === 0) {
+    return null;
+  }
+  const without = { ...pkg };
+  for (const section2 of sections) {
+    without[section2] = Object.fromEntries(
+      Object.entries(pkg[section2]).filter(
+        ([name]) => name !== CLI_PACKAGE2
+      )
+    );
+  }
+  return formatPackageJson(without, raw);
+}
+function restoreCliDependency(raw, original) {
+  const pkg = JSON.parse(raw);
+  const source = JSON.parse(original);
+  for (const section2 of sectionsWithCli(source)) {
+    pkg[section2] = withCli(
+      asRecord(pkg[section2]) ?? {},
+      source[section2][CLI_PACKAGE2]
+    );
+  }
+  return formatPackageJson(pkg, raw);
 }
 
 // src/migrate/gitignore.ts
@@ -25293,10 +25361,10 @@ async function readOptionalText(path2) {
     throw error62;
   }
 }
-async function isTracked(projectDir, path2) {
+async function isTracked(projectDir2, path2) {
   try {
     await execFileAsync("git", ["ls-files", "--error-unmatch", "--", path2], {
-      cwd: projectDir
+      cwd: projectDir2
     });
     return true;
   } catch (error62) {
@@ -25306,21 +25374,21 @@ async function isTracked(projectDir, path2) {
     throw error62;
   }
 }
-async function readSides(projectDir) {
+async function readSides(projectDir2) {
   const legacyContent = await readOptionalText(
-    join19(projectDir, LEGACY_STATE_PATH2)
+    join19(projectDir2, LEGACY_STATE_PATH2)
   );
-  const currentContent = await readOptionalText(join19(projectDir, STATE_PATH));
+  const currentContent = await readOptionalText(join19(projectDir2, STATE_PATH));
   const both = legacyContent !== null && currentContent !== null;
   return {
     legacy: {
       present: legacyContent !== null,
-      tracked: both && await isTracked(projectDir, LEGACY_STATE_PATH2),
+      tracked: both && await isTracked(projectDir2, LEGACY_STATE_PATH2),
       content: legacyContent
     },
     current: {
       present: currentContent !== null,
-      tracked: both && await isTracked(projectDir, STATE_PATH),
+      tracked: both && await isTracked(projectDir2, STATE_PATH),
       content: currentContent
     }
   };
@@ -25350,17 +25418,17 @@ function contentOf2(side) {
 function migratedLegacy(legacy) {
   return fromMigrated(migrateLegacyState(contentOf2(legacy), LEGACY_STATE_PATH2));
 }
-function assertNoBackup(projectDir) {
-  if (existsSync6(join19(projectDir, STATE_BACKUP_PATH))) {
+function assertNoBackup(projectDir2) {
+  if (existsSync6(join19(projectDir2, STATE_BACKUP_PATH))) {
     throw new Error(
       `${STATE_BACKUP_PATH} already exists; move it out of the project and run update again`
     );
   }
 }
 var MOVE_STATE_STEP = `migrate: move ${LEGACY_STATE_PATH2} to ${STATE_PATH}`;
-async function readProjectState(projectDir) {
-  const { legacy, current } = await readSides(projectDir);
-  const resolution = resolveStateFiles({ dir: projectDir, legacy, current });
+async function readProjectState(projectDir2) {
+  const { legacy, current } = await readSides(projectDir2);
+  const resolution = resolveStateFiles({ dir: projectDir2, legacy, current });
   let result;
   if (resolution === "use-current") {
     result = {
@@ -25384,7 +25452,7 @@ async function readProjectState(projectDir) {
       steps: [MOVE_STATE_STEP]
     };
   } else {
-    assertNoBackup(projectDir);
+    assertNoBackup(projectDir2);
     result = {
       state: migratedLegacy(legacy),
       legacyPresent: true,
@@ -25398,24 +25466,20 @@ async function readProjectState(projectDir) {
   validateProjectModules(result.state);
   return result;
 }
-function cliStep(range) {
-  return range === ANY_VERSION ? `migrate: add gato-cli to ${PACKAGE_JSON4}` : `migrate: set gato-cli to ${range} in ${PACKAGE_JSON4}`;
-}
 function migratePackageJson(raw, cliVersion) {
   const pkg = asRecord(JSON.parse(raw));
   if (pkg === null) {
     return { content: null, steps: [], cliDependencyRange: null };
   }
   const scripts = migratePackageScripts(pkg);
-  const dependency = cliVersion === void 0 ? { pkg: scripts.pkg, changed: false } : migrateCliDependency(scripts.pkg, cliVersion);
+  const dependency = cliVersion === void 0 || declaredCliRange(scripts.pkg) === null ? { pkg: scripts.pkg, changed: false } : migrateCliDependency(scripts.pkg, cliVersion);
   const cliDependencyRange = dependency.changed ? declaredCliRange(dependency.pkg) : null;
   const steps = [
     ...scripts.changed ? [`migrate: rename the wa scripts of ${PACKAGE_JSON4} to gato`] : [],
-    ...cliDependencyRange === null ? [] : [cliStep(cliDependencyRange)]
+    ...cliDependencyRange === null ? [] : [`migrate: set gato-cli to ${cliDependencyRange} in ${PACKAGE_JSON4}`]
   ];
   return {
-    content: steps.length > 0 ? `${JSON.stringify(dependency.pkg, null, 2)}
-` : null,
+    content: steps.length > 0 ? formatPackageJson(dependency.pkg, raw) : null,
     steps,
     cliDependencyRange
   };
@@ -25440,7 +25504,7 @@ function migrateBaseFile(path2, content) {
   return scripts?.changed === true ? Buffer.from(`${JSON.stringify(scripts.pkg, null, 2)}
 `) : content;
 }
-async function migrationOverlay(projectDir, cliVersion, state) {
+async function migrationOverlay(projectDir2, cliVersion, state) {
   const gatoHashes = state === void 0 ? null : gatoFileHashes(state);
   const files = /* @__PURE__ */ new Map();
   const steps = [];
@@ -25451,7 +25515,7 @@ async function migrationOverlay(projectDir, cliVersion, state) {
     }
   };
   for (const path2 of new Set(REGION_FILES)) {
-    const content = await readOptionalText(join19(projectDir, path2));
+    const content = await readOptionalText(join19(projectDir2, path2));
     if (content !== null) {
       change(
         path2,
@@ -25462,7 +25526,7 @@ async function migrationOverlay(projectDir, cliVersion, state) {
     }
   }
   let cliDependencyRange = null;
-  const packageJson = await readOptionalText(join19(projectDir, PACKAGE_JSON4));
+  const packageJson = await readOptionalText(join19(projectDir2, PACKAGE_JSON4));
   if (packageJson !== null) {
     const migrated = migratePackageJson(packageJson, cliVersion);
     if (migrated.content !== null) {
@@ -25471,7 +25535,7 @@ async function migrationOverlay(projectDir, cliVersion, state) {
     }
     cliDependencyRange = migrated.cliDependencyRange;
   }
-  const gitignore = await readOptionalText(join19(projectDir, GITIGNORE));
+  const gitignore = await readOptionalText(join19(projectDir2, GITIGNORE));
   if (gitignore !== null) {
     change(
       GITIGNORE,
@@ -25481,7 +25545,7 @@ async function migrationOverlay(projectDir, cliVersion, state) {
     );
   }
   for (const [path2, migrate] of IGNORE_FILE_MIGRATIONS) {
-    const content = await readOptionalText(join19(projectDir, path2));
+    const content = await readOptionalText(join19(projectDir2, path2));
     if (content === null) {
       continue;
     }
@@ -25497,17 +25561,17 @@ async function migrationOverlay(projectDir, cliVersion, state) {
   }
   return { files, steps, cliDependencyRange };
 }
-async function checkIgnore(projectDir, flag) {
+async function checkIgnore(projectDir2, flag) {
   const { stdout } = await execFileAsync(
     "git",
     ["check-ignore", "--no-index", flag, STATE_PATH],
-    { cwd: projectDir }
+    { cwd: projectDir2 }
   );
   return stdout.trim();
 }
-async function assertStateNotIgnored(projectDir) {
+async function assertStateNotIgnored(projectDir2) {
   try {
-    await checkIgnore(projectDir, "-q");
+    await checkIgnore(projectDir2, "-q");
   } catch (error62) {
     if (error62.code === 1) {
       return;
@@ -25515,23 +25579,23 @@ async function assertStateNotIgnored(projectDir) {
     throw error62;
   }
   throw new Error(
-    `${STATE_PATH} is ignored by ${await checkIgnore(projectDir, "-v")}; remove that rule so git tracks the GatoJS state`
+    `${STATE_PATH} is ignored by ${await checkIgnore(projectDir2, "-v")}; remove that rule so git tracks the GatoJS state`
   );
 }
-async function readOwnershipState(projectDir) {
-  const raw = await readOptionalText(join19(projectDir, STATE_PATH));
+async function readOwnershipState(projectDir2) {
+  const raw = await readOptionalText(join19(projectDir2, STATE_PATH));
   return raw === null ? {} : JSON.parse(raw);
 }
-async function leftoverLines(projectDir, except = []) {
-  const state = await readOwnershipState(projectDir);
+async function leftoverLines(projectDir2, except = []) {
+  const state = await readOwnershipState(projectDir2);
   const { stdout } = await execFileAsync(
     "git",
     ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    { cwd: projectDir, maxBuffer: LS_FILES_BUFFER }
+    { cwd: projectDir2, maxBuffer: LS_FILES_BUFFER }
   );
   const files = [];
   for (const path2 of new Set(stdout.split("\0"))) {
-    const content = path2 === "" ? null : await readOptionalText(join19(projectDir, path2));
+    const content = path2 === "" ? null : await readOptionalText(join19(projectDir2, path2));
     if (content !== null && !except.includes(path2) && !content.includes("\0") && (hasConflictMarker(content) || !isGatoOwned(state, path2))) {
       files.push({ path: path2, content });
     }
@@ -25807,14 +25871,14 @@ function checkVersions(current, target) {
   }
   return order === 0 ? "same" : "newer";
 }
-async function assertCleanTree(projectDir) {
+async function assertCleanTree(projectDir2) {
   let status;
   try {
     ({ stdout: status } = await execFileAsync2(
       "git",
       ["status", "--porcelain"],
       {
-        cwd: projectDir
+        cwd: projectDir2
       }
     ));
   } catch (error62) {
@@ -25824,7 +25888,7 @@ async function assertCleanTree(projectDir) {
       });
     }
     throw new Error(
-      `${projectDir} is not a git repository; update needs git so changes can be undone`,
+      `${projectDir2} is not a git repository; update needs git so changes can be undone`,
       { cause: error62 }
     );
   }
@@ -25844,10 +25908,10 @@ async function readIfExists7(path2) {
     throw error62;
   }
 }
-async function writableInsideProject(projectDir, file2) {
-  const absolute = await insideProject(projectDir, file2);
-  let current = projectDir;
-  for (const segment of relative3(projectDir, absolute).split(sep3)) {
+async function writableInsideProject(projectDir2, file2) {
+  const absolute = await insideProject(projectDir2, file2);
+  let current = projectDir2;
+  for (const segment of relative3(projectDir2, absolute).split(sep3)) {
     current = join21(current, segment);
     if ((await lstatIfExists(current))?.isSymbolicLink()) {
       throw new Error(`Symbolic link on a write path: ${file2}`);
@@ -25863,10 +25927,10 @@ async function rememberOriginal(absolute) {
   const mode = (await stat7(absolute)).mode & PERMISSION_BITS2;
   return { path: absolute, content, mode };
 }
-async function applyWrite(projectDir, { file: file2, absolute }) {
+async function applyWrite(projectDir2, { file: file2, absolute }) {
   if (file2.action === "removed") {
     await rm5(absolute);
-    await removeEmptyParents(projectDir, absolute);
+    await removeEmptyParents(projectDir2, absolute);
     return;
   }
   await mkdir7(dirname9(absolute), { recursive: true });
@@ -25890,17 +25954,17 @@ function restoreStep(path2, absolute, originals) {
   };
 }
 async function rollbackUpdate(input2) {
-  const { projectDir, originals } = input2;
+  const { projectDir: projectDir2, originals } = input2;
   const steps = [
     ...input2.writes.map(
       ({ file: file2, absolute }) => restoreStep(file2.path, absolute, originals)
     ),
-    restoreStep(GATO_STATE_PATH, join21(projectDir, GATO_STATE_PATH), originals),
+    restoreStep(GATO_STATE_PATH, join21(projectDir2, GATO_STATE_PATH), originals),
     ...input2.createdDirectories.map((directory) => ({
       path: directory,
       run: async () => {
-        if (existsSync7(join21(projectDir, directory))) {
-          await rmdir4(join21(projectDir, directory));
+        if (existsSync7(join21(projectDir2, directory))) {
+          await rmdir4(join21(projectDir2, directory));
         }
       }
     }))
@@ -25945,9 +26009,9 @@ function nextState(state, target, undecided2) {
   };
 }
 async function writeUpdate(input2) {
-  const { projectDir } = input2;
+  const { projectDir: projectDir2 } = input2;
   const writes = [...input2.writes, ...input2.afterState];
-  const stateFile = join21(projectDir, GATO_STATE_PATH);
+  const stateFile = join21(projectDir2, GATO_STATE_PATH);
   const originals = /* @__PURE__ */ new Map();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
@@ -25958,24 +26022,24 @@ async function writeUpdate(input2) {
       originals.set(absolute, original);
     }
   }
-  const createdDirectories = missingDirectories(projectDir, [
+  const createdDirectories = missingDirectories(projectDir2, [
     ...writes.map(({ file: file2 }) => file2.path),
     GATO_STATE_PATH
   ]);
   try {
     for (const write of input2.writes) {
-      await applyWrite(projectDir, write);
+      await applyWrite(projectDir2, write);
     }
-    await writeState(projectDir, input2.state);
+    await writeState(projectDir2, input2.state);
     if (input2.migrating) {
-      await assertStateNotIgnored(projectDir);
+      await assertStateNotIgnored(projectDir2);
     }
     for (const write of input2.afterState) {
-      await applyWrite(projectDir, write);
+      await applyWrite(projectDir2, write);
     }
   } catch (error62) {
     await rollbackUpdate({
-      projectDir,
+      projectDir: projectDir2,
       writes,
       originals,
       createdDirectories,
@@ -25989,7 +26053,7 @@ ${UNDO_HINT}`, {
   const createdFiles = [
     stateFile,
     ...input2.writes.filter(({ file: file2 }) => file2.action !== "removed").map(({ absolute }) => absolute)
-  ].filter((absolute) => !originals.has(absolute)).map((absolute) => relative3(projectDir, absolute).split(sep3).join("/"));
+  ].filter((absolute) => !originals.has(absolute)).map((absolute) => relative3(projectDir2, absolute).split(sep3).join("/"));
   return { createdFiles, createdDirectories };
 }
 function inGatoLayout(base) {
@@ -26003,6 +26067,60 @@ function inGatoLayout(base) {
     ])
   );
   return { ...base, files };
+}
+function onlyPackageJson(snapshot) {
+  const file2 = snapshot.files.get(PACKAGE_JSON4);
+  return {
+    ...snapshot,
+    files: new Map(file2 === void 0 ? [] : [[PACKAGE_JSON4, file2]])
+  };
+}
+async function planKeepingCli(input2) {
+  const plan = await planUpdate(input2);
+  const conflicted = plan.files.some(
+    ({ path: path2, action }) => path2 === PACKAGE_JSON4 && action === "conflict"
+  );
+  const project = conflicted ? await input2.readProject(PACKAGE_JSON4) : null;
+  const withoutCli = project === null ? null : removeCliDependency(project.toString("utf8"));
+  if (project === null || withoutCli === null) {
+    return plan;
+  }
+  const retry = await planUpdate({
+    ...input2,
+    base: onlyPackageJson(input2.base),
+    target: onlyPackageJson(input2.target),
+    readProject: async () => Buffer.from(withoutCli)
+  });
+  if (retry.files.some(({ action }) => action === "conflict")) {
+    return plan;
+  }
+  const merged = retry.files.map((file2) => ({
+    ...file2,
+    action: "merged",
+    content: Buffer.from(
+      restoreCliDependency(String(file2.content), project.toString("utf8"))
+    )
+  }));
+  return {
+    ...plan,
+    files: plan.files.flatMap(
+      (file2) => file2.path === PACKAGE_JSON4 ? merged : [file2]
+    )
+  };
+}
+async function packageJsonWithAddedCli(plan, cliVersion, readProject) {
+  const planned2 = plan.files.find(({ path: path2 }) => path2 === PACKAGE_JSON4);
+  const content = planned2 ? planned2.content : await readProject(PACKAGE_JSON4);
+  const added = content === null || cliVersion === void 0 ? null : addCliDependency(content.toString("utf8"), cliVersion);
+  return added === null ? null : Buffer.from(added);
+}
+function withPackageJson(plan, content) {
+  return {
+    ...plan,
+    files: plan.files.map(
+      (file2) => file2.path === PACKAGE_JSON4 ? { ...file2, action: "merged", content } : file2
+    )
+  };
 }
 function withOverlayMerges(plan, overlay, target) {
   const planned2 = new Set(plan.files.map((file2) => file2.path));
@@ -26026,8 +26144,8 @@ function assertTargetFormat(target) {
   }
   assertSupportedGatoFormat(target.config.gatoFormat);
 }
-async function fileWrite(projectDir, path2, action, content) {
-  const absolute = await writableInsideProject(projectDir, path2);
+async function fileWrite(projectDir2, path2, action, content) {
+  const absolute = await writableInsideProject(projectDir2, path2);
   const mode = content === null ? null : ((await lstatIfExists(absolute))?.mode ?? 420) & PERMISSION_BITS2;
   return {
     file: { path: path2, action, reason: null, content, mode },
@@ -26035,21 +26153,21 @@ async function fileWrite(projectDir, path2, action, content) {
   };
 }
 async function migrationWrites(input2) {
-  const { projectDir } = input2;
+  const { projectDir: projectDir2 } = input2;
   const writes = [];
   if (input2.backup) {
     writes.push(
       await fileWrite(
-        projectDir,
+        projectDir2,
         STATE_BACKUP_PATH,
         "added",
-        await readFile15(join21(projectDir, GATO_STATE_PATH))
+        await readFile15(join21(projectDir2, GATO_STATE_PATH))
       )
     );
   }
   for (const [path2, content] of input2.overlay) {
     if (!input2.planned.has(path2)) {
-      writes.push(await fileWrite(projectDir, path2, "updated", content));
+      writes.push(await fileWrite(projectDir2, path2, "updated", content));
     }
   }
   return writes;
@@ -26065,12 +26183,12 @@ function migrationUndo(created, backupCurrent) {
   );
   return line === null ? [] : [line];
 }
-async function planFillUnlessConflict(projectDir, state, plan) {
+async function planFillUnlessConflict(projectDir2, state, plan) {
   if (plan.files.some((file2) => file2.action === "conflict")) {
     return new Array();
   }
   return planProjectFill(
-    projectDir,
+    projectDir2,
     state,
     new Map(
       plan.files.filter((file2) => file2.content !== null).map((file2) => [file2.path, file2.content.toString("utf8")])
@@ -26078,20 +26196,17 @@ async function planFillUnlessConflict(projectDir, state, plan) {
   );
 }
 async function update(options) {
-  const { projectDir, version: version2, runner, log } = options;
-  const project = await readProjectState(projectDir);
+  const { projectDir: projectDir2, version: version2, runner, log } = options;
+  const project = await readProjectState(projectDir2);
   const { state } = project;
   if (checkVersions(state.kitVersion, version2) === "same") {
     log(`Project is already on GatoJS ${version2}`);
     return { exitCode: 0 };
   }
   if (!options.dryRun) {
-    await assertCleanTree(projectDir);
+    await assertCleanTree(projectDir2);
   }
-  const overlay = await migrationOverlay(projectDir, options.cliVersion, state);
-  const migrationSteps = [...project.steps, ...overlay.steps];
-  const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
-  const migrating = migrationSteps.length > cliSteps;
+  const overlay = await migrationOverlay(projectDir2, options.cliVersion, state);
   const names = {
     name: state.project.name,
     slug: state.project.slug,
@@ -26103,7 +26218,7 @@ async function update(options) {
   );
   const targetConfig = await readSourceConfig(options.targetKitDir);
   const targetManifests = await readSourceManifests(options.targetKitDir);
-  const projectEnv = await readProjectEnv(projectDir);
+  const projectEnv = await readProjectEnv(projectDir2);
   const added = newRequiredModules({
     installed: modules,
     manifests: targetManifests,
@@ -26134,16 +26249,31 @@ async function update(options) {
     {},
     ...Object.values(state.modules).map((entry2) => entry2.files)
   );
+  const readProject = async (path2) => overlay.files.get(path2) ?? readIfExists7(await insideProject(projectDir2, path2));
+  const mergedPlan = await planKeepingCli({
+    base,
+    target,
+    recordedHashes: recordedHashes2,
+    readProject
+  });
+  const addedCli = await packageJsonWithAddedCli(
+    mergedPlan,
+    options.cliVersion,
+    readProject
+  );
+  if (addedCli !== null) {
+    overlay.files.set(PACKAGE_JSON4, addedCli);
+    overlay.steps.push(`migrate: add gato-cli to ${PACKAGE_JSON4}`);
+    overlay.cliDependencyRange = cliRangeFor(options.cliVersion);
+  }
   const plan = withOverlayMerges(
-    await planUpdate({
-      base,
-      target,
-      recordedHashes: recordedHashes2,
-      readProject: async (path2) => overlay.files.get(path2) ?? readIfExists7(await insideProject(projectDir, path2))
-    }),
+    addedCli === null ? mergedPlan : withPackageJson(mergedPlan, addedCli),
     overlay.files,
     target
   );
+  const migrationSteps = [...project.steps, ...overlay.steps];
+  const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
+  const migrating = migrationSteps.length > cliSteps;
   const report = planReport({
     plan,
     from: state.kitVersion,
@@ -26157,7 +26287,7 @@ async function update(options) {
   );
   const afterState = nextState(state, target, undecided2);
   const plannedFill = await planFillUnlessConflict(
-    projectDir,
+    projectDir2,
     afterState,
     plan
   );
@@ -26176,29 +26306,29 @@ async function update(options) {
     ...target.config.generatedFiles,
     ...REGION_FILES
   ]) {
-    await writableInsideProject(projectDir, path2);
+    await writableInsideProject(projectDir2, path2);
   }
   const planWrites = [];
   for (const file2 of plan.files) {
     if (file2.content || file2.action === "removed") {
       planWrites.push({
         file: file2,
-        absolute: await writableInsideProject(projectDir, file2.path)
+        absolute: await writableInsideProject(projectDir2, file2.path)
       });
     }
   }
   const created = await writeUpdate({
-    projectDir,
+    projectDir: projectDir2,
     writes: [
       ...await migrationWrites({
-        projectDir,
+        projectDir: projectDir2,
         overlay: overlay.files,
         planned: new Set(planWrites.map(({ file: file2 }) => file2.path)),
         backup: project.backupCurrent
       }),
       ...planWrites
     ],
-    afterState: project.legacyPresent ? [await fileWrite(projectDir, LEGACY_STATE_PATH, "removed", null)] : [],
+    afterState: project.legacyPresent ? [await fileWrite(projectDir2, LEGACY_STATE_PATH, "removed", null)] : [],
     state: afterState,
     migrating,
     log
@@ -26210,7 +26340,7 @@ async function update(options) {
   ] : [];
   if (hasConflict) {
     if (migrating) {
-      (await leftoverLines(projectDir)).forEach((line) => log(line));
+      (await leftoverLines(projectDir2)).forEach((line) => log(line));
     }
     log(
       "Resolve the conflicts, then run: npm run gato -- generate && npm install"
@@ -26218,12 +26348,12 @@ async function update(options) {
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
-  const filled = await applyLocaleFill(projectDir, plannedFill);
+  const filled = await applyLocaleFill(projectDir2, plannedFill);
   let notes;
   try {
-    ({ notes } = await generate(projectDir));
+    ({ notes } = await generate(projectDir2));
   } catch (error62) {
-    const migrationLines = migrating ? [...await leftoverLines(projectDir, GENERATED_FILES), ...undoLines] : [];
+    const migrationLines = migrating ? [...await leftoverLines(projectDir2, GENERATED_FILES), ...undoLines] : [];
     throw new Error(
       [
         `Updated to GatoJS ${version2}, but generate failed. Run: npm install, then npm run gato -- generate`,
@@ -26243,13 +26373,13 @@ async function update(options) {
     })
   ].forEach((line) => log(line));
   if (migrating) {
-    [...await leftoverLines(projectDir), ...undoLines].forEach(
+    [...await leftoverLines(projectDir2), ...undoLines].forEach(
       (line) => log(line)
     );
   }
   if (options.install) {
     try {
-      await runner("npm", ["install"], projectDir);
+      await runner("npm", ["install"], projectDir2);
     } catch (error62) {
       throw new Error(
         `Updated to GatoJS ${version2}, but npm install failed. Run: npm install`,
@@ -26301,19 +26431,20 @@ async function delegateToTarget(input2) {
   return { exitCode: 0 };
 }
 async function updateFromSource(options) {
-  const { projectDir, args, runner } = options;
-  const { state } = await readProjectState(projectDir);
+  const { projectDir: projectDir2, args, runner } = options;
+  const { state } = await readProjectState(projectDir2);
   if (checkVersions(state.kitVersion, args.version) === "same") {
     options.log(`Project is already on GatoJS ${args.version}`);
     return { exitCode: 0 };
   }
   if (!args.dryRun) {
-    await assertCleanTree(projectDir);
+    await assertCleanTree(projectDir2);
   }
   const source = sourceLocation({
     kitFlag: args.kit,
     envSource: options.envSource,
-    state
+    state,
+    projectDir: projectDir2
   });
   const bundleVersion = args.fromKit === null ? await bundleKitVersion(options.bundleKitDir) : null;
   if (bundleVersion !== null && bundleVersion !== args.version) {
@@ -26336,7 +26467,7 @@ async function updateFromSource(options) {
         throw new Error(legacyTargetMessage(args.version));
       }
       return await delegateToTarget({
-        projectDir,
+        projectDir: projectDir2,
         args,
         source,
         targetKitDir: target.dir,
@@ -26345,7 +26476,7 @@ async function updateFromSource(options) {
     }
     const targetKitDir = args.fromKit === null ? await clone2(args.version, "target") : resolve6(args.fromKit);
     const outcome = await update({
-      projectDir,
+      projectDir: projectDir2,
       version: args.version,
       baseKitDir: await clone2(state.kitVersion, "base"),
       targetKitDir,
@@ -26366,9 +26497,9 @@ async function updateFromSource(options) {
 
 // src/commands/eject.ts
 var REASON_REQUIRED = 'Specify why the file is ejected: --reason "<why>"';
-async function gatoFilePath(projectDir, file2, state) {
-  const absolute = await insideProject(projectDir, file2);
-  const path2 = relative4(resolve7(projectDir), absolute).split(sep4).join("/");
+async function gatoFilePath(projectDir2, file2, state) {
+  const absolute = await insideProject(projectDir2, file2);
+  const path2 = relative4(resolve7(projectDir2), absolute).split(sep4).join("/");
   if (GENERATED_FILES.includes(path2)) {
     throw new Error(
       `${path2} is generated; change the manifest or module files and run npx gato generate`
@@ -26394,9 +26525,9 @@ function isReadByGenerate(path2, state) {
   return REGION_FILES.includes(path2) || registeredFeatures2(state).some(({ moduleFile }) => moduleFile === path2);
 }
 async function eject(options) {
-  const { projectDir } = options;
-  const state = await readState(projectDir);
-  const path2 = await gatoFilePath(projectDir, options.file, state);
+  const { projectDir: projectDir2 } = options;
+  const state = await readState(projectDir2);
+  const path2 = await gatoFilePath(projectDir2, options.file, state);
   const existing = state.ejected[path2];
   if (existing !== void 0) {
     throw new Error(
@@ -26407,7 +26538,7 @@ async function eject(options) {
   if (reason === "") {
     throw new Error(REASON_REQUIRED);
   }
-  await writeState(projectDir, {
+  await writeState(projectDir2, {
     ...state,
     ejected: {
       ...state.ejected,
@@ -26419,9 +26550,9 @@ async function eject(options) {
   );
 }
 async function undoEject(options) {
-  const { projectDir } = options;
-  const state = await readState(projectDir);
-  const path2 = await gatoFilePath(projectDir, options.file, state);
+  const { projectDir: projectDir2 } = options;
+  const state = await readState(projectDir2);
+  const path2 = await gatoFilePath(projectDir2, options.file, state);
   const snapshot = await readSourceSnapshot(
     options.kitDir,
     Object.keys(state.modules),
@@ -26435,10 +26566,10 @@ async function undoEject(options) {
   if (kitFile === void 0) {
     throw new Error(`${path2} is not in GatoJS ${state.kitVersion}`);
   }
-  const absolute = await insideProject(projectDir, path2);
+  const absolute = await insideProject(projectDir2, path2);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join22(projectDir, GATO_STATE_PATH)
+    join22(projectDir2, GATO_STATE_PATH)
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry2]) => entry2 !== path2)
@@ -26448,9 +26579,9 @@ async function undoEject(options) {
     await mkdir8(dirname10(absolute), { recursive: true });
     await writeFile10(absolute, kitFile.content);
     await chmod4(absolute, kitFile.mode);
-    await writeState(projectDir, { ...state, ejected });
+    await writeState(projectDir2, { ...state, ejected });
     if (isReadByGenerate(path2, state)) {
-      ({ notes } = await generate(projectDir));
+      ({ notes } = await generate(projectDir2));
     }
   } catch (error62) {
     await (originalFile ? restoreOriginal(originalFile) : rm6(absolute, { force: true }));
@@ -26468,6 +26599,7 @@ async function undoEjectFromSource(options) {
     kitFlag: options.kitFlag,
     envSource: options.envSource,
     state,
+    projectDir: options.projectDir,
     runner: options.runner,
     tmpDir: options.tmpDir
   });
@@ -27586,13 +27718,13 @@ import { AsyncResource as AsyncResource3 } from "node:async_hooks";
 
 // ../../node_modules/@inquirer/core/node_modules/@inquirer/type/dist/utils.js
 function withResolver() {
-  let resolve11;
+  let resolve12;
   let reject;
   const promise2 = new Promise((res, rej) => {
-    resolve11 = res;
+    resolve12 = res;
     reject = rej;
   });
-  return { promise: promise2, resolve: resolve11, reject };
+  return { promise: promise2, resolve: resolve12, reject };
 }
 
 // ../../node_modules/@inquirer/core/dist/lib/create-prompt.js
@@ -27974,7 +28106,7 @@ function createPrompt(view) {
     });
     output2.mute();
     const screen = new ScreenManager(rl);
-    const { promise: promise2, resolve: resolve11, reject } = withResolver();
+    const { promise: promise2, resolve: resolve12, reject } = withResolver();
     return withHooks(rl, (cycle) => {
       const clearEffects = AsyncResource3.bind(() => effectScheduler.clearAll());
       const settlePrompt = (settle2) => {
@@ -27985,7 +28117,7 @@ function createPrompt(view) {
           reject(error62);
         }
       };
-      const resolvePrompt = (value) => settlePrompt(() => resolve11(value));
+      const resolvePrompt = (value) => settlePrompt(() => resolve12(value));
       const rejectPrompt = (error62) => settlePrompt(() => reject(error62));
       const promptPromise = Object.assign(promise2.finally(() => {
         cleanups.forEach((cleanup) => cleanup());
@@ -28520,12 +28652,12 @@ var readlinePrompter = {
 
 // src/process/runner.ts
 import { spawn } from "node:child_process";
-var spawnRunner = (command, args, cwd) => new Promise((resolve11, reject) => {
+var spawnRunner = (command, args, cwd) => new Promise((resolve12, reject) => {
   const child = spawn(command, args, { cwd, stdio: "inherit" });
   child.on("error", reject);
   child.on("close", (code) => {
     if (code === 0) {
-      resolve11();
+      resolve12();
       return;
     }
     reject(
@@ -28661,13 +28793,13 @@ function listLocales(state) {
     `shipped by GatoJS: ${shipped.length === 0 ? "none" : shipped.join(", ")}`
   ];
 }
-async function regenerate(projectDir) {
-  const { changed, notes } = await generate(projectDir);
+async function regenerate(projectDir2) {
+  const { changed, notes } = await generate(projectDir2);
   return [...changed.map((file2) => `changed ${file2}`), ...notes];
 }
-async function fillOne(projectDir, locale) {
+async function fillOne(projectDir2, locale) {
   assertLocaleCode(locale);
-  const state = await readState(projectDir);
+  const state = await readState(projectDir2);
   if (isShippedLocale(state, locale)) {
     return [`${locale} is shipped by GatoJS: nothing to fill`];
   }
@@ -28676,31 +28808,31 @@ async function fillOne(projectDir, locale) {
       `locale "${locale}" is not in locales: ${state.locales.join(", ")}; add it with npx gato locales`
     );
   }
-  const planned2 = await planLocaleFill(projectDir, state, locale);
+  const planned2 = await planLocaleFill(projectDir2, state, locale);
   if (planned2.length === 0) {
     return [`${locale}: nothing to fill`];
   }
-  await checkNavIcons(projectDir, state);
-  const report = await applyLocaleFill(projectDir, planned2);
-  return [...report, ...await regenerate(projectDir)];
+  await checkNavIcons(projectDir2, state);
+  const report = await applyLocaleFill(projectDir2, planned2);
+  return [...report, ...await regenerate(projectDir2)];
 }
-async function setLocales(projectDir, requestedCodes, requestedDefault) {
+async function setLocales(projectDir2, requestedCodes, requestedDefault) {
   const validated = requestedCodes === null ? null : validLocales(requestedCodes);
-  const state = await readState(projectDir);
+  const state = await readState(projectDir2);
   const codes = validated ?? state.locales;
   const defaultLocale = chooseDefault(state, codes, requestedDefault);
   const planned2 = [];
   for (const locale of codes) {
     if (!isShippedLocale(state, locale)) {
-      planned2.push(...await planLocaleFill(projectDir, state, locale));
+      planned2.push(...await planLocaleFill(projectDir2, state, locale));
     }
   }
-  await checkNavIcons(projectDir, state);
-  const report = await applyLocaleFill(projectDir, planned2);
-  await writeState(projectDir, { ...state, locales: codes, defaultLocale });
+  await checkNavIcons(projectDir2, state);
+  const report = await applyLocaleFill(projectDir2, planned2);
+  await writeState(projectDir2, { ...state, locales: codes, defaultLocale });
   return [
     ...report,
-    ...await regenerate(projectDir),
+    ...await regenerate(projectDir2),
     summary(codes, defaultLocale)
   ];
 }
@@ -28886,12 +29018,12 @@ function ownershipProblem(facts, candidates, path2) {
   return null;
 }
 async function targetProblems(facts, path2) {
-  const projectDir = resolve9(facts.projectDir);
-  const absolute = resolve9(projectDir, path2);
-  if (leavesDirectory(relative5(projectDir, absolute))) {
+  const projectDir2 = resolve9(facts.projectDir);
+  const absolute = resolve9(projectDir2, path2);
+  if (leavesDirectory(relative5(projectDir2, absolute))) {
     return [`Refusing to write outside the project: ${path2}`];
   }
-  const realProject = await realpath3(projectDir);
+  const realProject = await realpath3(projectDir2);
   const real = await resolvedTarget(absolute);
   if (real === null) {
     return [`Refusing to write through a broken symbolic link: ${path2}`];
@@ -28903,7 +29035,7 @@ async function targetProblems(facts, path2) {
     ];
   }
   const candidates = [
-    toPosix(relative5(projectDir, absolute)),
+    toPosix(relative5(projectDir2, absolute)),
     toPosix(realRelative)
   ];
   const problem = ownershipProblem(facts, candidates, path2);
@@ -28936,10 +29068,10 @@ async function validatePlan(facts, plan, fs) {
   }
   return problems;
 }
-function outermostMissingDirectory(projectDir, path2) {
+function outermostMissingDirectory(projectDir2, path2) {
   let missing = null;
   let current = dirname12(path2);
-  while (!existsSync8(join25(projectDir, current))) {
+  while (!existsSync8(join25(projectDir2, current))) {
     missing = current;
     current = dirname12(current);
   }
@@ -29049,28 +29181,28 @@ var GATOJS_REPOSITORY_MESSAGE = "gato new creates project features; in the GatoJ
 var ScaffoldRefusal = class extends Error {
   name = "ScaffoldRefusal";
 };
-function refusalOutsideProject(projectDir) {
-  if (existsSync9(join26(projectDir, "gato", "gato.json"))) {
+function refusalOutsideProject(projectDir2) {
+  if (existsSync9(join26(projectDir2, "gato", "gato.json"))) {
     return GATOJS_REPOSITORY_MESSAGE;
   }
-  if (!existsSync9(join26(projectDir, GATO_STATE_PATH))) {
+  if (!existsSync9(join26(projectDir2, GATO_STATE_PATH))) {
     return `No ${GATO_STATE_PATH} here: run npx gato new inside a GatoJS project`;
   }
   return null;
 }
-async function readProjectFacts(projectDir) {
-  const refusal = refusalOutsideProject(projectDir);
+async function readProjectFacts(projectDir2) {
+  const refusal = refusalOutsideProject(projectDir2);
   if (refusal !== null) {
     throw new ScaffoldRefusal(refusal);
   }
-  const state = await readState(projectDir);
+  const state = await readState(projectDir2);
   const gatoFiles = /* @__PURE__ */ new Map();
   for (const [key, entry2] of Object.entries(state.modules)) {
     for (const file2 of Object.keys(entry2.files)) {
       gatoFiles.set(file2, key);
     }
   }
-  return { projectDir, state, gatoFiles, generatedFiles: GENERATED_FILES };
+  return { projectDir: projectDir2, state, gatoFiles, generatedFiles: GENERATED_FILES };
 }
 
 // src/scaffold/report.ts
@@ -29139,9 +29271,9 @@ function failure2(message, json2) {
   }
   return errorOutcome(message);
 }
-async function projectFacts(projectDir) {
+async function projectFacts(projectDir2) {
   try {
-    return await readProjectFacts(projectDir);
+    return await readProjectFacts(projectDir2);
   } catch (error62) {
     return messageOf(error62);
   }
@@ -29346,8 +29478,8 @@ function routeOf(relativePath) {
     ...relativePath.split(sep6).filter((segment) => !segment.startsWith(ROUTE_GROUP_START))
   );
 }
-async function existingRouteDirectory(projectDir, feature) {
-  const root = join27(projectDir, LOCALE_ROUTES);
+async function existingRouteDirectory(projectDir2, feature) {
+  const root = join27(projectDir2, LOCALE_ROUTES);
   if (!existsSync10(root)) {
     return null;
   }
@@ -29579,8 +29711,8 @@ function parsePrismaModels(content, file2) {
   }
   return blocks;
 }
-async function schemaFiles(projectDir) {
-  const directory = join29(projectDir, SCHEMA_DIR);
+async function schemaFiles(projectDir2) {
+  const directory = join29(projectDir2, SCHEMA_DIR);
   if (!existsSync12(directory)) {
     return [];
   }
@@ -29592,20 +29724,20 @@ function withoutRelationsRegion(content) {
   const end = content.indexOf(RELATIONS_END);
   return content.slice(0, start) + content.slice(end);
 }
-async function readModels(projectDir, contentOf3) {
+async function readModels(projectDir2, contentOf3) {
   const models = [];
-  for (const entry2 of await schemaFiles(projectDir)) {
+  for (const entry2 of await schemaFiles(projectDir2)) {
     const file2 = `${SCHEMA_DIR}/${entry2}`;
-    const content = await readFile18(join29(projectDir, file2), "utf8");
+    const content = await readFile18(join29(projectDir2, file2), "utf8");
     models.push(...parsePrismaModels(contentOf3(content), file2));
   }
   return models;
 }
-function readPrismaModels(projectDir) {
-  return readModels(projectDir, (content) => content);
+function readPrismaModels(projectDir2) {
+  return readModels(projectDir2, (content) => content);
 }
-function readHandWrittenPrismaModels(projectDir) {
-  return readModels(projectDir, withoutRelationsRegion);
+function readHandWrittenPrismaModels(projectDir2) {
+  return readModels(projectDir2, withoutRelationsRegion);
 }
 function requiredColumns(block, knownModels) {
   return block.fields.filter(
@@ -30042,7 +30174,7 @@ ${EVENTS_END}
 
 // src/scaffold/templates/extension-points.ts
 var NEW_ENTRY_STABILITY = "experimental";
-var SECTIONS2 = ["nav", "events", "commands"];
+var SECTIONS3 = ["nav", "events", "commands"];
 function withEntries(section2, descriptions) {
   const entries = { ...section2 };
   for (const [id, description] of Object.entries(descriptions)) {
@@ -30057,7 +30189,7 @@ function addCatalogEntries(previous, input2) {
     stability: NEW_ENTRY_STABILITY,
     description: displayName2(input2.feature)
   } : JSON.parse(previous);
-  for (const section2 of SECTIONS2) {
+  for (const section2 of SECTIONS3) {
     const descriptions = input2[section2];
     if (descriptions !== void 0) {
       catalog[section2] = withEntries(catalog[section2], descriptions);
@@ -30099,12 +30231,12 @@ function addMessages(previous, path2, messages) {
 import { existsSync as existsSync13 } from "node:fs";
 import { readFile as readFile19 } from "node:fs/promises";
 import { join as join30 } from "node:path";
-async function readOptional3(projectDir, path2) {
-  const file2 = join30(projectDir, path2);
+async function readOptional3(projectDir2, path2) {
+  const file2 = join30(projectDir2, path2);
   return existsSync13(file2) ? readFile19(file2, "utf8") : null;
 }
-async function readOptionalJson(projectDir, path2) {
-  const content = await readOptional3(projectDir, path2);
+async function readOptionalJson(projectDir2, path2) {
+  const content = await readOptional3(projectDir2, path2);
   try {
     JSON.parse(content ?? "null");
   } catch {
@@ -30137,9 +30269,9 @@ function isolationTestHint(feature, subject) {
     subjects: [subject]
   };
 }
-async function bindModel(projectDir, input2) {
+async function bindModel(projectDir2, input2) {
   const file2 = `prisma/schema/${input2.feature}.prisma`;
-  const models = await readPrismaModels(projectDir);
+  const models = await readPrismaModels(projectDir2);
   const knownModels = models.map(({ name }) => name);
   const own2 = models.filter((block) => block.file === file2);
   if (input2.requested !== void 0) {
@@ -30593,11 +30725,11 @@ ${pageBody(input2.query)}
 // src/scaffold/kinds/feature.ts
 var DEFAULT_ICON = "box";
 var SOURCE_LOCALE4 = "en";
-async function iconProblem(icon, projectDir) {
+async function iconProblem(icon, projectDir2) {
   if (!ICON_NAME.test(icon)) {
     return `Icon "${icon}": use a lucide icon name such as box or notebook-pen`;
   }
-  const known = await readLucideNames(projectDir);
+  const known = await readLucideNames(projectDir2);
   return known === null || known.has(icon) ? null : `Icon "${icon}": unknown lucide icon.${iconSuggestion(icon, known)}`;
 }
 function featureMessages(feature, withPage) {
@@ -30726,8 +30858,8 @@ function relationProblem(facts, field) {
   const module = relationDeclaredBy(facts, field);
   return module === null ? null : `Relation field ${ORGANIZATION}.${field} is already declared by module ${module}; pass another model name`;
 }
-async function organizationFieldProblem(projectDir, field) {
-  const organization = (await readHandWrittenPrismaModels(projectDir)).find(
+async function organizationFieldProblem(projectDir2, field) {
+  const organization = (await readHandWrittenPrismaModels(projectDir2)).find(
     (block) => block.name === ORGANIZATION
   );
   return organization?.fields.some(({ name }) => name === field) ? `Relation field ${ORGANIZATION}.${field} already exists in ${organization.file}; pass another model name` : null;
@@ -31055,16 +31187,41 @@ var SCAFFOLD_KINDS = [
   commandKind
 ];
 
+// src/manifest/project-dir.ts
+import { existsSync as existsSync15 } from "node:fs";
+import { dirname as dirname13, join as join34, relative as relative6, resolve as resolve10 } from "node:path";
+function isProjectDir(dir) {
+  return [GATO_STATE_PATH, LEGACY_STATE_PATH].some(
+    (path2) => existsSync15(join34(dir, path2))
+  );
+}
+function findProjectDir(startDir) {
+  let dir = startDir;
+  while (!isProjectDir(dir)) {
+    const parent = dirname13(dir);
+    if (parent === dir) {
+      return startDir;
+    }
+    dir = parent;
+  }
+  return dir;
+}
+function fileFromUserDir(input2) {
+  const fromUser = resolve10(input2.userDir, input2.file);
+  return existsSync15(fromUser) ? relative6(input2.projectDir, fromUser) : input2.file;
+}
+
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.41.0"
+  version: "0.42.0"
 };
+var userDir = process.cwd();
+var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
 function runnableHere(text) {
-  const projectDir = process.cwd();
   return runnableCommands(text, {
-    binInstalled: existsSync15(join34(projectDir, "node_modules/.bin/gato")),
-    bundlePresent: existsSync15(join34(projectDir, ".gato/bin/gato.mjs"))
+    binInstalled: existsSync16(join35(projectDir, "node_modules/.bin/gato")),
+    bundlePresent: existsSync16(join35(projectDir, ".gato/bin/gato.mjs"))
   });
 }
 function printLine(line) {
@@ -31074,12 +31231,11 @@ function printError(line) {
   console.error(runnableHere(line));
 }
 function checkLocalCli() {
-  return doctorLocalCli({ projectDir: process.cwd(), log: printLine });
+  return doctorLocalCli({ projectDir, log: printLine });
 }
 async function listCommand(kit) {
-  const projectDir = process.cwd();
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join34(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join35(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -31088,6 +31244,7 @@ async function listCommand(kit) {
         kitFlag: kit,
         envSource: kitSourceFromEnv(process.env),
         state,
+        projectDir,
         runner: spawnRunner,
         tmpDir
       });
@@ -31101,10 +31258,11 @@ async function listCommand(kit) {
   }
 }
 async function ejectCommand(argv) {
-  const { file: file2, reason, undo, kit } = parseEjectArgs(argv);
+  const { file: givenFile, reason, undo, kit } = parseEjectArgs(argv);
+  const file2 = fileFromUserDir({ projectDir, userDir, file: givenFile });
   if (!undo) {
     await eject({
-      projectDir: process.cwd(),
+      projectDir,
       file: file2,
       reason: reason ?? "",
       now: () => /* @__PURE__ */ new Date(),
@@ -31112,10 +31270,10 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join34(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join35(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
-      projectDir: process.cwd(),
+      projectDir,
       file: file2,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
@@ -31134,7 +31292,7 @@ function printSkillLinks(report) {
   return info.length + warnings.length > 0;
 }
 function bundleKitDir() {
-  return resolve10(dirname13(fileURLToPath(import.meta.url)), "../..");
+  return resolve11(dirname14(fileURLToPath(import.meta.url)), "../..");
 }
 async function main(argv) {
   const meta3 = runMetaCommand(argv, identity);
@@ -31149,14 +31307,14 @@ async function main(argv) {
   }
   const [command] = argv;
   if (command === "state") {
-    const { changed: changed2 } = await stateSync(process.cwd());
+    const { changed: changed2 } = await stateSync(projectDir);
     printLine(changed2 ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
   }
   if (command === "skills") {
     printSkillLinks(
       await linkAgentSkills({
-        projectDir: process.cwd(),
+        projectDir,
         platform: process.platform
       })
     );
@@ -31165,7 +31323,7 @@ async function main(argv) {
   if (command === "add") {
     const { module, kit, install } = parseAddArgs(argv.slice(1));
     await addFromSource({
-      projectDir: process.cwd(),
+      projectDir,
       module,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
@@ -31179,7 +31337,7 @@ async function main(argv) {
   if (command === "remove") {
     const { module, force, install } = parseRemoveArgs(argv.slice(1));
     await remove({
-      projectDir: process.cwd(),
+      projectDir,
       module,
       force,
       install,
@@ -31193,17 +31351,17 @@ async function main(argv) {
     let exitCode = 0;
     if (doctorArgs.files) {
       ({ exitCode } = await doctorFiles({
-        projectDir: process.cwd(),
+        projectDir,
         cli: GATO_COMMAND,
         log: printLine
       }));
     }
     if (doctorArgs.jobs) {
-      await doctorJobs({ projectDir: process.cwd(), log: printLine });
+      await doctorJobs({ projectDir, log: printLine });
     }
     if (doctorArgs.agents) {
       const agents = await doctorAgents({
-        projectDir: process.cwd(),
+        projectDir,
         log: printLine
       });
       exitCode = Math.max(exitCode, agents.exitCode);
@@ -31217,7 +31375,7 @@ async function main(argv) {
   }
   if (command === "locales") {
     const output2 = await locales({
-      projectDir: process.cwd(),
+      projectDir,
       ...parseLocalesArgs(argv.slice(1))
     });
     output2.forEach((line) => printLine(line));
@@ -31229,7 +31387,7 @@ async function main(argv) {
   }
   if (command === "update") {
     const { exitCode } = await updateFromSource({
-      projectDir: process.cwd(),
+      projectDir,
       args: parseUpdateArgs(argv.slice(1)),
       envSource: kitSourceFromEnv(process.env),
       bundleKitDir: bundleKitDir(),
@@ -31244,7 +31402,7 @@ async function main(argv) {
   if (command === "new") {
     const outcome = await runNew({
       argv: argv.slice(1),
-      projectDir: process.cwd(),
+      projectDir,
       kinds: SCAFFOLD_KINDS,
       runGenerate: (dir) => generate(dir).then(() => void 0)
     });
@@ -31256,17 +31414,17 @@ async function main(argv) {
     const { kit, cliSource, ...parsed } = parseCreateArgs(argv.slice(1));
     await create({
       ...parsed,
-      cliSource: cliSource === null ? null : resolve10(cliSource),
+      cliSource: cliSource === null ? null : resolve11(cliSource),
       cliDependency: cliDependency({
         distribution: identity.distribution,
         version: identity.version,
         cliSource,
-        cwd: process.cwd()
+        cwd: userDir
       }),
       kitDir: createKitDir({
         kitFlag: kit,
         distribution: identity.distribution,
-        bundleDir: dirname13(fileURLToPath(import.meta.url))
+        bundleDir: dirname14(fileURLToPath(import.meta.url))
       }),
       runner: spawnRunner,
       prompter: readlinePrompter,
@@ -31274,7 +31432,7 @@ async function main(argv) {
     });
     return 0;
   }
-  const { changed, skillLinks, notes } = await generate(process.cwd());
+  const { changed, skillLinks, notes } = await generate(projectDir);
   for (const file2 of changed) {
     printLine(`changed ${file2}`);
   }
