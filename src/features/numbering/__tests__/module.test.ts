@@ -37,11 +37,15 @@ describe("the numbering module", () => {
       "number-taken": "Ten numer jest już zajęty",
       "number-invalid": "Numer nie pasuje do wymaganego formatu",
       "manual-not-allowed": "Tego numeru nie można wpisać ręcznie",
+      "number-too-far-ahead": "Ten numer za bardzo wyprzedza ostatni numer",
+      "numbers-used-up": "W tym okresie nie ma już wolnych numerów",
     });
     expect(errorMessages("en")).toEqual({
       "number-taken": "This number is already taken",
       "number-invalid": "The number does not match the required format",
       "manual-not-allowed": "This number cannot be entered by hand",
+      "number-too-far-ahead": "This number is too far ahead of the last one",
+      "numbers-used-up": "This period has no numbers left",
     });
   });
 

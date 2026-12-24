@@ -25,25 +25,26 @@ const target = {
   field: "moduleKey",
 } as const;
 
-const monthly = { format: "REQ/{n}/{MM}/{YYYY}", reset: "monthly" } as const;
-
 export const requests = defineNumbering({
   ...target,
-  ...monthly,
   key: "requests.request",
+  format: "REQ/{n}/{MM}/{YYYY}",
+  reset: "monthly",
   manual: "format",
 });
 
 export const automaticOnly = defineNumbering({
   ...target,
-  ...monthly,
   key: "requests.automatic",
+  format: "AUT/{n}/{MM}/{YYYY}",
+  reset: "monthly",
 });
 
 export const freeText = defineNumbering({
   ...target,
-  ...monthly,
   key: "requests.free",
+  format: "FREE/{n}/{MM}/{YYYY}",
+  reset: "monthly",
   manual: "free",
 });
 
@@ -163,6 +164,47 @@ export async function savedNumbers(organizationId: string): Promise<string[]> {
     select: { moduleKey: true },
   });
   return rows.map(({ moduleKey }) => moduleKey);
+}
+
+export function growingAfterFirstRead(
+  tx: Tx,
+  organizationId: string,
+  grownTo: number,
+): { tx: Tx; hasGrown: () => boolean } {
+  let grown = false;
+  const grow = async () => {
+    grown = true;
+    await inRequestOf(organizationId, async () => {
+      await tx.numberSequence.updateMany({
+        where: { organizationId, key: requests.key, period: "2027-01" },
+        data: { lastValue: grownTo },
+      });
+    });
+  };
+  const numberSequence = new Proxy(tx.numberSequence, {
+    get(delegate, name) {
+      const method: unknown = Reflect.get(delegate, name);
+      if (typeof method !== "function") {
+        return method;
+      }
+      return async (...args: unknown[]) => {
+        const result: unknown = await Reflect.apply(method, delegate, args);
+        if (!grown && isCounterRow(result)) {
+          await grow();
+        }
+        return result;
+      };
+    },
+  });
+  const growing = new Proxy(tx, {
+    get: (client, name) =>
+      name === "numberSequence" ? numberSequence : Reflect.get(client, name),
+  });
+  return { tx: growing, hasGrown: () => grown };
+}
+
+function isCounterRow(result: unknown): boolean {
+  return typeof result === "object" && result !== null && "lastValue" in result;
 }
 
 export interface OpenTransaction<T> {

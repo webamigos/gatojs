@@ -32,7 +32,7 @@ const yearlyFromJanuary = defineNumbering({
 const yearlyFromApril = defineNumbering({
   ...target,
   key: "periods.yearly-from-april",
-  format: "{n}/{FY}",
+  format: "APR/{n}/{FY}",
   reset: "yearly",
   yearStartsIn: 4,
 });

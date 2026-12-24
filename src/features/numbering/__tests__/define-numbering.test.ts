@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/shared/lib/prisma", () => {
   throw new Error("a definition must not load the database client");
@@ -8,7 +8,7 @@ vi.mock("@/generated/prisma/client", () => {
   throw new Error("a definition must not load the generated client");
 });
 
-import { defineNumbering } from "../define-numbering";
+import type { defineNumbering } from "../define-numbering";
 import { renderNumber } from "../services/number-format";
 
 interface LooseDefinition {
@@ -19,11 +19,18 @@ interface LooseDefinition {
   reset: "monthly" | "yearly" | "never";
   yearStartsIn?: number;
   manual?: "format" | "free";
+  maxSkip?: number;
 }
 
-const defineLoosely = defineNumbering as unknown as (
+let defineLoosely: (
   definition: LooseDefinition,
 ) => ReturnType<typeof defineNumbering>;
+
+beforeEach(async () => {
+  vi.resetModules();
+  const fresh = await import("../define-numbering");
+  defineLoosely = fresh.defineNumbering as unknown as typeof defineLoosely;
+});
 
 function define(definition: LooseDefinition) {
   return defineLoosely({
@@ -261,6 +268,106 @@ describe("defineNumbering", () => {
   });
 });
 
+describe("the maxSkip of a definition", () => {
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "is refused with a RangeError when it is %d",
+    (maxSkip) => {
+      const defineWithSkip = () =>
+        define({
+          key: "requests.skip",
+          format: "REQ/{n}",
+          reset: "never",
+          manual: "format",
+          maxSkip,
+        });
+
+      expect(defineWithSkip).toThrow(RangeError);
+      expect(defineWithSkip).toThrow(/^numbering requests\.skip: maxSkip /);
+    },
+  );
+
+  it.each([1, 10_000, 999_999_999])("is accepted when it is %i", (maxSkip) => {
+    expect(
+      definitionError({
+        key: "requests.skip",
+        format: "REQ/{n}",
+        reset: "never",
+        manual: "format",
+        maxSkip,
+      }),
+    ).toBe("accepted");
+  });
+});
+
+describe("two definitions with one format", () => {
+  const first = {
+    key: "requests.first",
+    format: "REQ/{n}/{MM}/{YYYY}/{FY}",
+    reset: "yearly",
+  } as const;
+  const second = { ...first, key: "orders.second" } as const;
+
+  it.each([
+    ["the same options", {}],
+    ["another reset", { reset: "monthly" }],
+    ["another year start", { yearStartsIn: 4 }],
+    ["manual numbers", { manual: "free" }],
+    ["another maxSkip", { maxSkip: 5 }],
+  ] as const)(
+    "are refused with a message that names both keys: %s",
+    (_difference, change) => {
+      define(first);
+
+      const message = definitionError({ ...second, ...change });
+
+      expect(message).toMatch(/^numbering orders\.second: /);
+      expect(message).toContain("requests.first");
+    },
+  );
+
+  it.each([
+    ["another format", { format: "ORD/{n}/{MM}/{YYYY}/{FY}" }],
+    ["another model", { model: "Member" }],
+    ["another field", { field: "moduleVersion" }],
+  ])("are accepted with %s", (_difference, change) => {
+    define(first);
+
+    expect(definitionError({ ...second, ...change })).toBe("accepted");
+  });
+
+  it("are refused also when a third definition came between them", () => {
+    define(first);
+    define({ ...first, key: "requests.between", format: "B/{n}/{YYYY}" });
+
+    expect(definitionError(second)).toContain("requests.first");
+  });
+
+  it("leave the first definition and the refused key usable", () => {
+    define(first);
+    expect(definitionError(second)).toContain("requests.first");
+
+    expect(definitionError(first)).toBe("accepted");
+    expect(definitionError({ ...second, format: "ORD/{n}/{YYYY}" })).toBe(
+      "accepted",
+    );
+  });
+
+  it("do not collide when the first one was refused", () => {
+    expect(definitionError({ ...first, yearStartsIn: 13 })).toBe(
+      "numbering requests.first: yearStartsIn must be a month from 1 to 12",
+    );
+
+    expect(definitionError(second)).toBe("accepted");
+  });
+
+  it("are accepted in development, where a reload can rename a key", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    define(first);
+
+    expect(definitionError(second)).toBe("accepted");
+  });
+});
+
 describe("two definitions with one key", () => {
   const first = {
     model: "OrganizationModuleSetup",
@@ -296,6 +403,11 @@ describe("two definitions with one key", () => {
       "requests.other-manual",
       { format: "{n}", reset: "never" },
       { format: "{n}", reset: "never", manual: "free" },
+    ],
+    [
+      "requests.other-max-skip",
+      { format: "{n}", reset: "never", manual: "free" },
+      { format: "{n}", reset: "never", manual: "free", maxSkip: 5 },
     ],
   ] as const)("refuses %s", (key, known, changed) => {
     define({ key, ...known });

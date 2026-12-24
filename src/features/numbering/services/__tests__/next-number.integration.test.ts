@@ -31,6 +31,19 @@ import {
 import { nextNumber } from "../../api";
 import { defineNumbering } from "../../define-numbering";
 
+const NUMBERS_USED_UP = {
+  name: "DomainError",
+  code: "numbering.numbers-used-up",
+};
+
+const shortYear = defineNumbering({
+  key: "requests.short-year",
+  model: "OrganizationModuleSetup",
+  field: "moduleKey",
+  format: "S/{n}/{MM}/{YY}",
+  reset: "monthly",
+});
+
 let world: World;
 
 beforeEach(async () => {
@@ -101,7 +114,7 @@ describe("nextNumber", () => {
     });
     expect(
       await transact(orgA, ({ next }) => next(), automaticOnly),
-    ).toMatchObject({ number: "REQ/1/01/2027" });
+    ).toMatchObject({ number: "AUT/1/01/2027" });
     expect(await countersOf(orgA)).toEqual([
       { key: "requests.automatic", period: "2027-01", lastValue: 1 },
       { key: "requests.request", period: "2027-01", lastValue: 5 },
@@ -144,10 +157,38 @@ describe("nextNumber", () => {
     expect(await transact(world.orgA, ({ next }) => next())).toMatchObject({
       number: "REQ/999999999/01/2027",
     });
-    await expect(transact(world.orgA, ({ next }) => next())).rejects.toThrow();
+    await expect(
+      transact(world.orgA, ({ next }) => next()),
+    ).rejects.toMatchObject(NUMBERS_USED_UP);
     expect(await countersOf(world.orgA)).toEqual([
       { key: "requests.request", period: "2027-01", lastValue: 999_999_999 },
     ]);
+  });
+
+  it("reports used up numbers also for a counter above 999,999,999", async () => {
+    await seedCounter(world.orgA, 1_000_000_000);
+
+    await expect(
+      transact(world.orgA, ({ next }) => next()),
+    ).rejects.toMatchObject(NUMBERS_USED_UP);
+  });
+
+  it("still counts in another month and organization when one month is used up", async () => {
+    await seedCounter(world.orgA, 999_999_999);
+
+    expect(
+      await transact(world.orgA, ({ next }) => next("2027-02-01")),
+    ).toMatchObject({ number: "REQ/1/02/2027" });
+    expect(await transact(world.orgB, ({ next }) => next())).toMatchObject({
+      number: "REQ/1/01/2027",
+    });
+  });
+
+  it("keeps the RangeError for a year the format cannot hold", async () => {
+    await expect(
+      transact(world.orgA, ({ next }) => next("1999-12-31"), shortYear),
+    ).rejects.toThrow(RangeError);
+    expect(await countersOf(world.orgA)).toEqual([]);
   });
 
   it("loses the counters of a deleted organization and no others", async () => {

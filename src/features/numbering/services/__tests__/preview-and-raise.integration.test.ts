@@ -18,8 +18,10 @@ import {
   countersOf,
   createWorld,
   endOpenTransactions,
+  growingAfterFirstRead,
   holdTransaction,
   inRequestOf,
+  numbersIn,
   preview,
   requests,
   seedCounter,
@@ -97,6 +99,29 @@ describe("previewNextNumber", () => {
   });
 });
 
+describe("previewNextNumber in a month without numbers left", () => {
+  it.each([999_999_999, 1_000_000_000])(
+    "reports used up numbers when the counter is at %i",
+    async (lastValue) => {
+      await seedCounter(world.orgA, lastValue);
+
+      await expect(preview(world.orgA)).rejects.toMatchObject({
+        name: "DomainError",
+        code: "numbering.numbers-used-up",
+      });
+    },
+  );
+
+  it("shows 999,999,999 as the last number", async () => {
+    await seedCounter(world.orgA, 999_999_998);
+
+    expect(await preview(world.orgA)).toEqual({
+      number: "REQ/999999999/01/2027",
+      value: 999_999_999,
+    });
+  });
+});
+
 describe("raiseSequence", () => {
   it.each([
     [5, 57, "REQ/58/01/2027"],
@@ -132,6 +157,41 @@ describe("raiseSequence", () => {
       { key: "requests.request", period: "2027-02", lastValue: 999_999_999 },
     ]);
   });
+
+  it("has no limit on how far it raises an existing counter", async () => {
+    await seedCounter(world.orgA, 5);
+
+    await transact(world.orgA, ({ raise }) => raise("2027-01-31", 10_006));
+    expect(await countersOf(world.orgA)).toEqual([
+      { key: "requests.request", period: "2027-01", lastValue: 10_006 },
+    ]);
+    await transact(world.orgA, ({ raise }) => raise("2027-01-31", 5_000_000));
+    expect(await countersOf(world.orgA)).toEqual([
+      { key: "requests.request", period: "2027-01", lastValue: 5_000_000 },
+    ]);
+  });
+
+  it.each([
+    [20, 20],
+    [8, 10],
+    [10, 10],
+  ])(
+    "raised to 10 with a counter that grows from 5 to %i between the read and the write, ends at %i",
+    async (grownTo, lastValue) => {
+      await seedCounter(world.orgA, 5);
+
+      const hasGrown = await prisma.$transaction(async (tx) => {
+        const growing = growingAfterFirstRead(tx, world.orgA, grownTo);
+        await numbersIn(growing.tx, world.orgA).raise("2027-01-31", 10);
+        return growing.hasGrown();
+      });
+
+      expect(hasGrown).toBe(true);
+      expect(await countersOf(world.orgA)).toEqual([
+        { key: "requests.request", period: "2027-01", lastValue },
+      ]);
+    },
+  );
 
   it.each([0, -1, 1.5, 1_000_000_000])(
     "refuses the value %d and writes nothing",
