@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.135.1",
+  "gatoVersion": "0.136.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 25,
   "project": {
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.89.1",
+      "version": "0.90.0",
       "manifest": {
         "name": "core",
-        "version": "0.89.1",
+        "version": "0.90.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -616,10 +616,10 @@
       "files": {}
     },
     "storage": {
-      "version": "0.3.3",
+      "version": "0.3.4",
       "manifest": {
         "name": "storage",
-        "version": "0.3.3",
+        "version": "0.3.4",
         "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
         "requiresCore": ">=0.66.0",

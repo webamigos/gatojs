@@ -1,4 +1,9 @@
 export {
+  checkBuildEnv,
+  formatMissingEnvReport,
+  type BuildEnvFindings,
+} from "./check-build-env";
+export {
   checkEnv,
   formatEnvReport,
   parseEnv,
@@ -11,9 +16,11 @@ export {
   type StartupIo,
 } from "./check-env";
 export {
+  authEnvSchema,
   CORE_ENV_NAMES,
   coreEnvSchema,
   EXAMPLE_BETTER_AUTH_SECRET,
+  type AuthEnv,
   type CoreEnv,
 } from "./core-env-schema";
 export { createEnv } from "./create-env";

@@ -256,8 +256,20 @@ function suggestion(value: string, known: readonly string[]): string {
     : "";
 }
 
-function addIssue(ctx: z.RefinementCtx, name: string, message: string): void {
-  ctx.addIssue({ code: "custom", path: [name], message });
+const MAIL_SELECTORS = ["MAIL_PROVIDER", "SMTP_URL", "SMTP_HOST"] as const;
+
+function addIssue(
+  ctx: z.RefinementCtx,
+  name: string,
+  message: string,
+  missing?: readonly string[],
+): void {
+  ctx.addIssue({
+    code: "custom",
+    path: [name],
+    message,
+    ...(missing === undefined ? {} : { params: { missing } }),
+  });
 }
 
 function mailProviderIssue(ctx: z.RefinementCtx, message: string): void {
@@ -274,9 +286,11 @@ function reportDuplicates(
     if (first === undefined) {
       firstModule.set(id, module);
     } else {
-      mailProviderIssue(
+      addIssue(
         ctx,
+        "MAIL_PROVIDER",
         `mail transport id "${id}" is declared by modules "${first}" and "${module}"`,
+        [],
       );
     }
   }
@@ -312,7 +326,7 @@ function reportUnknownProvider(
   }
   mailProviderIssue(
     ctx,
-    `unknown mail provider "${provider}"; known: ${known.join(", ")}${suggestion(provider, known)}`,
+    `unknown mail provider; known: ${known.join(", ")}${suggestion(provider, known)}`,
   );
 }
 
@@ -342,6 +356,7 @@ function reportDetection(
       ctx,
       variable,
       `${variable} is read by module "${module}", which is disabled`,
+      MAIL_SELECTORS,
     );
   }
   const notInstalled = MODULE_MAIL_TRANSPORT_HINTS.filter(
@@ -352,6 +367,7 @@ function reportDetection(
       ctx,
       variable,
       `${variable} is read by module "${module}", which is not installed; run npm run gato -- add ${module}`,
+      MAIL_SELECTORS,
     );
   }
 }

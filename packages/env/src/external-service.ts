@@ -97,6 +97,7 @@ function previousSecretNeedsSecret(names: ServiceVariableNames): EnvRule {
         code: "custom",
         path: [names.previousSecret],
         message: `needs ${names.secret}`,
+        params: { missing: [names.secret] },
       });
     }
   };
