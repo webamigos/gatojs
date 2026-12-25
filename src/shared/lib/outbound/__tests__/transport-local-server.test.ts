@@ -39,6 +39,21 @@ function send(
   );
 }
 
+const BROKEN_BODIES: [string, string][] = [
+  [
+    "in chunks",
+    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nfirst\r\n",
+  ],
+  [
+    "that ends with the connection",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nfirst",
+  ],
+  [
+    "shorter than its length",
+    "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nfirst",
+  ],
+];
+
 afterEach(async () => {
   await Promise.all(running.splice(0).map((server) => server.stop()));
 });
@@ -159,4 +174,32 @@ describe("sendOutbound to a local server: giving up", () => {
     expect(await failure).toBe(reason);
     await expect(server.firstSocketClosed).resolves.toBeUndefined();
   });
+});
+
+describe("sendOutbound to a local server: a connection reset", () => {
+  it("after the whole answer gives that answer", async () => {
+    const server = await serve((response) => {
+      const { socket } = response;
+      socket?.write("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nfirst");
+      setTimeout(() => socket?.resetAndDestroy(), 50);
+    });
+
+    const { body } = await send(server);
+
+    expect(body.toString("utf8")).toBe("first");
+  });
+
+  it.each(BROKEN_BODIES)(
+    "in the middle of a body %s ends with connect",
+    async (_name, answer) => {
+      const server = await serve((response) => {
+        const { socket } = response;
+        socket?.write(answer);
+        setTimeout(() => socket?.resetAndDestroy(), 50);
+      });
+
+      await expect(send(server)).rejects.toHaveProperty("code", "connect");
+      expect(server.received).toHaveLength(1);
+    },
+  );
 });

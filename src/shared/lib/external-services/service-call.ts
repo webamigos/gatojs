@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { ExternalServiceEnv } from "@gatojs/env";
 import type { z } from "zod";
 import { operatorAddressPolicy } from "@/shared/lib/outbound/operator-policy";
 import { SafeFetchError } from "@/shared/lib/outbound/safe-fetch-error";
@@ -9,59 +8,28 @@ import {
   type OutboundRequest,
 } from "@/shared/lib/outbound/transport";
 import { attemptLimits, callTimeoutMs } from "./call-limits";
-import type { ServiceContext } from "./caller-context";
-import type { ExternalServiceDefinition } from "./define-external-service";
-import { reportServiceCall, type ServiceCallProblem } from "./observe";
 import { prepareRequest, signRequest } from "./prepared-request";
 import { parseResponse } from "./response-body";
+import { errorForStatus } from "./response-error";
+import { clientMayRepeat, waitBeforeRetryMs } from "./retry-policy";
 import {
-  errorForMissingConfiguration,
-  errorForStatus,
-  errorForTransport,
-  errorForUnexpectedBody,
-  transportProblem,
-  withoutRetry,
-} from "./response-error";
-import {
-  clientMayRepeat,
-  isRepeatable,
-  waitBeforeRetryMs,
-} from "./retry-policy";
-import type { ServiceCallError } from "./service-call-error";
-import type { ServiceRequest, ServiceResponse } from "./service-request";
-import {
-  transportOverrideFor,
-  type TransportOverride,
-} from "./transport-override";
+  isSuccess,
+  runServiceCall,
+  transportFailure,
+  unexpectedBody,
+  type AttemptResult,
+  type CallEnding,
+  type ServiceCall,
+  type ServiceConnection,
+} from "./run-service-call";
+import type { ServiceResponse } from "./service-request";
+import type { TransportOverride } from "./transport-override";
 
-export interface ServiceCall<R extends z.ZodType | null> {
-  definition: ExternalServiceDefinition;
-  context: ServiceContext;
-  request: ServiceRequest<R>;
-  signal: AbortSignal | undefined;
-}
-
-interface Failure {
-  ok: false;
-  error: ServiceCallError;
-  problem?: ServiceCallProblem;
-  retryAfter?: string;
-}
-
-type AttemptResult<T> = { ok: true; status: number; value: T } | Failure;
-
-interface CallEnding<T> {
-  result: AttemptResult<T>;
-  attempts: number;
-  requestId: string | null;
-}
-
-async function readAnswer<R extends z.ZodType | null>(
+export async function readAnswer<R extends z.ZodType | null>(
   { definition, request }: ServiceCall<R>,
   { status, headers, body }: OutboundAnswer,
 ): Promise<AttemptResult<ServiceResponse<R>>> {
-  const isSuccess = status >= 200 && status < 300;
-  if (!isSuccess) {
+  if (!isSuccess(status)) {
     return {
       ok: false,
       error: errorForStatus(definition.id, status, body, request.errors ?? {}),
@@ -70,23 +38,9 @@ async function readAnswer<R extends z.ZodType | null>(
   }
 
   const parsed = await parseResponse(request.response, body);
-  if (!parsed.ok) {
-    return {
-      ok: false,
-      error: errorForUnexpectedBody(definition.id, status),
-      problem: parsed.problem,
-    };
-  }
-
-  return { ok: true, status, value: parsed.value };
-}
-
-function transportFailure(service: string, error: unknown): Failure {
-  return {
-    ok: false,
-    error: errorForTransport(service, error),
-    problem: transportProblem(error),
-  };
+  return parsed.ok
+    ? { ok: true, status, value: parsed.value }
+    : unexpectedBody(definition.id, status, parsed.problem);
 }
 
 async function sendOnce<R extends z.ZodType | null>(
@@ -143,9 +97,7 @@ function waitFor(
 
 async function sendWithRetries<R extends z.ZodType | null>(
   call: ServiceCall<R>,
-  env: ExternalServiceEnv,
-  startedAt: number,
-  override: TransportOverride | undefined,
+  { env, override, startedAt }: ServiceConnection,
 ): Promise<CallEnding<ServiceResponse<R>>> {
   const { definition, request, signal } = call;
   const prepared = prepareRequest(call, env);
@@ -180,70 +132,8 @@ async function sendWithRetries<R extends z.ZodType | null>(
   }
 }
 
-function notConfigured(service: string): CallEnding<never> {
-  return {
-    result: {
-      ok: false,
-      error: errorForMissingConfiguration(service),
-      problem: "not-configured",
-    },
-    attempts: 0,
-    requestId: null,
-  };
-}
-
-function report<R extends z.ZodType | null>(
-  { context, request }: ServiceCall<R>,
-  { result, attempts, requestId }: CallEnding<ServiceResponse<R>>,
-  startedAt: number,
-): void {
-  const { actor } = context;
-  const answer = result.ok
-    ? { status: result.status, code: null, problem: null }
-    : {
-        status: result.error.status,
-        code: result.error.code,
-        problem: result.problem ?? null,
-      };
-
-  reportServiceCall({
-    service: context.service,
-    method: request.method,
-    path: request.path,
-    ...answer,
-    attempts,
-    durationMs: Math.round(performance.now() - startedAt),
-    requestId,
-    organizationId: context.organizationId,
-    actorUserId: actor.type === "user" ? actor.userId : null,
-  });
-}
-
-export async function callService<R extends z.ZodType | null>(
+export function callService<R extends z.ZodType | null>(
   call: ServiceCall<R>,
 ): Promise<ServiceResponse<R>> {
-  const { definition, request, signal } = call;
-  // WHY: the caller can change its request object while the call is running.
-  const mayRepeatLater = isRepeatable(request);
-  const startedAt = performance.now();
-  const override = transportOverrideFor(definition.id);
-  const env = override === undefined ? definition.env() : override.env;
-  const ending =
-    env === null
-      ? notConfigured(definition.id)
-      : await sendWithRetries(call, env, startedAt, override);
-
-  if (!ending.result.ok) {
-    // WHY: an aborted call is not a failure of the service; the caller gets its own abort reason and no log.
-    signal?.throwIfAborted();
-  }
-
-  report(call, ending, startedAt);
-
-  if (!ending.result.ok) {
-    const { error } = ending.result;
-    throw mayRepeatLater ? error : withoutRetry(error);
-  }
-
-  return ending.result.value;
+  return runServiceCall(call, sendWithRetries);
 }

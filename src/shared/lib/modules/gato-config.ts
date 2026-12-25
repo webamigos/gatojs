@@ -31,6 +31,7 @@ import type {
 } from "./define-module";
 import { appProblems, type GatoApp } from "./gato-config-app";
 import { authProblems, type GatoAuth } from "./gato-config-auth";
+import type { GatoDev } from "./gato-config-dev";
 import { securityProblems, type GatoSecurity } from "./gato-config-security";
 
 export interface GatoNavOverride {
@@ -124,6 +125,7 @@ export interface GatoConfig {
   security?: GatoSecurity;
   auth?: GatoAuth;
   organizationRoles?: Record<string, GatoOrganizationRole>;
+  dev?: GatoDev;
 }
 
 type CatalogKeyedMap<K extends string, V> = [K] extends [never]

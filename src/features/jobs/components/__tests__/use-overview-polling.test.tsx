@@ -13,16 +13,30 @@ vi.mock("next/navigation", () => ({
   useRouter: () => routerState.current,
 }));
 
-import {
-  OVERVIEW_POLL_HIDDEN_MS,
-  OVERVIEW_POLL_VISIBLE_MS,
-  useOverviewPolling,
-} from "../use-overview-polling";
+import { useOverviewPolling } from "../use-overview-polling";
 
 function setVisibility(state: "visible" | "hidden"): void {
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
     get: () => state,
+  });
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => state === "hidden",
+  });
+}
+
+async function changeTab(state: "visible" | "hidden"): Promise<void> {
+  await act(async () => {
+    setVisibility(state);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
+async function advance(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
   });
 }
 
@@ -35,87 +49,80 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  Reflect.deleteProperty(document, "visibilityState");
+  Reflect.deleteProperty(document, "hidden");
 });
 
 describe("useOverviewPolling", () => {
-  it("polls every 5 000 ms while the tab is visible", () => {
-    expect(OVERVIEW_POLL_VISIBLE_MS).toBe(5000);
-  });
-
-  it("polls every 30 000 ms while the tab is hidden", () => {
-    expect(OVERVIEW_POLL_HIDDEN_MS).toBe(30000);
-  });
-
-  it("does not refresh before the visible interval elapses", () => {
+  it("does not refresh before 5 000 ms on a visible tab", async () => {
     renderHook(() => useOverviewPolling());
 
-    act(() => {
-      vi.advanceTimersByTime(4999);
-    });
+    await advance(4999);
 
     expect(mockRefresh).not.toHaveBeenCalled();
   });
 
-  it("refreshes once after 5 000 ms on a visible tab", () => {
+  it("refreshes once after 5 000 ms on a visible tab", async () => {
     renderHook(() => useOverviewPolling());
 
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
+    await advance(5000);
 
     expect(mockRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it("refreshes twice after 10 000 ms on a visible tab", () => {
+  it("keeps refreshing every 5 000 ms on a visible tab", async () => {
     renderHook(() => useOverviewPolling());
 
-    act(() => {
-      vi.advanceTimersByTime(10_000);
-    });
+    await advance(10_000);
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
 
+    await advance(50_000);
+    expect(mockRefresh).toHaveBeenCalledTimes(12);
+  });
+
+  it("does not refresh in a tab that is hidden from the start", async () => {
+    setVisibility("hidden");
+    renderHook(() => useOverviewPolling());
+
+    await advance(600_000);
+
+    expect(mockRefresh).not.toHaveBeenCalled();
+  });
+
+  it("stops when the tab is hidden and refreshes once at once when it is visible again", async () => {
+    renderHook(() => useOverviewPolling());
+    await advance(7000);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+
+    await changeTab("hidden");
+    await advance(600_000);
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+
+    await changeTab("visible");
     expect(mockRefresh).toHaveBeenCalledTimes(2);
   });
 
-  it("does not refresh at 29 999 ms on a hidden tab", () => {
+  it("returns to the 5 000 ms cadence after the refresh made on return", async () => {
     setVisibility("hidden");
     renderHook(() => useOverviewPolling());
+    await advance(20_000);
 
-    act(() => {
-      vi.advanceTimersByTime(29_999);
-    });
-
-    expect(mockRefresh).not.toHaveBeenCalled();
-  });
-
-  it("refreshes once at 30 000 ms on a hidden tab", () => {
-    setVisibility("hidden");
-    renderHook(() => useOverviewPolling());
-
-    act(() => {
-      vi.advanceTimersByTime(30_000);
-    });
-
+    await changeTab("visible");
     expect(mockRefresh).toHaveBeenCalledTimes(1);
-  });
 
-  it("refreshes only once in 60 000 ms minus one tick on a hidden tab", () => {
-    setVisibility("hidden");
-    renderHook(() => useOverviewPolling());
-
-    act(() => {
-      vi.advanceTimersByTime(59_999);
-    });
-
+    await advance(4999);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(mockRefresh).toHaveBeenCalledTimes(2);
   });
 
-  it("stops refreshing after unmount", () => {
+  it("stops refreshing after unmount", async () => {
     const { unmount } = renderHook(() => useOverviewPolling());
 
     unmount();
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
+    await advance(60_000);
+    await changeTab("hidden");
+    await changeTab("visible");
 
     expect(mockRefresh).not.toHaveBeenCalled();
   });
@@ -128,48 +135,7 @@ describe("useOverviewPolling", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("re-reads the visibility when it schedules the next tick", () => {
-    renderHook(() => useOverviewPolling());
-
-    act(() => {
-      vi.advanceTimersByTime(7000);
-    });
-    setVisibility("hidden");
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-    expect(mockRefresh).toHaveBeenCalledTimes(2);
-
-    act(() => {
-      vi.advanceTimersByTime(29_999);
-    });
-    expect(mockRefresh).toHaveBeenCalledTimes(2);
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(mockRefresh).toHaveBeenCalledTimes(3);
-  });
-
-  it("returns to the visible interval once the tab is visible again at the next tick", () => {
-    setVisibility("hidden");
-    renderHook(() => useOverviewPolling());
-
-    act(() => {
-      vi.advanceTimersByTime(20_000);
-    });
-    setVisibility("visible");
-    act(() => {
-      vi.advanceTimersByTime(10_000);
-    });
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(mockRefresh).toHaveBeenCalledTimes(2);
-  });
-
-  it("restarts with a single timer when the router instance changes", () => {
+  it("refreshes only the newest router when the router instance changes", async () => {
     const oldRefresh = vi.fn();
     routerState.current = { refresh: oldRefresh };
     const { rerender } = renderHook(() => useOverviewPolling());
@@ -179,19 +145,17 @@ describe("useOverviewPolling", () => {
     rerender();
 
     expect(vi.getTimerCount()).toBe(1);
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
+    await advance(5000);
     expect(oldRefresh).not.toHaveBeenCalled();
     expect(newRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the same timer across rerenders with the same router", () => {
-    renderHook(() => useOverviewPolling()).rerender();
+  it("does not restart the 5 000 ms wait when the page renders again", async () => {
+    const { rerender } = renderHook(() => useOverviewPolling());
 
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
+    await advance(4000);
+    rerender();
+    await advance(1000);
 
     expect(vi.getTimerCount()).toBe(1);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
