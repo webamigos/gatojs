@@ -66,7 +66,7 @@ export async function adminRemove(options: AdminRemoveOptions): Promise<void> {
 
   if (await hasSecondaryStorage()) {
     throw new AdminRemoveError(
-      "Secondary storage keeps sessions; remove the user from the admin panel",
+      "Secondary storage keeps sessions that this script cannot end; removing a user is not supported with secondaryStorage",
     );
   }
 

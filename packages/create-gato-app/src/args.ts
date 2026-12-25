@@ -486,9 +486,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     if (
       tokens.some((token) => token.kind === "option" && token.name === alias)
     ) {
-      process.stderr.write(
-        `--${alias} is deprecated; use --${replacement} (removed in create-gato-app 0.5.0)\n`,
-      );
+      process.stderr.write(`--${alias} is deprecated; use --${replacement}\n`);
     }
   }
   const [target, unexpected] = positionals;

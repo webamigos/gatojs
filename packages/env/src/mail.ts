@@ -320,7 +320,7 @@ function reportUnknownProvider(
   if (hint !== undefined) {
     mailProviderIssue(
       ctx,
-      `mail transport "${provider}" is provided by module "${hint.module}"; run npm run gato -- add ${hint.module}`,
+      `mail transport "${provider}" is provided by module "${hint.module}"; run npx gato add ${hint.module}`,
     );
     return;
   }
@@ -366,7 +366,7 @@ function reportDetection(
     addIssue(
       ctx,
       variable,
-      `${variable} is read by module "${module}", which is not installed; run npm run gato -- add ${module}`,
+      `${variable} is read by module "${module}", which is not installed; run npx gato add ${module}`,
       MAIL_SELECTORS,
     );
   }

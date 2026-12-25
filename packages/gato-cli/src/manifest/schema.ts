@@ -30,7 +30,7 @@ export function notARelationMessage(
   moduleName: string,
   relation: { model: string; field: string },
 ): string {
-  return `Module "${moduleName}": schemaRelations line "${relation.field}" on model ${relation.model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).`;
+  return `Module "${moduleName}": schemaRelations line "${relation.field}" on model ${relation.model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).`;
 }
 
 export const moduleManifestSchema = z

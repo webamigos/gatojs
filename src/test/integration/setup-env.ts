@@ -6,7 +6,7 @@ Object.assign(process.env, {
   DATABASE_URL: integrationDatabaseUrl(),
   BETTER_AUTH_SECRET: "integration-secret-".padEnd(48, "x"),
   APP_URL: "http://localhost:3000",
-  EMAIL_FROM: "WA Test <noreply@example.com>",
+  EMAIL_FROM: "Gato Test <noreply@example.com>",
   API_KEY_PEPPER: "integration-pepper-".padEnd(48, "x"),
   ENCRYPTION_MASTER_KEY: "1f".repeat(32),
   STORAGE_PROVIDER: "s3",

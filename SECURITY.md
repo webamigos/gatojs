@@ -1,6 +1,6 @@
 # Security policy
 
-GatoJS is a kit for multi-tenant business applications: sign-in, organizations, roles, invitations and an admin panel. A vulnerability here usually lands in every project built from it, so we take reports seriously.
+GatoJS is a starter kit for multi-tenant business applications: sign-in, organizations, roles, invitations and an admin panel. A vulnerability here usually lands in every project built from it, so we take reports seriously.
 
 ## Reporting a vulnerability
 

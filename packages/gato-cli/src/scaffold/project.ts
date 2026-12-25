@@ -5,7 +5,7 @@ import { GATO_STATE_PATH, readState } from "../manifest/state.js";
 import type { ProjectFacts } from "./types.js";
 
 export const GATOJS_REPOSITORY_MESSAGE =
-  "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-kit-module";
+  "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-module";
 
 export class ScaffoldRefusal extends Error {
   name = "ScaffoldRefusal";

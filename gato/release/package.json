@@ -1,5 +1,5 @@
 {
-  "name": "@wa-kit/release",
+  "name": "@gatojs/release",
   "version": "0.0.0",
   "private": true,
   "type": "module",

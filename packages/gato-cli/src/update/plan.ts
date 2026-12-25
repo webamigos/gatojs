@@ -68,7 +68,7 @@ async function decideAdded(
   }
   return {
     file: planned(path, "conflict", {
-      reason: "project file at the path of a new kit file",
+      reason: "project file at the path of a new GatoJS file",
     }),
     mismatchedBase: false,
   };
@@ -94,7 +94,7 @@ async function mergeChanged(
   });
   if ("binary" in merged) {
     return planned(path, "conflict", {
-      reason: "binary file changed in both the project and the kit",
+      reason: "binary file changed in both the project and GatoJS",
     });
   }
   if (merged.conflicts > 0) {
@@ -130,7 +130,7 @@ async function decideExisting(
       return UNCHANGED;
     }
     return {
-      file: undecided(path, "deleted in the project, changed in the kit"),
+      file: undecided(path, "deleted in the project, changed in GatoJS"),
       mismatchedBase: false,
     };
   }
@@ -148,7 +148,7 @@ async function decideExisting(
   if (!kit) {
     const file = projectEqualsBase
       ? planned(path, "removed")
-      : undecided(path, "changed in the project, deleted in the kit");
+      : undecided(path, "changed in the project, deleted in GatoJS");
     return { file, mismatchedBase };
   }
   if (projectEqualsBase) {

@@ -33,7 +33,7 @@ export async function withoutTenantScope<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
   if (reason.trim() === "") {
-    throw new Error("withoutTenantScope wymaga niepustego powodu");
+    throw new Error("withoutTenantScope needs a non-empty reason");
   }
   if (currentOrganizationScope() !== undefined) {
     throw new Error("withoutTenantScope is not allowed in an organization job");
