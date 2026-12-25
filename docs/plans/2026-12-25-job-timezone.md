@@ -35,7 +35,7 @@ A second, separate problem: four integration test files of the core and `api-key
 
 ## T2. The impersonation notice uses the app default
 
-**File:** `src/features/users/subscribers.ts` (loaded by the registry, so it imports the registry dynamically, like `send-email.ts`; no Next or React).
+**Files:** `src/features/users/subscribers.ts` and a small helper next to it. The registry loads the subscribers, and `impersonation-notice-worker-safety.test.ts` forbids `import(` in that file, so the helper imports the registry dynamically, like `impersonation-notice-enabled.ts`. No Next or React.
 
 **Behaviors**
 
@@ -55,7 +55,7 @@ They follow the rule of the `jobs` tests: `describe.skipIf(!process.env.INTEGRAT
 
 1. Without `INTEGRATION_REDIS_URL` and with no Redis on the machine, the four files pass, with the Redis groups skipped
 2. With it, every test runs, as before; the number of tests does not change
-3. The documentation of the integration tests says that the variable turns these tests on
+3. `README.md` (next to the sentence about `npm run test:integration`) and `docs/19-jobs-module.md` say that `INTEGRATION_REDIS_URL` turns on the tests that need Redis, and that they are skipped without it. `AGENTS.md` has no room for it
 
 ## Versions
 
