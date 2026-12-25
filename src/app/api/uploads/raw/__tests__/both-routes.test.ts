@@ -257,6 +257,22 @@ describe.each(routes)("text formats on the %s route", (_, send) => {
   });
 });
 
+describe.each(routes)("a file name on the %s route", (_, send) => {
+  it.each([
+    ["a zero character", "report\u0000.pdf"],
+    ["a tab", "report\u0009.pdf"],
+    ["the last control character below a space", "report\u001f.pdf"],
+    ["a delete character", "report\u007f.pdf"],
+    ["a control character above ASCII", "report\u0085.pdf"],
+  ])("is refused with 400 when it contains %s", async (_case, fileName) => {
+    const response = await send({ file: PDF, fileName, purpose: "scan" });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_input" });
+    expect(world.traces()).toEqual(NO_TRACES);
+  });
+});
+
 describe.each(routes)("office files on the %s route", (_, send) => {
   it.each([
     ["report.docx", "docx", WORD_TYPE, wordFile],

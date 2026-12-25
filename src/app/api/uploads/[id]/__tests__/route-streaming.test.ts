@@ -101,10 +101,26 @@ function objectThatStopsAfterThreeBytes(): ReadableStream<Uint8Array> {
   );
 }
 
-function get(id = UPLOAD_ID): Promise<Response> {
-  return GET(new Request(`http://localhost/api/uploads/${id}`), {
+function get(id = UPLOAD_ID, signal?: AbortSignal): Promise<Response> {
+  return GET(new Request(`http://localhost/api/uploads/${id}`, { signal }), {
     params: Promise.resolve({ id }),
   });
+}
+
+function openStorageSlowly(body: () => ReadableStream<Uint8Array>) {
+  let finishOpening: () => void = () => undefined;
+  const ready = new Promise<void>((resolve) => {
+    finishOpening = resolve;
+  });
+  reset = installStorage({
+    ...createInMemoryStorage(),
+    getStream: async (key) => {
+      opened(key);
+      await ready;
+      return { body: body(), contentType: "text/html", contentLength: 6 };
+    },
+  }).reset;
+  return { finishOpening };
 }
 
 beforeEach(() => {
@@ -223,4 +239,95 @@ describe("GET /api/uploads/[id] as a stream", () => {
       expect(opened).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("a caller of GET /api/uploads/[id] who leaves", () => {
+  const unhandled = vi.fn<(reason: unknown) => void>();
+
+  beforeEach(() => {
+    process.on("unhandledRejection", unhandled);
+  });
+
+  afterEach(() => {
+    process.off("unhandledRejection", unhandled);
+  });
+
+  it("while the object is being opened leaves no object stream open", async () => {
+    const caller = new AbortController();
+    const storage = openStorageSlowly(objectThatStopsAfterThreeBytes);
+    const answer = get(UPLOAD_ID, caller.signal).catch(() => null);
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+
+    caller.abort();
+    storage.finishOpening();
+    await answer;
+
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledTimes(1));
+    await delay(20);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("before the request is handled leaves no object stream open", async () => {
+    openStorage(objectThatStopsAfterThreeBytes);
+
+    await get(UPLOAD_ID, AbortSignal.abort()).catch(() => null);
+    await delay(20);
+
+    expect(cancelled).toHaveBeenCalledTimes(opened.mock.calls.length);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("before the first byte is read has the object stream cancelled", async () => {
+    const caller = new AbortController();
+    openStorage(objectThatStopsAfterThreeBytes);
+    const response = await get(UPLOAD_ID, caller.signal);
+    expect(response.status).toBe(200);
+    expect(cancelled).not.toHaveBeenCalled();
+
+    caller.abort();
+
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledTimes(1));
+    await delay(20);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("in the middle has the object stream cancelled once, also when the server cancels the body too", async () => {
+    const caller = new AbortController();
+    openStorage(objectThatStopsAfterThreeBytes);
+    const response = await get(UPLOAD_ID, caller.signal);
+    const reader = response.body!.getReader();
+    await reader.read();
+
+    caller.abort();
+    await reader.cancel().catch(() => undefined);
+
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledTimes(1));
+    await delay(20);
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("after the last byte changes nothing", async () => {
+    const caller = new AbortController();
+    openStorage(
+      () =>
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(bytes("abcdef"));
+            controller.close();
+          },
+          cancel: () => cancelled(),
+        }),
+    );
+    const response = await get(UPLOAD_ID, caller.signal);
+    const content = await response.text();
+
+    caller.abort();
+    await delay(20);
+
+    expect(response.status).toBe(200);
+    expect(content).toBe("abcdef");
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(unhandled).not.toHaveBeenCalled();
+  });
 });

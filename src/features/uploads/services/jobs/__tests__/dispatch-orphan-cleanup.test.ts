@@ -495,4 +495,32 @@ describe("dispatchOrphanCleanup unfinished writes", () => {
 
     expect(fake.staleWriteLimits).toEqual([A_DAY_BEFORE]);
   });
+
+  it("removes them also when the purge stops at its limit", async () => {
+    addOrganization(ALIVE);
+    seedObject(GONE);
+    seedObject(GONE_TWO);
+
+    await expect(dispatch({ maxOrganizationsPerRun: 1 })).rejects.toThrow(
+      JobFailure,
+    );
+
+    expect(fake.staleWriteLimits).toEqual([A_DAY_BEFORE]);
+    expect(fake.deletedKeys).toEqual([]);
+  });
+
+  it("removes them before it looks for deleted organizations", async () => {
+    addOrganization(ALIVE);
+    seedObject(GONE);
+    const removalsBeforeTheListing: number[] = [];
+    fake.hooks.afterListPrefixes = () => {
+      removalsBeforeTheListing.push(fake.staleWriteLimits.length);
+    };
+
+    await dispatch();
+
+    expect(removalsBeforeTheListing[0]).toBe(1);
+    expect(fake.staleWriteLimits).toEqual([A_DAY_BEFORE]);
+    expect(fake.keys()).toEqual([]);
+  });
 });

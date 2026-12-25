@@ -340,6 +340,58 @@ describe("a sender that goes away", () => {
     expect(world.traces()).toEqual(NO_TRACES);
   });
 
+  it.each([
+    ["before the type is known", "?purpose=table", 10, "2000000"],
+    ["after the write started", "?purpose=table", HEAD_AND_MORE, "2000000"],
+    ["while an image is read into memory", "?purpose=photo", 10, "1000000"],
+  ])(
+    "is answered with 499 and an empty body %s",
+    async (_, query, sent, length) => {
+      const caller = new AbortController();
+      const body = trackedBody([new Uint8Array(sent).fill(97), silence]);
+      const answer = POST(
+        rawRequest({
+          body: body.stream,
+          query,
+          headers: { ...CSV_HEADERS, "content-length": length },
+          signal: caller.signal,
+        }),
+      );
+      await vi.waitFor(() => expect(body.seen.bytes).toBe(sent));
+      await delay(50);
+
+      body.fail(SEVERED);
+      caller.abort();
+
+      const response = await answer;
+      expect(response.status).toBe(499);
+      expect(await response.text()).toBe("");
+      expect(world.traces()).toEqual(NO_TRACES);
+    },
+  );
+
+  it("is answered with 499 and an empty body when only the signal of the request tells it", async () => {
+    const caller = new AbortController();
+    const body = trackedBody([new Uint8Array(HEAD_AND_MORE).fill(97), silence]);
+    const answer = POST(
+      rawRequest({
+        body: body.stream,
+        query: "?purpose=table",
+        headers: { ...CSV_HEADERS, "content-length": "2000000" },
+        signal: caller.signal,
+      }),
+    );
+    await vi.waitFor(() => expect(body.seen.bytes).toBe(HEAD_AND_MORE));
+    await delay(50);
+
+    caller.abort();
+
+    const response = await answer;
+    expect(response.status).toBe(499);
+    expect(await response.text()).toBe("");
+    expect(world.traces()).toEqual(NO_TRACES);
+  });
+
   it("writes no row before the object is complete", async () => {
     let finish: () => void = () => undefined;
     const finished = new Promise<void>((resolve) => {

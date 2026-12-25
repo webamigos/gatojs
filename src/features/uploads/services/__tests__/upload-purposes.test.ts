@@ -151,6 +151,102 @@ describe("listUploadPurposes", () => {
     },
   );
 
+  describe.each([
+    "text/xsl",
+    "TEXT/XSL",
+    "text/xsl; charset=utf-8",
+    "Text/CSS",
+    "text/css;charset=utf-8",
+    "text/css ; charset=utf-8",
+    "Application/JavaScript",
+    "application/x-javascript",
+    "text/javascript1.5",
+    "text/javascript; charset=utf-8",
+    "application/ecmascript",
+    "text/x-ecmascript",
+    "text/ECMAScript",
+    "text/jscript",
+    "text/JScript; version=1",
+    "text/livescript",
+    "text/LiveScript",
+    "application/rss+xml",
+    "application/atom+xml; charset=utf-8",
+    "Application/MathML+XML",
+    "model/x3d+xml",
+    "image/xml",
+    "Application/XML;charset=utf-8",
+  ])("the type %s that a browser can run", (mimeType) => {
+    const refusal =
+      /^Upload purpose notes declares forbidden type (text|application|image|model)\//i;
+    const notes = { key: "notes", maxBytes: 10, visibility: "organization" };
+
+    it("stops the app when it is in mimeTypes", () => {
+      setModules([{ ...notes, mimeTypes: ["image/png", mimeType] }]);
+
+      expect(() => validateUploadPurposes()).toThrow(refusal);
+      expect(() => listUploadPurposes()).toThrow(refusal);
+    });
+
+    it("stops the app when it is one of the textFormats", () => {
+      setModules([
+        {
+          ...notes,
+          mimeTypes: [],
+          textFormats: [{ mimeType, extension: "txt" }],
+        },
+      ]);
+
+      expect(() => validateUploadPurposes()).toThrow(refusal);
+      expect(() => listUploadPurposes()).toThrow(refusal);
+    });
+  });
+
+  test.prop([
+    fc.constantFrom("javascript", "ecmascript", "jscript", "livescript"),
+    fc.stringMatching(/^[a-z0-9.-]{0,8}$/),
+    fc.stringMatching(/^[a-z0-9.-]{0,8}$/),
+    fc.constantFrom("mimeTypes", "textFormats"),
+  ])(
+    "stops the app for every type whose name contains the name of a script language",
+    (script, before, after, list) => {
+      const mimeType = `text/${before}${script}${after}`;
+      setModules([
+        {
+          key: "notes",
+          maxBytes: 10,
+          visibility: "organization",
+          mimeTypes: list === "mimeTypes" ? [mimeType] : [],
+          textFormats:
+            list === "textFormats" ? [{ mimeType, extension: "txt" }] : [],
+        },
+      ]);
+
+      expect(() => validateUploadPurposes()).toThrow(
+        /^Upload purpose notes declares forbidden type text\//,
+      );
+    },
+  );
+
+  it.each([
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/json",
+    "application/postscript",
+    "text/plain; note=text/javascript",
+  ])("accepts %s, which only looks like a forbidden type", (mimeType) => {
+    setModules([
+      {
+        key: "notes",
+        mimeTypes: [mimeType],
+        textFormats: [{ mimeType, extension: "txt" }],
+        maxBytes: 10,
+        visibility: "organization",
+      },
+    ]);
+
+    expect(() => validateUploadPurposes()).not.toThrow();
+    expect(listUploadPurposes()).toHaveLength(1);
+  });
+
   it("accepts text formats that are not forbidden and returns them with the purpose", () => {
     const calendar = {
       key: "calendar",

@@ -204,6 +204,15 @@ describe("the order of the refusals of the raw route", () => {
     ["is not percent-encoded correctly", "%E0%A4%A"],
     ["ends in the middle of an escape", "report%"],
     ["has 256 characters after decoding", "%C5%BC".repeat(256)],
+    ["contains a zero character", "report%00.pdf"],
+    ["contains a tab", "report%09.pdf"],
+    ["contains a line feed", "report%0A.pdf"],
+    ["contains a carriage return", "report%0D.pdf"],
+    ["starts with a control character", "%01report.pdf"],
+    ["ends with the last control character below a space", "report.pdf%1F"],
+    ["contains a delete character", "report%7F.pdf"],
+    ["contains the first control character above ASCII", "report%C2%80.pdf"],
+    ["contains the last control character above ASCII", "report%C2%9F.pdf"],
   ])(
     "answers 400 invalid_input when x-file-name %s, before it looks at the purpose and the size",
     async (_, fileName) => {
@@ -233,10 +242,15 @@ describe("the order of the refusals of the raw route", () => {
     },
   );
 
-  it("stores nothing without a purpose", async () => {
-    const refusal = await refusalOf({ "content-length": "10" }, "");
-
-    expect(refusal).toMatchObject({ status: 400, bytesRead: 0 });
+  it.each([
+    ["without a query", ""],
+    ["with a query that has no purpose", "?fileName=report.pdf"],
+  ])("answers 400 invalid_input %s", async (_, query) => {
+    expect(await refusalOf({ "content-length": "10" }, query)).toEqual({
+      status: 400,
+      body: { error: "invalid_input" },
+      bytesRead: 0,
+    });
     expect(world.traces()).toEqual(NO_TRACES);
   });
 
@@ -325,6 +339,17 @@ describe("the file name of the raw route", () => {
     await upload({ "x-file-name": "100%2525%20%C5%BC+a%2Fb.pdf" });
 
     expect(storedName()).toBe("100%25 ż+a/b.pdf");
+  });
+
+  it.each([
+    ["a space", "%20report%20.pdf", " report .pdf"],
+    ["the last character before delete", "report%7E.pdf", "report~.pdf"],
+    ["a space that does not break", "report%C2%A0.pdf", "report\u00a0.pdf"],
+  ])("accepts %s, next to the control characters", async (_, sent, name) => {
+    const { status } = await upload({ "x-file-name": sent });
+
+    expect(status).toBe(201);
+    expect(storedName()).toBe(name);
   });
 
   it("accepts 255 characters that take three times as many bytes", async () => {

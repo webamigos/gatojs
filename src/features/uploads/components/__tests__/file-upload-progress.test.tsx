@@ -188,6 +188,39 @@ describe("FileUpload while it sends", () => {
   });
 });
 
+describe("FileUpload with an empty file", () => {
+  async function chooseEmptyFile(): Promise<FakeXmlHttpRequest> {
+    await userEvent.setup().upload(fileInput(), new File([], "plan.ics"));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    return requests[0]!;
+  }
+
+  it("never shows NaN as the progress", async () => {
+    renderUpload();
+    const request = await chooseEmptyFile();
+
+    act(() => request.progress(0, 0));
+
+    expect(document.body.innerHTML).not.toContain("NaN");
+    expect(screen.getByText(/^(0|100)% sent$/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("progressbar").getAttribute("aria-valuenow"),
+    ).toMatch(/^(0|100)$/);
+  });
+
+  it("shows the general error when the server refuses it", async () => {
+    renderUpload();
+    const request = await chooseEmptyFile();
+    act(() => request.progress(0, 0));
+
+    act(() => request.answer(400, { error: "empty" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+    expect(onUploaded).not.toHaveBeenCalled();
+    await waitFor(expectReadyForAnotherFile);
+  });
+});
+
 describe("FileUpload that is cancelled", () => {
   it("stops the request, shows no error and sends another file", async () => {
     renderUpload();
@@ -318,6 +351,29 @@ describe("FileUpload on a connection that breaks", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Unsupported file type",
     );
+  });
+
+  it.each([
+    ["502 after 295 seconds", 502, 295_000, TOO_SLOW],
+    ["504 after 295 seconds", 504, 295_000, TOO_SLOW],
+    ["504 after 5 minutes", 504, 300_000, TOO_SLOW],
+    ["502 one millisecond before 295 seconds", 502, 294_999, GENERIC],
+    ["504 one millisecond before 295 seconds", 504, 294_999, GENERIC],
+    ["502 at once", 502, 0, GENERIC],
+    ["500 after 295 seconds", 500, 295_000, GENERIC],
+    ["408 one millisecond before 295 seconds", 408, 294_999, TOO_SLOW],
+    ["408 after 295 seconds", 408, 295_000, TOO_SLOW],
+  ])("is answered with %s", async (_, status, milliseconds, message) => {
+    startClock();
+    renderUpload();
+    const request = await choose();
+
+    vi.advanceTimersByTime(milliseconds);
+    act(() => request.answer(status, "<html>Bad gateway</html>"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(onUploaded).not.toHaveBeenCalled();
+    await waitFor(expectReadyForAnotherFile);
   });
 
   it("does not count the time of an earlier file", async () => {

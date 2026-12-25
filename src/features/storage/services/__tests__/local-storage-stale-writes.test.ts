@@ -8,7 +8,11 @@ import { openSource, outcomeOf, text } from "./object-stream-contract";
 type FileSystem = typeof import("node:fs/promises");
 
 const { disk } = vi.hoisted(() => ({
-  disk: { afterListing: null as null | (() => Promise<void>) },
+  disk: {
+    afterListing: null as null | (() => Promise<void>),
+    beforeStat: null as null | ((file: string) => Promise<void>),
+    beforeRemoval: null as null | ((file: string) => Promise<void>),
+  },
 }));
 
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -20,7 +24,25 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     await disk.afterListing?.();
     return entries;
   };
-  return { ...actual, readdir, default: { ...actual, readdir } };
+  const watch =
+    (
+      name: "stat" | "lstat" | "unlink" | "rm",
+      hook: "beforeStat" | "beforeRemoval",
+    ) =>
+    async (...args: unknown[]) => {
+      await disk[hook]?.(String(args[0]));
+      return (
+        actual[name] as unknown as (...all: unknown[]) => Promise<unknown>
+      )(...args);
+    };
+  const watched = {
+    readdir,
+    stat: watch("stat", "beforeStat"),
+    lstat: watch("lstat", "beforeStat"),
+    unlink: watch("unlink", "beforeRemoval"),
+    rm: watch("rm", "beforeRemoval"),
+  };
+  return { ...actual, ...watched, default: { ...actual, ...watched } };
 });
 
 const fs = await vi.importActual<FileSystem>("node:fs/promises");
@@ -65,6 +87,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   disk.afterListing = null;
+  disk.beforeStat = null;
+  disk.beforeRemoval = null;
   await fs.rm(root, { recursive: true, force: true });
   await fs.rm(outside, { recursive: true, force: true });
 });
@@ -140,6 +164,30 @@ describe("local storage deleteStaleWrites", () => {
 
     expect(await filesIn(root)).toEqual([]);
   });
+
+  it.each(["beforeStat", "beforeRemoval"] as const)(
+    "removes the others when a temporary file disappears at the moment %s",
+    async (moment) => {
+      const names = [STALE, STALE_TOO, RUNNING];
+      for (const name of names) {
+        await place(`orgs/o1/exports/${name}`, ONE_HOUR_OLDER);
+      }
+      const vanished: string[] = [];
+      disk[moment] = async (file) => {
+        if (vanished.length === 0 && names.includes(path.basename(file))) {
+          vanished.push(file);
+          await fs.unlink(file);
+        }
+      };
+
+      await expect(storage.deleteStaleWrites(LIMIT)).resolves.toBeTypeOf(
+        "number",
+      );
+
+      expect(vanished).toHaveLength(1);
+      expect(await filesIn(root)).toEqual([]);
+    },
+  );
 
   it("does not disturb a write that is running", async () => {
     const source = openSource();
