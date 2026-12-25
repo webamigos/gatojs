@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SCAFFOLD_KINDS } from "../kinds/index.js";
 
-const KIND_NAMES = ["feature", "model", "query", "command", "page"];
+const KIND_NAMES = ["feature", "model", "query", "command", "page", "mcp-tool"];
 
 describe("SCAFFOLD_KINDS", () => {
   it("holds only kind objects with a known name, usage, positionals and a plan", () => {

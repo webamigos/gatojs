@@ -8,7 +8,9 @@ import { defaultLocale } from "@/i18n/config";
 import { authClient } from "@/shared/lib/auth/client";
 import { socialCallbackUrls } from "../lib/social-redirects";
 import { useAuthFormContext } from "./auth-form-context";
+import { OAuthRequestExpired } from "./oauth-request-expired";
 import { SocialProviderIcon } from "./social-provider-icon";
+import { useOAuthRequest } from "./use-oauth-request";
 
 interface SocialProviderButtonsProps {
   providers: readonly { id: string; label: string }[];
@@ -29,6 +31,7 @@ export function SocialProviderButtons({
 }: SocialProviderButtonsProps): ReactNode {
   const t = useTranslations("auth");
   const { collectSignupFields } = useAuthFormContext();
+  const oauthRequest = useOAuthRequest();
   const failureText = passwordEnabled
     ? t("error-social-generic")
     : t("error-social-generic-passwords-off");
@@ -61,6 +64,7 @@ export function SocialProviderButtons({
       invitationId,
       provider,
     });
+    oauthRequest.clearExpired();
     try {
       const result = await authClient.signIn.social({
         provider,
@@ -68,7 +72,7 @@ export function SocialProviderButtons({
         requestSignUp: mode === "sign-up",
         additionalData,
       });
-      if (result?.error) {
+      if (result?.error && !oauthRequest.noteExpired(result.error)) {
         toast.error(failureText);
       }
     } catch {
@@ -77,19 +81,22 @@ export function SocialProviderButtons({
   }
 
   return (
-    <div className="grid gap-2">
-      {providers.map(({ id, label }) => (
-        <Button
-          key={id}
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={() => start(id)}
-        >
-          <SocialProviderIcon providerId={id} />
-          {t("continue-with", { provider: label })}
-        </Button>
-      ))}
-    </div>
+    <>
+      {oauthRequest.expired && <OAuthRequestExpired />}
+      <div className="grid gap-2">
+        {providers.map(({ id, label }) => (
+          <Button
+            key={id}
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => start(id)}
+          >
+            <SocialProviderIcon providerId={id} />
+            {t("continue-with", { provider: label })}
+          </Button>
+        ))}
+      </div>
+    </>
   );
 }

@@ -116,6 +116,26 @@ describe("writeCallRows", () => {
     await expect(writeCallRows([rowOf(1)])).resolves.toEqual([rowOf(1)]);
   });
 
+  it.each([
+    ["a timeout", new Error("timeout")],
+    ["a lost connection", Object.assign(new Error("gone"), { code: "P1001" })],
+  ])(
+    "never writes or returns a row without its user after %s",
+    async (_name, error) => {
+      const userId = "0190a000-0000-4000-8000-0000000000d1";
+      createMany.mockRejectedValue(error);
+
+      await expect(writeCallRows([rowOf(1, { userId })])).resolves.toEqual([
+        rowOf(1, { userId }),
+      ]);
+      expect(
+        inserts().every(({ data }) =>
+          data.every((row) => row.userId === userId),
+        ),
+      ).toBe(true);
+    },
+  );
+
   it("uses one connection at a time over organizations and parts", async () => {
     const waiting: (() => void)[] = [];
     let mostOpen = 0;

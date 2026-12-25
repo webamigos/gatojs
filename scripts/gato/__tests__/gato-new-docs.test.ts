@@ -40,6 +40,7 @@ describe("the Steps section of the gato-new-module skill", () => {
     "npx gato new query",
     "npx gato new command",
     "npx gato new page",
+    "npx gato new mcp-tool",
     "--dry-run",
     "--json",
     "What each command writes",
@@ -65,6 +66,20 @@ describe("the Steps section of the gato-new-module skill", () => {
     expect(steps).toContain("gato-task");
     expect(steps).toContain("isolation test");
     expect(steps).toContain("test-writer");
+  });
+});
+
+describe("the section of the gato-extend skill on MCP tools", () => {
+  it("starts with the command that writes a tool", () => {
+    const section = sectionOf(
+      read(".agents/skills/gato-extend/SKILL.md"),
+      /^## Declare a tool for AI assistants \(MCP\)$/,
+      "##",
+    );
+    const command = section.indexOf("npx gato new mcp-tool <x> <name>");
+
+    expect(command).toBeGreaterThan(-1);
+    expect(command).toBeLessThan(section.indexOf("```ts"));
   });
 });
 
@@ -111,6 +126,7 @@ describe("the gato-cli README", () => {
     "gato new query",
     "gato new command",
     "gato new page",
+    "gato new mcp-tool",
     "--dry-run",
     "--json",
   ])("documents %s under Commands inside a project", (needle) => {

@@ -18,10 +18,20 @@
       "description": "Delete a file of the organization from the database and storage"
     }
   },
+  "mcpTools": {
+    "uploads.list": {
+      "stability": "experimental",
+      "description": "Lists the files of the organization, newest first, without a storage key or URL; only the caller's own files without uploads.view-all"
+    }
+  },
   "permissions": {
     "uploads.delete-others": {
       "stability": "stable",
       "description": "Delete files uploaded by other members (default: owner, admin)"
+    },
+    "uploads.view-all": {
+      "stability": "experimental",
+      "description": "See the files of all members in the file list; without it a member sees only their own (default: owner, admin)"
     }
   },
   "jobs": {

@@ -1,5 +1,7 @@
 import { codedError } from "@/shared/lib/commands/command-errors";
+import { ModuleAccessDeniedError } from "./module-access-denied-error";
 import { readAuthoritativeSession } from "./request-auth";
+import { currentRequestPrincipal } from "./request-principal";
 import { toUserRole, type UserRole } from "./roles";
 
 export interface SelfContext {
@@ -10,6 +12,9 @@ export interface SelfContext {
 }
 
 export async function getSelfContext(): Promise<SelfContext> {
+  if (currentRequestPrincipal() !== null) {
+    throw new ModuleAccessDeniedError("account");
+  }
   const session = await readAuthoritativeSession();
   if (!session) {
     throw codedError("core.session-expired");

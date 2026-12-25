@@ -8,7 +8,8 @@ import * as devtoolsSlots from "@/features/devtools/slots";
 import * as organizationsSlots from "@/features/organizations/slots";
 import * as usersSlots from "@/features/users/slots";
 import * as legalSlots from "@/features/legal/slots";
+import * as mcpSlots from "@/features/mcp/slots";
 import * as accountClientSlots from "@/features/account/client-slots";
 
 export * from "@/server-registry.generated";
-export const moduleSlots = slotRegistry({ slots: [{ module: "account", value: accountSlots }, { module: "auth", value: authSlots }, { module: "dashboard", value: dashboardSlots }, { module: "devtools", value: devtoolsSlots }, { module: "organizations", value: organizationsSlots }, { module: "users", value: usersSlots }, { module: "legal", value: legalSlots }], clientSlots: [{ module: "account", value: accountClientSlots }] }, gatoConfig);
+export const moduleSlots = slotRegistry({ slots: [{ module: "account", value: accountSlots }, { module: "auth", value: authSlots }, { module: "dashboard", value: dashboardSlots }, { module: "devtools", value: devtoolsSlots }, { module: "organizations", value: organizationsSlots }, { module: "users", value: usersSlots }, { module: "legal", value: legalSlots }, { module: "mcp", value: mcpSlots }], clientSlots: [{ module: "account", value: accountClientSlots }] }, gatoConfig);

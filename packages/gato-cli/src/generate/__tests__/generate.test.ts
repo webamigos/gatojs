@@ -125,6 +125,7 @@ describe("generate", () => {
       "src/extension-points.generated.ts",
       "src/i18n/locales.generated.ts",
       "src/i18n/messages.generated.ts",
+      "src/mcp-tools.generated.ts",
       "src/modules.client.generated.ts",
       "src/modules.data.generated.ts",
       "src/modules.generated.ts",
@@ -809,6 +810,7 @@ describe("generate: src/gato.config.ts", () => {
 
   const REGISTRY_FILES = [
     "src/devtools.generated.ts",
+    "src/mcp-tools.generated.ts",
     "src/modules.client.generated.ts",
     "src/modules.data.generated.ts",
     "src/modules.generated.ts",
@@ -881,7 +883,7 @@ describe("generate: src/gato.config.ts", () => {
     expect(await snapshotDir(dir)).toEqual(snap);
   });
 
-  it("adding src/gato.config.ts and generating again changes exactly the five registries", async () => {
+  it("adding src/gato.config.ts and generating again changes exactly the six registries", async () => {
     const dir = await copyFixture("minimal");
     await generate(dir);
     await addGatoConfig(dir);
@@ -952,6 +954,7 @@ describe("generate: extension points catalog", () => {
         "  mail: [],",
         "  emails: [],",
         "  devtoolsTabs: [],",
+        "  mcpTools: [],",
         "} as const satisfies Record<string, readonly ExtensionPoint[]>;",
         "",
         'export type ModuleKey = "auth" | "demo";',
@@ -1041,13 +1044,14 @@ describe("generate: extension points catalog", () => {
 const gatoJson = new URL("../../../../../gato/gato.json", import.meta.url);
 
 describe("GENERATED_FILES", () => {
-  it("lists the registries, the devtools tabs file, the locales file, the public files file, the nav icons file and both catalog files", () => {
+  it("lists the registries, the devtools tabs file, the MCP tools file, the locales file, the public files file, the nav icons file and both catalog files", () => {
     expect([...GENERATED_FILES].sort()).toEqual([
       "EXTENSION_POINTS.md",
       "src/devtools.generated.ts",
       "src/extension-points.generated.ts",
       "src/i18n/locales.generated.ts",
       "src/i18n/messages.generated.ts",
+      "src/mcp-tools.generated.ts",
       "src/modules.client.generated.ts",
       "src/modules.data.generated.ts",
       "src/modules.generated.ts",

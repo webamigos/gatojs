@@ -37,6 +37,9 @@ npm run gato -- new command notes delete-note --kind delete
 npm run gato -- new command notes archive-notes --kind custom
 npm run gato -- new page notes 'notes/[id]' --query get-note
 npm run gato -- new command notes rename-note --kind update
+npm run gato -- new mcp-tool notes list
+npm run gato -- new mcp-tool notes get --kind get
+npm run gato -- new mcp-tool notes find --query get-note
 
 # The project ran `prisma generate` on install, before Note existed.
 npx prisma generate

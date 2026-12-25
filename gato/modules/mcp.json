@@ -1,0 +1,58 @@
+{
+  "name": "mcp",
+  "version": "0.1.0",
+  "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
+  "requiresCore": ">=0.92.0",
+  "requires": [],
+  "files": [
+    "prisma/schema/mcp.prisma",
+    "src/app/[locale]/(auth)/oauth/**",
+    "src/app/.well-known/oauth-authorization-server/**",
+    "src/app/.well-known/oauth-protected-resource/**",
+    "src/app/api/mcp/**",
+    "src/features/mcp/**"
+  ],
+  "dependencies": {
+    "@better-auth/core": "1.7.31",
+    "@better-auth/mcp": "1.7.31",
+    "@better-auth/oauth-provider": "1.7.31",
+    "@modelcontextprotocol/server": "2.4.0"
+  },
+  "devDependencies": {},
+  "env": [
+    {
+      "name": "MCP_ALLOWED_ORIGINS",
+      "example": "",
+      "required": false
+    },
+    {
+      "name": "MCP_RATE_LIMIT_PER_MINUTE",
+      "example": "120",
+      "required": false
+    }
+  ],
+  "schemaRelations": [
+    { "model": "User", "field": "oauthClients OauthClient[]" },
+    { "model": "User", "field": "oauthRefreshTokens OauthRefreshToken[]" },
+    { "model": "User", "field": "oauthAccessTokens OauthAccessToken[]" },
+    { "model": "User", "field": "oauthConsents OauthConsent[]" },
+    {
+      "model": "User",
+      "field": "mcpConnectSelections McpConnectSelection[]"
+    },
+    {
+      "model": "Organization",
+      "field": "mcpConnectSelections McpConnectSelection[]"
+    },
+    {
+      "model": "User",
+      "field": "mcpGrantActivities McpGrantActivity[]"
+    },
+    {
+      "model": "Organization",
+      "field": "mcpGrantActivities McpGrantActivity[]"
+    }
+  ],
+  "compose": null,
+  "workspaces": []
+}

@@ -198,3 +198,26 @@ export function endsValue(token: Token | undefined): boolean {
     (token.kind === "word" && ["as", "satisfies"].includes(token.value))
   );
 }
+
+function exportedName(specifier: readonly Token[]): string | undefined {
+  const isTypeOnly = isWord(specifier[0], "type") && specifier.length % 2 === 0;
+  return isTypeOnly ? undefined : specifier.at(-1)?.value;
+}
+
+export function exportsValue(tokens: readonly Token[], name: string): boolean {
+  return tokens.some((token, index) => {
+    if (!isWord(token, "export")) {
+      return false;
+    }
+    const next = tokens[index + 1];
+    if (isPunctuation(next, "{")) {
+      return readBrackets(tokens, index + 1).parts.some(
+        (specifier) => exportedName(specifier) === name,
+      );
+    }
+    return (
+      ["const", "let", "var"].some((keyword) => isWord(next, keyword)) &&
+      isWord(tokens[index + 2], name)
+    );
+  });
+}

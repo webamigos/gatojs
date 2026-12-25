@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { registerRequestOrganizationReader } from "@/shared/lib/tenant-scope/request-organization";
+import { currentRequestPrincipal } from "./request-principal";
 
 type AuthoritativeSession = Awaited<
   ReturnType<typeof import("@/shared/lib/auth").auth.api.getSession>
@@ -51,5 +52,8 @@ export function rememberRequestOrganization(
 }
 
 export function readAuthoritativeSession(): Promise<AuthoritativeSession> {
+  if (currentRequestPrincipal() !== null) {
+    return Promise.resolve(null);
+  }
   return readOnce(requestAuthGeneration());
 }

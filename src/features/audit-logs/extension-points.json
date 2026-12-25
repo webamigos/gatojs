@@ -7,6 +7,12 @@
       "description": "Audit log link in the sidebar"
     }
   },
+  "mcpTools": {
+    "audit-logs.list": {
+      "stability": "experimental",
+      "description": "Lists who did what and when in the organization, filtered by action and days, without the changed data"
+    }
+  },
   "jobs": {
     "audit-logs.prune": {
       "stability": "stable",

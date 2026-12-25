@@ -50,7 +50,7 @@ describe("usage", () => {
     const commandLines = linesOf(usage()).filter((line) =>
       line.startsWith("  "),
     );
-    expect(commandLines).toHaveLength(21);
+    expect(commandLines).toHaveLength(22);
     expect(
       commandLines.filter((line) => !line.startsWith("  npx gato ")),
     ).toEqual([

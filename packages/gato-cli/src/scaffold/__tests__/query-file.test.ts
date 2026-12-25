@@ -100,4 +100,24 @@ describe("detectQuery", () => {
       ),
     ).toBeNull();
   });
+
+  it.each([
+    ["a line comment", "// export function getNoteQuery(id: string) {}\n"],
+    ["a block comment", "/* export function getNoteQuery(id: string) {} */\n"],
+    ["text", "const old = `export function getNoteQuery(id: string) {}`;\n"],
+  ])("does not read a signature in %s", (_name, before) => {
+    expect(detectQuery(before, "getNoteQuery")).toBeNull();
+    expect(
+      detectQuery(
+        `${before}export async function getNoteQuery(filter: NoteFilter) {}\n`,
+        "getNoteQuery",
+      ),
+    ).toBeNull();
+    expect(
+      detectQuery(
+        `${before}export async function getNoteQuery() {}\n`,
+        "getNoteQuery",
+      ),
+    ).toEqual({ kind: "list" });
+  });
 });

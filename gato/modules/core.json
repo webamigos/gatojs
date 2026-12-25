@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.91.3",
+  "version": "0.92.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -107,7 +107,15 @@
     "src/app/[locale]/(app)/dashboard/**",
     "src/app/[locale]/(app)/organization/**",
     "src/app/[locale]/(app)/users/**",
-    "src/app/[locale]/(auth)/**",
+    "src/app/[locale]/(auth)/*",
+    "src/app/[locale]/(auth)/__tests__/**",
+    "src/app/[locale]/(auth)/forgot-password/**",
+    "src/app/[locale]/(auth)/magic-link/**",
+    "src/app/[locale]/(auth)/reset-password/**",
+    "src/app/[locale]/(auth)/set-password/**",
+    "src/app/[locale]/(auth)/sign-in/**",
+    "src/app/[locale]/(auth)/sign-up/**",
+    "src/app/[locale]/(auth)/two-factor/**",
     "src/app/[locale]/accept-invitation/**",
     "src/app/[locale]/gato-devtools/**",
     "src/app/[locale]/no-organization/**",
@@ -171,7 +179,7 @@
     "tailwind-merge": "^3.7.3",
     "tw-animate-css": "^1.5.0",
     "uqr": "^0.1.3",
-    "zod": "^4.3.6"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",

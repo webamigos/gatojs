@@ -33,6 +33,8 @@ export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/account-info",
   MAGIC_LINK_REQUEST_PATH,
   MAGIC_LINK_VERIFY_PATH,
+  "/oauth2/consent",
+  "/oauth2/continue",
 ];
 
 export const IMPERSONATION_BLOCKED_PREFIXES: readonly string[] = [

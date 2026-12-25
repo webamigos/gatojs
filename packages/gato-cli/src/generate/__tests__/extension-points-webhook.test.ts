@@ -36,6 +36,7 @@ const EMPTY: ExtensionPointCatalog = {
   mail: [],
   emails: [],
   devtoolsTabs: [],
+  mcpTools: [],
 };
 
 afterEach(async () => {
@@ -336,6 +337,7 @@ describe("webhook events: generator problems", () => {
     "mail",
     "emails",
     "devtoolsTabs",
+    "mcpTools",
   ])("rejects both webhook fields on an entry of %s", (kind) => {
     const point = { stability: "stable", description: "Point" };
     expect(
@@ -443,6 +445,7 @@ describe("webhook events: rendering", () => {
       mail: [row("demo.mail")],
       emails: [row("demo.email")],
       devtoolsTabs: [row("demo.tab")],
+      mcpTools: [row("demo.tool")],
     }).split("\n");
     expect(
       lines.filter(
@@ -451,7 +454,7 @@ describe("webhook events: rendering", () => {
     ).toHaveLength(1);
     expect(
       lines.filter((line) => line === "| Key | Module | Label | Description |"),
-    ).toHaveLength(12);
+    ).toHaveLength(13);
   });
 
   test.prop([fc.string()], { numRuns: 100 })(

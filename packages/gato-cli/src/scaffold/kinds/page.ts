@@ -18,7 +18,7 @@ import {
   pageTemplate,
   safeLocalName,
 } from "../templates/page.js";
-import { readOptional, readOptionalJson } from "./data-access.js";
+import { readOptional, readOptionalJson, readQuery } from "./data-access.js";
 import type {
   PlannedCreate,
   PlannedEdit,
@@ -64,17 +64,15 @@ async function loadQuery(
   name: string,
   path: string,
 ): Promise<{ query: PageQuery } | { problem: string }> {
-  const fileName = `${name}-query`;
-  const exportName = camelCase(fileName);
-  const queryPath = `src/features/${feature}/services/queries/${fileName}.ts`;
-  const source = await readOptional(facts.projectDir, queryPath);
-  if (source === null) {
-    return { problem: `Query ${name} not found: ${queryPath}` };
+  const existing = await readQuery(facts.projectDir, feature, name);
+  if ("problem" in existing) {
+    return existing;
   }
+  const { source, exportName } = existing;
   const detected = detectQuery(source, exportName);
   if (detected === null) {
     return {
-      problem: `Cannot read the signature of ${exportName} in ${queryPath}`,
+      problem: `Cannot read the signature of ${exportName} in ${existing.path}`,
     };
   }
   if (detected.kind === "get" && !ENDS_WITH_PARAM.test(path)) {
@@ -89,7 +87,12 @@ async function loadQuery(
       ? safeLocalName(noun, GET_FALLBACK, segments)
       : safeLocalName(noun.replace(/s$/, ""), LIST_FALLBACK, segments);
   return {
-    query: { kind: detected.kind, exportName, fileName, itemName },
+    query: {
+      kind: detected.kind,
+      exportName,
+      fileName: `${name}-query`,
+      itemName,
+    },
   };
 }
 

@@ -1,20 +1,17 @@
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import {
   consumePolicies,
-  defaultPolicy,
   type ModuleLimits,
   type PolicyState,
-} from "./api-limits";
+} from "@/shared/lib/rate-limit/consume-policies";
+import type { FailedCallReason } from "@/shared/lib/rate-limit/failed-calls";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { defaultPolicy } from "./api-limits";
 import { knownApiScopes } from "./api-scopes";
 import { apiKeyPepper } from "./api-key-pepper";
 import { hashApiKey } from "./api-key-secret";
-import {
-  blockedAddressSeconds,
-  countFailedCall,
-  type FailedCallReason,
-} from "./failed-calls";
+import { blockedAddressSeconds, countFailedCall } from "./failed-calls";
 import { claimLastUsedUpdate } from "./last-used";
 
 const BEARER_PREFIX = "Bearer ";
@@ -163,6 +160,7 @@ export async function checkApiKey(
   }
   const { id: apiKeyId, organizationId } = record;
   const { quotas, retryAfterSeconds } = await consumePolicies(
+    "api_key",
     apiKeyId,
     defaultPolicy(),
     moduleLimits,

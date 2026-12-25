@@ -1,4 +1,4 @@
-import { setNewestEntry } from "./newest-entries";
+import { setNewestEntry } from "@/shared/lib/newest-entries";
 
 const UPDATE_INTERVAL_MS = 60_000;
 

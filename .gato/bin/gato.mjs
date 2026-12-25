@@ -21406,7 +21406,8 @@ var SUPPORTED_GATO_FORMATS = [
   23,
   24,
   25,
-  26
+  26,
+  27
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21434,7 +21435,8 @@ var SUPPORTED_BASE_FORMATS = [
   23,
   24,
   25,
-  26
+  26,
+  27
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21634,6 +21636,12 @@ function configImports(options, helpers) {
     helpers: helpers.length === 0 ? [] : [`import { ${helpers.join(", ")} } from "${GATO_CONFIG_MODULE}";`]
   };
 }
+function authImport(module) {
+  return module.hasAuthPlugins === true ? `import { authPlugins as ${identifier(module.name, "AuthPlugins")} } from "@/features/${module.name}/auth";` : `import { authPlugin as ${identifier(module.name, "AuthPlugin")} } from "@/features/${module.name}/auth";`;
+}
+function authEntry(module) {
+  return module.hasAuthPlugins === true ? `...${identifier(module.name, "AuthPlugins")}.map((value) => ({ module: "${module.name}", value }))` : entry(module, identifier(module.name, "AuthPlugin"));
+}
 function setupEntry(module) {
   return `{ module: "${module.name}", version: "${module.version}", value: ${identifier(module.name, "Setup")} }`;
 }
@@ -21757,6 +21765,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
+  const withMcpTools = modules.filter((m) => m.hasMcpTools === true);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
   const withSignup = modules.filter((m) => m.hasSignup === true);
@@ -21819,9 +21828,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ...withEnv.map(
       (m) => `import { envSchema as ${identifier(m.name, "EnvSchema")} } from "@/features/${m.name}/env";`
     ),
-    ...withAuth.map(
-      (m) => `import { authPlugin as ${identifier(m.name, "AuthPlugin")} } from "@/features/${m.name}/auth";`
-    ),
+    ...withAuth.map(authImport),
     ...withAuditSink.map(
       (m) => `import { auditSink as ${identifier(m.name, "AuditSink")} } from "@/features/${m.name}/audit-sink";`
     ),
@@ -21863,10 +21870,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
       "moduleEnvSchemas",
       withEnv.map((m) => entry(m, identifier(m.name, "EnvSchema")))
     ),
-    enabledList(
-      "authPlugins",
-      withAuth.map((m) => entry(m, identifier(m.name, "AuthPlugin")))
-    ),
+    enabledList("authPlugins", withAuth.map(authEntry)),
     enabledList(
       "auditSinks",
       withAuditSink.map((m) => entry(m, identifier(m.name, "AuditSink")))
@@ -21985,7 +21989,30 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     withDevtoolsTabs.length === 0 ? "export const moduleDevtoolsTabs: never[] = [];" : `export const moduleDevtoolsTabs = enabledModuleEntries(${array2(withDevtoolsTabs.map((m) => entry(m, identifier(m.name, "DevtoolsTabs"))))}, gatoConfig);`,
     ""
   ].join("\n");
-  return { data, serverRegistry, server, client, devtools };
+  const mcpToolsImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: false,
+      enabledModuleEntries: withMcpTools.length > 0,
+      gatoBrandingOf: false
+    })
+  );
+  const mcpTools = [
+    header,
+    mcpToolsImports.config,
+    ...mcpToolsImports.helpers,
+    ...withMcpTools.map(
+      (m) => `import { mcpTools as ${identifier(m.name, "McpTools")} } from "@/features/${m.name}/mcp-tools";`
+    ),
+    "",
+    enabledModuleList(
+      "moduleMcpTools",
+      withMcpTools.map((m) => entry(m, identifier(m.name, "McpTools")))
+    ),
+    ""
+  ].join("\n");
+  return { data, serverRegistry, server, client, devtools, mcpTools };
 }
 
 // src/generate/extension-points.ts
@@ -22002,7 +22029,8 @@ var CATALOG_KINDS = [
   "schedules",
   "mail",
   "emails",
-  "devtoolsTabs"
+  "devtoolsTabs",
+  "mcpTools"
 ];
 var APP_EXTENSION_POINTS_FILE = "src/shared/lib/modules/extension-points.json";
 var EXTENSION_POINTS_TS = "src/extension-points.generated.ts";
@@ -22021,7 +22049,8 @@ var FILE_KEY_TO_KIND = {
   schedules: "schedules",
   mail: "mail",
   emails: "emails",
-  devtoolsTabs: "devtoolsTabs"
+  devtoolsTabs: "devtoolsTabs",
+  mcpTools: "mcpTools"
 };
 var stabilitySchema = external_exports.enum(["stable", "experimental"], {
   error: 'expected "stable" or "experimental"'
@@ -22052,7 +22081,8 @@ var pointFields = {
   schedules: pointsSchema,
   mail: pointsSchema,
   emails: pointsSchema,
-  devtoolsTabs: pointsSchema
+  devtoolsTabs: pointsSchema,
+  mcpTools: pointsSchema
 };
 var featureFileSchema = external_exports.strictObject({
   stability: stabilitySchema.optional(),
@@ -22135,7 +22165,8 @@ function emptyCatalog() {
     schedules: [],
     mail: [],
     emails: [],
-    devtoolsTabs: []
+    devtoolsTabs: [],
+    mcpTools: []
   };
 }
 function compareRows(a, b) {
@@ -22305,6 +22336,11 @@ var MARKDOWN_SECTIONS = [
     "devtoolsTabs",
     "Dev console tabs",
     "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs."
+  ],
+  [
+    "mcpTools",
+    "MCP tools",
+    "Declare read-only tools for AI assistants with `defineMcpTools` in a module's `mcp-tools.ts`; the optional `mcp` module serves them."
   ]
 ];
 var MESSAGES_SECTION = [
@@ -22358,11 +22394,6 @@ function renderExtensionPointsMarkdown(catalog) {
     ])
   ].join("\n");
 }
-
-// src/generate/nav-icons.ts
-import { readFile as readFile6 } from "node:fs/promises";
-import { createRequire as createProjectRequire } from "node:module";
-import { dirname as dirname5, join as join8, resolve as resolve2 } from "node:path";
 
 // src/generate/module-source.ts
 var SKIPPED = /(?:\s+|\/\/.*|\/\*[\s\S]*?(?:\*\/|$))+/y;
@@ -22513,6 +22544,29 @@ function propertyValue(property) {
 function endsValue(token) {
   return token === void 0 || token.kind === "word" && ["as", "satisfies"].includes(token.value);
 }
+function exportedName(specifier) {
+  const isTypeOnly = isWord(specifier[0], "type") && specifier.length % 2 === 0;
+  return isTypeOnly ? void 0 : specifier.at(-1)?.value;
+}
+function exportsValue(tokens, name) {
+  return tokens.some((token, index) => {
+    if (!isWord(token, "export")) {
+      return false;
+    }
+    const next = tokens[index + 1];
+    if (isPunctuation(next, "{")) {
+      return readBrackets(tokens, index + 1).parts.some(
+        (specifier) => exportedName(specifier) === name
+      );
+    }
+    return ["const", "let", "var"].some((keyword) => isWord(next, keyword)) && isWord(tokens[index + 2], name);
+  });
+}
+
+// src/generate/nav-icons.ts
+import { readFile as readFile6 } from "node:fs/promises";
+import { createRequire as createProjectRequire } from "node:module";
+import { dirname as dirname5, join as join8, resolve as resolve2 } from "node:path";
 
 // src/generate/registered-features.ts
 function registeredFeatures2(state) {
@@ -22821,6 +22875,7 @@ var SERVER_REGISTRY = "src/modules.generated.ts";
 var CLIENT_REGISTRY = "src/modules.client.generated.ts";
 var PACKAGE_JSON = "package.json";
 var DEVTOOLS_FILE = "src/devtools.generated.ts";
+var MCP_TOOLS_FILE = "src/mcp-tools.generated.ts";
 var LOCALES_FILE = "src/i18n/locales.generated.ts";
 var MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 var PUBLIC_FILES_FILE = "src/public-files.generated.ts";
@@ -22836,6 +22891,7 @@ var GENERATED_FILES = [
   SERVER_REGISTRY,
   CLIENT_REGISTRY,
   DEVTOOLS_FILE,
+  MCP_TOOLS_FILE,
   LOCALES_FILE,
   MESSAGES_TYPE_FILE,
   PUBLIC_FILES_FILE,
@@ -22871,6 +22927,20 @@ async function messageLocales(projectDir2, projectLocales) {
   const onDisk = files.filter((file2) => file2.endsWith(".json")).map((file2) => file2.slice(0, -".json".length)).filter((code) => LOCALE_CODE.test(code) && !projectLocales.includes(code)).sort(compareCodePoint);
   return [...projectLocales, ...onDisk];
 }
+async function detectAuth(base, name) {
+  const source = await readIfExists4(join10(base, "auth.ts"));
+  if (source === null) {
+    return { hasAuth: false, hasAuthPlugins: false };
+  }
+  const tokens = tokenize(source);
+  const hasAuthPlugins = exportsValue(tokens, "authPlugins");
+  if (hasAuthPlugins && exportsValue(tokens, "authPlugin")) {
+    throw new Error(
+      `src/features/${name}/auth.ts exports both authPlugin and authPlugins`
+    );
+  }
+  return { hasAuth: true, hasAuthPlugins };
+}
 async function detectFeature(projectDir2, name, version2, configuredLocales) {
   const base = join10(projectDir2, "src", "features", name);
   const locales2 = [];
@@ -22883,7 +22953,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     name,
     hasModuleTs: await exists2(join10(base, "module.ts")),
     hasEnv: await exists2(join10(base, "env.ts")),
-    hasAuth: await exists2(join10(base, "auth.ts")),
+    ...await detectAuth(base, name),
     hasAuthClient: await exists2(join10(base, "auth-client.ts")),
     hasAuditSink: await exists2(join10(base, "audit-sink.ts")),
     hasLogSink: await exists2(join10(base, "log-sink.ts")),
@@ -22896,6 +22966,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasJobs: await exists2(join10(base, "jobs.ts")),
     hasJobRuntime: await exists2(join10(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists2(join10(base, "devtools.ts")),
+    hasMcpTools: await exists2(join10(base, "mcp-tools.ts")),
     hasMailAttachments: await exists2(join10(base, "mail-attachments.ts")),
     hasMailTransport: await exists2(join10(base, "mail-transport.ts")),
     hasSignup: await exists2(join10(base, "signup.ts")),
@@ -22978,6 +23049,7 @@ async function generate(projectDir2) {
     [SERVER_REGISTRY, registry2.server],
     [CLIENT_REGISTRY, registry2.client],
     [DEVTOOLS_FILE, registry2.devtools],
+    [MCP_TOOLS_FILE, registry2.mcpTools],
     [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
     [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
     [PUBLIC_FILES_FILE, renderPublicFiles(await listPublicFiles(projectDir2))],
@@ -27301,7 +27373,7 @@ var LATIN_RE = /(?:[\x20-\x7E\xA0-\xFF](?!\uFE0F)){1,1000}/y;
 var MODIFIER_RE = new RegExp("\\p{M}+", "gu");
 var NO_TRUNCATION = { limit: Infinity, ellipsis: "" };
 var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}) => {
-  const LIMIT = truncationOptions.limit ?? Infinity;
+  const LIMIT2 = truncationOptions.limit ?? Infinity;
   const ELLIPSIS = truncationOptions.ellipsis ?? "";
   const ELLIPSIS_WIDTH = truncationOptions?.ellipsisWidth ?? (ELLIPSIS ? getStringTruncatedWidth(ELLIPSIS, NO_TRUNCATION, widthOptions).width : 0);
   const ANSI_WIDTH = 0;
@@ -27325,7 +27397,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
   let lengthExtra = 0;
   let truncationEnabled = false;
   let truncationIndex = length;
-  let truncationLimit = Math.max(0, LIMIT - ELLIPSIS_WIDTH);
+  let truncationLimit = Math.max(0, LIMIT2 - ELLIPSIS_WIDTH);
   let unmatchedStart = 0;
   let unmatchedEnd = 0;
   let width = 0;
@@ -27346,7 +27418,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
         if (width + widthExtra > truncationLimit) {
           truncationIndex = Math.min(truncationIndex, Math.max(unmatchedStart, indexPrev) + lengthExtra);
         }
-        if (width + widthExtra > LIMIT) {
+        if (width + widthExtra > LIMIT2) {
           truncationEnabled = true;
           break outer;
         }
@@ -27367,7 +27439,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
         if (width + widthExtra > truncationLimit) {
           truncationIndex = Math.min(truncationIndex, index + Math.floor((truncationLimit - width) / BLOCK_WIDTH));
         }
-        if (width + widthExtra > LIMIT) {
+        if (width + widthExtra > LIMIT2) {
           truncationEnabled = true;
           break outer;
         }
@@ -27384,7 +27456,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
     width: truncationEnabled ? truncationLimit : width,
     index: truncationEnabled ? truncationIndex : length,
     truncated: truncationEnabled,
-    ellipsed: truncationEnabled && LIMIT >= ELLIPSIS_WIDTH
+    ellipsed: truncationEnabled && LIMIT2 >= ELLIPSIS_WIDTH
   };
 };
 var dist_default2 = getStringTruncatedWidth;
@@ -28882,6 +28954,7 @@ function usage() {
     `  ${GATO_COMMAND} new page <feature> <path> [--query <name>]`,
     `  ${GATO_COMMAND} new query <feature> <name> [--kind list|get] [--model <Name>]`,
     `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
+    `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
     `  ${GATO_COMMAND} doctor --files | --jobs | --agents`,
@@ -29397,9 +29470,12 @@ ${indented(
   ],`
   );
 }
-function stringProperty(key, value) {
-  return firstFitting([`  ${key}: ${value},`], `  ${key}:
-    ${value},`);
+function stringProperty(key, value, indent2 = "  ") {
+  return firstFitting(
+    [`${indent2}${key}: ${value},`],
+    `${indent2}${key}:
+${indent2}  ${value},`
+  );
 }
 
 // src/scaffold/module-file.ts
@@ -29762,6 +29838,17 @@ function listSignature(exportName, row) {
 > {`
   );
 }
+function pagedListSignature(exportName, row) {
+  return firstFitting(
+    [
+      `export async function ${exportName}(limit: number, offset: number): Promise<${row}[]> {`
+    ],
+    `export async function ${exportName}(
+  limit: number,
+  offset: number,
+): Promise<${row}[]> {`
+  );
+}
 function getSignature(exportName, row) {
   return firstFitting(
     [
@@ -29779,6 +29866,15 @@ function listBody(model) {
     select: { id: true, createdAt: true, updatedAt: true },
   });`;
 }
+function pagedListBody(model) {
+  return `  return ${prismaDelegate(model)}.findMany({
+    where: { organizationId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: limit,
+    skip: offset,
+    select: { id: true, createdAt: true, updatedAt: true },
+  });`;
+}
 function getBody(model) {
   return `  const parsed = idSchema.safeParse(id);
   if (!parsed.success) {
@@ -29789,13 +29885,18 @@ function getBody(model) {
     select: { id: true, createdAt: true, updatedAt: true },
   });`;
 }
+var SIGNATURES = {
+  list: listSignature,
+  "paged-list": pagedListSignature,
+  get: getSignature
+};
+var BODIES = { list: listBody, "paged-list": pagedListBody, get: getBody };
 function queryTemplate(input2) {
   const row = `${input2.model}Row`;
   const exportName = queryExportName(input2.name);
-  const isGet = input2.kind === "get";
-  const idImport = isGet ? 'import { idSchema } from "@/shared/lib/ids";\n' : "";
-  const signature2 = isGet ? getSignature(exportName, row) : listSignature(exportName, row);
-  const body = isGet ? getBody(input2.model) : listBody(input2.model);
+  const idImport = input2.kind === "get" ? 'import { idSchema } from "@/shared/lib/ids";\n' : "";
+  const signature2 = SIGNATURES[input2.kind](exportName, row);
+  const body = BODIES[input2.kind](input2.model);
   return `import "server-only";
 
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
@@ -30011,12 +30112,57 @@ ${callStatement("  ", "return runCommand", [command, "input", "confirmation"])}
 `;
 }
 
+// src/scaffold/source-text.ts
+var REGULAR_EXPRESSION2 = /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
+var TEXT_OR_COMMENT = new RegExp(
+  [
+    /\/\/[^\n]*/,
+    /\/\*[\s\S]*?\*\//,
+    REGULAR_EXPRESSION2,
+    /"(?:\\.|[^"\\\n])*"/,
+    /'(?:\\.|[^'\\\n])*'/,
+    /`(?:\\[\s\S]|[^`\\])*`/
+  ].map(({ source }) => source).join("|"),
+  "g"
+);
+function withoutText(source) {
+  return source.replaceAll(
+    TEXT_OR_COMMENT,
+    (found) => found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"')
+  );
+}
+function splitUntilClosed(code, start, marks) {
+  const parts = [];
+  let depth = 0;
+  let partStart = start;
+  for (let index = start; index < code.length; index += 1) {
+    const character = code[index];
+    const closes = marks.closing.includes(character);
+    if (closes && depth === 0) {
+      parts.push({ start: partStart, text: code.slice(partStart, index) });
+      return { parts, end: index };
+    }
+    if (closes) {
+      depth -= 1;
+    } else if (marks.opening.includes(character)) {
+      depth += 1;
+    } else if (character === marks.separator && depth === 0) {
+      parts.push({ start: partStart, text: code.slice(partStart, index) });
+      partStart = index + 1;
+    }
+  }
+  return null;
+}
+
 // src/scaffold/templates/contracts.ts
-var ZOD_IMPORT = 'import { z } from "zod";';
-var ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
-var ZOD_SOURCE = ' from "zod";';
-var IMPORT_LINE = /^import\s/;
-var IMPORT_STATEMENT = /^import\s[^;]*;/gm;
+var ZOD_IMPORT = { name: "z", from: "zod" };
+var ID_SCHEMA_IMPORT = {
+  name: "idSchema",
+  from: "@/shared/lib/ids"
+};
+var LEADING_IMPORTS = /^(?:import\s[^;]*;[^\n]*\n)*/;
+var IMPORT_STATEMENT = /^import\s+([^;"]*?)\s*from\s*("+);/gm;
+var NAMED_SPECIFIERS = /\{([^}]*)\}/;
 function rowTypeBlock(model) {
   return `export type ${model}Row = {
   id: string;
@@ -30052,29 +30198,36 @@ function schemaStatement(schemaName, withId) {
   z.object(${shape});`
   );
 }
-function importsEnd(lines2) {
-  let index = 0;
-  while (IMPORT_LINE.test(lines2[index])) {
-    while (!lines2[index].endsWith(";")) {
-      index += 1;
-    }
-    index += 1;
-  }
-  return index;
+function importLine({ name, from }) {
+  return `import { ${name} } from ${JSON.stringify(from)};`;
 }
-function importsZodZ(source) {
-  return (source.match(IMPORT_STATEMENT) ?? []).some((statement2) => {
-    const specifiers = statement2.slice(statement2.indexOf("{") + 1, statement2.indexOf("}")).replaceAll(/\s/g, "");
-    return statement2.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
-  });
+function namesIn(list2) {
+  return list2.split(",").map((name) => name.trim());
+}
+function bindsValue(clause, { name, from }) {
+  if (/^type\s/.test(clause)) {
+    return false;
+  }
+  const named = NAMED_SPECIFIERS.exec(clause)?.[1] ?? "";
+  const whole = namesIn(clause.replace(NAMED_SPECIFIERS, ""));
+  return namesIn(named).includes(name) || from === ZOD_IMPORT.from && (whole.includes(name) || whole.includes(`* as ${name}`));
+}
+function importsName(source, wanted) {
+  return [...withoutText(source).matchAll(IMPORT_STATEMENT)].some(
+    ({ index, 0: statement2, 1: clause, 2: path2 }) => {
+      const pathEnd = index + statement2.length - ";".length;
+      const from = source.slice(pathEnd - path2.length + 1, pathEnd - 1);
+      return from === wanted.from && bindsValue(clause, wanted);
+    }
+  );
 }
 function withImports(source, imports) {
-  const missing = imports.filter(
-    (line) => line === ZOD_IMPORT ? !importsZodZ(source) : !source.includes(line)
+  const missing = imports.filter((entry2) => !importsName(source, entry2)).map((entry2) => `${importLine(entry2)}
+`);
+  return source.replace(
+    LEADING_IMPORTS,
+    (existing) => `${existing}${missing.join("")}`
   );
-  const lines2 = source.split("\n");
-  lines2.splice(importsEnd(lines2), 0, ...missing);
-  return lines2.join("\n");
 }
 function withZodImport(source) {
   return withImports(source, [ZOD_IMPORT]);
@@ -30083,7 +30236,7 @@ function addInputSchema(previous, input2) {
   const imports = input2.withId ? [ZOD_IMPORT, ID_SCHEMA_IMPORT] : [ZOD_IMPORT];
   const statement2 = schemaStatement(input2.schemaName, input2.withId);
   if (previous === null) {
-    return `${imports.join("\n")}
+    return `${imports.map(importLine).join("\n")}
 
 ${statement2}
 `;
@@ -30176,7 +30329,7 @@ ${EVENTS_END}
 
 // src/scaffold/templates/extension-points.ts
 var NEW_ENTRY_STABILITY = "experimental";
-var SECTIONS3 = ["nav", "events", "commands"];
+var SECTIONS3 = ["nav", "events", "commands", "mcpTools"];
 function withEntries(section2, descriptions) {
   const entries = { ...section2 };
   for (const [id, description] of Object.entries(descriptions)) {
@@ -30264,11 +30417,36 @@ function mergeChanges(changes) {
 function kindProblem(kind, kinds) {
   return kinds.includes(kind) ? null : `--kind "${kind}": use one of ${kinds.join(", ")}`;
 }
-function isolationTestHint(feature, subject) {
+function permissionProblem(input2) {
+  const { feature, permission, moduleSource, modulePath, subject } = input2;
+  if (permission === void 0) {
+    return null;
+  }
+  if (!permission.startsWith(`${feature}.`)) {
+    return `Permission "${permission}" must start with "${feature}."`;
+  }
+  if (moduleSource === null) {
+    return `Module file not found: ${modulePath}`;
+  }
+  const declared = declaredPermissions(moduleSource);
+  if (declared === null) {
+    return `Cannot read permissions in ${modulePath}; write the ${subject}'s permission by hand`;
+  }
+  return declared.includes(permission) ? null : `Permission ${permission} is not declared in ${modulePath}`;
+}
+function queryFilePath(feature, name) {
+  return `src/features/${feature}/services/queries/${name}-query.ts`;
+}
+async function readQuery(projectDir2, feature, name) {
+  const path2 = queryFilePath(feature, name);
+  const source = await readOptional3(projectDir2, path2);
+  return source === null ? { problem: `Query ${name} not found: ${path2}` } : { path: path2, exportName: queryExportName(name), source };
+}
+function isolationTestHint(feature, ...subjects) {
   return {
     kind: "isolation",
     path: `src/features/${feature}/services/__tests__/${feature}-isolation.integration.test.ts`,
-    subjects: [subject]
+    subjects
   };
 }
 async function bindModel(projectDir2, input2) {
@@ -30307,20 +30485,6 @@ function errorMessages(request, model) {
     messages[`${request.name}-not-found`] = `${displayName2(modelKebab(model))} not found`;
   }
   return messages;
-}
-function permissionProblem(request, moduleSource, modulePath) {
-  const { permission, feature } = request;
-  if (permission === void 0) {
-    return null;
-  }
-  if (!permission.startsWith(`${feature}.`)) {
-    return `Permission "${permission}" must start with "${feature}."`;
-  }
-  const declared = declaredPermissions(moduleSource);
-  if (declared === null) {
-    return `Cannot read permissions in ${modulePath}; write the command's permission by hand`;
-  }
-  return declared.includes(permission) ? null : `Permission ${permission} is not declared in ${modulePath}`;
 }
 async function resolveModel(facts, request) {
   if (request.kind === "custom") {
@@ -30444,7 +30608,13 @@ var commandKind = {
     const resolved = await resolveModel(facts, request);
     const event = "problem" in resolved ? null : await planEvent(facts, request, resolved.model);
     const moduleEdit = addCommandKey(moduleSource, key);
-    const permission = permissionProblem(request, moduleSource, modulePath);
+    const permission = permissionProblem({
+      feature,
+      permission: request.permission,
+      moduleSource,
+      modulePath,
+      subject: "command"
+    });
     if ("problem" in resolved || "problem" in moduleEdit || event !== null && "problem" in event || permission !== null) {
       const moduleProblem = problemOf(moduleEdit);
       return {
@@ -30655,10 +30825,10 @@ function queryImports(feature, query) {
   if (query === null) {
     return "";
   }
-  const queryImport = `import { ${query.exportName} } from "@/features/${feature}/services/queries/${query.fileName}";
+  const queryImport2 = `import { ${query.exportName} } from "@/features/${feature}/services/queries/${query.fileName}";
 `;
   return query.kind === "get" ? `import { notFound } from "next/navigation";
-${queryImport}` : queryImport;
+${queryImport2}` : queryImport2;
 }
 function queryStatements(query, lastParam) {
   if (query === null) {
@@ -30832,6 +31002,599 @@ var featureKind = {
   }
 };
 
+// src/scaffold/templates/mcp-tool.ts
+var DEFINE_MODULE = "@/shared/lib/mcp-tools/define-mcp-tools";
+var LIMIT = "limit: z.number().int().min(1).max(100).default(50)";
+var OFFSET = "offset: z.number().int().min(0).max(10_000).default(0)";
+var INPUT_FIELDS = {
+  none: [LIMIT],
+  limit: [LIMIT],
+  "limit-offset": [LIMIT, OFFSET],
+  id: ["id: idSchema"]
+};
+var LIST_OUTPUTS = {
+  id: `z.object({
+  items: z.array(z.object({ id: z.string() })),
+  hasMore: z.boolean(),
+})`,
+  row: `z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+    }),
+  ),
+  hasMore: z.boolean(),
+})`
+};
+var GET_OUTPUTS = {
+  id: "z.object({ item: z.object({ id: z.string() }).nullable() })",
+  row: `z.object({
+  item: z
+    .object({
+      id: z.string(),
+      createdAt: z.iso.datetime(),
+      updatedAt: z.iso.datetime(),
+    })
+    .nullable(),
+})`
+};
+var LIST_ITEMS = {
+  id: "map(({ id }) => ({ id }))",
+  row: `map(({ id, createdAt, updatedAt }) => ({
+      id,
+      createdAt: createdAt.toISOString(),
+      updatedAt: updatedAt.toISOString(),
+    }))`
+};
+var GET_RESULTS = {
+  id: "  return { item: { id: row.id } };",
+  row: `  return {
+    item: {
+      id: row.id,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    },
+  };`
+};
+var QUERY_ARGUMENTS = {
+  none: [],
+  limit: ["limit + 1"],
+  "limit-offset": ["limit + 1", "offset"],
+  id: ["id"]
+};
+function toolsCall(feature) {
+  const call = "export const mcpTools = defineMcpTools(";
+  const name = JSON.stringify(feature);
+  const onOneLine = `${call}${name}, {`;
+  return fitsPrintWidth(onOneLine) ? { opening: `${onOneLine}
+`, closing: "});", indent: "  " } : {
+    opening: `${call}
+  ${name},
+  {
+`,
+    closing: "  },\n);",
+    indent: "    "
+  };
+}
+function toolFrame(indent2, key) {
+  const name = `${indent2}${JSON.stringify(key)}:`;
+  const deeper = `${indent2}  `;
+  const afterColon = {
+    opening: `${name}
+${deeper}defineQueryTool({`,
+    closing: `${deeper}}),`,
+    propertyIndent: `${deeper}  `
+  };
+  const frames = [
+    {
+      opening: `${name} defineQueryTool({`,
+      closing: `${indent2}}),`,
+      propertyIndent: deeper
+    },
+    {
+      opening: `${name} defineQueryTool(
+${deeper}{`,
+      closing: `${deeper}},
+${indent2}),`,
+      propertyIndent: `${deeper}  `
+    }
+  ];
+  return frames.find(({ opening }) => fitsPrintWidth(opening)) ?? afterColon;
+}
+function inputProperty(indent2, fields) {
+  return firstFitting(
+    [`${indent2}input: z.object({ ${fields.join(", ")} }),`],
+    `${indent2}input: z.object({
+${indented(
+      fields.map((field) => `${field},`),
+      `${indent2}  `
+    )}
+${indent2}}),`
+  );
+}
+function queryCall(indent2, variable, { name, parameters }) {
+  const declaration = `const ${variable} =`;
+  const call = `await ${queryExportName(name)}`;
+  const args = QUERY_ARGUMENTS[parameters];
+  const onOneLine = `${indent2}${declaration} ${call}(${args.join(", ")});`;
+  const afterDeclaration = parameters === "none" || parameters === "id" ? onOneLine : callStatement(indent2, `${declaration} ${call}`, args);
+  return firstFitting(
+    [afterDeclaration],
+    `${indent2}${declaration}
+${callStatement(`${indent2}  `, call, args)}`
+  );
+}
+function indentedText(text, indent2) {
+  return indented(text.split("\n"), indent2);
+}
+function listRun({ query, fields }, indent2) {
+  const input2 = query.parameters === "limit-offset" ? "{ limit, offset }" : "{ limit }";
+  return [
+    `${indent2}run: async (${input2}) => {`,
+    queryCall(`${indent2}  `, "rows", query),
+    indentedText(
+      `  return {
+    items: rows.slice(0, limit).${LIST_ITEMS[fields]},
+    hasMore: rows.length > limit,
+  };
+},`,
+      indent2
+    )
+  ];
+}
+function getRun({ query, fields }, indent2) {
+  return [
+    `${indent2}run: async ({ id }) => {`,
+    queryCall(`${indent2}  `, "row", query),
+    indentedText(
+      `  if (row === null) {
+    return { item: null };
+  }
+${GET_RESULTS[fields]}
+},`,
+      indent2
+    )
+  ];
+}
+function toolEntry(input2) {
+  const { feature, key, title, description, permission, query, fields } = input2;
+  const isGet = query.parameters === "id";
+  const { opening, closing, propertyIndent } = toolFrame(
+    toolsCall(feature).indent,
+    key
+  );
+  const text = (name, value) => stringProperty(name, JSON.stringify(value), propertyIndent);
+  return `${[
+    opening,
+    text("title", title),
+    text("description", description),
+    inputProperty(propertyIndent, INPUT_FIELDS[query.parameters]),
+    indentedText(
+      `output: ${(isGet ? GET_OUTPUTS : LIST_OUTPUTS)[fields]},`,
+      propertyIndent
+    ),
+    ...permission === void 0 ? [] : [text("permission", permission)],
+    ...(isGet ? getRun : listRun)(input2, propertyIndent),
+    closing
+  ].join("\n")}
+`;
+}
+function schemaImports({ query }) {
+  return query.parameters === "id" ? [ZOD_IMPORT, ID_SCHEMA_IMPORT] : [ZOD_IMPORT];
+}
+function queryImport({ query }) {
+  return {
+    name: queryExportName(query.name),
+    from: `./services/queries/${query.name}-query`
+  };
+}
+function toolImports(input2) {
+  return [
+    ...schemaImports(input2),
+    { name: "defineQueryTool", from: DEFINE_MODULE },
+    queryImport(input2)
+  ];
+}
+function toolsFileTemplate(input2) {
+  const { opening, closing } = toolsCall(input2.feature);
+  return `${schemaImports(input2).map(importLine).join("\n")}
+import {
+  defineMcpTools,
+  defineQueryTool,
+} from "${DEFINE_MODULE}";
+${importLine(queryImport(input2))}
+
+${opening}${toolEntry(input2)}${closing}
+`;
+}
+
+// src/scaffold/mcp-tools-file.ts
+var QUOTED_KEY = /^\s*("+)\s*:/;
+var QUOTES = ['"', "'", "`"];
+function wireName(key) {
+  return key.replaceAll(".", "_");
+}
+function readTools(source, feature) {
+  const { opening, closing } = toolsCall(feature);
+  const code = withoutText(source);
+  const callStart = code.indexOf(withoutText(opening));
+  if (callStart === -1 || !source.startsWith(opening, callStart)) {
+    return null;
+  }
+  const object2 = splitUntilClosed(code, callStart + opening.length, {
+    separator: ",",
+    opening: "([{",
+    closing: ")]}"
+  });
+  if (object2 === null) {
+    return null;
+  }
+  const insertAt = object2.end - closing.indexOf("}");
+  if (!code.startsWith(`
+${closing}`, insertAt - 1)) {
+    return null;
+  }
+  const entries = object2.parts.slice(0, -1);
+  const afterLastComma = object2.parts.slice(-1)[0].text;
+  const keys = entries.flatMap(({ start, text }) => {
+    const key = QUOTED_KEY.exec(text);
+    if (key === null) {
+      return [];
+    }
+    const keyStart = start + text.indexOf('"');
+    return [source.slice(keyStart + 1, keyStart + key[1].length - 1)];
+  });
+  return keys.length === entries.length && afterLastComma.trim() === "" ? { keys, insertAt } : null;
+}
+function mentionsKey(source, key) {
+  return QUOTES.some((quote) => source.includes(`${quote}${key}${quote}`));
+}
+function isImported(source, feature, { name, from }) {
+  const aliasPath = from.replace(/^\.\//, `@/features/${feature}/`);
+  return [from, aliasPath].some(
+    (path2) => importsName(source, { name, from: path2 })
+  );
+}
+function mayBind(source, name) {
+  return new RegExp(`\\b${name}\\b(?!\\s*\\.)`).test(withoutText(source));
+}
+function addTool(source, input2) {
+  const { feature, path: path2, key, entry: entry2, imports } = input2;
+  const cannotEdit = {
+    problem: `Cannot edit ${path2}; add "${key}" to its defineMcpTools call by hand`
+  };
+  const tools = readTools(source, feature);
+  if (tools === null) {
+    return cannotEdit;
+  }
+  if (tools.keys.includes(key)) {
+    return { problem: `Tool ${key} already exists in ${path2}` };
+  }
+  const sameWireName = tools.keys.find(
+    (existing) => wireName(existing) === wireName(key)
+  );
+  if (sameWireName !== void 0) {
+    return {
+      problem: `Tool keys ${sameWireName} and ${key} have the same wire name ${wireName(key)}`
+    };
+  }
+  const missing = imports.filter(
+    (wanted) => !isImported(source, feature, wanted)
+  );
+  if (mentionsKey(source, key) || missing.some(({ name }) => mayBind(source, name))) {
+    return cannotEdit;
+  }
+  const { insertAt } = tools;
+  return {
+    next: withImports(
+      `${source.slice(0, insertAt)}${entry2}${source.slice(insertAt)}`,
+      missing
+    )
+  };
+}
+
+// src/scaffold/query-file.ts
+var SUPPORTED_PARAMETERS = /* @__PURE__ */ new Map([
+  ["", "none"],
+  ["limit:number", "limit"],
+  ["limit:number,offset:number", "limit-offset"],
+  ["id:string", "id"]
+]);
+var PROMISE_TYPE = /^\s*:\s*Promise\s*</;
+var LIST_TYPE = /^(?:Readonly)?Array<|\[\]$/;
+var NAMED_TYPE = /^[A-Za-z_$][\w$.]*(?:<[\s\S]*>)?$/;
+var NEVER_ROWS = /^(?:\[|(?:string|number|boolean|bigint|symbol|true|false|void|undefined|null|never|object|Map|Set|Record)\b)/;
+function mayBeList(type) {
+  return LIST_TYPE.test(type) || NAMED_TYPE.test(type) && !NEVER_ROWS.test(type);
+}
+function mayBeRecord(type) {
+  return !LIST_TYPE.test(type) && !NEVER_ROWS.test(type);
+}
+function mayBeRecordOrNull(types) {
+  const records = types.filter((type) => type !== "null");
+  const canHideNull = records.length < types.length || records.every((type) => NAMED_TYPE.test(type));
+  return records.length > 0 && canHideNull && records.every(mayBeRecord);
+}
+function mayReturnRows(afterParameters, parameters) {
+  const promise2 = PROMISE_TYPE.exec(afterParameters);
+  if (promise2 === null) {
+    return true;
+  }
+  const union2 = splitUntilClosed(afterParameters, promise2[0].length, {
+    separator: "|",
+    opening: "([{<",
+    closing: ")]}>"
+  });
+  const types = (union2?.parts ?? []).map(({ text }) => text.trim()).filter((type) => type !== "");
+  return parameters === "id" ? mayBeRecordOrNull(types) : types.length > 0 && types.every(mayBeList);
+}
+function readQuerySignature(source, exportName) {
+  const code = withoutText(source);
+  const declaration = new RegExp(
+    `export\\s+(?:async\\s+)?function\\s+${exportName}\\s*\\(([^)]*)\\)`
+  ).exec(code);
+  if (declaration === null) {
+    return null;
+  }
+  const parameters = SUPPORTED_PARAMETERS.get(
+    declaration[1].replaceAll(/\s/g, "").replace(/,$/, "")
+  );
+  if (parameters === void 0) {
+    return null;
+  }
+  const afterParameters = code.slice(declaration.index + declaration[0].length);
+  return {
+    parameters,
+    returnsRows: mayReturnRows(afterParameters, parameters)
+  };
+}
+function detectQuery(source, exportName) {
+  const parameters = readQuerySignature(source, exportName)?.parameters;
+  if (parameters === "none") {
+    return { kind: "list" };
+  }
+  return parameters === "id" ? { kind: "get" } : null;
+}
+
+// src/scaffold/kinds/mcp-tool.ts
+var TOOL_KINDS = ["list", "get"];
+var MAX_KEY_LENGTH = 64;
+var MCP_MODULE = "mcp";
+function keyLengthProblem(key) {
+  return key.length > MAX_KEY_LENGTH ? `Tool key "${key}" is longer than ${MAX_KEY_LENGTH} characters; use a shorter name` : null;
+}
+function queryOptionProblem(values) {
+  return values.query !== void 0 && (values.kind !== void 0 || values.model !== void 0) ? "--query uses an existing query; drop --kind and --model" : null;
+}
+function newQueryTitle({ name, kind }, model) {
+  if (name.includes("-")) {
+    return displayName2(name);
+  }
+  const subject = kind === "get" ? modelWords(model, " ") : snakePlural(model).replaceAll("_", " ");
+  return `${displayName2(name)} ${subject}`;
+}
+function existingQueryTitle({ name, feature }, query) {
+  const described = [name, query].find((candidate) => candidate.includes("-"));
+  return displayName2(described ?? `${name}-${feature}`);
+}
+async function planNewQuery(facts, request) {
+  const { feature, name, kind } = request;
+  const path2 = queryFilePath(feature, name);
+  if (await readOptional3(facts.projectDir, path2) !== null) {
+    return {
+      problem: `Query ${name} already exists: ${path2}; pass --query ${name} to use it`
+    };
+  }
+  const binding = await bindModel(facts.projectDir, {
+    feature,
+    requested: request.model,
+    noModelProblem: `Feature ${feature} has no model; run: ${GATO_COMMAND} new model ${feature} <Name>, or pass --query <name>`
+  });
+  if ("problem" in binding) {
+    return binding;
+  }
+  const model = binding.block.name;
+  const isGet = kind === "get";
+  const words = modelWords(model, " ");
+  const typesPath = `src/features/${feature}/contracts/${feature}.types.ts`;
+  const previousTypes = await readOptional3(facts.projectDir, typesPath);
+  return {
+    tool: {
+      title: newQueryTitle(request, model),
+      description: isGet ? `Returns one ${words} record of the organization by its id.` : `Lists the ${words} records of the organization, newest first.`,
+      query: { name, parameters: isGet ? "id" : "limit-offset" },
+      fields: "row"
+    },
+    changes: [
+      fileChange(
+        path2,
+        null,
+        queryTemplate({
+          feature,
+          name,
+          kind: isGet ? "get" : "paged-list",
+          model
+        })
+      ),
+      fileChange(typesPath, previousTypes, addRowType(previousTypes, model))
+    ]
+  };
+}
+async function useExistingQuery(facts, request, name) {
+  const { feature } = request;
+  const existing = await readQuery(facts.projectDir, feature, name);
+  if ("problem" in existing) {
+    return existing;
+  }
+  const { source, exportName, path: path2 } = existing;
+  const signature2 = readQuerySignature(source, exportName);
+  if (signature2 === null) {
+    return {
+      problem: `Cannot read the signature of ${exportName} in ${path2}; use a query that takes no parameter, (limit: number), (limit: number, offset: number) or (id: string)`
+    };
+  }
+  const { parameters, returnsRows } = signature2;
+  if (!returnsRows) {
+    return {
+      problem: `${exportName} in ${path2} does not return rows; use a query that returns a list, or one record or null for (id: string)`
+    };
+  }
+  return {
+    tool: {
+      title: existingQueryTitle(request, name),
+      description: parameters === "id" ? `Returns one record of the organization from the ${feature} module by its id.` : `Lists records of the organization from the ${feature} module.`,
+      query: { name, parameters },
+      fields: "id"
+    },
+    changes: []
+  };
+}
+async function toolsFileChange(facts, path2, tool) {
+  const previous = await readOptional3(facts.projectDir, path2);
+  if (previous === null) {
+    return fileChange(path2, null, toolsFileTemplate(tool));
+  }
+  const added = addTool(previous, {
+    feature: tool.feature,
+    path: path2,
+    key: tool.key,
+    entry: toolEntry(tool),
+    imports: toolImports(tool)
+  });
+  return "problem" in added ? added : fileChange(path2, previous, added.next);
+}
+function existingQuerySteps(key, exportName, parameters) {
+  const readsEveryRow = `${exportName} reads every row before the limit applies; let it take (limit: number, offset: number) when the list can grow`;
+  const asksOneMore = `${key} asks ${exportName} for one row more than the limit to set hasMore; the query must allow 101 rows and keep a stable order (createdAt, then id)`;
+  const cannotPage = `${key} cannot page: ${exportName} takes no offset, so AI apps read at most the first 100 rows`;
+  const steps = {
+    none: [readsEveryRow, cannotPage],
+    limit: [asksOneMore, cannotPage],
+    "limit-offset": [asksOneMore],
+    id: []
+  };
+  return steps[parameters];
+}
+function nextSteps3(input2) {
+  const { facts, request, parameters, toolsPath } = input2;
+  const { key, query, permission } = request;
+  return [
+    `Edit ${key} in ${toolsPath}: say in title and description what it returns and when to use it, and list in output and run the fields AI apps may read`,
+    ...query === void 0 ? [] : existingQuerySteps(key, queryExportName(query), parameters),
+    ...permission === void 0 ? [
+      `Every member can use ${key}; to limit it, add permission: "<key>" to it in ${toolsPath}`
+    ] : [],
+    ...Object.hasOwn(facts.state.modules, MCP_MODULE) ? [] : [`Serve the tool to AI apps: ${GATO_COMMAND} add ${MCP_MODULE}`],
+    "npm run verify"
+  ];
+}
+async function requestProblems(facts, request, values) {
+  const { feature, name, kind, key, query } = request;
+  return [
+    await existingFeatureNameProblem(feature, facts),
+    kebabNameProblem("Tool", name),
+    query === void 0 ? null : kebabNameProblem("Query", query),
+    queryOptionProblem(values),
+    kindProblem(kind, TOOL_KINDS),
+    keyLengthProblem(key)
+  ].filter((problem) => problem !== null);
+}
+function toolTests(request) {
+  const { feature, name, key, query } = request;
+  const newQuery = query === void 0 ? [queryExportName(name)] : [];
+  return [
+    isolationTestHint(feature, ...newQuery, key),
+    {
+      kind: "unit",
+      path: `src/features/${feature}/__tests__/mcp-tools.test.ts`,
+      subjects: [key]
+    }
+  ];
+}
+async function planTool(facts, request) {
+  const { feature, key, permission, query } = request;
+  const featureDir = `src/features/${feature}`;
+  const modulePath = `${featureDir}/module.ts`;
+  const toolsPath = `${featureDir}/mcp-tools.ts`;
+  const catalogPath = `${featureDir}/extension-points.json`;
+  const refusedPermission = permissionProblem({
+    feature,
+    permission,
+    moduleSource: await readOptional3(facts.projectDir, modulePath),
+    modulePath,
+    subject: "tool"
+  });
+  const planned2 = query === void 0 ? await planNewQuery(facts, request) : await useExistingQuery(facts, request, query);
+  const toolsChange = "problem" in planned2 ? planned2 : await toolsFileChange(facts, toolsPath, {
+    feature,
+    key,
+    permission,
+    ...planned2.tool
+  });
+  if (refusedPermission !== null || "problem" in planned2 || "problem" in toolsChange) {
+    return {
+      refused: [
+        refusedPermission,
+        "problem" in toolsChange ? toolsChange.problem : null
+      ].filter((problem) => problem !== null)
+    };
+  }
+  const { tool, changes } = planned2;
+  const previousCatalog = await readOptionalJson(facts.projectDir, catalogPath);
+  const catalog = addCatalogEntries(previousCatalog, {
+    feature,
+    mcpTools: { [key]: tool.description }
+  });
+  return {
+    ...mergeChanges([
+      ...changes,
+      toolsChange,
+      fileChange(catalogPath, previousCatalog, catalog)
+    ]),
+    problems: [],
+    skipped: [],
+    toTranslate: [],
+    nextSteps: nextSteps3({
+      facts,
+      request,
+      parameters: tool.query.parameters,
+      toolsPath
+    }),
+    tests: toolTests(request),
+    generate: true
+  };
+}
+var mcpToolKind = {
+  name: "mcp-tool",
+  usage: "mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]",
+  positionals: ["feature", "name"],
+  options: {
+    kind: { type: "string" },
+    model: { type: "string" },
+    query: { type: "string" },
+    permission: { type: "string" }
+  },
+  async plan({ facts, positionals, values }) {
+    const [feature, name] = positionals;
+    const request = {
+      feature,
+      name,
+      key: `${feature}.${name}`,
+      kind: values.kind ?? "list",
+      model: values.model,
+      query: values.query,
+      permission: values.permission
+    };
+    const problems = await requestProblems(facts, request, values);
+    if (problems.length > 0) {
+      return { refused: problems };
+    }
+    return planTool(facts, request);
+  }
+};
+
 // src/scaffold/kinds/model.ts
 import { existsSync as existsSync14 } from "node:fs";
 import { readFile as readFile21 } from "node:fs/promises";
@@ -30952,24 +31715,6 @@ ${block}`
 // src/scaffold/kinds/page.ts
 import { readFile as readFile22 } from "node:fs/promises";
 import { join as join33 } from "node:path";
-
-// src/scaffold/query-file.ts
-var ID_PARAMETER = /^id\s*:\s*string\s*,?$/;
-function detectQuery(source, exportName) {
-  const declaration = new RegExp(
-    `export\\s+(?:async\\s+)?function\\s+${exportName}\\s*\\(([^)]*)\\)`
-  ).exec(source);
-  if (declaration === null) {
-    return null;
-  }
-  const parameters = declaration[1].trim();
-  if (parameters === "") {
-    return { kind: "list" };
-  }
-  return ID_PARAMETER.test(parameters) ? { kind: "get" } : null;
-}
-
-// src/scaffold/kinds/page.ts
 var SOURCE_LOCALE5 = "en";
 var PAGES_ROOT = "src/app/[locale]/(app)";
 var ENDS_WITH_PARAM = /\/\[[^/]+\]$/;
@@ -30988,17 +31733,15 @@ function prefixProblem(feature, path2, prefixes) {
   return prefixes.some((prefix) => insidePrefix(path2, prefix)) ? null : `Page path "${path2}" is outside the routes of feature ${feature} (${prefixes.join(", ")})`;
 }
 async function loadQuery(facts, feature, name, path2) {
-  const fileName = `${name}-query`;
-  const exportName = camelCase(fileName);
-  const queryPath = `src/features/${feature}/services/queries/${fileName}.ts`;
-  const source = await readOptional3(facts.projectDir, queryPath);
-  if (source === null) {
-    return { problem: `Query ${name} not found: ${queryPath}` };
+  const existing = await readQuery(facts.projectDir, feature, name);
+  if ("problem" in existing) {
+    return existing;
   }
+  const { source, exportName } = existing;
   const detected = detectQuery(source, exportName);
   if (detected === null) {
     return {
-      problem: `Cannot read the signature of ${exportName} in ${queryPath}`
+      problem: `Cannot read the signature of ${exportName} in ${existing.path}`
     };
   }
   if (detected.kind === "get" && !ENDS_WITH_PARAM.test(path2)) {
@@ -31010,7 +31753,12 @@ async function loadQuery(facts, feature, name, path2) {
   const segments = path2.split("/");
   const itemName = detected.kind === "get" ? safeLocalName(noun, GET_FALLBACK, segments) : safeLocalName(noun.replace(/s$/, ""), LIST_FALLBACK, segments);
   return {
-    query: { kind: detected.kind, exportName, fileName, itemName }
+    query: {
+      kind: detected.kind,
+      exportName,
+      fileName: `${name}-query`,
+      itemName
+    }
   };
 }
 async function messageFiles(facts, feature, headingKey, text) {
@@ -31161,7 +31909,7 @@ var queryKind = {
     const previousTypes = await readOptional3(facts.projectDir, typesPath);
     const { creates, edits } = mergeChanges([
       fileChange(
-        `${featureDir}/services/queries/${name}-query.ts`,
+        queryFilePath(feature, name),
         null,
         queryTemplate({ feature, name, kind, model })
       ),
@@ -31186,7 +31934,8 @@ var SCAFFOLD_KINDS = [
   modelKind,
   pageKind,
   queryKind,
-  commandKind
+  commandKind,
+  mcpToolKind
 ];
 
 // src/manifest/project-dir.ts
@@ -31216,7 +31965,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.42.1"
+  version: "0.43.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
