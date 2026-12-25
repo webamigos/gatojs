@@ -1,4 +1,4 @@
-import { trackAudit } from "@/shared/lib/audit";
+import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { failure } from "@/shared/lib/commands/command-errors";
 import type { OperationResult } from "@/shared/types/common";
 import type { CommandContext } from "@/shared/lib/commands/define-command";
@@ -33,10 +33,8 @@ export function auditJobAttempt(
     action: attempt.action,
     entityType: "job",
     entityId: attempt.entityId,
-    organizationId: context.organizationId,
-    actorUserId: context.userId,
+    ...auditActor(context),
     channel: "WEB",
-    serviceMode: context.serviceMode,
     newData: attempt.outcome,
   });
 }
