@@ -1,8 +1,10 @@
+import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
 import { signupFields as fixtureFields } from "@/test/fixtures/signup-module/signup";
 import type { SignupFieldDefinition } from "@/shared/lib/modules/signup-fields";
 import {
   hasRequiredSignupField,
+  validatedSignupFields,
   validateSignupFields,
 } from "../signup-field-validation";
 
@@ -250,6 +252,127 @@ describe("validateSignupFields across modules", () => {
       ok: true,
       valuesByModule: new Map(),
     });
+  });
+});
+
+const UNAVAILABLE_CONSENT: SignupFieldDefinition = {
+  id: "closed.terms",
+  kind: "consent",
+  label: "closed.terms-label",
+  required: true,
+  consent: { href: "/terms", version: 1 },
+  unavailable: true,
+};
+
+const UNAVAILABLE_OPTIONAL: SignupFieldDefinition = {
+  id: "closed.note",
+  kind: "text",
+  label: "closed.note-label",
+  required: false,
+  unavailable: true,
+};
+
+function refusalOf(
+  definitions: Parameters<typeof validatedSignupFields>[0]["definitions"],
+  values: unknown,
+): unknown {
+  try {
+    return { returned: validatedSignupFields({ definitions, values }) };
+  } catch (error) {
+    return error;
+  }
+}
+
+const HANDLER_FAILED = {
+  statusCode: 400,
+  body: {
+    code: "SIGNUP_HANDLER_FAILED",
+    message: "We could not finish creating your account. Try again.",
+  },
+};
+
+describe("validatedSignupFields with a field that is unavailable", () => {
+  it.each([
+    [
+      "a valid value of the required field",
+      [{ module: "closed", value: [UNAVAILABLE_CONSENT] }],
+      { "closed.terms": 1 },
+    ],
+    [
+      "an optional field without a value",
+      [{ module: "closed", value: [UNAVAILABLE_OPTIONAL] }],
+      {},
+    ],
+    [
+      "an optional field when the request has no sign-up fields",
+      [{ module: "closed", value: [UNAVAILABLE_OPTIONAL] }],
+      undefined,
+    ],
+    [
+      "an optional field with a value",
+      [{ module: "closed", value: [UNAVAILABLE_OPTIONAL] }],
+      { "closed.note": "hello" },
+    ],
+    [
+      "a field of the last module after available ones",
+      [...BOTH, { module: "closed", value: [UNAVAILABLE_OPTIONAL] }],
+      VALID,
+    ],
+    [
+      "a field of the first module before available ones",
+      [{ module: "closed", value: [UNAVAILABLE_OPTIONAL] }, ...BOTH],
+      VALID,
+    ],
+  ])("refuses with SIGNUP_HANDLER_FAILED: %s", (_name, definitions, values) => {
+    const refusal = refusalOf(definitions, values);
+
+    expect(refusal).toBeInstanceOf(APIError);
+    expect(refusal).toMatchObject(HANDLER_FAILED);
+  });
+
+  it("still names a missing required value first", () => {
+    const refusal = refusalOf(
+      [{ module: "closed", value: [UNAVAILABLE_CONSENT] }],
+      {},
+    );
+
+    expect(refusal).toBeInstanceOf(APIError);
+    expect(refusal).toMatchObject({
+      statusCode: 400,
+      body: {
+        code: "SIGNUP_FIELD_INVALID",
+        message: "Invalid sign-up field",
+        fieldId: "closed.terms",
+      },
+    });
+  });
+
+  it("still names an invalid value of another module first", () => {
+    expect(
+      refusalOf(
+        [{ module: "closed", value: [UNAVAILABLE_OPTIONAL] }, ...FIXTURE],
+        { "fixture.terms": 2 },
+      ),
+    ).toMatchObject({
+      statusCode: 400,
+      body: { code: "SIGNUP_FIELD_INVALID", fieldId: "fixture.company" },
+    });
+  });
+});
+
+describe("validatedSignupFields when every field is available", () => {
+  it("returns the values of each module", () => {
+    expect(
+      validatedSignupFields({
+        definitions: BOTH,
+        values: { ...VALID, "extra.size": "m" },
+      }),
+    ).toEqual(
+      new Map([
+        ["fixture", { "fixture.company": "Acme", "fixture.terms": 2 }],
+        ["extra", { "extra.size": "m" }],
+      ]),
+    );
   });
 });
 

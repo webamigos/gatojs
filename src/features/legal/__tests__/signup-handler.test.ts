@@ -17,15 +17,24 @@ const BAD_ASKING_FOR_TERMS = {
   termsVersion: 3,
 };
 
+const TERMS_VERSION_3 = {
+  cookieCategories: [],
+  consentVersion: 1,
+  termsVersion: 3,
+  signupTermsAcceptance: true,
+};
+
 async function signupFor(legalConfig: unknown) {
   vi.resetModules();
   vi.doMock("../legal.config", () => ({ legalConfig }));
   const { signupFields } = await import("../signup");
   const { signupHandler } = await import("../signup.server");
-  const { LegalConfigError } = await import("../legal-config");
+  const { LegalConfigError, LegalTermsOutdatedError } =
+    await import("../legal-config");
   return {
     signupFields,
     LegalConfigError,
+    LegalTermsOutdatedError,
     handle: (values: Record<string, unknown>) =>
       signupHandler({
         userId: "user-1",
@@ -59,10 +68,35 @@ describe("legal sign-up fields with an invalid config", () => {
     });
   });
 
+  it("marks the terms consent as unavailable when the config asks for the terms", async () => {
+    const { signupFields } = await signupFor(BAD_ASKING_FOR_TERMS);
+
+    expect(signupFields).toEqual([
+      {
+        id: "legal.terms",
+        kind: "consent",
+        label: "legal.signup-terms-label",
+        required: true,
+        consent: { href: "/terms", version: 1 },
+        requiredMessage: "legal.signup-terms-required",
+        unavailable: true,
+      },
+    ]);
+  });
+
   it("declares no field when the config does not ask for the terms", async () => {
     const { signupFields } = await signupFor(BAD);
 
     expect(signupFields).toEqual([]);
+  });
+});
+
+describe("legal sign-up fields with a valid config", () => {
+  it("has no unavailable key on the terms consent", async () => {
+    const { signupFields } = await signupFor(TERMS_VERSION_3);
+
+    expect(signupFields).toHaveLength(1);
+    expect(signupFields[0]).not.toHaveProperty("unavailable");
   });
 });
 
@@ -103,6 +137,31 @@ describe("legal sign-up handler with an invalid config that asks for the terms",
   });
 });
 
+describe("legal sign-up handler when the terms changed during the sign-up", () => {
+  it.each([
+    [2, "The accepted terms version 2 is not the current version 3"],
+    [4, "The accepted terms version 4 is not the current version 3"],
+  ])(
+    "refuses accepted version %i with version 3 in force and stores nothing",
+    async (accepted, message) => {
+      const { handle, LegalTermsOutdatedError } =
+        await signupFor(TERMS_VERSION_3);
+
+      const outcome = await handle({ "legal.terms": accepted }).then(
+        () => "resolved",
+        (error: unknown) => error,
+      );
+
+      expect(upsert).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({
+        name: "LegalTermsOutdatedError",
+        message,
+      });
+      expect(outcome).toBeInstanceOf(LegalTermsOutdatedError);
+    },
+  );
+});
+
 describe("legal sign-up handler that lets the sign-up through", () => {
   it("resolves and stores nothing when an invalid config does not ask for the terms", async () => {
     const { handle } = await signupFor(BAD);
@@ -113,12 +172,7 @@ describe("legal sign-up handler that lets the sign-up through", () => {
   });
 
   it("stores the accepted version once with a valid config", async () => {
-    const { handle } = await signupFor({
-      cookieCategories: [],
-      consentVersion: 1,
-      termsVersion: 3,
-      signupTermsAcceptance: true,
-    });
+    const { handle } = await signupFor(TERMS_VERSION_3);
 
     await expect(handle({ "legal.terms": 3 })).resolves.toBeUndefined();
 
