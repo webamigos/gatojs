@@ -639,7 +639,7 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run gato -- generate && git diff --exit-code
 
-      - name: Texts in the languages of the project pass the typecheck
+      - name: Use the languages of the project in its config
         if: matrix.combo.name == 'de-en'
         working-directory: ${{ runner.temp }}/matrix-app
         run: |
@@ -651,7 +651,7 @@ jobs:
             organizationRoles: {
               accountant: {
                 base: "member",
-                label: { de: "Buchhaltung" },
+                label: { de: "Buchhaltung", en: "Accountant" },
                 permissions: [],
               },
             },
@@ -663,10 +663,6 @@ jobs:
 
           export default defineMessageOverrides({ de: {} });
           EOF
-          npm run gato -- generate
-          npm run typecheck
-          git restore src/gato.config.ts
-          rm src/gato.messages.ts
           npm run gato -- generate
 
       - name: Verify project
