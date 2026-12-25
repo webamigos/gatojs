@@ -261,7 +261,9 @@ export function AppSidebar({
         </PopoverContent>
       </Popover>
       {footer !== undefined && !collapsed && (
-        <div className="mt-3 px-1 empty:hidden">{footer}</div>
+        <div className="mt-3 px-1 [--foreground:var(--sidebar-accent-foreground)] [--muted-foreground:var(--sidebar-foreground)] empty:hidden">
+          {footer}
+        </div>
       )}
     </aside>
   );

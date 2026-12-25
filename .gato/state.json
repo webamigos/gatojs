@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.92.0",
+      "version": "0.92.1",
       "manifest": {
         "name": "core",
-        "version": "0.92.0",
+        "version": "0.92.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -202,6 +202,8 @@
           "src/__tests__/proxy-matcher.test.ts",
           "src/__tests__/server-entrypoints-guard.test.ts",
           "src/__tests__/command-events-guard.test.ts",
+          "src/__tests__/theme-contrast-rendered.test.tsx",
+          "src/__tests__/theme-contrast.test.ts",
           "src/__tests__/theme-css.test.ts",
           "src/__tests__/vitest-setup.test.ts",
           "src/app/*",

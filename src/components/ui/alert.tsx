@@ -31,7 +31,7 @@ export function InlineAlert({
       <Icon className="mt-0.5 size-4 shrink-0" />
       <div className="space-y-1">
         <p className="text-sm font-medium leading-none">{title}</p>
-        {description && <p className="text-sm opacity-80">{description}</p>}
+        {description && <p className="text-sm">{description}</p>}
       </div>
     </div>
   );
