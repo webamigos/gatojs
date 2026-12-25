@@ -202,6 +202,24 @@ The present type tests use `de` as the unknown language (`message-overrides.type
 
 **Mutations to kill:** none at runtime except the fallback in `pickMessages`. The type tests are the guard.
 
+### T2f. The runtime checks accept the languages of the project (B9, second half)
+
+**Why.** Vitest replaces `@/i18n/locales.generated` with `pl` and `en`. Four runtime checks then refuse a German text in the real `src/gato.config.ts` or `src/gato.messages.ts`, and `npm test` of a correct German project fails.
+
+**Files:** new `src/i18n/project-locales.ts`; `src/shared/lib/auth/role-config.ts`, `src/shared/lib/modules/gato-config.ts` (mail footer), `gato-config-app.ts` (description), `src/i18n/message-overrides.ts`.
+
+**Signatures** (in `project-locales.ts`): `isProjectLocale(code: string): boolean`. It is true for a language of `@/i18n/locales.generated` and for a language of the generated file itself, read by the relative path `./locales.generated`, which neither Vitest nor `tsconfig.test.json` replaces. In a build both are the same list, so nothing changes there.
+
+**Behaviors**
+
+1. The generated file has `de`, the test list has `pl` and `en`: `isProjectLocale` of `de`, `pl`, `en` -> `true`; of `not-a-locale`, `""`, `DE` -> `false`
+2. The same lists: `app.description: { de: "x" }`, the mail `footer`, a role `label` in `de` and `defineMessageOverrides({ de: {} })` are accepted
+3. `not-a-locale` in each of the four places is refused with the present text, such as `app.description.not-a-locale: unknown locale: not-a-locale` and `organizationRoles.accountant.label.not-a-locale: not-a-locale is not a project locale`
+4. Tests that use `de` as the unknown language in these four places use `not-a-locale`, so they also pass in a German project
+5. The `de,en` step of T2e keeps the texts through `verify` and no longer restores the files
+
+**Mutations to kill:** either list left out; every code accepted.
+
 ### T2d. A module named `billing` (B10)
 
 **File:** `src/shared/lib/modules/__tests__/gato-config-types.test.ts`: the unknown module becomes `"Not A Module"`, which cannot be a module key.
