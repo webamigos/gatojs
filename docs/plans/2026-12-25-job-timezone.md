@@ -64,6 +64,15 @@ They follow the rule of the `jobs` tests: `describe.skipIf(!process.env.INTEGRAT
 2. With it, every test runs, as before; the number of tests does not change
 3. `README.md` (next to the sentence about `npm run test:integration`) and `docs/19-jobs-module.md` say that `INTEGRATION_REDIS_URL` turns on the tests that need Redis, and that they are skipped without it. `AGENTS.md` has no room for it
 
+## T4. The service account has a neutral label
+
+`src/features/users/i18n/{en,pl}.json` ships "Service (Web Amigos)" to every project. The owner decided to change it.
+
+**Behaviors**
+
+1. `role-superadmin` is `Service account` in English and `Konto serwisowe` in Polish, in the users table badge too
+2. No message of the core or a module contains `Web Amigos`
+
 ## Versions
 
 `core`, `jobs`, `webhooks` (its test builds a processor, so it needs the new `jobs`), `api-keys`, and `users` if it has its own version: the next free patch after #663 and #665, with `gato state sync` and the literals in `scripts/gato/__tests__/*-release.test.ts`. Set at the end.
