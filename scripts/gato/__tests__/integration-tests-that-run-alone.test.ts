@@ -7,6 +7,8 @@ const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const BUNDLE = "src/features/jobs/worker/__tests__/bundle.integration.test.ts";
 const WORKER_CHECK =
   "src/features/jobs/worker/__tests__/worker-check.integration.test.ts";
+const CLAIM_RACE =
+  "src/features/webhooks/services/__tests__/claim-race.integration.test.ts";
 const PRISMA = "src/shared/lib/__tests__/prisma.integration.test.ts";
 const ORDINARY =
   "src/shared/lib/list/__tests__/search-text.integration.test.ts";
@@ -41,12 +43,17 @@ afterAll(async () => {
 });
 
 describe("vitest.integration.config.ts without a server that answers", () => {
-  it("runs exactly three files one at a time, after all the others", () => {
+  it("runs exactly four files one at a time, after all the others", () => {
     const last = Math.max(...all.map((spec) => groupOf(spec).order));
     const alone = all.filter((spec) => groupOf(spec).order === last);
 
-    expect(alone.map(pathOf).sort()).toEqual([BUNDLE, WORKER_CHECK, PRISMA]);
-    expect(alone.map((spec) => groupOf(spec).processes)).toEqual([1, 1, 1]);
+    expect(alone.map(pathOf).sort()).toEqual([
+      BUNDLE,
+      WORKER_CHECK,
+      CLAIM_RACE,
+      PRISMA,
+    ]);
+    expect(alone.map((spec) => groupOf(spec).processes)).toEqual([1, 1, 1, 1]);
   });
 
   it("runs the others in the requested number of processes", () => {
@@ -60,7 +67,7 @@ describe("vitest.integration.config.ts without a server that answers", () => {
     expect(all.length).toBeGreaterThan(200);
   });
 
-  it.each([BUNDLE, WORKER_CHECK, PRISMA, ORDINARY])(
+  it.each([BUNDLE, WORKER_CHECK, CLAIM_RACE, PRISMA, ORDINARY])(
     "finds %s by its path, once",
     async (file) => {
       const found = await vitest.globTestSpecifications([file]);
