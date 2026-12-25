@@ -284,7 +284,7 @@ The present type tests use `de` as the unknown language (`message-overrides.type
 
 - `project-locales.ts`: `type GeneratedLocale` (languages of `./locales.generated`), `type ProjectLocale` (`Locale | GeneratedLocale`), `projectLocales: readonly string[]` (both lists without repeats). In a build both lists are the same, so `ProjectLocale` is exactly the languages of the project
 - `PerLocale<T> = Partial<Record<ProjectLocale, T>>`; `MessageOverrides` is keyed by `ProjectLocale`
-- `LocalizedMessages<M> = Record<GeneratedLocale, M> & PerLocale<M>`: every language of the project is required, as before this plan. `EmailMessages<M>` needs only `en`
+- `LocalizedMessages<M> = Record<GeneratedLocale, M> & PerLocale<M>`: every language of the project is required, as before this plan. `EmailMessages<M>` needs only `en`. In a project without both `pl` and `en`, `messages[locale].x` on `LocalizedMessages` still fails the test typecheck, as on `main`; `pickMessages(messages, locale)` reads the text there
 - `messageOverrideProblems` accepts only the `locales` it receives. `loadMessages` passes `projectLocales`; `checkMessageOverrides` passes the languages of `.gato/state.json`
 
 **Behaviors**
