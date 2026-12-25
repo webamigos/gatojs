@@ -1,8 +1,8 @@
 {
   "name": "mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
-  "requiresCore": ">=0.92.0",
+  "requiresCore": ">=0.93.1",
   "requires": [],
   "files": [
     "prisma/schema/mcp.prisma",

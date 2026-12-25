@@ -1,7 +1,7 @@
 import type { McpToolRegistryInput } from "@/shared/lib/mcp-tools/types";
 import { toolKeyOfWireName } from "@/shared/lib/mcp-tools/registry";
 import type { TokenConnection } from "../contracts/token-connection.schemas";
-import { toolCallSchema } from "../contracts/tool-call.schemas";
+import { toolCallBodySchema } from "../contracts/tool-call.schemas";
 import type { CallBody } from "./call-body";
 
 const UNKNOWN_TOOL = "unknown";
@@ -17,13 +17,10 @@ export function toolCallOf(
   tools: McpToolRegistryInput["tools"],
   caller: Pick<ToolCall, "connection" | "correlationId">,
 ): ToolCall | null {
-  const sent = toolCallSchema.safeParse(
-    body.kind === "call" ? body.call : undefined,
-  );
+  const sent = toolCallBodySchema.safeParse(body);
   if (!sent.success) {
     return null;
   }
-  const name = sent.data.params?.name;
-  const key = name === undefined ? name : toolKeyOfWireName(tools, name);
+  const key = toolKeyOfWireName(tools, sent.data.call.params?.name);
   return { ...caller, operation: key ?? UNKNOWN_TOOL };
 }

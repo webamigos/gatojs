@@ -62,10 +62,7 @@ async function readText(
   if (Number(headers.get("content-length")) > maxBytes) {
     return { refusal: "too-large" };
   }
-  if (body === null) {
-    return { text: "" };
-  }
-  const reader = body.getReader();
+  const reader = (body ?? new Blob().stream()).getReader();
   const reading = readUpTo(reader, maxBytes);
   const deadline = Promise.withResolvers<SentText>();
   const timer =

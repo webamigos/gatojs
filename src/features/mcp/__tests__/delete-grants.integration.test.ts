@@ -17,6 +17,7 @@ vi.mock("@/shared/lib/prisma", async (importOriginal) =>
   ),
 );
 
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
 import { addMember, seedWorld, type World } from "./consent-world-fixture";
@@ -364,6 +365,68 @@ describe("deleting grants", () => {
       "8 magic link",
       "9 text",
     ]);
+  });
+
+  it("reads only the codes that name the user, the app and the organization", async () => {
+    const { annaId, basiaId, alfaId, betaId } = world;
+    await storeWaitingCode("matches", annaId, claude, alfaId);
+    await storeWaitingCode("of Basia", basiaId, claude, alfaId);
+    await storeWaitingCode("of Cursor", annaId, cursor, alfaId);
+    await storeWaitingCode("in Beta", annaId, claude, betaId);
+    await storeVerification(
+      "magic link",
+      `{"type":"magic_link","query":{"client_id":"${claude}"},"userId":"${annaId}","referenceId":"${alfaId}"}`,
+    );
+    const { deletePendingCodes } =
+      await import("@/features/mcp/services/pending-codes");
+    const read: string[] = [];
+    const watched = {
+      verification: {
+        findMany: async (query: Prisma.VerificationFindManyArgs) => {
+          const rows = await prisma.verification.findMany(query);
+          read.push(...rows.map(({ id }) => id));
+          return rows;
+        },
+        deleteMany: () => undefined,
+      },
+    } as unknown as Parameters<typeof deletePendingCodes>[0];
+    const idsOf = async (identifiers: string[]) =>
+      (
+        await prisma.verification.findMany({
+          where: { identifier: { in: identifiers } },
+          select: { id: true },
+        })
+      ).map(({ id }) => id);
+
+    await deletePendingCodes(watched, {
+      userId: annaId,
+      clientId: claude,
+      organizationId: alfaId,
+    });
+    expect(read).toEqual(await idsOf(["matches"]));
+
+    read.length = 0;
+    await deletePendingCodes(watched, { userId: annaId });
+    expect(read.sort()).toEqual(
+      (await idsOf(["matches", "of Cursor", "in Beta"])).sort(),
+    );
+  });
+
+  it("counts as a use of the app that is disconnected and of no other", async () => {
+    const before = new Date("2026-06-01T10:00:00.000Z");
+    const unused = await registeredClientId();
+    await prisma.oauthClient.updateMany({ data: { updatedAt: before } });
+
+    await deleteGrants({ userId: world.annaId, clientId: claude });
+
+    const apps = await prisma.oauthClient.findMany({
+      select: { clientId: true, updatedAt: true },
+    });
+    const lastUseOf = (clientId: string) =>
+      apps.find((app) => app.clientId === clientId)?.updatedAt?.getTime() ?? 0;
+    expect(lastUseOf(claude)).toBeGreaterThan(before.getTime());
+    expect(lastUseOf(cursor)).toBe(before.getTime());
+    expect(lastUseOf(unused)).toBe(before.getTime());
   });
 
   it("works in a job of the same organization, and in a job of another one deletes nothing", async () => {
