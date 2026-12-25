@@ -14,6 +14,14 @@ export class StorageScopeError extends Error {
   }
 }
 
+export class StorageLengthError extends Error {
+  name = "StorageLengthError";
+
+  constructor() {
+    super("Stream does not match its declared content length");
+  }
+}
+
 export class InvalidStorageConfigError extends Error {
   name = "InvalidStorageConfigError";
 

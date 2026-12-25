@@ -4,6 +4,7 @@ import type {
   PrefixPage,
   StoredObject,
 } from "../contracts/storage.types";
+import { writeExactLength } from "../services/exact-length-write";
 
 const DEFAULT_PAGE_SIZE = 2;
 
@@ -32,6 +33,21 @@ function paginate<T>(
   return { page };
 }
 
+async function collect(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(body).arrayBuffer());
+}
+
+function streamOf(content: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (content.byteLength > 0) {
+        controller.enqueue(new Uint8Array(content));
+      }
+      controller.close();
+    },
+  });
+}
+
 export function createInMemoryStorage(options?: {
   pageSize?: number;
 }): InMemoryStorage {
@@ -57,6 +73,25 @@ export function createInMemoryStorage(options?: {
       return {
         body: new Uint8Array(entry.object.body),
         contentType: entry.object.contentType,
+      };
+    },
+    async putStream(key, body, { contentType, contentLength }) {
+      await writeExactLength(body, contentLength, async (exactBody) => {
+        entries.set(key, {
+          object: { body: await collect(exactBody), contentType },
+          lastModified: new Date(),
+        });
+      });
+    },
+    async getStream(key) {
+      const entry = entries.get(key);
+      if (!entry) {
+        return null;
+      }
+      return {
+        body: streamOf(entry.object.body),
+        contentType: entry.object.contentType,
+        contentLength: entry.object.body.byteLength,
       };
     },
     async size(key) {

@@ -3,6 +3,17 @@ export interface StoredObject {
   contentType: string | undefined;
 }
 
+export interface StoredObjectStream {
+  body: ReadableStream<Uint8Array>;
+  contentType: string | undefined;
+  contentLength: number | undefined;
+}
+
+export interface StreamWriteOptions {
+  contentType: string;
+  contentLength: number;
+}
+
 export interface StoredObjectInfo {
   key: string;
   lastModified: Date;
@@ -20,7 +31,13 @@ export interface PrefixPage {
 
 export interface ObjectStorage {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
+  putStream(
+    key: string,
+    body: ReadableStream<Uint8Array>,
+    options: StreamWriteOptions,
+  ): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
+  getStream(key: string): Promise<StoredObjectStream | null>;
   size(key: string): Promise<number | null | undefined>;
   delete(key: string): Promise<void>;
   list(prefix: string, cursor?: string): Promise<ObjectPage>;

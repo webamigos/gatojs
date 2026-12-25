@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -7,9 +8,29 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import type { ObjectStorage, S3StorageEnv } from "../contracts/storage.types";
+import type {
+  ObjectStorage,
+  S3StorageEnv,
+  StreamWriteOptions,
+} from "../contracts/storage.types";
+import { writeExactLength } from "./exact-length-write";
+import { toNodeStream, toWebStream } from "./web-stream";
 
 const LIST_PAGE_SIZE = 1000;
+
+function isMissingObjectError(error: unknown): boolean {
+  return (
+    error instanceof NoSuchKey ||
+    (error instanceof Error && error.name === "NoSuchKey")
+  );
+}
+
+function webStreamOf(body: unknown): ReadableStream<Uint8Array> {
+  if (!(body instanceof Readable)) {
+    throw new TypeError("S3 answered without a readable object body");
+  }
+  return toWebStream(body);
+}
 
 export function createS3Storage(config: S3StorageEnv): ObjectStorage {
   let cachedClient: S3Client | undefined;
@@ -30,6 +51,32 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
       responseChecksumValidation: "WHEN_REQUIRED",
     });
     return cachedClient;
+  }
+
+  async function sendStream(
+    key: string,
+    body: ReadableStream<Uint8Array>,
+    { contentType, contentLength }: StreamWriteOptions,
+  ): Promise<void> {
+    const upload = new AbortController();
+    const payload = toNodeStream(body);
+    payload.on("error", () => upload.abort());
+    try {
+      await client().send(
+        new PutObjectCommand({
+          Bucket: config.S3_BUCKET,
+          Key: key,
+          Body: payload,
+          ContentType: contentType,
+          ContentLength: contentLength,
+        }),
+        { abortSignal: upload.signal },
+      );
+    } catch (error) {
+      payload.destroy();
+      upload.abort();
+      throw error;
+    }
   }
 
   return {
@@ -54,10 +101,29 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
           contentType: result.ContentType,
         };
       } catch (error) {
-        if (
-          error instanceof NoSuchKey ||
-          (error instanceof Error && error.name === "NoSuchKey")
-        ) {
+        if (isMissingObjectError(error)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    async putStream(key, body, options) {
+      await writeExactLength(body, options.contentLength, (exactBody) =>
+        sendStream(key, exactBody, options),
+      );
+    },
+    async getStream(key) {
+      try {
+        const result = await client().send(
+          new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
+        );
+        return {
+          body: webStreamOf(result.Body),
+          contentType: result.ContentType,
+          contentLength: result.ContentLength,
+        };
+      } catch (error) {
+        if (isMissingObjectError(error)) {
           return null;
         }
         throw error;

@@ -1,20 +1,28 @@
+import { randomUUID } from "node:crypto";
 import {
+  type FileHandle,
   mkdir,
+  open,
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
   stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { logger } from "@/shared/lib/logger";
 import type {
   ObjectPage,
   ObjectStorage,
   PrefixPage,
   StoredObjectInfo,
+  StoredObjectStream,
 } from "../contracts/storage.types";
+import { writeExactLength } from "./exact-length-write";
 import { isPathInside } from "./path-inside";
+import { toNodeStream, toWebStream } from "./web-stream";
 
 export class InvalidStorageKeyError extends Error {
   constructor() {
@@ -39,6 +47,12 @@ export function resolveObjectPath(root: string, key: string): string {
 }
 
 const LIST_PAGE_SIZE = 1000;
+const TEMPORARY_NAME =
+  /^\.gato-write-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+function temporaryPathNextTo(objectPath: string): string {
+  return path.join(path.dirname(objectPath), `.gato-write-${randomUUID()}`);
+}
 
 function assertValidPrefix(prefix: string): void {
   if (
@@ -91,7 +105,7 @@ async function collectKeys(
     const entryPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       await collectKeys(realRoot, entryPath, prefix, into);
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && !TEMPORARY_NAME.test(entry.name)) {
       const key = keyOf(realRoot, entryPath);
       if (key.startsWith(prefix)) {
         into.push(key);
@@ -159,6 +173,59 @@ function isMissingObjectError(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR" || code === "EISDIR";
 }
 
+async function removeTemporaryFile(temporaryPath: string): Promise<void> {
+  try {
+    await rm(temporaryPath, { force: true });
+  } catch (error) {
+    logger.error("[STORAGE] Failed to remove a temporary file", {
+      path: temporaryPath,
+      err: error,
+    });
+  }
+}
+
+async function writeThenRename(
+  objectPath: string,
+  body: ReadableStream<Uint8Array>,
+): Promise<void> {
+  await mkdir(path.dirname(objectPath), { recursive: true });
+  const temporaryPath = temporaryPathNextTo(objectPath);
+  try {
+    await writeFile(temporaryPath, toNodeStream(body), { flag: "wx" });
+    await rename(temporaryPath, objectPath);
+  } catch (error) {
+    await removeTemporaryFile(temporaryPath);
+    throw error;
+  }
+}
+
+async function fileSize(handle: FileHandle): Promise<number | null> {
+  const info = await handle.stat();
+  return info.isFile() ? info.size : null;
+}
+
+async function openFileStream(
+  objectPath: string,
+): Promise<StoredObjectStream | null> {
+  const handle = await open(objectPath, "r");
+  let contentLength: number | null = null;
+  try {
+    contentLength = await fileSize(handle);
+  } finally {
+    if (contentLength === null) {
+      await handle.close();
+    }
+  }
+  if (contentLength === null) {
+    return null;
+  }
+  return {
+    body: toWebStream(handle.createReadStream()),
+    contentType: undefined,
+    contentLength,
+  };
+}
+
 export function createLocalStorage(root: string): ObjectStorage {
   return {
     async put(key, body) {
@@ -170,6 +237,22 @@ export function createLocalStorage(root: string): ObjectStorage {
       const objectPath = resolveObjectPath(root, key);
       try {
         return { body: await readFile(objectPath), contentType: undefined };
+      } catch (error) {
+        if (isMissingObjectError(error)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    async putStream(key, body, { contentLength }) {
+      await writeExactLength(body, contentLength, (exactBody) =>
+        writeThenRename(resolveObjectPath(root, key), exactBody),
+      );
+    },
+    async getStream(key) {
+      const objectPath = resolveObjectPath(root, key);
+      try {
+        return await openFileStream(objectPath);
       } catch (error) {
         if (isMissingObjectError(error)) {
           return null;

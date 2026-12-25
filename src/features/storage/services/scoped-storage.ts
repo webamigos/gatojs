@@ -2,7 +2,10 @@ import type {
   ObjectPage,
   ObjectStorage,
   StoredObject,
+  StoredObjectStream,
+  StreamWriteOptions,
 } from "../contracts/storage.types";
+import { cancelSourceOnFailure } from "./exact-length-write";
 import {
   assertKeyInScope,
   namespacePrefix,
@@ -26,6 +29,31 @@ export function createScopedStorage(provider: ObjectStorage) {
     ): Promise<StoredObject | null> {
       assertKeyInScope(scope, key);
       return provider.get(key);
+    },
+    async putObjectStream(
+      scope: StorageScope,
+      key: string,
+      body: ReadableStream<Uint8Array>,
+      options: StreamWriteOptions,
+    ): Promise<void> {
+      await cancelSourceOnFailure(body, async () => {
+        assertKeyInScope(scope, key);
+        await provider.putStream(key, body, options);
+      });
+    },
+    async openObject(
+      scope: StorageScope,
+      key: string,
+    ): Promise<StoredObjectStream | null> {
+      assertKeyInScope(scope, key);
+      return provider.getStream(key);
+    },
+    async objectSize(
+      scope: StorageScope,
+      key: string,
+    ): Promise<number | null | undefined> {
+      assertKeyInScope(scope, key);
+      return provider.size(key);
     },
     async deleteObject(scope: StorageScope, key: string): Promise<void> {
       assertKeyInScope(scope, key);

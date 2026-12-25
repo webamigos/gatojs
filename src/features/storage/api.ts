@@ -1,4 +1,5 @@
 import "server-only";
+import { cancelSourceOnFailure } from "./services/exact-length-write";
 import { createScopedStorage } from "./services/scoped-storage";
 import { getStorageProvider } from "./services/storage";
 import type { StorageScope } from "./services/storage-key";
@@ -7,6 +8,8 @@ import type {
   ObjectPage,
   ObjectStorage,
   StoredObject,
+  StoredObjectStream,
+  StreamWriteOptions,
 } from "./contracts/storage.types";
 
 export {
@@ -21,6 +24,7 @@ export type { DownloadHeadersInput } from "./services/download-headers";
 export type { ParsedStorageKey, StorageScope } from "./services/storage-key";
 export {
   InvalidStorageKeyError,
+  StorageLengthError,
   StorageScopeError,
 } from "./services/storage-errors";
 export type {
@@ -28,6 +32,8 @@ export type {
   ObjectStorage,
   PrefixPage,
   StoredObject,
+  StoredObjectStream,
+  StreamWriteOptions,
 } from "./contracts/storage.types";
 
 export async function putObject(
@@ -49,6 +55,36 @@ export async function getObject(
   key: string,
 ): Promise<StoredObject | null> {
   return createScopedStorage(getStorageProvider()).getObject(scope, key);
+}
+
+export async function putObjectStream(
+  scope: StorageScope,
+  key: string,
+  body: ReadableStream<Uint8Array>,
+  options: StreamWriteOptions,
+): Promise<void> {
+  await cancelSourceOnFailure(body, () =>
+    createScopedStorage(getStorageProvider()).putObjectStream(
+      scope,
+      key,
+      body,
+      options,
+    ),
+  );
+}
+
+export async function openObject(
+  scope: StorageScope,
+  key: string,
+): Promise<StoredObjectStream | null> {
+  return createScopedStorage(getStorageProvider()).openObject(scope, key);
+}
+
+export async function objectSize(
+  scope: StorageScope,
+  key: string,
+): Promise<number | null | undefined> {
+  return createScopedStorage(getStorageProvider()).objectSize(scope, key);
 }
 
 export async function deleteObject(
