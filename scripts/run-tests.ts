@@ -12,13 +12,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   excludePattern,
+  isUnchangedGatoFile,
   leftOutMessage,
   runsEveryTest,
   testsOfSuite,
   unchangedGatoTests,
+  type ProjectFiles,
   type TestSuite,
 } from "./lib/gato-tests";
 import {
+  configLeftTestsOut,
   INTEGRATION_TEST_DIRECTORIES,
   LEFT_OUT_TESTS_VARIABLE,
 } from "./lib/left-out-tests";
@@ -29,9 +32,10 @@ const VITEST = path.join(
   path.dirname(createRequire(import.meta.url).resolve("vitest/package.json")),
   "vitest.mjs",
 );
+const INTEGRATION_CONFIG = "vitest.integration.config.ts";
 const SUITE_ARGS: Record<TestSuite, string[]> = {
   unit: [],
-  integration: ["-c", "vitest.integration.config.ts"],
+  integration: ["-c", INTEGRATION_CONFIG],
 };
 
 function isSuite(name: string | undefined): name is TestSuite {
@@ -57,26 +61,6 @@ function readState(root: string): unknown {
     console.error(`Every test runs: cannot read ${STATE_FILE} (${reason})`);
     return null;
   }
-}
-
-function testsToLeaveOut(
-  root: string,
-  suite: TestSuite,
-  args: readonly string[],
-): string[] {
-  const everything = runsEveryTest({
-    isGatoRepository: existsSync(path.join(root, "gato/gato.json")),
-    allTests: process.env.GATO_ALL_TESTS,
-    args,
-  });
-  if (everything) {
-    return [];
-  }
-  const unchanged = unchangedGatoTests({
-    state: readState(root),
-    readProject: (file) => readIfExists(path.join(root, file)),
-  });
-  return testsOfSuite(unchanged, suite);
 }
 
 function hasIntegrationTestsBesides(
@@ -111,16 +95,18 @@ async function runWithout(
   args: readonly string[],
 ): Promise<number> {
   const directory = mkdtempSync(path.join(tmpdir(), "gato-tests-"));
+  const file = path.join(directory, "left-out.json");
   try {
-    const file = path.join(directory, "left-out.json");
     writeFileSync(file, JSON.stringify(leftOut.map(excludePattern)));
     return await runVitest(suite, ["--passWithNoTests", ...args], {
       ...process.env,
       [LEFT_OUT_TESTS_VARIABLE]: file,
     });
   } finally {
+    if (configLeftTestsOut(file)) {
+      console.error(leftOutMessage(leftOut.length, suite));
+    }
     rmSync(directory, { recursive: true, force: true });
-    console.error(leftOutMessage(leftOut.length, suite));
   }
 }
 
@@ -130,11 +116,27 @@ async function main([suite, ...args]: string[]): Promise<number> {
     return 1;
   }
   const root = process.cwd();
-  const leftOut = testsToLeaveOut(root, suite, args);
+  const everything = runsEveryTest({
+    isGatoRepository: existsSync(path.join(root, "gato/gato.json")),
+    allTests: process.env.GATO_ALL_TESTS,
+    args,
+  });
+  if (everything) {
+    return runVitest(suite, args);
+  }
+  const project: ProjectFiles = {
+    state: readState(root),
+    readProject: (file) => readIfExists(path.join(root, file)),
+  };
+  const leftOut = testsOfSuite(unchangedGatoTests(project), suite);
   if (leftOut.length === 0) {
     return runVitest(suite, args);
   }
-  if (suite === "integration" && !hasIntegrationTestsBesides(leftOut, root)) {
+  if (
+    suite === "integration" &&
+    isUnchangedGatoFile(INTEGRATION_CONFIG, project) &&
+    !hasIntegrationTestsBesides(leftOut, root)
+  ) {
     console.error(leftOutMessage(leftOut.length, suite));
     console.error("This project has no integration tests of its own yet.");
     return 0;

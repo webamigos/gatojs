@@ -4,6 +4,7 @@ import { z } from "zod";
 
 export type TestSuite = "unit" | "integration";
 export type ReadProjectFile = (path: string) => Buffer | null;
+export type ProjectFiles = { state: unknown; readProject: ReadProjectFile };
 
 const stateSchema = z.object({
   modules: z.record(
@@ -38,10 +39,29 @@ function isInAreaOf(changed: string): (test: string) => boolean {
   return (test) => directories.includes(path.posix.dirname(test));
 }
 
-export function unchangedGatoTests(input: {
-  state: unknown;
-  readProject: ReadProjectFile;
-}): string[] {
+function hasHash(content: Buffer | null, hash: string): boolean {
+  return (
+    content !== null &&
+    createHash("sha256").update(content).digest("hex") === hash
+  );
+}
+
+export function isUnchangedGatoFile(
+  file: string,
+  { state, readProject }: ProjectFiles,
+): boolean {
+  const parsed = stateSchema.safeParse(state);
+  return (
+    parsed.success &&
+    !Object.hasOwn(parsed.data.ejected, file) &&
+    Object.values(parsed.data.modules).some(
+      ({ files }) =>
+        Object.hasOwn(files, file) && hasHash(readProject(file), files[file]),
+    )
+  );
+}
+
+export function unchangedGatoTests(input: ProjectFiles): string[] {
   const state = stateSchema.safeParse(input.state);
   if (!state.success) {
     return [];
@@ -51,18 +71,11 @@ export function unchangedGatoTests(input: {
     .flatMap((module) => Object.entries(module.files))
     .filter(([file, hash]) => CODE_FILE.test(file) && !PROJECT_OWNED.has(hash));
 
-  const isChanged = ([file, hash]: [string, string]) => {
-    if (Object.hasOwn(ejected, file)) {
-      return true;
-    }
-    const content = input.readProject(file);
-    return (
-      content === null ||
-      createHash("sha256").update(content).digest("hex") !== hash
-    );
-  };
   const changedAreas = files
-    .filter(isChanged)
+    .filter(
+      ([file, hash]) =>
+        Object.hasOwn(ejected, file) || !hasHash(input.readProject(file), hash),
+    )
     .map(([file]) => isInAreaOf(file));
 
   return files
