@@ -333,4 +333,105 @@ describe("doctorJobs", () => {
 
     expect(logged()).toEqual(["jobs: 2 workers running"]);
   });
+
+  describe("with the jobs variables only in .env", () => {
+    const DOTENV =
+      "REDIS_URL=redis://h:6379\nREDIS_PASSWORD=from-dotenv\nJOBS_PREFIX=custom\n";
+
+    async function shopWith(dotenv: string): Promise<string> {
+      const dir = await makeTempDir();
+      await writeState(dir, stateWith({ jobs: true, slug: "my-shop" }));
+      await writeProjectFile(dir, ".env", dotenv);
+      return dir;
+    }
+
+    it("probes with the URL, the password and the prefix from .env", async () => {
+      const dir = await shopWith(DOTENV);
+
+      await run(dir);
+
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe).toHaveBeenCalledWith({
+        projectDir: dir,
+        redisUrl: "redis://h:6379",
+        password: "from-dotenv",
+        prefix: "custom",
+        now: NOW,
+      });
+    });
+
+    it("prefers the password and the prefix of the process over .env", async () => {
+      const dir = await shopWith(DOTENV);
+
+      await run(dir, { REDIS_PASSWORD: "from-process", JOBS_PREFIX: "proc" });
+
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe).toHaveBeenCalledWith({
+        projectDir: dir,
+        redisUrl: "redis://h:6379",
+        password: "from-process",
+        prefix: "proc",
+        now: NOW,
+      });
+    });
+
+    it("passes no password and uses the slug when both are blank in .env", async () => {
+      const dir = await shopWith(
+        "REDIS_URL=redis://h:6379\nREDIS_PASSWORD=\nJOBS_PREFIX=\n",
+      );
+
+      await run(dir);
+
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe.mock.calls[0]?.[0]).toStrictEqual({
+        projectDir: dir,
+        redisUrl: "redis://h:6379",
+        prefix: "my-shop",
+        now: NOW,
+      });
+    });
+
+    it("passes no password when the process has a blank one and .env has none", async () => {
+      const dir = await shopWith("REDIS_URL=redis://h:6379\n");
+
+      await run(dir, { REDIS_PASSWORD: "  " });
+
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe.mock.calls[0]?.[0]).toStrictEqual({
+        projectDir: dir,
+        redisUrl: "redis://h:6379",
+        prefix: "my-shop",
+        now: NOW,
+      });
+    });
+
+    it("names the prefix from .env when no worker is running", async () => {
+      const dir = await shopWith(DOTENV);
+      probe.mockResolvedValue({ status: "ok", heartbeats: [] });
+
+      await run(dir);
+
+      expect(logged()).toEqual([
+        "jobs: no worker is running (no heartbeat under custom:workers:*): jobs are queued but nothing processes them",
+      ]);
+    });
+
+    it("never prints the password from .env when Redis is unreachable", async () => {
+      const dir = await shopWith(DOTENV);
+      probe.mockResolvedValue({
+        status: "unreachable",
+        reason: "connect ECONNREFUSED h:6379",
+      });
+
+      await run(dir);
+
+      expect(probe).toHaveBeenCalledWith(
+        expect.objectContaining({ password: "from-dotenv" }),
+      );
+      expect(logged()).toEqual([
+        "jobs: cannot reach Redis at redis://h:6379: connect ECONNREFUSED h:6379",
+      ]);
+      expect(logged().join("\n")).not.toContain("from-dotenv");
+    });
+  });
 });

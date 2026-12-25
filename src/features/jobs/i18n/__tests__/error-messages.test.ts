@@ -47,6 +47,11 @@ const table: [string, string, string][] = [
     "Brak uprawnień do ponawiania zadań",
     "You do not have permission to retry jobs",
   ],
+  [
+    "devtools-overview-failed",
+    "Nie udało się odczytać kolejek zadań",
+    "Could not read the job queues",
+  ],
 ];
 
 describe("jobs error messages", () => {

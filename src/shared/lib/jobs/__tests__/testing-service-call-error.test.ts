@@ -6,10 +6,14 @@ import { ServiceCallError } from "@/shared/lib/external-services/service-call-er
 import { DomainError } from "@/shared/utils/error-handling";
 import type { JobMap } from "../define-jobs";
 import { createJobEnqueuer } from "../enqueue";
+import { JobPayloadMismatchError } from "../envelope";
 import { createJobRegistry } from "../registry";
 import { createMemoryJobRuntime } from "../testing";
 
-async function drainFailingJob(error: Error) {
+async function drainFailingJob(
+  error: Error,
+  options: { attempts?: number } = { attempts: 3 },
+) {
   const run = vi.fn(async () => {
     throw error;
   });
@@ -17,7 +21,7 @@ async function drainFailingJob(error: Error) {
     "reports.render": {
       scope: "organization",
       payload: z.object({ reportId: z.string() }),
-      attempts: 3,
+      ...options,
       run,
     },
   };
@@ -92,11 +96,38 @@ describe("createMemoryJobRuntime with other errors", () => {
       "a plain Error with a retryable property",
       Object.assign(new Error("boom"), { retryable: false }),
     ],
-    ["a DomainError", new DomainError("report is locked")],
   ])("uses all three attempts for %s", async (_name, error) => {
     const { runs, run } = await drainFailingJob(error);
 
     expect(run).toHaveBeenCalledTimes(3);
+    expect(runs[0]).toMatchObject({ status: "failed", attempts: 3 });
+    expect(runs[0].error).toBe(error);
+  });
+});
+
+describe("createMemoryJobRuntime with the default attempts", () => {
+  it.each([
+    ["a DomainError", new DomainError("report is locked")],
+    [
+      "a JobPayloadMismatchError",
+      new JobPayloadMismatchError("reports.render"),
+    ],
+  ])("runs the job once for %s, as the worker does", async (_name, error) => {
+    const { runs, run } = await drainFailingJob(error, {});
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: "failed", attempts: 1 });
+    expect(runs[0].error).toBe(error);
+  });
+
+  it("runs the job three times for a plain Error", async () => {
+    const error = new Error("boom");
+
+    const { runs, run } = await drainFailingJob(error, {});
+
+    expect(run).toHaveBeenCalledTimes(3);
+    expect(runs).toHaveLength(1);
     expect(runs[0]).toMatchObject({ status: "failed", attempts: 3 });
     expect(runs[0].error).toBe(error);
   });

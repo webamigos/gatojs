@@ -1,3 +1,4 @@
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
   defineLegalConfig,
@@ -44,7 +45,7 @@ describe("signupTermsAcceptance in the legal config", () => {
   });
 
   it.each(["yes", 1, null])(
-    "rejects %j as not a boolean, naming the field",
+    "rejects %j as not a boolean, naming the field, and still asks for the terms",
     (signupTermsAcceptance) => {
       const result = resolveLegalConfig({
         cookieCategories: [],
@@ -54,7 +55,7 @@ describe("signupTermsAcceptance in the legal config", () => {
 
       expect(result.error).toBeInstanceOf(LegalConfigError);
       expect(result.error?.message).toContain("signupTermsAcceptance");
-      expect(result.config.signupTermsAcceptance).toBe(false);
+      expect(result.config.signupTermsAcceptance).toBe(true);
     },
   );
 
@@ -67,6 +68,64 @@ describe("signupTermsAcceptance in the legal config", () => {
       } as unknown as LegalConfig),
     ).toThrow(LegalConfigError);
   });
+});
+
+describe("signupTermsAcceptance when another field is invalid", () => {
+  const BAD = { cookieCategories: [], consentVersion: 1, consentMaxAgeDays: 0 };
+
+  it("keeps asking for the terms and drops the termsVersion of the file", () => {
+    const result = resolveLegalConfig({
+      ...BAD,
+      signupTermsAcceptance: true,
+      termsVersion: 3,
+    });
+
+    expect(result.config).toEqual({
+      cookieCategories: [],
+      consentVersion: 1,
+      termsVersion: 1,
+      consentCookieName: "cookie_consent",
+      consentMaxAgeDays: 180,
+      signupTermsAcceptance: true,
+    });
+    expect(result.error).toBeInstanceOf(LegalConfigError);
+    expect(result.error?.message).toBe(
+      "Invalid src/features/legal/legal.config.ts: consentMaxAgeDays: consentMaxAgeDays must be an integer from 1 to 395",
+    );
+  });
+
+  it.each([
+    ["is absent", BAD],
+    ["is false", { ...BAD, signupTermsAcceptance: false }],
+    ["is undefined", { ...BAD, signupTermsAcceptance: undefined }],
+  ])("does not ask for the terms when the field %s", (_name, input) => {
+    const result = resolveLegalConfig(input);
+
+    expect(result.error).toBeInstanceOf(LegalConfigError);
+    expect(result.config.signupTermsAcceptance).toBe(false);
+  });
+
+  it.each([[null], ["text"], [[]]])(
+    "does not ask for the terms when the whole config is %j",
+    (input) => {
+      const result = resolveLegalConfig(input);
+
+      expect(result.error).toBeInstanceOf(LegalConfigError);
+      expect(result.config.signupTermsAcceptance).toBe(false);
+    },
+  );
+
+  test.prop([
+    fc.anything().filter((value) => value !== undefined && value !== false),
+  ])(
+    "any value other than false and undefined counts as asking for the terms",
+    (signupTermsAcceptance) => {
+      expect(
+        resolveLegalConfig({ ...BAD, signupTermsAcceptance }).config
+          .signupTermsAcceptance,
+      ).toBe(true);
+    },
+  );
 });
 
 describe("termsVersion in the legal config", () => {

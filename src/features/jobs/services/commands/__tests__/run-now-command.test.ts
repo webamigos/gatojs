@@ -144,6 +144,7 @@ describe("runNowCommand as a global admin", () => {
         organizationId: "org-1",
         channel: "WEB",
         serviceMode: false,
+        impersonatedBy: null,
         newData: {
           outcome: "succeeded",
           job: "jobs.fixture-system",
@@ -185,6 +186,7 @@ describe("runNowCommand as a global admin", () => {
         organizationId: "org-1",
         channel: "WEB",
         serviceMode: false,
+        impersonatedBy: null,
         newData: { outcome: "refused", code: "schedule-disabled" },
       },
     ]);
@@ -268,6 +270,59 @@ describe("runNowCommand as a global admin", () => {
     expect(result.success).toBe(true);
     expect(auditedEvents()).toHaveLength(1);
     expect(auditedEvents()[0]?.serviceMode).toBe(true);
+  });
+});
+
+describe("runNowCommand during impersonation", () => {
+  it("names the impersonator next to the acting user when the attempt succeeds", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      impersonatedBy: "root-1",
+    });
+
+    await runNowCommand({ scheduleId: "jobs.fixture-on" });
+
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.triggered",
+        entityType: "job",
+        entityId: "jobs.fixture-on",
+        actorUserId: "admin-1",
+        impersonatedBy: "root-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: {
+          outcome: "succeeded",
+          job: "jobs.fixture-system",
+          jobId: "outbox-9",
+          scheduleId: "jobs.fixture-on",
+        },
+      },
+    ]);
+  });
+
+  it("names the impersonator next to the acting user when the attempt is refused", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      impersonatedBy: "root-1",
+    });
+
+    await runNowCommand({ scheduleId: "jobs.fixture-off" });
+
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.triggered",
+        entityType: "job",
+        entityId: "jobs.fixture-off",
+        actorUserId: "admin-1",
+        impersonatedBy: "root-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: { outcome: "refused", code: "schedule-disabled" },
+      },
+    ]);
   });
 });
 

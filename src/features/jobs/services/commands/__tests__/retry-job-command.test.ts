@@ -141,6 +141,7 @@ describe("retryJobCommand as a global admin", () => {
         organizationId: "org-1",
         channel: "WEB",
         serviceMode: false,
+        impersonatedBy: null,
         newData: {
           outcome: "succeeded",
           job: "jobs.fixture-system",
@@ -186,6 +187,7 @@ describe("retryJobCommand as a global admin", () => {
         organizationId: "org-1",
         channel: "WEB",
         serviceMode: false,
+        impersonatedBy: null,
         newData: { outcome: "refused", code: "not-failed" },
       },
     ]);
@@ -224,6 +226,7 @@ describe("retryJobCommand as a global admin", () => {
         organizationId: "org-1",
         channel: "WEB",
         serviceMode: false,
+        impersonatedBy: null,
         newData: { outcome: "refused", code: "unknown-job" },
       },
     ]);
@@ -275,6 +278,62 @@ describe("retryJobCommand as a global admin", () => {
     expect(result.success).toBe(true);
     expect(auditedEvents()).toHaveLength(1);
     expect(auditedEvents()[0]?.serviceMode).toBe(true);
+  });
+});
+
+describe("retryJobCommand during impersonation", () => {
+  it("names the impersonator next to the acting user when the attempt succeeds", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      impersonatedBy: "root-1",
+    });
+
+    await retryJobCommand(INPUT);
+
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.retried",
+        entityType: "job",
+        entityId: "42",
+        actorUserId: "admin-1",
+        impersonatedBy: "root-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: {
+          outcome: "succeeded",
+          job: "jobs.fixture-system",
+          jobId: "42",
+        },
+      },
+    ]);
+  });
+
+  it("names the impersonator next to the acting user when the attempt is refused", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      impersonatedBy: "root-1",
+    });
+    mockRetryFailedJob.mockResolvedValue({
+      status: "refused",
+      code: "not-failed",
+    });
+
+    await retryJobCommand(INPUT);
+
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.retried",
+        entityType: "job",
+        entityId: "42",
+        actorUserId: "admin-1",
+        impersonatedBy: "root-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        newData: { outcome: "refused", code: "not-failed" },
+      },
+    ]);
   });
 });
 

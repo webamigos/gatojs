@@ -456,7 +456,10 @@ describe("resolveLegalConfig", () => {
       if (result.error === null) {
         expect(result.config.consentVersion).toBeGreaterThanOrEqual(1);
       } else {
-        expect(result.config).toEqual(FAIL_CLOSED);
+        expect(result.config).toEqual({
+          ...FAIL_CLOSED,
+          signupTermsAcceptance: expect.any(Boolean),
+        });
         expect(result.error.message).toMatch(
           /^Invalid src\/features\/legal\/legal\.config\.ts: \S/,
         );
