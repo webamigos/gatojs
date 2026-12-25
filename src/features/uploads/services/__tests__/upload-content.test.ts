@@ -1,15 +1,10 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/env", () => ({ env: {} }));
 
 import { organizationScope } from "@/features/storage/api";
-import {
-  closedSource,
-  openSource,
-  readBytes,
-  settledWithinASecond,
-} from "@/features/storage/services/__tests__/object-stream-contract";
 import {
   createInMemoryStorage,
   useInMemoryStorage as installStorage,
@@ -22,6 +17,42 @@ import {
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const HEAD = 1_048_576;
+
+function closedSource(...chunks: Uint8Array[]): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      chunks.forEach((chunk) => controller.enqueue(chunk));
+      controller.close();
+    },
+  });
+}
+
+function openSource() {
+  const pulled = vi.fn<() => void>();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      start(created) {
+        controller = created;
+      },
+      pull() {
+        pulled();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return {
+    stream,
+    pulled,
+    push: (chunk: Uint8Array) => controller.enqueue(chunk),
+    close: () => controller.close(),
+    fail: (error: Error) => controller.error(error),
+  };
+}
+
+function settledWithinASecond<T>(promise: Promise<T>) {
+  return Promise.race([promise, delay(1000, "still waiting after one second")]);
+}
 
 function received(body: ReadableStream<Uint8Array>, size: number) {
   return contentOfBody(body, size, new AbortController().signal);
@@ -76,7 +107,7 @@ describe("contentOfBody that is read whole", () => {
     async (method) => {
       const reset = new Error("connection reset");
       const source = openSource();
-      source.push("abc");
+      source.push(bytes("abc"));
       const failure = failureOf(received(source.stream, 5)[method]());
       await vi.waitFor(() => expect(source.pulled).toHaveBeenCalled());
 
@@ -106,7 +137,7 @@ describe("contentOfBody that is read whole", () => {
 describe("contentOfBody whose rest is dropped", () => {
   it("asks for nothing more once the declared length has arrived", async () => {
     const source = openSource();
-    source.push("abc");
+    source.push(bytes("abc"));
     const content = received(source.stream, 3);
     await content.readStart();
 
@@ -120,10 +151,10 @@ describe("contentOfBody whose rest is dropped", () => {
 
   it("ends without an error when the body breaks", async () => {
     const source = openSource();
-    source.pushRaw(new Uint8Array(HEAD));
+    source.push(new Uint8Array(HEAD));
     const content = received(source.stream, HEAD + 6);
     await content.readStart();
-    source.push("abc");
+    source.push(bytes("abc"));
     const dropped = content.dropRest().then(() => "dropped");
     await vi.waitFor(() => expect(source.pulled).toHaveBeenCalled());
 
@@ -151,7 +182,7 @@ describe("contentOfBody that is written to the storage", () => {
       putStream: async (_key, body) => {
         opened();
         await reading;
-        stored = await readBytes(body);
+        stored = [...(await new Response(body).bytes())];
       },
     }).reset;
     const scope = organizationScope({ organizationId: "org-a" });
@@ -166,7 +197,7 @@ describe("contentOfBody that is written to the storage", () => {
     expect(source.pulled).not.toHaveBeenCalled();
     startReading();
     await vi.waitFor(() => expect(source.pulled).toHaveBeenCalled());
-    source.push("abc");
+    source.push(bytes("abc"));
     source.close();
     await written;
 
