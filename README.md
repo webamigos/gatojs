@@ -43,7 +43,7 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
    because `npx prisma migrate deploy` (Railway, the `migrate` service in self-hosting) only applies existing migrations and reports "No pending migrations" without them.
 4. `npm run admin:create -- --email <email>` — creates the administrator and the first organization.
    Without `--password` the password is generated and printed once. Options: `--password`, `--name`, `--org-name`, `--yes`,
-   `--role admin|superadmin` (default `admin`; `superadmin` is the Web Amigos service account). The script never lowers a role.
+   `--role admin|superadmin` (default `admin`; `superadmin` is the service account of the team that builds and supports the app). The script never lowers a role.
 5. `npm run dev` — the app on `http://localhost:3000`. Open it at the address from `APP_URL`: `127.0.0.1` is a different origin and sign-in
    then fails with `403 INVALID_ORIGIN`. Emails (invitations, password reset) show up in mailpit.
    The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev`: on by default with `TARGET_ENV=local`, and `GATO_DEVTOOLS=true` turns it on for any other target except `production`.
@@ -149,7 +149,7 @@ More in the [Railway guide](https://docs.gatojs.com/deployment/railway).
    railway run sh -c 'DATABASE_URL="$DATABASE_PUBLIC_URL" npm run admin:create -- --email <email>'
    ```
 
-5. Accounts at handover: Web Amigos gets `--role superadmin`, the client gets the default `admin`.
+5. Accounts at handover: the team that built the app gets `--role superadmin`, the client gets the default `admin`.
    Only a superadmin can change or remove a superadmin account, so we remove ours ourselves after the support period.
 
 ## GatoJS modules
