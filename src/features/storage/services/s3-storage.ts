@@ -18,10 +18,8 @@ import { writeExactLength } from "./exact-length-write";
 import { toNodeStream, toWebStream } from "./web-stream";
 
 const LIST_PAGE_SIZE = 1000;
-const STREAM_HANDLER = {
-  httpAgent: { maxSockets: 500 },
-  httpsAgent: { maxSockets: 500 },
-};
+const STREAM_AGENT = { maxSockets: 500 };
+const STREAM_HANDLER = { httpAgent: STREAM_AGENT, httpsAgent: STREAM_AGENT };
 
 function isMissingObjectError(error: unknown): boolean {
   return (
