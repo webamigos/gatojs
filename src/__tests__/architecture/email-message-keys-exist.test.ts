@@ -384,6 +384,46 @@ describe("emailTemplates", () => {
     });
   });
 
+  it.each([
+    ["no space", 'defineEmail({ id:"billing.reminder" });'],
+    [
+      "a line break and indentation",
+      'defineEmail({\n  id:\n    "billing.reminder",\n});',
+    ],
+  ])("reads an id with %s before the quote", (_name, source) => {
+    const { templates, withoutId } = emailTemplates([
+      { path: "reminder.tsx", source },
+    ]);
+
+    expect(templates.map(({ id }) => id)).toEqual(["billing.reminder"]);
+    expect(withoutId).toEqual([]);
+  });
+
+  it("takes the id of the email, not an id that stands before it", () => {
+    const { templates } = emailTemplates([
+      {
+        path: "reminder.tsx",
+        source:
+          'const footer = { id: "billing.footer" };\nexport const reminder = defineEmail({ id: "billing.reminder" });\n',
+      },
+    ]);
+
+    expect(templates.map(({ id }) => id)).toEqual(["billing.reminder"]);
+  });
+
+  it("does not take an id that stands before an email without a literal id", () => {
+    const { templates, withoutId } = emailTemplates([
+      {
+        path: "reminder.tsx",
+        source:
+          'const footer = { id: "billing.footer" };\nexport const reminder = defineEmail({ id: REMINDER_ID });\n',
+      },
+    ]);
+
+    expect(templates).toEqual([]);
+    expect(withoutId).toEqual(["reminder.tsx"]);
+  });
+
   it("names a template whose id is not a literal", () => {
     expect(
       emailTemplates([
