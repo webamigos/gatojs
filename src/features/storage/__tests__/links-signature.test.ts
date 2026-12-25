@@ -59,6 +59,17 @@ const ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const OTHER_KEY = "orgs/org2/exports/a.csv";
 
+// WHY: made with openssl from hand-written JSON, not by this code. Links that are
+// already out look like this, so a change that breaks these tests breaks them.
+const ISSUED_READ_LINK = [
+  "eyJkaXJlY3Rpb24iOiJyZWFkIiwia2V5Ijoib3Jncy9vcmcxL2V4cG9ydHMvYS5jc3YiLCJleHBpcmVzQXQiOjE3OTgyMDA5MDB9",
+  "O01Rsukdz-PstCkaVs-uGB6Su_LTtBGHPNwjqVNA4j0",
+].join(".");
+const ISSUED_WRITE_LINK = [
+  "eyJkaXJlY3Rpb24iOiJ3cml0ZSIsImtleSI6Im9yZ3Mvb3JnMS9leHBvcnRzL2IuY3N2IiwiZXhwaXJlc0F0IjoxNzk4MjAwOTAwLCJjb250ZW50VHlwZSI6InRleHQvY3N2IiwibWF4Qnl0ZXMiOjV9",
+  "p4Hh-pqYcmv6w31YE1PaMcLJ7MoNFkaRxV_DAWLfbmM",
+].join(".");
+
 type World = Awaited<ReturnType<typeof openLinksWorld>>;
 type Loaded = Awaited<ReturnType<World["load"]>>;
 
@@ -239,6 +250,52 @@ describe("the key that signs a token", () => {
     });
 
     expect(await statusOf(invitation)).toBe(404);
+  });
+});
+
+describe("a link that is already out", () => {
+  async function putStatus(content: string, contentType: string) {
+    const response = await loaded.route.PUT(
+      putRequest("x", content, {
+        "Content-Type": contentType,
+        "Content-Length": String(content.length),
+      }),
+      paramsOf(ISSUED_WRITE_LINK),
+    );
+    return response.status;
+  }
+
+  it("still reads its object until 12:15 and not after", async () => {
+    vi.setSystemTime(new Date("2026-12-25T12:14:59.999Z"));
+    const response = await loaded.route.GET(
+      getRequest("x"),
+      paramsOf(ISSUED_READ_LINK),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("one");
+
+    vi.setSystemTime(new Date("2026-12-25T12:15:01.000Z"));
+
+    expect(await statusOf(ISSUED_READ_LINK)).toBe(404);
+  });
+
+  it("still writes its object, with its type and up to its size", async () => {
+    expect(await putStatus("abcdef", "text/csv")).toBe(413);
+    expect(await putStatus("abcde", "text/plain")).toBe(403);
+    expect(await putStatus("abcde", "text/csv")).toBe(200);
+
+    const stored = await loaded.api.getObject(
+      loaded.org1,
+      "orgs/org1/exports/b.csv",
+    );
+    expect(new TextDecoder().decode(stored?.body)).toBe("abcde");
+  });
+
+  it("no longer writes after 12:15", async () => {
+    vi.setSystemTime(new Date("2026-12-25T12:15:01.000Z"));
+
+    expect(await putStatus("abcde", "text/csv")).toBe(404);
   });
 });
 

@@ -22,7 +22,28 @@ async function configFor(phase: string) {
   return config(phase);
 }
 
+async function isRequestPrinted(url: string): Promise<boolean> {
+  const { logging } = await configFor("phase-development-server");
+  const incoming = logging ? logging.incomingRequests : undefined;
+  const ignored = typeof incoming === "object" ? incoming.ignore : undefined;
+  return !(ignored ?? []).some((pattern) => pattern.test(url));
+}
+
 describe("next.config.ts", () => {
+  it("does not print the token of a storage link in next dev, for any request", async () => {
+    const url = "/api/storage/links/abc-DEF_123.ghi-JKL_456";
+
+    expect(await isRequestPrinted(url)).toBe(false);
+    expect(await isRequestPrinted(url)).toBe(false);
+  });
+
+  it.each(["/", "/api/uploads", "/api/uploads/abc", "/api/healthcheck"])(
+    "still prints %s in next dev",
+    async (url) => {
+      expect(await isRequestPrinted(url)).toBe(true);
+    },
+  );
+
   it("keeps bullmq and ioredis out of the web bundle", async () => {
     const config = await configFor("phase-development-server");
 

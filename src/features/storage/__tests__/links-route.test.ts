@@ -156,8 +156,10 @@ describe("GET with a read link", () => {
     const token = await readToken(loaded);
 
     vi.setSystemTime(new Date(time));
+    const response = await get(loaded, token);
+    await response.body?.cancel();
 
-    expect((await get(loaded, token)).status).toBe(status);
+    expect(response.status).toBe(status);
   });
 });
 
@@ -342,6 +344,78 @@ describe("PUT with a write link", () => {
     expect(settled).not.toBe(200);
     expect(await world.files()).toEqual([]);
     expect((await put(loaded, token, "abc")).status).toBe(200);
+  });
+});
+
+describe("PUT when the caller hangs up", () => {
+  // WHY: Next.js aborts request.signal with an error of this name, and
+  // Node.js then fails the body with ECONNRESET.
+  const responseAborted = () =>
+    Object.assign(new Error(), { name: "ResponseAborted" });
+  const connectionReset = () =>
+    Object.assign(new Error("aborted"), { code: "ECONNRESET" });
+
+  type Source = ReturnType<typeof openSource>;
+  const hangUps: [string, (caller: AbortController, source: Source) => void][] =
+    [
+      ["the signal has no reason", (caller) => caller.abort()],
+      [
+        "the signal has the reason of Next.js",
+        (caller) => caller.abort(responseAborted()),
+      ],
+      [
+        "the body fails right after the signal",
+        (caller, source) => {
+          caller.abort(responseAborted());
+          source.fail(connectionReset());
+        },
+      ],
+    ];
+
+  it.each(hangUps)(
+    "answers with an empty 499 and stores nothing when %s",
+    async (_label, hangUp) => {
+      const loaded = await world.load();
+      const token = await writeToken(loaded);
+      const caller = new AbortController();
+      const source = openSource();
+      source.push("a");
+      const outcome = put(
+        loaded,
+        token,
+        source.stream,
+        THREE_BYTES,
+        caller.signal,
+      ).then(
+        async (response) => [response.status, await response.text()],
+        (error: unknown) => ["rejected", error],
+      );
+      await vi.waitFor(async () => expect(await world.files()).toHaveLength(1));
+      await delay(20);
+      hangUp(caller, source);
+
+      expect(await settledWithinASecond(outcome)).toEqual([499, ""]);
+      expect(await world.files()).toEqual([]);
+    },
+  );
+
+  it("answers with an empty 499 when the caller is gone before the write starts", async () => {
+    const loaded = await world.load();
+    const token = await writeToken(loaded);
+
+    const outcome = await put(
+      loaded,
+      token,
+      closedSource(bytes("abc")),
+      THREE_BYTES,
+      AbortSignal.abort(responseAborted()),
+    ).then(
+      async (response) => [response.status, await response.text()],
+      (error: unknown) => ["rejected", error],
+    );
+
+    expect(outcome).toEqual([499, ""]);
+    expect(await world.files()).toEqual([]);
   });
 });
 

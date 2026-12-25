@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ObjectStorage } from "../../contracts/storage.types";
 import {
   bytes,
+  closedSource,
   openSource,
   outcomeOf,
   settledWithinASecond,
@@ -15,7 +16,7 @@ import {
 } from "./object-stream-contract";
 
 type FileSystem = typeof import("node:fs/promises");
-type Faults = Partial<Pick<FileSystem, "open" | "rm" | "writeFile">>;
+type Faults = Partial<Pick<FileSystem, "link" | "open" | "rm" | "writeFile">>;
 
 const { faults } = vi.hoisted(() => ({ faults: {} as Faults }));
 
@@ -23,6 +24,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<FileSystem>();
   const faulty = {
     ...actual,
+    link: (...args: Parameters<FileSystem["link"]>) =>
+      (faults.link ?? actual.link)(...args),
     open: (...args: Parameters<FileSystem["open"]>) =>
       (faults.open ?? actual.open)(...args),
     rm: (...args: Parameters<FileSystem["rm"]>) =>
@@ -48,6 +51,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  delete faults.link;
   delete faults.open;
   delete faults.rm;
   delete faults.writeFile;
@@ -135,6 +139,27 @@ describe("local storage when the disk fails in the middle", () => {
     expect(await storedText(storage, KEY)).toBe("old");
     expect(await filesNextToTheObject()).toEqual(["a.txt"]);
   });
+
+  it.each(["EPERM", "ENOTSUP", "EMLINK"])(
+    "reports %s of the hard link of a write with ifAbsent, and leaves no file",
+    async (code) => {
+      const linkFailed = diskError(code);
+      const source = closedSource(bytes("abc"));
+      faults.link = () => Promise.reject(linkFailed);
+
+      const outcome = await settledWithinASecond(
+        outcomeOf(
+          storage.putStream("orgs/org1/exports/new.txt", source, {
+            ...text(3),
+            ifAbsent: true,
+          }),
+        ),
+      );
+
+      expect(outcome).toBe(linkFailed);
+      expect(await filesNextToTheObject()).toEqual(["a.txt"]);
+    },
+  );
 
   it("closes the file once when its size cannot be read", async () => {
     const readFailed = diskError("EIO");
