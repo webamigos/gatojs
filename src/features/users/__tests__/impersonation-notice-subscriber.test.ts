@@ -26,6 +26,9 @@ const envMock = vi.hoisted(() => ({
   TARGET_ENV: "test" as string,
   IMPERSONATION_NOTIFY: true,
 }));
+const registry = vi.hoisted(() => ({
+  gatoConfig: {} as { timezone?: string },
+}));
 const i18nConfig = vi.hoisted(() => ({ defaultLocale: "pl" as "pl" | "en" }));
 
 vi.mock("@/shared/lib/logger", () => ({
@@ -39,7 +42,9 @@ vi.mock("@/server-registry.generated", async () => ({
   jobRuntimes: [],
   moduleMailTransports: [],
   mailTransportDescriptors: [],
-  gatoConfig: {},
+  get gatoConfig() {
+    return registry.gatoConfig;
+  },
 }));
 vi.mock("@/i18n/config", () => ({
   locales: ["pl", "en"],
@@ -185,6 +190,7 @@ beforeEach(async () => {
   };
   envMock.IMPERSONATION_NOTIFY = true;
   i18nConfig.defaultLocale = "pl";
+  registry.gatoConfig = {};
   info.mockReset();
   error.mockReset();
   warn.mockReset();
@@ -619,6 +625,54 @@ describe("users impersonation notice subscriber: missing data and formatting", (
     expect(props.startedAt).toMatch(/^12\/13\/26, 4:00\sAM$/);
     expect(props.latestEndAt).toMatch(/^12\/13\/26, 4:30\sAM$/);
   });
+
+  it.each([
+    [
+      "the app default for an organization without a timezone",
+      {
+        organization: null,
+        app: "Europe/Warsaw",
+        startedAt: "15.01.2026, 13:00",
+        latestEndAt: "15.01.2026, 13:30",
+      },
+    ],
+    [
+      "the organization's own timezone over the app default",
+      {
+        organization: "America/New_York",
+        app: "Europe/Warsaw",
+        startedAt: "15.01.2026, 07:00",
+        latestEndAt: "15.01.2026, 07:30",
+      },
+    ],
+    [
+      "UTC when neither the organization nor the app has a timezone",
+      {
+        organization: null,
+        app: undefined,
+        startedAt: "15.01.2026, 12:00",
+        latestEndAt: "15.01.2026, 12:30",
+      },
+    ],
+  ])(
+    "formats start and end in %s",
+    async (_zone, { organization, app, startedAt, latestEndAt }) => {
+      registry.gatoConfig = app === undefined ? {} : { timezone: app };
+      tables.organization["org-acme"].timezone = organization;
+
+      await subscriber.run(
+        startedEvent({
+          createdAt: "2026-01-15T12:00:00.000Z",
+          expiresAt: "2026-01-15T12:30:00.000Z",
+        }),
+      );
+
+      expect(capture.sent).toHaveLength(1);
+      expect(capture.sent[0].props).toMatchObject({ startedAt, latestEndAt });
+      expect(capture.sent[0].text).toContain(startedAt);
+      expect(capture.sent[0].text).toContain(latestEndAt);
+    },
+  );
 
   it("a successful send logs no error", async () => {
     await subscriber.run(startedEvent());
