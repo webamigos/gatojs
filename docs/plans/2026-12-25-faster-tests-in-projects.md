@@ -1,6 +1,6 @@
 # Faster tests in projects
 
-**Status:** Draft, waits for the owner
+**Status:** Accepted by the owner on 2026-12-25
 **Date:** 2026-12-25
 
 ## Why
@@ -60,4 +60,4 @@ Goal: at least two times shorter in CI, and three green runs in a row.
 
 ## Order
 
-T2 first: it changes nothing that a developer sees, and it makes our own CI faster. T1 after the owner accepts this plan.
+T2 first: it changes nothing that a developer sees, and it makes our own CI faster.
