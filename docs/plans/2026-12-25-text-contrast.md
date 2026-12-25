@@ -18,11 +18,11 @@ One red cannot serve a dark theme: a button with a white label needs a dark red,
 
 ## T1. The tokens
 
-**Files:** `src/app/globals.css`; `src/components/ui/badge.tsx` and `src/components/ui/alert.tsx` only if a pair below fails without it.
+**Files:** `src/app/globals.css`; `src/components/ui/alert.tsx`, `gato/modules/core.json` (it lists the test files one by one).
 
-- Light: `--destructive: #bf2026`, `--muted-foreground: #5f6b7e`
+- Light: `--destructive: #bc2026`, `--muted-foreground: #5f6b7e`
 - Dark: `--destructive: #d13239`
-- New token `--destructive-text`: in light `var(--destructive)`, in dark a `color-mix(in oklab, …, white …)` of `var(--destructive)`, so a project that sets only `--destructive` in `theme.css` keeps a matching text colour
+- New token `--destructive-text`: in light `var(--destructive)`, in dark a `color-mix(in oklab, var(--destructive), white 25%)`, so a project that sets only `--destructive` in `theme.css` keeps a matching text colour
 - `text-destructive` uses the new token through the Tailwind theme key `--text-color-destructive` (check in the compiled CSS that Tailwind 4 honours it); `bg-`, `border-` and `ring-destructive` stay on `--destructive`. No component that only uses `text-destructive` changes
 
 **Behaviors**
@@ -30,10 +30,11 @@ One red cannot serve a dark theme: a button with a white label needs a dark red,
 1. In the compiled CSS `.text-destructive` uses `--destructive-text`, and `.bg-destructive` uses `--destructive`
 2. Contrast of at least 4.5 in light and dark for: `--destructive-text` on `--card`, `--background`, `--popover` and `--muted`; the same on a destructive alert (15% of `--destructive` over `--card` and over `--background`); `--destructive-foreground` on `--destructive`; `--muted-foreground` on `--card`, `--background`, `--popover`, `--muted`, `--secondary` and `--accent`; the text of the destructive badge on its own background over `--card`
 3. `theme.css` with only `:root { --destructive: #7a1fa2; }`: the text colour is made of that colour in both themes, not of the red of GatoJS
+4. The description of a destructive alert, with its opacity, reaches 4.5 on the alert over `--card` and over `--background` in both themes. Today `opacity-80` keeps it at about 3.5, also with the new colours
 
 The test computes the WCAG ratio itself, from the values in `globals.css`. The formula is checked first with known literals: black on white is 21, `#767676` on white is 4.54, `#e5484d` on white is 3.91.
 
-**Mutations to kill:** any of the three hex values set back; the text token bound to `--destructive` in dark; the theme key removed.
+**Mutations to kill:** any of the three hex values set back; the text token bound to `--destructive` in dark; the theme key removed; the opacity of the alert description back.
 
 ## Versions
 
