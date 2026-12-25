@@ -22,4 +22,4 @@ For existing projects that update `storage` and `uploads`. No migration and no n
 - **A download stops** when the caller takes no byte for 60 seconds. Files of 1 MiB or less are read whole before the answer.
 - **The cleanup job of `uploads`** removes temporary files of unfinished writes after 24 hours and logs how many.
 - **`logging` in `src/gato.next.ts`** keeps the rule that hides storage links from the log of `next dev`, unless the project turns that log off.
-- **New messages** in the `uploads` namespace: `progress`, `uploaded`, `cancel`, `error-too-slow`. A project with other languages than `en` and `pl` translates them.
+- **New messages** in the `uploads` namespace: `progress`, `uploaded` (its `{name}` is the name of the file), `cancel`, `error-too-slow`. A project with other languages than `en` and `pl` translates them.

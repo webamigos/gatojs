@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
+import { Input } from "@/components/ui/input";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import type { UploadResponse } from "../contracts/upload.types";
 import { type RunningSend, sendFile, type SendResult } from "./send-file";
@@ -50,16 +51,21 @@ function createdUpload(result: SendResult): UploadResponse | null {
     : null;
 }
 
+function isFocusHereOrNowhere(component: HTMLElement | null): boolean {
+  const focused = document.activeElement;
+  return focused === document.body || !!component?.contains(focused);
+}
+
 export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
   const t = useTranslations("uploads");
   const { requestConfirmation, dialog } = useServiceModeAction();
   const [errorKey, setErrorKey] = useState<string | null>(null);
-  const [preview, setPreview] = useState<UploadResponse | null>(null);
+  const [uploaded, setUploaded] = useState<UploadResponse | null>(null);
   const [sending, setSending] = useState<{
     fileName: string;
     percent: number;
   } | null>(null);
-  const [isUploaded, setIsUploaded] = useState(false);
+  const component = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const running = useRef<RunningSend | null>(null);
 
@@ -73,7 +79,6 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
     const showProgress = (percent: number) =>
       setSending({ fileName: file.name, percent });
     setErrorKey(null);
-    setIsUploaded(false);
     showProgress(0);
     running.current = sendFile({
       file,
@@ -82,25 +87,29 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
       onProgress: showProgress,
     });
     const result = await running.current.result;
-    // WHY: a disabled input cannot take the focus, so it is enabled first.
-    flushSync(() => setSending(null));
-    input.current?.focus();
-    if (result.type === "cancelled") {
-      return;
-    }
     const created = createdUpload(result);
-    setPreview(created);
+    const takesFocus = isFocusHereOrNowhere(component.current);
+    // WHY: a disabled input cannot take the focus, so it is enabled first.
+    flushSync(() => {
+      setSending(null);
+      if (result.type !== "cancelled") {
+        setUploaded(created);
+        setErrorKey(created ? null : errorKeyFor(result));
+      }
+    });
+    if (takesFocus) {
+      input.current?.focus();
+    }
     if (created) {
-      setIsUploaded(true);
       onUploaded(created);
-    } else {
-      setErrorKey(errorKeyFor(result));
     }
   }
 
+  const isFinished = uploaded !== null && !sending && !errorKey;
+
   return (
-    <div className="flex flex-col gap-2">
-      <input
+    <div ref={component} className="flex flex-col gap-2">
+      <Input
         ref={input}
         type="file"
         accept={accept}
@@ -120,17 +129,24 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
           onCancel={() => running.current?.cancel()}
         />
       ) : null}
-      <p role="status" className="sr-only">
-        {isUploaded ? t("uploaded") : null}
+      <p
+        role="status"
+        className="text-sm wrap-anywhere text-muted-foreground empty:sr-only"
+      >
+        {isFinished ? t("uploaded", { name: uploaded.fileName }) : null}
       </p>
       {errorKey ? (
         <p role="alert" className="text-sm text-destructive">
           {t(errorKey)}
         </p>
       ) : null}
-      {preview?.mimeType.startsWith("image/") ? (
+      {uploaded?.mimeType.startsWith("image/") ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview.url} alt={preview.fileName} className="max-h-40" />
+        <img
+          src={uploaded.url}
+          alt={uploaded.fileName}
+          className="max-h-40 max-w-full self-start"
+        />
       ) : null}
       {dialog}
     </div>

@@ -24,6 +24,9 @@ export function UploadProgress({
         getAriaValueText={() => sent}
         className="flex min-w-0 flex-1 flex-col gap-1"
       >
+        <span title={fileName} className="truncate text-sm">
+          {fileName}
+        </span>
         <span className="text-sm text-muted-foreground tabular-nums">
           {sent}
         </span>
