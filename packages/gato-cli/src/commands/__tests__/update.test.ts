@@ -809,7 +809,7 @@ describe("update: pliki dodane i usunięte w kicie", () => {
     );
     expect(lines()[0]).toBe("Updating GatoJS 0.1.0 → 0.2.0");
     expect(lines()).toContain(
-      "  needs decision src/features/auth/module.ts (changed in the project, deleted in the kit)",
+      "  needs decision src/features/auth/module.ts (changed in the project, deleted in GatoJS)",
     );
     expect(lines()).not.toContain(RESOLVE_LINE);
     expect(runner).toHaveBeenCalledWith("npm", ["install"], setup.dir);
@@ -1457,7 +1457,7 @@ describe("update: wpisy files w .gato/state.json po aktualizacji", () => {
     expect(files["package.json"]).toBe("managed");
   });
 
-  it("deleted in the project, changed in the kit: plik nie wraca, do decyzji, kod 1, brak wpisu w files", async () => {
+  it("deleted in the project, changed in GatoJS: plik nie wraca, do decyzji, kod 1, brak wpisu w files", async () => {
     const setup = await prepare({
       kit: changeAuthModule,
       project: async (dir) => {
@@ -1469,7 +1469,7 @@ describe("update: wpisy files w .gato/state.json po aktualizacji", () => {
 
     expect(existsSync(join(setup.dir, AUTH_MODULE))).toBe(false);
     expect(lines()).toContain(
-      "  needs decision src/features/auth/module.ts (deleted in the project, changed in the kit)",
+      "  needs decision src/features/auth/module.ts (deleted in the project, changed in GatoJS)",
     );
     const state = await rawState(setup.dir);
     expect(state.gatoVersion).toBe("0.2.0");
@@ -1777,7 +1777,7 @@ describe("update: modules newly required by installed modules", () => {
 
     expect(lines()).toEqual(
       expect.arrayContaining([
-        `  needs decision ${OLD_STORE_PATH} (changed in the project, deleted in the kit)`,
+        `  needs decision ${OLD_STORE_PATH} (changed in the project, deleted in GatoJS)`,
         ADDED_STORE,
       ]),
     );
@@ -1920,7 +1920,7 @@ describe("update: modules newly required by installed modules", () => {
 
     expect(lines()).toEqual(
       expect.arrayContaining([
-        `  conflict       ${STORE_PATH} (project file at the path of a new kit file)`,
+        `  conflict       ${STORE_PATH} (project file at the path of a new GatoJS file)`,
       ]),
     );
     expect(await read(setup.dir, STORE_PATH)).toContain("export const mine");

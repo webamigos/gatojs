@@ -370,6 +370,67 @@ describe("mutation-task script", () => {
     TIMEOUT,
   );
 
+  describe("without a common commit with origin/main", () => {
+    const NO_COMMON_COMMIT =
+      "No common commit with origin/main. Run git fetch origin main, or pass --base <commit>.\n";
+
+    it(
+      "says how to get one when origin/main was never fetched",
+      () => {
+        git("update-ref", "-d", "refs/remotes/origin/main");
+
+        const result = run("scripts/lib/x.ts");
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toBe(NO_COMMON_COMMIT);
+        expect(result.stderr).not.toContain("fatal:");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "says the same when origin/main has an unrelated history",
+      () => {
+        git("checkout", "-q", "--orphan", "unrelated");
+        git("commit", "-q", "-m", "unrelated");
+        git("update-ref", "refs/remotes/origin/main", "HEAD");
+        git("checkout", "-q", "main");
+
+        const result = run("scripts/lib/x.ts");
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toBe(NO_COMMON_COMMIT);
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "does not need origin/main when --base is given",
+      () => {
+        git("update-ref", "-d", "refs/remotes/origin/main");
+
+        const result = run("scripts/lib/x.ts", "--base", "HEAD", "--dry-print");
+
+        expect(result.status).toBe(0);
+        expect(result.stderr).not.toContain("No common commit");
+      },
+      TIMEOUT,
+    );
+
+    it(
+      "keeps the error of git for an unknown --base",
+      () => {
+        const result = run("scripts/lib/x.ts", "--base", "nope", "--dry-print");
+
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("fatal:");
+        expect(result.stderr).toContain("nope");
+        expect(result.stderr).not.toContain("No common commit");
+      },
+      TIMEOUT,
+    );
+  });
+
   it(
     "reports nothing to mutate and exits 0 when the file only lost lines",
     () => {

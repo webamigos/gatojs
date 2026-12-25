@@ -484,6 +484,51 @@ describe("scripts/mutation-gate.ts in the GatoJS repository", () => {
   );
 
   it(
+    "points a surviving mutant in the repository at mutation-gate.json",
+    () => {
+      writeJson("mutation-gate.json", {
+        critical: ["src/shared/lib/auth/"],
+        allowed: [],
+      });
+
+      const result = runGate(gatoAndProjectFileReport);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "Add a test that kills the mutant, or add an entry to mutation-gate.json with a reason (equivalent / message only).",
+      );
+      expect(result.stderr).not.toContain("mutation-gate.project.json");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "names mutation-gate.json for a stale entry in the repository",
+    () => {
+      writeJson("mutation-gate.json", {
+        critical: ["src/shared/lib/auth/"],
+        allowed: [gatoAllowed],
+      });
+
+      const result = runGate({
+        files: {
+          "src/shared/lib/auth/x.ts": {
+            source: SOURCE,
+            mutants: [{ ...survivingCondition, status: "Killed" }],
+          },
+        },
+      });
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "Stale entry in mutation-gate.json: src/shared/lib/auth/x.ts",
+      );
+      expect(result.stderr).not.toContain("mutation-gate.project.json");
+    },
+    TIMEOUT,
+  );
+
+  it(
     "exits 1 with the missing-report message when there is no report",
     () => {
       writeJson("mutation-gate.json", { critical: [], allowed: [] });
@@ -527,6 +572,51 @@ describe("scripts/mutation-gate.ts in a project", () => {
   beforeEach(() => {
     makeProject();
   });
+
+  it(
+    "points a surviving mutant at the project list",
+    () => {
+      writeJson("mutation-gate.project.json", {
+        critical: ["src/project/"],
+        allowed: [],
+      });
+
+      const result = runGate(projectFileReport);
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "Add a test that kills the mutant, or add an entry to mutation-gate.project.json with a reason (equivalent / message only).",
+      );
+      expect(result.stderr).not.toContain("entry to mutation-gate.json");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "names the project list for a stale entry",
+    () => {
+      writeJson("mutation-gate.project.json", {
+        critical: ["src/project/"],
+        allowed: [projectAllowed],
+      });
+
+      const result = runGate({
+        files: {
+          "src/project/x.ts": {
+            source: SOURCE,
+            mutants: [{ ...survivingCondition, status: "Killed" }],
+          },
+        },
+      });
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        "Stale entry in mutation-gate.project.json: src/project/x.ts",
+      );
+      expect(result.stderr).not.toContain("entry in mutation-gate.json");
+    },
+    TIMEOUT,
+  );
 
   it(
     "passes in light mode with no project list and no report",

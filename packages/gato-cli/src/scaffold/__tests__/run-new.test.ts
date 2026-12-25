@@ -363,7 +363,7 @@ describe("runNew outside a project", () => {
       exitCode: 1,
       stdout: "",
       stderr:
-        "Nothing was written:\n- gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-kit-module\n",
+        "Nothing was written:\n- gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-module\n",
     });
     expect(await snapshotDir(repoDir, [])).toEqual(before);
     expect(runGenerate).not.toHaveBeenCalled();

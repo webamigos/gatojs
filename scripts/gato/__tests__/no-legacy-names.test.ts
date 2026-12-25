@@ -64,6 +64,9 @@ describe("findLegacyNames", () => {
     ["const kitOnly = []", "kitOnly"],
     ["import x from 'scripts/kit/y'", "scripts/kit/"],
     ["cat .wa/kit.json", ".wa/"],
+    ["      - name: Regenerate wa files", "wa files"],
+    ['  EMAIL_FROM: "WA Test <x@example.com>",', "WA Test"],
+    ['  "name": "@wa-kit/release",', "@wa-kit/"],
   ])("flags %j in a source file as %j", (line, pattern) => {
     expect(hitsFor("src/x.ts", `first\n${line}\n`)).toEqual([
       `src/x.ts:2: ${pattern}`,
@@ -81,6 +84,11 @@ describe("findLegacyNames", () => {
     "kit.json",
     "scripts/gato/x",
     "kitchen",
+    "wa filesystem",
+    "gato files",
+    "Regenerate GatoJS files",
+    "Gato Test <x@example.com>",
+    '"name": "@gatojs/release",',
   ])("does not flag %j", (line) => {
     expect(hitsFor("src/x.ts", `${line}\n`)).toEqual([]);
   });

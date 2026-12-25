@@ -115,7 +115,7 @@ describe("generate: schemaRelations may only declare relations", () => {
       schemas: { "billing.prisma": BILLING_SCHEMA },
     });
     await expect(generate(dir)).rejects.toThrow(
-      'Module "billing": schemaRelations line "plan Plan?" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).',
+      'Module "billing": schemaRelations line "plan Plan?" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).',
     );
     expect(await read(dir, "prisma/schema/auth.prisma")).toBe(EMPTY_REGION);
     expect(existsSync(join(dir, "src/modules.generated.ts"))).toBe(false);

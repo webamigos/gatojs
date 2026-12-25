@@ -92,7 +92,7 @@ describe("the bundled CLI runs new", () => {
     const outcome = await cli(["new", "feature", "x"], repoDir);
     expect(outcome.code).toBe(1);
     expect(outcome.stderr).toContain(
-      "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-kit-module",
+      "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-module",
     );
     expect(await snapshotDir(repoDir, [])).toEqual(before);
   });

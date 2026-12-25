@@ -235,7 +235,7 @@ describe("planUpdate", () => {
         {
           path: "src/a.ts",
           action: "needs decision",
-          reason: "deleted in the project, changed in the kit",
+          reason: "deleted in the project, changed in GatoJS",
           content: null,
           mode: null,
         },
@@ -279,7 +279,7 @@ describe("planUpdate", () => {
         {
           path: "src/a.ts",
           action: "needs decision",
-          reason: "changed in the project, deleted in the kit",
+          reason: "changed in the project, deleted in GatoJS",
           content: null,
           mode: null,
         },
@@ -342,7 +342,7 @@ describe("planUpdate", () => {
         {
           path: "src/new.ts",
           action: "conflict",
-          reason: "project file at the path of a new kit file",
+          reason: "project file at the path of a new GatoJS file",
           content: null,
           mode: null,
         },
@@ -371,7 +371,7 @@ describe("planUpdate", () => {
         {
           path: "public/logo.png",
           action: "conflict",
-          reason: "binary file changed in both the project and the kit",
+          reason: "binary file changed in both the project and GatoJS",
           content: null,
           mode: null,
         },
@@ -496,7 +496,7 @@ describe("planUpdate", () => {
         {
           path: "src/a.ts",
           action: "needs decision",
-          reason: "changed in the project, deleted in the kit",
+          reason: "changed in the project, deleted in GatoJS",
           content: null,
           mode: null,
         },
@@ -540,7 +540,7 @@ describe("planUpdate", () => {
         {
           path: "src/a.ts",
           action: "needs decision",
-          reason: "changed in the project, deleted in the kit",
+          reason: "changed in the project, deleted in GatoJS",
           content: null,
           mode: null,
         },
@@ -913,7 +913,7 @@ describe("planUpdate: files listed in the target seedFiles", () => {
         {
           path: "docs/notes.md",
           action: "conflict",
-          reason: "project file at the path of a new kit file",
+          reason: "project file at the path of a new GatoJS file",
           content: null,
           mode: null,
         },

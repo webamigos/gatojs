@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   GateConfigError,
   checkMutationGate,
+  entryConfigFile,
   mergeGateConfigs,
   mergeReports,
   mutantOriginal,
@@ -1511,4 +1512,14 @@ describe("checkMutationGate stale entries with an empty original", () => {
     expect(result.violations).toEqual([]);
     expect(result.stale).toHaveLength(1);
   }, 2000);
+});
+
+describe("entryConfigFile", () => {
+  it("names mutation-gate.json in the GatoJS repository", () => {
+    expect(entryConfigFile(true)).toBe("mutation-gate.json");
+  });
+
+  it("names mutation-gate.project.json in a project", () => {
+    expect(entryConfigFile(false)).toBe("mutation-gate.project.json");
+  });
 });

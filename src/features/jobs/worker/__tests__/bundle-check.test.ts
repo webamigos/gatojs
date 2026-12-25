@@ -299,6 +299,9 @@ describe("formatBundleViolations", () => {
       "  via src/features/invoices/components/invoice-badge.tsx → react",
     ]);
     expect(isRule(lines[2])).toBe(true);
+    expect(lines[2]).toBe(
+      "subscribers, audit sinks, command hooks, setup.ts, auth.ts and jobs run in the worker and must not import React or Next, except in src/app/emails/, src/features/<module>/emails/ and src/shared/lib/mail/ (https://docs.gatojs.com/modules/jobs)",
+    );
   });
 
   it("lists every violation and ends with the rule once", () => {

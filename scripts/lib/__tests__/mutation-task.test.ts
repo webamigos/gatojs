@@ -480,7 +480,29 @@ describe("taskStrykerConfig", () => {
         related: false,
       },
       jsonReporter: { fileName: "reports/mutation-task/mutation.json" },
+      htmlReporter: { fileName: "reports/mutation-task/mutation.html" },
     });
+  });
+
+  it("writes the HTML report of a group into the folder of that group", () => {
+    expect(
+      taskStrykerConfig(base, {
+        ...options,
+        reportDir: "reports/mutation-task/2",
+      }).htmlReporter,
+    ).toEqual({ fileName: "reports/mutation-task/2/mutation.html" });
+  });
+
+  it("does not keep the HTML report path of the base config", () => {
+    expect(
+      taskStrykerConfig(
+        {
+          ...base,
+          htmlReporter: { fileName: "reports/mutation/mutation.html" },
+        },
+        { ...options, reportDir: "reports/mutation-task/2" },
+      ).htmlReporter,
+    ).toEqual({ fileName: "reports/mutation-task/2/mutation.html" });
   });
 
   it("keeps the typescript checker only when asked for", () => {

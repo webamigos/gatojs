@@ -122,7 +122,7 @@ describe("moduleManifestSchema: schemaRelations scalar lines are rejected", () =
       {
         path: ["schemaRelations", 0, "field"],
         message:
-          'Module "demo": schemaRelations line "phone String?" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).',
+          'Module "demo": schemaRelations line "phone String?" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).',
       },
     ]);
   });
@@ -145,7 +145,7 @@ describe("moduleManifestSchema: schemaRelations scalar lines are rejected", () =
       {
         path: ["schemaRelations", 1, "field"],
         message:
-          'Module "auth-2fa": schemaRelations line "twoFactorEnabled Boolean @default(false)" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).',
+          'Module "auth-2fa": schemaRelations line "twoFactorEnabled Boolean @default(false)" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).',
       },
     ]);
   });
@@ -159,7 +159,7 @@ describe("moduleManifestSchema: schemaRelations scalar lines are rejected", () =
       {
         path: ["schemaRelations", 0, "field"],
         message:
-          'Module "crm": schemaRelations line "meta Json?" on model Organization is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).',
+          'Module "crm": schemaRelations line "meta Json?" on model Organization is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).',
       },
     ]);
   });
@@ -208,7 +208,7 @@ describe("moduleManifestSchema: schemaRelations scalar lines are rejected", () =
       ).toEqual([
         {
           path: ["schemaRelations", 0, "field"],
-          message: `Module "demo": schemaRelations line "flag Boolean?" on model ${model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).`,
+          message: `Module "demo": schemaRelations line "flag Boolean?" on model ${model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).`,
         },
       ]);
     },
@@ -304,7 +304,7 @@ describe("moduleManifestSchema: schemaRelations scalar lines are rejected", () =
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((issue) => issue.message)).toEqual([
-      'Module "billing": schemaRelations line "phone String?" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).',
+      'Module "billing": schemaRelations line "phone String?" on model User is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).',
     ]);
   });
 
@@ -343,7 +343,7 @@ describe("moduleManifestSchema: schemaRelations properties", () => {
       expect(issuesOf(manifestWith([{ model, field }]))).toEqual([
         {
           path: ["schemaRelations", 0, "field"],
-          message: `Module "demo": schemaRelations line "${field}" on model ${model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).`,
+          message: `Module "demo": schemaRelations line "${field}" on model ${model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).`,
         },
       ]);
     },

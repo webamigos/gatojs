@@ -417,10 +417,10 @@ describe("withoutTenantScope", () => {
     const fn = vi.fn(async () => 1);
 
     await expect(withoutTenantScope("", fn)).rejects.toMatchObject({
-      message: "withoutTenantScope wymaga niepustego powodu",
+      message: "withoutTenantScope needs a non-empty reason",
     });
     await expect(withoutTenantScope(" \t", fn)).rejects.toMatchObject({
-      message: "withoutTenantScope wymaga niepustego powodu",
+      message: "withoutTenantScope needs a non-empty reason",
     });
     expect(fn).not.toHaveBeenCalled();
   });

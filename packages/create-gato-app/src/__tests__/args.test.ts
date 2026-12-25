@@ -1031,10 +1031,9 @@ describe("parseCliArgs: wstrzyknięcia i flagi bez wartości", () => {
   });
 });
 
-const KIT_DEPRECATION =
-  "--kit is deprecated; use --source (removed in create-gato-app 0.5.0)";
+const KIT_DEPRECATION = "--kit is deprecated; use --source";
 const KIT_VERSION_DEPRECATION =
-  "--kit-version is deprecated; use --gato-version (removed in create-gato-app 0.5.0)";
+  "--kit-version is deprecated; use --gato-version";
 
 function captureStderr(): { lines: () => string[]; restore: () => void } {
   const written: string[] = [];

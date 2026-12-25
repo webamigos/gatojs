@@ -187,7 +187,7 @@ describe.skipIf(!jobsInstalled)("admin:remove member events", () => {
     authOptions.secondaryStorage = {};
 
     await expect(removeU()).rejects.toThrow(
-      "Secondary storage keeps sessions; remove the user from the admin panel",
+      "Secondary storage keeps sessions that this script cannot end; removing a user is not supported with secondaryStorage",
     );
 
     expect(await accountOf(world.u.id)).toEqual(ACCOUNT_KEPT);

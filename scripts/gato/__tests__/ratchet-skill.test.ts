@@ -15,7 +15,15 @@ const scripts = (
 ).scripts;
 
 describe("skill gato-ratchet", () => {
-  it.each(["ratchet:next", "test:mutation:task", "test:mutation:gate"])(
+  it("runs the ratchet by its file, without a package script", () => {
+    expect(skill).toContain("npx tsx scripts/gato/ratchet.ts");
+    expect(skill).not.toContain("ratchet:next");
+    expect(fs.existsSync(path.join(repoRoot, "scripts/gato/ratchet.ts"))).toBe(
+      true,
+    );
+  });
+
+  it.each(["test:mutation:task", "test:mutation:gate"])(
     "names npm run %s, which exists in package.json",
     (name) => {
       expect(skill).toContain(`npm run ${name}`);

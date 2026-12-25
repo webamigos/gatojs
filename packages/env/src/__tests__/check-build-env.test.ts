@@ -334,7 +334,7 @@ describe("checkBuildEnv: RESEND_API_KEY without a usable transport", () => {
         {
           name: "RESEND_API_KEY",
           message:
-            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npm run gato -- add mail-resend',
+            'RESEND_API_KEY is read by module "mail-resend", which is not installed; run npx gato add mail-resend',
         },
       ],
     });
