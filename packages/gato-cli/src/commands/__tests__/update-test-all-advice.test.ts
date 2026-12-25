@@ -150,3 +150,121 @@ describe("update: advice to run every test once", () => {
     expect(lines).toEqual(["Project is already on GatoJS 0.1.0"]);
   });
 });
+
+describe("update: the same script twice after the merge", () => {
+  const SHARED: Scripts = {
+    dev: "next dev",
+    build: "next build",
+    start: "next start",
+    lint: "eslint .",
+    typecheck: "tsc --noEmit",
+    format: "prettier --write .",
+    clean: "rimraf .next",
+    seed: "tsx scripts/seed.ts",
+  };
+  const shared = (dir: string) => editScripts(dir, () => SHARED);
+  const scriptFirst = (name: string, command: string) => (dir: string) =>
+    editScripts(dir, (scripts) => ({ [name]: command, ...scripts }));
+  const scriptLast = (name: string, command: string) => (dir: string) =>
+    editScripts(dir, (scripts) => ({ ...scripts, [name]: command }));
+
+  it.each([
+    [
+      "the line of the project comes first",
+      scriptFirst("test:all", "own"),
+      scriptLast("test:all", "vitest run"),
+      ["own", "vitest run"],
+    ],
+    [
+      "the line of GatoJS comes first",
+      scriptLast("test:all", "own"),
+      scriptFirst("test:all", "vitest run"),
+      ["vitest run", "own"],
+    ],
+    [
+      "both lines have the same command",
+      scriptLast("test:all", "vitest run"),
+      scriptFirst("test:all", "vitest run"),
+      ["vitest run", "vitest run"],
+    ],
+  ])(
+    "is a conflict when %s, and both lines stay",
+    async (_name, project, extra, commands) => {
+      const setup = await prepareSplitProject({ base: shared, extra, project });
+
+      const { exitCode, lines } = await run(setup);
+
+      const text = await readFile(join(setup.dir, "package.json"), "utf8");
+      expect(
+        [...text.matchAll(/"test:all": "([^"]*)"/g)].map(
+          ([, command]) => command,
+        ),
+      ).toEqual(commands);
+      expect(
+        lines.filter(
+          (line) =>
+            line === 'package.json has two "test:all" scripts: keep one',
+        ),
+      ).toHaveLength(1);
+      expect(exitCode).toBe(1);
+      expect(lines).not.toContain(ADVICE);
+    },
+  );
+
+  it("names another script than test:all, and does not give the advice", async () => {
+    const setup = await prepareSplitProject({
+      base: async (dir) => {
+        await shared(dir);
+        await addTestAll(dir);
+      },
+      extra: scriptFirst("check", "gato check"),
+      project: scriptLast("check", "own check"),
+    });
+
+    const { exitCode, lines } = await run(setup);
+
+    expect(lines).toContain('package.json has two "check" scripts: keep one');
+    expect(exitCode).toBe(1);
+    expect(lines).not.toContain(ADVICE);
+  });
+
+  it("is not reported for equal names in different objects or inside a command", async () => {
+    const setup = await prepareSplitProject({
+      base: shared,
+      extra: scriptLast("test:all", "vitest run"),
+      project: async (dir) => {
+        const path = join(dir, "package.json");
+        const json = JSON.parse(await readFile(path, "utf8")) as {
+          scripts: Scripts;
+        };
+        await writeFile(
+          path,
+          `${JSON.stringify(
+            {
+              overrides: {
+                lint: "1.0.0",
+                "test:all": "1.0.0",
+                nested: { lint: "2.0.0", scripts: { lint: "3.0.0" } },
+                other: { lint: "2.0.0", scripts: { lint: "3.0.0" } },
+              },
+              ...json,
+              scripts: {
+                say: 'echo { "lint": "x", "test:all": "y" }',
+                ...json.scripts,
+              },
+            },
+            null,
+            2,
+          )}\n`,
+        );
+      },
+    });
+
+    const { exitCode, lines } = await run(setup);
+
+    expect((await scriptsOf(setup.dir))["test:all"]).toBe("vitest run");
+    expect(lines.join("\n")).not.toContain("keep one");
+    expect(exitCode).toBe(0);
+    expect(lines.filter((line) => line === ADVICE)).toHaveLength(1);
+  });
+});

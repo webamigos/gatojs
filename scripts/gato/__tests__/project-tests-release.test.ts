@@ -19,6 +19,9 @@ type Step = {
   name?: string;
   env?: Record<string, unknown>;
   run?: string;
+  if?: string;
+  "working-directory"?: string;
+  "continue-on-error"?: unknown;
 };
 
 type Job = {
@@ -26,6 +29,7 @@ type Job = {
   if?: string;
   env?: Record<string, unknown>;
   outputs?: Record<string, string>;
+  strategy?: { matrix?: { combo: { name: string; modules?: string }[] } };
   steps: Step[];
 };
 
@@ -375,6 +379,37 @@ describe("the assembled projects of the GatoJS repository", () => {
       { step: "assemble: Verify project", allTests: "true" },
       { step: "assemble: Integration tests", allTests: "true" },
       { step: "assemble-locales: Verify project", allTests: "true" },
+    ]);
+  });
+
+  it("run the default npm test once, in the assembled core project", () => {
+    const { env, jobs } = workflow("gatojs.yml");
+    const steps = Object.values(jobs).flatMap((job) =>
+      job.steps
+        .filter(({ run }) =>
+          run?.split("\n").some((line) => line.trim() === "npm test"),
+        )
+        .map((step) => ({
+          directory: step["working-directory"],
+          onlyCore: step.if,
+          mayFail: step["continue-on-error"],
+          allTests: { ...env, ...job.env, ...step.env }.GATO_ALL_TESTS,
+          setsAllTestsItself: step.run?.includes("GATO_ALL_TESTS"),
+          combos: job.strategy?.matrix?.combo.filter(
+            ({ name }) => name === "core",
+          ),
+        })),
+    );
+
+    expect(steps).toEqual([
+      {
+        directory: "${{ runner.temp }}/matrix-app",
+        onlyCore: "matrix.combo.name == 'core'",
+        mayFail: undefined,
+        allTests: undefined,
+        setsAllTestsItself: false,
+        combos: [expect.objectContaining({ name: "core", modules: "" })],
+      },
     ]);
   });
 
