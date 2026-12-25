@@ -16,22 +16,29 @@ A second, separate problem: four integration test files of the core and `api-key
 
 - `JobProcessorOptions` loses `organizationExists` and `timezone`. It gets `findOrganization: (organizationId: string) => Promise<{ timezone: string | null } | null>` and `appTimezone?: string`
 - `consumer.ts` exports `findOrganization(organizationId)` instead of `organizationExists`: one read by id that selects `timezone`. No second query per job
-- `ctx.timezone` is `resolveTimezone(organization.timezone, appTimezone)`; for a system job `resolveTimezone(null, appTimezone)`
-- `worker/main.ts` passes `gatoConfig.timezone`; the constant goes away
+- `ctx.timezone` is `resolveTimezone(organization.timezone, appTimezone)`; for a system job the zone of the schedule that started it, else `resolveTimezone(null, appTimezone)` (ADR-76)
+- `JobProcessorOptions` also gets `scheduleTimezone?: (scheduleId: string) => string | undefined`, and `ProcessableJob` gets `repeatJobKey?: string`. BullMQ sets it to the id of the job scheduler, which is the id of the schedule, so the stored data does not change
+- `worker/main.ts` passes `gatoConfig.timezone` and a lookup in the effective schedules; the constant goes away
 
 **Behaviors**
 
 1. The organization has `America/New_York`, the app `Europe/Warsaw` -> `ctx.timezone` is `America/New_York`
 2. The organization has `null`, the app `Europe/Warsaw` -> `Europe/Warsaw`
 3. The organization has `null`, no app timezone -> `UTC`
-4. A system job (no organization), the app `Europe/Warsaw` -> `Europe/Warsaw`, and `findOrganization` is not called; without an app timezone -> `UTC`
+4. A system job without a schedule, the app `Europe/Warsaw` -> `Europe/Warsaw`, and `findOrganization` is not called; without an app timezone -> `UTC`
 5. `findOrganization` returns `null` -> the job is `skipped`, the handler does not run, as before
 6. `findOrganization` rejects -> the job fails and is retried, as before
 7. The zone is read for every attempt: the organization changes `Europe/Warsaw` to `Asia/Tokyo` between two jobs -> the second one gets `Asia/Tokyo`
 8. Integration, real database: `findOrganization` of an organization with `Asia/Tokyo` -> `{ timezone: "Asia/Tokyo" }`; of one that never chose -> `{ timezone: null }`; of an unknown or deleted id -> `null`
-9. The worker composition passes the app timezone of `gatoConfig` to the processor
+9. The worker composition passes the app timezone of `gatoConfig` and the zones of the effective schedules to the processor
+10. A system job with `repeatJobKey: "reports.daily"`, whose schedule has `Asia/Tokyo`, the app `Europe/Warsaw` -> `Asia/Tokyo`. A schedule that sets no zone already has the app zone in the effective schedules
+11. A `repeatJobKey` that no effective schedule has (removed or disabled since) -> the app default; a system job without the key -> `scheduleTimezone` is not called
+12. An organization job with a `repeatJobKey` -> the organization's zone wins
+13. Integration, real Redis: a job that a reconciled schedule with `Asia/Tokyo` created reaches the handler with `ctx.timezone` `Asia/Tokyo`
 
-**Mutations to kill:** the constant `UTC`; the app default ignored; the organization ignored; `null` treated as an existing organization.
+**Known limit:** "Run now" in `/admin/jobs` starts a system job without a schedule id, so it gets the app default. The docs say so.
+
+**Mutations to kill:** the constant `UTC`; the app default ignored; the organization ignored; `null` treated as an existing organization; the zone of the schedule ignored, or used for an organization job.
 
 ## T2. The impersonation notice uses the app default
 
