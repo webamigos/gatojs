@@ -310,6 +310,11 @@ jobs:
           GATO_ALL_TESTS: "true"
         run: npm run verify
 
+      - name: The default npm test of a project
+        if: matrix.combo.name == 'core'
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npm test
+
       - name: The browser build has fewer than 200 JavaScript files
         working-directory: ${{ runner.temp }}/matrix-app
         run: |
