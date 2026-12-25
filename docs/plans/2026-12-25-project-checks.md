@@ -217,6 +217,7 @@ The present type tests use `de` as the unknown language (`message-overrides.type
 3. `not-a-locale` in each of the four places is refused with the present text, such as `app.description.not-a-locale: unknown locale: not-a-locale` and `organizationRoles.accountant.label.not-a-locale: not-a-locale is not a project locale`
 4. Tests that use `de` as the unknown language in these four places use `not-a-locale`, so they also pass in a German project
 5. The `de,en` step of T2e keeps the texts through `verify` and no longer restores the files
+6. A role `label` must have a text for every language of the project. It fits when it has exactly the languages of one of the two lists. With the lists of 1, the generated one being `de` and `en`: `{ de, en }` and `{ pl, en }` are accepted; `{ en }` is refused with `organizationRoles.accountant.label.pl: a label is required for every project locale`. The choice is made in `defineGatoConfig` (`gato-config.ts`); `organizationRolesProblems` keeps its signature
 
 **Mutations to kill:** either list left out; every code accepted.
 
