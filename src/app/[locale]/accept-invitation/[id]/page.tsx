@@ -6,6 +6,7 @@ import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { AcceptInvitationButton } from "@/features/organizations/components/accept-invitation-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { cn } from "@/shared/lib/utils";
 
 interface AcceptInvitationPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -52,7 +53,7 @@ export default async function AcceptInvitationPage({
               {signUpOffered && (
                 <Link
                   href={signUpHref}
-                  className={buttonVariants({ variant: "outline" })}
+                  className={cn(buttonVariants({ variant: "outline" }))}
                 >
                   {t("accept-sign-up")}
                 </Link>

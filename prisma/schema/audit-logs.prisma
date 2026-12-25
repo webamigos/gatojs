@@ -2,6 +2,7 @@ enum AuditChannel {
   WEB
   API
   SYSTEM
+  MCP
 }
 
 model AuditLog {
@@ -15,6 +16,7 @@ model AuditLog {
   newData        Json?        @map("new_data")
   channel        AuditChannel @default(WEB)
   credentialId   String?      @map("credential_id")
+  correlationId  String?      @map("correlation_id")
   serviceMode    Boolean      @default(false) @map("service_mode")
   impersonatedBy String?      @map("impersonated_by") @db.Uuid
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
@@ -26,6 +28,7 @@ model AuditLog {
   @@index([organizationId, entityType, entityId])
   @@index([organizationId, userId, createdAt])
   @@index([organizationId, impersonatedBy])
+  @@index([organizationId, correlationId])
   @@map("audit_logs")
 }
 

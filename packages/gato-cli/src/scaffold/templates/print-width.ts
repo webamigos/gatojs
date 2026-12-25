@@ -1,6 +1,6 @@
 const PRINT_WIDTH = 80;
 
-function fitsPrintWidth(text: string): boolean {
+export function fitsPrintWidth(text: string): boolean {
   return text.split("\n").every((line) => line.length <= PRINT_WIDTH);
 }
 
@@ -39,6 +39,13 @@ export function arrayProperty(key: string, items: readonly string[]): string {
   );
 }
 
-export function stringProperty(key: string, value: string): string {
-  return firstFitting([`  ${key}: ${value},`], `  ${key}:\n    ${value},`);
+export function stringProperty(
+  key: string,
+  value: string,
+  indent = "  ",
+): string {
+  return firstFitting(
+    [`${indent}${key}: ${value},`],
+    `${indent}${key}:\n${indent}  ${value},`,
+  );
 }

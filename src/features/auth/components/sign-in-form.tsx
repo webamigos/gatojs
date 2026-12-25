@@ -21,10 +21,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { signInSchema, type SignInValues } from "../contracts/auth.schemas";
+import { continuesOAuthFlow } from "../lib/oauth-continuation";
 import { openNextPath } from "../lib/open-next-path";
 import type { AuthFormSlots } from "./auth-form-slots";
 import { MagicLinkRequest } from "./magic-link-request";
 import { MethodsSection } from "./methods-section";
+import { OAuthRequestExpired } from "./oauth-request-expired";
+import { useOAuthRequest } from "./use-oauth-request";
 import {
   useSocialErrorToast,
   type SocialErrorProp,
@@ -66,6 +69,7 @@ export function SignInForm({
   const authErrorMessage = useAuthErrorMessage();
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
+  const oauthRequest = useOAuthRequest();
   const [magicLinkSent, setMagicLinkSent] = useState(false);
 
   const {
@@ -83,6 +87,7 @@ export function SignInForm({
 
   async function onSubmit(values: SignInValues) {
     setUnverifiedEmail(null);
+    oauthRequest.clearExpired();
     try {
       const result = await authClient.signIn.email(values);
 
@@ -92,11 +97,13 @@ export function SignInForm({
       }
 
       if (result.error) {
-        toast.error(authErrorMessage(result.error, t("error-sign-in")));
+        if (!oauthRequest.noteExpired(result.error)) {
+          toast.error(authErrorMessage(result.error, t("error-sign-in")));
+        }
         return;
       }
 
-      if (needsTwoFactorCode(result.data)) {
+      if (needsTwoFactorCode(result.data) || continuesOAuthFlow(result.data)) {
         return;
       }
 
@@ -159,6 +166,7 @@ export function SignInForm({
             {tAll(notice.key, notice.values)}
           </p>
         )}
+        {oauthRequest.expired && <OAuthRequestExpired />}
         {!magicLinkSent && unverifiedEmail !== null && (
           <div role="alert" className="mb-4 space-y-2 text-sm">
             <p className="text-destructive">{t("error-email-not-verified")}</p>

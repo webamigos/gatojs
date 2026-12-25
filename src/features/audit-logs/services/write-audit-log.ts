@@ -6,6 +6,7 @@ import {
   type AuditEvent,
   type OrganizationAuditEvent,
 } from "@/shared/lib/audit";
+import { correlationIdSchema } from "@/shared/lib/call-log/correlation-id";
 import { redactSensitive } from "./redact";
 
 function toJson(value: unknown) {
@@ -40,6 +41,8 @@ async function writeOrganizationRow(
       newData: toJson(event.newData),
       channel: event.channel ?? "WEB",
       credentialId: event.credentialId ?? null,
+      correlationId:
+        correlationIdSchema.safeParse(event.correlationId).data ?? null,
       serviceMode: event.serviceMode ?? false,
       impersonatedBy: event.impersonatedBy ?? null,
     },

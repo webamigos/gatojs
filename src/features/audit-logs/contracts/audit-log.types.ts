@@ -1,3 +1,5 @@
+import type { AuditChannel } from "@/shared/lib/audit";
+
 export const AUDIT_LOG_PAGE_SIZES = [10, 25, 50, 100] as const;
 export const AUDIT_LOG_SORT_COLUMNS = [
   "createdAt",
@@ -41,9 +43,10 @@ export interface AuditLogRow {
   actor: AuditLogActor | null;
   oldData: unknown;
   newData: unknown;
-  channel: "WEB" | "API" | "SYSTEM";
+  channel: AuditChannel;
   serviceMode: boolean;
   impersonatedBy: AuditLogImpersonator | null;
+  correlationId?: string | null;
 }
 
 export interface AuditLogActorOption {

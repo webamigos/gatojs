@@ -54,6 +54,7 @@
   "enter-organization-title": "Enter an organization",
   "nav-settings": "Organization settings",
   "permission-manage-settings": "Change organization settings",
+  "permission-view-members": "List the members in AI apps",
   "settings-title": "Organization settings",
   "settings-description": "Settings that apply to everyone in this organization.",
   "timezone-label": "Timezone",

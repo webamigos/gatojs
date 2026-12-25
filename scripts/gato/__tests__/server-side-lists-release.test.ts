@@ -57,17 +57,17 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the server-side lists release", () => {
   it.each([
-    ["core", "0.91.4"],
-    ["audit-logs", "0.13.1"],
+    ["core", "0.92.1"],
+    ["audit-logs", "0.14.0"],
   ])("has %s at %s in the manifest and in the state", (name, version) => {
     expect(manifest(name).version).toBe(version);
     expect(recorded(name).version).toBe(version);
     expect(recorded(name).manifest.version).toBe(version);
   });
 
-  it("has audit-logs requiring core 0.89.0 or newer in the manifest and in the state", () => {
-    expect(manifest("audit-logs").requiresCore).toBe(">=0.89.0");
-    expect(recorded("audit-logs").manifest.requiresCore).toBe(">=0.89.0");
+  it("has audit-logs requiring core 0.92.0 or newer in the manifest and in the state", () => {
+    expect(manifest("audit-logs").requiresCore).toBe(">=0.92.0");
+    expect(recorded("audit-logs").manifest.requiresCore).toBe(">=0.92.0");
   });
 });
 

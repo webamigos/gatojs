@@ -14,7 +14,8 @@ Run `git diff --no-renames --name-only origin/<base>` (it lists both the old and
 Paths:
 
 - `src/shared/lib/auth/**`, `src/shared/lib/tenant-scope/**`, `src/shared/lib/mail/**`, `src/shared/lib/external-services/**`, `src/shared/lib/outbound/**`, `src/shared/lib/rate-limit/**`, `src/shared/lib/call-log/**`, `src/shared/lib/security-headers.ts`
-- `src/features/{auth,organizations,users,uploads,api-keys,encryption}/**`
+- `src/features/{auth,organizations,users,uploads,api-keys,encryption,mcp}/**`
+- `src/shared/lib/mcp-tools/**`, every `mcp-tools.ts` and the queries it calls
 - `src/app/api/**`, `next.config.ts`, `packages/env/**`, `src/env.ts`, `.env.example`
 - `prisma/schema/**`, `Dockerfile`, `docker/**`, `docker-compose*.yml`, `deploy/helm/**`, `.github/workflows/**`
 - `package.json`, `package-lock.json`
@@ -104,6 +105,16 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - A streaming handler wraps each read in `runInRequestOrganization(context, fn)`: later chunks run without the organization scope.
 - Every query on `apiCallLog` filters by the organization of the session and by the credential.
 - The proxy replaces `X-Forwarded-For`. When it appends, a caller can turn off the failure limit of its address.
+
+Tools for AI apps (every `mcp-tools.ts`; the last three points apply when the `mcp` module is installed):
+
+- A tool only reads. Its query has its own guard (`requirePermission` when the tool has a `permission`) and filters by the `organizationId` of that guard, never by an input.
+- `output` lists only what may leave the app: no secrets, storage keys, signed links or emails of other people. The result goes to a company outside the app.
+- A tool for a part of the roles has a `permission`. Without one every member can call it.
+- The description is a hint for the model, not a guard. Text in a result can carry instructions for the model.
+- `storeTokens` of the OAuth provider keeps its default. Another value turns off the check that refuses tokens of an ended connection, without an error.
+- The endpoint checks `Host`, `Origin`, the token, the consent, the membership, suspension and `mcp.connect` on every call, before a tool runs.
+- A project flow that changes credentials emits the core event for it, so connections of AI apps end. A module that is off does not end them.
 
 ### 7. Environment and secrets
 

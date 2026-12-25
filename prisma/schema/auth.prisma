@@ -25,6 +25,12 @@ model User {
   accountAuditSubjectLogs AccountAuditLog[] @relation("AccountAuditSubject")
   accountAuditActorLogs AccountAuditLog[] @relation("AccountAuditActor")
   legalTermsAcceptances LegalTermsAcceptance[]
+  oauthClients OauthClient[]
+  oauthRefreshTokens OauthRefreshToken[]
+  oauthAccessTokens OauthAccessToken[]
+  oauthConsents OauthConsent[]
+  mcpConnectSelections McpConnectSelection[]
+  mcpGrantActivities McpGrantActivity[]
   uploads Upload[]
   createdWebhookEndpoints WebhookEndpoint[]
   createdWebhookDeliveries WebhookDelivery[]

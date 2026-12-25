@@ -108,6 +108,7 @@ export default defineConfig({
                   "**/gato/social-sign-in.spec.ts",
                   "**/gato/signup-fields.spec.ts",
                   "**/gato/tenant-guard.spec.ts",
+                  "**/gato/mcp-consent.spec.ts",
                 ]
               : []),
           ],

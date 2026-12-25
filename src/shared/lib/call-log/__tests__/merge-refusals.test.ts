@@ -4,6 +4,9 @@ import type { CallRow } from "../call-record";
 import { createRefusalMerger } from "../merge-refusals";
 import { ORG_B, rowOf } from "./call-log.fixture";
 
+const ANNA = "0190a000-0000-4000-8000-0000000000d1";
+const BASIA = "0190a000-0000-4000-8000-0000000000d2";
+
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const START = Date.parse("2027-02-15T12:00:00.000Z");
@@ -183,6 +186,7 @@ describe("refusals that differ", () => {
     ["reason", { reason: "expired" }],
     ["empty reason", { reason: null }],
     ["organization", { organizationId: ORG_B }],
+    ["user", { userId: BASIA }],
   ])("by %s have their own first and merged rows", (_, other) => {
     const merger = openMerger();
 
@@ -204,6 +208,36 @@ describe("refusals that differ", () => {
       reason: "scope",
     });
     expect(merged.find(({ count }) => count === 2)).toMatchObject(other);
+  });
+
+  it("by the user of one app give each user an own row and an own sum", () => {
+    const merger = openMerger();
+    const atOnce = [ANNA, BASIA, ANNA, BASIA, ANNA].map((userId) =>
+      merger.refuse({
+        credentialType: "oauth_client",
+        credentialId: "client-1",
+        userId,
+        status: null,
+        reason: null,
+      }),
+    );
+
+    expect(
+      atOnce.map((row) => row && { userId: row.userId, count: row.count }),
+    ).toEqual([
+      { userId: ANNA, count: 1 },
+      { userId: BASIA, count: 1 },
+      null,
+      null,
+      null,
+    ]);
+    merger.goTo(60_000);
+    expect(
+      merger.due().map(({ userId, count }) => ({ userId, count })),
+    ).toEqual([
+      { userId: ANNA, count: 2 },
+      { userId: BASIA, count: 1 },
+    ]);
   });
 
   it("are not mixed up when joined parts of the key look the same", () => {
@@ -257,6 +291,7 @@ describe("what is written", () => {
       credentialId: fc.constantFrom("one", "two"),
       operation: fc.constantFrom("organization.read", "members.list"),
       reason: fc.constantFrom("scope" as const, "revoked" as const, null),
+      userId: fc.constantFrom(ANNA, BASIA, null),
       asksForDue: fc.boolean(),
     }),
     { minLength: 1, maxLength: 80 },

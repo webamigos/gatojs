@@ -90,7 +90,7 @@ export function featureNameProblem(
 }
 
 export function kebabNameProblem(
-  label: "Command" | "Query",
+  label: "Command" | "Query" | "Tool",
   name: string,
 ): string | null {
   return isKebabName(name) ? null : `${label} name "${name}": ${KEBAB_RULE}`;

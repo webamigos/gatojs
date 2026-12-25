@@ -1,3 +1,4 @@
+import type { AuditChannel } from "@/shared/lib/audit";
 import type { AuditLogPageSize } from "./audit-log.types";
 
 export const AUDIT_LOG_TABS = ["organization", "accounts"] as const;
@@ -53,5 +54,5 @@ export interface AccountAuditLogRow {
   impersonator: AccountAuditLogImpersonator | null;
   oldData: unknown;
   newData: unknown;
-  channel: "WEB" | "API" | "SYSTEM";
+  channel: AuditChannel;
 }

@@ -1,0 +1,32 @@
+{
+  "stability": "experimental",
+  "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
+  "events": {
+    "mcp.connected": {
+      "stability": "experimental",
+      "description": "A member allowed an AI app to act for them in the organization"
+    },
+    "mcp.disconnected": {
+      "stability": "experimental",
+      "description": "An AI app lost its access to the organization for a member, with the reason; not emitted when the organization itself is deleted"
+    }
+  },
+  "commands": {
+    "mcp.disconnect": {
+      "stability": "experimental",
+      "description": "Disconnect an AI app from the signed-in member in the active organization"
+    }
+  },
+  "mcpTools": {
+    "mcp.whoami": {
+      "stability": "experimental",
+      "description": "Tells an AI app which user, organization and role it acts for"
+    }
+  },
+  "permissions": {
+    "mcp.connect": {
+      "stability": "experimental",
+      "description": "Connect an AI app that acts for the member in the organization"
+    }
+  }
+}

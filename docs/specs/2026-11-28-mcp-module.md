@@ -44,7 +44,7 @@ Without a module each project assembles this alone: an authorization server, dis
 | Tools           | `mcp.whoami`, uploads list, audit log list, members list | `uploads.delete`; tools generated from metrics and reports ([plan](../plans/2026-12-16-data-reports-mcp.md)) |
 | Management      | each user sees and disconnects their own connections     | owners and admins see and revoke every member's connections (Q9)                                             |
 | Operator config | module on or off, who may connect, rate limits           | `mcp.instructions` (Q10), `mcp.tools` exposure, `GATO_EXPECTED_INSTANCES` (Q15)                              |
-| Registration    | dynamic registration                                     | Client ID Metadata Documents as an opt-in, cleanup of unused clients                                         |
+| Registration    | dynamic registration, cleanup of unused clients          | Client ID Metadata Documents as an opt-in                                                                    |
 
 Read-only first is a sequence, not a new decision: every write rule below stays as decided. It removes the riskiest part (a model changing data) from the launch.
 
@@ -136,8 +136,8 @@ Why each non-default:
 `gatoMcpGuardPlugin` (id `gato-mcp-guard`) holds the rules better-auth does not have:
 
 - `/token` answers 404.
-- `/oauth2/register`: redirect URIs are `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`; no userinfo, no fragment, at most five; `client_name` at most 100 characters; `skip_consent` refused.
-- `/oauth2/authorize`: refused for a suspended user (`isSuspended` in `src/shared/lib/auth/account-status.ts`).
+- `/oauth2/register`: redirect URIs are `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]`, or exactly the address of the Cursor app (4.3); no userinfo, no fragment, at most five; `client_name` at most 100 characters; `skip_consent` refused.
+- `/oauth2/authorize`: refused for a suspended user (`isSuspended` in `src/shared/lib/auth/account-status.ts`). An answer that leaves the app needs a consent of the signed-in user for that client, in any organization; without one the browser goes to `/oauth/error`, a page of the app that shows nothing from the request. An error that the library sends to `/sign-in?error=…` (an unknown or disabled client, an unregistered address) goes to `/oauth/error` for everyone.
 - `/oauth2/consent` and `/oauth2/continue`: refused for an impersonated session; the user is a member of the chosen organization and `can(context, "mcp.connect")` holds. After a granted consent it emits `mcp.connected`. With the write release: `mcp:write` only when `can(context, "mcp.write")` holds.
 
 ### 4.3 Discovery and client registration
@@ -161,15 +161,22 @@ The resource is `${APP_URL}/api/mcp` without a trailing slash. The issuer is `${
 
 - This still works today: Claude falls back to dynamic registration when the metadata does not advertise CIMD, and Claude Code uses the same rule. ChatGPT and Cursor were not checked.
 - It will not work forever. Revision 2026-07-28 deprecated dynamic registration. The earliest revision that may remove it is the first one on or after **2027-07-28**. The draft of the next revision also moves CIMD from draft-00 to draft-03; `@better-auth/cimd` 1.7.31 pins draft-00.
-- Claude registers a new client on every fresh connection, so unused clients pile up. A cleanup job comes after the launch; it runs only with the `jobs` module.
+- Claude registers a new client on every fresh connection, so unused clients would pile up. Each successful registration deletes at most 100 of them, the oldest first: no consent, last used more than 30 days ago (the later of `created_at` and `updated_at`), not `disabled`, no `skip_consent`. Picking an organization and ending a grant set `updated_at`. Storing a pick deletes at most 100 picks older than 24 hours in the same way. There is no job, so it works in every project, also without the `jobs` module. A failed cleanup only logs a warning.
 - `MCP_CLIENT_METADATA_DOCUMENTS=true` arrives with the CIMD task after the launch. `cimd()` now takes its fetcher from the application; `@better-auth/cimd/node` ships one. The core `safeFetch` cannot be used as it is: it only sends `POST` and returns 1,024 characters of the body.
+
+**One desktop address (decided on 2026-12-24).** The Cursor app takes the user back through `cursor://anysphere.cursor-mcp/oauth/callback`. We accept exactly this text as a redirect address, from a short fixed list of addresses and app names in `src/features/mcp/services/desktop-apps.ts`.
+
+- **Why one exact address.** Cursor always uses the same address, so nothing needs a pattern. The text is compared character by character: another host, path, query, port or letter case is refused.
+- **Why no custom schemes in general.** Nobody owns a scheme: another program on the computer can claim `cursor://` and receive the code. This can happen with the listed address too, but PKCE makes a stolen code useless without the verifier, which stays in the app that started the connection. Each further app is a separate decision and a new entry in the list.
+- **Why the name comes from our list.** A client can name itself anything. For a listed address the consent page therefore says "Back to the Cursor app on this computer." with the name from the list, and still shows the client's own name only as a claim.
+- The address is accepted only as a redirect address, never as `client_uri` or `logo_uri`.
 
 ### 4.4 Sign-in, organization and consent pages
 
 - Pages `organization/page.tsx` and `consent/page.tsx` under `src/app/[locale]/(auth)/oauth/`, in the auth layout. Texts in `src/features/mcp/i18n/{pl,en}.json`; other project locales are filled by the CLI.
-- The parameters come as a signed query that expires after 600 seconds. The page checks it with `verifyOAuthQueryParams` before it shows anything. Expired or invalid: "This link expired, start the connection again from your AI app", and no form.
-- The consent screen shows the client name as a claim ("calls itself …"), the **host** of the redirect URI, the organization, the user's email and the access: "Read data of <organization>". The write release adds "Make changes in <organization>", a checkbox that is off by default and shown only when the user may grant it. The client's logo is never loaded.
-- When every redirect URI is loopback: "This app runs on your computer. Connect only if you started it yourself."
+- The parameters come as a signed query that expires after 600 seconds. The page checks it with `verifyOAuthQueryParams` before it shows anything. Expired or invalid: "This link has expired or is not valid. Start again from your AI app.", and no form. A signed-out visit of either page with a valid query goes to `/sign-in` with the same query.
+- The consent screen shows the client name as a claim ("says its name is …"), the **host** of the redirect URI (or our name of the desktop app, 4.3), the organization, the user's email and the access: "Read data of <organization>". The write release adds "Make changes in <organization>", a checkbox that is off by default and shown only when the user may grant it. The client's logo is never loaded.
+- When every redirect URI opens something on this computer (loopback or a listed desktop address): "This app runs on your computer. Connect only if you started it yourself."
 - "Allow" and "Deny" call `authClient.oauth2.consent()` from `oauthProviderClient()`, contributed by the module's `auth-client.ts`.
 
 **Sign-in continuation (core change).** `oauthProviderClient()` adds the signed query of the page to every sign-in request, and better-auth answers with the next address of the flow (source, 1.7.31). What that means for each method:
@@ -253,9 +260,10 @@ POST /api/mcp
   2. Origin present, not APP_URL's and not in
      MCP_ALLOWED_ORIGINS                                   -> 403 (DNS rebinding)
   3. Host is not APP_URL's host                            -> 403 or 421
-  4. too many failed calls from this address               -> 429 + Retry-After
-  5. requireMcpAuth, on a request rebuilt on APP_URL       -> 401 or 403 with the challenge
+  4. requireMcpAuth, on a request rebuilt on APP_URL       -> 401 or 403 with the challenge
      a DPoP-bound token needs a full valid proof (R2)
+  5. only after a refusal in 4: too many failed calls
+     from this address                                     -> 429 + Retry-After, not counted again
   6. correlation id: x-correlation-id when it is a UUID or 32 hexadecimal characters,
      else a new UUID
   7. rate limit of the credential                          -> 429 + Retry-After; a tools/call is recorded
@@ -269,8 +277,8 @@ OPTIONS                                                    -> 204, CORS for allo
 
 - No `Origin` passes: desktop, CLI and hosted clients send none. CORS echoes only listed origins, allows `Authorization`, `Content-Type`, `DPoP`, `MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name` and exposes `WWW-Authenticate`.
 - A token in the query string is ignored. Every answer has `Cache-Control: no-store`.
-- The correlation id is returned in `x-correlation-id` and in each result's `_meta.correlationId`. The rule is `correlationIdOf` from `src/shared/lib/call-log/correlation-id.ts`, shared with API keys. It is this narrow because an API key matches a wider pattern and would land in the log.
-- Steps 5 to 8 have no switch (section 10).
+- The correlation id is returned in `x-correlation-id` on every answer to a `POST` while the module is on. Only the result of a `tools/call` has it in `_meta.correlationId` as well; `tools/list` and a JSON-RPC error, such as the one for an unknown tool, do not. The rule is `correlationIdOf` from `src/shared/lib/call-log/correlation-id.ts`, shared with API keys. It is this narrow because an API key matches a wider pattern and would land in the log.
+- Steps 4 to 8 have no switch (section 10).
 - `runInRequestOrganization` is what the tenant guard's entry-point test looks for.
 
 ### 5.3 Core seam: a request principal
@@ -282,7 +290,7 @@ The one core change that lets every query and command work over MCP unchanged.
 - `requireModuleAccess()` and `requirePermission()` throw `ModuleAccessDeniedError` instead of `redirect()` or `notFound()`. `checkModuleAccess()` and `checkPermission()` return `null`.
 - `getAdminUserOrNull()` returns `null` and `getSelfContext()` refuses, whatever cookie the request carries.
 - `auditActor(context)` adds `channel: "MCP"`, `credentialId` (the client id) and `correlationId`.
-- **Never cached.** Membership, role, suspension and grant are read on every request. Only key material may be cached. `getOrgContext()` under a principal is not memoized either.
+- **Never cached.** Membership, role, suspension and grant are read from the database for every request. Only key material may be cached. `getOrgContext()` under a principal reads them once per run of the principal, so a long-running tool keeps the access it started with, and the next request reads them again.
 - Only the MCP route may call `runWithRequestPrincipal` (architecture test).
 
 Rejected: a parallel `getMcpOrgContext()` with copies of commands. Every guard would exist twice and drift.
@@ -336,17 +344,18 @@ tools/call uploads_list { limit: 20 }
 
 ### 5.6 Errors
 
-| Situation                                            | Answer                                                                                        |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Missing, invalid or expired token, wrong audience    | HTTP 401 with `WWW-Authenticate`                                                              |
-| Suspended, not a member, no grant, organization gone | HTTP 403 `{ "error": "forbidden" }`                                                           |
-| Over a limit                                         | HTTP 429 with `Retry-After`                                                                   |
-| Unknown or hidden tool                               | JSON-RPC error `-32602`                                                                       |
-| Invalid input                                        | `isError`, `Invalid input: <field>: <message>`                                                |
-| `OperationResult` with `success: false` (later)      | `isError`, the command's translated text and its `code`                                       |
-| `DomainError` from a query                           | `isError`, its translated text                                                                |
-| `ModuleAccessDeniedError`, `NoOrganizationError`     | `isError`, `This tool is not available to you in this organization`                           |
-| Anything else, `TenantScopeError` included           | `isError`, `The operation failed. Reference: <correlationId>`; the full error goes to the log |
+| Situation                                                                     | Answer                                                                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Missing, invalid or expired token, wrong audience                             | HTTP 401 with `WWW-Authenticate`                                                              |
+| Suspended, not a member, no grant, organization gone                          | HTTP 403 `{ "error": "forbidden" }`                                                           |
+| Over a limit                                                                  | HTTP 429 with `Retry-After`                                                                   |
+| The body does not arrive whole in 15 seconds                                  | HTTP 408 `{ "error": "timeout" }`                                                             |
+| Unknown or hidden tool                                                        | JSON-RPC error `-32602`                                                                       |
+| Invalid input                                                                 | `isError`, `Invalid input: <field>: <message>`                                                |
+| `OperationResult` with `success: false` (later)                               | `isError`, the command's translated text and its `code`                                       |
+| `DomainError` with a code from a query                                        | `isError`, the translated text of its code                                                    |
+| `ModuleAccessDeniedError`, `NoOrganizationError`                              | `isError`, `This tool is not available to you in this organization`                           |
+| Anything else, `TenantScopeError` and a `DomainError` without a code included | `isError`, `The operation failed. Reference: <correlationId>`; the full error goes to the log |
 
 The SDK would send `error.message` to the model, so the adapter catches everything and lets only these texts through. The adapter's own texts are fixed English, for the model. Command and domain errors come translated in the project's default locale, because `/api/mcp` has no locale.
 
@@ -358,12 +367,12 @@ The SDK would send `error.message` to the model, so the adapter catches everythi
 
 ### 6.2 Tools of other modules
 
-| Tool                         | Release | Who sees it by default | Content                                                                               |
-| ---------------------------- | ------- | ---------------------- | ------------------------------------------------------------------------------------- |
-| `uploads.list`               | first   | every member           | name, type, size, purpose, created at, uploader's name; no storage key, no URL        |
-| `audit-logs.list`            | first   | owner, admin           | filters by action and date in the organization's timezone; no `oldData`, no `newData` |
-| `organizations.list-members` | first   | owner, admin           | names and roles; no emails for anyone (Q8)                                            |
-| `uploads.delete`             | later   | every member           | needs `confirm`; `uploads.delete-others` and hooks apply                              |
+| Tool                         | Release | Who sees it by default | Content                                                                                                                                                |
+| ---------------------------- | ------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `uploads.list`               | first   | every member           | name, type, size, purpose, created at, uploader's name; a member's own files, all files with `uploads.view-all` (owner, admin); no storage key, no URL |
+| `audit-logs.list`            | first   | owner, admin           | filters by action and date in the organization's timezone; no `oldData`, no `newData`                                                                  |
+| `organizations.list-members` | first   | owner, admin           | names and roles; no emails for anyone (Q8)                                                                                                             |
+| `uploads.delete`             | later   | every member           | needs `confirm`; `uploads.delete-others` and hooks apply                                                                                               |
 
 The members list was planned in `users`. That module is `adminOnly` when the project has one organization, and global admins are capped, so nobody would see the tool. It moves to `organizations` with a new permission `organizations.view-members`; its default roles match who sees the list in the browser.
 
@@ -377,8 +386,9 @@ After the launch a project sets the first part with `mcp.instructions` in `src/g
 
 ### 6.4 Results
 
-- Lists take `limit` (default 50, at most 100) and `offset`, page **in the database**, and return `items`, `hasMore`, `limit`, `offset`.
-- A result is at most 50,000 characters: the largest top-level list is halved until it fits, with `truncated: true`.
+- Lists take `limit` (default 50, at most 100) and `offset` (at most 10,000 in the tools of GatoJS), page **in the database**, and return `items` and `hasMore`. They do not repeat `limit` and `offset`: the caller sent them.
+- A result is at most 50,000 characters of JSON. The largest top-level list is halved until the result fits, with `truncated: true`, and `hasMore` becomes `true` when the result has that field. So the caller adds the number of returned items to `offset` and misses nothing.
+- **A list is never emptied to fit.** When a single entry is still over the limit, or the result has no list to shorten, the call fails with `The operation failed. Reference: <correlationId>`. An empty page with `hasMore: true` would make the caller ask for the same offset forever.
 - Dates are ISO 8601.
 
 ### 6.5 Write safety (after the launch)
@@ -390,13 +400,13 @@ After the launch a project sets the first part with `mcp.instructions` in `src/g
 - **OAuth endpoints:** the limits of `mcp()` per address (token 20 a minute, authorize 30, register 5), counted in Redis when `REDIS_URL` is set, in memory otherwise (ADR-89). Hosted Claude calls from Anthropic's addresses, so many users can share one: the module raises `token` to 120 and `register` to 30 a minute.
 - **`/api/mcp`:** `credentialLimiter()` from the core limiter **[unmerged]**, a fixed one-minute window per `client id : user : organization`. Policy `default`: 120 requests (`MCP_RATE_LIMIT_PER_MINUTE`), answer 429. Policy `write`, after the launch: 30 (`MCP_WRITE_LIMIT_PER_MINUTE`), answer `isError` "Too many changes, try again in a minute". Headers as for API keys (ADR-112): `Retry-After` is the promise, `RateLimit-Policy` and `RateLimit` are experimental.
 - **Moves to core first:** counting a list of policies (`consumePolicies` in `api-limits.ts`) and writing the headers (`rate-limit-headers.ts`) are in `src/features/api-keys/services/` today, and `mcp` must not require that module. `consumePolicies` also writes `api_key` into the counter key, so it has to take the credential type. The default of 300 calls stays in `api-keys`.
-- **Failed calls:** at most 60 a minute per address, as for API keys, in a counter of its own from `addressLimiter()`. The address comes from `clientAddress()`; without a trusted address this limit is off.
+- **Failed calls:** at most 60 a minute per address, as for API keys, in a counter of its own from `addressLimiter()`. The address comes from `clientAddress()`; without a trusted address this limit is off. The token is checked first, so a valid token is answered also from an address over the limit. With API keys a valid key at such an address is refused (ADR-112).
 - Without Redis each instance counts alone: N instances allow N times the limit, and a restart resets the counters. When Redis fails, calls pass and each instance counts in memory. An operator who needs a hard limit without Redis sets one in the reverse proxy. After the launch a warning says so when `GATO_EXPECTED_INSTANCES` is above 1 and `REDIS_URL` is not set (Q15).
 
 ## 8. Call log and audit
 
 - **Every tool call is one row in the core call log** (`api_call_logs`, `recordCall`) **[unmerged]**, also without the `audit-logs` module: `credentialType: "oauth_client"`, `credentialId` (client id), `userId`, `operation` (the tool key, or `unknown` when no such tool exists), `outcome`, `durationMs`, `correlationId`. `method`, `status` and `reason` stay empty. No argument, no argument name, no result, no name chosen by the caller.
-- Outcomes are the closed list of the call log: `ok`, `failed`, `denied`, `invalid_input`, `mutation_denied`, `rate_limited`, `error`. A `DomainError` is `failed`; an unknown or hidden tool is `denied`; a write tool called without the right to write is `mutation_denied`. Human approval later adds `pending_approval`.
+- Outcomes are the closed list of the call log: `ok`, `failed`, `denied`, `invalid_input`, `mutation_denied`, `rate_limited`, `error`. A `DomainError` with a code is `failed`, one without a code is `error`; an unknown or hidden tool is `denied`; a write tool called without the right to write is `mutation_denied`. Human approval later adds `pending_approval`.
 - **Calls the SDK refuses are recorded too.** It rejects an unknown tool and a bad input before a tool runs. The recorder wraps the whole exchange and uses only the request and the response, so an SDK upgrade cannot switch it off silently.
 - **Merged refusals must separate users.** A call stopped before its tool runs is recorded with `refusal: true`: the first in a minute gets a row, equal ones are added up in one more row. Today "equal" ignores the user (`keyOf` in `src/shared/lib/call-log/merge-refusals.ts`), which is right for API keys. Several users can share one OAuth client, and the sum would name only the last of them, so `userId` joins that key first.
 - **A removed user must not cost other rows.** Rows are written in one insert per organization, and a `userId` that no longer exists makes the database refuse all of them. The writer has to keep the other rows, for example by repeating the insert without that `userId`. The call log plan left this to MCP.
@@ -422,8 +432,10 @@ After the launch a project sets the first part with `mcp.instructions` in `src/g
 
 - `organizations.member-removed`: that user's grants in that organization;
 - `organizations.deleted`: every grant of that organization (`referenceId` has no foreign key);
-- `account.password-changed` with `method: "reset"`, and `users.banned`: every grant of the user (Q16);
+- `account.password-changed` (a reset or a change), and `users.banned`: every grant of the user (Q16);
 - `mcp.connected`, `mcp.disconnected`: audit rows.
+
+The subscribers that delete grants also run while the module is disabled (`runsWhileModuleDisabled: true`, decided on 2026-12-24). The audit subscribers do not.
 
 **Account page:** the slot `account.sections` gets "Connected AI apps": client name as a claim, redirect host, access, connected at, last used, "Disconnect" through `useServiceModeAction().run`. It lists the active organization's grants.
 
@@ -446,7 +458,7 @@ After the launch a project sets the first part with `mcp.instructions` in `src/g
 - **Token theft.** Short access tokens, rotated refresh tokens with family revocation, hashed storage, no tokens in logs or URLs.
 - **DNS rebinding, CORS, clickjacking, SSRF.** Origin and Host checks; CORS for listed origins; no framing; no outbound request by default.
 - **Revocation.** The per-request checks make a disconnect, suspension, removal or role change effective on the next call. Refresh tokens with `offline_access` are not bound to a session, so signing out or resetting a password does not touch them by itself (source).
-- **Kill switch.** `modules.mcp.enabled: false` turns off the route, the OAuth endpoints and discovery.
+- **Kill switch.** `modules.mcp.enabled: false` turns off the route, the OAuth endpoints and discovery. The events that end a grant still delete it.
 - **No bypass, in any environment.** No environment variable, config key, `NODE_ENV` branch, flag or test export skips the token or the principal. Tests sign real tokens. An architecture test fails when the route or the resolver reads an environment variable other than `APP_URL` and the listed `MCP_*` ones.
 
 ## 11. Testing
@@ -492,7 +504,7 @@ In the [plan](../plans/2026-11-28-mcp-module.md): files, behaviors, mutations, d
 
 None. The owner accepted the recommendations on 2026-12-23:
 
-1. **A password reset and a suspension also disconnect AI apps** (Q16). Refresh tokens survive both, so whoever connected an app on a taken-over account would keep access after the reset. A suspension already blocks every call; deleting the grants means they do not come back when it ends. An ordinary password change keeps the connections.
+1. **A password reset and a suspension also disconnect AI apps** (Q16). Refresh tokens survive both, so whoever connected an app on a taken-over account would keep access after the reset. A suspension already blocks every call; deleting the grants means they do not come back when it ends. Changed on 2026-12-24: an ordinary password change disconnects them too, because it does not prove who connected an app earlier.
 2. **The first release is read-only** (Q17). It matches the data and reports architecture and leaves out the riskiest part. `uploads.delete`, the write scope and the owner's view of connections come right after.
 3. **Q1 stays** for the first release: dynamic registration on, CIMD off, because Claude still falls back to it. The CIMD opt-in is built before 2027-07-28, when a new MCP revision may drop dynamic registration.
 4. **Q12 changes from 5 to 15 minutes.** Claude refreshes up to five minutes before expiry, so a five-minute token can be refreshed at almost any call, and with strict rotation two refreshes at once end the connection. How Claude orders parallel refreshes is not documented. The reason for 5 was slow revocation, and the grant check on every request removes it.
@@ -516,7 +528,7 @@ Decided by the owner on 2026-11-28 unless noted.
 - **Q13** The organization view is its own page, `/ai-connections` (9).
 - **Q14** Replaced on 2026-12-22: calls go to the call log for `CALL_LOG_RETENTION_DAYS`, 30 days (8).
 - **Q15** `GATO_EXPECTED_INSTANCES`: optional, unset means 1, set by the Helm chart (7), after the launch.
-- **Q16** A password reset and a suspension delete every grant of the user (9). Decided on 2026-12-23.
+- **Q16** A password reset and a suspension delete every grant of the user (9). Decided on 2026-12-23. A password change too, since 2026-12-24.
 - **Q17** The first release is read-only (2). Decided on 2026-12-23.
 
 Approved additions from open-mercato: refused calls are recorded with a fixed outcome list (since 2026-12-22 in the call log, without argument names); a correlation id (since 2026-12-22 a UUID or 32 hexadecimal characters); exposure controls; no bypass flag; no cached authorization; the warning for several instances (only without Redis).

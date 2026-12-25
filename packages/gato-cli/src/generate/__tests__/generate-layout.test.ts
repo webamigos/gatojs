@@ -23,6 +23,7 @@ const GENERATED_TS = [
   "src/devtools.generated.ts",
   "src/extension-points.generated.ts",
   "src/i18n/locales.generated.ts",
+  "src/mcp-tools.generated.ts",
   "src/modules.client.generated.ts",
   "src/modules.data.generated.ts",
   "src/modules.generated.ts",

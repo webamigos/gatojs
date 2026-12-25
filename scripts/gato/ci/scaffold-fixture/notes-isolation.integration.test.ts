@@ -38,6 +38,7 @@ vi.mock("@/shared/lib/auth", () => ({
   auth: { api: { getSession: vi.fn(async () => currentSession.value) } },
 }));
 
+import { mcpTools } from "@/features/notes/mcp-tools";
 import { createNoteCommand } from "@/features/notes/services/commands/create-note-command";
 import { deleteNoteCommand } from "@/features/notes/services/commands/delete-note-command";
 import { getNoteQuery } from "@/features/notes/services/queries/get-note-query";
@@ -51,6 +52,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 
+const TOMORROW = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const YESTERDAY = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
 interface World {
@@ -175,6 +177,96 @@ describe("getNoteQuery across two organizations", () => {
 
     expect(await getNoteQuery(bNote.id)).toBeNull();
   });
+});
+
+function runTool(key: string, input: unknown): unknown {
+  const { input: schema, run } = mcpTools.tools[key];
+  return run(schema.parse(input));
+}
+
+describe("the MCP tools of notes across two organizations", () => {
+  it("notes.list gives the active organization's notes with the declared fields only", async () => {
+    const aNote = await seedNote(world.orgA.id);
+    await seedNote(world.orgB.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await runTool("notes.list", {})).toEqual({
+      items: [
+        {
+          id: aNote.id,
+          createdAt: expect.any(String),
+          updatedAt: expect.any(String),
+        },
+      ],
+      hasMore: false,
+    });
+  });
+
+  it("notes.list gives the newest notes up to the limit", async () => {
+    await seedNote(world.orgA.id);
+    const newest = await withoutTenantScope("test seed", () =>
+      prisma.note.create({
+        data: { organizationId: world.orgA.id, createdAt: TOMORROW },
+        select: { id: true },
+      }),
+    );
+    await signInAs(world.alice, world.orgA);
+
+    expect(await runTool("notes.list", { limit: 1 })).toMatchObject({
+      items: [{ id: newest.id }],
+      hasMore: true,
+    });
+  });
+
+  it("notes.list pages through notes created at the same moment without a gap or a repeat", async () => {
+    const ids = [
+      "0192f0c1-0000-7000-8000-0000000000a1",
+      "0192f0c1-0000-7000-8000-0000000000a3",
+      "0192f0c1-0000-7000-8000-0000000000a2",
+    ];
+    await withoutTenantScope("test seed", () =>
+      prisma.note.createMany({
+        data: ids.map((id) => ({
+          id,
+          organizationId: world.orgA.id,
+          createdAt: YESTERDAY,
+        })),
+      }),
+    );
+    await seedNote(world.orgB.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await runTool("notes.list", { limit: 2 })).toMatchObject({
+      items: [
+        { id: "0192f0c1-0000-7000-8000-0000000000a3" },
+        { id: "0192f0c1-0000-7000-8000-0000000000a2" },
+      ],
+      hasMore: true,
+    });
+    expect(await runTool("notes.list", { limit: 2, offset: 2 })).toMatchObject({
+      items: [{ id: "0192f0c1-0000-7000-8000-0000000000a1" }],
+      hasMore: false,
+    });
+  });
+
+  it("notes.find gives the id of the active organization's note", async () => {
+    const aNote = await seedNote(world.orgA.id);
+    await signInAs(world.alice, world.orgA);
+
+    expect(await runTool("notes.find", { id: aNote.id })).toEqual({
+      item: { id: aNote.id },
+    });
+  });
+
+  it.each(["notes.get", "notes.find"])(
+    "%s gives null for another organization's note",
+    async (key) => {
+      const bNote = await seedNote(world.orgB.id);
+      await signInAs(world.alice, world.orgA);
+
+      expect(await runTool(key, { id: bNote.id })).toEqual({ item: null });
+    },
+  );
 });
 
 describe("deleteNoteCommand across two organizations", () => {

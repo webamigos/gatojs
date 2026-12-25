@@ -105,6 +105,7 @@ describe("account audit rows on a real database", () => {
         newData: { role: "admin" },
         channel: "WEB",
         credentialId: null,
+        correlationId: null,
         serviceMode: false,
         impersonatedBy: null,
       },

@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { declaredPermissions } from "../module-file.js";
 import { modelNameProblem } from "../names.js";
 import { ScaffoldRefusal } from "../project.js";
 import { type PrismaModelBlock, readPrismaModels } from "../prisma-models.js";
+import { queryExportName } from "../templates/query.js";
 import type { PlannedCreate, PlannedEdit, TestHint } from "../types.js";
 
 export type FileChanges = { creates: PlannedCreate[]; edits: PlannedEdit[] };
@@ -64,11 +66,62 @@ export function kindProblem(
     : `--kind "${kind}": use one of ${kinds.join(", ")}`;
 }
 
-export function isolationTestHint(feature: string, subject: string): TestHint {
+export function permissionProblem(input: {
+  feature: string;
+  permission: string | undefined;
+  moduleSource: string | null;
+  modulePath: string;
+  subject: "command" | "tool";
+}): string | null {
+  const { feature, permission, moduleSource, modulePath, subject } = input;
+  if (permission === undefined) {
+    return null;
+  }
+  if (!permission.startsWith(`${feature}.`)) {
+    return `Permission "${permission}" must start with "${feature}."`;
+  }
+  if (moduleSource === null) {
+    return `Module file not found: ${modulePath}`;
+  }
+  const declared = declaredPermissions(moduleSource);
+  if (declared === null) {
+    return `Cannot read permissions in ${modulePath}; write the ${subject}'s permission by hand`;
+  }
+  return declared.includes(permission)
+    ? null
+    : `Permission ${permission} is not declared in ${modulePath}`;
+}
+
+export type ExistingQuery = {
+  path: string;
+  exportName: string;
+  source: string;
+};
+
+export function queryFilePath(feature: string, name: string): string {
+  return `src/features/${feature}/services/queries/${name}-query.ts`;
+}
+
+export async function readQuery(
+  projectDir: string,
+  feature: string,
+  name: string,
+): Promise<ExistingQuery | { problem: string }> {
+  const path = queryFilePath(feature, name);
+  const source = await readOptional(projectDir, path);
+  return source === null
+    ? { problem: `Query ${name} not found: ${path}` }
+    : { path, exportName: queryExportName(name), source };
+}
+
+export function isolationTestHint(
+  feature: string,
+  ...subjects: string[]
+): TestHint {
   return {
     kind: "isolation",
     path: `src/features/${feature}/services/__tests__/${feature}-isolation.integration.test.ts`,
-    subjects: [subject],
+    subjects,
   };
 }
 

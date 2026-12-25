@@ -20,6 +20,7 @@ function keyOf(row: CallRow): string {
     row.organizationId,
     row.credentialType,
     row.credentialId,
+    row.userId,
     row.operation,
     row.outcome,
     row.reason,

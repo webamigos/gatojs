@@ -202,6 +202,7 @@ describe.each(CASES)(
           newData: testCase.newData,
           channel: "WEB",
           credentialId: null,
+          correlationId: null,
           serviceMode: false,
           impersonatedBy: null,
         },
@@ -229,6 +230,7 @@ describe.each(CASES)(
           newData: testCase.newData,
           channel: "WEB",
           credentialId: null,
+          correlationId: null,
           serviceMode: true,
           impersonatedBy: null,
         },
@@ -290,6 +292,7 @@ describe("the admin:remove script through the generated registry", () => {
       newData: null,
       channel: "WEB",
       credentialId: null,
+      correlationId: null,
       serviceMode: false,
       impersonatedBy: null,
     };

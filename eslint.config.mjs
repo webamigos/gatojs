@@ -20,6 +20,7 @@ const eslintConfig = defineConfig([
     "src/server-registry.generated.ts",
     "src/modules.client.generated.ts",
     "src/devtools.generated.ts",
+    "src/mcp-tools.generated.ts",
     "src/public-files.generated.ts",
     "src/nav-icons.generated.ts",
     "src/i18n/locales.generated.ts",

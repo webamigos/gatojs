@@ -1,10 +1,17 @@
+import { withoutText } from "../source-text.js";
 import { firstFitting } from "./print-width.js";
 
-const ZOD_IMPORT = 'import { z } from "zod";';
-const ID_SCHEMA_IMPORT = 'import { idSchema } from "@/shared/lib/ids";';
-const ZOD_SOURCE = ' from "zod";';
-const IMPORT_LINE = /^import\s/;
-const IMPORT_STATEMENT = /^import\s[^;]*;/gm;
+export type NamedImport = { name: string; from: string };
+
+export const ZOD_IMPORT: NamedImport = { name: "z", from: "zod" };
+export const ID_SCHEMA_IMPORT: NamedImport = {
+  name: "idSchema",
+  from: "@/shared/lib/ids",
+};
+
+const LEADING_IMPORTS = /^(?:import\s[^;]*;[^\n]*\n)*/;
+const IMPORT_STATEMENT = /^import\s+([^;"]*?)\s*from\s*("+);/gm;
+const NAMED_SPECIFIERS = /\{([^}]*)\}/;
 
 function rowTypeBlock(model: string): string {
   return `export type ${model}Row = {
@@ -40,33 +47,48 @@ function schemaStatement(schemaName: string, withId: boolean): string {
   );
 }
 
-function importsEnd(lines: readonly string[]): number {
-  let index = 0;
-  while (IMPORT_LINE.test(lines[index])) {
-    while (!lines[index].endsWith(";")) {
-      index += 1;
-    }
-    index += 1;
+export function importLine({ name, from }: NamedImport): string {
+  return `import { ${name} } from ${JSON.stringify(from)};`;
+}
+
+function namesIn(list: string): string[] {
+  return list.split(",").map((name) => name.trim());
+}
+
+function bindsValue(clause: string, { name, from }: NamedImport): boolean {
+  if (/^type\s/.test(clause)) {
+    return false;
   }
-  return index;
-}
-
-function importsZodZ(source: string): boolean {
-  return (source.match(IMPORT_STATEMENT) ?? []).some((statement) => {
-    const specifiers = statement
-      .slice(statement.indexOf("{") + 1, statement.indexOf("}"))
-      .replaceAll(/\s/g, "");
-    return statement.endsWith(ZOD_SOURCE) && `,${specifiers},`.includes(",z,");
-  });
-}
-
-function withImports(source: string, imports: string[]): string {
-  const missing = imports.filter((line) =>
-    line === ZOD_IMPORT ? !importsZodZ(source) : !source.includes(line),
+  const named = NAMED_SPECIFIERS.exec(clause)?.[1] ?? "";
+  const whole = namesIn(clause.replace(NAMED_SPECIFIERS, ""));
+  return (
+    namesIn(named).includes(name) ||
+    (from === ZOD_IMPORT.from &&
+      (whole.includes(name) || whole.includes(`* as ${name}`)))
   );
-  const lines = source.split("\n");
-  lines.splice(importsEnd(lines), 0, ...missing);
-  return lines.join("\n");
+}
+
+export function importsName(source: string, wanted: NamedImport): boolean {
+  return [...withoutText(source).matchAll(IMPORT_STATEMENT)].some(
+    ({ index, 0: statement, 1: clause, 2: path }) => {
+      const pathEnd = index + statement.length - ";".length;
+      const from = source.slice(pathEnd - path.length + 1, pathEnd - 1);
+      return from === wanted.from && bindsValue(clause, wanted);
+    },
+  );
+}
+
+export function withImports(
+  source: string,
+  imports: readonly NamedImport[],
+): string {
+  const missing = imports
+    .filter((entry) => !importsName(source, entry))
+    .map((entry) => `${importLine(entry)}\n`);
+  return source.replace(
+    LEADING_IMPORTS,
+    (existing) => `${existing}${missing.join("")}`,
+  );
 }
 
 export function withZodImport(source: string): string {
@@ -80,7 +102,7 @@ export function addInputSchema(
   const imports = input.withId ? [ZOD_IMPORT, ID_SCHEMA_IMPORT] : [ZOD_IMPORT];
   const statement = schemaStatement(input.schemaName, input.withId);
   if (previous === null) {
-    return `${imports.join("\n")}\n\n${statement}\n`;
+    return `${imports.map(importLine).join("\n")}\n\n${statement}\n`;
   }
   if (new RegExp(`\\bconst\\s+${input.schemaName}\\b`).test(previous)) {
     return previous;

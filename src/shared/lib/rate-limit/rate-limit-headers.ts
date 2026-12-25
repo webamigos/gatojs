@@ -1,4 +1,4 @@
-import { WINDOW_SECONDS, type PolicyState } from "./api-limits";
+import { WINDOW_SECONDS, type PolicyState } from "./consume-policies";
 
 export function rateLimitHeaders(
   quotas: readonly PolicyState[],

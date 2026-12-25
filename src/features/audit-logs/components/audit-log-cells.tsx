@@ -7,7 +7,7 @@ import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { formatDateTime } from "@/shared/lib/timezone";
 import type { AuditLogRow } from "../contracts/audit-log.types";
 
-type ChangeData = Pick<AuditLogRow, "oldData" | "newData">;
+type ChangeData = Pick<AuditLogRow, "oldData" | "newData" | "correlationId">;
 
 function subscribeToNothing() {
   return () => {};
@@ -45,6 +45,9 @@ export function ChannelBadge({ channel }: { channel: AuditLogRow["channel"] }) {
   const t = useTranslations("audit-logs");
   if (channel === "API") {
     return <Badge variant="info">{t("badge-api")}</Badge>;
+  }
+  if (channel === "MCP") {
+    return <Badge variant="info">{t("badge-mcp")}</Badge>;
   }
   if (channel === "SYSTEM") {
     return <Badge variant="secondary">{t("badge-system")}</Badge>;
@@ -93,12 +96,22 @@ function ChangeDetails({ row }: { row: ChangeData }) {
           </pre>
         </div>
       ))}
+      {row.correlationId && (
+        <div className="md:col-span-2">
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {t("detail-correlation-id")}
+          </p>
+          <p className="font-mono text-[11px] break-all">{row.correlationId}</p>
+        </div>
+      )}
     </div>
   );
 }
 
 export function renderChangeDetails({ original }: { original: ChangeData }) {
-  return original.oldData === null && original.newData === null ? null : (
-    <ChangeDetails row={original} />
-  );
+  const hasDetails =
+    original.oldData !== null ||
+    original.newData !== null ||
+    Boolean(original.correlationId);
+  return hasDetails ? <ChangeDetails row={original} /> : null;
 }

@@ -1352,7 +1352,7 @@ describe("renderRegistry: gato.config", () => {
 
   it("without options line 2 of every file is the emptyGatoConfig import", () => {
     const files = Object.values(renderRegistry([full], BOTH));
-    expect(files).toHaveLength(5);
+    expect(files).toHaveLength(6);
     for (const file of files) {
       expect(file.split("\n")[1]).toBe(EMPTY_CONFIG_IMPORT);
       expect(file).not.toContain("@/gato.config");
@@ -1363,7 +1363,7 @@ describe("renderRegistry: gato.config", () => {
     const files = Object.values(
       renderRegistry([full], BOTH, { hasGatoConfig: true }),
     );
-    expect(files).toHaveLength(5);
+    expect(files).toHaveLength(6);
     for (const file of files) {
       expect(file).not.toContain("emptyGatoConfig");
       expect(file.split("\n")[1]).toBe(CONFIG_IMPORT);
