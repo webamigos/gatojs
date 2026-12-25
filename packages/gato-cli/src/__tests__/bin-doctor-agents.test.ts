@@ -230,3 +230,115 @@ describe("the bundled CLI: doctor --files alone", () => {
     expect(outcome.stdout).not.toContain("Task mode");
   });
 });
+
+describe("the bundled CLI: doctor without a flag", () => {
+  const JOBS_HINT = "Run npx gato doctor --jobs to check the worker and Redis.";
+
+  async function installJobs(files: Record<string, string> = {}) {
+    const project = state(files);
+    await writeState(dir, {
+      ...project,
+      modules: {
+        ...project.modules,
+        jobs: {
+          version: "0.1.0",
+          manifest: { ...manifest(), name: "jobs", files: [] },
+          files: {},
+        },
+      },
+    });
+  }
+
+  async function changeGatoFile(): Promise<void> {
+    await writeState(dir, state({ "src/a.ts": "0".repeat(64) }));
+    await put("src/a.ts", "y");
+  }
+
+  function lastLine({ stdout }: Outcome): string | undefined {
+    return stdout.trimEnd().split("\n").at(-1);
+  }
+
+  it("prints the files and the agents result and exits 0 for a healthy project", async () => {
+    await healthyProject();
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stderr).toBe("");
+    expect(outcome.stdout).toContain("GatoJS files: no changes\n");
+    expect(outcome.stdout).toContain("Agent setup: no problems\n");
+    expect(outcome.code).toBe(0);
+  });
+
+  it("exits 1 when only the files check fails, and still prints the agents result", async () => {
+    await healthyProject();
+    await changeGatoFile();
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stdout).toContain("  modified  src/a.ts\n");
+    expect(outcome.stdout).toContain("Agent setup: no problems\n");
+    expect(outcome.code).toBe(1);
+  });
+
+  it("exits 1 when only the agents check fails, and still prints the files result", async () => {
+    await healthyProject();
+    await put("AGENTS.md", "a".repeat(31745));
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stdout).toContain("GatoJS files: no changes\n");
+    expect(outcome.stdout).toContain(
+      "AGENTS.md is 31745 bytes; the limit is 31744",
+    );
+    expect(outcome.code).toBe(1);
+  });
+
+  it("exits 1 when both checks fail and prints both", async () => {
+    await healthyProject();
+    await changeGatoFile();
+    await put("AGENTS.md", "a".repeat(31745));
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stdout).toContain("  modified  src/a.ts\n");
+    expect(outcome.stdout).toContain("AGENTS.md is 31745 bytes");
+    expect(outcome.code).toBe(1);
+  });
+
+  it("exits 1 and names the missing state file outside a GatoJS project", async () => {
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stdout + outcome.stderr).toContain("No .gato/state.json in");
+    expect(outcome.code).toBe(1);
+  });
+
+  it("with the jobs module ends with the hint and does not check the worker", async () => {
+    await healthyProject();
+    await installJobs();
+    const outcome = await cli(["doctor"]);
+    expect(lastLine(outcome)).toBe(JOBS_HINT);
+    expect(outcome.stdout).not.toContain("jobs: ");
+    expect(outcome.code).toBe(0);
+  });
+
+  it("with the jobs module the hint is the last line also after a failed check and the gato-cli warning", async () => {
+    await healthyProject();
+    await installJobs({ "src/a.ts": "0".repeat(64) });
+    await put("src/a.ts", "y");
+    await put("package.json", '{ "devDependencies": {} }\n');
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stdout).toContain("  modified  src/a.ts\n");
+    expect(outcome.stdout).toContain("gato-cli is not in package.json");
+    expect(lastLine(outcome)).toBe(JOBS_HINT);
+    expect(outcome.code).toBe(1);
+  });
+
+  it("without the jobs module says nothing about it", async () => {
+    await healthyProject();
+    const outcome = await cli(["doctor"]);
+    expect(outcome.stdout).toContain("GatoJS files: no changes\n");
+    expect(outcome.stdout).not.toContain("--jobs");
+  });
+
+  it.each([[["--files"]], [["--agents"]], [["--files", "--agents"]]])(
+    "with %j the jobs module adds no hint",
+    async (flags) => {
+      await healthyProject();
+      await installJobs();
+      const outcome = await cli(["doctor", ...flags]);
+      expect(outcome.code).toBe(0);
+      expect(outcome.stdout).not.toContain("--jobs");
+    },
+  );
+});

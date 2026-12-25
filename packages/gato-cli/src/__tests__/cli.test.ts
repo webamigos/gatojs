@@ -39,7 +39,7 @@ describe("usage", () => {
     "  npx gato skills link",
     "  npx gato help",
     "  npx gato version",
-    "  npx gato doctor --files | --jobs",
+    "  npx gato doctor [--files | --jobs | --agents]",
     "  npx gato eject <file> --reason",
     "  npx gato eject --undo <file>",
   ])("lists a line starting with %s", (prefix) => {

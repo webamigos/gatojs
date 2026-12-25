@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, type ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { TimezoneOption } from "@/features/organizations/contracts/timezone-options";
 
@@ -9,6 +9,7 @@ const {
   mockNotFound,
   mockEnv,
   moduleSlots,
+  shownOptions,
   SERVER_MESSAGES,
 } = vi.hoisted(() => ({
   mockRequireModuleAccess: vi.fn(),
@@ -18,6 +19,7 @@ const {
   }),
   mockEnv: { MULTI_ORG: false },
   moduleSlots: [] as Record<string, unknown>[],
+  shownOptions: [] as (readonly TimezoneOption[])[],
   SERVER_MESSAGES: {
     "organizations.settings-title": "Organization settings",
     "organizations.settings-description": "Settings of your organization",
@@ -49,18 +51,21 @@ vi.mock(
     OrganizationTimezoneForm: (props: {
       timezone: string | null;
       appTimezone: string;
-      options: TimezoneOption[];
-    }) => (
-      <form
-        aria-label="timezone form"
-        data-timezone={props.timezone ?? "app-default"}
-        data-app-timezone={props.appTimezone}
-        data-first-option={props.options[0]?.value}
-        data-has-warsaw={String(
-          props.options.some((option) => option.value === "Europe/Warsaw"),
-        )}
-      />
-    ),
+      options: readonly TimezoneOption[];
+    }) => {
+      shownOptions.push(props.options);
+      return (
+        <form
+          aria-label="timezone form"
+          data-timezone={props.timezone ?? "app-default"}
+          data-app-timezone={props.appTimezone}
+          data-first-option={props.options[0]?.value}
+          data-has-warsaw={String(
+            props.options.some((option) => option.value === "Europe/Warsaw"),
+          )}
+        />
+      );
+    },
   }),
 );
 vi.mock("@/modules.generated", () => ({ moduleSlots }));
@@ -136,8 +141,19 @@ async function renderPage() {
   return render(<>{tree}</>);
 }
 
+function warsawOffsets() {
+  return shownOptions.map(
+    (options) => options.find(({ value }) => value === "Europe/Warsaw")?.offset,
+  );
+}
+
 describe("/organization", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
+    shownOptions.length = 0;
     mockEnv.MULTI_ORG = false;
     setContributions([]);
     mockRequireModuleAccess.mockReset();
@@ -218,6 +234,28 @@ describe("/organization", () => {
     expect(form).toHaveAttribute("data-app-timezone", "Europe/Warsaw");
     expect(form).toHaveAttribute("data-first-option", "UTC");
     expect(form).toHaveAttribute("data-has-warsaw", "true");
+  });
+
+  it("two visits in one half hour give the form the same list of zones", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-05-04T10:00Z") });
+    await renderPage();
+    vi.setSystemTime(new Date("2026-05-04T10:29:59Z"));
+    await renderPage();
+
+    expect(shownOptions).toHaveLength(2);
+    expect(shownOptions[1]).toBe(shownOptions[0]);
+  });
+
+  it("a visit after the change to summer time shows the new offset", async () => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-03-29T00:59:59Z"),
+    });
+    await renderPage();
+    vi.setSystemTime(new Date("2026-03-29T01:00:00Z"));
+    await renderPage();
+
+    expect(warsawOffsets()).toEqual(["UTC+01:00", "UTC+02:00"]);
   });
 
   it("the form gets null for an organization on the app default", async () => {
