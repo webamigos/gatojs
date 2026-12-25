@@ -43,7 +43,7 @@ Almost all of these tests check GatoJS files that the project did not change. Ga
 5. `.gato/state.json` is missing or cannot be read -> everything runs.
 6. The GatoJS repository -> everything runs. A test compares the number of files.
 7. A path argument that names a GatoJS test -> it runs.
-8. An existing project gets the new scripts through `gato update`. A project that changed its `test` script keeps its own.
+8. An existing project gets the new scripts through `gato update`. A project that changed its `test` script gets a conflict in `package.json`, as for every line that both sides changed, and chooses.
 
 ### Design
 
