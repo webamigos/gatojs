@@ -221,6 +221,23 @@ The present type tests use `de` as the unknown language (`message-overrides.type
 
 **Mutations to kill:** either list left out; every code accepted.
 
+### T2g. A project may override a real text in its own language
+
+**Why.** `loadMessages` loads the texts to compare with only for the languages of `locales`, which Vitest replaces with `pl` and `en`. A correct German project with `defineMessageOverrides({ de: { common: { save: "x" } } })` then fails 63 of its own tests with `MessageOverrideError`.
+
+**Files:** `src/i18n/load-messages.ts`; the `de-en` step of `.github/workflows/gatojs.yml`.
+
+**Behaviors.** The registry has texts for `de`, `en` and `pl` (`common.save`: `Speichern`, `Save`, `Zapisz`), the generated list is `de` and `en`, the test list is `pl` and `en`.
+
+1. Overrides `{ de: { common: { save: "Sichern" } } }`: `loadMessages("en")` gives `common.save` = `Save`; `loadMessages("de")` gives `Sichern`
+2. Overrides `{ de: { common: { sav: "x" } } }`: `loadMessages("en")` rejects with `MessageOverrideError`, whose message contains `de.common.sav: unknown message key`
+3. Overrides `{ en: { common: { save: "Keep" } } }` and `loadMessages("en")`: the check loads only the languages that the overrides name, so the loaders of `de` and `pl` are never called
+4. Overrides that are not an object (`null`, `"x"`) are refused with `overrides: must be an object keyed by locale`
+5. A language without texts in the registry (`xx`) is refused with `xx: unknown locale`
+6. The `de-en` step of the workflow overrides a real key: `defineMessageOverrides({ de: { common: { save: "Sichern" } } })`
+
+**Mutations to kill:** the languages come from `locales` again; every language is loaded; the check of the object is left out.
+
 ### T2d. A module named `billing` (B10)
 
 **File:** `src/shared/lib/modules/__tests__/gato-config-types.test.ts`: the unknown module becomes `"Not A Module"`, which cannot be a module key.
