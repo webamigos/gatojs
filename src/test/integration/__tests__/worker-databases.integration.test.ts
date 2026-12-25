@@ -10,6 +10,7 @@ const PROJECT = `workers_${randomUUID().slice(0, 8)}`;
 const TEMPLATE = `${PROJECT}_test`;
 const FIRST = `${PROJECT}_1_test`;
 const SECOND = `${PROJECT}_2_test`;
+const DROPS_DATABASES = { timeout: 180_000 };
 
 let admin: Client;
 const opened: Client[] = [];
@@ -118,7 +119,7 @@ describe("the database of this test process", () => {
   );
 });
 
-describe("the databases of two workers", () => {
+describe("the databases of two workers", DROPS_DATABASES, () => {
   // WHY: a project of its own is copied, so the test never drops a database that another process uses.
   beforeAll(async () => {
     admin = new Client({ connectionString: urlOf("postgres") });
@@ -130,16 +131,16 @@ describe("the databases of two workers", () => {
     await admin.query(
       `CREATE DATABASE "${TEMPLATE}" TEMPLATE "${base.replaceAll('"', '""')}"`,
     );
-  });
+  }, DROPS_DATABASES.timeout);
 
-  afterEach(closeOpened);
+  afterEach(closeOpened, DROPS_DATABASES.timeout);
 
   afterAll(async () => {
     await admin.query(`DROP DATABASE IF EXISTS "${FIRST}" WITH (FORCE)`);
     await admin.query(`DROP DATABASE IF EXISTS "${SECOND}" WITH (FORCE)`);
     await admin.query(`DROP DATABASE IF EXISTS "${TEMPLATE}" WITH (FORCE)`);
     await admin.end();
-  });
+  }, DROPS_DATABASES.timeout);
 
   it("are two databases with the schema that do not see each other's rows", async () => {
     await prepareTwo();

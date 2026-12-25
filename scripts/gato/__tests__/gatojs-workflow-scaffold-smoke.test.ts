@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
@@ -39,6 +39,10 @@ interface Combo {
 interface Job {
   strategy?: { matrix?: { combo?: Combo[] } };
   steps?: Step[];
+}
+
+interface TestProject {
+  test: { name: string; include: string[]; exclude: string[] };
 }
 
 const jobs = (
@@ -243,6 +247,10 @@ describe("scaffold-smoke.sh text", () => {
 });
 
 describe("scaffold-fixture notes isolation test", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   const fixture = existsSync(fixturePath)
     ? readFileSync(fixturePath, "utf8")
     : "";
@@ -301,18 +309,29 @@ describe("scaffold-fixture notes isolation test", () => {
   });
 
   it("is not collected by the repository's own integration run", async () => {
-    const config = (await import("../../../vitest.integration.config"))
-      .default as { test?: { include?: string[]; exclude?: string[] } };
-    const included = (config.test?.include ?? []).some((pattern) =>
-      path.posix.matchesGlob(fixtureRelative, pattern),
+    vi.stubEnv(
+      "INTEGRATION_DATABASE_URL",
+      "postgresql://127.0.0.1:1/shop_test",
     );
-    const excluded = (config.test?.exclude ?? []).some((pattern) =>
-      path.posix.matchesGlob(fixtureRelative, pattern),
+    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://127.0.0.1:1/15");
+    const { default: loadConfig } =
+      await import("../../../vitest.integration.config");
+    const config = await loadConfig({ command: "serve", mode: "test" });
+    const projects = (config.test?.projects ?? []) as TestProject[];
+    const matchesFixture = (pattern: string) =>
+      path.posix.matchesGlob(fixtureRelative, pattern);
+    const collecting = projects.filter(
+      ({ test }) =>
+        test.include.some(matchesFixture) && !test.exclude.some(matchesFixture),
     );
 
     expect(existsSync(fixturePath)).toBe(true);
-    expect(included && !excluded).toBe(false);
-  });
+    expect(projects.map(({ test }) => test.name)).toEqual([
+      "integration",
+      "integration-alone",
+    ]);
+    expect(collecting.map(({ test }) => test.name)).toEqual([]);
+  }, 20_000);
 });
 
 describe("packages/gato-cli mutation gate", () => {
