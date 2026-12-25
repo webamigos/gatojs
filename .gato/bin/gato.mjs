@@ -24784,12 +24784,13 @@ async function doctorJobs(options) {
   const jobsInstalled = state.modules.jobs !== void 0;
   const scheduleFiles = await scheduleFilesOf(projectDir2);
   const dotenv = await readIfExists6(join18(projectDir2, ".env"));
-  const variable = (key) => nonBlank(env[key]) ?? (dotenv === null ? void 0 : dotenvValue(dotenv.toString("utf8"), key));
+  const fromDotenv = (key) => dotenv === null ? void 0 : dotenvValue(dotenv.toString("utf8"), key);
+  const variable = (key) => nonBlank(env[key]) ?? fromDotenv(key);
   const redisUrl = variable("REDIS_URL");
   const prefix = variable("JOBS_PREFIX") ?? state.project.slug;
   let redis = { status: "skipped" };
   if (jobsInstalled && redisUrl !== void 0) {
-    const password = variable("REDIS_PASSWORD");
+    const password = redisUrl === fromDotenv("REDIS_URL") ? variable("REDIS_PASSWORD") : nonBlank(env.REDIS_PASSWORD);
     redis = await probe({
       projectDir: projectDir2,
       redisUrl,
