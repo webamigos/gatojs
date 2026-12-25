@@ -123,12 +123,16 @@ case): those belong to next-intl and better-auth, and browsers drop prefixed coo
 An invalid config **fails closed** instead of breaking every page:
 
 - no optional category is active anywhere (`hasConsent` is `false`, no banner);
+- with `signupTermsAcceptance` set to anything but `false`, the sign-up form still shows the required terms checkbox, and
+  a sign-up with the box ticked is refused with `SIGNUP_HANDLER_FAILED` until the file is fixed. No acceptance is
+  stored, because nobody can read the terms while `/terms` answers 500. Without the field, sign-up works as usual;
 - the banner slot logs `Invalid legal config` with the error on the server;
 - `/terms` and `/privacy` answer 500 and throw `LegalConfigError` with a message that names the file and each field, for
   example `Invalid src/features/legal/legal.config.ts: consentMaxAgeDays: consentMaxAgeDays must be an integer from 1 to 395`.
 
-Open `/privacy` after editing the config to check it. Changing `consentCookieName` makes every stored choice invisible
-(the old cookie is ignored and expires on its own), so every visitor is asked again.
+Open `/privacy` after editing the config to check it; `npm test` also fails while it is invalid. Changing
+`consentCookieName` makes every stored choice invisible (the old cookie is ignored and expires on its own), so every
+visitor is asked again.
 
 The banner then appears until the visitor decides. It offers "Accept all", "Reject all" and "Choose", all three with
 the same look; "Choose" lists one unchecked checkbox per category next to the always-on "Essential" row. Nothing

@@ -36,7 +36,6 @@ const FAIL_CLOSED_CONFIG: ResolvedLegalConfig = {
   termsVersion: DEFAULT_TERMS_VERSION,
   consentCookieName: DEFAULT_CONSENT_COOKIE_NAME,
   consentMaxAgeDays: DEFAULT_CONSENT_MAX_AGE_DAYS,
-  signupTermsAcceptance: false,
 };
 
 function describeProblems(error: z.ZodError): string {
@@ -53,6 +52,12 @@ function withSignupDefaults(config: ResolvedLegalConfig): ResolvedLegalConfig {
     ...config,
     signupTermsAcceptance: config.signupTermsAcceptance ?? false,
   };
+}
+
+function asksForTerms(input: unknown): boolean {
+  const wish = (input as { signupTermsAcceptance?: unknown } | null | undefined)
+    ?.signupTermsAcceptance;
+  return wish !== undefined && wish !== false;
 }
 
 export function defineLegalConfig(input: LegalConfig): ResolvedLegalConfig {
@@ -72,7 +77,10 @@ export function resolveLegalConfig(input: unknown): {
   const parsed = legalConfigSchema.safeParse(input);
   if (!parsed.success) {
     return {
-      config: { ...FAIL_CLOSED_CONFIG },
+      config: {
+        ...FAIL_CLOSED_CONFIG,
+        signupTermsAcceptance: asksForTerms(input),
+      },
       error: new LegalConfigError(
         `Invalid ${LEGAL_CONFIG_FILE}: ${describeProblems(parsed.error)}`,
       ),

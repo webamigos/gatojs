@@ -1,7 +1,12 @@
 import { defineSignupHandler } from "@/shared/lib/auth/signup-handlers";
 import { prisma } from "@/shared/lib/prisma";
+import { legalSettings } from "./legal-settings";
 
 export const signupHandler = defineSignupHandler(async (input) => {
+  const { config, error } = legalSettings;
+  if (error !== null && config.signupTermsAcceptance) {
+    throw error;
+  }
   const version = input.values["legal.terms"];
   if (typeof version !== "number") {
     return;
