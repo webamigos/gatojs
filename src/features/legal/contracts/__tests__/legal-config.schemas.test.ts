@@ -106,6 +106,37 @@ describe("legalConfigSchema", () => {
   });
 });
 
+describe("legalConfigSchema cookie category issues", () => {
+  it.each([
+    [
+      "an unknown category",
+      ["analytics", "tracking"],
+      "unknown cookie category: tracking",
+    ],
+    [
+      "a duplicate category",
+      ["analytics", "analytics"],
+      "duplicate cookie category: analytics",
+    ],
+  ])(
+    "reports %s as a custom issue on its position",
+    (_label, cookieCategories, message) => {
+      const result = legalConfigSchema.safeParse({
+        cookieCategories,
+        consentVersion: 1,
+      });
+
+      expect(
+        result.error?.issues.map(({ code, path, message }) => ({
+          code,
+          path,
+          message,
+        })),
+      ).toEqual([{ code: "custom", path: ["cookieCategories", 1], message }]);
+    },
+  );
+});
+
 describe("legalConfigSchema reserved cookie names", () => {
   it.each([
     "NEXT_LOCALE",

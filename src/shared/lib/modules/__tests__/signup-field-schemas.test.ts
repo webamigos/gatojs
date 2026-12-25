@@ -99,6 +99,19 @@ describe("signupFieldSchema defaults", () => {
     expect(accepts(SIZE, "xl")).toBe(false);
   });
 
+  it("select without options refuses every value", () => {
+    const withoutOptions: SignupFieldDefinition = {
+      id: "crm.size",
+      kind: "select",
+      label: "crm.size-label",
+      required: false,
+    };
+
+    expect(accepts(withoutOptions, "s")).toBe(false);
+    expect(accepts(withoutOptions, "")).toBe(false);
+    expect(accepts(withoutOptions, undefined)).toBe(false);
+  });
+
   it("checkbox accepts booleans and refuses the string true", () => {
     expect(accepts(checkbox, true)).toBe(true);
     expect(accepts(checkbox, false)).toBe(true);
@@ -114,6 +127,19 @@ describe("signupFieldSchema defaults", () => {
     expect(accepts(TERMS, true)).toBe(false);
     expect(accepts(TERMS, "2")).toBe(false);
     expect(accepts(TERMS, 1)).toBe(false);
+  });
+
+  it("consent without a declared version refuses every value", () => {
+    const withoutVersion: SignupFieldDefinition = {
+      id: "crm.terms",
+      kind: "consent",
+      label: "crm.terms-label",
+      required: true,
+    };
+
+    expect(accepts(withoutVersion, 1)).toBe(false);
+    expect(accepts(withoutVersion, true)).toBe(false);
+    expect(accepts(withoutVersion, undefined)).toBe(false);
   });
 
   it("a field's own schema replaces the default", () => {
