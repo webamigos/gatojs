@@ -52,7 +52,8 @@
     "run-now-failed": "Could not run the schedule",
     "run-now-denied": "You do not have permission to run schedules",
     "retry-failed": "Could not retry the job",
-    "retry-denied": "You do not have permission to retry jobs"
+    "retry-denied": "You do not have permission to retry jobs",
+    "devtools-overview-failed": "Could not read the job queues"
   },
   "col-via": "Via",
   "col-job-key": "Job key",

@@ -52,7 +52,8 @@
     "run-now-failed": "Nie udało się uruchomić harmonogramu",
     "run-now-denied": "Brak uprawnień do uruchamiania harmonogramów",
     "retry-failed": "Nie udało się ponowić zadania",
-    "retry-denied": "Brak uprawnień do ponawiania zadań"
+    "retry-denied": "Brak uprawnień do ponawiania zadań",
+    "devtools-overview-failed": "Nie udało się odczytać kolejek zadań"
   },
   "col-via": "Ścieżka",
   "col-job-key": "Klucz zadania",

@@ -7,6 +7,7 @@ export const JOBS_ERROR_CODES = [
   "jobs.run-now-denied",
   "jobs.retry-failed",
   "jobs.retry-denied",
+  "jobs.devtools-overview-failed",
 ] as const;
 
 export type JobsErrorCode = (typeof JOBS_ERROR_CODES)[number];
