@@ -16,10 +16,10 @@ describe("the versions of the project locales release", () => {
     expect(json("gato/modules/core.json").version).toBe("0.91.1");
   });
 
-  it("has legal at 0.3.1 requiring core 0.76.0 or newer", () => {
+  it("has legal at 0.3.1 requiring core 0.91.1 or newer", () => {
     const legal = json("gato/modules/legal.json");
     expect(legal.version).toBe("0.3.1");
-    expect(legal.requiresCore).toBe(">=0.76.0");
+    expect(legal.requiresCore).toBe(">=0.91.1");
   });
 
   it("has gato-cli at 0.42.1", () => {

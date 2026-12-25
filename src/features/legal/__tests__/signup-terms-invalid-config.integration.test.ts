@@ -106,7 +106,7 @@ afterAll(async () => {
 });
 
 describe("password sign-up while the legal config is invalid", () => {
-  it("is refused and undone when the config asks for the terms and the box is ticked", async () => {
+  it("is refused and stores nothing when the config asks for the terms and the box is ticked", async () => {
     const response = await signUpWith(BAD_ASKING_FOR_TERMS, {
       signupFields: { "legal.terms": 1 },
     });

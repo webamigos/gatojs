@@ -41,6 +41,7 @@ describe("the versions of the user events release", () => {
     ["api-keys", ">=0.83.0"],
     ["uploads", ">=0.81.0"],
     ["jobs", ">=0.91.1"],
+    ["legal", ">=0.91.1"],
   ])(
     "%s requires core %s in its manifest and in the repository's state",
     (name, range) => {
@@ -54,7 +55,6 @@ describe("the versions of the user events release", () => {
     ["encryption", ">=0.71.0"],
     ["mail-resend", ">=0.74.0"],
     ["mail-ses", ">=0.74.0"],
-    ["legal", ">=0.76.0"],
   ])(
     "%s uses nothing new from core and still requires core %s",
     (name, range) => {

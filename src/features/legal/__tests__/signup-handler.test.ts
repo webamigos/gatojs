@@ -29,12 +29,10 @@ async function signupFor(legalConfig: unknown) {
   vi.doMock("../legal.config", () => ({ legalConfig }));
   const { signupFields } = await import("../signup");
   const { signupHandler } = await import("../signup.server");
-  const { LegalConfigError, LegalTermsOutdatedError } =
-    await import("../legal-config");
+  const { LegalConfigError } = await import("../legal-config");
   return {
     signupFields,
     LegalConfigError,
-    LegalTermsOutdatedError,
     handle: (values: Record<string, unknown>) =>
       signupHandler({
         userId: "user-1",
@@ -138,28 +136,17 @@ describe("legal sign-up handler with an invalid config that asks for the terms",
 });
 
 describe("legal sign-up handler when the terms changed during the sign-up", () => {
-  it.each([
-    [2, "The accepted terms version 2 is not the current version 3"],
-    [4, "The accepted terms version 4 is not the current version 3"],
-  ])(
-    "refuses accepted version %i with version 3 in force and stores nothing",
-    async (accepted, message) => {
-      const { handle, LegalTermsOutdatedError } =
-        await signupFor(TERMS_VERSION_3);
+  it("stores version 2, which the person accepted, with version 3 in force", async () => {
+    const { handle } = await signupFor(TERMS_VERSION_3);
 
-      const outcome = await handle({ "legal.terms": accepted }).then(
-        () => "resolved",
-        (error: unknown) => error,
-      );
+    await expect(handle({ "legal.terms": 2 })).resolves.toBeUndefined();
 
-      expect(upsert).not.toHaveBeenCalled();
-      expect(outcome).toMatchObject({
-        name: "LegalTermsOutdatedError",
-        message,
-      });
-      expect(outcome).toBeInstanceOf(LegalTermsOutdatedError);
-    },
-  );
+    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(upsert.mock.calls[0]?.[0]).toMatchObject({
+      where: { userId_version: { userId: "user-1", version: 2 } },
+      create: { userId: "user-1", version: 2, method: "password" },
+    });
+  });
 });
 
 describe("legal sign-up handler that lets the sign-up through", () => {
