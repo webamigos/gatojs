@@ -1,10 +1,6 @@
 import { GATO_COMMAND } from "../../cli.js";
 import { MAX_DESCRIPTION_LENGTH } from "../../generate/extension-points.js";
-import {
-  addCommandKey,
-  commandKeyProblem,
-  declaredPermissions,
-} from "../module-file.js";
+import { addCommandKey, commandKeyProblem } from "../module-file.js";
 import {
   commandEventName,
   displayName,
@@ -38,6 +34,7 @@ import {
   isolationTestHint,
   kindProblem,
   mergeChanges,
+  permissionProblem,
   readOptional,
   readOptionalJson,
 } from "./data-access.js";
@@ -76,27 +73,6 @@ function errorMessages(
       `${displayName(modelKebab(model))} not found`;
   }
   return messages;
-}
-
-function permissionProblem(
-  request: CommandRequest,
-  moduleSource: string,
-  modulePath: string,
-): string | null {
-  const { permission, feature } = request;
-  if (permission === undefined) {
-    return null;
-  }
-  if (!permission.startsWith(`${feature}.`)) {
-    return `Permission "${permission}" must start with "${feature}."`;
-  }
-  const declared = declaredPermissions(moduleSource);
-  if (declared === null) {
-    return `Cannot read permissions in ${modulePath}; write the command's permission by hand`;
-  }
-  return declared.includes(permission)
-    ? null
-    : `Permission ${permission} is not declared in ${modulePath}`;
 }
 
 async function resolveModel(
@@ -260,7 +236,13 @@ export const commandKind: ScaffoldKind = {
         ? null
         : await planEvent(facts, request, resolved.model);
     const moduleEdit = addCommandKey(moduleSource, key);
-    const permission = permissionProblem(request, moduleSource, modulePath);
+    const permission = permissionProblem({
+      feature,
+      permission: request.permission,
+      moduleSource,
+      modulePath,
+      subject: "command",
+    });
     if (
       "problem" in resolved ||
       "problem" in moduleEdit ||

@@ -50,7 +50,7 @@ Estimates are working days of one person, review included. S is a senior, J is a
 
 Two people can work at once: T0.1, T0.3 and T0.8 are independent; T0.2 and T0.4 both change `packages/gato-cli`, one after the other. T1.2 and T1.3 run in parallel, then T3.2 and T3.3.
 
-Task numbers are the old ones, because other documents cite them. T0.5, T0.5b, T0.7, T3.1, T3.4 and T4.3 moved to "After the launch".
+Task numbers are the old ones, because other documents cite them. T0.5, T0.5b, T0.7, T3.1 and T3.4 moved to "After the launch". T4.3 (cleanup) is a part of the first release, see "T4.3" below.
 
 ## What the old branches are worth
 
@@ -347,7 +347,7 @@ Behaviors:
 3. `mcp_whoami` -> `{ user: { id, name: "Basia" }, organization: { id: A, name: "Acme", timezone: "Europe/Warsaw" }, role: "member", scopes: ["mcp:read"], app: "Gato app" }`, without an `email` key.
 4. `limit: 101` -> `isError` with `Invalid input: limit: …`.
 5. A Prisma error in a tool -> `The operation failed. Reference: <CID>` and nothing from Prisma; the log has the error with the same id.
-6. `ModuleAccessDeniedError` -> `This tool is not available to you in this organization`. A `DomainError` -> its translated text in the project's default locale.
+6. `ModuleAccessDeniedError` -> `This tool is not available to you in this organization`. A `DomainError` with a code -> its translated text in the project's default locale; without a code -> the text for an unexpected error.
 7. `serializeToolResult`, with `test.prop`: at most 50,000 characters, valid JSON, `truncated: true` only when something was cut.
 8. The instructions start with the project's name and end with the safety text.
 9. Annotations of every tool: `readOnlyHint: true`, `openWorldHint: false`.
@@ -367,7 +367,7 @@ Behaviors:
 
 1. A good call -> one row `{ credentialType: "oauth_client", credentialId: "client-1", userId: BASIA, operation: "uploads.list", outcome: "ok", correlationId: CID }`, with a duration and with `method`, `status` and `reason` empty.
 2. An unknown or hidden tool -> `operation: "unknown"` or the hidden key, `outcome: "denied"`. The requested name is in no column and no log line.
-3. Bad input -> `invalid_input`. A `DomainError` -> `failed`. A Prisma error -> `error`. Request 121, a `tools/call` -> `rate_limited` with the tool's key.
+3. Bad input -> `invalid_input`. A `DomainError` with a code -> `failed`, without one -> `error`. A Prisma error -> `error`. Request 121, a `tools/call` -> `rate_limited` with the tool's key.
 4. No argument, argument name or result in the row or the log line: a call with `limit: 77` -> `77` and `limit` are in neither.
 5. No verified token, or a 403 of the principal resolver -> no row, one log line.
 6. `tools/list` and `initialize` -> no row.
@@ -391,7 +391,7 @@ Files: `src/features/uploads/services/queries/list-uploads-query.ts` (new folder
 Behaviors, with files, rows and members in A and B:
 
 1. Each tool with a token for A -> only A's data. The same user with a token for B -> only B's.
-2. `uploads_list` -> items with name, type, size, purpose, created at and uploader, without a storage key or URL.
+2. `uploads_list` -> items with name, type, size, purpose, created at and uploader, without a storage key or URL. Without `uploads.view-all` (owner, admin) -> only the caller's own files (since 2026-12-24).
 3. `audit-logs_list` -> no `oldData` and no `newData` key. The filter `from: "2026-12-01"` in `Europe/Warsaw` -> starts at `2026-11-30T23:00:00.000Z`.
 4. `organizations_list-members` -> names and roles, no `email` key, also for an owner. BASIA (`member`) does not see the tool; a custom role with the grant does.
 5. Defaults -> `limit: 50`, `offset: 0`. With 51 rows -> 50 items and `hasMore: true`; `offset: 50` -> one item and `hasMore: false`.
@@ -418,11 +418,11 @@ Behaviors:
 6. `organizations.member-removed` for BASIA in A -> their grants in A are gone, those in B stay; reason `member-removed`.
 7. `organizations.deleted` for A -> every grant for A is gone, those for B stay.
 8. `users.removed` -> no row of that user is left in any OAuth table.
-9. `account.password-changed` with `method: "reset"`, and `users.banned` -> every grant of the user is gone, reason `credentials-changed`. `method: "change"` -> they stay.
+9. `account.password-changed` with `method: "reset"` or `"change"`, and `users.banned` -> every grant of the user is gone, reason `credentials-changed` (`"change"` since 2026-12-24).
 10. Two calls within a minute -> one write of `lastUsedAt`; after 61 seconds -> a second one.
 11. The worker build loads `subscribers.ts` without Next.js or React.
 
-Mutations to kill: a delete without `userId`, `clientId` or `referenceId`; a subscriber that deletes in all organizations; tokens left when the consent is deleted; `reset` and `change` swapped; the activity written on each call.
+Mutations to kill: a delete without `userId`, `clientId` or `referenceId`; a subscriber that deletes in all organizations; tokens left when the consent is deleted; only `reset` or only `change` handled; the activity written on each call.
 
 Extra gate: the `gato-ui-screenshots` skill.
 
@@ -458,9 +458,22 @@ Behaviors:
 
 Mutations to kill: one full `npm run test:mutation:gate` over the module.
 
+### T4.3 Cleanup without a job
+
+Done in the first release (decided on 2026-12-25). The cleanup runs where the rows are created, so it needs no `jobs` module and no worker.
+
+1. A successful registration deletes at most 100 unused apps, the oldest use first. A refused registration deletes nothing.
+2. Last used 31 days ago without a consent -> deleted. Exactly 30 days, or 31 days with a consent of anybody -> kept. `disabled` or `skip_consent` -> kept.
+3. Picking an organization and ending a grant count as a use. Disconnected yesterday -> kept; 31 days ago -> deleted.
+4. A consent that is given during the cleanup survives with its app: the apps are locked with `FOR UPDATE SKIP LOCKED`, then deleted in a second statement that checks the consents again.
+5. A stored pick deletes at most 100 picks older than 24 hours, of anybody.
+6. A failed cleanup -> one warning; the registration or the pick succeeds.
+
+Mutations to kill: the comparison inverted; a consent check removed; the limit removed; the failure passed on.
+
 ## After the launch
 
-About 10 days. Each task gets its details, in the same form, when it is scheduled.
+About 9 days. Each task gets its details, in the same form, when it is scheduled.
 
 | Task  | Title and result                                                                                                                                                                | Depends on    | Days |
 | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---- |
@@ -468,7 +481,6 @@ About 10 days. Each task gets its details, in the same form, when it is schedule
 | T3.4  | **Organization view.** `/ai-connections` and `mcp.revoke-connection` for owners and admins (Q9, Q13), and the calls of a connection from the call log (not in the estimate yet) | first release | 2    |
 | T5.1  | **CIMD opt-in.** `MCP_CLIENT_METADATA_DOCUMENTS`, a fetcher behind the outbound guard, a note in ADR-66. Before 2027-07-28                                                      | first release | 1.5  |
 | T0.5b | **Exposure.** `mcp.tools` with `allow`, `deny`, `readOnly`                                                                                                                      | T3.1          | 1    |
-| T4.3  | **Cleanup.** A daily job deletes registered clients without a consent after 30 days, and expired organization choices. Needs the `jobs` module                                  | first release | 1    |
 | T0.5  | **`mcp.instructions`** in `src/gato.config.ts` (Q10)                                                                                                                            | first release | 0.5  |
 | T0.7  | **`GATO_EXPECTED_INSTANCES`** in the core env and the Helm chart, and a warning without Redis (Q15)                                                                             | first release | 0.5  |
 
@@ -478,7 +490,6 @@ Behaviors that are already decided:
 - **T3.4:** ANNA sees BASIA's grant in A, not the one in B; revoking it leaves B. BASIA -> 404 on the page and a refusal from the command. A user with a grant only in B -> the failure text. In service mode the confirmation is needed. No email in the table. Mutations to kill: `referenceId` or the permission removed; the reason `user` instead of `admin`.
 - **T5.1:** without the flag the metadata does not advertise CIMD and no request leaves the server. With it a document whose `client_id` differs from its address, a private address and a redirect are refused. Check first which draft the package follows. Mutations to kill: the flag on by default; the address check removed.
 - **T0.5b:** `allow: ["uploads.*"]` with `deny: ["uploads.delete"]` -> only `uploads.list`. `["*"]`, `["uploads"]`, `["uploads.li*"]` and `["nope.*"]` -> an error that names the entry. Mutations to kill: `deny` does not win; the filter only in the list.
-- **T4.3:** a client of 31 days without a consent -> deleted; of 29 days, or with a consent -> kept. Mutations to kill: the comparison inverted; the consent check removed.
 - **T0.5:** `""` and 2,001 characters -> an error that names `mcp.instructions`; 2,000 -> accepted; the value of `BETTER_AUTH_SECRET` inside -> refused. The safety text stays last. Mutations to kill: the limit off by one; the secret check removed.
 - **T0.7:** missing -> `1`; `3` -> `3`; `0`, `1.5` and `x` -> an error that names the variable. The value 3 without `REDIS_URL` -> one warning; with it -> none. Mutations to kill: zero accepted; the warning with Redis.
 

@@ -7,6 +7,8 @@ import { authClient } from "@/shared/lib/auth/client";
 import { safeNextPath } from "@/shared/lib/auth/safe-next-path";
 import { Button } from "@/components/ui/button";
 import { knownMagicLinkErrorMessage } from "../lib/magic-link-error";
+import { OAuthRequestExpired } from "./oauth-request-expired";
+import { useOAuthRequest } from "./use-oauth-request";
 
 export interface MagicLinkRequestProps {
   email: string;
@@ -62,6 +64,8 @@ export function MagicLinkRequest({
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const countdown = useResendCountdown();
+  const oauthRequest = useOAuthRequest();
+  const expiredNotice = oauthRequest.expired ? <OAuthRequestExpired /> : null;
 
   function requestErrorText(error: { status: number; code?: string }): string {
     if (error.status === TOO_MANY_REQUESTS) {
@@ -73,13 +77,16 @@ export function MagicLinkRequest({
 
   async function requestLink(address: string): Promise<RequestOutcome> {
     setSending(true);
+    oauthRequest.clearExpired();
     try {
       const result = await authClient.signIn.magicLink({
         email: address,
         callbackURL: safeNextPath(next),
       });
       if (result.error) {
-        toast.error(requestErrorText(result.error));
+        if (!oauthRequest.noteExpired(result.error)) {
+          toast.error(requestErrorText(result.error));
+        }
         return "failed";
       }
       countdown.restart();
@@ -125,10 +132,16 @@ export function MagicLinkRequest({
       </Button>
     );
     if (!primary) {
-      return requestButton;
+      return (
+        <>
+          {expiredNotice}
+          {requestButton}
+        </>
+      );
     }
     return (
       <form noValidate onSubmit={onSubmit} className="space-y-4">
+        {expiredNotice}
         {children}
         {requestButton}
       </form>
@@ -142,30 +155,38 @@ export function MagicLinkRequest({
       : t("magic-link-resend");
 
   return (
-    <div role="status" className="space-y-4">
-      <h2 className="text-base leading-snug font-medium">
-        {t("magic-link-sent-title")}
-      </h2>
-      <p className="text-sm wrap-anywhere text-muted-foreground">
-        {t("magic-link-sent", { email: sentTo, minutes: expiresInMinutes })}
-      </p>
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full"
-        disabled={!canResend}
-        onClick={() => void requestLink(sentTo)}
-      >
-        {resendLabel}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        className="w-full"
-        onClick={onChangeEmail}
-      >
-        {t("magic-link-change-email")}
-      </Button>
-    </div>
+    <>
+      {expiredNotice}
+      <div role="status" className="space-y-4">
+        <h2 className="text-base leading-snug font-medium">
+          {t("magic-link-sent-title")}
+        </h2>
+        <p className="text-sm wrap-anywhere text-muted-foreground">
+          {t("magic-link-sent", { email: sentTo, minutes: expiresInMinutes })}
+        </p>
+        {oauthRequest.waiting && (
+          <p className="text-sm text-muted-foreground">
+            {t("magic-link-restart-connection")}
+          </p>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={!canResend}
+          onClick={() => void requestLink(sentTo)}
+        >
+          {resendLabel}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          onClick={onChangeEmail}
+        >
+          {t("magic-link-change-email")}
+        </Button>
+      </div>
+    </>
   );
 }

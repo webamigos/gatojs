@@ -113,6 +113,14 @@ describe("accept-invitation page", () => {
       );
     });
 
+    it("shows the border of the outline sign-up link, which a transparent one would hide", async () => {
+      await renderPage(LINK_VALUE);
+
+      const signUp = screen.getByRole("link", { name: /accept-sign-up/ });
+      expect(signUp).toHaveClass("border-input");
+      expect(signUp).not.toHaveClass("border-transparent");
+    });
+
     it("carries the link value to sign-in and to sign-up", async () => {
       await renderPage(LINK_VALUE);
 

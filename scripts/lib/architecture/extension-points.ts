@@ -16,7 +16,8 @@ type Kind =
   | "permissions"
   | "jobs"
   | "schedules"
-  | "mail";
+  | "mail"
+  | "mcpTools";
 
 const KINDS: readonly Kind[] = [
   "modules",
@@ -30,6 +31,7 @@ const KINDS: readonly Kind[] = [
   "jobs",
   "schedules",
   "mail",
+  "mcpTools",
 ];
 
 const NAMESPACED_KINDS: ReadonlySet<Kind> = new Set([
@@ -41,6 +43,7 @@ const NAMESPACED_KINDS: ReadonlySet<Kind> = new Set([
   "permissions",
   "jobs",
   "schedules",
+  "mcpTools",
 ]);
 
 type CatalogRow = { key: string; module: string };
@@ -55,6 +58,7 @@ const ORGANIZATION_EVENTS_FILE = "src/shared/lib/auth/organization-events.ts";
 const MAGIC_LINK_PATHS_FILE = "src/shared/lib/auth/magic-link-paths.ts";
 const TWO_FACTOR_PATHS_FILE = "src/shared/lib/auth/two-factor-paths.ts";
 const FEATURES_DIRECTORY = "src/features";
+const MCP_TOOLS_FILE = "mcp-tools.ts";
 const MAIL_INDEX_FILE = "src/shared/lib/mail/index.ts";
 const MAIL_EXPORTS: Readonly<Record<string, string>> = {
   "mail.send": "sendEmail",
@@ -369,6 +373,22 @@ async function declaredJobDefinitions(
   return declared;
 }
 
+async function declaredMcpTools(root: string): Promise<Found[]> {
+  const declared: Found[] = [];
+  for (const { directory, file } of featureFiles(root, MCP_TOOLS_FILE)) {
+    const { mcpTools } = await importModule<{ mcpTools?: { tools: object } }>(
+      file,
+    );
+    declared.push(
+      ...Object.keys(mcpTools?.tools ?? {}).map((key) => ({
+        key,
+        file: featureRepoPath(directory, MCP_TOOLS_FILE),
+      })),
+    );
+  }
+  return declared;
+}
+
 function exportsName(text: string, name: string): boolean {
   return new RegExp(
     `\\bexport\\s+(?:async\\s+)?function\\s+${name}\\b|\\bexport\\s*\\{[^}]*\\b${name}\\b(?!\\w)[^}]*\\}`,
@@ -436,6 +456,8 @@ function staleMessage(kind: Kind, { key, module }: CatalogRow): string {
       return `${key}: no schedule (expected in ${featureRepoPath(module, "jobs.ts")})`;
     case "mail":
       return `${key}: no ${MAIL_EXPORTS[key] ?? DEFAULT_MAIL_EXPORT} export (expected in ${MAIL_INDEX_FILE})`;
+    case "mcpTools":
+      return `${key}: no MCP tool (expected in ${featureRepoPath(module, MCP_TOOLS_FILE)})`;
   }
 }
 
@@ -532,6 +554,7 @@ export async function findExtensionPointProblems(
     jobs: await declaredJobDefinitions(root, "jobs"),
     schedules: await declaredJobDefinitions(root, "schedules"),
     mail: declaredMail(root),
+    mcpTools: await declaredMcpTools(root),
   };
   const problems: Problem[] = [
     ...KINDS.flatMap((kind) =>

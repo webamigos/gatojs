@@ -8,14 +8,15 @@ import { correlationIdOf } from "@/shared/lib/call-log/correlation-id";
 import { outcomeOfStatus } from "@/shared/lib/call-log/http-outcome";
 import { logger } from "@/shared/lib/logger";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
+import type { RateLimitPolicy } from "@/shared/lib/rate-limit/consume-policies";
+import { rateLimitHeaders } from "@/shared/lib/rate-limit/rate-limit-headers";
 import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
-import type { RateLimitPolicy } from "./api-limits";
+import { withHeaders } from "@/shared/lib/with-headers";
 import type {
   ApiKeyAuthResult,
   ApiKeyCheck,
   ApiKeyContext,
 } from "./authenticate-api-key";
-import { rateLimitHeaders } from "./rate-limit-headers";
 
 const API_KEYS_MODULE = "api-keys";
 const RESERVED_POLICY_NAME = "default";
@@ -130,20 +131,6 @@ function refusalHeaders(
 
 function internalError(headers: Record<string, string>): Response {
   return Response.json({ error: "internal" }, { status: 500, headers });
-}
-
-// WHY: the headers of some responses, such as Response.redirect(), are read-only.
-function withHeaders(
-  response: Response,
-  added: Record<string, string>,
-): Response {
-  const headers = new Headers(response.headers);
-  Object.entries(added).forEach(([name, value]) => headers.set(name, value));
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
 }
 
 export function apiKeyRoute<P = Record<string, never>>(

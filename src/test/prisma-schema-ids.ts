@@ -24,6 +24,14 @@ const BETTER_AUTH_MODELS: ReadonlySet<string> = new Set([
   "Member",
   "Invitation",
   "TwoFactor",
+  "Jwks",
+  "OauthClient",
+  "OauthResource",
+  "OauthClientResource",
+  "OauthRefreshToken",
+  "OauthAccessToken",
+  "OauthConsent",
+  "OauthClientAssertion",
 ]);
 
 const MODEL_BLOCK = /^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm;
@@ -124,6 +132,8 @@ const UNRELATED_ID_COLUMNS: ReadonlyMap<string, readonly string[]> = new Map([
   ["Session", ["activeOrganizationId", "impersonatedBy"]],
   ["AuditLog", ["impersonatedBy"]],
   ["AccountAuditLog", ["impersonatedBy"]],
+  ["OauthRefreshToken", ["sessionId"]],
+  ["OauthAccessToken", ["sessionId"]],
 ]);
 
 function unrelatedIdColumnViolations(model: PrismaModel): string[] {

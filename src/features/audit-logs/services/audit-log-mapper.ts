@@ -1,3 +1,4 @@
+import type { AuditChannel } from "@/shared/lib/audit";
 import { prisma } from "@/shared/lib/prisma";
 import type {
   AuditLogImpersonator,
@@ -18,9 +19,10 @@ interface AuditLogRecord {
   entityId: string | null;
   oldData: unknown;
   newData: unknown;
-  channel: "WEB" | "API" | "SYSTEM";
+  channel: AuditChannel;
   serviceMode: boolean;
   impersonatedBy: string | null;
+  correlationId: string | null;
   user: AuditLogRow["actor"];
 }
 
@@ -81,5 +83,6 @@ export function toAuditLogRow(
     channel: record.channel,
     serviceMode: record.serviceMode,
     impersonatedBy: impersonators.get(record.impersonatedBy ?? "") ?? null,
+    correlationId: record.correlationId,
   };
 }

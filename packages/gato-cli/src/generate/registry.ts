@@ -5,6 +5,7 @@ export type RegistryModule = {
   hasModuleTs: boolean;
   hasEnv: boolean;
   hasAuth: boolean;
+  hasAuthPlugins?: boolean;
   hasAuthClient: boolean;
   hasAuditSink: boolean;
   hasLogSink: boolean;
@@ -17,6 +18,7 @@ export type RegistryModule = {
   hasJobs: boolean;
   hasJobRuntime: boolean;
   hasDevtoolsTabs: boolean;
+  hasMcpTools?: boolean;
   hasMailAttachments: boolean;
   hasMailTransport: boolean;
   hasSignup?: boolean;
@@ -132,6 +134,18 @@ function configImports(
         ? []
         : [`import { ${helpers.join(", ")} } from "${GATO_CONFIG_MODULE}";`],
   };
+}
+
+function authImport(module: RegistryModule): string {
+  return module.hasAuthPlugins === true
+    ? `import { authPlugins as ${identifier(module.name, "AuthPlugins")} } from "@/features/${module.name}/auth";`
+    : `import { authPlugin as ${identifier(module.name, "AuthPlugin")} } from "@/features/${module.name}/auth";`;
+}
+
+function authEntry(module: RegistryModule): string {
+  return module.hasAuthPlugins === true
+    ? `...${identifier(module.name, "AuthPlugins")}.map((value) => ({ module: "${module.name}", value }))`
+    : entry(module, identifier(module.name, "AuthPlugin"));
 }
 
 function setupEntry(module: RegistryModule): string {
@@ -284,6 +298,7 @@ export function renderRegistry(
   server: string;
   client: string;
   devtools: string;
+  mcpTools: string;
 } {
   const header = generatedHeader();
   const withModule = modules.filter((m) => m.hasModuleTs);
@@ -302,6 +317,7 @@ export function renderRegistry(
   const withJobRuntime = modules.filter((m) => m.hasJobRuntime);
   const withComponents = modules.filter((m) => m.hasComponents);
   const withDevtoolsTabs = modules.filter((m) => m.hasDevtoolsTabs);
+  const withMcpTools = modules.filter((m) => m.hasMcpTools === true);
   const withMailAttachments = modules.filter((m) => m.hasMailAttachments);
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
   const withSignup = modules.filter((m) => m.hasSignup === true);
@@ -383,10 +399,7 @@ export function renderRegistry(
       (m) =>
         `import { envSchema as ${identifier(m.name, "EnvSchema")} } from "@/features/${m.name}/env";`,
     ),
-    ...withAuth.map(
-      (m) =>
-        `import { authPlugin as ${identifier(m.name, "AuthPlugin")} } from "@/features/${m.name}/auth";`,
-    ),
+    ...withAuth.map(authImport),
     ...withAuditSink.map(
       (m) =>
         `import { auditSink as ${identifier(m.name, "AuditSink")} } from "@/features/${m.name}/audit-sink";`,
@@ -439,10 +452,7 @@ export function renderRegistry(
       "moduleEnvSchemas",
       withEnv.map((m) => entry(m, identifier(m.name, "EnvSchema"))),
     ),
-    enabledList(
-      "authPlugins",
-      withAuth.map((m) => entry(m, identifier(m.name, "AuthPlugin"))),
-    ),
+    enabledList("authPlugins", withAuth.map(authEntry)),
     enabledList(
       "auditSinks",
       withAuditSink.map((m) => entry(m, identifier(m.name, "AuditSink"))),
@@ -574,5 +584,31 @@ export function renderRegistry(
     "",
   ].join("\n");
 
-  return { data, serverRegistry, server, client, devtools };
+  const mcpToolsImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: false,
+      enabledModuleEntries: withMcpTools.length > 0,
+      gatoBrandingOf: false,
+    }),
+  );
+
+  const mcpTools = [
+    header,
+    mcpToolsImports.config,
+    ...mcpToolsImports.helpers,
+    ...withMcpTools.map(
+      (m) =>
+        `import { mcpTools as ${identifier(m.name, "McpTools")} } from "@/features/${m.name}/mcp-tools";`,
+    ),
+    "",
+    enabledModuleList(
+      "moduleMcpTools",
+      withMcpTools.map((m) => entry(m, identifier(m.name, "McpTools"))),
+    ),
+    "",
+  ].join("\n");
+
+  return { data, serverRegistry, server, client, devtools, mcpTools };
 }

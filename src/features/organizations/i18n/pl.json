@@ -54,6 +54,7 @@
   "enter-organization-title": "Wejdź do organizacji",
   "nav-settings": "Ustawienia organizacji",
   "permission-manage-settings": "Zmiana ustawień organizacji",
+  "permission-view-members": "Lista członków w aplikacjach AI",
   "settings-title": "Ustawienia organizacji",
   "settings-description": "Ustawienia obowiązujące wszystkich w tej organizacji.",
   "timezone-label": "Strefa czasowa",

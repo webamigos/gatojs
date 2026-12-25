@@ -82,6 +82,12 @@ const EIGHT_COMMAND_LINES = [
 const UPDATE_COMMAND_LINE =
   "npm run gato -- new command notes rename-note --kind update";
 
+const TOOL_COMMAND_LINES = [
+  "npm run gato -- new mcp-tool notes list",
+  "npm run gato -- new mcp-tool notes get --kind get",
+  "npm run gato -- new mcp-tool notes find --query get-note",
+];
+
 describe("gatojs.yml Assemble job: Scaffold every kind", () => {
   it("has exactly one step named Scaffold every kind", () => {
     expect(
@@ -194,6 +200,19 @@ describe("scaffold-smoke.sh text", () => {
     expect(update).toBeLessThan(lastLineIndex("npx prisma generate"));
   });
 
+  it("has the three mcp-tool lines in order, after the update command and before npx prisma generate", () => {
+    const positions = TOOL_COMMAND_LINES.map((line) =>
+      scriptLines().indexOf(line),
+    );
+
+    expect(positions[0]).toBeGreaterThan(
+      scriptLines().indexOf(UPDATE_COMMAND_LINE),
+    );
+    expect(positions[1]).toBeGreaterThan(positions[0]);
+    expect(positions[2]).toBeGreaterThan(positions[1]);
+    expect(positions[2]).toBeLessThan(lastLineIndex("npx prisma generate"));
+  });
+
   it("does not dry-run a command named rename-note, which the update line already created", () => {
     expect(readScript()).not.toContain("rename-note --kind custom");
   });
@@ -243,6 +262,7 @@ describe("scaffold-fixture notes isolation test", () => {
       "deleteNoteCommand",
       "@/features/notes/services/commands/delete-note-command",
     ],
+    ["mcpTools", "@/features/notes/mcp-tools"],
   ])("imports %s from %s", (name, specifier) => {
     const imports = new RegExp(
       `import\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*"${specifier.replace(/[/.]/g, "\\$&")}"`,
@@ -351,6 +371,7 @@ const targets = {
   query: ["src/features/" + feature + "/services/queries/" + name + "-query.ts"],
   command: ["src/features/" + feature + "/services/commands/" + name + "-command.ts"],
   page: ["src/app/[locale]/(app)/" + name + "/page.tsx"],
+  "mcp-tool": ["src/features/" + feature + "/mcp-tools.ts"],
 }[kind] ?? [];
 
 if (dryRun) {
@@ -567,10 +588,20 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     ]);
   }, 90_000);
 
-  it("runs the refusal checks and the dry-run JSON check after the nine commands", () => {
+  it("runs the mcp-tool commands next: two with a new query, one on an existing query", () => {
     const { calls } = runSmoke();
 
-    expect(gatoNewCalls(calls).slice(9)).toEqual(
+    expect(gatoNewCalls(calls).slice(9, 12)).toEqual([
+      ["new", "mcp-tool", "notes", "list"],
+      ["new", "mcp-tool", "notes", "get", "--kind", "get"],
+      ["new", "mcp-tool", "notes", "find", "--query", "get-note"],
+    ]);
+  }, 90_000);
+
+  it("runs the refusal checks and the dry-run JSON check after the twelve commands", () => {
+    const { calls } = runSmoke();
+
+    expect(gatoNewCalls(calls).slice(12)).toEqual(
       expect.arrayContaining([
         ["new", "feature", "notes"],
         ["new", "query", "notes", "list-notes", "--dry-run"],
@@ -656,6 +687,7 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
       "prisma/schema/notes.prisma",
       "src/app/[locale]/(app)/notes/[id]/page.tsx",
       "src/app/[locale]/(app)/notes/page.tsx",
+      "src/features/notes/mcp-tools.ts",
       "src/features/notes/module.ts",
       "src/features/notes/services/__tests__/notes-isolation.integration.test.ts",
       "src/features/notes/services/commands/archive-notes-command.ts",
@@ -682,6 +714,16 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
   it("fails and stops before prisma generate when the update command fails", () => {
     const { status, calls } = runSmoke({
       FAKE_GATO_FAIL_KEY: "command notes rename-note",
+    });
+
+    expect(ranTheEight(calls)).toBe(true);
+    expect(status).not.toBe(0);
+    expect(indexOfCall(calls, ["npx", "prisma", "generate"])).toBe(-1);
+  }, 90_000);
+
+  it("fails and stops before prisma generate when an mcp-tool command fails", () => {
+    const { status, calls } = runSmoke({
+      FAKE_GATO_FAIL_KEY: "mcp-tool notes find",
     });
 
     expect(ranTheEight(calls)).toBe(true);

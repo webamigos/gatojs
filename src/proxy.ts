@@ -41,6 +41,6 @@ export default createGatoProxy({
 
 export const config = {
   matcher: [
-    "/((?!api(?:/|$)|_next/|_vercel|favicon\\.ico$|robots\\.txt$|sitemap[^/]*\\.xml$|manifest\\.(?:json|webmanifest)$|(?:icon|apple-icon|opengraph-image|twitter-image)\\d*\\.[a-z0-9]+$).*)",
+    "/((?!api(?:/|$)|_next/|_vercel|favicon\\.ico$|robots\\.txt$|sitemap[^/]*\\.xml$|manifest\\.(?:json|webmanifest)$|(?:icon|apple-icon|opengraph-image|twitter-image)\\d*\\.[a-z0-9]+$|\\.well-known/oauth-(?:protected-resource|authorization-server)(?:/|$)).*)",
   ],
 };

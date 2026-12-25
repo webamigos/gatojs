@@ -73,6 +73,7 @@ describe("writeAuditLog routing", () => {
         newData: { role: "admin" },
         channel: "WEB",
         credentialId: null,
+        correlationId: null,
         serviceMode: true,
         impersonatedBy: null,
       },

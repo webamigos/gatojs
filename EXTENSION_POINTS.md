@@ -20,6 +20,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `mail-resend` | mail-resend | stable | Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone) |
 | `mail-ses` | mail-ses | experimental | Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses) |
+| `mcp` | mcp | experimental | OAuth authorization server that lets AI apps connect to the app over MCP |
 | `numbering` | numbering | experimental | Document numbers in a set format, with a counter per organization, key and period |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
@@ -97,6 +98,8 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
 | `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |  |
+| `mcp.connected` | mcp | experimental | A member allowed an AI app to act for them in the organization |  |
+| `mcp.disconnected` | mcp | experimental | An AI app lost its access to the organization for a member, with the reason; not emitted when the organization itself is deleted |  |
 | `organizations.created` | organizations | stable | An organization was created with its owner |  |
 | `organizations.deleted` | organizations | stable | An organization was deleted with everything that cascades with it; subscribers run after the delete, so they must not write rows for it |  |
 | `organizations.member-added` | organizations | stable | A user became a member: an accepted invitation, a sign-up that joins the organization, an admin invite, or admin:create adding the owner | yes |
@@ -139,6 +142,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
 | `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
 | `jobs.run-now` | jobs | stable | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
+| `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |
 | `organizations.resend-invitation` | organizations | experimental | Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
@@ -188,8 +192,11 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `mcp.connect` | mcp | experimental | Connect an AI app that acts for the member in the organization |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
+| `organizations.view-members` | organizations | experimental | List the members with their names and roles through the tool organizations.list-members (default: owner, admin) |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
+| `uploads.view-all` | uploads | experimental | See the files of all members in the file list; without it a member sees only their own (default: owner, admin) |
 | `webhooks.manage` | webhooks | experimental | Read, add, change and delete the webhook endpoints of the organization and rotate their secrets |
 
 ## Jobs
@@ -268,3 +275,14 @@ Contribute from a module's `devtools.ts`; the dev console lists them next to its
 | `devtools.mail` | devtools | experimental | Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden |
 | `devtools.services` | devtools | experimental | Services tab: path template, status, attempts, duration and caller of each external service call in the request; error code and problem of a failed one |
 | `jobs.queues` | jobs | experimental | Enqueues of the request and queue counts in the dev console |
+
+## MCP tools
+
+Declare read-only tools for AI assistants with `defineMcpTools` in a module's `mcp-tools.ts`; the optional `mcp` module serves them.
+
+| Key | Module | Label | Description |
+| --- | --- | --- | --- |
+| `audit-logs.list` | audit-logs | experimental | Lists who did what and when in the organization, filtered by action and days, without the changed data |
+| `mcp.whoami` | mcp | experimental | Tells an AI app which user, organization and role it acts for |
+| `organizations.list-members` | organizations | experimental | Lists the members with name, role and suspension, without email addresses |
+| `uploads.list` | uploads | experimental | Lists the files of the organization, newest first, without a storage key or URL; only the caller's own files without uploads.view-all |

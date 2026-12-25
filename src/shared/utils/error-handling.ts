@@ -1,3 +1,4 @@
+import { ModuleAccessDeniedError } from "@/shared/lib/auth/module-access-denied-error";
 import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import { WorkerUnavailableError } from "@/shared/lib/jobs/worker-unavailable-error";
 import { logger } from "@/shared/lib/logger";
@@ -13,6 +14,8 @@ export class DomainError extends Error {
     this.code = options?.code;
   }
 }
+
+const ACCESS_DENIED_CODE = "core.denied";
 
 type CommandFallback = string | { code: string };
 
@@ -56,6 +59,14 @@ export function handleCommandError(
   if (error instanceof ServiceCallError) {
     logger.info(fallbackLabel(fallback), { err: error });
     return { success: false, code: error.code, error: error.code };
+  }
+  if (error instanceof ModuleAccessDeniedError) {
+    logger.info(fallbackLabel(fallback), { err: error });
+    return {
+      success: false,
+      code: ACCESS_DENIED_CODE,
+      error: ACCESS_DENIED_CODE,
+    };
   }
   if (error instanceof ModuleDisabledError) {
     logger.warn(fallbackLabel(fallback), { err: error });

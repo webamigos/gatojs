@@ -64,11 +64,13 @@ export type AnyDomainEvent = DomainEvent | UserDomainEvent;
 
 export interface EventSubscriber<E extends AnyDomainEvent = AnyDomainEvent> {
   id: string;
+  runsWhileModuleDisabled?: true;
   run(event: E): Promise<void> | void;
 }
 
 export interface QueuedSubscriber<E extends AnyDomainEvent = AnyDomainEvent> {
   id: string;
+  runsWhileModuleDisabled?: never;
   queued: {
     job: string;
     payload(event: E): Record<string, unknown>;

@@ -623,11 +623,43 @@ export function applyGatoConfig<T extends ModuleDef>(
     );
 }
 
+function runsWhileModuleDisabled(subscriber: unknown): boolean {
+  return (
+    typeof subscriber === "object" &&
+    subscriber !== null &&
+    "run" in subscriber &&
+    "runsWhileModuleDisabled" in subscriber &&
+    subscriber.runsWhileModuleDisabled === true
+  );
+}
+
+function subscribersOfDisabledModule(
+  value: unknown,
+): Record<string, unknown[]> {
+  const kept = Object.entries(value ?? {}).map(
+    ([event, subscribers]): [string, unknown[]] => [
+      event,
+      [subscribers].flat().filter(runsWhileModuleDisabled),
+    ],
+  );
+  return Object.fromEntries(
+    kept.filter(([, subscribers]) => subscribers.length > 0),
+  );
+}
+
+// WHY: the generated registry passes the entries of every kind through here. Only a subscriber can
+// carry the flag, so a disabled module leaves nothing else behind.
 export function enabledModuleEntries<E extends ModuleEntry<unknown>>(
   entries: readonly E[],
   config: GatoConfig,
 ): E[] {
-  return entries.filter((entry) => !isDisabled(config, entry.module));
+  return entries.flatMap((entry) => {
+    if (!isDisabled(config, entry.module)) {
+      return [entry];
+    }
+    const value = subscribersOfDisabledModule(entry.value);
+    return Object.keys(value).length > 0 ? [{ ...entry, value }] : [];
+  });
 }
 
 // WHY: a single T fails to infer a union from entries of different value types, so the
