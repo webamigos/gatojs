@@ -93,16 +93,16 @@ locale is not available).
 
 `ctx` is frozen:
 
-| Field                                           | Meaning                                                                                                                          |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `organizationId`                                | A `string` for organization jobs (typed), `undefined` for system jobs. Always from the envelope.                                 |
-| `actorUserId`, `serviceMode`                    | From the origin. Pass them to `trackAudit` so rows written by the job carry them.                                                |
-| `timezone`                                      | For an organization job the organization's effective timezone; for a system job the schedule's resolved zone or the app default. |
-| `enqueuedAt`, `jobId`, `attempt`, `maxAttempts` | For logs. `jobId` is the same on every attempt, so it is also the idempotency key.                                               |
-| `signal`                                        | An `AbortSignal`, aborted on `timeoutMs` and on a forced shutdown.                                                               |
-| `log`                                           | The GatoJS logger.                                                                                                               |
-| `progress(stage)`                               | Records a stage name on the job; a Redis error here is logged and never fails the job.                                           |
-| `enqueue(name, payload, options)`               | `enqueueJob` with the job's own origin (for a follow-up job in the same organization).                                           |
+| Field                                           | Meaning                                                                                                                                  |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizationId`                                | A `string` for organization jobs (typed), `undefined` for system jobs. Always from the envelope.                                         |
+| `actorUserId`, `serviceMode`                    | From the origin. Pass them to `trackAudit` so rows written by the job carry them.                                                        |
+| `timezone`                                      | The organization's timezone, else the app default, else UTC. For a system job the app default, else UTC, never the zone of its schedule. |
+| `enqueuedAt`, `jobId`, `attempt`, `maxAttempts` | For logs. `jobId` is the same on every attempt, so it is also the idempotency key.                                                       |
+| `signal`                                        | An `AbortSignal`, aborted on `timeoutMs` and on a forced shutdown.                                                                       |
+| `log`                                           | The GatoJS logger.                                                                                                                       |
+| `progress(stage)`                               | Records a stage name on the job; a Redis error here is logged and never fails the job.                                                   |
+| `enqueue(name, payload, options)`               | `enqueueJob` with the job's own origin (for a follow-up job in the same organization).                                                   |
 
 A thrown error is retried up to `attempts`. To stop retrying, throw `new JobFailure(message, { retryable: false })` or a
 `DomainError`: both become BullMQ's `UnrecoverableError`. A job name that no handler in the worker knows fails

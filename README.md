@@ -38,6 +38,7 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
    On macOS the container also starts next to a local Postgres on `127.0.0.1:5432`, and `localhost:5432` then reaches the local server;
    `npm create gato-app` moves busy ports on its own and writes them to `.env`.
    `npm run test:integration` and `npm run test:e2e` read the moved ports from `.env`.
+   Integration tests that need Redis run only with `INTEGRATION_REDIS_URL` set; without it they are skipped.
 3. `npx prisma migrate dev --name init` — creates the first migration and the database schema. The project ships without migrations: commit the `prisma/migrations` directory,
    because `npx prisma migrate deploy` (Railway, the `migrate` service in self-hosting) only applies existing migrations and reports "No pending migrations" without them.
 4. `npm run admin:create -- --email <email>` — creates the administrator and the first organization.

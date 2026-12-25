@@ -250,6 +250,8 @@ Pending rows are never deleted automatically; dispatched rows older than 7 days 
    `TZ`. A schedule with `timezone: "organization"` fires per organization, at its local time, through the minute tick
    (`jobs.organization-schedules-tick`); it only starts after it was enabled, looks back at most 2 hours, and skips a
    slot that falls into a skipped DST hour.
+   This decides when the job fires, not `ctx.timezone` in the handler: that is the organization's timezone, else the app
+   default (`timezone` in `src/gato.config.ts`), else UTC; in a system job it is the app default, else UTC.
 5. A schedule removed from the config or disabled is removed from Redis when the worker starts; a restart cannot revive it.
 
 **Draining before a deploy.** There is no pause switch. Send `SIGTERM` (every platform does on deploy): `/health`
@@ -272,6 +274,7 @@ quietly (no retry, no `jobs.failed`).
 ## Tests
 
 `npm test` covers the core seam and the module with no Redis (memory runtime, fake clients). `npm run test:integration`
-runs the outbox, relay, consumer, schedules, heartbeat and admin queries against real Postgres and Redis. The e2e
+runs the outbox, relay, consumer, schedules, heartbeat and admin queries against real Postgres and Redis.
+`INTEGRATION_REDIS_URL` turns on the tests that need Redis; without it they are skipped. The e2e
 suite starts the worker next to the app servers. `npm run verify:modules` (part of `npm run verify`) builds the worker
 bundle, runs the Next-free metafile check and starts the bundle with `--check`.
