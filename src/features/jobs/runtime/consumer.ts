@@ -13,6 +13,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { isFinalJobError } from "@/shared/lib/jobs/final-error";
 import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
+import { resolveTimezone } from "@/shared/lib/timezone";
 import type { RedisConnection } from "./connection";
 import type { FailedReporter } from "./failed-report";
 import {
@@ -42,11 +43,15 @@ export type JobProcessor = (
   signal?: AbortSignal,
 ) => Promise<JobProcessOutcome>;
 
+export interface JobOrganization {
+  timezone: string | null;
+}
+
 export interface JobProcessorOptions {
   registry: Pick<JobRegistry, "job">;
-  organizationExists: (organizationId: string) => Promise<boolean>;
+  findOrganization: (organizationId: string) => Promise<JobOrganization | null>;
   enqueueJob: EnqueueJob;
-  timezone: string;
+  appTimezone?: string;
   log?: Logger;
   tracer?: Tracer;
 }
@@ -58,6 +63,7 @@ interface JobRun {
   registered: RegisteredJob;
   envelope: JobEnvelope;
   payload: Record<string, unknown>;
+  timezone: string;
   signal?: AbortSignal;
 }
 
@@ -68,14 +74,13 @@ export function toProcessorError(error: unknown): unknown {
   return error;
 }
 
-export async function organizationExists(
+export function findOrganization(
   organizationId: string,
-): Promise<boolean> {
-  const organization = await prisma.organization.findUnique({
+): Promise<JobOrganization | null> {
+  return prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { id: true },
+    select: { timezone: true },
   });
-  return organization !== null;
 }
 
 export function createJobProcessor(options: JobProcessorOptions): JobProcessor {
@@ -91,7 +96,7 @@ export function createJobProcessor(options: JobProcessorOptions): JobProcessor {
     const ctx = createJobContext({
       job: run.job,
       envelope: run.envelope,
-      timezone: options.timezone,
+      timezone: run.timezone,
       log,
       enqueueJob: options.enqueueJob,
       signal: control.signal,
@@ -123,37 +128,42 @@ export function createJobProcessor(options: JobProcessorOptions): JobProcessor {
     return registered;
   }
 
-  async function organizationGone(run: JobRun): Promise<boolean> {
-    const { organizationId } = run.envelope;
-    if (
-      organizationId === null ||
-      (await options.organizationExists(organizationId))
-    ) {
-      return false;
-    }
-    log.info("organization gone, job skipped", {
-      job: run.job.name,
-      jobId: run.job.id,
-      organizationId,
-    });
-    return true;
-  }
-
   async function processJob(
     job: ProcessableJob,
     signal?: AbortSignal,
   ): Promise<JobProcessOutcome> {
     const registered = registeredJob(job);
     const { envelope, payload } = parseEnvelope(registered, job.data);
-    const run: JobRun = { job, registered, envelope, payload, signal };
-    if (await organizationGone(run)) {
+    const { organizationId } = envelope;
+    const organization =
+      organizationId === null
+        ? null
+        : await options.findOrganization(organizationId);
+    if (organizationId !== null && organization === null) {
+      log.info("organization gone, job skipped", {
+        job: job.name,
+        jobId: job.id,
+        organizationId,
+      });
       return "skipped";
     }
+    const timezone = resolveTimezone(
+      organization?.timezone,
+      options.appTimezone,
+    );
+    const run: JobRun = {
+      job,
+      registered,
+      envelope,
+      payload,
+      timezone,
+      signal,
+    };
     const span = {
       job: job.name,
       jobId: job.id,
       attempt: job.attemptsMade + 1,
-      organizationId: envelope.organizationId,
+      organizationId,
       trace: envelope.trace,
     };
     await runInJobSpan(tracer, span, () => runInScope(run));
