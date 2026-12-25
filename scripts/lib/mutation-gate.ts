@@ -72,6 +72,13 @@ export function parseGateConfig(text: string, path: string): GateConfig {
   return result.data;
 }
 
+export const GATO_CONFIG = "mutation-gate.json";
+export const PROJECT_CONFIG = "mutation-gate.project.json";
+
+export function entryConfigFile(isRepository: boolean): string {
+  return isRepository ? GATO_CONFIG : PROJECT_CONFIG;
+}
+
 const EMPTY_CONFIG: GateConfig = { critical: [], allowed: [] };
 
 export function mergeGateConfigs(

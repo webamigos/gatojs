@@ -3,8 +3,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  GATO_CONFIG,
   GateConfigError,
+  PROJECT_CONFIG,
   checkMutationGate,
+  entryConfigFile,
   mergeGateConfigs,
   mergeReports,
   parseGateConfig,
@@ -12,9 +15,6 @@ import {
   type MutationReport,
 } from "./lib/mutation-gate";
 import { readTaskMode } from "./lib/read-task-mode";
-
-const GATO_CONFIG = "mutation-gate.json";
-const PROJECT_CONFIG = "mutation-gate.project.json";
 
 const TASK_REPORT_DIR = "reports/mutation-task";
 
@@ -109,18 +109,19 @@ const report = mergeReports(
   ),
 );
 
+const entryConfig = entryConfigFile(isRepository);
 const { violations, stale } = checkMutationGate(report, config);
 
 for (const violation of violations) {
   console.error(`Untested mutant in a critical file: ${violation}`);
 }
 for (const entry of stale) {
-  console.error(`Stale entry in mutation-gate.json: ${entry}`);
+  console.error(`Stale entry in ${entryConfig}: ${entry}`);
 }
 
 if (violations.length > 0 || stale.length > 0) {
   console.error(
-    "Add a test that kills the mutant, or add an entry to mutation-gate.json with a reason (equivalent / message only).",
+    `Add a test that kills the mutant, or add an entry to ${entryConfig} with a reason (equivalent / message only).`,
   );
   process.exit(1);
 }

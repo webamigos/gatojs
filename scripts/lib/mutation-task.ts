@@ -94,6 +94,7 @@ export function taskStrykerConfig(
       related: false,
     },
     jsonReporter: { fileName: `${options.reportDir}/mutation.json` },
+    htmlReporter: { fileName: `${options.reportDir}/mutation.html` },
   };
 }
 

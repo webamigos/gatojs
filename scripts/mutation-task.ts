@@ -20,6 +20,9 @@ import {
 
 const USAGE =
   "Usage: npm run test:mutation:task -- <file>[,<file>…] [--all-lines] [--split <n>] [--no-gate] [--exclude-tests <glob>[,<glob>…]]";
+const MAIN_REF = "origin/main";
+const NO_COMMON_COMMIT =
+  "No common commit with origin/main. Run git fetch origin main, or pass --base <commit>.";
 const REPORT_DIR = "reports/mutation-task";
 const GATE_SCRIPT = path.resolve(import.meta.dirname, "mutation-gate.ts");
 
@@ -69,12 +72,20 @@ function parseArguments(argv: string[]) {
   return { files, options };
 }
 
-function git(args: string[]): string {
+function git(args: string[], messageWhenNotFound?: string): string {
   const result = spawnSync("git", args, { encoding: "utf8" });
+  if (result.status === 1 && messageWhenNotFound !== undefined) {
+    fail(messageWhenNotFound);
+  }
   if (result.status !== 0) {
     fail(result.stderr || `git ${args.join(" ")} failed`);
   }
   return result.stdout;
+}
+
+function commonCommitWithMain(): string {
+  git(["rev-parse", "--verify", "--quiet", MAIN_REF], NO_COMMON_COMMIT);
+  return git(["merge-base", "HEAD", MAIN_REF], NO_COMMON_COMMIT).trim();
 }
 
 function findViteConfig(): string | undefined {
@@ -143,8 +154,7 @@ async function main() {
   const split = options.split;
   const groups = split === undefined ? [files] : splitIntoGroups(files, split);
   const baseConfig = JSON.parse(readFileSync(options.config, "utf8"));
-  const base =
-    options.base ?? git(["merge-base", "HEAD", "origin/main"]).trim();
+  const base = options.base ?? commonCommitWithMain();
   const pathPrefix = git(["rev-parse", "--show-prefix"]).trim();
   const ranges = parseDiffRanges(
     git(["diff", "-U0", base, "--", ...files]),
