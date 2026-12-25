@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { fileURLToPath } from "node:url";
+import { leftOutTestPatterns } from "./scripts/lib/left-out-tests";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -12,6 +13,7 @@ const SHARED_EXCLUDE = [
   ".gato/**",
   ".superpowers/**",
   ".stryker-tmp/**",
+  ...leftOutTestPatterns(),
 ];
 
 export default defineConfig({
