@@ -233,7 +233,7 @@ The present type tests use `de` as the unknown language (`message-overrides.type
 2. Overrides `{ de: { common: { sav: "x" } } }`: `loadMessages("en")` rejects with `MessageOverrideError`, whose message contains `de.common.sav: unknown message key`
 3. Overrides `{ en: { common: { save: "Keep" } } }` and `loadMessages("en")`: the check loads only the languages that the overrides name, so the loaders of `de` and `pl` are never called
 4. Overrides that are not an object (`null`, `"x"`) are refused with `overrides: must be an object keyed by locale`
-5. A language without texts in the registry (`xx`) is refused with `xx: unknown locale`
+5. A language in neither list (`xx`) is refused with `xx: unknown locale`. `{ de: {} }` is accepted also when the registry has no texts for `de`
 6. The `de-en` step of the workflow overrides a real key: `defineMessageOverrides({ de: { common: { save: "Sichern" } } })`
 
 **Mutations to kill:** the languages come from `locales` again; every language is loaded; the check of the object is left out.

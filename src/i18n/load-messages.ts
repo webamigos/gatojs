@@ -6,6 +6,7 @@ import {
   MessageOverrideError,
   messageOverrideProblems,
 } from "./message-overrides";
+import type { MessageLocale } from "./messages.generated";
 
 const OVERRIDES_FILE = "src/gato.messages.ts";
 
@@ -21,7 +22,7 @@ type CheckedOverrides = Partial<Record<string, Messages>>;
 
 let checkedOverrides: Promise<CheckedOverrides> | undefined;
 
-async function loadBaseMessages(locale: Locale): Promise<Messages> {
+async function loadBaseMessages(locale: MessageLocale): Promise<Messages> {
   const { coreMessages, moduleMessages } = serverRegistry;
   const [core, modules] = await Promise.all([
     coreMessages[locale](),
@@ -35,6 +36,15 @@ async function loadBaseMessages(locale: Locale): Promise<Messages> {
   return mergeMessages(core, modules);
 }
 
+function overriddenLocales(overrides: unknown): MessageLocale[] {
+  const registryLocales = Object.keys(
+    serverRegistry.coreMessages,
+  ) as MessageLocale[];
+  return registryLocales.filter((locale) =>
+    Object.hasOwn(Object(overrides), locale),
+  );
+}
+
 async function loadCheckedOverrides(): Promise<CheckedOverrides> {
   const loadOverrides = projectOverridesLoader();
   if (loadOverrides === null) {
@@ -42,7 +52,7 @@ async function loadCheckedOverrides(): Promise<CheckedOverrides> {
   }
   const overrides: unknown = (await loadOverrides()).default;
   const entries = await Promise.all(
-    locales.map(
+    overriddenLocales(overrides).map(
       async (locale) => [locale, await loadBaseMessages(locale)] as const,
     ),
   );
