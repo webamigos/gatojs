@@ -20,11 +20,11 @@ Almost all of these tests check GatoJS files that the project did not change. Ga
 
 ### What runs
 
-| Command                                            | In a project                                                                              | In the GatoJS repository |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------ |
-| `npm test`, `npm run verify`                       | tests of the project, `src/__tests__`, and tests next to a changed or ejected GatoJS file | everything               |
-| `npm run test:integration`                         | the same rule                                                                             | everything               |
-| `npm run test:all`, `npm run test:integration:all` | everything                                                                                | everything               |
+| Command                                            | In a project                                                                                        | In the GatoJS repository |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------ |
+| `npm test`, `npm run verify`                       | tests of the project, tests that check its code, and tests next to a changed or ejected GatoJS file | everything               |
+| `npm run test:integration`                         | the same rule                                                                                       | everything               |
+| `npm run test:all`, `npm run test:integration:all` | everything                                                                                          | everything               |
 
 - A test belongs to GatoJS when its path is in `modules.*.files` of `.gato/state.json`.
 - "Next to a changed file" means: the tests of the same feature (`src/features/<x>`), or of the same directory and its parents up to `src/shared/lib/<x>` or `src/shared/components/<x>` for shared code.
@@ -88,12 +88,13 @@ export function excludePattern(path: string): string;
 - A GatoJS file is changed when its SHA-256 differs from the recorded one, when it is missing, or when it is in `ejected`. Only files under `src/`, `scripts/`, `packages/` and `e2e/` are read.
 - The area of a changed file: `src/features/<x>/`, `src/shared/lib/<x>/`, `src/shared/components/<x>/` and `packages/<x>/` with everything below. For any other file: its directory and the `__tests__` directory in it. Tests in the area run.
 - Tests under `src/__tests__/` always run.
+- A test whose name ends with `.project.test.ts`, `.project.test.tsx` or `.project.integration.test.ts` always runs too. This is the name for a GatoJS test whose result depends on what a project writes: its modules, jobs, webhook payloads, error codes, messages or configuration. It works for the core and for a module.
 - `testsOfSuite`: `integration` is `*.integration.test.ts`, `unit` is the rest.
 - `runsEveryTest` is true in the GatoJS repository, when `GATO_ALL_TESTS` is `true`, and when the arguments have a path or a name filter (an argument that does not start with `-`).
 - `leftOutMessage(1412, "unit")` is `Left out 1412 GatoJS test files that this project did not change. Run them with: npm run test:all`. For one file: `Left out 1 GatoJS test file that this project did not change. Run it with: npm run test:all`. The integration suite names `npm run test:integration:all`.
 - `excludePattern` escapes the characters that a glob reads (`src/app/[locale]/(app)/x.test.tsx`).
 
-`scripts/run-tests.ts` starts Vitest with the arguments it got, passes the paths to leave out to the config in a way that does not depend on the length of a command line, prints the message, and ends with the exit code of Vitest. A run with nothing left to test is green. An unknown suite is an error with exit code 1.
+`scripts/run-tests.ts` starts Vitest with the arguments it got, passes the paths to leave out to the config in a way that does not depend on the length of a command line, prints the message, and ends with the exit code of Vitest. A run with nothing left to test is green: when no integration test is left, the script prints `This project has no integration tests of its own yet.` after the line about the files left out, and does not start Vitest. An unknown suite is an error with exit code 1.
 
 `ci.yml` sets `GATO_ALL_TESTS` to `true` for `verify` and `integration` when the change touches `package-lock.json` or the `gatoVersion` in `.gato/state.json`, and when it cannot tell. The workflows of the GatoJS repository that test an assembled project set it too.
 
