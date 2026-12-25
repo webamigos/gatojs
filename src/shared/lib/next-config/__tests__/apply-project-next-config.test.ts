@@ -289,6 +289,133 @@ describe("applyProjectNextConfig", () => {
   });
 });
 
+describe("applyProjectNextConfig logging", () => {
+  const GATO_PATTERN = /\/api\/storage\/links\//;
+  const PROJECT_PATTERN = /\/api\/health/;
+
+  function loggingAfter(hook: ProjectNextConfig): NextConfig["logging"] {
+    return applyProjectNextConfig(
+      {
+        ...gatoConfig(),
+        logging: { incomingRequests: { ignore: [GATO_PATTERN] } },
+      },
+      hook,
+      "phase-development-server",
+    ).logging;
+  }
+
+  const logging =
+    (own: NextConfig["logging"]): ProjectNextConfig =>
+    (config) => ({ ...config, logging: own });
+
+  it.each<[string, ProjectNextConfig, NextConfig["logging"]]>([
+    [
+      "an identity hook",
+      identity,
+      { incomingRequests: { ignore: [GATO_PATTERN] } },
+    ],
+    [
+      "a hook that removes logging",
+      logging(undefined),
+      { incomingRequests: { ignore: [GATO_PATTERN] } },
+    ],
+    [
+      "a hook that sets another option of logging",
+      logging({ fetches: { fullUrl: true } }),
+      {
+        fetches: { fullUrl: true },
+        incomingRequests: { ignore: [GATO_PATTERN] },
+      },
+    ],
+    [
+      "a hook that turns the log of requests on",
+      logging({ incomingRequests: true }),
+      { incomingRequests: { ignore: [GATO_PATTERN] } },
+    ],
+    [
+      "a hook with an empty incomingRequests",
+      logging({ incomingRequests: {} }),
+      { incomingRequests: { ignore: [GATO_PATTERN] } },
+    ],
+  ])("ignores the links of the storage after %s", (_, hook, expected) => {
+    expect(loggingAfter(hook)).toEqual(expected);
+  });
+
+  it("ignores the links of the storage and the requests of the project", () => {
+    const result = loggingAfter(
+      logging({
+        serverFunctions: false,
+        incomingRequests: { ignore: [PROJECT_PATTERN] },
+      }),
+    );
+
+    expect(result).toEqual({
+      serverFunctions: false,
+      incomingRequests: {
+        ignore: expect.arrayContaining([GATO_PATTERN, PROJECT_PATTERN]),
+      },
+    });
+  });
+
+  it("lists the pattern of GatoJS once when the hook adds its own to it", () => {
+    const result = loggingAfter((config) => {
+      const own = config.logging as {
+        incomingRequests: { ignore: RegExp[] };
+      };
+      return {
+        ...config,
+        logging: {
+          incomingRequests: {
+            ignore: [...own.incomingRequests.ignore, PROJECT_PATTERN],
+          },
+        },
+      };
+    });
+
+    expect(result).toEqual({
+      incomingRequests: { ignore: [GATO_PATTERN, PROJECT_PATTERN] },
+    });
+  });
+
+  it("keeps logging: false", () => {
+    expect(loggingAfter(logging(false))).toBe(false);
+  });
+
+  it("keeps incomingRequests: false with the other options", () => {
+    expect(
+      loggingAfter(
+        logging({ incomingRequests: false, fetches: { fullUrl: true } }),
+      ),
+    ).toEqual({ incomingRequests: false, fetches: { fullUrl: true } });
+  });
+
+  it.each<[string, NextConfig["logging"]]>([
+    ["no logging", undefined],
+    ["the log of requests turned on", { incomingRequests: true }],
+    ["another option of logging", { fetches: { fullUrl: true } }],
+  ])("leaves %s as it is when the GatoJS config has none", (_, own) => {
+    const result = applyProjectNextConfig(
+      gatoConfig(),
+      logging(own),
+      "phase-development-server",
+    );
+
+    expect(result.logging).toEqual(own);
+  });
+
+  it("keeps the logging of the project when the GatoJS config has none", () => {
+    const result = applyProjectNextConfig(
+      gatoConfig(),
+      logging({ incomingRequests: { ignore: [PROJECT_PATTERN] } }),
+      "phase-development-server",
+    );
+
+    expect(result.logging).toEqual({
+      incomingRequests: { ignore: [PROJECT_PATTERN] },
+    });
+  });
+});
+
 const headerEntry = (prefix: string) =>
   fc.record({
     source: fc

@@ -32,7 +32,7 @@ beforeEach(() => {
   mockReadUpload.mockReset();
   mockReadUpload.mockResolvedValue({
     status: 200,
-    body: new Uint8Array([7, 8, 9]),
+    body: new Blob([new Uint8Array([7, 8, 9])]).stream(),
     headers: {
       "Content-Type": "image/png",
       "Content-Disposition": 'inline; filename="a.png"',

@@ -80,6 +80,15 @@ A module sends mail through `sendEmail` from `@/shared/lib/mail` and never touch
 
 Works the same from a command, a subscriber and a job handler (it is worker-safe).
 
+## Store files
+
+Import only `@/features/storage/api` and list `storage` in the `requires` of the module. Every call takes a scope (`organizationScope(context)`), and the namespace of a key is the key of your module.
+
+- **Large files:** write with `putObjectStream`, read with `openObject`. A route checks access first and then answers with `await streamToCaller(stored, request.signal)`; never return `stored.body` directly, because a slow caller would hold the connection to the storage.
+- **Links for a service:** `createReadLink` and `createWriteLink` open one object to a server, for 15 minutes by default and 6 hours at most. Create them in a job or a command and send them only in the signed body of a service call. Never log a link or put it in a job payload, an audit entry or a page. A link cannot be revoked.
+- **Size of a written object:** `s3` does not enforce `maxBytes`. After the service has written, the job reads `objectSize(scope, key)` and deletes an object that is too large.
+- **Deleting too early:** a deleted object can be written again with the same link until its `expiresAt`. Use a new key for every link, and delete a refused object again after `expiresAt`.
+
 ## A list page
 
 A list that can grow reads one page at a time on the server (ADR-114). The state of the list (`page`, `pageSize`, `search`, `sortBy`, `sortDir`, your filters) is in the URL. Models: `src/features/users/` (the table and its state) and `src/features/organizations/` (stable cells, two reads next to the list).

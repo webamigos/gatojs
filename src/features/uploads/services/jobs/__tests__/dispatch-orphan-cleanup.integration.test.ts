@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { rm } from "node:fs/promises";
+import { mkdir, readdir, rm, utimes, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { storageRoot, enqueueJob } = await vi.hoisted(async () => {
@@ -135,6 +136,32 @@ describe("dispatchOrphanCleanup with Postgres and local storage", () => {
 
     expect(await exists(`orgs/${DELETED_ID}/editor-image/gone.txt`)).toBe(true);
   });
+
+  it.each([true, false])(
+    "removes the unfinished write of 25 hours and keeps the one of 23 hours with purging set to %s",
+    async (purgeDeletedOrganizations) => {
+      const key = `orgs/${orgA.id}/editor-image`;
+      const directory = join(storageRoot, key);
+      const stale = ".gato-write-0b6f2c5e-3d1a-4f7b-9c8d-1e2f3a4b5c6d";
+      const running = ".gato-write-1b6f2c5e-3d1a-4f7b-9c8d-1e2f3a4b5c6d";
+      const hoursAgo = (hours: number) =>
+        new Date(Date.now() - hours * 3_600_000);
+      await mkdir(directory, { recursive: true });
+      await writeFile(join(directory, stale), "x");
+      await writeFile(join(directory, running), "x");
+      await put(`${key}/old.txt`);
+      await utimes(join(directory, stale), hoursAgo(25), hoursAgo(25));
+      await utimes(join(directory, running), hoursAgo(23), hoursAgo(23));
+      await utimes(join(directory, "old.txt"), hoursAgo(25), hoursAgo(25));
+
+      await dispatchOrphanCleanup(
+        { ...settings, purgeDeletedOrganizations },
+        createTestJobContext(),
+      );
+
+      expect((await readdir(directory)).sort()).toEqual([running, "old.txt"]);
+    },
+  );
 
   it("purges nothing when the Organization table is empty", async () => {
     await put(`orgs/${DELETED_ID}/editor-image/gone.txt`);

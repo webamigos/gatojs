@@ -4,8 +4,17 @@ import type {
   PrefixPage,
   StoredObject,
 } from "../contracts/storage.types";
+import { writeExactLength } from "../services/exact-length-write";
+import {
+  linkLifetime,
+  readLinkTo,
+  writeLinkLifetime,
+  writeLinkTo,
+} from "../services/link-options";
+import { StorageObjectExistsError } from "../services/storage-errors";
 
 const DEFAULT_PAGE_SIZE = 2;
+const LINK_ORIGIN = "https://storage.invalid/";
 
 type Entry = { object: StoredObject; lastModified: Date };
 
@@ -30,6 +39,19 @@ function paginate<T>(
     return { page, cursor: cursorOf(last) };
   }
   return { page };
+}
+
+async function collect(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(body).arrayBuffer());
+}
+
+function streamOf(content: Uint8Array): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new Uint8Array(content));
+      controller.close();
+    },
+  });
 }
 
 export function createInMemoryStorage(options?: {
@@ -57,6 +79,33 @@ export function createInMemoryStorage(options?: {
       return {
         body: new Uint8Array(entry.object.body),
         contentType: entry.object.contentType,
+      };
+    },
+    async putStream(key, body, options) {
+      const refuseTakenKey = () => {
+        if (options.ifAbsent && entries.has(key)) {
+          throw new StorageObjectExistsError();
+        }
+      };
+      await writeExactLength(body, options, async (exactBody) => {
+        refuseTakenKey();
+        const received = await collect(exactBody);
+        refuseTakenKey();
+        entries.set(key, {
+          object: { body: received, contentType: options.contentType },
+          lastModified: new Date(),
+        });
+      });
+    },
+    async getStream(key) {
+      const entry = entries.get(key);
+      if (!entry) {
+        return null;
+      }
+      return {
+        body: streamOf(entry.object.body),
+        contentType: entry.object.contentType,
+        contentLength: entry.object.body.byteLength,
       };
     },
     async size(key) {
@@ -99,6 +148,19 @@ export function createInMemoryStorage(options?: {
         (item) => item,
       );
       return { prefixes: page, cursor: next };
+    },
+    async readLink(key, options) {
+      return readLinkTo(`${LINK_ORIGIN}${key}`, linkLifetime(options));
+    },
+    async writeLink(key, options) {
+      return writeLinkTo(
+        `${LINK_ORIGIN}${key}`,
+        writeLinkLifetime(options),
+        options.contentType,
+      );
+    },
+    async deleteStaleWrites() {
+      return 0;
     },
     seed(key, lastModified) {
       entries.set(key, {

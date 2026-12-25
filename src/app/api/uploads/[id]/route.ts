@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { streamToCaller } from "@/features/storage/api";
 import { readUploadForDownload } from "@/features/uploads/services/read-upload";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 
 export const runtime = "nodejs";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   if (!isModuleEnabled("uploads")) {
@@ -16,7 +17,7 @@ export async function GET(
   if (result.status === 404) {
     return new NextResponse(null, { status: 404 });
   }
-  return new NextResponse(Buffer.from(result.body), {
+  return new NextResponse(await streamToCaller(result, request.signal), {
     status: 200,
     headers: result.headers,
   });

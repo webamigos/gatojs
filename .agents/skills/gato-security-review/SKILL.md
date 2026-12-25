@@ -85,10 +85,11 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 ### 5. Uploads and storage
 
 - Applies when the `uploads` module is installed; otherwise "not applicable: module not installed".
-- Every upload goes through `validateUpload` (size, sniffed type, allow-list per purpose).
+- Every upload goes through `validateUpload` (size, sniffed type, allow-list per purpose), on the multipart and on the raw route.
 - Storage keys are generated, never taken from user input; paths go through `isPathInside`.
 - Downloads set `Content-Disposition` through the module's helper.
-- A new purpose does not allow `image/svg+xml`, `text/html` or another `FORBIDDEN_MIME_TYPES` entry.
+- A new purpose does not allow a type that `isForbiddenMimeType` refuses (HTML, CSS, scripts, XML with SVG), in `mimeTypes` or `textFormats`.
+- A text format without `startsWith` is only checked by its extension and for zero bytes; use it only for formats without a signature, such as CSV.
 - S3 buckets are private.
 
 ### 6. API keys and encryption

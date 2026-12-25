@@ -1,20 +1,37 @@
+import { randomUUID } from "node:crypto";
 import {
+  type FileHandle,
+  link,
   mkdir,
+  open,
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
   stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import type { Readable } from "node:stream";
+import { logger } from "@/shared/lib/logger";
 import type {
   ObjectPage,
   ObjectStorage,
   PrefixPage,
   StoredObjectInfo,
+  StoredObjectStream,
 } from "../contracts/storage.types";
+import { writeExactLength } from "./exact-length-write";
+import {
+  linkLifetime,
+  readLinkTo,
+  writeLinkLifetime,
+  writeLinkTo,
+} from "./link-options";
 import { isPathInside } from "./path-inside";
+import { StorageObjectExistsError } from "./storage-errors";
+import { toNodeStream, toWebStream } from "./web-stream";
 
 export class InvalidStorageKeyError extends Error {
   constructor() {
@@ -39,6 +56,12 @@ export function resolveObjectPath(root: string, key: string): string {
 }
 
 const LIST_PAGE_SIZE = 1000;
+const TEMPORARY_NAME =
+  /^\.gato-write-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+function temporaryPathNextTo(objectPath: string): string {
+  return path.join(path.dirname(objectPath), `.gato-write-${randomUUID()}`);
+}
 
 function assertValidPrefix(prefix: string): void {
   if (
@@ -54,15 +77,18 @@ function directoryPartOf(prefix: string): string {
   return prefix.slice(0, prefix.lastIndexOf("/") + 1);
 }
 
-async function resolveListingDirectory(
+interface DirectoryLocation {
+  realRoot: string;
+  directory: string;
+}
+
+async function resolveDirectory(
   root: string,
-  prefix: string,
-): Promise<{ realRoot: string; directory: string } | null> {
-  assertValidPrefix(prefix);
-  const directoryKey = directoryPartOf(prefix);
+  directoryPath: string,
+): Promise<DirectoryLocation | null> {
   try {
     const realRoot = await realpath(root);
-    const directory = await realpath(path.resolve(root, directoryKey));
+    const directory = await realpath(directoryPath);
     const info = await stat(directory);
     if (!info.isDirectory() || !isPathInside(realRoot, directory)) {
       return null;
@@ -74,6 +100,14 @@ async function resolveListingDirectory(
     }
     throw error;
   }
+}
+
+async function resolveListingDirectory(
+  root: string,
+  prefix: string,
+): Promise<DirectoryLocation | null> {
+  assertValidPrefix(prefix);
+  return resolveDirectory(root, path.resolve(root, directoryPartOf(prefix)));
 }
 
 function keyOf(realRoot: string, absolutePath: string): string {
@@ -91,7 +125,7 @@ async function collectKeys(
     const entryPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       await collectKeys(realRoot, entryPath, prefix, into);
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() && !TEMPORARY_NAME.test(entry.name)) {
       const key = keyOf(realRoot, entryPath);
       if (key.startsWith(prefix)) {
         into.push(key);
@@ -112,6 +146,37 @@ function pageAfter(
     slice: sorted.slice(0, LIST_PAGE_SIZE),
     cursor: hasMore ? sorted[LIST_PAGE_SIZE - 1] : undefined,
   };
+}
+
+async function* temporaryFilesIn(directory: string): AsyncGenerator<string> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      yield* temporaryFilesIn(entryPath);
+    } else if (entry.isFile() && TEMPORARY_NAME.test(entry.name)) {
+      yield entryPath;
+    }
+  }
+}
+
+async function deleteStaleWritesUnder(
+  root: string,
+  olderThan: Date,
+): Promise<number> {
+  const location = await resolveDirectory(root, root);
+  if (location === null) {
+    return 0;
+  }
+  let deleted = 0;
+  for await (const file of temporaryFilesIn(location.directory)) {
+    const modified = await modifiedAt(file);
+    if (modified !== null && modified < olderThan) {
+      await rm(file, { force: true });
+      deleted += 1;
+    }
+  }
+  return deleted;
 }
 
 async function listObjectsUnder(
@@ -159,12 +224,126 @@ function isMissingObjectError(error: unknown): boolean {
   return code === "ENOENT" || code === "ENOTDIR" || code === "EISDIR";
 }
 
-export function createLocalStorage(root: string): ObjectStorage {
+async function removeTemporaryFile(temporaryPath: string): Promise<void> {
+  try {
+    await rm(temporaryPath, { force: true });
+  } catch (error) {
+    logger.error("[STORAGE] Failed to remove a temporary file", {
+      path: temporaryPath,
+      err: error,
+    });
+  }
+}
+
+async function linkToFreeName(
+  temporaryPath: string,
+  objectPath: string,
+): Promise<void> {
+  try {
+    await link(temporaryPath, objectPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new StorageObjectExistsError();
+    }
+    throw error;
+  }
+  await removeTemporaryFile(temporaryPath);
+}
+
+async function writeThenPlace(
+  objectPath: string,
+  content: Uint8Array | Readable,
+  place: (temporaryPath: string, objectPath: string) => Promise<void>,
+  onFailure?: (error: unknown) => void,
+): Promise<void> {
+  await mkdir(path.dirname(objectPath), { recursive: true });
+  const temporaryPath = temporaryPathNextTo(objectPath);
+  try {
+    await writeFile(temporaryPath, content);
+    await place(temporaryPath, objectPath);
+  } catch (error) {
+    onFailure?.(error);
+    await removeTemporaryFile(temporaryPath);
+    throw error;
+  }
+}
+
+async function modifiedAt(file: string): Promise<Date | null> {
+  try {
+    return (await stat(file)).mtime;
+  } catch (error) {
+    if (isMissingObjectError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function sizeOnDisk(objectPath: string): Promise<number | null> {
+  try {
+    const info = await stat(objectPath);
+    return info.isFile() ? info.size : null;
+  } catch (error) {
+    if (isMissingObjectError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function writeToFreeName(
+  objectPath: string,
+  body: ReadableStream<Uint8Array>,
+  onFailure: (error: unknown) => void,
+): Promise<void> {
+  if ((await sizeOnDisk(objectPath)) !== null) {
+    throw new StorageObjectExistsError();
+  }
+  await writeThenPlace(
+    objectPath,
+    toNodeStream(body),
+    linkToFreeName,
+    onFailure,
+  );
+}
+
+const localStorages = new WeakSet<ObjectStorage>();
+
+export function isLocalStorage(storage: ObjectStorage): boolean {
+  return localStorages.has(storage);
+}
+
+async function fileSize(handle: FileHandle): Promise<number | null> {
+  const info = await handle.stat();
+  return info.isFile() ? info.size : null;
+}
+
+async function openFileStream(
+  objectPath: string,
+): Promise<StoredObjectStream | null> {
+  const handle = await open(objectPath, "r");
+  let contentLength: number | null = null;
+  try {
+    contentLength = await fileSize(handle);
+  } finally {
+    if (contentLength === null) {
+      await handle.close();
+    }
+  }
+  if (contentLength === null) {
+    return null;
+  }
   return {
+    body: toWebStream(handle.createReadStream()),
+    contentType: undefined,
+    contentLength,
+  };
+}
+
+export function createLocalStorage(root: string): ObjectStorage {
+  const storage: ObjectStorage = {
     async put(key, body) {
-      const objectPath = resolveObjectPath(root, key);
-      await mkdir(path.dirname(objectPath), { recursive: true });
-      await writeFile(objectPath, body);
+      await writeThenPlace(resolveObjectPath(root, key), body, rename);
     },
     async get(key) {
       const objectPath = resolveObjectPath(root, key);
@@ -177,17 +356,35 @@ export function createLocalStorage(root: string): ObjectStorage {
         throw error;
       }
     },
-    async size(key) {
+    async putStream(key, body, options) {
+      await writeExactLength(body, options, async (exactBody, upload) => {
+        const objectPath = resolveObjectPath(root, key);
+        const onFailure = (error: unknown) => upload.abort(error);
+        if (options.ifAbsent) {
+          await writeToFreeName(objectPath, exactBody, onFailure);
+        } else {
+          await writeThenPlace(
+            objectPath,
+            toNodeStream(exactBody),
+            rename,
+            onFailure,
+          );
+        }
+      });
+    },
+    async getStream(key) {
       const objectPath = resolveObjectPath(root, key);
       try {
-        const info = await stat(objectPath);
-        return info.isFile() ? info.size : null;
+        return await openFileStream(objectPath);
       } catch (error) {
         if (isMissingObjectError(error)) {
           return null;
         }
         throw error;
       }
+    },
+    async size(key) {
+      return sizeOnDisk(resolveObjectPath(root, key));
     },
     async delete(key) {
       await rm(resolveObjectPath(root, key), { force: true });
@@ -198,5 +395,33 @@ export function createLocalStorage(root: string): ObjectStorage {
     listPrefixes(prefix, cursor) {
       return listPrefixesUnder(root, prefix, cursor);
     },
+    async readLink(key, options) {
+      const lifetime = linkLifetime(options);
+      const { localLinkUrl } = await import("./local-link-url");
+      const url = localLinkUrl({
+        direction: "read",
+        key,
+        expiresAt: lifetime.expiresAt,
+      });
+      return readLinkTo(url, lifetime);
+    },
+    async writeLink(key, options) {
+      const lifetime = writeLinkLifetime(options);
+      const { contentType, maxBytes } = options;
+      const { localLinkUrl } = await import("./local-link-url");
+      const url = localLinkUrl({
+        direction: "write",
+        key,
+        expiresAt: lifetime.expiresAt,
+        contentType,
+        maxBytes,
+      });
+      return writeLinkTo(url, lifetime, contentType);
+    },
+    deleteStaleWrites(olderThan) {
+      return deleteStaleWritesUnder(root, olderThan);
+    },
   };
+  localStorages.add(storage);
+  return storage;
 }
