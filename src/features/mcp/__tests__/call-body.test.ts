@@ -124,6 +124,16 @@ describe("the time for a body", () => {
     expect(answered.mock.calls).toEqual([[{ kind: "timeout" }]]);
   });
 
+  it("has no end when the limits name none", async () => {
+    const { body, finishWith } = openBody('{"a":');
+    const reading = readCallBody(requestWith(body), TEN_BYTES);
+
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    finishWith("1}");
+
+    expect(await reading).toEqual({ kind: "call", call: { a: 1 } });
+  });
+
   it("is one second for a call over its limit", async () => {
     const { body, finishWith } = openBody('{"a":');
     const intime = readCallBody(requestWith(body), BODY_OF_A_LIMITED_CALL);

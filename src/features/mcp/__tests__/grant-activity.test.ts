@@ -152,8 +152,14 @@ describe("writing the last use of a grant", () => {
 
     await expect(hasWritten(GRANT)).resolves.toBe(true);
 
-    expect(logs.records.filter(({ level }) => level === "error")).toHaveLength(
-      1,
-    );
+    expect(logs.records).toMatchObject([
+      {
+        level: "error",
+        message: "[MCP] The last use of an app could not be stored",
+        attributes: {
+          organizationId: "0190a000-0000-7000-8000-0000000000b1",
+        },
+      },
+    ]);
   });
 });
