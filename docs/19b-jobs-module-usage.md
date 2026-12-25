@@ -104,6 +104,9 @@ locale is not available).
 | `progress(stage)`                               | Records a stage name on the job; a Redis error here is logged and never fails the job.                                                                                                                                              |
 | `enqueue(name, payload, options)`               | `enqueueJob` with the job's own origin (for a follow-up job in the same organization).                                                                                                                                              |
 
+A system job enqueued with `ctx.enqueue` has no schedule. Its `timezone` is the app default, as with "Run now",
+even when the job that enqueued it was started by a schedule with its own zone.
+
 A thrown error is retried up to `attempts`. To stop retrying, throw `new JobFailure(message, { retryable: false })` or a
 `DomainError`: both become BullMQ's `UnrecoverableError`. A job name that no handler in the worker knows fails
 unrecoverably. After the last attempt an organization job emits [`jobs.failed`](#reacting-to-a-failed-job).
@@ -406,6 +409,7 @@ expect(runs).toEqual([
 - `createMemoryJobRuntime({ registry, timezone? })` records every enqueue in `runtime.entries` and `drain()` runs the
   pending jobs through the real envelope check, retries and `JobFailure` handling, inside the organization scope, and
   returns `{ job, jobId, status, attempts, error }` for each. Payloads are serialized as JSON first, as in production.
+  It uses one zone for every job: `timezone`, `UTC` by default. It does not read the zone of an organization or a schedule.
 - `createTestJobContext({ organizationId?, actorUserId?, serviceMode?, timezone?, enqueuedAt? })` gives a handler
   context for calling `run` or a service directly; it records `ctx.enqueued` and `ctx.stages`.
 - Test idempotency by running the handler twice. Test an isolation case with two organizations: the job for one must not
