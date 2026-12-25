@@ -60,12 +60,22 @@ Seams:
 3. The stream fails after the first chunk -> the same error is thrown, no object and no temporary file is left.
 4. A key of another organization -> `StorageScopeError`, for each of the three functions.
 5. A missing object -> `openObject` returns `null`, `objectSize` returns `null`.
+6. The stream ends after 5 bytes with `contentLength: 6` -> `StorageLengthError`, no object and no temporary file.
+7. The key already holds `old`, and a new stream fails, is too long or is too short -> `openObject` still returns `old`.
+8. The seventh byte comes in its own chunk, after the first six -> `StorageLengthError` and no object, also for `s3`. Measured in T0: S3 accepts the object as soon as `Content-Length` bytes have arrived, so the last bytes may leave only after the source has ended.
+9. `contentLength: 0` and an empty stream -> an object of 0 bytes. `-1`, `1.5` and `NaN` -> `StorageLengthError` before the first read of the stream.
+10. `openObject` returns `{ body: ReadableStream<Uint8Array>, contentType: string | undefined, contentLength: number | undefined }`. `s3` returns the content type that was stored; `local` returns `undefined`, as `getObject` does.
+11. A reader cancels the stream of `openObject` in the middle -> the file handle (`local`) or the connection (`s3`) is closed.
+12. `listObjects` never returns a temporary file of a write that is still running.
 
 ### Mutations to kill
 
 - Removing the scope check from one function -> 4.
 - Writing straight to the final path instead of a temporary file and a rename -> 3.
 - Accepting a longer stream -> 2.
+- Sending the last bytes before the end of the source is known -> 8.
+- Accepting a shorter stream -> 6.
+- Deleting the key after a failed write -> 7.
 
 ## T2. Links for a service
 
