@@ -13,10 +13,10 @@
   "defaultLocale": "pl",
   "modules": {
     "api-keys": {
-      "version": "0.10.2",
+      "version": "0.10.3",
       "manifest": {
         "name": "api-keys",
-        "version": "0.10.2",
+        "version": "0.10.3",
         "description": "Organization API keys: ApiKey model, peppered secret and scopes",
         "requires": [],
         "requiresCore": ">=0.83.0",
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.91.2",
+      "version": "0.91.3",
       "manifest": {
         "name": "core",
-        "version": "0.91.2",
+        "version": "0.91.3",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -373,10 +373,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.8",
+      "version": "0.15.9",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.8",
+        "version": "0.15.9",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.91.2",
@@ -736,10 +736,10 @@
       "files": {}
     },
     "webhooks": {
-      "version": "0.1.3",
+      "version": "0.1.4",
       "manifest": {
         "name": "webhooks",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "description": "Outbound webhooks: organization endpoints with sealed signing secrets that receive selected events",
         "requires": [
           "jobs",
