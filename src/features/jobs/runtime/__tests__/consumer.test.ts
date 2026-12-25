@@ -549,6 +549,27 @@ describe("createJobProcessor: ctx.timezone", () => {
     },
   );
 
+  it("is the app default for a scheduled system job when the processor knows no schedule zones", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const processor = createJobProcessor({
+      registry: registryOf(systemJob(run)),
+      findOrganization: async () => null,
+      enqueueJob: noEnqueue,
+      appTimezone: "Europe/Warsaw",
+      log: recordingLogger(),
+    });
+
+    const outcome = await processor(
+      fakeJob(systemEnvelope(), {
+        name: "x.sys",
+        repeatJobKey: "reports.daily",
+      }).job,
+    );
+
+    expect(outcome).toBe("completed");
+    expect(timezones).toStrictEqual(["Europe/Warsaw"]);
+  });
+
   it("is UTC for a system job without an app timezone", async () => {
     const { timezones, run } = timezoneRecorder();
     const { processor } = setup({ jobs: [systemJob(run)] });

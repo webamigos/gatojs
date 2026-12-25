@@ -10,6 +10,7 @@ import type { StartWorkerDeps } from "@/features/jobs/worker/start";
 const ORGANIZATION_JOB = "jobs.timezone-probe";
 const SYSTEM_JOB = "jobs.system-timezone-probe";
 const SCHEDULE = "jobs.nightly-probe";
+const SECOND_SCHEDULE = "jobs.weekly-probe";
 
 const { state } = vi.hoisted(() => ({
   state: {
@@ -42,7 +43,14 @@ vi.mock("@/server-registry.generated", async (importOriginal) => ({
   logSinks: [],
 }));
 vi.mock("@/shared/lib/prisma", () => ({
-  prisma: { organization: { findUnique: async () => state.organization } },
+  prisma: {
+    organization: {
+      findUnique: async ({ select }: { select: Record<string, boolean> }) =>
+        state.organization === null
+          ? null
+          : selectedColumns(state.organization, select),
+    },
+  },
 }));
 vi.mock("@/features/jobs/runtime/consumer", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -57,6 +65,15 @@ vi.mock("@/features/jobs/worker/start", async (importOriginal) => ({
     state.deps = deps;
   },
 }));
+
+function selectedColumns(
+  row: Record<string, unknown>,
+  select: Record<string, boolean>,
+) {
+  return Object.fromEntries(
+    Object.entries(row).filter(([column]) => select[column] === true),
+  );
+}
 
 function probe(scope: "organization" | "system") {
   return {
@@ -119,6 +136,18 @@ function nightly(definition: { timezone?: string } = {}) {
       cron: "0 3 * * *",
       enabledByDefault: true,
       ...definition,
+    },
+  };
+}
+
+function nightlyInTokyoAndWeeklyInNewYork() {
+  return {
+    ...nightly({ timezone: "Asia/Tokyo" }),
+    [SECOND_SCHEDULE]: {
+      job: SYSTEM_JOB,
+      cron: "0 4 * * 1",
+      enabledByDefault: true,
+      timezone: "America/New_York",
     },
   };
 }
@@ -221,6 +250,26 @@ it("a system job of a schedule disabled in the gato config gets the app timezone
   state.scheduleOverrides = { [SCHEDULE]: { enabled: false } };
 
   expect(await runJob(SYSTEM_JOB, null, SCHEDULE)).toBe("completed");
+
+  expect(state.seen).toStrictEqual(["Europe/Warsaw"]);
+}, 60_000);
+
+it("a system job gets the zone of the schedule that started it when another schedule has a different zone", async () => {
+  state.timezone = "Europe/Warsaw";
+  state.schedules = nightlyInTokyoAndWeeklyInNewYork();
+
+  expect(await runJob(SYSTEM_JOB, null, SECOND_SCHEDULE)).toBe("completed");
+
+  expect(state.seen).toStrictEqual(["America/New_York"]);
+}, 60_000);
+
+it("a system job of an unknown schedule gets the app timezone, not the zone of another schedule", async () => {
+  state.timezone = "Europe/Warsaw";
+  state.schedules = nightlyInTokyoAndWeeklyInNewYork();
+
+  expect(await runJob(SYSTEM_JOB, null, "jobs.removed-probe")).toBe(
+    "completed",
+  );
 
   expect(state.seen).toStrictEqual(["Europe/Warsaw"]);
 }, 60_000);
