@@ -23,11 +23,14 @@ export const STEP = z.object({ step: z.number() });
 export interface Work {
   arrival: Arrival;
   openAnswer(status?: number): Promise<void>;
+  openAnswerWithoutLength(): Promise<void>;
   write(part: string | Uint8Array): Promise<void>;
   pour(part: string): void;
   unsentBytes(): number;
   end(part?: string): void;
+  endWithoutClosing(part: string): void;
   cut(): void;
+  reset(): void;
   closesWithinOneSecond(): Promise<boolean>;
 }
 
@@ -54,6 +57,12 @@ function workOf(arrival: Arrival, response: http.ServerResponse): Work {
       response.flushHeaders();
       await settle();
     },
+    async openAnswerWithoutLength() {
+      response.useChunkedEncodingByDefault = false;
+      response.writeHead(200, { Connection: "close" });
+      response.flushHeaders();
+      await settle();
+    },
     async write(part) {
       await new Promise<void>((resolve) => {
         response.write(part, () => resolve());
@@ -67,8 +76,15 @@ function workOf(arrival: Arrival, response: http.ServerResponse): Work {
     end(part) {
       response.end(part);
     },
+    endWithoutClosing(part) {
+      response.write(part);
+      socket?.write("0\r\n\r\n");
+    },
     cut() {
       socket?.destroy();
+    },
+    reset() {
+      socket?.resetAndDestroy();
     },
     async closesWithinOneSecond() {
       for (let poll = 0; poll < CLOSE_POLLS; poll += 1) {

@@ -468,12 +468,321 @@ describe("usePolledState in a hidden tab", () => {
 
     await changeTab("hidden");
     await changeTab("visible");
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await advance(7999);
+    expect(load).toHaveBeenCalledTimes(2);
+    await advance(1);
     expect(load).toHaveBeenCalledTimes(3);
 
     await advance(15_999);
     expect(load).toHaveBeenCalledTimes(3);
     await advance(1);
     expect(load).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("usePolledState in a tab hidden after a failure", () => {
+  it("keeps the delay across four quick returns", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(HALF);
+    const { result } = renderPolledState(load);
+    await advance(2000);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await changeTab("hidden");
+    await advance(25);
+    await changeTab("visible");
+    await changeTab("hidden");
+    await advance(25);
+    await changeTab("visible");
+    await changeTab("hidden");
+    await advance(25);
+    await changeTab("visible");
+    await changeTab("hidden");
+    await advance(25);
+    await changeTab("visible");
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(result.current.failed).toBe(false);
+
+    await advance(3899);
+    expect(load).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toEqual({ status: "running", progress: 50 });
+
+    await advance(1999);
+    expect(load).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not fail for good when the tab keeps coming back", async () => {
+    const load = vi.fn<Load>().mockRejectedValue(new Error("offline"));
+    const { result } = renderPolledState(load);
+    await advance(2000);
+
+    await changeTab("hidden");
+    await changeTab("visible");
+    await changeTab("hidden");
+    await changeTab("visible");
+    await changeTab("hidden");
+    await changeTab("visible");
+    await changeTab("hidden");
+    await changeTab("visible");
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(result.current.failed).toBe(false);
+  });
+
+  it("calls once and at once on return when the delay is over", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(HALF);
+    renderPolledState(load);
+    await advance(2000);
+
+    await changeTab("hidden");
+    await advance(4000);
+    expect(load).toHaveBeenCalledTimes(1);
+    await changeTab("visible");
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await advance(1999);
+    expect(load).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("counts the delay from a failure that arrives in the hidden tab", async () => {
+    const slow = deferred();
+    const load = vi
+      .fn<Load>()
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(HALF);
+    renderPolledState(load);
+    await advance(2000);
+    await changeTab("hidden");
+    await settle(() => slow.reject(new Error("offline")));
+
+    await advance(1000);
+    await changeTab("visible");
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await advance(2999);
+    expect(load).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("calls at once on return again after a success", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(HALF);
+    renderPolledState(load);
+    await advance(6000);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await changeTab("hidden");
+    await changeTab("visible");
+
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not hold back a refresh made in the hidden tab", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue(HALF);
+    const { result } = renderPolledState(load);
+    await advance(2000);
+    await changeTab("hidden");
+
+    await settle(() => result.current.refresh());
+    await changeTab("visible");
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("usePolledState with a load that does not settle", () => {
+  const never = (): Promise<Work> => new Promise(() => {});
+
+  it("gives the call up after 30 seconds and tries again 4 seconds later", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockImplementationOnce(never)
+      .mockResolvedValue(DONE);
+    const { result } = renderPolledState(load);
+    await advance(2000);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await advance(33_999);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(result.current.failed).toBe(false);
+    await advance(1);
+
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toEqual({ status: "done", progress: 100 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("still takes an answer after 29 999 ms", async () => {
+    const slow = deferred();
+    const load = vi
+      .fn<Load>()
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(ALMOST);
+    const { result } = renderPolledState(load);
+    await advance(2000);
+    await advance(29_999);
+
+    await settle(() => slow.resolve(HALF));
+    expect(result.current.state).toEqual({ status: "running", progress: 50 });
+
+    await advance(1999);
+    expect(load).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores the late answer", async () => {
+    const slow = deferred();
+    const load = vi
+      .fn<Load>()
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(HALF);
+    const { result } = renderPolledState(load);
+    await advance(33_000);
+
+    await settle(() => slow.resolve(DONE));
+    expect(result.current.state).toEqual({ status: "running", progress: 0 });
+
+    await advance(2999);
+    expect(load).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(result.current.state).toEqual({ status: "running", progress: 50 });
+  });
+
+  it("does not count the late failure of the same call again", async () => {
+    const slow = deferred();
+    const load = vi
+      .fn<Load>()
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(HALF);
+    renderPolledState(load);
+    await advance(33_000);
+
+    await settle(() => slow.reject(new Error("too late")));
+
+    await advance(2999);
+    expect(load).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails after five such calls", async () => {
+    const load = vi.fn<Load>().mockImplementation(never);
+    const { result } = renderPolledState(load);
+
+    await advance(209_999);
+    expect(load).toHaveBeenCalledTimes(5);
+    expect(result.current.failed).toBe(false);
+    await advance(1);
+    expect(result.current.failed).toBe(true);
+    expect(result.current.state).toEqual({ status: "running", progress: 0 });
+
+    await advance(600_000);
+    expect(load).toHaveBeenCalledTimes(5);
+  });
+
+  it("gives a refresh its own 30 seconds", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockImplementationOnce(never)
+      .mockImplementationOnce(never)
+      .mockResolvedValue(HALF);
+    const { result } = renderPolledState(load);
+    await advance(22_000);
+
+    await settle(() => result.current.refresh());
+    expect(load).toHaveBeenCalledTimes(2);
+
+    await advance(33_999);
+    expect(load).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives the call up also in a hidden tab", async () => {
+    const load = vi
+      .fn<Load>()
+      .mockImplementationOnce(never)
+      .mockResolvedValue(HALF);
+    renderPolledState(load);
+    await advance(2000);
+    await changeTab("hidden");
+    await advance(600_000);
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await changeTab("visible");
+
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("usePolledState with a wrong interval", () => {
+  it.each([999, 1, 0, -1, -5000, Number.NaN])(
+    "treats %d as 1 000 ms",
+    async (intervalMs) => {
+      const load = vi.fn<Load>().mockResolvedValue(HALF);
+      renderHook(() =>
+        usePolledState({ initial: QUEUED, load, isDone, intervalMs }),
+      );
+
+      await advance(999);
+      expect(load).toHaveBeenCalledTimes(0);
+      await advance(1);
+      expect(load).toHaveBeenCalledTimes(1);
+      await advance(999);
+      expect(load).toHaveBeenCalledTimes(1);
+      await advance(1);
+      expect(load).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("still waits 4 seconds after a failure", async () => {
+    const load = vi.fn<Load>().mockRejectedValue(new Error("offline"));
+    renderHook(() =>
+      usePolledState({
+        initial: QUEUED,
+        load,
+        isDone,
+        intervalMs: Number.NaN,
+      }),
+    );
+
+    await advance(4999);
+    expect(load).toHaveBeenCalledTimes(1);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps 1 001 ms as it is", async () => {
+    const load = vi.fn<Load>().mockResolvedValue(HALF);
+    renderHook(() =>
+      usePolledState({ initial: QUEUED, load, isDone, intervalMs: 1001 }),
+    );
+
+    await advance(1000);
+    expect(load).toHaveBeenCalledTimes(0);
+    await advance(1);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
 

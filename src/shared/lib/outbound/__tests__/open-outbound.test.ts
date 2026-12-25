@@ -56,6 +56,27 @@ function errorOf(work: Promise<unknown>): Promise<unknown> {
   );
 }
 
+const BROKEN_BODIES: [string, string][] = [
+  [
+    "in chunks",
+    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nfirst\r\n",
+  ],
+  [
+    "that ends with the connection",
+    "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nfirst",
+  ],
+  [
+    "shorter than its length",
+    "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nfirst",
+  ],
+];
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 afterEach(async () => {
   await Promise.all(running.splice(0).map((server) => server.stop()));
 });
@@ -217,4 +238,48 @@ describe("openOutbound", () => {
     expect(clear).toHaveBeenCalled();
     clear.mockRestore();
   });
+});
+
+describe("openOutbound to a connection reset before the body is read", () => {
+  it("gives the whole body when it was complete", async () => {
+    const reset = Promise.withResolvers<void>();
+    const server = await serve((response) => {
+      const { socket } = response;
+      socket?.write(
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nfirst\r\n0\r\n\r\n",
+      );
+      setTimeout(() => {
+        socket?.resetAndDestroy();
+        reset.resolve();
+      }, 50);
+    });
+    const { chunks } = await open(server);
+    await reset.promise;
+    await wait(50);
+
+    expect(await textOf(chunks)).toBe("first");
+  });
+
+  it.each(BROKEN_BODIES)(
+    "refuses an incomplete body %s",
+    async (_name, answer) => {
+      const reset = Promise.withResolvers<void>();
+      const server = await serve((response) => {
+        const { socket } = response;
+        socket?.write(answer);
+        setTimeout(() => {
+          socket?.resetAndDestroy();
+          reset.resolve();
+        }, 50);
+      });
+      const { chunks } = await open(server);
+      await reset.promise;
+      await wait(50);
+
+      expect(await errorOf(textOf(chunks))).toMatchObject({
+        name: "SafeFetchError",
+        code: "connect",
+      });
+    },
+  );
 });

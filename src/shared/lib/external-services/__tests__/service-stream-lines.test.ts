@@ -239,6 +239,45 @@ describe("an answer without a result", () => {
   );
 });
 
+describe("an answer that ends in the middle of a line", () => {
+  it.each([
+    ["a result", '{"event":{"step":1}}\n{"resu'],
+    ["an event", '{"event":{"step":1}}\n{"event":{"step":'],
+    ["an error", '{"event":{"step":1}}\n{"error":{"code":"inter'],
+    ["its first character", '{"event":{"step":1}}\n{'],
+  ])("of %s is a lost service", async (_name, body) => {
+    const server = await startService({ status: 200, body });
+
+    const ending = await endingOf(
+      reportsAt(server.url).stream(jobContext(), PROCESS, {
+        event: STEP,
+        onEvent,
+      }),
+    );
+
+    expect(ending).toMatchObject({ error: LOST, atMs: 0 });
+    expect(onEvent.mock.calls).toEqual([[{ step: 1 }]]);
+    expect(server.arrivals).toHaveLength(1);
+    expect(logs.records.map(({ attributes }) => attributes)).toMatchObject([
+      { code: "core.external-unavailable", problem: "connect" },
+    ]);
+  });
+
+  it("is a refused answer when that line has its end", async () => {
+    const ending = await streamOf('{"event":{"step":1}}\n{"resu\n');
+
+    expect(ending).toMatchObject({ error: BAD_RESPONSE, atMs: 0 });
+    expect(logs.records[0]?.attributes?.problem).toBe("not-json");
+  });
+
+  it("still gives a whole last event without a line end to onEvent", async () => {
+    const ending = await streamOf('{"event":{"step":1}}\n{"event":{"step":2}}');
+
+    expect(ending).toMatchObject({ error: LOST });
+    expect(onEvent.mock.calls).toEqual([[{ step: 1 }], [{ step: 2 }]]);
+  });
+});
+
 describe("a line that breaks the format", () => {
   it.each([
     ["text", "planted-text", "not-json"],
