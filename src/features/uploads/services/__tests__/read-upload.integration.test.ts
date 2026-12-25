@@ -70,6 +70,16 @@ interface World {
 }
 
 let world: World;
+
+async function contentOf(
+  result: Awaited<ReturnType<typeof readUploadForDownload>>,
+): Promise<Uint8Array | null> {
+  if (result.status !== 200) {
+    return null;
+  }
+  const content = new Response(result.body as BodyInit);
+  return new Uint8Array(await content.arrayBuffer());
+}
 const writtenKeys: string[] = [];
 
 async function signInAs(
@@ -165,9 +175,9 @@ describe("readUploadForDownload na bazie i storage", () => {
 
     const result = await readUploadForDownload(upload.id);
 
-    expect(result).toEqual({
+    expect(await contentOf(result)).toEqual(PAYLOAD);
+    expect(result).toMatchObject({
       status: 200,
-      body: PAYLOAD,
       headers: {
         "Content-Type": "image/png",
         "Content-Disposition":
@@ -201,7 +211,7 @@ describe("readUploadForDownload na bazie i storage", () => {
 
     expect(result.status).toBe(200);
     if (result.status === 200) {
-      expect(result.body).toEqual(PAYLOAD);
+      expect(await contentOf(result)).toEqual(PAYLOAD);
       expect(result.headers["Cache-Control"]).toBe("private, no-store");
       expect(result.headers["X-Content-Type-Options"]).toBe("nosniff");
     }
@@ -267,7 +277,7 @@ describe("readUploadForDownload na bazie i storage", () => {
     const result = await readUploadForDownload(upload.id);
 
     expect(result.status).toBe(200);
-    expect(result).toMatchObject({ body: PAYLOAD });
+    expect(await contentOf(result)).toEqual(PAYLOAD);
   });
 
   it("superadmin w trybie serwisowym A czyta plik A, a z aktywną B dostaje 404", async () => {

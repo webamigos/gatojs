@@ -36,6 +36,7 @@ function provider(name: string): ObjectStorage {
     writeLink: async () => {
       throw new Error(`${name} writeLink`);
     },
+    deleteStaleWrites: async () => 0,
   };
 }
 

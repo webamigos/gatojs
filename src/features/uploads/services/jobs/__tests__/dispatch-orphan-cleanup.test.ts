@@ -442,18 +442,57 @@ describe("dispatchOrphanCleanup storage scope", () => {
 
     await dispatch();
 
-    expect([...new Set(fake.reasons)]).toEqual([
+    expect(fake.reasons).toContain(
       "uploads: sweep storage of deleted organizations",
-    ]);
+    );
+    expect(fake.keys()).toEqual([]);
   });
 
-  it("does not leave the storage scope at all when purging is disabled", async () => {
+  it("leaves the storage scope only for the unfinished writes when purging is disabled", async () => {
     addOrganization(ALIVE);
     seedObject(GONE);
 
     await dispatch({ purgeDeletedOrganizations: false });
 
-    expect(fake.reasons).toEqual([]);
+    expect(fake.reasons).not.toContain(
+      "uploads: sweep storage of deleted organizations",
+    );
+    expect(fake.reasons).toHaveLength(1);
+    expect(fake.listPrefixesCalls).toEqual([]);
+    expect(fake.deletedKeys).toEqual([]);
     expect(fake.keys()).toEqual([`orgs/${GONE}/a.txt`]);
+  });
+});
+
+describe("dispatchOrphanCleanup unfinished writes", () => {
+  const RUN_AT = new Date("2026-12-25T03:30:00.000Z");
+  const A_DAY_BEFORE = new Date("2026-12-24T03:30:00.000Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: RUN_AT });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["purging is on", { purgeDeletedOrganizations: true }],
+    ["purging is off", { purgeDeletedOrganizations: false }],
+    ["objects get one hour of grace", { graceHours: 1 }],
+    ["objects get a year of grace", { graceHours: 8760 }],
+  ])("removes those older than 24 hours once when %s", async (_, overrides) => {
+    addOrganization(ALIVE);
+    addOrganization(ALIVE_TWO);
+
+    await dispatch(overrides);
+
+    expect(fake.staleWriteLimits).toEqual([A_DAY_BEFORE]);
+  });
+
+  it("removes them without any organization in the database", async () => {
+    await dispatch();
+
+    expect(fake.staleWriteLimits).toEqual([A_DAY_BEFORE]);
   });
 });

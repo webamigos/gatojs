@@ -1,0 +1,352 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { FormEvent } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import enAppMessages from "@/app/messages/en.json";
+import plAppMessages from "@/app/messages/pl.json";
+import enUploadsMessages from "@/features/uploads/i18n/en.json";
+import plUploadsMessages from "@/features/uploads/i18n/pl.json";
+import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
+import { TestIntlProvider } from "@/test/intl";
+import type { UploadResponse } from "../../contracts/upload.types";
+import { FileUpload } from "../file-upload";
+import { FakeXmlHttpRequest } from "./fake-xml-http-request";
+
+const MESSAGES = {
+  en: { ...enAppMessages, uploads: enUploadsMessages },
+  pl: { ...plAppMessages, uploads: plUploadsMessages },
+};
+const TOO_SLOW =
+  "Your connection is too slow for this file. Try again on a faster one.";
+const GENERIC = "Could not upload the file";
+const CREATED: UploadResponse = {
+  id: "upl-1",
+  url: "/api/uploads/upl-1",
+  fileName: "plan.ics",
+  mimeType: "text/calendar",
+  size: 4,
+};
+
+const requests = FakeXmlHttpRequest.requests;
+const onUploaded = vi.fn<(upload: UploadResponse) => void>();
+
+function renderUpload({
+  locale = "en",
+  active = false,
+}: { locale?: "en" | "pl"; active?: boolean } = {}) {
+  return render(
+    <TestIntlProvider locale={locale} messages={MESSAGES[locale]}>
+      <ServiceModeProvider
+        active={active}
+        organizationId="org-7"
+        organizationName="Acme"
+      >
+        <FileUpload purpose="calendar" onUploaded={onUploaded} />
+      </ServiceModeProvider>
+    </TestIntlProvider>,
+  );
+}
+
+function fileInput(): HTMLInputElement {
+  const input = document.querySelector('input[type="file"]');
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error("no file input");
+  }
+  return input;
+}
+
+async function choose(name = "plan.ics"): Promise<FakeXmlHttpRequest> {
+  const before = requests.length;
+  await userEvent
+    .setup()
+    .upload(fileInput(), new File(["abcd"], name, { type: "text/calendar" }));
+  await waitFor(() => expect(requests).toHaveLength(before + 1));
+  return requests[before]!;
+}
+
+function expectReadyForAnotherFile(): void {
+  expect(fileInput()).toBeEnabled();
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Cancel upload" }),
+  ).not.toBeInTheDocument();
+}
+
+beforeEach(() => {
+  requests.length = 0;
+  vi.stubGlobal("XMLHttpRequest", FakeXmlHttpRequest);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+describe("FileUpload while it sends", () => {
+  it.each([
+    ["en", "50% sent", "Cancel upload"],
+    ["pl", "Wysłano 50%", "Przerwij wysyłanie"],
+  ] as const)(
+    "shows the progress and the cancel button in %s after half of the bytes",
+    async (locale, progress, cancel) => {
+      renderUpload({ locale });
+      const request = await choose();
+
+      act(() => request.progress(2_000_000, 4_000_000));
+
+      expect(screen.getByText(progress)).toBeInTheDocument();
+      expect(screen.getByRole("progressbar")).toHaveAttribute(
+        "aria-valuenow",
+        "50",
+      );
+      expect(screen.getByRole("button", { name: cancel })).toBeEnabled();
+    },
+  );
+
+  it("starts at 0 with a progress bar that has a name, and disables the file input", async () => {
+    renderUpload();
+    expectReadyForAnotherFile();
+
+    await choose();
+
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(bar).toHaveAccessibleName();
+    expect(fileInput()).toBeDisabled();
+  });
+
+  it.each([
+    [1, 3, "33"],
+    [2, 3, "66"],
+    [999, 1000, "99"],
+    [1000, 1000, "100"],
+  ])("rounds %d of %d bytes down to %s", async (loaded, total, percent) => {
+    renderUpload();
+    const request = await choose();
+
+    act(() => request.progress(loaded, total));
+
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      percent,
+    );
+    expect(screen.getByText(`${percent}% sent`)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["is stored", 201, CREATED],
+    ["is refused", 415, { error: "unsupported_type" }],
+  ])(
+    "removes the progress and enables the input when the file %s",
+    async (_, status, body) => {
+      renderUpload();
+      const request = await choose();
+      act(() => request.progress(4, 4));
+
+      act(() => request.answer(status, body));
+
+      await waitFor(expectReadyForAnotherFile);
+    },
+  );
+
+  it("starts the next file at 0 again", async () => {
+    renderUpload();
+    const first = await choose();
+    act(() => first.progress(3, 4));
+    act(() => first.answer(201, CREATED));
+    await waitFor(expectReadyForAnotherFile);
+
+    await choose();
+
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "0",
+    );
+  });
+
+  it("percent-encodes the name of the file", async () => {
+    renderUpload();
+
+    const request = await choose("zażółć 100%.ics");
+
+    expect(request.requestHeaders.get("x-file-name")).toBe(
+      "za%C5%BC%C3%B3%C5%82%C4%87%20100%25.ics",
+    );
+    expect(request.url).toBe("/api/uploads/raw?purpose=calendar");
+  });
+
+  it("shows an error when the answer of a stored file cannot be read", async () => {
+    renderUpload();
+    const request = await choose();
+
+    act(() => request.answer(201, "<html>"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+    expect(onUploaded).not.toHaveBeenCalled();
+    await waitFor(expectReadyForAnotherFile);
+  });
+});
+
+describe("FileUpload that is cancelled", () => {
+  it("stops the request, shows no error and sends another file", async () => {
+    renderUpload();
+    const first = await choose();
+    act(() => first.progress(2, 4));
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Cancel upload" }));
+
+    expect(first.aborted).toBe(true);
+    await waitFor(expectReadyForAnotherFile);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onUploaded).not.toHaveBeenCalled();
+
+    const second = await choose("second.ics");
+    act(() => second.answer(201, CREATED));
+
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+    expect(onUploaded).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not bring back the error of the file before", async () => {
+    renderUpload();
+    const first = await choose();
+    act(() => first.answer(413, { error: "too_large" }));
+    await screen.findByText("File is too large");
+    await choose();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Cancel upload" }));
+
+    await waitFor(expectReadyForAnotherFile);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not submit a form around it", async () => {
+    const submitted = vi.fn((event: FormEvent) => event.preventDefault());
+    render(
+      <TestIntlProvider locale="en" messages={MESSAGES.en}>
+        <ServiceModeProvider
+          active={false}
+          organizationId="org-7"
+          organizationName="Acme"
+        >
+          <form onSubmit={submitted}>
+            <FileUpload purpose="calendar" onUploaded={onUploaded} />
+          </form>
+        </ServiceModeProvider>
+      </TestIntlProvider>,
+    );
+    await choose();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Cancel upload" }));
+
+    expect(submitted).not.toHaveBeenCalled();
+  });
+
+  it("stops the request when the user leaves the page", async () => {
+    const { unmount } = renderUpload();
+    const request = await choose();
+
+    unmount();
+
+    expect(request.aborted).toBe(true);
+    expect(onUploaded).not.toHaveBeenCalled();
+  });
+});
+
+describe("FileUpload on a connection that breaks", () => {
+  function startClock(): void {
+    vi.useFakeTimers({
+      toFake: ["Date", "performance"],
+      now: new Date("2026-12-25T12:00:00.000Z"),
+    });
+  }
+
+  it("says that the connection is too slow when the server answers 408", async () => {
+    renderUpload();
+    const request = await choose();
+
+    act(() => request.answer(408, ""));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(TOO_SLOW);
+    expect(onUploaded).not.toHaveBeenCalled();
+    await waitFor(expectReadyForAnotherFile);
+  });
+
+  it("says it in Polish too", async () => {
+    renderUpload({ locale: "pl" });
+    const request = await choose();
+
+    act(() => request.answer(408, ""));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Połączenie jest zbyt wolne dla tego pliku. Spróbuj z szybszego łącza.",
+    );
+  });
+
+  it.each([
+    ["after 295 seconds", 295_000, TOO_SLOW],
+    ["after 5 minutes", 300_000, TOO_SLOW],
+    ["one millisecond before 295 seconds", 294_999, GENERIC],
+    ["at once", 0, GENERIC],
+  ])("breaks %s", async (_, milliseconds, message) => {
+    startClock();
+    renderUpload();
+    const request = await choose();
+
+    vi.advanceTimersByTime(milliseconds);
+    act(() => request.breakConnection());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    await waitFor(expectReadyForAnotherFile);
+  });
+
+  it("keeps the message of an answer that arrives after 295 seconds", async () => {
+    startClock();
+    renderUpload();
+    const request = await choose();
+
+    vi.advanceTimersByTime(299_000);
+    act(() => request.answer(415, { error: "unsupported_type" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unsupported file type",
+    );
+  });
+
+  it("does not count the time of an earlier file", async () => {
+    startClock();
+    renderUpload();
+    const first = await choose();
+    vi.advanceTimersByTime(290_000);
+    act(() => first.answer(415, { error: "unsupported_type" }));
+    await screen.findByText("Unsupported file type");
+    const second = await choose();
+
+    vi.advanceTimersByTime(10_000);
+    act(() => second.breakConnection());
+
+    expect(await screen.findByText(GENERIC)).toBeInTheDocument();
+  });
+
+  it("does not count the time in the service mode dialog", async () => {
+    startClock();
+    renderUpload({ active: true });
+    const user = userEvent.setup();
+    await user.upload(fileInput(), new File(["abcd"], "plan.ics"));
+    const dialog = within(await screen.findByRole("alertdialog"));
+
+    vi.advanceTimersByTime(600_000);
+    await user.click(dialog.getByRole("button", { name: "Change" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    act(() => requests[0]!.breakConnection());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+  });
+});

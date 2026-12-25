@@ -89,10 +89,10 @@ vi.mock("@/features/storage/api", async (importOriginal) => {
     await importOriginal<typeof import("@/features/storage/api")>();
   return {
     ...actual,
-    getObject: (...args: Parameters<typeof actual.getObject>) =>
+    openObject: (...args: Parameters<typeof actual.openObject>) =>
       providerFailure.error
         ? Promise.reject(providerFailure.error)
-        : actual.getObject(...args),
+        : actual.openObject(...args),
   };
 });
 vi.mock("@/shared/lib/logger", () => ({
@@ -102,6 +102,12 @@ vi.mock("@/shared/lib/logger", () => ({
 import { readUploadForDownload } from "../read-upload";
 
 let storageRoot: string;
+
+async function bytesIn(body: unknown): Promise<number[]> {
+  return [
+    ...new Uint8Array(await new Response(body as BodyInit).arrayBuffer()),
+  ];
+}
 
 async function seedObject(key: string): Promise<void> {
   const file = join(storageRoot, key);
@@ -192,8 +198,8 @@ describe("readUploadForDownload", () => {
     if (result.status !== 200) {
       return;
     }
-    expect(Array.from(result.body)).toEqual([1, 2, 3, 4]);
-    expect(result.headers).toEqual({
+    expect(await bytesIn(result.body)).toEqual([1, 2, 3, 4]);
+    expect(result.headers).toMatchObject({
       "Content-Type": "image/png",
       "Content-Disposition":
         "inline; filename=\"logo.png\"; filename*=UTF-8''logo.png",
@@ -226,8 +232,8 @@ describe("readUploadForDownload", () => {
     if (result.status !== 200) {
       return;
     }
-    expect(Array.from(result.body)).toEqual([1, 2, 3, 4]);
-    expect(result.headers).toEqual({
+    expect(await bytesIn(result.body)).toEqual([1, 2, 3, 4]);
+    expect(result.headers).toMatchObject({
       "Content-Type": "application/pdf",
       "Content-Disposition":
         "inline; filename=\"raport.pdf\"; filename*=UTF-8''raport.pdf",

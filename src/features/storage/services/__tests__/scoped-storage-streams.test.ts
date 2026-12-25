@@ -25,6 +25,7 @@ const provider = {
   listPrefixes: vi.fn(),
   readLink: vi.fn(),
   writeLink: vi.fn(),
+  deleteStaleWrites: vi.fn(),
 } satisfies Record<keyof ObjectStorage, ReturnType<typeof vi.fn>>;
 
 const ORG1 = organizationScope({ organizationId: "org1" });

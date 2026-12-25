@@ -91,6 +91,87 @@ describe("listUploadPurposes", () => {
     expect(() => listUploadPurposes()).toThrow(/zly-cel/);
   });
 
+  describe.each([
+    "image/svg+xml",
+    "text/html",
+    "application/xhtml+xml",
+    "application/xml",
+    "text/xml",
+    "text/javascript",
+    "application/javascript",
+    "text/css",
+  ])("the forbidden type %s", (type) => {
+    const message = `Upload purpose notes declares forbidden type ${type}`;
+    const notes = {
+      key: "notes",
+      mimeTypes: ["image/png"],
+      maxBytes: 10,
+      visibility: "organization",
+    };
+
+    it("stops the app when it is in mimeTypes", () => {
+      setModules([{ ...notes, mimeTypes: ["image/png", type] }]);
+
+      expect(() => validateUploadPurposes()).toThrow(message);
+      expect(() => listUploadPurposes()).toThrow(message);
+    });
+
+    it("stops the app when it is one of the textFormats", () => {
+      setModules([
+        {
+          ...notes,
+          textFormats: [
+            { mimeType: "text/csv", extension: "csv" },
+            { mimeType: type, extension: "txt", startsWith: "x" },
+          ],
+        },
+      ]);
+
+      expect(() => validateUploadPurposes()).toThrow(message);
+      expect(() => listUploadPurposes()).toThrow(message);
+    });
+  });
+
+  it.each(["Text/HTML", "text/html; charset=utf-8", "text/html;charset=utf-8"])(
+    "stops the app when a text format hides a forbidden type as %s",
+    (mimeType) => {
+      setModules([
+        {
+          key: "notes",
+          mimeTypes: [],
+          textFormats: [{ mimeType, extension: "txt" }],
+          maxBytes: 10,
+          visibility: "organization",
+        },
+      ]);
+
+      expect(() => validateUploadPurposes()).toThrow(
+        /^Upload purpose notes declares forbidden type text\/html/i,
+      );
+    },
+  );
+
+  it("accepts text formats that are not forbidden and returns them with the purpose", () => {
+    const calendar = {
+      key: "calendar",
+      mimeTypes: [],
+      textFormats: [
+        {
+          mimeType: "text/calendar",
+          extension: "ics",
+          startsWith: "BEGIN:VCALENDAR",
+        },
+        { mimeType: "text/csv", extension: "csv" },
+      ],
+      maxBytes: 10,
+      visibility: "organization",
+    };
+    setModules([calendar]);
+
+    expect(() => validateUploadPurposes()).not.toThrow();
+    expect(listUploadPurposes()).toEqual([calendar]);
+  });
+
   it("rzuca z nazwą celu, gdy dwa moduły deklarują ten sam klucz", () => {
     setModules(
       [editorImage],

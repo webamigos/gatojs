@@ -15,6 +15,7 @@ export function createStorageRecorder() {
   const listPrefixesCalls: { prefix: string; cursor: string | undefined }[] =
     [];
   const deletedKeys: string[] = [];
+  const staleWriteLimits: Date[] = [];
   const reasons: string[] = [];
   const hooks = { afterListPrefixes: null as null | (() => void) };
 
@@ -34,6 +35,10 @@ export function createStorageRecorder() {
         hooks.afterListPrefixes?.();
         return page;
       },
+      async deleteStaleWrites(olderThan) {
+        staleWriteLimits.push(olderThan);
+        return provider.deleteStaleWrites(olderThan);
+      },
       async delete(key) {
         deletedKeys.push(key);
         await provider.delete(key);
@@ -45,6 +50,7 @@ export function createStorageRecorder() {
     listCalls,
     listPrefixesCalls,
     deletedKeys,
+    staleWriteLimits,
     reasons,
     hooks,
     open(next: InMemory): void {
@@ -52,6 +58,7 @@ export function createStorageRecorder() {
       listCalls.length = 0;
       listPrefixesCalls.length = 0;
       deletedKeys.length = 0;
+      staleWriteLimits.length = 0;
       reasons.length = 0;
       hooks.afterListPrefixes = null;
     },

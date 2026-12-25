@@ -188,3 +188,12 @@ describe("S3 storage listPrefixes", () => {
     });
   });
 });
+
+describe("S3 storage deleteStaleWrites", () => {
+  it("answers 0 without a request, because S3 keeps no unfinished object", async () => {
+    expect(
+      await storage.deleteStaleWrites(new Date("2030-01-01T00:00:00.000Z")),
+    ).toBe(0);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+});

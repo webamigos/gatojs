@@ -256,6 +256,18 @@ describe("in-memory storage list", () => {
   );
 });
 
+describe("in-memory storage deleteStaleWrites", () => {
+  it("answers 0 and keeps every object, because it has no temporary files", async () => {
+    const storage = createInMemoryStorage();
+    storage.seed("orgs/o1/exports/a.csv", JAN);
+
+    expect(
+      await storage.deleteStaleWrites(new Date("2030-01-01T00:00:00.000Z")),
+    ).toBe(0);
+    expect(storage.keys()).toEqual(["orgs/o1/exports/a.csv"]);
+  });
+});
+
 describe("in-memory storage listPrefixes", () => {
   it("returns the second-level prefixes under orgs/ and ignores a key directly under orgs/", async () => {
     const storage = createInMemoryStorage();
