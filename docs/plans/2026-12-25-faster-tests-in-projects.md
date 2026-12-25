@@ -96,6 +96,15 @@ export function excludePattern(path: string): string;
 
 `scripts/run-tests.ts` starts Vitest with the arguments it got, passes the paths to leave out to the config in a way that does not depend on the length of a command line, prints the message, and ends with the exit code of Vitest. A run with nothing left to test is green: when no integration test is left, the script prints `This project has no integration tests of its own yet.` after the line about the files left out, and does not start Vitest. An unknown suite is an error with exit code 1.
 
+Answers to the review:
+
+- The script skips the start of Vitest only when `vitest.integration.config.ts` is the unchanged GatoJS file. With a changed or ejected config it starts Vitest, because the project can keep its tests in other directories.
+- When the config of the suite does not call `leftOutTestPatterns` (an old, ejected config), nothing can be left out: every test runs and the script says nothing about files left out.
+- `gato update` reports a conflict and ends with exit code 1 when the merged `package.json` has the same script twice: `package.json has two "test:all" scripts: keep one`. JSON would silently take the last one. The advice to run `test:all` is not printed then.
+- One job of the GatoJS repository runs `npm test` of an assembled core project without `GATO_ALL_TESTS`.
+- A changed file outside `src/`, `scripts/`, `packages/` and `e2e/`, for example a Prisma schema of GatoJS, brings no tests back. The README says to run `test:all` after such a change.
+- A push to `main` is compared with the commit before it. When a library update breaks a GatoJS test, the next push does not show it again; the red run of the update does.
+
 `ci.yml` sets `GATO_ALL_TESTS` to `true` for `verify` and `integration` when the change touches `package-lock.json` or the `gatoVersion` in `.gato/state.json`, and when it cannot tell. The workflows of the GatoJS repository that test an assembled project set it too.
 
 ### Risk
