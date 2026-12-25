@@ -1,11 +1,7 @@
 import type { Logger } from "@gatojs/observability";
 import { trace, type Tracer } from "@opentelemetry/api";
 import { UnrecoverableError, Worker } from "bullmq";
-import { ServiceRequestError } from "@/shared/lib/external-services/request-target";
-import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import {
-  JobFailure,
-  JobPayloadMismatchError,
   parseEnvelope,
   type EnqueueJob,
   type JobEnvelope,
@@ -14,9 +10,9 @@ import {
 } from "@/shared/lib/jobs";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
+import { isFinalJobError } from "@/shared/lib/jobs/final-error";
 import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
-import { DomainError } from "@/shared/utils/error-handling";
 import type { RedisConnection } from "./connection";
 import type { FailedReporter } from "./failed-report";
 import {
@@ -66,14 +62,8 @@ interface JobRun {
 }
 
 export function toProcessorError(error: unknown): unknown {
-  if (
-    ((error instanceof JobFailure || error instanceof ServiceCallError) &&
-      !error.retryable) ||
-    error instanceof ServiceRequestError ||
-    error instanceof DomainError ||
-    error instanceof JobPayloadMismatchError
-  ) {
-    return new UnrecoverableError(error.message);
+  if (isFinalJobError(error)) {
+    return new UnrecoverableError((error as Error).message);
   }
   return error;
 }

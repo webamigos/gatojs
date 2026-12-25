@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { ServiceRequestError } from "@/shared/lib/external-services/request-target";
-import { ServiceCallError } from "@/shared/lib/external-services/service-call-error";
 import { logger } from "@/shared/lib/logger";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
 import type {
@@ -12,9 +10,9 @@ import type {
 import { runInJobScope } from "./job-scope";
 import { createJobEnqueuer, type EnqueueJob } from "./enqueue";
 import { parseEnvelope, type JobEnvelope } from "./envelope";
+import { isFinalJobError } from "./final-error";
 import type { JobRegistry, RegisteredJob } from "./registry";
 import {
-  JobFailure,
   JobPayloadError,
   type JobOutboxEntry,
   type JobRuntime,
@@ -114,14 +112,6 @@ async function runHandler(
   await runInOrganizationScope(organizationId, run);
 }
 
-function stopsRetrying(error: unknown): boolean {
-  return (
-    error instanceof ServiceRequestError ||
-    ((error instanceof JobFailure || error instanceof ServiceCallError) &&
-      !error.retryable)
-  );
-}
-
 async function runAttempts(
   parsed: ParsedJob,
   settings: AttemptSettings,
@@ -133,7 +123,7 @@ async function runAttempts(
       return { status: "completed", attempts: attempt, error: null };
     } catch (error) {
       lastError = error;
-      if (stopsRetrying(error)) {
+      if (isFinalJobError(error)) {
         return { status: "failed", attempts: attempt, error };
       }
     }
