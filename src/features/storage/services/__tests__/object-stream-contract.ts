@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import { fc, test } from "@fast-check/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -578,6 +579,30 @@ export function describeObjectStreams(options: {
       expect(result).toBe(reason);
       expect(unhandled).toEqual([]);
     });
+
+    it.each([
+      ["a successful write", "abcdef", "stored"],
+      [
+        "a failed write",
+        "abcdefg",
+        expect.objectContaining({ name: "StorageLengthError" }),
+      ],
+    ])(
+      "leaves no abort listener on the signal after %s",
+      async (_label, content, expected) => {
+        const { signal } = new AbortController();
+
+        const outcome = await outcomeOf(
+          storage.putStream(key, closedSource(bytes(content)), {
+            ...text(6),
+            signal,
+          }),
+        );
+
+        expect(outcome).toEqual(expected);
+        expect(getEventListeners(signal, "abort")).toEqual([]);
+      },
+    );
 
     it("changes nothing when the signal is aborted after the write", async () => {
       const abort = new AbortController();
