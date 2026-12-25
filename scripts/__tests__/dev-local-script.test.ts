@@ -1,0 +1,321 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { connect } from "node:net";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const repoRoot = resolve(import.meta.dirname, "../..");
+const tsxLoader = pathToFileURL(
+  join(repoRoot, "node_modules/tsx/dist/loader.mjs"),
+).href;
+
+const FAKE_DOCKER = "#!/usr/bin/env node\n";
+
+const FAKE_RUNNER = `#!/usr/bin/env node
+const fs = require("node:fs");
+const [task, detail] = process.argv.slice(2);
+const names = { next: "app", run: "worker" };
+if (names[task] !== undefined && (task === "next" || detail === "worker:dev")) {
+  const { PORT, REPORTS_SERVICE_URL } = process.env;
+  fs.writeFileSync(
+    names[task] + ".json",
+    JSON.stringify({
+      pid: process.pid,
+      args: process.argv.slice(2),
+      port: PORT ?? "unset",
+      url: REPORTS_SERVICE_URL ?? "unset",
+    }),
+  );
+  setInterval(() => {}, 1000);
+}
+`;
+
+const SERVICE = `
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+if (process.argv[2] === "stubborn") process.on("SIGTERM", () => {});
+spawn(process.execPath, ["listen.mjs", ...process.argv.slice(2)], { stdio: "inherit" });
+const { PORT, REPORTS_PORT, BETTER_AUTH_SECRET, FROM_SHELL } = process.env;
+writeFileSync(
+  "../../reports.json",
+  JSON.stringify({
+    pid: process.pid,
+    port: PORT ?? "unset",
+    reportsPort: REPORTS_PORT ?? "unset",
+    appSecret: BETTER_AUTH_SECRET ?? "unset",
+    fromShell: FROM_SHELL ?? "unset",
+  }),
+);
+setInterval(() => {}, 1000);
+`;
+
+const LISTENER = `
+import { writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+if (process.argv[2] === "stubborn") process.on("SIGTERM", () => {});
+const port = Number(process.env.REPORTS_PORT ?? process.env.PORT);
+createServer((request, response) => response.end("ok")).listen(port, "127.0.0.1", () => {
+  console.log("listening");
+  writeFileSync("../../listener.json", JSON.stringify({ pid: process.pid, port }));
+});
+`;
+
+const RECORDS = ["app", "worker", "reports", "listener"] as const;
+
+type RecordName = (typeof RECORDS)[number];
+
+const isRunning = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const accepts = (port: number) =>
+  new Promise<boolean>((done) => {
+    const socket = connect({ port, host: "127.0.0.1" });
+    socket.once("connect", () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once("error", () => done(false));
+  });
+
+describe("scripts/dev-local.ts", () => {
+  let root: string;
+  let script: ChildProcess | undefined;
+
+  const write = (name: string, text: string, mode = 0o644) => {
+    mkdirSync(dirname(join(root, name)), { recursive: true });
+    writeFileSync(join(root, name), text, { mode });
+  };
+
+  const writeConfig = (process_: Record<string, unknown>) =>
+    write(
+      "src/gato.config.ts",
+      `import { defineGatoConfig } from "@/shared/lib/modules/gato-config";
+
+export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}] } });
+`,
+    );
+
+  const service = (extra: Record<string, unknown> = {}) => ({
+    name: "reports",
+    command: process.execPath,
+    args: ["serve.mjs"],
+    cwd: "services/reports",
+    portEnv: "PORT",
+    urlEnv: "REPORTS_SERVICE_URL",
+    ...extra,
+  });
+
+  const run = (env: Record<string, string> = {}) => {
+    const child = spawn(
+      process.execPath,
+      ["--import", tsxLoader, join(repoRoot, "scripts/dev-local.ts")],
+      {
+        cwd: root,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+        env: {
+          NODE_ENV: "development",
+          PATH: `${join(root, "bin")}:${dirname(process.execPath)}:/usr/bin:/bin`,
+          HOME: root,
+          TMPDIR: tmpdir(),
+          TSX_TSCONFIG_PATH: join(repoRoot, "tsconfig.json"),
+          ...env,
+        },
+      },
+    );
+    script = child;
+    const chunks: string[] = [];
+    child.stdout.on("data", (chunk) => chunks.push(String(chunk)));
+    child.stderr.on("data", (chunk) => chunks.push(String(chunk)));
+    return {
+      pid: child.pid ?? 0,
+      closed: once(child, "close"),
+      output: () => chunks.join(""),
+    };
+  };
+
+  const recordOf = (name: RecordName) =>
+    vi.waitFor(
+      () =>
+        JSON.parse(readFileSync(join(root, `${name}.json`), "utf8")) as Record<
+          string,
+          unknown
+        > & { pid: number; port: number },
+      { timeout: 8_000, interval: 20 },
+    );
+
+  const expectGone = (pids: number[]) =>
+    vi.waitFor(() => expect(pids.filter(isRunning)).toEqual([]), {
+      timeout: 1_000,
+      interval: 20,
+    });
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "dev-local-script-")));
+    write("package.json", "{}\n");
+    write(".gato/state.json", '{ "modules": { "jobs": {} } }\n');
+    write(
+      ".env",
+      "COMPOSE_PROJECT_NAME=dev-local-script\nAPP_URL=http://localhost:3000\nBETTER_AUTH_SECRET=app-only\n",
+    );
+    write("bin/docker", FAKE_DOCKER, 0o755);
+    write("bin/npx", FAKE_RUNNER, 0o755);
+    write("bin/npm", FAKE_RUNNER, 0o755);
+    write("services/reports/serve.mjs", SERVICE);
+    write("services/reports/listen.mjs", LISTENER);
+  });
+
+  afterEach(() => {
+    RECORDS.map((name) => join(root, `${name}.json`))
+      .filter((path) => existsSync(path))
+      .map(
+        (path) =>
+          (JSON.parse(readFileSync(path, "utf8")) as { pid: number }).pid,
+      )
+      .concat(script?.pid ?? [])
+      .filter(isRunning)
+      .forEach((pid) => process.kill(pid, "SIGKILL"));
+    script = undefined;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it("Ctrl+C leaves no process of the service, the app or the worker, and frees the port", async () => {
+    writeConfig(service());
+    const { pid, closed, output } = run();
+    const listener = await recordOf("listener");
+    const reports = await recordOf("reports");
+    const app = await recordOf("app");
+    const worker = await recordOf("worker");
+
+    expect(await accepts(listener.port)).toBe(true);
+    expect(reports.port).toBe(String(listener.port));
+    expect(app.url).toBe(`http://localhost:${listener.port}`);
+    expect(worker.url).toBe(`http://localhost:${listener.port}`);
+
+    process.kill(-pid, "SIGINT");
+    const [code] = await closed;
+
+    expect(code).toBe(130);
+    await expectGone([reports.pid, listener.pid, app.pid, worker.pid]);
+    expect(await accepts(listener.port)).toBe(false);
+    expect(output()).toContain("[reports] listening\n");
+  });
+
+  it("a second Ctrl+C does not leave a service that ignores SIGTERM", async () => {
+    writeConfig(service({ args: ["serve.mjs", "stubborn"] }));
+    const { pid, closed } = run();
+    const pids = [
+      (await recordOf("listener")).pid,
+      (await recordOf("reports")).pid,
+      (await recordOf("app")).pid,
+      (await recordOf("worker")).pid,
+    ];
+
+    process.kill(-pid, "SIGINT");
+    await vi.waitFor(() => expect(isRunning(pids[2] ?? 0)).toBe(false), {
+      timeout: 2_000,
+      interval: 20,
+    });
+    process.kill(-pid, "SIGINT");
+    await closed;
+
+    await expectGone(pids);
+  });
+
+  it("the service gets the shell's environment without the app's PORT, and nothing from .env", async () => {
+    writeConfig(service({ portEnv: "REPORTS_PORT" }));
+    const { pid, closed } = run({ PORT: "3999", FROM_SHELL: "yes" });
+    const listener = await recordOf("listener");
+    const reports = await recordOf("reports");
+    const app = await recordOf("app");
+
+    expect(reports).toEqual({
+      pid: reports.pid,
+      port: "unset",
+      reportsPort: String(listener.port),
+      appSecret: "unset",
+      fromShell: "yes",
+    });
+    expect(app.args).toEqual(["next", "dev", "--port", "3999"]);
+
+    process.kill(pid, "SIGTERM");
+    const [code] = await closed;
+    expect(code).toBe(130);
+    await expectGone([reports.pid, listener.pid, app.pid]);
+  });
+
+  it("starts a service that lives in a sibling folder of the project", async () => {
+    const sibling = `${root}-service`;
+    mkdirSync(sibling);
+    try {
+      writeFileSync(
+        join(sibling, "serve.mjs"),
+        `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(join(root, "reports.json"))}, JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
+setInterval(() => {}, 1000);
+`,
+      );
+      writeConfig(service({ cwd: `../${basename(sibling)}` }));
+      const { pid, closed } = run();
+      const reports = await recordOf("reports");
+      expect(reports.cwd).toBe(sibling);
+
+      process.kill(-pid, "SIGINT");
+      const [code] = await closed;
+      expect(code).toBe(130);
+      await expectGone([reports.pid]);
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
+  });
+
+  it("names the command that does not exist and exits with 1", async () => {
+    writeConfig(service({ command: "no-such-uv" }));
+    const { closed, output } = run();
+    const [code] = await closed;
+    expect(output()).toContain(
+      'Cannot start "reports": no-such-uv not found\n',
+    );
+    expect(code).toBe(1);
+  });
+
+  it("prints a mistake in the config and exits with 1", async () => {
+    writeConfig(service({ name: "worker" }));
+    const { closed, output } = run();
+    const [code] = await closed;
+    expect(output()).toBe(
+      'Invalid src/gato.config.ts:\n- dev.processes[0].name: "worker" is taken by dev:local\n',
+    );
+    expect(code).toBe(1);
+    expect(existsSync(join(root, "app.json"))).toBe(false);
+  });
+
+  it("starts only the app and the worker when the project has no src/gato.config.ts", async () => {
+    const { pid, closed } = run();
+    const app = await recordOf("app");
+    const worker = await recordOf("worker");
+    expect(app.url).toBe("unset");
+    expect(worker.url).toBe("unset");
+    process.kill(-pid, "SIGINT");
+    const [code] = await closed;
+    expect(code).toBe(130);
+    await expectGone([app.pid, worker.pid]);
+  });
+});
