@@ -23,6 +23,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --text-color-destructive: var(--destructive-text);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
@@ -74,10 +75,11 @@
   --secondary-foreground: #1b4ed1;
   --secondary-strong: #dce8fd;
   --muted: #eef1f5;
-  --muted-foreground: #6a7689;
+  --muted-foreground: #5f6b7e;
   --accent: #eaf1fe;
   --accent-foreground: #1b4ed1;
-  --destructive: #e5484d;
+  --destructive: #bc2026;
+  --destructive-text: var(--destructive);
   --destructive-foreground: #ffffff;
   --success: #16a34a;
   --success-foreground: #ffffff;
@@ -123,7 +125,8 @@
   --muted-foreground: #8a97ab;
   --accent: #16294a;
   --accent-foreground: #9fc0ff;
-  --destructive: #e5484d;
+  --destructive: #d13239;
+  --destructive-text: color-mix(in oklab, var(--destructive), white 25%);
   --destructive-foreground: #ffffff;
   --success: #2bb567;
   --success-foreground: #ffffff;
