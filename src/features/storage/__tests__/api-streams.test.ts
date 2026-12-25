@@ -10,6 +10,7 @@ import {
   openSource,
   outcomeOf,
   readBytes,
+  settledWithinASecond,
 } from "../services/__tests__/object-stream-contract";
 
 vi.mock("@/shared/lib/modules/require-module-enabled", () => ({
@@ -134,4 +135,65 @@ describe("api stream functions over the configured provider", () => {
       expect(source.cancelled).toHaveBeenCalledTimes(1);
     },
   );
+
+  it("exports StorageIncompleteWriteError", async () => {
+    const { api } = await loadApi();
+
+    expect(new api.StorageIncompleteWriteError().name).toBe(
+      "StorageIncompleteWriteError",
+    );
+  });
+
+  it("cancels the unread source when the provider cannot be created", async () => {
+    vi.stubEnv("STORAGE_PROVIDER", "nope");
+    const { api, org1 } = await loadApi();
+    const source = openSource();
+
+    const outcome = await outcomeOf(
+      api.putObjectStream(org1, KEY, source.stream, SIX_BYTES),
+    );
+
+    expect(outcome).toHaveProperty("name", "InvalidStorageConfigError");
+    expect(source.pulled).not.toHaveBeenCalled();
+    expect(source.cancelled).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not read the source of a write whose signal was aborted before", async () => {
+    const { api, org1 } = await loadApi();
+    const source = openSource();
+    const reason = new Error("the upload was stopped");
+
+    const outcome = await settledWithinASecond(
+      outcomeOf(
+        api.putObjectStream(org1, KEY, source.stream, {
+          ...SIX_BYTES,
+          signal: AbortSignal.abort(reason),
+        }),
+      ),
+    );
+
+    expect(outcome).toBe(reason);
+    expect(source.pulled).not.toHaveBeenCalled();
+    expect(source.cancelled).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops a running write with the reason of the signal", async () => {
+    const { api, org1 } = await loadApi();
+    const abort = new AbortController();
+    const reason = new Error("the upload was stopped");
+    const source = openSource();
+    source.push("abc");
+    const outcome = outcomeOf(
+      api.putObjectStream(org1, KEY, source.stream, {
+        ...SIX_BYTES,
+        signal: abort.signal,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    abort.abort(reason);
+
+    expect(await settledWithinASecond(outcome)).toBe(reason);
+    expect(source.cancelled.mock.calls).toEqual([[reason]]);
+    expect(await api.openObject(org1, KEY)).toBeNull();
+  });
 });

@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { logger } from "@/shared/lib/logger";
 import type { ObjectStorage } from "../../contracts/storage.types";
 import { createLocalStorage } from "../local-storage";
 import {
@@ -25,6 +26,7 @@ import {
   openSource,
   outcomeOf,
   readBytes,
+  settledWithinASecond,
   text,
   withUnhandledRejections,
 } from "./object-stream-contract";
@@ -277,6 +279,131 @@ describe.each(CANCEL_CASES)(
     );
   },
 );
+
+describe("local storage temporary files", () => {
+  const TEMPORARY = ".gato-write-0b7e2c4d-1a2b-4c3d-8e9f-0123456789ab";
+
+  it("leaves no temporary file when the signal stops a write", async () => {
+    const abort = new AbortController();
+    const reason = new Error("the upload was stopped");
+    const source = openSource();
+    source.push("abc");
+    const outcome = outcomeOf(
+      storage.putStream(KEY, source.stream, {
+        ...text(6),
+        signal: abort.signal,
+      }),
+    );
+    await delay(50);
+    abort.abort(reason);
+
+    expect(await settledWithinASecond(outcome)).toBe(reason);
+    expect(await filesInSandbox()).toEqual([]);
+  });
+
+  it("leaves no temporary file when a chunk is a string", async () => {
+    const source = openSource();
+    source.push("abc");
+    source.pushRaw("def");
+
+    const outcome = await settledWithinASecond(
+      outcomeOf(storage.putStream(KEY, source.stream, text(6))),
+    );
+
+    expect(outcome).toBeInstanceOf(TypeError);
+    expect(await filesInSandbox()).toEqual([]);
+  });
+
+  it("lists every name that is not a whole temporary name", async () => {
+    await storage.put(`d/${TEMPORARY}.txt`, bytes("a"), "text/plain");
+    await storage.put(`d/report${TEMPORARY}`, bytes("b"), "text/plain");
+    await writeFile(path.join(root, "d", TEMPORARY), "hidden");
+
+    expect((await storage.list("d/")).items.map((item) => item.key)).toEqual([
+      "d/.gato-write-0b7e2c4d-1a2b-4c3d-8e9f-0123456789ab.txt",
+      "d/report.gato-write-0b7e2c4d-1a2b-4c3d-8e9f-0123456789ab",
+    ]);
+  });
+
+  it("lets a reader finish the old object while put replaces it", async () => {
+    await storage.put(KEY, new Uint8Array(524288).fill(111), "text/plain");
+    const stored = await storage.getStream(KEY);
+    const reader = stored!.body.getReader();
+    const first = await reader.read();
+
+    await storage.put(KEY, bytes("new"), "text/plain");
+    reader.releaseLock();
+    const rest = await readBytes(stored!.body);
+
+    expect(first.value!.byteLength + rest.length).toBe(524288);
+    expect(rest.every((byte) => byte === 111)).toBe(true);
+    expect(await readFile(path.join(root, KEY), "utf8")).toBe("new");
+  });
+
+  it("leaves no temporary file when put cannot replace a directory", async () => {
+    await storage.put(KEY, bytes("a"), "text/plain");
+
+    await expect(
+      storage.put("orgs/org1/exports", bytes("b"), "text/plain"),
+    ).rejects.toMatchObject({ code: "EISDIR" });
+
+    expect(await filesInSandbox()).toEqual(["objects/orgs/org1/exports/a.txt"]);
+  });
+
+  describe.skipIf(runsAsRoot)("in a directory that became read-only", () => {
+    const directory = () => path.join(root, "locked");
+
+    beforeEach(async () => {
+      await mkdir(directory(), { recursive: true });
+      vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    });
+
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await chmod(directory(), 0o700);
+    });
+
+    it("logs a temporary file it cannot remove, and passes on the error of the write", async () => {
+      const source = openSource();
+      const failure = new Error("the sender went away");
+      source.push("abc");
+      const outcome = outcomeOf(
+        storage.putStream("locked/a.txt", source.stream, text(6)),
+      );
+      await delay(100);
+      const names = await readdir(directory());
+      await chmod(directory(), 0o500);
+      source.fail(failure);
+
+      expect(await settledWithinASecond(outcome)).toBe(failure);
+      expect(names).toHaveLength(1);
+      expect(vi.mocked(logger.error).mock.calls).toEqual([
+        [
+          "[STORAGE] Failed to remove a temporary file",
+          {
+            path: path.join(directory(), names[0]!),
+            err: expect.objectContaining({ code: "EACCES" }),
+          },
+        ],
+      ]);
+    });
+
+    it("logs nothing when no temporary file was created", async () => {
+      await chmod(directory(), 0o500);
+
+      const outcome = await outcomeOf(
+        storage.putStream(
+          "locked/a.txt",
+          closedSource(bytes("abcdef")),
+          text(6),
+        ),
+      );
+
+      expect(outcome).toMatchObject({ code: "EACCES" });
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+  });
+});
 
 describe("local storage getStream on the disk", () => {
   const file = () => path.join(root, "large.bin");

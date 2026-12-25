@@ -53,6 +53,7 @@ export function openSource(cancelFailure?: Error) {
     pulled,
     cancelled,
     push: (text: string) => controller.enqueue(bytes(text)),
+    pushRaw: (chunk: unknown) => controller.enqueue(chunk as Uint8Array),
     close: () => controller.close(),
     fail: (error: Error) => controller.error(error),
   };
@@ -63,6 +64,15 @@ export function outcomeOf(write: Promise<void>): Promise<unknown> {
     () => "stored",
     (error: unknown) => error,
   );
+}
+
+export function settledWithinASecond<T>(
+  promise: Promise<T>,
+): Promise<T | "still waiting after one second"> {
+  return Promise.race([
+    promise,
+    delay(1000, "still waiting after one second" as const),
+  ]);
 }
 
 export async function withUnhandledRejections<T>(
@@ -442,6 +452,180 @@ export function describeObjectStreams(options: {
         expect(source.cancelled).toHaveBeenCalledTimes(1);
         expect(unhandled).toEqual([]);
         expect(await storage.getStream(key)).toBeNull();
+      },
+    );
+
+    it("stores an empty object when its silent source ends after 200 ms", async () => {
+      const source = openSource();
+      const outcome = outcomeOf(storage.putStream(key, source.stream, text(0)));
+      await delay(200);
+      source.close();
+
+      expect(await settledWithinASecond(outcome)).toBe("stored");
+      expect(await storage.size(key)).toBe(0);
+    });
+
+    it("refuses a byte that comes after 200 ms when the length is zero", async () => {
+      const source = openSource();
+      const outcome = outcomeOf(storage.putStream(key, source.stream, text(0)));
+      await delay(200);
+      source.push("a");
+
+      expect(await settledWithinASecond(outcome)).toBeInstanceOf(
+        StorageLengthError,
+      );
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
+      expect(await storage.getStream(key)).toBeNull();
+    });
+
+    it("does not read the source when the signal was aborted before the call", async () => {
+      await storage.put(key, bytes("old"), "text/plain");
+      const source = openSource();
+      const reason = new Error("the upload was stopped");
+
+      const outcome = await settledWithinASecond(
+        outcomeOf(
+          storage.putStream(key, source.stream, {
+            ...text(6),
+            signal: AbortSignal.abort(reason),
+          }),
+        ),
+      );
+
+      expect(outcome).toBe(reason);
+      expect(source.pulled).not.toHaveBeenCalled();
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
+      expect(await storedText(storage, key)).toBe("old");
+    });
+
+    it.each([
+      ["before the first byte", [], 6],
+      ["after the first chunk", ["abc"], 6],
+      ["after all the promised bytes", ["abc", "def"], 6],
+      ["while an empty object waits for its end", [], 0],
+    ])(
+      "stops a silent write with the reason of the signal %s",
+      async (_label, chunks, contentLength) => {
+        await storage.put(`${directory}old.txt`, bytes("old"), "text/plain");
+        const abort = new AbortController();
+        const reason = new Error("the upload was stopped");
+        const fresh = openSource();
+        const replacing = openSource();
+        for (const chunk of chunks) {
+          fresh.push(chunk);
+          replacing.push(chunk);
+        }
+        const options = { ...text(contentLength), signal: abort.signal };
+        const outcomes = Promise.all([
+          outcomeOf(storage.putStream(key, fresh.stream, options)),
+          outcomeOf(
+            storage.putStream(`${directory}old.txt`, replacing.stream, options),
+          ),
+        ]);
+        await delay(SETTLE_MS);
+        abort.abort(reason);
+
+        const settled = await settledWithinASecond(outcomes);
+
+        expect(settled).toEqual([reason, reason]);
+        expect(settled[0]).toBe(reason);
+        expect(settled[1]).toBe(reason);
+        expect(fresh.cancelled.mock.calls).toEqual([[reason]]);
+        expect(replacing.cancelled.mock.calls).toEqual([[reason]]);
+        expect(await storage.getStream(key)).toBeNull();
+        expect(await storedText(storage, `${directory}old.txt`)).toBe("old");
+        expect(await listedKeys(directory)).toEqual([`${directory}old.txt`]);
+      },
+    );
+
+    it("rejects with an AbortError when the signal has no reason of its own", async () => {
+      const abort = new AbortController();
+      const source = openSource();
+      source.push("abc");
+      const outcome = outcomeOf(
+        storage.putStream(key, source.stream, {
+          ...text(6),
+          signal: abort.signal,
+        }),
+      );
+      await delay(20);
+      abort.abort();
+
+      const settled = await settledWithinASecond(outcome);
+
+      expect(settled).toBe(abort.signal.reason);
+      expect(settled).toHaveProperty("name", "AbortError");
+    });
+
+    it("keeps the reason of the signal when the cancel of the source rejects", async () => {
+      const abort = new AbortController();
+      const reason = new Error("the upload was stopped");
+      const source = openSource(new Error("cancel failed"));
+      source.push("abc");
+
+      const { result, unhandled } = await withUnhandledRejections(async () => {
+        const outcome = outcomeOf(
+          storage.putStream(key, source.stream, {
+            ...text(6),
+            signal: abort.signal,
+          }),
+        );
+        await delay(20);
+        abort.abort(reason);
+        return settledWithinASecond(outcome);
+      });
+
+      expect(result).toBe(reason);
+      expect(unhandled).toEqual([]);
+    });
+
+    it("changes nothing when the signal is aborted after the write", async () => {
+      const abort = new AbortController();
+      const source = openSource();
+      source.push("abcdef");
+      source.close();
+
+      const { result, unhandled } = await withUnhandledRejections(async () => {
+        const outcome = await outcomeOf(
+          storage.putStream(key, source.stream, {
+            ...text(6),
+            signal: abort.signal,
+          }),
+        );
+        abort.abort(new Error("too late"));
+        return outcome;
+      });
+
+      expect(result).toBe("stored");
+      expect(unhandled).toEqual([]);
+      expect(source.cancelled).not.toHaveBeenCalled();
+      expect(await storedText(storage, key)).toBe("abcdef");
+    });
+
+    it.each([
+      ["first", []],
+      ["second", ["abc"]],
+    ])(
+      "refuses a %s chunk that is a string instead of bytes",
+      async (_label, before) => {
+        const source = openSource();
+        for (const chunk of before) {
+          source.push(chunk);
+        }
+        source.pushRaw("abc");
+
+        const outcome = await settledWithinASecond(
+          outcomeOf(storage.putStream(key, source.stream, text(6))),
+        );
+
+        expect(outcome).toBeInstanceOf(TypeError);
+        expect(outcome).toHaveProperty(
+          "message",
+          "Stream chunks must be Uint8Array",
+        );
+        expect(source.cancelled).toHaveBeenCalledTimes(1);
+        expect(await storage.getStream(key)).toBeNull();
+        expect(await listedKeys(directory)).toEqual([]);
       },
     );
 

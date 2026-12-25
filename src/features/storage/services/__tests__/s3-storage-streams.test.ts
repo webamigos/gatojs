@@ -27,6 +27,7 @@ import {
   openSource,
   outcomeOf,
   readBytes,
+  settledWithinASecond,
   text,
   withUnhandledRejections,
 } from "./object-stream-contract";
@@ -41,7 +42,7 @@ const objects = new Map<string, SavedObject>();
 const requests: string[] = [];
 const putHeaders: IncomingMessage["headers"][] = [];
 let receivedBytes = 0;
-let openUploads = 0;
+const openUploads = new Set<IncomingMessage>();
 let answer: Answer | undefined;
 let server: Server;
 let storage: ObjectStorage;
@@ -78,7 +79,7 @@ function receiveObject(
   key: string,
 ): void {
   const chunks: Buffer[] = [];
-  openUploads += 1;
+  openUploads.add(request);
   putHeaders.push(request.headers);
   request.on("data", (chunk: Buffer) => {
     receivedBytes += chunk.byteLength;
@@ -86,7 +87,7 @@ function receiveObject(
   });
   request.on("error", () => undefined);
   request.on("close", () => {
-    openUploads -= 1;
+    openUploads.delete(request);
   });
   request.on("end", () => {
     objects.set(key, {
@@ -123,15 +124,27 @@ function sendObject(
 }
 
 function handle(request: IncomingMessage, response: ServerResponse): void {
-  const url = new URL(request.url ?? "/", "http://127.0.0.1");
-  const key = decodeURIComponent(url.pathname.replace(/^\/bucket\/?/, ""));
-  requests.push(`${request.method} ${url.pathname}`);
+  requests.push(
+    `${request.method} ${new URL(request.url ?? "/", "http://127.0.0.1").pathname}`,
+  );
   if (answer !== undefined) {
     answer(request, response);
     return;
   }
+  serve(request, response);
+}
+
+function serve(request: IncomingMessage, response: ServerResponse): void {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  const key = decodeURIComponent(url.pathname.replace(/^\/bucket\/?/, ""));
   if (request.method === "PUT") {
     receiveObject(request, response, key);
+    return;
+  }
+  if (request.method === "DELETE") {
+    objects.delete(key);
+    response.writeHead(204);
+    response.end();
     return;
   }
   if (key === "") {
@@ -168,6 +181,10 @@ beforeEach(() => {
   requests.length = 0;
   putHeaders.length = 0;
   receivedBytes = 0;
+  for (const unfinished of openUploads) {
+    unfinished.destroy();
+  }
+  openUploads.clear();
   answer = undefined;
 });
 
@@ -214,7 +231,7 @@ describe("S3 storage putStream over HTTP", () => {
       const outcome = await outcomeOf(storage.putStream(KEY, stream, text(6)));
 
       expect(outcome).toEqual(error);
-      await vi.waitFor(() => expect(openUploads).toBe(0));
+      await vi.waitFor(() => expect(openUploads.size).toBe(0));
       await delay(50);
       expect([...objects.keys()]).toEqual([]);
       expect(requests.filter((line) => line.startsWith("DELETE"))).toEqual([]);
@@ -294,6 +311,153 @@ describe("S3 storage putStream over HTTP", () => {
     );
 
     expect(outcome).toHaveProperty("name", "AccessDenied");
+  });
+});
+
+describe("S3 storage putStream and the answer of the bucket", () => {
+  it.each([
+    ["the source is still silent", ["abc", "d"]],
+    ["the source has sent its bytes but has not ended", ["abc", "def"]],
+  ])(
+    "does not trust a 200 that comes after three bytes while %s",
+    async (_label, chunks) => {
+      let connectionClosed = false;
+      answer = (request, response) => {
+        let received = 0;
+        request.on("error", () => undefined);
+        request.socket.on("close", () => {
+          connectionClosed = true;
+        });
+        request.on("data", (chunk: Buffer) => {
+          received += chunk.byteLength;
+          if (received >= 3 && !response.writableEnded) {
+            response.writeHead(200, { ETag: '"etag"' });
+            response.end();
+          }
+        });
+      };
+      const source = openSource();
+      for (const chunk of chunks) {
+        source.push(chunk);
+      }
+
+      const outcome = await settledWithinASecond(
+        outcomeOf(storage.putStream(KEY, source.stream, text(6))),
+      );
+
+      expect(outcome).toHaveProperty("name", "StorageIncompleteWriteError");
+      expect(outcome).toHaveProperty(
+        "message",
+        "Storage confirmed a write before it received the whole object",
+      );
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(connectionClosed).toBe(true));
+    },
+  );
+
+  it("accepts a 200 that comes some time after the last byte", async () => {
+    answer = (request, response) => {
+      request.resume();
+      request.on("end", () => {
+        setTimeout(() => response.writeHead(200).end(), 100);
+      });
+    };
+
+    const outcome = await settledWithinASecond(
+      outcomeOf(
+        storage.putStream(
+          KEY,
+          closedSource(bytes("abc"), bytes("def")),
+          text(6),
+        ),
+      ),
+    );
+
+    expect(outcome).toBe("stored");
+  });
+
+  it("sends no request for an empty object before its source has ended", async () => {
+    const source = openSource();
+    const outcome = outcomeOf(storage.putStream(KEY, source.stream, text(0)));
+    await delay(200);
+    const requestsWhileOpen = [...requests];
+    source.close();
+
+    expect(await settledWithinASecond(outcome)).toBe("stored");
+    expect(requestsWhileOpen).toEqual([]);
+    expect(requests).toEqual(["PUT /bucket/orgs/org1/exports/a.txt"]);
+    expect(putHeaders[0]).toMatchObject({ "content-length": "0" });
+  });
+
+  it("sends no request at all for an empty object whose source sends a byte", async () => {
+    const source = openSource();
+    const outcome = outcomeOf(storage.putStream(KEY, source.stream, text(0)));
+    await delay(200);
+    source.push("a");
+
+    expect(await settledWithinASecond(outcome)).toHaveProperty(
+      "name",
+      "StorageLengthError",
+    );
+    expect(requests).toEqual([]);
+  });
+});
+
+describe("S3 storage putStream with a signal", () => {
+  it("sends no request when the signal was aborted before the call", async () => {
+    const reason = new Error("the upload was stopped");
+
+    const outcome = await outcomeOf(
+      storage.putStream(KEY, closedSource(bytes("abcdef")), {
+        ...text(6),
+        signal: AbortSignal.abort(reason),
+      }),
+    );
+
+    expect(outcome).toBe(reason);
+    expect(requests).toEqual([]);
+  });
+
+  it("closes the connection of the upload when the signal stops it", async () => {
+    const abort = new AbortController();
+    const reason = new Error("the upload was stopped");
+    const source = openSource();
+    source.push("abc");
+    source.push("d");
+    const outcome = outcomeOf(
+      storage.putStream(KEY, source.stream, {
+        ...text(6),
+        signal: abort.signal,
+      }),
+    );
+    await vi.waitFor(() => expect(openUploads.size).toBe(1));
+    abort.abort(reason);
+
+    expect(await settledWithinASecond(outcome)).toBe(reason);
+    await vi.waitFor(() => expect(openUploads.size).toBe(0));
+    expect([...objects.keys()]).toEqual([]);
+  });
+
+  it("stops waiting for the answer of the bucket after the last byte", async () => {
+    let received = false;
+    answer = (request) => {
+      request.resume();
+      request.on("end", () => {
+        received = true;
+      });
+    };
+    const abort = new AbortController();
+    const reason = new Error("the upload was stopped");
+    const outcome = outcomeOf(
+      storage.putStream(KEY, closedSource(bytes("abcdef")), {
+        ...text(6),
+        signal: abort.signal,
+      }),
+    );
+    await vi.waitFor(() => expect(received).toBe(true));
+    abort.abort(reason);
+
+    expect(await settledWithinASecond(outcome)).toBe(reason);
   });
 });
 
@@ -388,6 +552,79 @@ describe("S3 storage getStream over HTTP", () => {
       await vi.waitFor(() => expect(closed).toBe(true));
     },
   );
+
+  it("answers short calls while 60 open streams have no reader", async () => {
+    answer = (request, response) => {
+      if (request.url?.includes("/large/")) {
+        response.writeHead(200, { "Content-Length": 268435456 });
+        response.write(CHUNK);
+        return;
+      }
+      serve(request, response);
+    };
+    objects.set(KEY, {
+      body: Buffer.from("abcdef"),
+      contentType: "text/plain",
+    });
+    const opening = Array.from({ length: 60 }, (_, index) =>
+      storage.getStream(`orgs/org1/large/${index}`),
+    );
+    try {
+      const opened = await settledWithinASecond(Promise.all(opening));
+      expect(opened).not.toBe("still waiting after one second");
+      expect(opened).toHaveLength(60);
+
+      const answers = await settledWithinASecond(
+        Promise.all([
+          storage.put("orgs/org1/exports/b.txt", bytes("b"), "text/plain"),
+          storage.get(KEY),
+          storage.size(KEY),
+          storage.delete("orgs/org1/exports/b.txt"),
+        ]),
+      );
+
+      expect(answers).toEqual([
+        undefined,
+        {
+          body: expect.objectContaining({ byteLength: 6 }),
+          contentType: "text/plain",
+        },
+        6,
+        undefined,
+      ]);
+    } finally {
+      await Promise.all(
+        opening.map((stream) =>
+          stream.then((stored) => stored!.body.cancel()).catch(() => undefined),
+        ),
+      );
+    }
+  });
+
+  it("does not read a large object ahead of a paused reader", async () => {
+    let sentBytes = 0;
+    answer = (_request, response) => {
+      response.writeHead(200, { "Content-Length": 268435456 });
+      const send = () => {
+        while (sentBytes < 268435456 && !response.destroyed) {
+          sentBytes += 65536;
+          if (!response.write(CHUNK)) {
+            response.once("drain", send);
+            return;
+          }
+        }
+      };
+      send();
+    };
+    const stored = await storage.getStream(KEY);
+    const reader = stored!.body.getReader();
+    await reader.read();
+    await delay(1000);
+    const sentWhilePaused = sentBytes;
+    await reader.cancel();
+
+    expect(sentWhilePaused).toBeLessThan(33554432);
+  });
 
   it("fails the reader when the connection breaks in the middle", async () => {
     answer = (_request, response) => {
