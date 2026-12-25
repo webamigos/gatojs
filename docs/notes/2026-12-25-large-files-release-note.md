@@ -4,13 +4,13 @@ For existing projects that update `storage` and `uploads`. No migration and no n
 
 ## Check before the update
 
-- **`mimeTypes` of upload purposes are stricter.** The app does not start when a purpose lists `text/css`, `text/xsl`, a JavaScript type, or a type that ends in `/xml` or `+xml`. Upper case and parameters (`text/css; charset=utf-8`) do not help. HTML and SVG were refused before. The error is `Upload purpose <key> declares forbidden type <type>`. Remove the type from the purpose.
+- **`mimeTypes` of upload purposes are stricter.** `npm run verify` and every upload fail when a purpose lists `text/css`, `text/xsl`, a JavaScript type, or a type that ends in `/xml` or `+xml`. Upper case and parameters (`text/css; charset=utf-8`) do not help. HTML and SVG were refused before. The error is `Upload purpose <key> declares forbidden type <type>`. Remove the type from the purpose.
 - **`ObjectStorage` has new methods:** `putStream`, `getStream`, `readLink`, `writeLink` and `deleteStaleWrites`. Your own implementation, also a fake in tests, must add them. A provider without temporary files returns `0` from `deleteStaleWrites`. Tests that use `useInMemoryStorage` from `@/features/storage/testing` need no change.
 - **`<FileUpload>` sends to `POST /api/uploads/raw`**, with the file as the body. If your reverse proxy, firewall or tests name `/api/uploads`, add the new path with the same size limit. The old route with a form stays. The new one needs `Content-Length`.
 
 ## Added
 
-- **Large uploads are streamed** to the storage and no longer held in memory. An image that the purpose resizes is still read whole. `<FileUpload>` shows the progress and has a "Cancel upload" button.
+- **Large uploads are streamed** to the storage and no longer held in memory. A file of a purpose with `resizeImage` is still read whole. `<FileUpload>` shows the progress and has a "Cancel upload" button.
 - **`textFormats` of a purpose** accepts text files that have no binary signature, such as CSV or calendar files: `{ mimeType, extension, startsWith? }`.
 - **Streams in `@/features/storage/api`:** `putObjectStream`, `openObject` and `streamToCaller`, which answers a request with a stored object.
 - **Links for a service:** `createReadLink` and `createWriteLink`. With the `local` provider they open the route `/api/storage/links/<token>`, and `BETTER_AUTH_SECRET` signs them.
