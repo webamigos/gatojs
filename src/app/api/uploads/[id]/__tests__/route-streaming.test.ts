@@ -6,7 +6,11 @@ const UPLOAD_ID = "11111111-1111-4111-8111-111111111111";
 const KEY = "orgs/org-a/scan/11111111-1111-4111-8111-111111111111.pdf";
 
 const { state } = vi.hoisted(() => ({
-  state: { organizationId: null as string | null, visibility: "ORGANIZATION" },
+  state: {
+    organizationId: null as string | null,
+    visibility: "ORGANIZATION",
+    size: 6,
+  },
 }));
 
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
@@ -46,7 +50,7 @@ vi.mock("@/shared/lib/prisma", () => ({
               key: "orgs/org-a/scan/11111111-1111-4111-8111-111111111111.pdf",
               fileName: "report.pdf",
               mimeType: "application/pdf",
-              size: 6,
+              size: state.size,
               visibility: state.visibility,
             }
           : null,
@@ -63,6 +67,7 @@ import { GET } from "../route";
 const bytes = (text: string) => new TextEncoder().encode(text);
 const opened = vi.fn<(key: string) => void>();
 const cancelled = vi.fn<() => void>();
+const LARGE = { contentLength: 1_048_577 };
 
 let reset: () => void;
 
@@ -70,6 +75,7 @@ function openStorage(
   body: () => ReadableStream<Uint8Array>,
   length: { contentLength: number | undefined } = { contentLength: 6 },
 ) {
+  state.size = length.contentLength ?? 6;
   reset = installStorage({
     ...createInMemoryStorage(),
     get: () => Promise.reject(new Error("the whole object was read")),
@@ -78,6 +84,12 @@ function openStorage(
       return { body: body(), contentType: "text/html", ...length };
     },
   }).reset;
+}
+
+async function nextTurns(): Promise<void> {
+  for (let turn = 0; turn < 10; turn += 1) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 }
 
 function wholeObject(): ReadableStream<Uint8Array> {
@@ -107,7 +119,11 @@ function get(id = UPLOAD_ID, signal?: AbortSignal): Promise<Response> {
   });
 }
 
-function openStorageSlowly(body: () => ReadableStream<Uint8Array>) {
+function openStorageSlowly(
+  body: () => ReadableStream<Uint8Array>,
+  length: { contentLength: number },
+) {
+  state.size = length.contentLength;
   let finishOpening: () => void = () => undefined;
   const ready = new Promise<void>((resolve) => {
     finishOpening = resolve;
@@ -117,7 +133,7 @@ function openStorageSlowly(body: () => ReadableStream<Uint8Array>) {
     getStream: async (key) => {
       opened(key);
       await ready;
-      return { body: body(), contentType: "text/html", contentLength: 6 };
+      return { body: body(), contentType: "text/html", ...length };
     },
   }).reset;
   return { finishOpening };
@@ -126,6 +142,7 @@ function openStorageSlowly(body: () => ReadableStream<Uint8Array>) {
 beforeEach(() => {
   state.organizationId = "org-a";
   state.visibility = "ORGANIZATION";
+  state.size = 6;
 });
 
 afterEach(() => {
@@ -168,7 +185,7 @@ describe("GET /api/uploads/[id] as a stream", () => {
   });
 
   it("sends the first bytes before the storage has sent the rest", async () => {
-    openStorage(objectThatStopsAfterThreeBytes);
+    openStorage(objectThatStopsAfterThreeBytes, LARGE);
 
     const response = await Promise.race([get(), delay(2000, null)]);
 
@@ -179,8 +196,65 @@ describe("GET /api/uploads/[id] as a stream", () => {
     await reader.cancel();
   });
 
+  it("has read a small object to its end before the answer starts, also when the caller takes no byte", async () => {
+    const seen = { ended: false };
+    const chunks = ["abc", "def"];
+    openStorage(
+      () =>
+        new ReadableStream<Uint8Array>(
+          {
+            pull(controller) {
+              const next = chunks.shift();
+              if (next === undefined) {
+                seen.ended = true;
+                controller.close();
+                return;
+              }
+              controller.enqueue(bytes(next));
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+    );
+
+    const response = await get();
+
+    expect(seen.ended).toBe(true);
+    expect(response.headers.get("content-length")).toBe("6");
+    expect(await response.text()).toBe("abcdef");
+  });
+
+  it("cancels a large object at 60 seconds without a byte taken, not at 59", async () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "Date",
+        "performance",
+      ],
+    });
+    try {
+      openStorage(objectThatStopsAfterThreeBytes, LARGE);
+      const response = await get();
+      await nextTurns();
+
+      await vi.advanceTimersByTimeAsync(59_000);
+      await nextTurns();
+      expect(cancelled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1_000);
+      await nextTurns();
+
+      expect(cancelled).toHaveBeenCalledTimes(1);
+      await expect(response.arrayBuffer()).rejects.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("cancels the stream of the object when the caller hangs up", async () => {
-    openStorage(objectThatStopsAfterThreeBytes);
+    openStorage(objectThatStopsAfterThreeBytes, LARGE);
     const response = await Promise.race([get(), delay(2000, null)]);
     const reader = response!.body!.getReader();
     await reader.read();
@@ -252,23 +326,47 @@ describe("a caller of GET /api/uploads/[id] who leaves", () => {
     process.off("unhandledRejection", unhandled);
   });
 
-  it("while the object is being opened leaves no object stream open", async () => {
+  it.each([
+    ["small", { contentLength: 6 }],
+    ["large", LARGE],
+  ])(
+    "while a %s object is being opened leaves no object stream open",
+    async (_, length) => {
+      const caller = new AbortController();
+      const storage = openStorageSlowly(objectThatStopsAfterThreeBytes, length);
+      const answer = get(UPLOAD_ID, caller.signal).catch(() => null);
+      await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+
+      caller.abort();
+      storage.finishOpening();
+      await answer;
+
+      await vi.waitFor(() => expect(cancelled).toHaveBeenCalledTimes(1));
+      await delay(20);
+      expect(unhandled).not.toHaveBeenCalled();
+    },
+  );
+
+  it("while a small object is read has the object stream cancelled", async () => {
     const caller = new AbortController();
-    const storage = openStorageSlowly(objectThatStopsAfterThreeBytes);
+    openStorage(objectThatStopsAfterThreeBytes);
     const answer = get(UPLOAD_ID, caller.signal).catch(() => null);
     await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    await delay(20);
+    expect(cancelled).not.toHaveBeenCalled();
 
     caller.abort();
-    storage.finishOpening();
-    await answer;
 
     await vi.waitFor(() => expect(cancelled).toHaveBeenCalledTimes(1));
+    expect(await Promise.race([answer, delay(1000, "waiting")])).not.toBe(
+      "waiting",
+    );
     await delay(20);
     expect(unhandled).not.toHaveBeenCalled();
   });
 
   it("before the request is handled leaves no object stream open", async () => {
-    openStorage(objectThatStopsAfterThreeBytes);
+    openStorage(objectThatStopsAfterThreeBytes, LARGE);
 
     await get(UPLOAD_ID, AbortSignal.abort()).catch(() => null);
     await delay(20);
@@ -279,7 +377,7 @@ describe("a caller of GET /api/uploads/[id] who leaves", () => {
 
   it("before the first byte is read has the object stream cancelled", async () => {
     const caller = new AbortController();
-    openStorage(objectThatStopsAfterThreeBytes);
+    openStorage(objectThatStopsAfterThreeBytes, LARGE);
     const response = await get(UPLOAD_ID, caller.signal);
     expect(response.status).toBe(200);
     expect(cancelled).not.toHaveBeenCalled();
@@ -293,7 +391,7 @@ describe("a caller of GET /api/uploads/[id] who leaves", () => {
 
   it("in the middle has the object stream cancelled once, also when the server cancels the body too", async () => {
     const caller = new AbortController();
-    openStorage(objectThatStopsAfterThreeBytes);
+    openStorage(objectThatStopsAfterThreeBytes, LARGE);
     const response = await get(UPLOAD_ID, caller.signal);
     const reader = response.body!.getReader();
     await reader.read();

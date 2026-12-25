@@ -403,17 +403,35 @@ describe("a raw upload that fails", () => {
     expect(await countAllRows()).toBe(0);
   });
 
-  it("deletes the object when the database refuses the row", async () => {
+  async function whileTheObjectIsStored(
+    change: (key: string) => Promise<unknown>,
+  ): Promise<string[]> {
     const written: string[] = [];
     await withFaults((real) => ({
       putStream: async (key, ...rest) => {
         await real.putStream(key, ...rest);
         written.push(...(await objectsOf(world.orgA)));
-        await withoutTenantScope("test: the organization disappears", () =>
-          prisma.organization.delete({ where: { id: world.orgA.id } }),
-        );
+        await change(key);
       },
     }));
+    return written;
+  }
+
+  it("deletes the object when the database refuses the row", async () => {
+    const written = await whileTheObjectIsStored((key) =>
+      prisma.upload.create({
+        data: {
+          organizationId: world.orgB.id,
+          uploadedById: world.bob.id,
+          purpose: "test-plan",
+          key,
+          fileName: "taken.ics",
+          mimeType: "text/calendar",
+          size: 1,
+          visibility: "ORGANIZATION",
+        },
+      }),
+    );
 
     const response = await send();
 
@@ -421,7 +439,53 @@ describe("a raw upload that fails", () => {
     expect(await response.json()).toEqual({ error: "storage_failed" });
     expect(written).toHaveLength(1);
     expect(await objectsOf(world.orgA)).toEqual([]);
-    expect(await countAllRows()).toBe(0);
+    expect(await rowsOf(world.orgA)).toEqual([]);
+    expect(await rowsOf(world.orgB)).toHaveLength(1);
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
+
+  it.each<[string, () => Promise<unknown>, number]>([
+    [
+      "the organization disappears",
+      () =>
+        withoutTenantScope("test: the organization disappears", () =>
+          prisma.organization.delete({ where: { id: world.orgA.id } }),
+        ),
+      403,
+    ],
+    [
+      "the sender is removed from the organization",
+      () =>
+        prisma.member.deleteMany({
+          where: { organizationId: world.orgA.id, userId: world.alice.id },
+        }),
+      403,
+    ],
+    [
+      "the active organization of the sender changes",
+      () => signInAs(world.alice, world.orgB),
+      403,
+    ],
+    [
+      "the session ends",
+      async () => {
+        currentSession.value = null;
+      },
+      401,
+    ],
+  ])(
+    "deletes the object and writes no row when %s before the end",
+    async (_, change, status) => {
+      const written = await whileTheObjectIsStored(change);
+
+      const response = await send();
+
+      expect(response.status).toBe(status);
+      expect(written).toHaveLength(1);
+      expect(await objectsOf(world.orgA)).toEqual([]);
+      expect(await objectsOf(world.orgB)).toEqual([]);
+      expect(await countAllRows()).toBe(0);
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+    },
+  );
 });

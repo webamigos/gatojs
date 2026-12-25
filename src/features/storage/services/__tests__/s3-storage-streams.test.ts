@@ -169,13 +169,9 @@ function serve(request: IncomingMessage, response: ServerResponse): void {
   sendObject(request, response, key);
 }
 
-beforeAll(async () => {
-  server = createServer(handle);
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
+function newStorage(): ObjectStorage {
   const { port } = server.address() as AddressInfo;
-  storage = createS3Storage({
+  return createS3Storage({
     STORAGE_PROVIDER: "s3",
     S3_ENDPOINT: `http://127.0.0.1:${port}`,
     S3_REGION: "auto",
@@ -184,6 +180,14 @@ beforeAll(async () => {
     S3_BUCKET: "bucket",
     S3_FORCE_PATH_STYLE: true,
   });
+}
+
+beforeAll(async () => {
+  server = createServer(handle);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  storage = newStorage();
 });
 
 afterAll(async () => {
@@ -703,4 +707,124 @@ describe("S3 storage getStream over HTTP", () => {
       await expect(storage.getStream(KEY)).rejects.toHaveProperty("name", code);
     },
   );
+});
+
+describe("S3 storage and its connections", () => {
+  const WAIT = { timeout: 10_000, interval: 25 };
+
+  function openLargeReads(own: ObjectStorage, count: number) {
+    answer = (request, response) => {
+      if (request.url?.includes("/large/")) {
+        response.writeHead(200, { "Content-Length": 268435456 });
+        response.write(bytes("abc"));
+        return;
+      }
+      serve(request, response);
+    };
+    return Array.from({ length: count }, (_, index) =>
+      own.getStream(`orgs/org1/large/${index}`),
+    );
+  }
+
+  function openWrites(own: ObjectStorage, count: number) {
+    return Array.from({ length: count }, (_, index) => {
+      const source = openSource();
+      source.push("abc");
+      const outcome = outcomeOf(
+        own.putStream(`orgs/org1/open/${index}`, source.stream, text(6)),
+      );
+      return { source, outcome };
+    });
+  }
+
+  const requestsTo = (part: string) =>
+    requests.filter((line) => line.includes(part)).length;
+
+  async function closeReads(
+    reads: ReturnType<typeof openLargeReads>,
+  ): Promise<void> {
+    await Promise.all(
+      reads.map(async (read) => (await read)!.body.cancel().catch(() => null)),
+    );
+  }
+
+  async function closeWrites(
+    writes: ReturnType<typeof openWrites>,
+  ): Promise<void> {
+    for (const { source } of writes) {
+      source.fail(new Error("the test is over"));
+    }
+    await Promise.all(writes.map(({ outcome }) => outcome));
+  }
+
+  it("writes a stream and answers short calls while 500 reads are open", async () => {
+    const own = newStorage();
+    objects.set(KEY, { body: Buffer.from("old"), contentType: "text/plain" });
+    const reads = openLargeReads(own, 500);
+    await vi.waitFor(() => expect(requestsTo("/large/")).toBe(500), WAIT);
+
+    try {
+      const written = await settledWithinASecond(
+        outcomeOf(
+          own.putStream(
+            "orgs/org1/exports/b.txt",
+            closedSource(bytes("abcdef")),
+            text(6),
+          ),
+        ),
+      );
+      const size = await settledWithinASecond(own.size(KEY));
+
+      expect(written).toBe("stored");
+      expect(size).toBe(3);
+    } finally {
+      await closeReads(reads);
+    }
+  }, 30_000);
+
+  it("reads a stream and answers short calls while 500 writes are open", async () => {
+    const own = newStorage();
+    objects.set(KEY, { body: Buffer.from("old"), contentType: "text/plain" });
+    const writes = openWrites(own, 500);
+    await vi.waitFor(() => expect(requestsTo("/open/")).toBe(500), WAIT);
+
+    try {
+      const read = await settledWithinASecond(own.getStream(KEY));
+      const size = await settledWithinASecond(own.size(KEY));
+
+      expect(read).toHaveProperty("contentLength", 3);
+      await (read as { body: ReadableStream }).body.cancel();
+      expect(size).toBe(3);
+    } finally {
+      await closeWrites(writes);
+    }
+  }, 30_000);
+
+  it("keeps the 501st read waiting until one of the 500 before it ends", async () => {
+    const own = newStorage();
+    const reads = openLargeReads(own, 501);
+    await vi.waitFor(() => expect(requestsTo("/large/")).toBe(500), WAIT);
+    await delay(200);
+    const beforeOneEnds = requestsTo("/large/");
+
+    await (await reads[0]!)!.body.cancel();
+
+    expect(beforeOneEnds).toBe(500);
+    await vi.waitFor(() => expect(requestsTo("/large/")).toBe(501), WAIT);
+    await closeReads(reads);
+  }, 30_000);
+
+  it("keeps the 501st write waiting until one of the 500 before it ends", async () => {
+    const own = newStorage();
+    const writes = openWrites(own, 501);
+    await vi.waitFor(() => expect(requestsTo("/open/")).toBe(500), WAIT);
+    await delay(200);
+    const beforeOneEnds = requestsTo("/open/");
+
+    writes[0]!.source.fail(new Error("the sender went away"));
+
+    expect(beforeOneEnds).toBe(500);
+    await vi.waitFor(() => expect(requestsTo("/open/")).toBe(501), WAIT);
+    await closeWrites(writes.slice(1));
+  }, 30_000);
 });

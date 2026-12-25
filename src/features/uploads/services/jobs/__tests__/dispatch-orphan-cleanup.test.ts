@@ -523,4 +523,79 @@ describe("dispatchOrphanCleanup unfinished writes", () => {
     expect(fake.staleWriteLimits).toEqual([A_DAY_BEFORE]);
     expect(fake.keys()).toEqual([]);
   });
+
+  const countsLogged = () =>
+    logger.info.mock.calls.map(([, details]) =>
+      Object.values((details ?? {}) as Record<string, unknown>),
+    );
+
+  it.each([1, 3])("logs once that it removed %d", async (removed) => {
+    addOrganization(ALIVE);
+    fake.staleWrites.removed = removed;
+
+    await dispatch();
+
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(countsLogged()).toEqual([[removed]]);
+  });
+
+  it("logs the removed writes also when purging is off", async () => {
+    fake.staleWrites.removed = 3;
+
+    await dispatch({ purgeDeletedOrganizations: false });
+
+    expect(countsLogged()).toEqual([[3]]);
+  });
+
+  it("logs nothing when it removed none", async () => {
+    addOrganization(ALIVE);
+
+    await dispatch();
+
+    expect(logger.info).not.toHaveBeenCalled();
+  });
+
+  it("still purges deleted organizations when the removal fails, and then fails with its error", async () => {
+    const refused = new Error("the disk refused");
+    addOrganization(ALIVE);
+    seedObject(ALIVE);
+    seedObject(GONE);
+    fake.staleWrites.failure = refused;
+
+    const failure = await dispatch().catch((error: unknown) => error);
+
+    expect(failure).toBe(refused);
+    expect(fake.keys()).toEqual([`orgs/${ALIVE}/a.txt`]);
+    expect(enqueueJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails with the error of the removal also when the purge stops at its limit", async () => {
+    const refused = new Error("the disk refused");
+    addOrganization(ALIVE);
+    seedObject(GONE);
+    seedObject(GONE_TWO);
+    fake.staleWrites.failure = refused;
+
+    const failure = await dispatch({ maxOrganizationsPerRun: 1 }).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBe(refused);
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ planned: 2, limit: 1 }),
+    );
+    expect(fake.deletedKeys).toEqual([]);
+  });
+
+  it("fails with the error of the removal when purging is off", async () => {
+    const refused = new Error("the disk refused");
+    fake.staleWrites.failure = refused;
+
+    const failure = await dispatch({ purgeDeletedOrganizations: false }).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBe(refused);
+  });
 });

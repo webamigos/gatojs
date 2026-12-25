@@ -40,7 +40,6 @@ import {
   bytesOf,
   CONFIRMATION_OF_ORG_A,
   CONFIRMATION_OF_ORG_B,
-  endlessChunks,
   HTML,
   PDF,
   rawRequest,
@@ -317,7 +316,17 @@ describe("the order of the refusals of the raw route", () => {
   });
 
   it("refuses a wrong type after at most the first 1048576 bytes and the chunk that crosses them", async () => {
-    const body = trackedBody(endlessChunks(65_536));
+    let sendTheRest: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      sendTheRest = resolve;
+    });
+    const body = trackedBody([
+      ...Array.from({ length: 17 }, () => new Uint8Array(65_536).fill(97)),
+      async () => {
+        await released;
+        return new Uint8Array(3_080_192).fill(97);
+      },
+    ]);
 
     const response = await POST(
       rawRequest({
@@ -329,6 +338,7 @@ describe("the order of the refusals of the raw route", () => {
     expect(response.status).toBe(415);
     expect(body.seen.bytes).toBeLessThanOrEqual(1_114_112);
     expect(world.traces()).toEqual(NO_TRACES);
+    sendTheRest();
   });
 });
 

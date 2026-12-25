@@ -406,3 +406,177 @@ describe("FileUpload on a connection that breaks", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
   });
 });
+
+describe("FileUpload and a file name that is not valid Unicode", () => {
+  async function chooseNamed(name: string): Promise<FakeXmlHttpRequest> {
+    const file = new File(["abcd"], "plan.ics", { type: "text/calendar" });
+    // WHY: the File constructor replaces a lone surrogate itself, and a file
+    // that the browser takes from the disk does not go through it.
+    Object.defineProperty(file, "name", { value: name });
+    await userEvent.setup().upload(fileInput(), file);
+    await waitFor(() => expect(requests).toHaveLength(1));
+    return requests[0]!;
+  }
+
+  it.each([
+    ["the first half of a pair", "a\ud83d.ics", "a%EF%BF%BD.ics"],
+    ["the second half of a pair", "a\ude00.ics", "a%EF%BF%BD.ics"],
+    [
+      "two halves in the wrong order",
+      "\ude00\ud83d.ics",
+      "%EF%BF%BD%EF%BF%BD.ics",
+    ],
+    ["a whole pair", "a\ud83d\ude00.ics", "a%F0%9F%98%80.ics"],
+  ])("sends the file when the name has %s", async (_, name, header) => {
+    renderUpload();
+
+    const request = await chooseNamed(name);
+
+    expect(request.requestHeaders.get("x-file-name")).toBe(header);
+    act(() => request.answer(201, CREATED));
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+    await waitFor(expectReadyForAnotherFile);
+  });
+});
+
+describe("FileUpload when sending throws", () => {
+  const refuse = () => {
+    throw new DOMException("refused", "InvalidStateError");
+  };
+
+  it.each(["open", "setRequestHeader", "send"] as const)(
+    "shows the general error and takes another file after an exception from %s",
+    async (method) => {
+      const broken = vi
+        .spyOn(FakeXmlHttpRequest.prototype, method)
+        .mockImplementation(refuse);
+      renderUpload();
+
+      await userEvent
+        .setup()
+        .upload(fileInput(), new File(["abcd"], "plan.ics"));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+      expect(onUploaded).not.toHaveBeenCalled();
+      await waitFor(expectReadyForAnotherFile);
+
+      broken.mockRestore();
+      const next = await choose("second.ics");
+      act(() => next.answer(201, CREATED));
+      await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    },
+  );
+});
+
+describe("FileUpload for the keyboard and a screen reader", () => {
+  // WHY: a browser takes the focus away from an input that becomes disabled,
+  // and jsdom leaves it there.
+  function loseFocusLikeABrowser(): void {
+    const passing = document.createElement("button");
+    act(() => {
+      document.body.append(passing);
+      passing.focus();
+      passing.remove();
+    });
+    expect(document.body).toHaveFocus();
+  }
+
+  it("puts the focus on the file input after Cancel upload", async () => {
+    renderUpload();
+    await choose();
+    const cancel = screen.getByRole("button", { name: "Cancel upload" });
+    act(() => cancel.focus());
+
+    await userEvent.setup().keyboard("{Enter}");
+
+    await waitFor(expectReadyForAnotherFile);
+    await waitFor(() => expect(fileInput()).toHaveFocus());
+  });
+
+  const endings: [string, (request: FakeXmlHttpRequest) => void][] = [
+    ["a finished upload", (request) => request.answer(201, CREATED)],
+    ["a refusal", (request) => request.answer(415, { error: "x" })],
+    ["a slow connection", (request) => request.answer(408, "")],
+    ["a broken connection", (request) => request.breakConnection()],
+  ];
+
+  it.each(endings)(
+    "puts the focus on the file input after %s",
+    async (_, end) => {
+      renderUpload();
+      const request = await choose();
+      loseFocusLikeABrowser();
+
+      act(() => end(request));
+
+      await waitFor(expectReadyForAnotherFile);
+      await waitFor(() => expect(fileInput()).toHaveFocus());
+    },
+  );
+
+  it("does not take the focus when the page opens", () => {
+    renderUpload();
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it.each([
+    ["en", "File uploaded"],
+    ["pl", "Plik przesłany"],
+  ] as const)(
+    "says in %s that the file is uploaded, and only then",
+    async (locale, message) => {
+      renderUpload({ locale });
+      const region = screen.getByRole("status");
+      expect(region).toBeEmptyDOMElement();
+
+      const request = await choose();
+      act(() => request.progress(4, 4));
+      expect(region).toBeEmptyDOMElement();
+      act(() => request.answer(201, CREATED));
+
+      await waitFor(() => expect(region).toHaveTextContent(message));
+      expect(region.textContent).toBe(message);
+      expect(screen.getByRole("status")).toBe(region);
+    },
+  );
+
+  it("is empty again while the next file is sent", async () => {
+    renderUpload();
+    const first = await choose();
+    act(() => first.answer(201, CREATED));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("File uploaded"),
+    );
+
+    await choose("second.ics");
+
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it.each(endings.slice(1))(
+    "does not say that the file is uploaded after %s",
+    async (_, end) => {
+      renderUpload();
+      const request = await choose();
+
+      act(() => end(request));
+
+      await waitFor(expectReadyForAnotherFile);
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    },
+  );
+
+  it("does not say that the file is uploaded after Cancel upload", async () => {
+    renderUpload();
+    await choose();
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Cancel upload" }));
+
+    await waitFor(expectReadyForAnotherFile);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});

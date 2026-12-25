@@ -83,7 +83,10 @@ export function createUploadWorld() {
   const auditEntries: unknown[] = [];
   const announced: unknown[] = [];
   const loggedErrors: unknown[][] = [];
-  const failures = { insert: null as Error | null };
+  const failures = {
+    insert: null as Error | null,
+    session: null as Error | null,
+  };
   const intl = {
     locale: "en" as "en" | "pl",
     failTranslations: false,
@@ -91,6 +94,7 @@ export function createUploadWorld() {
   };
   const session = { value: null as unknown };
   const member = { role: null as string | null };
+  const account = { banned: false, banExpires: null as Date | null };
   let opened: OpenStorage | undefined;
 
   const upload = {
@@ -119,8 +123,12 @@ export function createUploadWorld() {
             : { role: member.role, organization: { timezone: null } },
       },
       organization: {
-        findUnique: async () => ({ id: "org-a", timezone: null }),
+        findUnique: async ({ where }: { where: { id: string } }) => ({
+          id: where.id,
+          timezone: null,
+        }),
       },
+      user: { findUnique: async () => ({ ...account }) },
       upload,
       $transaction: async (work: (tx: unknown) => Promise<unknown>) =>
         work({ upload }),
@@ -162,19 +170,31 @@ export function createUploadWorld() {
       organizationId = "org-a",
       userRole = "user",
       memberRole = "member",
+      banned = false,
+      banExpires = null,
     }: {
       organizationId?: string | null;
       userRole?: string;
       memberRole?: string | null;
+      banned?: boolean;
+      banExpires?: Date | null;
     } = {}): void {
       session.value = {
-        user: { id: "user-1", role: userRole },
+        user: { id: "user-1", role: userRole, banned, banExpires },
         session: { activeOrganizationId: organizationId },
       };
+      account.banned = banned;
+      account.banExpires = banExpires;
       member.role = memberRole;
     },
     signInAsServiceAccount(): void {
       world.signIn({ userRole: "superadmin", memberRole: null });
+    },
+    async readSession(): Promise<unknown> {
+      if (failures.session) {
+        throw failures.session;
+      }
+      return session.value;
     },
     signOut(): void {
       session.value = null;
@@ -185,6 +205,7 @@ export function createUploadWorld() {
       announced.length = 0;
       loggedErrors.length = 0;
       failures.insert = null;
+      failures.session = null;
       intl.failTranslations = false;
       opened = storage;
       world.signIn();

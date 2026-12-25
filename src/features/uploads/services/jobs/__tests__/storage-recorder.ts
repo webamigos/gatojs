@@ -18,6 +18,7 @@ export function createStorageRecorder() {
   const staleWriteLimits: Date[] = [];
   const reasons: string[] = [];
   const hooks = { afterListPrefixes: null as null | (() => void) };
+  const staleWrites = { removed: 0, failure: null as Error | null };
 
   function current(): InMemory {
     if (memory === undefined) {
@@ -37,7 +38,10 @@ export function createStorageRecorder() {
       },
       async deleteStaleWrites(olderThan) {
         staleWriteLimits.push(olderThan);
-        return provider.deleteStaleWrites(olderThan);
+        if (staleWrites.failure !== null) {
+          throw staleWrites.failure;
+        }
+        return staleWrites.removed;
       },
       async delete(key) {
         deletedKeys.push(key);
@@ -53,6 +57,7 @@ export function createStorageRecorder() {
     staleWriteLimits,
     reasons,
     hooks,
+    staleWrites,
     open(next: InMemory): void {
       memory = next;
       listCalls.length = 0;
@@ -61,6 +66,8 @@ export function createStorageRecorder() {
       staleWriteLimits.length = 0;
       reasons.length = 0;
       hooks.afterListPrefixes = null;
+      staleWrites.removed = 0;
+      staleWrites.failure = null;
     },
     close(): void {
       memory?.reset();
