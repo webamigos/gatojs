@@ -2,6 +2,7 @@
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -17,7 +18,10 @@ import {
   unchangedGatoTests,
   type TestSuite,
 } from "./lib/gato-tests";
-import { LEFT_OUT_TESTS_VARIABLE } from "./lib/left-out-tests";
+import {
+  INTEGRATION_TEST_DIRECTORIES,
+  LEFT_OUT_TESTS_VARIABLE,
+} from "./lib/left-out-tests";
 import { runChild } from "./lib/run-child";
 
 const STATE_FILE = ".gato/state.json";
@@ -75,6 +79,20 @@ function testsToLeaveOut(
   return testsOfSuite(unchanged, suite);
 }
 
+function hasIntegrationTestsBesides(
+  leftOut: readonly string[],
+  root: string,
+): boolean {
+  const files = INTEGRATION_TEST_DIRECTORIES.flatMap((directory) =>
+    readdirSync(path.join(root, directory), {
+      recursive: true,
+      encoding: "utf8",
+    }).map((file) => path.join(directory, file).split(path.sep).join("/")),
+  );
+  const skipped = new Set(leftOut);
+  return testsOfSuite(files, "integration").some((file) => !skipped.has(file));
+}
+
 function runVitest(
   suite: TestSuite,
   args: readonly string[],
@@ -111,10 +129,17 @@ async function main([suite, ...args]: string[]): Promise<number> {
     console.error(`Unknown test suite "${suite}": use unit or integration`);
     return 1;
   }
-  const leftOut = testsToLeaveOut(process.cwd(), suite, args);
-  return leftOut.length === 0
-    ? runVitest(suite, args)
-    : runWithout(leftOut, suite, args);
+  const root = process.cwd();
+  const leftOut = testsToLeaveOut(root, suite, args);
+  if (leftOut.length === 0) {
+    return runVitest(suite, args);
+  }
+  if (suite === "integration" && !hasIntegrationTestsBesides(leftOut, root)) {
+    console.error(leftOutMessage(leftOut.length, suite));
+    console.error("This project has no integration tests of its own yet.");
+    return 0;
+  }
+  return runWithout(leftOut, suite, args);
 }
 
 main(process.argv.slice(2)).then((code) => process.exit(code));

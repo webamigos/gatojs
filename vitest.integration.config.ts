@@ -1,7 +1,10 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import path from "path";
 import { fileURLToPath } from "node:url";
-import { leftOutTestPatterns } from "./scripts/lib/left-out-tests";
+import {
+  INTEGRATION_TEST_DIRECTORIES,
+  leftOutTestPatterns,
+} from "./scripts/lib/left-out-tests";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -22,10 +25,9 @@ export default defineConfig({
   test: {
     environment: "node",
     env: { TARGET_ENV: "test" },
-    include: [
-      "src/**/*.integration.test.ts",
-      "scripts/**/*.integration.test.ts",
-    ],
+    include: INTEGRATION_TEST_DIRECTORIES.map(
+      (directory) => `${directory}/**/*.integration.test.ts`,
+    ),
     exclude: [
       ...configDefaults.exclude,
       "scripts/gato/ci/scaffold-fixture/**",

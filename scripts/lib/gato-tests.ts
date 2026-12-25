@@ -18,6 +18,7 @@ const CODE_FILE = /^(?:src|scripts|packages|e2e)\//;
 const TEST_FILE = /\.test\.tsx?$/;
 const INTEGRATION_TEST_FILE = /\.integration\.test\.ts$/;
 const ARCHITECTURE_TESTS = "src/__tests__/";
+const PROJECT_CHECK = /\.project\.(?:test\.tsx?|integration\.test\.ts)$/;
 const WHOLE_AREA =
   /^(?:src\/features|src\/shared\/lib|src\/shared\/components|packages)\/[^/]+\//;
 const GLOB_CHARACTERS = /[\\!"$'()*+,?@[\]^{|}]/g;
@@ -70,6 +71,7 @@ export function unchangedGatoTests(input: {
       (file) =>
         TEST_FILE.test(file) &&
         !file.startsWith(ARCHITECTURE_TESTS) &&
+        !PROJECT_CHECK.test(file) &&
         !changedAreas.some((isInArea) => isInArea(file)),
     )
     .sort();
