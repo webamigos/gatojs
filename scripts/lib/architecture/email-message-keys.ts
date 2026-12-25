@@ -9,7 +9,7 @@ export interface EmailSource {
   source: string;
 }
 
-const DEFINE_EMAIL = "defineEmail(";
+const DEFINE_EMAIL_CALL = /\bdefineEmail(?:<[\s\S]*?>)?\(/;
 const LITERAL_ID = /\bid:\s*["']([^"']+)["']/;
 
 export function emailTemplates(files: EmailSource[]): {
@@ -19,7 +19,7 @@ export function emailTemplates(files: EmailSource[]): {
   const templates: (EmailSource & { id: string })[] = [];
   const withoutId: string[] = [];
   for (const file of files) {
-    const start = file.source.indexOf(DEFINE_EMAIL);
+    const start = file.source.search(DEFINE_EMAIL_CALL);
     if (start === -1) {
       continue;
     }
