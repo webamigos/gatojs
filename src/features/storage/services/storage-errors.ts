@@ -22,6 +22,14 @@ export class StorageLengthError extends Error {
   }
 }
 
+export class StorageIncompleteWriteError extends Error {
+  name = "StorageIncompleteWriteError";
+
+  constructor() {
+    super("Storage confirmed a write before it received the whole object");
+  }
+}
+
 export class InvalidStorageConfigError extends Error {
   name = "InvalidStorageConfigError";
 

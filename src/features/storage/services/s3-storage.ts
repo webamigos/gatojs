@@ -1,4 +1,4 @@
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -7,6 +7,7 @@ import {
   NoSuchKey,
   PutObjectCommand,
   S3Client,
+  type S3ClientConfig,
 } from "@aws-sdk/client-s3";
 import type {
   ObjectStorage,
@@ -17,6 +18,7 @@ import { writeExactLength } from "./exact-length-write";
 import { toNodeStream, toWebStream } from "./web-stream";
 
 const LIST_PAGE_SIZE = 1000;
+const STREAM_AGENT = { maxSockets: 500 };
 
 function isMissingObjectError(error: unknown): boolean {
   return (
@@ -25,18 +27,14 @@ function isMissingObjectError(error: unknown): boolean {
   );
 }
 
-function webStreamOf(body: unknown): ReadableStream<Uint8Array> {
-  if (!(body instanceof Readable)) {
-    throw new TypeError("S3 answered without a readable object body");
-  }
-  return toWebStream(body);
-}
-
 export function createS3Storage(config: S3StorageEnv): ObjectStorage {
   let cachedClient: S3Client | undefined;
+  let cachedStreamClient: S3Client | undefined;
 
-  function client(): S3Client {
-    cachedClient ??= new S3Client({
+  function createClient(
+    requestHandler?: S3ClientConfig["requestHandler"],
+  ): S3Client {
+    return new S3Client({
       endpoint: config.S3_ENDPOINT,
       region: config.S3_REGION,
       credentials: {
@@ -49,34 +47,45 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
       forcePathStyle: config.S3_FORCE_PATH_STYLE,
       requestChecksumCalculation: "WHEN_REQUIRED",
       responseChecksumValidation: "WHEN_REQUIRED",
+      requestHandler,
     });
+  }
+
+  function client(): S3Client {
+    cachedClient ??= createClient();
     return cachedClient;
+  }
+
+  function streamClient(): S3Client {
+    // WHY: an open stream keeps its socket, so streams that nobody reads would
+    // leave none for the short calls of a shared client.
+    cachedStreamClient ??= createClient({
+      httpAgent: STREAM_AGENT,
+      httpsAgent: STREAM_AGENT,
+    });
+    return cachedStreamClient;
   }
 
   async function sendStream(
     key: string,
     body: ReadableStream<Uint8Array>,
     { contentType, contentLength }: StreamWriteOptions,
+    upload: AbortController,
   ): Promise<void> {
-    const upload = new AbortController();
     const payload = toNodeStream(body);
-    payload.on("error", () => upload.abort());
-    try {
-      await client().send(
-        new PutObjectCommand({
-          Bucket: config.S3_BUCKET,
-          Key: key,
-          Body: payload,
-          ContentType: contentType,
-          ContentLength: contentLength,
-        }),
-        { abortSignal: upload.signal },
-      );
-    } catch (error) {
-      payload.destroy();
-      upload.abort();
-      throw error;
-    }
+    // WHY: a failed body has already aborted the upload; without a listener its
+    // error event would end the process.
+    payload.on("error", () => undefined);
+    await streamClient().send(
+      new PutObjectCommand({
+        Bucket: config.S3_BUCKET,
+        Key: key,
+        Body: payload,
+        ContentType: contentType,
+        ContentLength: contentLength,
+      }),
+      { abortSignal: upload.signal },
+    );
   }
 
   return {
@@ -108,17 +117,17 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
       }
     },
     async putStream(key, body, options) {
-      await writeExactLength(body, options.contentLength, (exactBody) =>
-        sendStream(key, exactBody, options),
+      await writeExactLength(body, options, (exactBody, upload) =>
+        sendStream(key, exactBody, options, upload),
       );
     },
     async getStream(key) {
       try {
-        const result = await client().send(
+        const result = await streamClient().send(
           new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
         );
         return {
-          body: webStreamOf(result.Body),
+          body: toWebStream(result.Body as Readable),
           contentType: result.ContentType,
           contentLength: result.ContentLength,
         };

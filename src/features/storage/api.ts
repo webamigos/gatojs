@@ -24,6 +24,7 @@ export type { DownloadHeadersInput } from "./services/download-headers";
 export type { ParsedStorageKey, StorageScope } from "./services/storage-key";
 export {
   InvalidStorageKeyError,
+  StorageIncompleteWriteError,
   StorageLengthError,
   StorageScopeError,
 } from "./services/storage-errors";

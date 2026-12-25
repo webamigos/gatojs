@@ -1,7 +1,12 @@
-import { StorageLengthError } from "./storage-errors";
+import type { StreamWriteOptions } from "../contracts/storage.types";
+import {
+  StorageIncompleteWriteError,
+  StorageLengthError,
+} from "./storage-errors";
 
 type ByteStream = ReadableStream<Uint8Array>;
 type ByteReader = ReadableStreamDefaultReader<Uint8Array>;
+type ExactWrite = (body: ByteStream, upload: AbortController) => Promise<void>;
 
 function cancelSource(source: ByteStream | ByteReader, reason: unknown): void {
   // WHY: the caller gets the error that stopped the write; a source that also
@@ -30,6 +35,8 @@ function assertValidLength(contentLength: number): void {
 async function* exactChunks(
   reader: ByteReader,
   contentLength: number,
+  stopped: AbortSignal,
+  onReceived: () => void,
 ): AsyncGenerator<Uint8Array, void> {
   let received = 0;
   // WHY: S3 stores the object as soon as contentLength bytes have arrived, so
@@ -37,8 +44,13 @@ async function* exactChunks(
   let heldBack: Uint8Array | undefined;
   for (;;) {
     const { done, value } = await reader.read();
+    // WHY: a cancelled source looks like one that has ended.
+    stopped.throwIfAborted();
     if (done) {
       break;
+    }
+    if (!(value instanceof Uint8Array)) {
+      throw new TypeError("Stream chunks must be Uint8Array");
     }
     received += value.byteLength;
     if (received > contentLength) {
@@ -46,21 +58,31 @@ async function* exactChunks(
     }
     if (value.byteLength > 0 && received === contentLength) {
       heldBack = value;
-    } else if (value.byteLength > 0) {
+    } else {
       yield value;
     }
   }
   if (received < contentLength) {
     throw new StorageLengthError();
   }
+  onReceived();
   if (heldBack !== undefined) {
     yield heldBack;
   }
 }
 
+async function readToEnd(
+  chunks: AsyncGenerator<Uint8Array, void>,
+): Promise<void> {
+  let next = await chunks.next();
+  while (!next.done) {
+    next = await chunks.next();
+  }
+}
+
 function guardedBody(
   chunks: AsyncGenerator<Uint8Array, void>,
-  onFailure: (error: unknown) => void,
+  upload: AbortController,
 ): ByteStream {
   return new ReadableStream<Uint8Array>(
     {
@@ -73,7 +95,7 @@ function guardedBody(
             controller.enqueue(value);
           }
         } catch (error) {
-          onFailure(error);
+          upload.abort(error);
           throw error;
         }
       },
@@ -84,31 +106,45 @@ function guardedBody(
 
 async function writeGuarded(
   reader: ByteReader,
-  contentLength: number,
-  write: (body: ByteStream) => Promise<void>,
+  { contentLength, signal }: StreamWriteOptions,
+  write: ExactWrite,
 ): Promise<void> {
-  let sourceFailure: { error: unknown } | undefined;
-  const body = guardedBody(exactChunks(reader, contentLength), (error) => {
-    sourceFailure ??= { error };
+  // WHY: only the first abort sets the reason, so the reason of this controller
+  // is the first failure of the source, the storage or the caller's signal.
+  const upload = new AbortController();
+  const stop = () => upload.abort(signal?.reason);
+  let receivedAll = false;
+  const chunks = exactChunks(reader, contentLength, upload.signal, () => {
+    receivedAll = true;
   });
+  upload.signal.addEventListener("abort", () =>
+    cancelSource(reader, upload.signal.reason),
+  );
+  signal?.addEventListener("abort", stop);
   try {
-    await write(body);
-  } catch (providerError) {
-    // WHY: a cancelled read ends like a short source, so the error is chosen
-    // before the source is cancelled.
-    const error = sourceFailure ? sourceFailure.error : providerError;
-    cancelSource(reader, error);
-    throw error;
+    if (contentLength === 0) {
+      await readToEnd(chunks);
+    }
+    await write(guardedBody(chunks, upload), upload);
+    if (!receivedAll) {
+      throw new StorageIncompleteWriteError();
+    }
+  } catch (error) {
+    upload.abort(error);
+    throw upload.signal.reason;
+  } finally {
+    signal?.removeEventListener("abort", stop);
   }
 }
 
 export async function writeExactLength(
   source: ByteStream,
-  contentLength: number,
-  write: (body: ByteStream) => Promise<void>,
+  options: StreamWriteOptions,
+  write: ExactWrite,
 ): Promise<void> {
   await cancelSourceOnFailure(source, async () => {
-    assertValidLength(contentLength);
-    await writeGuarded(source.getReader(), contentLength, write);
+    options.signal?.throwIfAborted();
+    assertValidLength(options.contentLength);
+    await writeGuarded(source.getReader(), options, write);
   });
 }

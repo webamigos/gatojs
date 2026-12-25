@@ -12,6 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import type { Readable } from "node:stream";
 import { logger } from "@/shared/lib/logger";
 import type {
   ObjectPage,
@@ -186,14 +187,16 @@ async function removeTemporaryFile(temporaryPath: string): Promise<void> {
 
 async function writeThenRename(
   objectPath: string,
-  body: ReadableStream<Uint8Array>,
+  content: Uint8Array | Readable,
+  onFailure?: (error: unknown) => void,
 ): Promise<void> {
   await mkdir(path.dirname(objectPath), { recursive: true });
   const temporaryPath = temporaryPathNextTo(objectPath);
   try {
-    await writeFile(temporaryPath, toNodeStream(body), { flag: "wx" });
+    await writeFile(temporaryPath, content);
     await rename(temporaryPath, objectPath);
   } catch (error) {
+    onFailure?.(error);
     await removeTemporaryFile(temporaryPath);
     throw error;
   }
@@ -229,9 +232,7 @@ async function openFileStream(
 export function createLocalStorage(root: string): ObjectStorage {
   return {
     async put(key, body) {
-      const objectPath = resolveObjectPath(root, key);
-      await mkdir(path.dirname(objectPath), { recursive: true });
-      await writeFile(objectPath, body);
+      await writeThenRename(resolveObjectPath(root, key), body);
     },
     async get(key) {
       const objectPath = resolveObjectPath(root, key);
@@ -244,9 +245,13 @@ export function createLocalStorage(root: string): ObjectStorage {
         throw error;
       }
     },
-    async putStream(key, body, { contentLength }) {
-      await writeExactLength(body, contentLength, (exactBody) =>
-        writeThenRename(resolveObjectPath(root, key), exactBody),
+    async putStream(key, body, options) {
+      await writeExactLength(body, options, (exactBody, upload) =>
+        writeThenRename(
+          resolveObjectPath(root, key),
+          toNodeStream(exactBody),
+          (error) => upload.abort(error),
+        ),
       );
     },
     async getStream(key) {

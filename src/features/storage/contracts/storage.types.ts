@@ -12,6 +12,7 @@ export interface StoredObjectStream {
 export interface StreamWriteOptions {
   contentType: string;
   contentLength: number;
+  signal?: AbortSignal;
 }
 
 export interface StoredObjectInfo {

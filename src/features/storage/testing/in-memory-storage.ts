@@ -40,9 +40,7 @@ async function collect(body: ReadableStream<Uint8Array>): Promise<Uint8Array> {
 function streamOf(content: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      if (content.byteLength > 0) {
-        controller.enqueue(new Uint8Array(content));
-      }
+      controller.enqueue(new Uint8Array(content));
       controller.close();
     },
   });
@@ -75,10 +73,13 @@ export function createInMemoryStorage(options?: {
         contentType: entry.object.contentType,
       };
     },
-    async putStream(key, body, { contentType, contentLength }) {
-      await writeExactLength(body, contentLength, async (exactBody) => {
+    async putStream(key, body, options) {
+      await writeExactLength(body, options, async (exactBody) => {
         entries.set(key, {
-          object: { body: await collect(exactBody), contentType },
+          object: {
+            body: await collect(exactBody),
+            contentType: options.contentType,
+          },
           lastModified: new Date(),
         });
       });
