@@ -116,11 +116,11 @@ const MOVED_TEST_FILES = [
 describe("the storage module manifest", () => {
   const manifest = () => readJson("gato/modules/storage.json");
 
-  it("is named storage, needs core 0.66.0 or newer and requires nothing", () => {
+  it("is named storage, needs core 0.93.0 or newer and requires nothing", () => {
     expect(manifest()).toMatchObject({
       name: "storage",
       description: "Object storage for other modules: local disk or S3, no UI",
-      requiresCore: ">=0.66.0",
+      requiresCore: ">=0.93.0",
       requires: [],
     });
   });

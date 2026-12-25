@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.92.2",
+      "version": "0.93.0",
       "manifest": {
         "name": "core",
-        "version": "0.92.2",
+        "version": "0.93.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -705,13 +705,13 @@
       "files": {}
     },
     "storage": {
-      "version": "0.3.4",
+      "version": "0.4.0",
       "manifest": {
         "name": "storage",
-        "version": "0.3.4",
+        "version": "0.4.0",
         "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
-        "requiresCore": ">=0.66.0",
+        "requiresCore": ">=0.93.0",
         "files": [
           "src/features/storage/**",
           "src/app/api/storage/**",
@@ -787,15 +787,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.13.0",
+      "version": "0.14.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.13.0",
+        "version": "0.14.0",
         "description": "Organization files on disk or in S3 storage",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.92.0",
+        "requiresCore": ">=0.93.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
