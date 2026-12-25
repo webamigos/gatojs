@@ -45,6 +45,58 @@ Almost all of these tests check GatoJS files that the project did not change. Ga
 7. A path argument that names a GatoJS test -> it runs.
 8. An existing project gets the new scripts through `gato update`. A project that changed its `test` script keeps its own.
 
+### Design
+
+The configs of Vitest keep every test. Only the npm scripts choose, so `npx vitest`, the editor and Stryker see everything.
+
+| Script                 | Command                                      |
+| ---------------------- | -------------------------------------------- |
+| `test`                 | `tsx scripts/run-tests.ts unit`              |
+| `test:integration`     | `tsx scripts/run-tests.ts integration`       |
+| `test:all`             | `vitest run`                                 |
+| `test:integration:all` | `vitest run -c vitest.integration.config.ts` |
+
+`scripts/lib/gato-tests.ts` (pure, no file access of its own):
+
+```ts
+export type TestSuite = "unit" | "integration";
+export type ReadProjectFile = (path: string) => Buffer | null;
+
+export function unchangedGatoTests(input: {
+  state: unknown;
+  readProject: ReadProjectFile;
+}): string[];
+
+export function testsOfSuite(
+  paths: readonly string[],
+  suite: TestSuite,
+): string[];
+
+export function runsEveryTest(input: {
+  isGatoRepository: boolean;
+  allTests: string | undefined;
+  args: readonly string[];
+}): boolean;
+
+export function leftOutMessage(count: number, suite: TestSuite): string;
+
+export function excludePattern(path: string): string;
+```
+
+- `unchangedGatoTests` returns the sorted paths of the GatoJS tests to leave out. A state that does not have the expected shape gives an empty list.
+- A test is a path that ends with `.test.ts` or `.test.tsx`. A path whose recorded value is `managed` or `seed` is never left out and never counts as changed.
+- A GatoJS file is changed when its SHA-256 differs from the recorded one, when it is missing, or when it is in `ejected`. Only files under `src/`, `scripts/`, `packages/` and `e2e/` are read.
+- The area of a changed file: `src/features/<x>/`, `src/shared/lib/<x>/`, `src/shared/components/<x>/` and `packages/<x>/` with everything below. For any other file: its directory and the `__tests__` directory in it. Tests in the area run.
+- Tests under `src/__tests__/` always run.
+- `testsOfSuite`: `integration` is `*.integration.test.ts`, `unit` is the rest.
+- `runsEveryTest` is true in the GatoJS repository, when `GATO_ALL_TESTS` is `true`, and when the arguments have a path or a name filter (an argument that does not start with `-`).
+- `leftOutMessage(1412, "unit")` is `Left out 1412 GatoJS test files that this project did not change. Run them with: npm run test:all`. For one file: `Left out 1 GatoJS test file that this project did not change. Run it with: npm run test:all`. The integration suite names `npm run test:integration:all`.
+- `excludePattern` escapes the characters that a glob reads (`src/app/[locale]/(app)/x.test.tsx`).
+
+`scripts/run-tests.ts` starts Vitest with the arguments it got, passes the paths to leave out to the config in a way that does not depend on the length of a command line, prints the message, and ends with the exit code of Vitest. A run with nothing left to test is green. An unknown suite is an error with exit code 1.
+
+`ci.yml` sets `GATO_ALL_TESTS` to `true` for `verify` and `integration` when the change touches `package-lock.json` or the `gatoVersion` in `.gato/state.json`, and when it cannot tell. The workflows of the GatoJS repository that test an assembled project set it too.
+
 ### Risk
 
 A project can break GatoJS code without changing a GatoJS file, for example through `src/gato.config.ts` or an extension point. The architecture tests, the typecheck, the build and the tests of the project still run. The full set runs after an update, and on request.
