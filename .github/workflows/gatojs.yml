@@ -61,7 +61,7 @@ jobs:
       - name: Verify CLI
         run: npm run verify --prefix packages/gato-cli
 
-      - name: Kit state and generated files are up to date
+      - name: GatoJS state and generated files are up to date
         run: npm run gato -- state sync && npm run gato -- generate && git diff --exit-code
 
       - name: Bundle is up to date
@@ -159,7 +159,7 @@ jobs:
             exit 1
           fi
 
-      - name: Creates a project from the checked-out kit
+      - name: Creates a project from the checked-out GatoJS
         run: |
           "$GATO" create "$RUNNER_TEMP/gato-app" --source "$GITHUB_WORKSPACE" --yes --no-install --no-git
           test -f "$RUNNER_TEMP/gato-app/.gato/state.json"
@@ -242,7 +242,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Create project from the checked-out kit
+      - name: Create project from the checked-out GatoJS
         run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
 
       - name: Restore the Next.js build cache
@@ -424,7 +424,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Create project from the checked-out kit
+      - name: Create project from the checked-out GatoJS
         run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
 
       - name: Restore the Next.js build cache
@@ -614,7 +614,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Create project from the checked-out kit
+      - name: Create project from the checked-out GatoJS
         run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}" ${{ matrix.combo.flags }}
 
       - name: Restore the Next.js build cache
@@ -638,6 +638,32 @@ jobs:
       - name: Generated files are up to date
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run gato -- generate && git diff --exit-code
+
+      - name: Use the languages of the project in its config
+        if: matrix.combo.name == 'de-en'
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: |
+          cat > src/gato.config.ts <<'EOF'
+          import { defineGatoConfig } from "@/shared/lib/modules/gato-config";
+
+          export default defineGatoConfig({
+            app: { description: { de: "x", en: "x" } },
+            organizationRoles: {
+              accountant: {
+                base: "member",
+                label: { de: "Buchhaltung" },
+                permissions: [],
+              },
+            },
+            security: { requestTenantGuard: "error" },
+          });
+          EOF
+          cat > src/gato.messages.ts <<'EOF'
+          import { defineMessageOverrides } from "@/i18n/message-overrides";
+
+          export default defineMessageOverrides({ de: {} });
+          EOF
+          npm run gato -- generate
 
       - name: Verify project
         working-directory: ${{ runner.temp }}/matrix-app
@@ -738,7 +764,7 @@ jobs:
         run: npx prisma migrate dev --name init
 
       - name: Run Playwright tests
-        run: npm run test:e2e:gato
+        run: node scripts/gato/e2e/build-app.mjs
 
       - name: Publish HTML report
         uses: actions/upload-artifact@v7

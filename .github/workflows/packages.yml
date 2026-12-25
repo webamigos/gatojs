@@ -121,7 +121,7 @@ jobs:
           npm init -y >/dev/null
           npm install --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
 
-      - name: Node 20 is refused by the kit's engines range before anything is assembled
+      - name: Node 20 is refused by the GatoJS engines range before anything is assembled
         run: |
           set -uo pipefail
           mkdir -p "$RUNNER_TEMP/work"

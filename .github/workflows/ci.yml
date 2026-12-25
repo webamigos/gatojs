@@ -58,7 +58,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Regenerate wa files
+      - name: Regenerate GatoJS files
         run: npm run gato -- generate
 
       - name: Generated files are up to date

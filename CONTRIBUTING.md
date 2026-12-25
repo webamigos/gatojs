@@ -1,8 +1,8 @@
 # Contributing to GatoJS
 
-Thanks for your interest. GatoJS is a Next.js kit: a working application (core plus optional modules) whose code is copied into each new project. Changes here reach every project built from the kit, so the bar is correctness first.
+Thanks for your interest. GatoJS is a Next.js starter kit: a working application (core plus optional modules) whose code is copied into each new project. Changes here reach every project built from GatoJS, so the bar is correctness first.
 
-> GatoJS is moving from an internal kit to an open-source project. Parts of the documentation are still in Polish and are being translated; English is the language for all new content.
+> GatoJS is moving from an internal starter kit to an open-source project. Parts of the documentation are still in Polish and are being translated; English is the language for all new content.
 
 ## Run it locally
 
@@ -20,7 +20,7 @@ The getting-started guide is https://docs.gatojs.com/quickstart.
 - Questions and early ideas go to [Discussions](https://github.com/webamigos/gatojs/discussions); a design worth an ADR starts in the RFC and architecture category.
 - For anything larger than a small fix, open an issue first so we can agree on the approach.
 - Read [`AGENTS.md`](AGENTS.md) and [`CLAUDE.md`](CLAUDE.md). They are the rules for humans and AI agents alike: data access through `getOrgContext()` and an `organizationId` filter, the service mode contract, no code comments except `// WHY:`, no edits to generated files.
-- Kit-only rules (the CLI, manifests, releases) are in [`gato/CLAUDE.md`](gato/CLAUDE.md). New decisions are ADRs in [`docs/adrs/`](docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log); known gotchas are in [`docs/lessons.md`](docs/lessons.md).
+- GatoJS-only rules (the CLI, manifests, releases) are in [`gato/CLAUDE.md`](gato/CLAUDE.md). New decisions are ADRs in [`docs/adrs/`](docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log); known gotchas are in [`docs/lessons.md`](docs/lessons.md).
 
 ## Pull requests
 
@@ -28,7 +28,7 @@ The getting-started guide is https://docs.gatojs.com/quickstart.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) with a lowercase subject (`feat(core): …`, `fix(uploads): …`). Husky runs lint-staged and commitlint.
 - Run `npm run verify` before you open the pull request. For changes in `packages/gato-cli`, also `npm run verify --prefix packages/gato-cli`; for `packages/create-gato-app`, `npm run verify --prefix packages/create-gato-app`.
 - Add tests for every behaviour you change. A bug fix comes with a test that fails without the fix. Expected values are literals or come from a spec, never from the code under test.
-- Data access, auth, organizations and roles are covered by a mutation gate (`npm run test:mutation:task -- <files>`, `npm run test:mutation:gate`). Surviving mutants need a test or a justified `allowed` entry, which a maintainer approves. To tighten the gate in small steps, run `npm run ratchet:next` (skill `.agents/skills/gato-ratchet/SKILL.md`).
+- Data access, auth, organizations and roles are covered by a mutation gate (`npm run test:mutation:task -- <files>`, `npm run test:mutation:gate`). Surviving mutants need a test or a justified `allowed` entry, which a maintainer approves. To tighten the gate in small steps, run `npx tsx scripts/gato/ratchet.ts` (skill `.agents/skills/gato-ratchet/SKILL.md`).
 - Changes to GatoJS files bump the owning module's `version` in `gato/modules/<module>.json`, followed by `npx gato state sync`.
 
 ## Code review

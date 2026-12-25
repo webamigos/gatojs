@@ -35,8 +35,6 @@
     "admin:remove": "tsx scripts/admin-remove.ts",
     "admin:reset-two-factor": "tsx scripts/admin-reset-two-factor.ts",
     "dev:local": "tsx scripts/dev-local.ts",
-    "ratchet:next": "tsx scripts/gato/ratchet.ts",
-    "test:e2e:gato": "node scripts/gato/e2e/build-app.mjs",
     "task:mode": "tsx scripts/task-mode.ts",
     "check:devtools-stripped": "tsx scripts/check-devtools-stripped.ts",
     "postbuild": "npm run check:devtools-stripped",
