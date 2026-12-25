@@ -21,11 +21,22 @@ function provider(name: string): ObjectStorage {
     put: async () => {
       throw new Error(`${name} put`);
     },
+    putStream: async () => {
+      throw new Error(`${name} putStream`);
+    },
     get: async () => null,
+    getStream: async () => null,
     size: async () => null,
     delete: async () => {},
     list: async () => ({ items: [] }),
     listPrefixes: async () => ({ prefixes: [] }),
+    readLink: async () => {
+      throw new Error(`${name} readLink`);
+    },
+    writeLink: async () => {
+      throw new Error(`${name} writeLink`);
+    },
+    deleteStaleWrites: async () => 0,
   };
 }
 

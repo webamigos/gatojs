@@ -116,18 +116,19 @@ const MOVED_TEST_FILES = [
 describe("the storage module manifest", () => {
   const manifest = () => readJson("gato/modules/storage.json");
 
-  it("is named storage, needs core 0.66.0 or newer and requires nothing", () => {
+  it("is named storage, needs core 0.93.0 or newer and requires nothing", () => {
     expect(manifest()).toMatchObject({
       name: "storage",
       description: "Object storage for other modules: local disk or S3, no UI",
-      requiresCore: ">=0.66.0",
+      requiresCore: ">=0.93.0",
       requires: [],
     });
   });
 
-  it("owns the feature directory and the renamed docker and ci files, and no route or schema", () => {
+  it("owns the feature directory, the route of the links and the renamed docker and ci files, and no schema", () => {
     expect(manifest().files).toEqual([
       "src/features/storage/**",
+      "src/app/api/storage/**",
       "docker/storage.compose.yml",
       "docker/storage.selfhost.compose.yml",
       "ci/storage.integration-steps.yml",
@@ -142,9 +143,10 @@ describe("the storage module manifest", () => {
     });
   });
 
-  it("declares the S3 client as its only dependency", () => {
+  it("declares the S3 client and its presigner, in one version, as its only dependencies", () => {
     expect(manifest().dependencies).toEqual({
       "@aws-sdk/client-s3": "^3.1194.0",
+      "@aws-sdk/s3-request-presigner": "^3.1194.0",
     });
   });
 

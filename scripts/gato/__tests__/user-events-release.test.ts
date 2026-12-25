@@ -21,11 +21,11 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.92.2"],
+    ["core", "0.93.0"],
     ["audit-logs", "0.14.0"],
     ["api-keys", "0.10.4"],
-    ["uploads", "0.13.0"],
-    ["storage", "0.3.4"],
+    ["uploads", "0.14.0"],
+    ["storage", "0.4.0"],
     ["jobs", "0.15.9"],
   ])(
     "has %s at %s in its manifest and in the repository's state",
@@ -39,7 +39,8 @@ describe("the versions of the user events release", () => {
   it.each([
     ["audit-logs", ">=0.92.0"],
     ["api-keys", ">=0.92.0"],
-    ["uploads", ">=0.92.0"],
+    ["uploads", ">=0.93.0"],
+    ["storage", ">=0.93.0"],
     ["jobs", ">=0.91.2"],
     ["legal", ">=0.91.2"],
   ])(
@@ -51,7 +52,6 @@ describe("the versions of the user events release", () => {
   );
 
   it.each([
-    ["storage", ">=0.66.0"],
     ["encryption", ">=0.71.0"],
     ["mail-resend", ">=0.74.0"],
     ["mail-ses", ">=0.74.0"],

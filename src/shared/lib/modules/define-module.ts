@@ -20,9 +20,16 @@ export interface ModuleApiScope {
   labelKey: string;
 }
 
+export interface ModuleUploadTextFormat {
+  mimeType: string;
+  extension: string;
+  startsWith?: string;
+}
+
 export interface ModuleUploadPurpose {
   key: string;
   mimeTypes: readonly string[];
+  textFormats?: readonly ModuleUploadTextFormat[];
   maxBytes: number;
   visibility: "public" | "organization";
   resizeImage?: { maxWidth: number };

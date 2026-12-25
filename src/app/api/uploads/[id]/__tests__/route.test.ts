@@ -25,7 +25,7 @@ describe("GET /api/uploads/[id]", () => {
   it("przekazuje id z adresu i zwraca 200 z ciałem i nagłówkami", async () => {
     mockReadUpload.mockResolvedValue({
       status: 200,
-      body: new Uint8Array([7, 8, 9]),
+      body: new Blob([new Uint8Array([7, 8, 9])]).stream(),
       headers: {
         "Content-Type": "image/png",
         "Content-Disposition": 'inline; filename="a.png"',
@@ -37,7 +37,7 @@ describe("GET /api/uploads/[id]", () => {
 
     const response = await call(ID);
 
-    expect(mockReadUpload).toHaveBeenCalledWith(ID);
+    expect(mockReadUpload.mock.calls[0]?.[0]).toBe(ID);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
     expect(response.headers.get("content-disposition")).toBe(

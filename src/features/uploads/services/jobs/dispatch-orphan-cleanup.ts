@@ -8,6 +8,7 @@ import { isId } from "@/shared/lib/ids";
 import type { ObjectStorage } from "@/features/storage/api";
 
 const ORGANIZATIONS_PREFIX = "orgs/";
+const UNFINISHED_WRITE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 interface OrphanSettings {
   graceHours: number;
@@ -51,12 +52,23 @@ async function purgePrefix(
   return deleted;
 }
 
+async function deleteUnfinishedWrites(): Promise<void> {
+  const olderThan = new Date(Date.now() - UNFINISHED_WRITE_LIFETIME_MS);
+  const deleted = await withoutStorageScope(
+    "uploads: remove unfinished writes",
+    (provider) => provider.deleteStaleWrites(olderThan),
+  );
+  if (deleted > 0) {
+    logger.info("Deleted unfinished writes", { deleted });
+  }
+}
+
 async function purgeDeletedOrganizations(
   organizationCount: number,
-  maxOrganizationsPerRun: number,
+  settings: OrphanSettings,
   ctx: JobContext<JobScope>,
 ): Promise<void> {
-  if (organizationCount === 0) {
+  if (!settings.purgeDeletedOrganizations || organizationCount === 0) {
     return;
   }
   await withoutStorageScope(
@@ -64,7 +76,7 @@ async function purgeDeletedOrganizations(
     (provider) =>
       purgeOrganizationsMissingFromDatabase(
         provider,
-        maxOrganizationsPerRun,
+        settings.maxOrganizationsPerRun,
         ctx,
       ),
   );
@@ -127,12 +139,13 @@ export async function dispatchOrphanCleanup(
       },
     );
   }
-  if (!payload.purgeDeletedOrganizations) {
-    return;
+  const [removal] = await Promise.allSettled([deleteUnfinishedWrites()]);
+  const [purge] = await Promise.allSettled([
+    purgeDeletedOrganizations(organizations.length, payload, ctx),
+  ]);
+  for (const outcome of [removal, purge]) {
+    if (outcome.status === "rejected") {
+      throw outcome.reason;
+    }
   }
-  await purgeDeletedOrganizations(
-    organizations.length,
-    payload.maxOrganizationsPerRun,
-    ctx,
-  );
 }

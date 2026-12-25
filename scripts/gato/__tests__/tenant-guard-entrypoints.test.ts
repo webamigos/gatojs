@@ -27,7 +27,7 @@ function withoutWrapperAfter(file: string, anchor: string) {
 }
 
 describe("the hand-written entry points of GatoJS", () => {
-  it("are exactly seven once the wrappers are taken out of the sources", () => {
+  it("are exactly eight once the wrappers are taken out of the sources", () => {
     const files = new Map(
       [...sources].map(([file, source]) => [
         file,
@@ -42,6 +42,7 @@ describe("the hand-written entry points of GatoJS", () => {
       "src/app/[locale]/(app)/webhooks/[id]/page.tsx#loadDelivery takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
       "src/app/[locale]/(app)/webhooks/[id]/page.tsx#loadOlder takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
       "src/app/api/uploads/[id]/route.ts#GET takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
+      "src/app/api/uploads/raw/route.ts#POST takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
       "src/app/api/uploads/route.ts#POST takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
       "src/features/devtools/services/guard-state.ts#devtoolsGuardState takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
       "src/features/jobs/services/commands/devtools-overview.ts#devtoolsJobsOverview takes an organization context but runs outside its scope. Wrap the work in runInRequestOrganization(context, fn), or use a command. If it needs no scope, add it with a reason to entrypoints in tenant-guard.project.json.",
