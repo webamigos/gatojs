@@ -81,7 +81,7 @@ export async function answerLinkedWrite(
       ifAbsent: true,
     });
   } catch (error) {
-    return refusedWrite(error);
+    return request.signal.aborted ? emptyAnswer(499) : refusedWrite(error);
   }
   return emptyAnswer(200);
 }
