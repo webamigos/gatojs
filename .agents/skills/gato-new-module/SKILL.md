@@ -124,7 +124,7 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
    - `DataTable` gets `getRowId={(row) => row.id}`, `sorting`, `onSortingChange` and `enableMultiSort={false}`. Without `getRowId` the state of a row moves to another record on the next page.
    - The `id` or `accessorKey` of a sortable column equals its name in `sortColumns`; set `sortDescFirst` on it, and `enableSorting: false` on the others. Create the cell components once, outside the render, as `organization-member-columns.tsx` does: a new function remounts the cells on every refresh and drops the focus.
    - Narrow windows: spread `LG_COLUMN` or `XL_COLUMN` into the `meta` of a less important column, and `stickyActionsColumn(label)` into the actions column (all from `list-columns`).
-   - When a row action can remove the row from the page, `useRowFocus(ids)` and `rowControlProps` move the focus to the next row. They know the controls `role`, `remove` and `menu`.
+   - When a row action can remove the row from the page, `useRowFocus(ids)` and `rowControlProps` move the focus to the next row. They know the controls `role`, `remove`, `menu` and `cancel-invitation`. When the list disappears with its last row, pass a heading (`tabIndex={-1}`) as `useRowFocus(ids, headingRef)`: it takes the focus then.
    - Show "nothing here yet" only without a search and a filter. `DataTable` shows "No results" itself.
 5. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 

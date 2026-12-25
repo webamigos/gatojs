@@ -1,8 +1,8 @@
 {
   "name": "legal",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Public terms and privacy pages and an opt-in cookie consent banner",
-  "requiresCore": ">=0.91.1",
+  "requiresCore": ">=0.91.2",
   "requires": [],
   "files": [
     "prisma/schema/legal.prisma",

@@ -15,14 +15,14 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the mail transports release", () => {
-  it("has core at 0.91.1", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.91.1");
+  it("has core at 0.91.2", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.91.2");
   });
 
-  it("has jobs at 0.15.8 requiring core 0.91.1 or newer", () => {
+  it("has jobs at 0.15.8 requiring core 0.91.2 or newer", () => {
     const jobs = json("gato/modules/jobs.json");
     expect(jobs.version).toBe("0.15.8");
-    expect(jobs.requiresCore).toBe(">=0.91.1");
+    expect(jobs.requiresCore).toBe(">=0.91.2");
   });
 
   it("has mail-ses at 0.1.1 requiring core 0.74.0 or newer", () => {
@@ -60,11 +60,11 @@ describe("the versions of the mail transports release", () => {
 
   it("records the new module versions in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.91.1");
+    expect(modules.core.version).toBe("0.91.2");
     expect(modules.jobs.version).toBe("0.15.8");
   });
 
   it("leaves the unrelated modules on their versions", () => {
-    expect(json("gato/modules/legal.json").version).toBe("0.3.1");
+    expect(json("gato/modules/legal.json").version).toBe("0.3.2");
   });
 });

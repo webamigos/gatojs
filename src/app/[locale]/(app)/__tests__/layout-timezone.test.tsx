@@ -13,6 +13,9 @@ const { mockGetOrgContext, mockGetCurrentUserWithImpersonation } = vi.hoisted(
   },
 );
 
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ getAll: () => [] }),
+}));
 vi.mock("@/i18n/routing", () => ({ redirect: vi.fn() }));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/auth/helpers", () => ({

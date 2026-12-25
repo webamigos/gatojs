@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/postcss";
-import postcss from "postcss";
+import postcss, { type Rule } from "postcss";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
@@ -51,6 +51,23 @@ describe("project theme layer", () => {
     expect(fs.readFileSync(globalsPath, "utf8").trimEnd()).toMatch(
       /@import "\.\.\/theme\.css";$/,
     );
+  });
+
+  it("no rule takes the rounded corners away from a card", () => {
+    const squareCards: string[] = [];
+    postcss.parse(fs.readFileSync(globalsPath, "utf8")).walkDecls((decl) => {
+      const selector =
+        decl.parent?.type === "rule" ? (decl.parent as Rule).selector : "";
+      if (
+        /^border(-\w+){0,2}-radius$/.test(decl.prop) &&
+        /^0(\D|$)/.test(decl.value) &&
+        /data-slot="?card"?\]/.test(selector)
+      ) {
+        squareCards.push(`${selector} { ${decl.prop}: ${decl.value} }`);
+      }
+    });
+
+    expect(squareCards).toEqual([]);
   });
 
   it("src/theme.css exists", () => {

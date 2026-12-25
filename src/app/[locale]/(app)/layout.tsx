@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "@/i18n/routing";
 import { env } from "@/env";
 import { getCurrentUserWithImpersonation } from "@/shared/lib/auth/helpers";
@@ -11,6 +12,8 @@ import {
   MobileHeader,
   SidebarProvider,
 } from "@/shared/components/app-sidebar";
+import { ColumnVisibilityProvider } from "@/components/ui/column-visibility-provider";
+import { readColumnVisibilityCookies } from "@/shared/lib/list/column-visibility";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { ServiceModeBanner } from "@/shared/components/service-mode/service-mode-banner";
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
@@ -53,6 +56,8 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
   if (!user) {
     return redirect({ href: "/sign-in", locale });
   }
+  const requestCookies = await cookies();
+  const savedColumns = readColumnVisibilityCookies(requestCookies.getAll());
   const multiOrg = env.MULTI_ORG;
   const accessContext = {
     userRole: orgContext.userRole,
@@ -113,7 +118,9 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
                     viewer={accessContext}
                   />
                 </div>
-                {children}
+                <ColumnVisibilityProvider saved={savedColumns}>
+                  {children}
+                </ColumnVisibilityProvider>
               </main>
             </div>
           </div>

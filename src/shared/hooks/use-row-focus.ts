@@ -9,7 +9,7 @@ import {
   type RefObject,
 } from "react";
 
-export type RowControl = "role" | "remove" | "menu";
+export type RowControl = "role" | "remove" | "menu" | "cancel-invitation";
 
 export type RowMayLeave = (rowId: string, control: RowControl) => void;
 
@@ -62,7 +62,10 @@ function closestControl(
   return controls.get(target);
 }
 
-export function useRowFocus(rowIds: readonly string[]): RowFocus {
+export function useRowFocus(
+  rowIds: readonly string[],
+  emptyRef?: RefObject<HTMLElement | null>,
+): RowFocus {
   const regionRef = useRef<HTMLDivElement>(null);
   const leavingRow = useRef<LeavingRow | null>(null);
 
@@ -75,15 +78,14 @@ export function useRowFocus(rowIds: readonly string[]): RowFocus {
 
   useLayoutEffect(() => {
     const leaving = leavingRow.current;
-    const region = regionRef.current;
     leavingRow.current = null;
-    if (!leaving || !region || rowIds.includes(leaving.rowId)) {
+    if (!leaving || rowIds.includes(leaving.rowId) || !isFocusLost()) {
       return;
     }
-    if (isFocusLost()) {
-      (closestControl(region, leaving) ?? region).focus();
-    }
-  }, [rowIds]);
+    const region = regionRef.current;
+    const control = region && closestControl(region, leaving);
+    (control ?? emptyRef?.current ?? region)?.focus();
+  }, [rowIds, emptyRef]);
 
   return { regionRef, rowMayLeave };
 }

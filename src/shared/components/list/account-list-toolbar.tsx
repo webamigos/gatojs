@@ -58,7 +58,7 @@ export function AccountListToolbar({
           <Button
             key={status}
             type="button"
-            size="sm"
+            size="toolbar"
             variant={selectedStatus === status ? "secondary" : "outline"}
             aria-pressed={selectedStatus === status}
             onClick={() => selectStatus(status)}

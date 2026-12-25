@@ -116,6 +116,27 @@ describe.runIf(inGatoRepo)("shipped legal content", () => {
     },
   );
 
+  it.each([
+    ["en", "Remembers which columns of a list you have hidden.", "1 year"],
+    ["pl", "Zapamiętuje, które kolumny listy zostały ukryte.", "1 rok"],
+  ] as const)(
+    "privacy.%s describes the cookies with the columns of a list",
+    async (locale, purpose, lifetime) => {
+      const html = await renderDocumentHtml("privacy", locale);
+      const rows = [
+        ...new DOMParser()
+          .parseFromString(html, "text/html")
+          .querySelectorAll("tr"),
+      ]
+        .map((candidate) => candidate.textContent)
+        .filter((text) => text.includes("data-table-columns-*"));
+
+      expect(rows).toEqual([
+        expect.stringMatching(new RegExp(`${purpose}\\s*${lifetime}`)),
+      ]);
+    },
+  );
+
   it("no content or config file carries the old placeholder app name", () => {
     const contentDir = path.join(featureDir, "content");
     const files = [

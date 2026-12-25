@@ -390,13 +390,13 @@ Depends on: T2. Status: done.
 
 ## Versions
 
-Proposed from `main` (v0.137.0). Versions may move if other pull requests merge first; then take the next free patch and update the same literals.
+Proposed from `main` after #663 (core 0.91.1, legal 0.3.1). Versions may move if other pull requests merge first; then take the next free patch and update the same literals.
 
 | Package or module          | Now                     | New                     | Why                                 |
 | -------------------------- | ----------------------- | ----------------------- | ----------------------------------- |
-| `core`                     | 0.91.0                  | 0.91.1                  | T1b, T1e, T2, T3                    |
-| `jobs`                     | 0.15.7, core `>=0.84.0` | 0.15.8, core `>=0.91.1` | uses `final-error.ts`               |
-| `legal`                    | 0.3.0, core `>=0.76.0`  | 0.3.1, core `>=0.91.1`  | T1a, T1e; uses `unavailable`        |
+| `core`                     | 0.91.1                  | 0.91.2                  | T1b, T1e, T2, T3                    |
+| `jobs`                     | 0.15.7, core `>=0.84.0` | 0.15.8, core `>=0.91.2` | uses `final-error.ts`               |
+| `legal`                    | 0.3.1, core `>=0.76.0`  | 0.3.2, core `>=0.91.2`  | T1a, T1e; uses `unavailable`        |
 | `mail-resend`              | 0.1.1                   | 0.1.2                   | its test names the new text         |
 | `packages/env`             | 0.10.0                  | 0.10.1                  | B18                                 |
 | `packages/gato-cli`        | 0.42.0                  | 0.42.1                  | T1c, T1f, T3c                       |
