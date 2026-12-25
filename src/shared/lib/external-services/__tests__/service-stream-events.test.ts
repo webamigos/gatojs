@@ -280,6 +280,34 @@ describe("a slow onEvent", () => {
     expect(await ending).toEqual({ value: { ok: true }, atMs: 5_000 });
   });
 
+  it("does not count as silence after the last byte, also for an event without a line end", async () => {
+    const saved = Promise.withResolvers<void>();
+    const onEvent = vi.fn(() => saved.promise);
+    const server = await startService({
+      status: 200,
+      body: '{"event":{"step":1}}',
+    });
+    const ending = endingOf(
+      reportsAt(server.url).stream(jobContext(), PROCESS, {
+        event: STEP,
+        onEvent,
+        idleTimeoutMs: 2_000,
+      }),
+    );
+    await until(
+      () => onEvent.mock.calls.length === 1,
+      () => "no event arrived",
+    );
+
+    await pass(5_000);
+    saved.resolve();
+
+    expect(await ending).toMatchObject({
+      error: { code: "core.external-unavailable", retryable: true },
+      atMs: 5_000,
+    });
+  });
+
   it("does not outlive the time limit of the stream", async () => {
     const onEvent = vi.fn(() => new Promise(() => {}));
     const server = await startService({ status: 200, body: TWO_STEPS });

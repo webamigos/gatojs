@@ -220,6 +220,52 @@ describe("openOutbound", () => {
     expect(await errorOf(textOf(chunks))).toBe(reason);
   });
 
+  it("gives the reason of an abort that came after the whole body, when the connection was already closed", async () => {
+    const controller = new AbortController();
+    const reason = new Error("stop");
+    const server = await serve((response) => response.end("first"));
+    const { chunks } = await open(server, { signal: controller.signal });
+    await server.firstSocketClosed;
+    await wait(50);
+
+    controller.abort(reason);
+
+    expect(await errorOf(textOf(chunks))).toBe(reason);
+  });
+
+  it("leaves no timer when the connection is lost and nobody reads the body", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let reset = () => {};
+      const server = await serve((response) => {
+        response.write("first");
+        reset = () => response.socket?.resetAndDestroy();
+      });
+      await open(server);
+      expect(vi.getTimerCount()).toBe(1);
+
+      reset();
+
+      await expect.poll(() => vi.getTimerCount(), { timeout: 5_000 }).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no timer once the body has been read", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const server = await serve((response) => response.end("first"));
+      const { chunks } = await open(server);
+
+      expect(await textOf(chunks)).toBe("first");
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("closes the socket and its timer when the reader stops early", async () => {
     const clear = vi.spyOn(globalThis, "clearTimeout");
     const controller = new AbortController();

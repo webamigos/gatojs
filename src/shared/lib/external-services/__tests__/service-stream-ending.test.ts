@@ -173,6 +173,21 @@ describe("after the result line", () => {
     work.cut();
 
     expect(await ending).toMatchObject({ error: BAD_RESPONSE });
+    expect(logs.records[0]?.attributes?.problem).toBe("schema-mismatch");
+  });
+
+  it("a line that is too long is refused, not taken for a lost connection", async () => {
+    const { ending, work } = await begin();
+    await work.write(RESULT);
+
+    work.pour("a".repeat(65_537));
+
+    expect(await ending).toMatchObject({
+      error: { code: "core.external-bad-response", retryable: false },
+    });
+    expect(await work.closesWithinOneSecond()).toBe(true);
+    expect(logs.records).toHaveLength(1);
+    expect(logs.records[0]?.attributes?.problem).toBe("response-too-large");
   });
 
   it("an abort of the caller wins", async () => {

@@ -168,6 +168,38 @@ describe("a request that is refused before it is sent", () => {
   });
 
   it.each([
+    ["the context of a page or an action", CALLER],
+    [
+      "the origin of a job",
+      { organizationId: ORG_1, actorUserId: USER_1, serviceMode: false },
+    ],
+  ])(
+    "with a message that asks for the context of a job, for %s",
+    async (_name, context) => {
+      await expect(
+        reportsAt("http://reports:8000").stream(
+          context as unknown as OrganizationJobContext,
+          PROCESS,
+          options,
+        ),
+      ).rejects.toThrow(/^a stream needs the context of a job$/);
+    },
+  );
+
+  it.each([null, undefined])(
+    "with a message that asks for an idempotencyKey, for %s",
+    async (idempotencyKey) => {
+      await expect(
+        reportsAt("http://reports:8000").stream(
+          jobContext(),
+          { ...PROCESS, idempotencyKey: idempotencyKey as unknown as string },
+          options,
+        ),
+      ).rejects.toThrow(/^a stream needs an idempotencyKey$/);
+    },
+  );
+
+  it.each([
     ["no idempotency key", null],
     ["an undefined idempotency key", undefined],
     ["an empty idempotency key", ""],

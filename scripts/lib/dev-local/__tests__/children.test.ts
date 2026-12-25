@@ -24,6 +24,23 @@ const isRunning = (pid: number) => {
   }
 };
 
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+const LISTENED = [...STOP_SIGNALS, "exit"] as const;
+
+// WHY: a real signal would end the test runner as soon as the code forgets to listen to it.
+function listenersAddedSince(before: Map<string, unknown[]>, event: string) {
+  return process
+    .listeners(event as NodeJS.Signals)
+    .filter((listener) => !before.get(event)?.includes(listener));
+}
+
+const blockUntil = (isTrue: () => boolean) => {
+  const cell = new Int32Array(new SharedArrayBuffer(4));
+  for (let poll = 0; poll < 1_000 && !isTrue(); poll += 1) {
+    Atomics.wait(cell, 0, 0, 10);
+  }
+};
+
 const REPORT_PID =
   "require('node:fs').writeFileSync(process.argv[1], String(process.pid));";
 const STAY = "setInterval(() => {}, 1000);";
@@ -32,6 +49,9 @@ const IGNORE_SIGTERM = "process.on('SIGTERM', () => {});";
 const exitWhenPresent = (code: number) =>
   `const wait = setInterval(() => { if (process.argv.slice(2).every((file) => require('node:fs').existsSync(file))) { clearInterval(wait); process.exitCode = ${code}; } }, 10);`;
 
+const SAVE_ON_SIGTERM =
+  "process.on('SIGTERM', () => setTimeout(() => { console.log('saved'); process.exit(0); }, 300));";
+
 const spawning = (script: string, pidFile: string) =>
   `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(script)}, ${JSON.stringify(pidFile)}], { stdio: 'inherit' }).unref();`;
 
@@ -39,6 +59,7 @@ describe("startChildren", () => {
   let directory: string;
   let lines: string[];
   let errors: string[];
+  let listenersBefore: Map<string, unknown[]>;
 
   const file = (name: string) => join(directory, name);
 
@@ -50,6 +71,23 @@ describe("startChildren", () => {
       timeout: 1_000,
       interval: 20,
     });
+
+  const hasReportedPid = (name: string) =>
+    existsSync(file(`${name}.pid`)) && pidOf(name) > 0;
+
+  const untilRunning = (name: string) =>
+    vi.waitFor(() => expect(hasReportedPid(name)).toBe(true), {
+      timeout: 10_000,
+      interval: 20,
+    });
+
+  const deliver = (event: (typeof LISTENED)[number]) =>
+    listenersAddedSince(listenersBefore, event).forEach((listener) =>
+      listener(event as NodeJS.Signals),
+    );
+
+  const listenersLeft = () =>
+    LISTENED.flatMap((event) => listenersAddedSince(listenersBefore, event));
 
   const node = (
     name: string,
@@ -74,9 +112,16 @@ describe("startChildren", () => {
     directory = realpathSync(mkdtempSync(join(tmpdir(), "dev-children-")));
     lines = [];
     errors = [];
+    listenersBefore = new Map(
+      LISTENED.map((event) => [
+        event,
+        process.listeners(event as NodeJS.Signals),
+      ]),
+    );
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     readdirSync(directory)
       .filter((name) => name.endsWith(".pid"))
       .map((name) => Number(readFileSync(file(name), "utf8")))
@@ -296,5 +341,93 @@ describe("startChildren", () => {
       ),
     ]);
     expect(lines).toEqual(["[reports] saved"]);
+  });
+
+  it.each(STOP_SIGNALS)(
+    "%s stops the app and the service and gives 130",
+    async (signal) => {
+      const running = start([
+        node("app", REPORT_PID + STAY),
+        node("reports", REPORT_PID + STAY),
+      ]);
+      await untilRunning("app");
+      await untilRunning("reports");
+
+      deliver(signal);
+
+      expect(await running).toBe(130);
+      expect(isRunning(pidOf("app"))).toBe(false);
+      expect(isRunning(pidOf("reports"))).toBe(false);
+    },
+  );
+
+  it("a signal repeated within 200 ms is the same key press, so the service still finishes its work", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const running = start([
+      node("reports", SAVE_ON_SIGTERM + REPORT_PID + STAY),
+    ]);
+    await untilRunning("reports");
+
+    deliver("SIGINT");
+    deliver("SIGINT");
+    now.mockReturnValue(1_000_200);
+    deliver("SIGTERM");
+
+    expect(await running).toBe(130);
+    expect(lines).toEqual(["[reports] saved"]);
+  });
+
+  it("a signal repeated after 200 ms kills a service that ignores the first one, without the grace time", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const running = start([
+      node("reports", IGNORE_SIGTERM + REPORT_PID + STAY),
+    ]);
+    await untilRunning("reports");
+
+    deliver("SIGINT");
+    now.mockReturnValue(1_000_201);
+    deliver("SIGINT");
+
+    expect(await running).toBe(130);
+    expect(isRunning(pidOf("reports"))).toBe(false);
+  });
+
+  it("kills a service that ignores SIGTERM when this process exits unexpectedly", async () => {
+    const running = start([
+      node("reports", IGNORE_SIGTERM + REPORT_PID + STAY),
+    ]);
+    await untilRunning("reports");
+
+    deliver("exit");
+
+    await expectGone("reports");
+    expect(await running).toBe(1);
+  });
+
+  it("does not leave the app behind when the next process has an argument that cannot be passed", async () => {
+    const running = start([
+      node("app", IGNORE_SIGTERM + REPORT_PID + STAY),
+      {
+        name: "reports",
+        command: process.execPath,
+        get args() {
+          blockUntil(() => hasReportedPid("app"));
+          return ["null\0byte"];
+        },
+      },
+    ]);
+
+    await expect(running).rejects.toHaveProperty(
+      "code",
+      "ERR_INVALID_ARG_VALUE",
+    );
+    await expectGone("app");
+    expect(listenersLeft()).toEqual([]);
+  });
+
+  it("leaves no listener on this process", async () => {
+    await start([node("reports", "")]);
+
+    expect(listenersLeft()).toEqual([]);
   });
 });

@@ -159,6 +159,13 @@ describe("runDevLocal with dev.processes", () => {
     });
   });
 
+  it("prints the URL of every service", async () => {
+    const deps = makeDeps({ dev: { processes: [reports, drawings] } });
+    await runDevLocal([], deps);
+    expect(deps.log).toHaveBeenCalledWith("reports: http://localhost:4100");
+    expect(deps.log).toHaveBeenCalledWith("drawings: http://localhost:4101");
+  });
+
   it("writes the port to the variable named in portEnv", async () => {
     const children = await childrenOf({
       dev: { processes: [{ ...reports, portEnv: "REPORTS_PORT" }] },

@@ -409,6 +409,17 @@ describe("usePolledState in a hidden tab", () => {
     expect(result.current.state).toEqual({ status: "running", progress: 90 });
   });
 
+  it("loads at once on a return before the interval is over, when it mounted in a hidden tab", async () => {
+    setVisibility("hidden");
+    const load = vi.fn<Load>().mockResolvedValue(HALF);
+    renderPolledState(load);
+
+    await advance(500);
+    await changeTab("visible");
+
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it("stops for good when the answer that arrives in a hidden tab is done", async () => {
     const slow = deferred();
     const load = vi.fn<Load>().mockReturnValue(slow.promise);
@@ -1157,6 +1168,20 @@ describe("usePolledState lifetime", () => {
     await settle(() => result.current.refresh());
 
     expect(load).toHaveBeenCalledTimes(0);
+  });
+
+  it("no longer follows the tab after the component went away", async () => {
+    const { unmount } = renderPolledState(vi.fn<Load>());
+    const readHidden = vi.fn(() => false);
+
+    unmount();
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: readHidden,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    expect(readHidden).not.toHaveBeenCalled();
   });
 
   it("ignores an answer that arrives after the component went away", async () => {

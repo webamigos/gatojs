@@ -318,6 +318,15 @@ describe("a line that breaks the format", () => {
     });
   });
 
+  it("such as an error with another key next to it is not taken for an error of the service", async () => {
+    const ending = await streamOf(
+      '{"error":{"code":"internal"},"progress":5}\n',
+    );
+
+    expect(ending).toMatchObject({ error: BAD_RESPONSE });
+    expect(logs.records[0]?.attributes?.problem).toBe("schema-mismatch");
+  });
+
   it("closes the connection while the service still works", async () => {
     const server = await startStreamService();
     const ending = endingOf(

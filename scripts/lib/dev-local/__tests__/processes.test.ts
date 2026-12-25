@@ -267,6 +267,13 @@ describe("devProcessProblems", () => {
     ]);
   });
 
+  it("names a process with a wrong name by its position in every problem", () => {
+    expect(problemsOf([{ ...reports, name: "app", command: "" }])).toEqual([
+      'dev.processes[0].name: "app" is taken by dev:local',
+      "dev.processes[0].command: must not be blank",
+    ]);
+  });
+
   it("reports every problem of every process", () => {
     const problems = problemsOf([
       { ...reports, command: "", portEnv: "a b" },

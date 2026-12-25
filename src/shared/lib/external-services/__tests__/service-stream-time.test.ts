@@ -107,6 +107,17 @@ describe("a silent service", () => {
     expect(server.arrivals).toHaveLength(1);
   });
 
+  it("is given up 60 seconds after its status when no byte follows", async () => {
+    const { ending, work } = await begin();
+    await pass(10_000);
+    await work.openAnswer();
+
+    await pass(200_000);
+
+    expect(await ending).toMatchObject({ error: TIMEOUT, atMs: 70_000 });
+    expect(await work.closesWithinOneSecond()).toBe(true);
+  });
+
   it("is one that sends no line but some bytes only after the limit", async () => {
     const { ending, work } = await begin();
     await pass(40_000);
