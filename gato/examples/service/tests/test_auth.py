@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 
@@ -326,6 +327,46 @@ def test_a_body_of_one_mebibyte_is_the_largest(service):
         413,
         {"error": {"code": "body-too-large"}},
     )
+
+
+@pytest.mark.parametrize(
+    ("sent", "signed"),
+    [(b"", b""), (b'{"title":', BODY), (b'{"title":', b'{"title":'), (BODY, BODY)],
+    ids=["no-byte", "a-part", "a-signed-part", "all-but-the-end"],
+)
+def test_a_client_that_leaves_while_it_sends_the_body_gets_no_answer(sent, signed):
+    messages = [{"type": "http.request", "body": sent, "more_body": True}]
+    happened = []
+
+    async def receive():
+        return messages.pop(0) if messages else {"type": "http.disconnect"}
+
+    async def send_message(message):
+        happened.append(message["type"])
+
+    async def app(scope, receive, send):
+        happened.append("app")
+
+    def remember(webhook_id):
+        happened.append("remember")
+        return True
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/v1/reports",
+        "raw_path": b"/v1/reports",
+        "query_string": b"tag=a&tag=b",
+        "headers": [
+            (name.encode(), text.encode())
+            for name, text in signed_headers("POST", TARGET, signed).items()
+        ],
+    }
+    service = GatoAuth(
+        app, service="reports", webhook=Webhook(SECRET), remember=remember
+    )
+    asyncio.run(service(scope, receive, send_message))
+    assert happened == []
 
 
 def test_a_refusal_is_logged_without_the_secret_or_the_signed_headers(service, caplog):

@@ -3,6 +3,7 @@ import functools
 import inspect
 import json
 import logging
+import sys
 import threading
 import time
 
@@ -71,6 +72,15 @@ def running_service():
 @pytest.fixture
 def service(running_service):
     return running_service
+
+
+@pytest.fixture
+def own_service():
+    """A server for one test: work that stops it would break the other tests."""
+    service = Service()
+    with running(service.app()) as url:
+        service.url = url
+        yield service
 
 
 def in_both_ways(work):
@@ -284,6 +294,48 @@ def test_a_crash_ends_with_internal_and_its_text_is_only_in_the_log(
     assert [record.name for record in errors_logged(caplog)] == ["gato_stream"]
 
 
+def leave_the_process(progress):
+    sys.exit(2)
+
+
+@in_both_ways(leave_the_process)
+def test_sys_exit_ends_with_internal_and_is_logged_as_a_crash(
+    own_service, work, caplog
+):
+    answer = own_service.run(work)
+    assert answer.status_code == 200
+    assert answer.content == b'{"error":{"code":"internal"}}\n'
+    logged = errors_logged(caplog)
+    assert [record.name for record in logged] == ["gato_stream"]
+    assert "0190a000-0000-7000-8000-000000000001" in logged[0].getMessage()
+
+
+@in_both_ways(leave_the_process)
+def test_sys_exit_does_not_stop_the_other_works_or_the_next_request(own_service, work):
+    may_end = threading.Event()
+
+    async def other(progress):
+        progress.report("started")
+        while not may_end.is_set():
+            await asyncio.sleep(0.01)
+        return "other"
+
+    with own_service.open(other) as answer:
+        lines = answer.iter_raw()
+        first = next(lines)
+        own_service.works["exit"] = work
+        own_service.works["next"] = lambda progress: "next"
+        try:
+            httpx.post(f"{own_service.url}/work/exit", timeout=5)
+        except httpx.TransportError:
+            pass
+        may_end.set()
+        rest = b"".join(lines)
+    assert first + rest == b'{"event":"started"}\n{"result":"other"}\n'
+    following = httpx.post(f"{own_service.url}/work/next", timeout=5)
+    assert following.content == b'{"result":"next"}\n'
+
+
 def test_the_code_of_a_foreign_exception_is_not_sent(service):
     class DriverError(Exception):
         code = "db-7001"
@@ -422,6 +474,23 @@ def test_plain_work_sees_that_the_client_left(service, caplog):
     leave_after_the_first_line(service, work)
     assert eventually(lambda: seen == [False, True])
     assert errors_logged(caplog) == []
+
+
+def test_sys_exit_after_the_client_left_is_logged_and_the_service_goes_on(
+    own_service, caplog
+):
+    def work(progress):
+        progress.report(1)
+        eventually(lambda: progress.cancelled, seconds=5)
+        time.sleep(0.2)
+        sys.exit(2)
+
+    leave_after_the_first_line(own_service, work)
+    assert eventually(lambda: len(errors_logged(caplog)) == 1)
+    logged = errors_logged(caplog)
+    assert [record.name for record in logged] == ["gato_stream"]
+    assert "0190a000-0000-7000-8000-000000000001" in logged[0].getMessage()
+    assert own_service.run(lambda progress: "next").content == b'{"result":"next"}\n'
 
 
 def test_plain_work_that_only_reports_is_stopped_by_its_next_report(service):
