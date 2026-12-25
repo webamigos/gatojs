@@ -244,6 +244,8 @@ Behaviors:
 43. The removal of unfinished writes logs how many it removed, and nothing for `0`. When it fails, the purge of deleted organizations still runs, and then the job fails with the first error.
 44. `src/gato.next.ts` returns its own `logging`, also with its own `incomingRequests.ignore` -> requests to `/api/storage/links/` are still ignored, next to the ones of the project. `logging: false` stays `false`, and `incomingRequests: false` stays too.
 
+Decided after the tests: a refusal of the second check has the body of the same refusal of the first one. When the second check itself fails, the object is deleted and the answer is `500`. After an abort `streamToCaller` may resolve or reject. `incomingRequests: true` still ignores the links.
+
 Documents of this wave: ADR 91 (streams, links and one route), `docs/self-hosting.md` (`BETTER_AUTH_SECRET` signs storage links too), the storage part of the `gato-extend` or `gato-new-module` skill (`s3` does not enforce `maxBytes`; a job checks the size with `objectSize`, and a deleted object can be written again until `expiresAt`), and a release note for existing projects: stricter `mimeTypes`, the new methods of `ObjectStorage`, and `<FileUpload>` posting to `/api/uploads/raw`.
 
 ### Mutations to kill
