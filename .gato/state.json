@@ -62,10 +62,10 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.14.0",
+      "version": "0.14.1",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.14.0",
+        "version": "0.14.1",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
         "requiresCore": ">=0.92.0",
