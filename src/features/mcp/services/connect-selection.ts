@@ -47,12 +47,10 @@ async function deleteSelectionsOfAnybody(createdBefore: Date): Promise<void> {
     take: MOST_SELECTIONS_AT_ONCE,
     select: { id: true },
   });
-  if (old.length > 0) {
-    // WHY: its person can renew a selection after it was read here, so the age counts again.
-    await prisma.mcpConnectSelection.deleteMany({
-      where: { id: { in: old.map(({ id }) => id) }, ...isOld },
-    });
-  }
+  // WHY: its person can renew a selection after it was read here, so the age counts again.
+  await prisma.mcpConnectSelection.deleteMany({
+    where: { id: { in: old.map(({ id }) => id) }, ...isOld },
+  });
 }
 
 async function deleteOldSelections(

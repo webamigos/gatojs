@@ -19,8 +19,9 @@ export function isSentToThisApp({ headers }: Request): boolean {
 }
 
 export function corsHeaders({ headers }: Request): Record<string, string> {
-  const origin = headers.get("origin");
-  if (origin === null || !allowedOrigins().includes(origin)) {
+  const sent = headers.get("origin");
+  const origin = allowedOrigins().find((allowed) => allowed === sent);
+  if (origin === undefined) {
     return {};
   }
   return {

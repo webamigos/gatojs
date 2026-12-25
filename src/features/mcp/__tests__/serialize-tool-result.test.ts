@@ -111,6 +111,37 @@ describe("a tool result over the limit", () => {
     },
   );
 
+  it.each([
+    [
+      "the largest comes first",
+      { items: ["a".repeat(30_000), "b".repeat(30_000)], small: [1, 2] },
+      { items: ["a".repeat(30_000)], small: [1, 2], truncated: true },
+    ],
+    [
+      "two are equally large",
+      {
+        first: ["a".repeat(15_000), "b".repeat(15_000)],
+        second: ["c".repeat(15_000), "d".repeat(15_000)],
+      },
+      {
+        first: ["a".repeat(15_000)],
+        second: ["c".repeat(15_000), "d".repeat(15_000)],
+        truncated: true,
+      },
+    ],
+  ])("cuts the first of the largest lists when %s", (_name, result, cut) => {
+    expect(serializeToolResult(result).value).toEqual(cut);
+  });
+
+  it("names the reason when it is refused", () => {
+    const error = new ToolResultTooLargeError();
+
+    expect(error.name).toBe("ToolResultTooLargeError");
+    expect(error.message).toBe(
+      "The result has more than 50000 characters and could not be shortened to fit",
+    );
+  });
+
   it("leaves the result of the tool as it was", () => {
     const items = ["b", "a".repeat(50_000)];
     const result = Object.freeze({ items: Object.freeze(items) });
@@ -122,6 +153,7 @@ describe("a tool result over the limit", () => {
 
   it.each([
     ["one long text", { items: ["a"], text: "secret".repeat(10_000) }],
+    ["an empty list", { items: [], text: "secret".repeat(10_000) }],
     ["a list deeper inside", { page: { items: ["secret".repeat(10_000)] } }],
   ])("without a list to cut, for example %s, is refused", (_name, result) => {
     expect(() => serializeToolResult(result)).toThrow(ToolResultTooLargeError);

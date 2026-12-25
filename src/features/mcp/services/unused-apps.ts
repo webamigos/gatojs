@@ -36,9 +36,6 @@ async function deleteInTransaction(
   usedBefore: Date,
 ): Promise<void> {
   const apps = await lockUnusedApps(tx, usedBefore);
-  if (apps.length === 0) {
-    return;
-  }
   // WHY: a consent can be stored after the query above chose the apps and before it locked them.
   await tx.oauthClient.deleteMany({
     where: { id: { in: apps.map(({ id }) => id) }, consents: { none: {} } },

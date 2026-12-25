@@ -48,7 +48,9 @@ export function readColumnVisibilityCookies(
     cookies.flatMap(({ name, value }) => {
       const storageKey = storageKeyOf(name);
       const visibility = parseColumnVisibility(value);
-      return storageKey && visibility ? [[storageKey, visibility]] : [];
+      return storageKey !== null && visibility !== null
+        ? [[storageKey, visibility]]
+        : [];
     }),
   );
 }

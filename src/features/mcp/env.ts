@@ -6,12 +6,15 @@ const APP_URL_REFUSED =
   "must be an https origin, or http://localhost, http://127.0.0.1 or http://[::1] with any port, while the mcp module is enabled";
 const ORIGINS_REFUSED =
   "must be a comma-separated list of origins, such as https://claude.ai, without wildcards or paths";
+const WEB_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:"]);
 
 function isExactWebOrigin(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false;
+  }
+  const { origin, protocol } = new URL(value);
   return (
-    /^https?:\/\/[^*]+$/.test(value) &&
-    URL.canParse(value) &&
-    new URL(value).origin === value
+    origin === value && WEB_PROTOCOLS.has(protocol) && !value.includes("*")
   );
 }
 
