@@ -42,9 +42,17 @@ function isTakenKeyError(error: unknown): boolean {
   return (error as Error).name === "PreconditionFailed";
 }
 
+function createdOnce<T>(create: () => T): () => T {
+  let created: T | undefined;
+  return () => (created ??= create());
+}
+
 export function createS3Storage(config: S3StorageEnv): ObjectStorage {
-  let cachedClient: S3Client | undefined;
-  let cachedStreamClient: S3Client | undefined;
+  const client = createdOnce(() => createClient());
+  // WHY: an open stream keeps its socket, so callers who read slowly would leave
+  // none for the writes or the short calls of a shared client.
+  const readClient = createdOnce(() => createClient(STREAM_HANDLER));
+  const writeClient = createdOnce(() => createClient(STREAM_HANDLER));
 
   function createClient(
     requestHandler?: S3ClientConfig["requestHandler"],
@@ -66,18 +74,6 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
     });
   }
 
-  function client(): S3Client {
-    cachedClient ??= createClient();
-    return cachedClient;
-  }
-
-  function streamClient(): S3Client {
-    // WHY: an open stream keeps its socket, so streams that nobody reads would
-    // leave none for the short calls of a shared client.
-    cachedStreamClient ??= createClient(STREAM_HANDLER);
-    return cachedStreamClient;
-  }
-
   async function sendStream(
     key: string,
     body: ReadableStream<Uint8Array>,
@@ -89,7 +85,7 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
     // error event would end the process.
     payload.on("error", () => undefined);
     try {
-      await streamClient().send(
+      await writeClient().send(
         new PutObjectCommand({
           Bucket: config.S3_BUCKET,
           Key: key,
@@ -153,7 +149,7 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
     },
     async getStream(key) {
       try {
-        const result = await streamClient().send(
+        const result = await readClient().send(
           new GetObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
         );
         return {

@@ -22,7 +22,7 @@ export {
   parseStorageKey,
   storageKey,
 } from "./services/storage-key";
-export { answerLinkedRead, answerLinkedWrite } from "./services/link-requests";
+export { streamToCaller } from "./services/answer-stream";
 export { downloadHeaders } from "./services/download-headers";
 export type { DownloadHeadersInput } from "./services/download-headers";
 export type { ParsedStorageKey, StorageScope } from "./services/storage-key";

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { closeWhenCallerLeaves } from "@/features/uploads/services/close-when-caller-leaves";
+import { streamToCaller } from "@/features/storage/api";
 import { readUploadForDownload } from "@/features/uploads/services/read-upload";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 
@@ -17,10 +17,8 @@ export async function GET(
   if (result.status === 404) {
     return new NextResponse(null, { status: 404 });
   }
-  const response = new NextResponse(result.body, {
+  return new NextResponse(await streamToCaller(result, request.signal), {
     status: 200,
     headers: result.headers,
   });
-  closeWhenCallerLeaves(result.body, request.signal);
-  return response;
 }

@@ -1,4 +1,5 @@
 import type { ObjectStorage } from "../contracts/storage.types";
+import { streamToCaller } from "./answer-stream";
 import { readLinkToken } from "./link-token";
 import { isLocalStorage } from "./local-storage";
 import { getStorageProvider } from "./storage";
@@ -38,14 +39,17 @@ function refusedWrite(error: unknown): Response {
   throw error;
 }
 
-export async function answerLinkedRead(token: string): Promise<Response> {
+export async function answerLinkedRead(
+  token: string,
+  signal: AbortSignal,
+): Promise<Response> {
   const storage = linkedStorage();
   const grant = readLinkToken(token, "read");
   const stored = grant && (await storage?.getStream(grant.key));
   if (!stored) {
     return emptyAnswer(404);
   }
-  return new Response(stored.body, {
+  return new Response(await streamToCaller(stored, signal), {
     headers: {
       "Content-Length": String(stored.contentLength),
       "Content-Type": "application/octet-stream",

@@ -6,6 +6,7 @@
   "error-generic": "Nie udało się przesłać pliku",
   "error-too-slow": "Połączenie jest zbyt wolne dla tego pliku. Spróbuj z szybszego łącza.",
   "progress": "Wysłano {percent}%",
+  "uploaded": "Plik przesłany",
   "cancel": "Przerwij wysyłanie",
   "file-label": "Wybierz plik",
   "permission-delete-others": "Usuwanie plików innych osób",

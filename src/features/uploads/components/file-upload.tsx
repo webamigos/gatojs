@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import type { UploadResponse } from "../contracts/upload.types";
@@ -58,6 +59,8 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
     fileName: string;
     percent: number;
   } | null>(null);
+  const [isUploaded, setIsUploaded] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const running = useRef<RunningSend | null>(null);
 
   useEffect(() => () => running.current?.cancel(), []);
@@ -70,6 +73,7 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
     const showProgress = (percent: number) =>
       setSending({ fileName: file.name, percent });
     setErrorKey(null);
+    setIsUploaded(false);
     showProgress(0);
     running.current = sendFile({
       file,
@@ -78,13 +82,16 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
       onProgress: showProgress,
     });
     const result = await running.current.result;
-    setSending(null);
+    // WHY: a disabled input cannot take the focus, so it is enabled first.
+    flushSync(() => setSending(null));
+    input.current?.focus();
     if (result.type === "cancelled") {
       return;
     }
     const created = createdUpload(result);
     setPreview(created);
     if (created) {
+      setIsUploaded(true);
       onUploaded(created);
     } else {
       setErrorKey(errorKeyFor(result));
@@ -94,6 +101,7 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
   return (
     <div className="flex flex-col gap-2">
       <input
+        ref={input}
         type="file"
         accept={accept}
         disabled={sending !== null}
@@ -112,6 +120,9 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
           onCancel={() => running.current?.cancel()}
         />
       ) : null}
+      <p role="status" className="sr-only">
+        {isUploaded ? t("uploaded") : null}
+      </p>
       {errorKey ? (
         <p role="alert" className="text-sm text-destructive">
           {t(errorKey)}

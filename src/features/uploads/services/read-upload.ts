@@ -18,11 +18,7 @@ import {
 const uploadIdSchema = z.uuid();
 
 export type ReadUploadResult =
-  | {
-      status: 200;
-      body: ReadableStream<Uint8Array>;
-      headers: Record<string, string>;
-    }
+  | (StoredObjectStream & { status: 200; headers: Record<string, string> })
   | { status: 404 };
 
 const NOT_FOUND: ReadUploadResult = { status: 404 };
@@ -89,8 +85,8 @@ export async function readUploadForDownload(
     return NOT_FOUND;
   }
   return {
+    ...stored,
     status: 200,
-    body: stored.body,
     headers: {
       ...downloadHeaders({
         fileName: upload.fileName,

@@ -7,9 +7,13 @@ import {
   failure as codedFailure,
   resolveCommandResult,
 } from "@/shared/lib/commands/command-errors";
-import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
+import {
+  runInRequestOrganization,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { forgetRequestAuth } from "@/shared/lib/auth/request-auth";
 import {
   assertServiceModeConfirmed,
   ServiceModeConfirmationError,
@@ -54,6 +58,7 @@ interface IncomingUpload {
   purpose: string;
   content: UploadContent;
   signal?: AbortSignal;
+  recheckAccess?: () => Promise<UploadFailure | null>;
 }
 
 interface PreparedObject {
@@ -135,6 +140,31 @@ async function authorizeUpload(
   return access;
 }
 
+function isSameAccess(before: OrgContext, now: OrgContext): boolean {
+  return (
+    before.userId === now.userId &&
+    before.organizationId === now.organizationId &&
+    before.serviceMode === now.serviceMode
+  );
+}
+
+async function refusalOfChangedAccess(
+  before: OrgContext,
+  confirmation: unknown,
+): Promise<UploadFailure | null> {
+  forgetRequestAuth();
+  const access = await withoutTenantScope(
+    "uploads: another organization may be active after the body has arrived",
+    () => authorizeUpload(confirmation),
+  );
+  if (!access.ok) {
+    return access.refusal;
+  }
+  return isSameAccess(before, access.context)
+    ? null
+    : failure(403, "unauthorized");
+}
+
 export async function createUpload(
   formData: FormData,
 ): Promise<CreateUploadResult> {
@@ -170,7 +200,7 @@ export async function createRawUpload(
   try {
     return await receiveRawUpload(request, content);
   } finally {
-    content.cancel();
+    void content.dropRest();
   }
 }
 
@@ -181,9 +211,8 @@ async function receiveRawUpload(
   if (!WHOLE_NUMBER.test(headers.get("content-length") ?? "")) {
     return failure(411, "length_required");
   }
-  const access = await authorizeUpload(
-    headers.get("x-service-mode-confirmation"),
-  );
+  const confirmation = headers.get("x-service-mode-confirmation");
+  const access = await authorizeUpload(confirmation);
   if (!access.ok) {
     return access.refusal;
   }
@@ -201,13 +230,20 @@ async function receiveRawUpload(
       purpose: parsed.data.purpose,
       content,
       signal,
+      recheckAccess: () => refusalOfChangedAccess(access.context, confirmation),
     });
   });
 }
 
 async function storeUpload(
   context: OrgContext,
-  { content, fileName, purpose: purposeKey, signal }: IncomingUpload,
+  {
+    content,
+    fileName,
+    purpose: purposeKey,
+    signal,
+    recheckAccess = async () => null,
+  }: IncomingUpload,
 ): Promise<CreateUploadResult> {
   const purpose = resolveUploadPurpose(purposeKey);
   if (!purpose) {
@@ -253,6 +289,17 @@ async function storeUpload(
     }
     await removeObject(context, id, key);
     return refusal ?? failure(500, "storage_failed");
+  }
+  let refusedAccess: UploadFailure | null;
+  try {
+    refusedAccess = await recheckAccess();
+  } catch (error) {
+    await removeObject(context, id, key);
+    throw error;
+  }
+  if (refusedAccess) {
+    await removeObject(context, id, key);
+    return refusedAccess;
   }
   return recordUpload(context, {
     id,

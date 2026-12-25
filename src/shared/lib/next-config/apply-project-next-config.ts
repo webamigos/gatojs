@@ -52,6 +52,27 @@ function headersWithGatoFirst(
   };
 }
 
+function ignoredRequests(logging: NextConfig["logging"]): RegExp[] {
+  const requests = logging ? logging.incomingRequests : undefined;
+  return typeof requests === "object" ? (requests.ignore ?? []) : [];
+}
+
+function loggingWithGatoIgnored(
+  gatoLogging: NextConfig["logging"],
+  projectLogging: NextConfig["logging"],
+): NextConfig["logging"] {
+  const gatoIgnored = ignoredRequests(gatoLogging);
+  if (
+    gatoIgnored.length === 0 ||
+    projectLogging === false ||
+    projectLogging?.incomingRequests === false
+  ) {
+    return projectLogging;
+  }
+  const ignore = new Set([...gatoIgnored, ...ignoredRequests(projectLogging)]);
+  return { ...projectLogging, incomingRequests: { ignore: [...ignore] } };
+}
+
 export function applyProjectNextConfig(
   gato: NextConfig,
   project: ProjectNextConfig,
@@ -63,5 +84,6 @@ export function applyProjectNextConfig(
   return {
     ...result,
     headers: headersWithGatoFirst(gato.headers, result.headers),
+    logging: loggingWithGatoIgnored(gato.logging, result.logging),
   };
 }

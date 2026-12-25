@@ -8,7 +8,10 @@ type ByteStream = ReadableStream<Uint8Array>;
 type ByteReader = ReadableStreamDefaultReader<Uint8Array>;
 type ExactWrite = (body: ByteStream, upload: AbortController) => Promise<void>;
 
-function cancelSource(source: ByteStream | ByteReader, reason: unknown): void {
+export function cancelSource(
+  source: ByteStream | ByteReader,
+  reason: unknown,
+): void {
   // WHY: the caller gets the error that stopped the write; a source that also
   // fails to cancel must not replace it, or keep the caller waiting.
   source.cancel(reason).catch(() => undefined);

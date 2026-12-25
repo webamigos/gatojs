@@ -13,7 +13,7 @@ export interface UploadContent {
 }
 
 export interface ReceivedContent extends UploadContent {
-  cancel(): void;
+  dropRest(): Promise<void>;
 }
 
 export class IncompleteBodyError extends Error {
@@ -44,16 +44,18 @@ export function contentOfBody(
 ): ReceivedContent {
   const reader = body.getReader();
   const alreadyRead: Uint8Array[] = [];
+  let received = 0;
 
   function cancel(): void {
-    // WHY: the answer to the sender is already decided; a body that also fails
-    // to cancel must not replace it.
+    // WHY: the sender is gone; a body that also fails to cancel changes nothing.
     reader.cancel().catch(() => undefined);
   }
 
   async function readChunk(): Promise<Uint8Array | undefined> {
     try {
-      return (await reader.read()).value;
+      const { value } = await reader.read();
+      received += value?.byteLength ?? 0;
+      return value;
     } catch (error) {
       throw new IncompleteBodyError({ cause: error });
     }
@@ -72,7 +74,13 @@ export function contentOfBody(
 
   return {
     size,
-    cancel,
+    async dropRest() {
+      let mayHaveMore = received > 0;
+      while (mayHaveMore && received < size) {
+        // WHY: the answer is already decided; a body that breaks has no rest.
+        mayHaveMore = await readChunk().then(Boolean, () => false);
+      }
+    },
     async readStart() {
       const start = new Uint8Array(Math.min(size, TYPE_CHECK_BYTES));
       let rest: Uint8Array = new Uint8Array();
@@ -117,7 +125,6 @@ export function contentOfBody(
               controller.enqueue(value);
             }
           },
-          cancel,
         },
         { highWaterMark: 0 },
       );
