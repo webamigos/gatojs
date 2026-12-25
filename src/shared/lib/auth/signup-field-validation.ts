@@ -4,6 +4,7 @@ import {
   type SignupFieldDefinition,
   type SignupFieldEntry,
 } from "@/shared/lib/modules/signup-fields";
+import { signupHandlerFailedError } from "./signup-handlers";
 
 export type SignupFieldValidation =
   | { ok: true; valuesByModule: Map<string, Record<string, unknown>> }
@@ -88,6 +89,14 @@ export function hasRequiredSignupField(
   return definitions.some(({ value }) => value.some((field) => field.required));
 }
 
+function hasUnavailableSignupField(
+  definitions: readonly SignupFieldEntry[],
+): boolean {
+  return definitions.some(({ value }) =>
+    value.some((field) => field.unavailable === true),
+  );
+}
+
 export function signupFieldRefusal(
   result: Extract<SignupFieldValidation, { ok: false }>,
 ): APIError {
@@ -114,6 +123,9 @@ export function validatedSignupFields(input: {
   });
   if (!result.ok) {
     throw signupFieldRefusal(result);
+  }
+  if (hasUnavailableSignupField(input.definitions)) {
+    throw signupHandlerFailedError();
   }
   return result.valuesByModule;
 }

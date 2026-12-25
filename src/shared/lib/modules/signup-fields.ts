@@ -25,6 +25,7 @@ export interface SignupFieldDefinition {
   options?: readonly SignupFieldOption[];
   consent?: SignupFieldConsent;
   defaultValue?: string | boolean;
+  unavailable?: true;
 }
 
 export type SignupFieldEntry = ModuleEntry<readonly SignupFieldDefinition[]>;

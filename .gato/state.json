@@ -492,7 +492,7 @@
         "version": "0.3.1",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
-        "requiresCore": ">=0.76.0",
+        "requiresCore": ">=0.91.1",
         "files": [
           "prisma/schema/legal.prisma",
           "src/features/legal/**",

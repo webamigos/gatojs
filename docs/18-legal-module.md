@@ -124,8 +124,10 @@ An invalid config **fails closed** instead of breaking every page:
 
 - no optional category is active anywhere (`hasConsent` is `false`, no banner);
 - with `signupTermsAcceptance` set to anything but `false`, the sign-up form still shows the required terms checkbox, and
-  a sign-up with the box ticked is refused with `SIGNUP_HANDLER_FAILED` until the file is fixed. No acceptance is
-  stored, because nobody can read the terms while `/terms` answers 500. Without the field, sign-up works as usual;
+  a sign-up with the box ticked is refused with `SIGNUP_HANDLER_FAILED` until the file is fixed. The field is marked
+  `unavailable: true`, so the refusal comes before anything is written, for a password and for a social sign-up. No
+  acceptance is stored, because nobody can read the terms while `/terms` answers 500. Without the field, sign-up works
+  as usual;
 - the banner slot logs `Invalid legal config` with the error on the server;
 - `/terms` and `/privacy` answer 500 and throw `LegalConfigError` with a message that names the file and each field, for
   example `Invalid src/features/legal/legal.config.ts: consentMaxAgeDays: consentMaxAgeDays must be an integer from 1 to 395`.
@@ -148,7 +150,8 @@ changes and you need everyone to decide again.
 `termsVersion` (default `1`) is the version of the terms that the sign-up terms field (`signupTermsAcceptance: true`)
 asks for and records; it is separate from `consentVersion`, so re-asking about cookies does not touch sign-up, and
 changing the terms does not reset cookie choices. Raise `termsVersion` when the terms change: a sign-up form opened
-before the change is refused with `SIGNUP_CONSENT_OUTDATED`.
+before the change is refused with `SIGNUP_CONSENT_OUTDATED`. A social sign-up that started before the change and returns
+from the provider after it is undone with `SIGNUP_HANDLER_FAILED`, and no acceptance of the old version is stored.
 
 ### Gating your scripts
 

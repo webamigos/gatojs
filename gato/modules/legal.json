@@ -2,7 +2,7 @@
   "name": "legal",
   "version": "0.3.1",
   "description": "Public terms and privacy pages and an opt-in cookie consent banner",
-  "requiresCore": ">=0.76.0",
+  "requiresCore": ">=0.91.1",
   "requires": [],
   "files": [
     "prisma/schema/legal.prisma",

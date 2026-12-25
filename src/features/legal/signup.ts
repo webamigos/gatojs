@@ -1,7 +1,8 @@
 import { defineSignupFields } from "@/shared/lib/modules/signup-fields";
 import { legalSettings } from "./legal-settings";
 
-const { termsVersion, signupTermsAcceptance } = legalSettings.config;
+const { config, error } = legalSettings;
+const { termsVersion, signupTermsAcceptance } = config;
 
 export const signupFields = defineSignupFields(
   signupTermsAcceptance
@@ -13,6 +14,7 @@ export const signupFields = defineSignupFields(
           requiredMessage: "legal.signup-terms-required",
           required: true,
           consent: { href: "/terms", version: termsVersion },
+          ...(error === null ? {} : { unavailable: true as const }),
         },
       ]
     : [],
