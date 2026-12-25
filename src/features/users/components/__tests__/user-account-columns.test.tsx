@@ -215,10 +215,10 @@ describe("buildUserAccountColumns: the first sort direction", () => {
 });
 
 describe("kolumna roli", () => {
-  it("superadmin → badge „Serwis (Web Amigos)”", () => {
+  it("superadmin → badge „Konto serwisowe”", () => {
     renderRoleCell("superadmin");
 
-    expect(screen.getByText("Serwis (Web Amigos)")).toBeInTheDocument();
+    expect(screen.getByText("Konto serwisowe")).toBeInTheDocument();
     expect(screen.queryByText("Administrator")).not.toBeInTheDocument();
     expect(screen.queryByText("Użytkownik")).not.toBeInTheDocument();
   });
@@ -227,21 +227,21 @@ describe("kolumna roli", () => {
     renderRoleCell("admin");
 
     expect(screen.getByText("Administrator")).toBeInTheDocument();
-    expect(screen.queryByText("Serwis (Web Amigos)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Konto serwisowe")).not.toBeInTheDocument();
   });
 
   it("user → badge „Użytkownik”", () => {
     renderRoleCell("user");
 
     expect(screen.getByText("Użytkownik")).toBeInTheDocument();
-    expect(screen.queryByText("Serwis (Web Amigos)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Konto serwisowe")).not.toBeInTheDocument();
   });
 
-  it("etykieta role-superadmin: PL „Serwis (Web Amigos)”, EN „Service (Web Amigos)”", () => {
+  it("etykieta role-superadmin: PL „Konto serwisowe”, EN „Service account”", () => {
     const enMessages = usersEn as unknown as Record<string, string>;
 
-    expect(plMessages["role-superadmin"]).toBe("Serwis (Web Amigos)");
-    expect(enMessages["role-superadmin"]).toBe("Service (Web Amigos)");
+    expect(plMessages["role-superadmin"]).toBe("Konto serwisowe");
+    expect(enMessages["role-superadmin"]).toBe("Service account");
   });
 });
 
