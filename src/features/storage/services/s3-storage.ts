@@ -257,5 +257,8 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
         contentType,
       );
     },
+    async deleteStaleWrites() {
+      return 0;
+    },
   };
 }

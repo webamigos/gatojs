@@ -8,12 +8,34 @@ import type {
 export const FORBIDDEN_MIME_TYPES: readonly string[] = [
   "image/svg+xml",
   "text/html",
+  "text/css",
   "application/xhtml+xml",
   "application/xml",
   "text/xml",
 ];
 
+const SCRIPT_OR_XML_TYPE = /javascript|ecmascript|jscript|livescript|[+/]xml$/;
+
+export function mimeTypeEssence(mimeType: string): string {
+  return mimeType.replace(/;.*/, "").trim().toLowerCase();
+}
+
+export function isForbiddenMimeType(mimeType: string): boolean {
+  const essence = mimeTypeEssence(mimeType);
+  return (
+    FORBIDDEN_MIME_TYPES.includes(essence) || SCRIPT_OR_XML_TYPE.test(essence)
+  );
+}
+
 const NAMESPACE_PATTERN = /^[a-z][a-z0-9-]{0,62}$/;
+
+function declaredMimeTypes(purpose: ModuleUploadPurpose): string[] {
+  const textFormats = purpose.textFormats ?? [];
+  return [
+    ...purpose.mimeTypes,
+    ...textFormats.map((format) => format.mimeType),
+  ];
+}
 
 function collectPurposes(): ModuleUploadPurpose[] {
   const purposes: ModuleUploadPurpose[] = [];
@@ -24,9 +46,7 @@ function collectPurposes(): ModuleUploadPurpose[] {
       if (seenKeys.has(purpose.key)) {
         throw new Error(`Duplicate upload purpose key: ${purpose.key}`);
       }
-      const forbidden = purpose.mimeTypes.find((type) =>
-        FORBIDDEN_MIME_TYPES.includes(type),
-      );
+      const forbidden = declaredMimeTypes(purpose).find(isForbiddenMimeType);
       if (forbidden) {
         throw new Error(
           `Upload purpose ${purpose.key} declares forbidden type ${forbidden}`,

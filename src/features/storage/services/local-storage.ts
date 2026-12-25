@@ -139,6 +139,37 @@ function pageAfter(
   };
 }
 
+async function* temporaryFilesIn(directory: string): AsyncGenerator<string> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      yield* temporaryFilesIn(entryPath);
+    } else if (entry.isFile() && TEMPORARY_NAME.test(entry.name)) {
+      yield entryPath;
+    }
+  }
+}
+
+async function deleteStaleWritesUnder(
+  root: string,
+  olderThan: Date,
+): Promise<number> {
+  const location = await resolveListingDirectory(root, "");
+  if (location === null) {
+    return 0;
+  }
+  let deleted = 0;
+  for await (const file of temporaryFilesIn(location.directory)) {
+    const modified = await modifiedAt(file);
+    if (modified !== null && modified < olderThan) {
+      await rm(file, { force: true });
+      deleted += 1;
+    }
+  }
+  return deleted;
+}
+
 async function listObjectsUnder(
   root: string,
   prefix: string,
@@ -224,6 +255,17 @@ async function writeThenPlace(
   } catch (error) {
     onFailure?.(error);
     await removeTemporaryFile(temporaryPath);
+    throw error;
+  }
+}
+
+async function modifiedAt(file: string): Promise<Date | null> {
+  try {
+    return (await stat(file)).mtime;
+  } catch (error) {
+    if (isMissingObjectError(error)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -368,6 +410,9 @@ export function createLocalStorage(root: string): ObjectStorage {
         maxBytes,
       });
       return writeLinkTo(linkUrl(token), lifetime, contentType);
+    },
+    deleteStaleWrites(olderThan) {
+      return deleteStaleWritesUnder(root, olderThan);
     },
   };
   localStorages.add(storage);

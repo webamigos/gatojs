@@ -8,17 +8,21 @@ import { readOrgContextForApi } from "./api-org-context";
 import { logger } from "@/shared/lib/logger";
 import {
   downloadHeaders,
-  getObject,
   InvalidStorageKeyError,
+  openObject,
   organizationScope,
   StorageScopeError,
-  type StoredObject,
+  type StoredObjectStream,
 } from "@/features/storage/api";
 
 const uploadIdSchema = z.uuid();
 
 export type ReadUploadResult =
-  | { status: 200; body: Uint8Array; headers: Record<string, string> }
+  | {
+      status: 200;
+      body: ReadableStream<Uint8Array>;
+      headers: Record<string, string>;
+    }
   | { status: 404 };
 
 const NOT_FOUND: ReadUploadResult = { status: 404 };
@@ -29,11 +33,11 @@ interface UploadLocation {
   key: string;
 }
 
-async function readStoredObject(
+async function openStoredObject(
   upload: UploadLocation,
-): Promise<StoredObject | null> {
+): Promise<StoredObjectStream | null> {
   try {
-    return await getObject(
+    return await openObject(
       organizationScope({ organizationId: upload.organizationId }),
       upload.key,
     );
@@ -52,15 +56,15 @@ async function readStoredObject(
   }
 }
 
-async function readOrganizationObject(
+async function openOrganizationObject(
   upload: UploadLocation,
-): Promise<StoredObject | null> {
+): Promise<StoredObjectStream | null> {
   const access = await readOrgContextForApi();
   if (!access.ok || access.context.organizationId !== upload.organizationId) {
     return null;
   }
   return runInRequestOrganization(access.context, () =>
-    readStoredObject(upload),
+    openStoredObject(upload),
   );
 }
 
@@ -79,19 +83,22 @@ export async function readUploadForDownload(
   }
   const isPublic = upload.visibility === "PUBLIC";
   const stored = isPublic
-    ? await readStoredObject(upload)
-    : await readOrganizationObject(upload);
+    ? await openStoredObject(upload)
+    : await openOrganizationObject(upload);
   if (!stored) {
     return NOT_FOUND;
   }
   return {
     status: 200,
     body: stored.body,
-    headers: downloadHeaders({
-      fileName: upload.fileName,
-      contentType: upload.mimeType,
-      disposition: "inline",
-      cacheability: isPublic ? "public-immutable" : "private",
-    }),
+    headers: {
+      ...downloadHeaders({
+        fileName: upload.fileName,
+        contentType: upload.mimeType,
+        disposition: "inline",
+        cacheability: isPublic ? "public-immutable" : "private",
+      }),
+      "Content-Length": String(stored.contentLength ?? upload.size),
+    },
   };
 }

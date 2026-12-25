@@ -8,6 +8,7 @@ import { isId } from "@/shared/lib/ids";
 import type { ObjectStorage } from "@/features/storage/api";
 
 const ORGANIZATIONS_PREFIX = "orgs/";
+const UNFINISHED_WRITE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 interface OrphanSettings {
   graceHours: number;
@@ -49,6 +50,13 @@ async function purgePrefix(
     cursor = page.cursor;
   } while (cursor !== undefined);
   return deleted;
+}
+
+async function deleteUnfinishedWrites(): Promise<void> {
+  const olderThan = new Date(Date.now() - UNFINISHED_WRITE_LIFETIME_MS);
+  await withoutStorageScope("uploads: remove unfinished writes", (provider) =>
+    provider.deleteStaleWrites(olderThan),
+  );
 }
 
 async function purgeDeletedOrganizations(
@@ -127,6 +135,7 @@ export async function dispatchOrphanCleanup(
       },
     );
   }
+  await deleteUnfinishedWrites();
   if (!payload.purgeDeletedOrganizations) {
     return;
   }

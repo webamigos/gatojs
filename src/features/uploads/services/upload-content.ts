@@ -1,0 +1,131 @@
+import {
+  putObject,
+  putObjectStream,
+  type StorageScope,
+} from "@/features/storage/api";
+import { TYPE_CHECK_BYTES } from "./validate-upload";
+
+export interface UploadContent {
+  size: number;
+  readStart(): Promise<Uint8Array>;
+  readAll(): Promise<Uint8Array>;
+  write(scope: StorageScope, key: string, contentType: string): Promise<void>;
+}
+
+export interface ReceivedContent extends UploadContent {
+  cancel(): void;
+}
+
+export class IncompleteBodyError extends Error {
+  name = "IncompleteBodyError";
+
+  constructor(options?: ErrorOptions) {
+    super("The body does not match its declared length", options);
+  }
+}
+
+export function contentOfFile(file: File): UploadContent {
+  const read = async (part: Blob) => new Uint8Array(await part.arrayBuffer());
+  const readAll = () => read(file);
+  return {
+    size: file.size,
+    readStart: () => read(file.slice(0, TYPE_CHECK_BYTES)),
+    readAll,
+    async write(scope, key, contentType) {
+      await putObject(scope, key, await readAll(), contentType);
+    },
+  };
+}
+
+export function contentOfBody(
+  body: ReadableStream<Uint8Array>,
+  size: number,
+  signal: AbortSignal,
+): ReceivedContent {
+  const reader = body.getReader();
+  const alreadyRead: Uint8Array[] = [];
+
+  function cancel(): void {
+    // WHY: the answer to the sender is already decided; a body that also fails
+    // to cancel must not replace it.
+    reader.cancel().catch(() => undefined);
+  }
+
+  async function readChunk(): Promise<Uint8Array | undefined> {
+    try {
+      return (await reader.read()).value;
+    } catch (error) {
+      throw new IncompleteBodyError({ cause: error });
+    }
+  }
+
+  async function* allChunks(): AsyncGenerator<Uint8Array, void> {
+    yield* alreadyRead.splice(0);
+    let chunk = await readChunk();
+    while (chunk) {
+      yield chunk;
+      chunk = await readChunk();
+    }
+  }
+
+  signal.addEventListener("abort", cancel);
+
+  return {
+    size,
+    cancel,
+    async readStart() {
+      const start = new Uint8Array(Math.min(size, TYPE_CHECK_BYTES));
+      let rest: Uint8Array = new Uint8Array();
+      let filled = 0;
+      while (filled < start.byteLength) {
+        const chunk = await readChunk();
+        if (!chunk) {
+          throw new IncompleteBodyError();
+        }
+        const part = chunk.subarray(0, start.byteLength - filled);
+        start.set(part, filled);
+        filled += part.byteLength;
+        rest = chunk.subarray(part.byteLength);
+      }
+      alreadyRead.push(start, rest);
+      return start;
+    },
+    async readAll() {
+      const content = new Uint8Array(size);
+      let filled = 0;
+      for await (const chunk of allChunks()) {
+        if (filled + chunk.byteLength > size) {
+          throw new IncompleteBodyError();
+        }
+        content.set(chunk, filled);
+        filled += chunk.byteLength;
+      }
+      if (filled < size) {
+        throw new IncompleteBodyError();
+      }
+      return content;
+    },
+    async write(scope, key, contentType) {
+      const chunks = allChunks();
+      const stream = new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            const { done, value } = await chunks.next();
+            if (done) {
+              controller.close();
+            } else {
+              controller.enqueue(value);
+            }
+          },
+          cancel,
+        },
+        { highWaterMark: 0 },
+      );
+      await putObjectStream(scope, key, stream, {
+        contentType,
+        contentLength: size,
+        signal,
+      });
+    },
+  };
+}

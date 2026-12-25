@@ -159,6 +159,9 @@ export function createInMemoryStorage(options?: {
         options.contentType,
       );
     },
+    async deleteStaleWrites() {
+      return 0;
+    },
     seed(key, lastModified) {
       entries.set(key, {
         object: { body: new Uint8Array(), contentType: undefined },

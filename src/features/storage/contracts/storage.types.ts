@@ -62,6 +62,7 @@ export interface ObjectStorage {
   listPrefixes(prefix: string, cursor?: string): Promise<PrefixPage>;
   readLink(key: string, options: ReadLinkOptions): Promise<StorageLink>;
   writeLink(key: string, options: WriteLinkOptions): Promise<StorageLink>;
+  deleteStaleWrites(olderThan: Date): Promise<number>;
 }
 
 export type LocalStorageEnv = {
