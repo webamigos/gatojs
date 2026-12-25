@@ -35,7 +35,11 @@ const addTestAll = (dir: string) =>
   editScripts(dir, (scripts) => ({ ...scripts, "test:all": "vitest run" }));
 
 const dropTestAll = (dir: string) =>
-  editScripts(dir, ({ "test:all": _dropped, ...scripts }) => scripts);
+  editScripts(dir, (scripts) =>
+    Object.fromEntries(
+      Object.entries(scripts).filter(([name]) => name !== "test:all"),
+    ),
+  );
 
 const changeAuthModule = (kitDir: string) =>
   writeFile(join(kitDir, AUTH_MODULE), 'export default { key: "auth2" };\n');
