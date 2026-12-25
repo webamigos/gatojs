@@ -51,6 +51,7 @@ A call to a backend service (`defineExternalService`, `src/shared/lib/external-s
 - `idempotencyKey` comes from the form, the row or `ctx.jobId`, never from `ctx.attempt`. A write from a job needs a key: with `null` a failed call is not repeated, but the job runs again after a timeout or a worker crash. `attempts: 1` stops only the repeat after a timeout.
 - The response schema has no slow async step: it runs after the timeout has ended.
 - Work of minutes uses `service.stream` in an organization job, and the job's `timeoutMs` is longer than the stream. `onEvent` writes to the module's row at most once a second, and its errors do not quote the event.
+- A file goes to the service as a link from `createReadLink` or `createWriteLink` (`@/features/storage/api`), not as bytes in the body and not with storage credentials (ADR-117). The link is made in the job that calls the service and lives only as long as the work. The job checks the size of a result before it uses it, because S3 does not enforce `maxBytes`.
 - Deleting an organization reaches the service: a subscriber of `organizations.deleted` enqueues a system job.
 - Tests use `fakeExternalService`, never a mock of the client, and compare two organizations. Example: `src/shared/lib/external-services/__tests__/example-module.test.ts`.
 

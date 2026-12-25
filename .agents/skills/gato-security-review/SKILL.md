@@ -90,6 +90,7 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - Downloads set `Content-Disposition` through the module's helper.
 - A new purpose does not allow `image/svg+xml`, `text/html` or another `FORBIDDEN_MIME_TYPES` entry.
 - S3 buckets are private.
+- A link from `createReadLink` or `createWriteLink` works for everyone who reads it and cannot be revoked. It goes only into the body of a service call, never into a log, a job payload, the audit log, an MCP answer or a page. Its lifetime fits the work.
 
 ### 6. API keys and encryption
 
