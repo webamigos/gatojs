@@ -138,7 +138,10 @@ export function defineExternalService(
           definition,
           context: callerContext(id, context),
           request,
-          signal: firstAbortOf(context, request.signal),
+          signal: AbortSignal.any([
+            context.signal,
+            ...(request.signal === undefined ? [] : [request.signal]),
+          ]),
         },
         options,
       );

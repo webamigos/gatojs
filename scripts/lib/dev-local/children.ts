@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -16,13 +16,15 @@ type Output = {
   error: (line: string) => void;
 };
 
-function logWithPrefix(child: ChildProcess, name: string, output: Output) {
+function logWithPrefix(
+  child: ChildProcessWithoutNullStreams,
+  name: string,
+  output: Output,
+) {
   for (const stream of [child.stdout, child.stderr]) {
-    if (stream) {
-      createInterface({ input: stream }).on("line", (line) =>
-        output.log(`[${name}] ${line}`),
-      );
-    }
+    createInterface({ input: stream }).on("line", (line) =>
+      output.log(`[${name}] ${line}`),
+    );
   }
 }
 
@@ -43,7 +45,6 @@ function startChild(
   const child = spawn(spec.command, spec.args, {
     cwd: spec.cwd,
     env: { ...process.env, ...spec.env },
-    stdio: ["pipe", "pipe", "pipe"],
     detached: true,
   });
   child.once("error", (error) => {

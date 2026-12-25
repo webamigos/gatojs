@@ -9,11 +9,7 @@ export type StreamMessage =
 const MISMATCH = { ok: false, problem: "schema-mismatch" } as const;
 
 function onlyEntryOf(json: unknown): [string, unknown] | undefined {
-  if (typeof json !== "object" || json === null) {
-    return undefined;
-  }
-
-  const [entry, ...others] = Object.entries(json);
+  const [entry, ...others] = Object.entries(json ?? {});
   return others.length === 0 ? entry : undefined;
 }
 

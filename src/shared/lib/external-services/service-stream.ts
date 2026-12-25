@@ -35,6 +35,10 @@ import type { TransportOverride } from "./transport-override";
 type LastMessage = Exclude<StreamMessage, { kind: "event" }>;
 type OnEventMessage = (event: unknown) => Promise<void>;
 
+interface StreamCall<R extends z.ZodType | null> extends ServiceCall<R> {
+  signal: AbortSignal;
+}
+
 interface StreamSending {
   signed: OutboundRequest;
   limits: OutboundLimits;
@@ -81,7 +85,7 @@ function isLostConnection(error: unknown): boolean {
 }
 
 async function readMessages<R extends z.ZodType | null>(
-  call: ServiceCall<R>,
+  call: StreamCall<R>,
   { status, chunks }: OutboundStream,
   receiveEvent: OnEventMessage,
 ): Promise<AttemptResult<ServiceResponse<R>>> {
@@ -107,7 +111,7 @@ async function readMessages<R extends z.ZodType | null>(
       }
     }
   } catch (error) {
-    call.signal?.throwIfAborted();
+    call.signal.throwIfAborted();
     if (last === undefined || !isLostConnection(error)) {
       throw error;
     }
@@ -120,7 +124,7 @@ async function readMessages<R extends z.ZodType | null>(
 }
 
 async function readStream<R extends z.ZodType | null>(
-  call: ServiceCall<R>,
+  call: StreamCall<R>,
   answer: OutboundStream,
   receiveEvent: OnEventMessage,
 ): Promise<AttemptResult<ServiceResponse<R>>> {
@@ -142,7 +146,7 @@ async function openAnswer(
 }
 
 async function sendStream<R extends z.ZodType | null>(
-  call: ServiceCall<R>,
+  call: StreamCall<R>,
   { signed, limits, override }: StreamSending,
   watch: StreamWatch,
   receiveEvent: OnEventMessage,
@@ -166,7 +170,7 @@ async function sendStream<R extends z.ZodType | null>(
 }
 
 async function streamOnce<R extends z.ZodType | null, E extends z.ZodType>(
-  call: ServiceCall<R>,
+  call: StreamCall<R>,
   options: StreamOptions<E>,
   { env, override }: ServiceConnection,
 ): Promise<CallEnding<ServiceResponse<R>>> {
@@ -197,10 +201,10 @@ async function streamOnce<R extends z.ZodType | null, E extends z.ZodType>(
 }
 
 export function streamService<R extends z.ZodType | null, E extends z.ZodType>(
-  call: ServiceCall<R>,
+  call: StreamCall<R>,
   options: StreamOptions<E>,
 ): Promise<ServiceResponse<R>> {
-  return runServiceCall(call, (running, connection) =>
-    streamOnce(running, options, connection),
+  return runServiceCall(call, (_call, connection) =>
+    streamOnce(call, options, connection),
   );
 }

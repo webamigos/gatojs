@@ -28,7 +28,6 @@ export class ProcessGroups {
 
   async waitUntilGone(timeoutMs: number, abort: AbortSignal): Promise<void> {
     const deadline = Date.now() + timeoutMs;
-    this.signal(0);
     while (this.leaders.size > 0 && Date.now() < deadline && !abort.aborted) {
       await sleep(POLL_MS);
       this.signal(0);

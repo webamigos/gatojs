@@ -185,7 +185,6 @@ async function* readChunks(
   response: http.IncomingMessage,
   maxResponseBytes: number,
   signal: AbortSignal,
-  release: () => void,
 ): AsyncGenerator<Buffer> {
   let receivedBytes = 0;
 
@@ -200,8 +199,6 @@ async function* readChunks(
   } catch (error) {
     signal.throwIfAborted();
     throw bodyError(error);
-  } finally {
-    release();
   }
 
   // WHY: once the socket has closed, Node does not tell the reader of a buffered body about an abort.
@@ -242,7 +239,7 @@ export async function openOutbound(
 
     return {
       ...headOf(response),
-      chunks: readChunks(response, limits.maxResponseBytes, signal, release),
+      chunks: readChunks(response, limits.maxResponseBytes, signal),
     };
   } catch (error) {
     release();

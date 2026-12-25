@@ -8,7 +8,7 @@ export interface StreamWatch {
 }
 
 export function watchStream(
-  callerSignal: AbortSignal | undefined,
+  callerSignal: AbortSignal,
   limits: { totalMs: number; idleMs: number },
 ): StreamWatch {
   const limit = new AbortController();
@@ -18,10 +18,7 @@ export function watchStream(
   const endSilence = () => clearTimeout(idleTimer);
 
   return {
-    signal: AbortSignal.any([
-      limit.signal,
-      ...(callerSignal === undefined ? [] : [callerSignal]),
-    ]),
+    signal: AbortSignal.any([limit.signal, callerSignal]),
     startSilence() {
       idleTimer = setTimeout(expire, limits.idleMs);
     },
