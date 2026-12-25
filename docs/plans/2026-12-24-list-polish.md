@@ -90,6 +90,7 @@ Seams:
 28. The person moved the focus to the email field before the row left -> focus stays in the field.
 29. Removing a member still moves the focus as before (existing tests).
 30. The two audit log text filters have `maxLength` 200; typing 201 characters and leaving the field asks for a URL with the first 200.
+31. A held Enter cancels one invitation. The focus moves to the next Cancel button while the key is still down, so a repeated `keydown` of Enter (`repeat: true`) on a Cancel button is ignored: its default action is prevented and `cancelInvitation` is not called. A first press of Enter (`repeat: false`) is not prevented and cancels the invitation; other keys, such as a repeated Tab, are not prevented. A new press after the key was released cancels the next invitation.
 
 ### Mutations to kill
 
@@ -101,6 +102,7 @@ Seams:
 - Moving the focus after a failed cancel, or when the focus is somewhere else.
 - Choosing the previous row when a next one exists.
 - Removing `emptyRef`.
+- Letting a repeated Enter through, or preventing the first Enter or a repeated Tab.
 - Removing `maxLength`.
 
 Gates: `npm run verify`; `npm run test:e2e` for `user-lists.spec.ts`; screenshots; the `gato-code-review` skill. No data code changes, so `npm run test:integration` is not needed.
