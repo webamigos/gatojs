@@ -151,7 +151,7 @@ changes and you need everyone to decide again.
 asks for and records; it is separate from `consentVersion`, so re-asking about cookies does not touch sign-up, and
 changing the terms does not reset cookie choices. Raise `termsVersion` when the terms change: a sign-up form opened
 before the change is refused with `SIGNUP_CONSENT_OUTDATED`. A social sign-up that started before the change and returns
-from the provider after it is undone with `SIGNUP_HANDLER_FAILED`, and no acceptance of the old version is stored.
+from the provider after it records the version the person accepted.
 
 ### Gating your scripts
 

@@ -28,16 +28,6 @@ export class LegalConfigError extends Error {
   name = "LegalConfigError";
 }
 
-export class LegalTermsOutdatedError extends Error {
-  name = "LegalTermsOutdatedError";
-
-  constructor(acceptedVersion: number, currentVersion: number) {
-    super(
-      `The accepted terms version ${acceptedVersion} is not the current version ${currentVersion}`,
-    );
-  }
-}
-
 export const LEGAL_CONFIG_FILE = "src/features/legal/legal.config.ts";
 
 const FAIL_CLOSED_CONFIG: ResolvedLegalConfig = {

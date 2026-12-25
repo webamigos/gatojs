@@ -1,6 +1,5 @@
 import { defineSignupHandler } from "@/shared/lib/auth/signup-handlers";
 import { prisma } from "@/shared/lib/prisma";
-import { LegalTermsOutdatedError } from "./legal-config";
 import { legalSettings } from "./legal-settings";
 
 export const signupHandler = defineSignupHandler(async (input) => {
@@ -11,9 +10,6 @@ export const signupHandler = defineSignupHandler(async (input) => {
   const version = input.values["legal.terms"];
   if (typeof version !== "number") {
     return;
-  }
-  if (version !== config.termsVersion) {
-    throw new LegalTermsOutdatedError(version, config.termsVersion);
   }
   const method =
     input.method.kind === "social"
