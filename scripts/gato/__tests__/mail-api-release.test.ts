@@ -114,8 +114,8 @@ describe("the versions of the mail API release", () => {
     );
   });
 
-  it("has storage at 0.3.4 requiring core 0.66.0 or newer", () => {
-    expect(json("gato/modules/storage.json").version).toBe("0.3.4");
+  it("has storage at 0.3.5 requiring core 0.66.0 or newer", () => {
+    expect(json("gato/modules/storage.json").version).toBe("0.3.5");
     expect(json("gato/modules/storage.json").requiresCore).toBe(">=0.66.0");
   });
 });
