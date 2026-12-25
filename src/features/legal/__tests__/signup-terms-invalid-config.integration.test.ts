@@ -8,7 +8,21 @@ import {
   vi,
 } from "vitest";
 
-vi.mock("@/server-registry.generated", async () => {
+import { prisma } from "@/shared/lib/prisma";
+import { resetDatabase } from "@/test/integration/database";
+
+const ORIGIN = "http://localhost:3000";
+
+const BAD = { cookieCategories: [], consentVersion: 1, consentMaxAgeDays: 0 };
+const BAD_ASKING_FOR_TERMS = {
+  ...BAD,
+  signupTermsAcceptance: true,
+  termsVersion: 3,
+};
+
+let closeApp: () => Promise<void> = async () => undefined;
+
+async function registryWithLegalSignup(): Promise<Record<string, unknown>> {
   const realEnv = (await import("@gatojs/env")).createEnv([]);
   const { signupFields } = await import("@/features/legal/signup");
   const { signupHandler } = await import("@/features/legal/signup.server");
@@ -38,21 +52,7 @@ vi.mock("@/server-registry.generated", async () => {
     signupFieldDefinitions: [{ module: "legal", value: signupFields }],
     signupHandlers: [{ module: "legal", value: signupHandler }],
   };
-});
-
-import { prisma } from "@/shared/lib/prisma";
-import { resetDatabase } from "@/test/integration/database";
-
-const ORIGIN = "http://localhost:3000";
-
-const BAD = { cookieCategories: [], consentVersion: 1, consentMaxAgeDays: 0 };
-const BAD_ASKING_FOR_TERMS = {
-  ...BAD,
-  signupTermsAcceptance: true,
-  termsVersion: 3,
-};
-
-let closeApp: () => Promise<void> = async () => undefined;
+}
 
 async function signUpWith(
   legalConfig: unknown,
@@ -60,6 +60,7 @@ async function signUpWith(
 ): Promise<Response> {
   vi.resetModules();
   vi.doMock("@/features/legal/legal.config", () => ({ legalConfig }));
+  vi.doMock("@/server-registry.generated", registryWithLegalSignup);
   const { captureMail } = await import("@/shared/lib/mail/testing");
   const mailCapture = captureMail();
   const { auth } = await import("@/shared/lib/auth");
@@ -96,6 +97,7 @@ afterEach(async () => {
   await closeApp();
   closeApp = async () => undefined;
   vi.doUnmock("@/features/legal/legal.config");
+  vi.doUnmock("@/server-registry.generated");
   vi.resetModules();
 });
 
