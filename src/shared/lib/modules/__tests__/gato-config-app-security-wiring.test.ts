@@ -183,7 +183,7 @@ describe("defineGatoConfig: app and security types", () => {
       defineGatoConfig({
         app: {
           description: {
-            // @ts-expect-error not-a-locale is not a MessageLocale
+            // @ts-expect-error not-a-locale is not a ProjectLocale
             "not-a-locale": "x",
           },
         },

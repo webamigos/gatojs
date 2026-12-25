@@ -2,7 +2,7 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it, vi } from "vitest";
 import * as aliasedLocales from "@/i18n/locales.generated";
 import * as projectFile from "../locales.generated";
-import { isProjectLocale } from "../project-locales";
+import { isProjectLocale, projectLocales } from "../project-locales";
 
 vi.mock("../locales.generated", () => ({
   locales: ["de", "en"],
@@ -13,6 +13,12 @@ describe("the lists of a German project under Vitest", () => {
   it("keeps the generated file apart from the test locales", () => {
     expect(projectFile.locales).toEqual(["de", "en"]);
     expect(aliasedLocales.locales).toEqual(["pl", "en"]);
+  });
+});
+
+describe("projectLocales", () => {
+  it("has the languages of both lists once", () => {
+    expect([...projectLocales].sort()).toEqual(["de", "en", "pl"]);
   });
 });
 

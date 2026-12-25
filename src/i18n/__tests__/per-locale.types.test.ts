@@ -5,18 +5,25 @@ import {
   type LocalizedMessages,
 } from "@/shared/lib/mail/define-email";
 import { defineGatoConfig } from "@/shared/lib/modules/gato-config";
-import type { MessageLocale } from "../messages.generated";
+import type { Locale } from "../config";
 import type { PerLocale } from "../per-locale";
+import type { GeneratedLocale, ProjectLocale } from "../project-locales";
 
 interface Strings {
   s: string;
 }
 
+type RequiredKeys<T> = {
+  [K in keyof T]-?: object extends Pick<T, K> ? never : K;
+}[keyof T];
+
 describe("PerLocale", () => {
-  it("is a partial map keyed by every locale with message files", () => {
-    expectTypeOf<PerLocale<string>>().toEqualTypeOf<
-      Partial<Record<MessageLocale, string>>
+  it("has a key for every language of the project and requires none", () => {
+    expectTypeOf<keyof PerLocale<string>>().toEqualTypeOf<
+      Locale | GeneratedLocale
     >();
+    expectTypeOf<ProjectLocale>().toEqualTypeOf<Locale | GeneratedLocale>();
+    expectTypeOf<RequiredKeys<PerLocale<string>>>().toBeNever();
   });
 
   it("accepts an empty map and a map with one language", () => {
@@ -26,47 +33,63 @@ describe("PerLocale", () => {
   });
 
   it("refuses a language that no project has", () => {
-    // @ts-expect-error not-a-locale is not a MessageLocale
+    // @ts-expect-error not-a-locale is not a ProjectLocale
     const map: PerLocale<string> = { "not-a-locale": "x" };
 
     expect(map).toEqual({ "not-a-locale": "x" });
   });
 });
 
-describe("messages of an email template", () => {
+describe("EmailMessages", () => {
   it("need only English", () => {
-    const localized: LocalizedMessages<Strings> = { en: { s: "a" } };
     const email: EmailMessages<Strings> = { en: { s: "a" } };
 
-    expect(pickMessages(localized, "pl")).toEqual({ s: "a" });
+    expectTypeOf<RequiredKeys<EmailMessages<Strings>>>().toEqualTypeOf<"en">();
     expect(pickMessages(email, "pl")).toEqual({ s: "a" });
   });
 
   it("refuse a map without English", () => {
     // @ts-expect-error en is required
-    const localized: LocalizedMessages<Strings> = { pl: { s: "a" } };
-    // @ts-expect-error en is required
     const email: EmailMessages<Strings> = { pl: { s: "a" } };
 
-    expect([localized, email]).toEqual([
-      { pl: { s: "a" } },
-      { pl: { s: "a" } },
-    ]);
+    expect(email).toEqual({ pl: { s: "a" } });
   });
 
   it("refuse a language that no project has", () => {
-    const localized: LocalizedMessages<Strings> = {
-      en: { s: "a" },
-      // @ts-expect-error not-a-locale is not a MessageLocale
-      "not-a-locale": { s: "b" },
-    };
     const email: EmailMessages<Strings> = {
       en: { s: "a" },
-      // @ts-expect-error not-a-locale is not a MessageLocale
+      // @ts-expect-error not-a-locale is not a ProjectLocale
       "not-a-locale": { s: "b" },
     };
 
-    expect([localized, email]).toHaveLength(2);
+    expect(email).toHaveProperty("en");
+  });
+});
+
+describe("LocalizedMessages", () => {
+  it("require every language of the project and allow no other key", () => {
+    expectTypeOf<
+      RequiredKeys<LocalizedMessages<Strings>>
+    >().toEqualTypeOf<GeneratedLocale>();
+    expectTypeOf<keyof LocalizedMessages<Strings>>().toEqualTypeOf<
+      Locale | GeneratedLocale
+    >();
+  });
+
+  it("refuse an empty map", () => {
+    // @ts-expect-error every language of the project is required
+    const localized: LocalizedMessages<Strings> = {};
+
+    expect(localized).toEqual({});
+  });
+
+  it("give the text of a project language without a check for undefined", () => {
+    const subjectOf = (
+      messages: LocalizedMessages<Strings>,
+      locale: GeneratedLocale,
+    ): string => messages[locale].s;
+
+    expect(subjectOf).toBeTypeOf("function");
   });
 });
 
@@ -101,18 +124,18 @@ describe("text maps of the project config", () => {
   it("refuse a language that no project has in the description, the mail footer and a role label", () => {
     const configs = [
       defineGatoConfig({
-        // @ts-expect-error not-a-locale is not a MessageLocale
+        // @ts-expect-error not-a-locale is not a ProjectLocale
         app: { description: { "not-a-locale": "x" } },
       }),
       defineGatoConfig({
-        // @ts-expect-error not-a-locale is not a MessageLocale
+        // @ts-expect-error not-a-locale is not a ProjectLocale
         branding: { email: { footer: { "not-a-locale": "x" } } },
       }),
       defineGatoConfig({
         organizationRoles: {
           accountant: {
             base: "member",
-            // @ts-expect-error not-a-locale is not a MessageLocale
+            // @ts-expect-error not-a-locale is not a ProjectLocale
             label: { "not-a-locale": "x" },
             permissions: [],
           },

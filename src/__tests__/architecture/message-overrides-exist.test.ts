@@ -124,6 +124,17 @@ describe("checkMessageOverrides", () => {
     ]);
   });
 
+  it.each([[{ pl: { auth: { "sign-in-title": "x" } } }], [{ pl: {} }]])(
+    "refuses Polish texts in a project without Polish: %j",
+    async (texts) => {
+      writeOverrides(texts);
+
+      expect(await checkMessageOverrides(root, ["en"])).toEqual([
+        "src/gato.messages.ts: pl: unknown locale",
+      ]);
+    },
+  );
+
   it("accepts a module that has a message file for only some locales", async () => {
     fs.rmSync(path.join(root, "src/features/widgets/i18n/en.json"));
     writeOverrides({ pl: { widgets: { invited: "Witaj {email}" } } });

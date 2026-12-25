@@ -1,6 +1,6 @@
 import {
   defineEmail,
-  type LocalizedMessages,
+  type EmailMessages,
 } from "@/shared/lib/mail/define-email";
 import { EmailLayout, EmailText } from "@/shared/lib/mail/layout";
 import { invoiceOverduePropsSchema } from "../contracts/invoice-emails.schemas";
@@ -10,7 +10,7 @@ interface InvoiceOverdueMessages {
   body: string;
 }
 
-const messages: LocalizedMessages<InvoiceOverdueMessages> = {
+const messages: EmailMessages<InvoiceOverdueMessages> = {
   en: {
     subject: "Your invoice is overdue",
     body: "Please pay this invoice:",

@@ -143,6 +143,43 @@ describe("a role label in a German project", () => {
     ]);
   });
 
+  it.each([
+    [
+      { de: "Buchhalter" },
+      [
+        "organizationRoles.accountant.label.en: a label is required for every project locale",
+      ],
+    ],
+    [
+      { de: "Buchhalter", pl: "Księgowy" },
+      [
+        "organizationRoles.accountant.label.en: a label is required for every project locale",
+        "organizationRoles.accountant.label.pl: pl is not a project locale",
+      ],
+    ],
+    [
+      { de: "Buchhalter", en: "Accountant", pl: "Księgowy" },
+      ["organizationRoles.accountant.label.pl: pl is not a project locale"],
+    ],
+    [
+      { de: "Buchhalter", en: "Accountant", "not-a-locale": "x" },
+      [
+        "organizationRoles.accountant.label.not-a-locale: not-a-locale is not a project locale",
+      ],
+    ],
+  ])(
+    "compares a label with a German text only with the languages of the project: %j",
+    (label, expected) => {
+      expect(labelProblems(label).sort()).toEqual(expected);
+    },
+  );
+
+  it("compares a label without a German text with the test locales", () => {
+    expect(labelProblems({ pl: "Księgowy" })).toEqual([
+      "organizationRoles.accountant.label.en: a label is required for every project locale",
+    ]);
+  });
+
   it("refuses a language of neither list next to a full label", () => {
     expect(
       labelProblems({ pl: "Księgowy", en: "Accountant", "not-a-locale": "x" }),

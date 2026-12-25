@@ -12,7 +12,10 @@ vi.mock("../locales.generated", () => ({
   defaultLocale: "de",
 }));
 
-function problems(overrides: unknown): string[] {
+function problems(
+  overrides: unknown,
+  locales: readonly string[] = ["pl", "en"],
+): string[] {
   return messageOverrideProblems({
     base: {
       en: { auth: { "sign-in-title": "Sign in" } },
@@ -20,7 +23,7 @@ function problems(overrides: unknown): string[] {
     },
     overrides,
     knownNamespaces: ["auth"],
-    locales: ["pl", "en"],
+    locales,
   });
 }
 
@@ -31,33 +34,42 @@ describe("the lists of a German project under Vitest", () => {
   });
 });
 
-describe("messageOverrideProblems in a German project", () => {
-  it("accepts overrides in a language of the generated file", () => {
+describe("messageOverrideProblems with the languages it receives", () => {
+  it("refuses a language that only the generated file has", () => {
     expect(
       problems(defineMessageOverrides({ de: {} } as MessageOverrides)),
-    ).toEqual([]);
-  });
-
-  it("accepts a text of a module in a language of the generated file", () => {
+    ).toEqual(["de: unknown locale"]);
     expect(problems({ de: { auth: { "sign-in-title": "Anmelden" } } })).toEqual(
-      [],
+      ["de: unknown locale"],
     );
   });
 
-  it("accepts overrides in a language of the test locales", () => {
+  it("refuses a language that only the test locales have", () => {
+    expect(problems({ pl: {} }, ["de", "en"])).toEqual(["pl: unknown locale"]);
+  });
+
+  it("refuses a language of both lists that it does not receive", () => {
+    expect(problems({ en: {} }, ["pl"])).toEqual(["en: unknown locale"]);
+  });
+
+  it("accepts the texts of a language it receives", () => {
     expect(problems({ pl: { auth: { "sign-in-title": "Zaloguj" } } })).toEqual(
       [],
     );
+    expect(
+      problems({ de: { auth: { "sign-in-title": "Anmelden" } } }, ["de", "en"]),
+    ).toEqual([]);
   });
 
-  it("still checks the shape of overrides in a language of the generated file", () => {
-    expect(problems({ de: "x" })).toEqual([
+  it("checks the shape of the overrides in a language it receives", () => {
+    expect(problems({ de: "x" }, ["de", "en"])).toEqual([
       "de: must be an object of messages",
     ]);
   });
 
-  it("refuses a language of neither list", () => {
-    expect(problems({ de: {}, "not-a-locale": {} })).toEqual([
+  it("names every language it does not receive", () => {
+    expect(problems({ de: {}, en: {}, "not-a-locale": {} })).toEqual([
+      "de: unknown locale",
       "not-a-locale: unknown locale",
     ]);
   });
@@ -88,6 +100,12 @@ describe("loadMessages in a German project", () => {
     await expect(loadEnglishWith({ de: {} })).resolves.toEqual({
       common: { save: "Save" },
     });
+  });
+
+  it("accepts an overrides file with a language of the test locales", async () => {
+    await expect(
+      loadEnglishWith({ pl: { common: { save: "Zachowaj" } } }),
+    ).resolves.toEqual({ common: { save: "Save" } });
   });
 
   it("refuses an overrides file with a language of neither list", async () => {

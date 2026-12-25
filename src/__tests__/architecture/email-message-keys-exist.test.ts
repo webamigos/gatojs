@@ -424,6 +424,52 @@ describe("emailTemplates", () => {
     expect(withoutId).toEqual(["reminder.tsx"]);
   });
 
+  it.each([
+    ["one type argument", "defineEmail<typeof schema>({"],
+    ["two type arguments", "defineEmail<typeof schema, Messages>({"],
+    [
+      "nested type arguments",
+      "defineEmail<z.ZodObject<{ days: z.ZodNumber }>>({",
+    ],
+    [
+      "type arguments on lines of their own",
+      "defineEmail<\n  typeof schema\n>({",
+    ],
+  ])("reads the id of a template with %s", (_name, call) => {
+    const { templates, withoutId } = emailTemplates([
+      {
+        path: "reminder.tsx",
+        source: `export const reminder = ${call}\n  id: "billing.reminder",\n});\n`,
+      },
+    ]);
+
+    expect(templates.map(({ id }) => id)).toEqual(["billing.reminder"]);
+    expect(withoutId).toEqual([]);
+  });
+
+  it("names a template with type arguments whose id is not a literal", () => {
+    expect(
+      emailTemplates([
+        {
+          path: "reminder.tsx",
+          source: "defineEmail<typeof schema>({ id: REMINDER_ID });\n",
+        },
+      ]),
+    ).toEqual({ templates: [], withoutId: ["reminder.tsx"] });
+  });
+
+  it("leaves out a file that imports defineEmail and never calls it", () => {
+    expect(
+      emailTemplates([
+        {
+          path: "types.ts",
+          source:
+            'import type { defineEmail } from "@/shared/lib/mail";\nexport const row = { id: "billing.row" };\n',
+        },
+      ]),
+    ).toEqual({ templates: [], withoutId: [] });
+  });
+
   it("names a template whose id is not a literal", () => {
     expect(
       emailTemplates([
