@@ -375,6 +375,27 @@ describe("doctorJobs", () => {
       });
     });
 
+    it.each([
+      ["empty", ""],
+      ["whitespace", "  "],
+    ])(
+      "falls back to .env when the process has a blank password and prefix (%s)",
+      async (_name, blank) => {
+        const dir = await shopWith(DOTENV);
+
+        await run(dir, { REDIS_PASSWORD: blank, JOBS_PREFIX: blank });
+
+        expect(probe).toHaveBeenCalledTimes(1);
+        expect(probe).toHaveBeenCalledWith({
+          projectDir: dir,
+          redisUrl: "redis://h:6379",
+          password: "from-dotenv",
+          prefix: "custom",
+          now: NOW,
+        });
+      },
+    );
+
     it("passes no password and uses the slug when both are blank in .env", async () => {
       const dir = await shopWith(
         "REDIS_URL=redis://h:6379\nREDIS_PASSWORD=\nJOBS_PREFIX=\n",

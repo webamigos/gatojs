@@ -227,6 +227,7 @@ describe.skipIf(!redisUrl)(
             organizationId: orgOne.id,
             channel: "WEB",
             serviceMode: false,
+            impersonatedBy: null,
             newData: { outcome: "succeeded", job: PRUNE, jobId: "f-1" },
           },
         ]);
@@ -377,6 +378,7 @@ describe.skipIf(!redisUrl)(
             organizationId: orgOne.id,
             channel: "WEB",
             serviceMode: false,
+            impersonatedBy: null,
             newData: {
               outcome: "succeeded",
               job: PRUNE,
