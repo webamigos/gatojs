@@ -109,6 +109,9 @@ Seams:
 
 - `src/features/storage/api.ts`: `createReadLink(scope, key, { expiresInSeconds? })`, `createWriteLink(scope, key, { contentType, maxBytes, expiresInSeconds? })`, both `Promise<{ method: "GET" | "PUT"; url: string; headers: Record<string, string>; expiresAt: string }>`.
 - `src/app/api/storage/links/[token]/route.ts`: `GET` and `PUT`, only for the `local` provider.
+- `src/features/storage/__tests__/public-surface.test.ts` now allows exactly this one route under `src/app/api/storage` and no other.
+- `ObjectStorage` gets `readLink(key, options)` and `writeLink(key, options)`; the scope check stays in `scoped-storage.ts`, next to the others. The in-memory storage returns a link under `https://storage.invalid/`.
+- `services/storage-errors.ts`: `StorageLinkError` (message `Invalid storage link options`) and `StorageObjectExistsError`, both exported from `api.ts`.
 - Dependency: `@aws-sdk/s3-request-presigner`, in the version of `@aws-sdk/client-s3`.
 - The logger's list of sensitive keys gets the query parameters of a signed link.
 - `s3`: `signableHeaders` contains `host`, `content-type` and `if-none-match`; the client signs with `requestChecksumCalculation: "WHEN_REQUIRED"`. `headers` of a write link has `Content-Type` and `If-None-Match: *`.
@@ -127,10 +130,28 @@ Seams:
 10. A log line with a link as an attribute -> the signature is not in the output.
 11. `s3`: a second `PUT` with the same write link -> `412` from MinIO, and the first object stays.
 
+Added on 2026-12-25, before the tests:
+
+12. `StreamWriteOptions` gets `ifAbsent?: true`. The key is free -> stored. The key exists -> `StorageObjectExistsError` with the message `An object with this key already exists`, the first object stays, no temporary file, the source is cancelled. For `local`, `s3` and the in-memory storage. Without the option a write replaces the object, as before.
+13. `local`: two `PUT`s to one new key at the same time -> exactly one `200` and one `409`, and the object has the whole body of the one with `200`. The same for two `putObjectStream` calls with `ifAbsent`.
+14. `local`: `PUT` whose `Content-Type` is not the one of the link -> `403`, and no object. The body is not read.
+15. `local`: a successful `PUT` -> `200` with an empty body. A `GET` answers with `Content-Length`, `Content-Type: application/octet-stream`, `Content-Disposition: attachment`, `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. A `GET` of a missing object -> `404`.
+16. Every `404` of the route has the same status, headers and body, whatever the reason: bad token, wrong direction, expired, other provider, missing object, module off.
+17. `Content-Length` larger than `maxBytes` -> `413` before the first read of the body. `Content-Length: abc` or `-1` -> `400`.
+18. The caller hangs up in the middle of a `PUT` -> no object and no temporary file: the route passes `request.signal` to the write.
+19. `maxBytes` of `0`, `-1`, `1.5` or `NaN`, `expiresInSeconds` of `1.5` or `NaN`, and a `contentType` that is not `type/subtype` with optional parameters (`"text"`, `"text/plain\r\nx: y"`) -> `StorageLinkError`, and no link.
+20. `expiresAt` is an ISO date in UTC. With the clock at `2026-12-25T12:00:00.000Z` and no option it is `2026-12-25T12:15:00.000Z`. The link works until then and not after.
+21. The `local` link is `<APP_URL>/api/storage/links/<token>`. The token is signed with a key derived from `BETTER_AUTH_SECRET` for this purpose only: a signature made with the secret itself, or for an invitation link, is refused.
+22. Redaction, in a log message, in an attribute, inside an error message and in a nested object: `X-Amz-Signature`, `X-Amz-Credential` and `X-Amz-Security-Token` in a URL lose their values, and so does the token after `/api/storage/links/`. The rest of the URL stays readable.
+
+Rules for the tests of the provider: for a missing signed header MinIO answers `403` and Cloudflare R2 `400`, so a test accepts both. Railway and R2 were measured in T0.
+
 ### Mutations to kill
 
 - Skipping the direction, the expiry, the size or the provider check -> 4, 3, 6, 8.
 - Leaving `content-type` or `if-none-match` out of the signed headers -> 9, 11.
+- Checking that the key is free first and writing later (`local`) -> 13.
+- Signing with `BETTER_AUTH_SECRET` directly -> 21.
 - Comparing signatures without a constant-time function -> an architecture test looks for `timingSafeEqual`.
 
 ## T3. Large files and text formats in uploads
