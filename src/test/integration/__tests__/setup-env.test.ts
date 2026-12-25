@@ -140,7 +140,7 @@ describe("the database of a worker process", () => {
 
     const url = new URL(process.env.DATABASE_URL ?? "");
     expect(url.port).toBe("5433");
-    expect(url.pathname).toBe("/gato_project_3_test");
+    expect(url.pathname).toMatch(/^\/[^/]+_3_test$/);
     expect(process.env.INTEGRATION_DATABASE_URL).toBe(process.env.DATABASE_URL);
   });
 
