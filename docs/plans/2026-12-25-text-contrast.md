@@ -22,7 +22,7 @@ One red cannot serve a dark theme: a button with a white label needs a dark red,
 
 - Light: `--destructive: #bc2026`, `--muted-foreground: #5f6b7e`
 - Dark: `--destructive: #d13239`
-- New token `--destructive-text`: in light `var(--destructive)`, in dark a `color-mix(in oklab, var(--destructive), white 25%)`, so a project that sets only `--destructive` in `theme.css` keeps a matching text colour
+- New token `--destructive-text`: in light `var(--destructive)`, in dark a `color-mix(in oklab, var(--destructive), white 30%)`, so a project that sets only `--destructive` in `theme.css` keeps a matching text colour
 - `text-destructive` uses the new token through the Tailwind theme key `--text-color-destructive` (check in the compiled CSS that Tailwind 4 honours it); `bg-`, `border-` and `ring-destructive` stay on `--destructive`. No component that only uses `text-destructive` changes
 
 **Behaviors**
@@ -42,7 +42,7 @@ T1 showed three more places. The darker `--muted-foreground` makes the links in 
 
 **Files:** `src/app/globals.css`, `src/shared/components/app-sidebar.tsx`, `src/components/ui/sonner.tsx`.
 
-- New token `--warning-text`, with the theme key `--text-color-warning`: in light a `color-mix(in oklab, var(--warning), black N%)`, where N is the smallest multiple of 5 that meets behavior 5; in dark `var(--warning)`
+- New token `--warning-text`, with the theme key `--text-color-warning`: in light a `color-mix(in oklab, var(--warning), black N%)`, with N = 30; in dark `var(--warning)`
 - The wrapper of the sidebar footer sets `--muted-foreground` to `var(--sidebar-foreground)` and `--foreground` to `var(--sidebar-accent-foreground)` for its content. Any module can put content there through the slot, so the module does not have to know the background
 - The error and warning icons and `--error-text`, `--warning-text` of the toaster use the text tokens. The toaster sets a variable with the name `--warning-text` itself: it must not refer to itself, so the icon and the text are checked in the compiled output, not only by name
 
