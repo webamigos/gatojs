@@ -21,11 +21,11 @@ const releaseNote = (): string =>
 
 describe("the versions of the custom organization roles release", () => {
   it("has core at 0.93.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.93.0");
+    expect(json("gato/modules/core.json").version).toBe("0.94.0");
   });
 
   it("records core 0.93.0 in the repository's state", () => {
-    expect(moduleVersions().core.version).toBe("0.93.0");
+    expect(moduleVersions().core.version).toBe("0.94.0");
   });
 
   it("has gato-cli at 0.43.1", () => {
@@ -51,7 +51,7 @@ describe("the versions of the custom organization roles release", () => {
 
   it("leaves the other modules on their versions", () => {
     expect(json("gato/modules/legal.json").version).toBe("0.3.2");
-    expect(json("gato/modules/jobs.json").version).toBe("0.15.9");
+    expect(json("gato/modules/jobs.json").version).toBe("0.15.10");
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.4");
     expect(json("gato/modules/uploads.json").version).toBe("0.14.0");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.14.0");
