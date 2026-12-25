@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.91.1",
+      "version": "0.91.2",
       "manifest": {
         "name": "core",
-        "version": "0.91.1",
+        "version": "0.91.2",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -379,7 +379,7 @@
         "version": "0.15.8",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.91.1",
+        "requiresCore": ">=0.91.2",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -486,13 +486,13 @@
       "files": {}
     },
     "legal": {
-      "version": "0.3.1",
+      "version": "0.3.2",
       "manifest": {
         "name": "legal",
-        "version": "0.3.1",
+        "version": "0.3.2",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
-        "requiresCore": ">=0.91.1",
+        "requiresCore": ">=0.91.2",
         "files": [
           "prisma/schema/legal.prisma",
           "src/features/legal/**",

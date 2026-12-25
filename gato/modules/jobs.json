@@ -2,7 +2,7 @@
   "name": "jobs",
   "version": "0.15.8",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
-  "requiresCore": ">=0.91.1",
+  "requiresCore": ">=0.91.2",
   "requires": [],
   "files": [
     "prisma/schema/jobs.prisma",

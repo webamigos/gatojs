@@ -21,7 +21,7 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.91.1"],
+    ["core", "0.91.2"],
     ["audit-logs", "0.13.1"],
     ["api-keys", "0.10.2"],
     ["uploads", "0.12.1"],
@@ -40,8 +40,8 @@ describe("the versions of the user events release", () => {
     ["audit-logs", ">=0.89.0"],
     ["api-keys", ">=0.83.0"],
     ["uploads", ">=0.81.0"],
-    ["jobs", ">=0.91.1"],
-    ["legal", ">=0.91.1"],
+    ["jobs", ">=0.91.2"],
+    ["legal", ">=0.91.2"],
   ])(
     "%s requires core %s in its manifest and in the repository's state",
     (name, range) => {
@@ -64,7 +64,7 @@ describe("the versions of the user events release", () => {
 
   it("has the other modules and @gatojs/env on their versions", () => {
     expect(json("gato/modules/encryption.json").version).toBe("0.4.0");
-    expect(json("gato/modules/legal.json").version).toBe("0.3.1");
+    expect(json("gato/modules/legal.json").version).toBe("0.3.2");
     expect(json("gato/modules/mail-resend.json").version).toBe("0.1.2");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
     expect(json("packages/env/package.json").version).toBe("0.10.1");
