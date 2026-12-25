@@ -145,6 +145,14 @@ Added on 2026-12-25, before the tests:
 21. The `local` link is `<APP_URL>/api/storage/links/<token>`. The token is signed with a key derived from `BETTER_AUTH_SECRET` for this purpose only: a signature made with the secret itself, or for an invitation link, is refused.
 22. Redaction, in a log message, in an attribute, inside an error message and in a nested object: `X-Amz-Signature`, `X-Amz-Credential` and `X-Amz-Security-Token` in a URL lose their values, and so does the token after `/api/storage/links/`. The rest of the URL stays readable.
 
+Second round, after the implementation:
+
+23. `link` fails with another error than `EEXIST`, such as `EPERM` on a volume without hard links -> the write with `ifAbsent` rejects with that error, and neither an object nor a temporary file is left. Through the route the error is not turned into a `4xx`.
+24. The disk fails during a `PUT` (`ENOSPC`) -> the route passes the error on, it does not answer `400`.
+25. A token made outside our code, with the key `HMAC-SHA256(BETTER_AUTH_SECRET, "gato:storage-link:v1")` and a payload written by hand, works. The token in the test is a literal, so a later change of the format or of the purpose cannot go unnoticed: links that are already out would stop working.
+26. The caller hangs up during a `PUT` -> the route answers `499` with an empty body instead of an error in the log. Case 18 still holds.
+27. `next dev` does not print requests to `/api/storage/links/`: `logging.incomingRequests.ignore` of the Next.js configuration matches such a path and does not match `/api/uploads`.
+
 Decided after the tests: the `404` has no headers of its own and an empty body, as in `uploads`. A body that does not match `Content-Length` gets any `4xx` and stores nothing. `s3` refuses a taken key only after the whole body, so there the source is not cancelled early. `409 ConditionalRequestConflict` of AWS is passed on as it is. The dev console and the traces redact links too. `requiresCore` of `storage` rises to the core version that has the redaction.
 
 Rules for the tests of the provider: for a missing signed header a provider answers `403` or `400`, so a test accepts both. Railway and R2 were measured in T0.
