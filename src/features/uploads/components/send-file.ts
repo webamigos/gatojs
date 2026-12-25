@@ -8,13 +8,17 @@ export interface FileToSend {
 }
 
 export type SendResult =
-  | { type: "answered"; status: number; body: unknown }
+  | { type: "answered"; status: number; body: unknown; afterMs: number }
   | { type: "disconnected"; afterMs: number }
   | { type: "cancelled" };
 
 export interface RunningSend {
   result: Promise<SendResult>;
   cancel: () => void;
+}
+
+function percentSent(loaded: number, total: number): number {
+  return total === 0 ? 0 : Math.floor((loaded * 100) / total);
 }
 
 export function sendFile({
@@ -25,19 +29,21 @@ export function sendFile({
 }: FileToSend): RunningSend {
   const request = new XMLHttpRequest();
   const startedAt = performance.now();
+  const elapsedMs = () => performance.now() - startedAt;
   const result = new Promise<SendResult>((resolve) => {
     request.upload.onprogress = ({ loaded, total }) =>
-      onProgress(Math.floor((loaded * 100) / total));
+      onProgress(percentSent(loaded, total));
     request.onload = () =>
       resolve({
         type: "answered",
         status: request.status,
         body: request.response,
+        afterMs: elapsedMs(),
       });
     request.onerror = () =>
       resolve({
         type: "disconnected",
-        afterMs: performance.now() - startedAt,
+        afterMs: elapsedMs(),
       });
     request.onabort = () => resolve({ type: "cancelled" });
   });

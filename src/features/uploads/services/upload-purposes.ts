@@ -12,6 +12,7 @@ export const FORBIDDEN_MIME_TYPES: readonly string[] = [
   "application/xhtml+xml",
   "application/xml",
   "text/xml",
+  "text/xsl",
 ];
 
 const SCRIPT_OR_XML_TYPE = /javascript|ecmascript|jscript|livescript|[+/]xml$/;

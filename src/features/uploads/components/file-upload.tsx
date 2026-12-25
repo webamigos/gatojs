@@ -14,8 +14,10 @@ interface FileUploadProps {
 }
 
 // WHY: Node and common proxies end a request after 300 seconds; the browser
-// then often sees a closed connection instead of the answer 408.
+// then often sees a closed connection or a proxy's 502 or 504, not the 408.
 const TOO_SLOW_AFTER_MS = 295_000;
+
+const PROXY_FAILURE_STATUSES: readonly number[] = [502, 504];
 
 const ERROR_KEY_BY_STATUS: Record<number, string> = {
   408: "error-too-slow",
@@ -23,14 +25,21 @@ const ERROR_KEY_BY_STATUS: Record<number, string> = {
   415: "error-unsupported-type",
 };
 
-function errorKeyFor(
-  result: Exclude<SendResult, { type: "cancelled" }>,
-): string {
-  if (result.type === "answered") {
-    return ERROR_KEY_BY_STATUS[result.status] ?? "error-generic";
+type FinishedSend = Exclude<SendResult, { type: "cancelled" }>;
+
+function wasCutOffByTimeLimit(result: FinishedSend): boolean {
+  const cutOff =
+    result.type === "disconnected" ||
+    PROXY_FAILURE_STATUSES.includes(result.status);
+  return cutOff && result.afterMs >= TOO_SLOW_AFTER_MS;
+}
+
+function errorKeyFor(result: FinishedSend): string {
+  if (wasCutOffByTimeLimit(result)) {
+    return "error-too-slow";
   }
-  return result.afterMs >= TOO_SLOW_AFTER_MS
-    ? "error-too-slow"
+  return result.type === "answered"
+    ? (ERROR_KEY_BY_STATUS[result.status] ?? "error-generic")
     : "error-generic";
 }
 
