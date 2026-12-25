@@ -56,6 +56,6 @@ describe("the versions of the auth customization release", () => {
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.4");
     expect(json("gato/modules/uploads.json").version).toBe("0.13.0");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.14.0");
-    expect(json("gato/modules/jobs.json").version).toBe("0.15.8");
+    expect(json("gato/modules/jobs.json").version).toBe("0.15.9");
   });
 });

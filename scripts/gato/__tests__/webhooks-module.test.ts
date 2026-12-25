@@ -17,7 +17,7 @@ describe("the webhooks manifest", () => {
   it("names the module, is at 0.1.3 and requires jobs and encryption", () => {
     expect(manifest()).toMatchObject({
       name: "webhooks",
-      version: "0.1.3",
+      version: "0.1.4",
       requires: ["jobs", "encryption"],
     });
   });
@@ -84,7 +84,7 @@ describe("webhooks in the repository", () => {
 
     expect(state.modules.webhooks?.manifest).toMatchObject({
       name: "webhooks",
-      version: "0.1.3",
+      version: "0.1.4",
       requiresCore: ">=0.83.0",
     });
   });

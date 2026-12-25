@@ -5,6 +5,7 @@ import { logger } from "@/shared/lib/logger";
 import { sendEmail } from "@/shared/lib/mail";
 import { prisma } from "@/shared/lib/prisma";
 import { formatDateTime, resolveTimezone } from "@/shared/lib/timezone";
+import { impersonationNoticeAppTimezone } from "./impersonation-notice-app-timezone";
 import { isImpersonationNoticeEnabled } from "./impersonation-notice-enabled";
 import { impersonationNoticeEmail } from "./emails/impersonation-notice";
 
@@ -64,7 +65,10 @@ async function notifyTarget(event: StartedEvent) {
       select: { name: true, timezone: true },
     }),
   ]);
-  const timeZone = resolveTimezone(organization?.timezone, undefined);
+  const timeZone = resolveTimezone(
+    organization?.timezone,
+    await impersonationNoticeAppTimezone(),
+  );
   const format = (date: Date) =>
     formatDateTime(date, { timeZone, locale: defaultLocale });
   const result = await sendEmail({

@@ -13,7 +13,7 @@
   "col-created": "Utworzone",
   "role-admin": "Administrator",
   "role-user": "Użytkownik",
-  "role-superadmin": "Serwis (Web Amigos)",
+  "role-superadmin": "Konto serwisowe",
   "dialog-invite-title": "Zaproś użytkownika",
   "dialog-invite-description": "Użytkownik zostanie dodany do bieżącej organizacji i dostanie mailem link do ustawienia własnego hasła.",
   "dialog-invite-description-passwords-off": "Użytkownik zostanie dodany do bieżącej organizacji i dostanie mailem link do strony logowania.",

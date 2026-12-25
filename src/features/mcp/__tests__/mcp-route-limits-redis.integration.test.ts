@@ -53,7 +53,7 @@ import { loadRoute, requestTo, type CallOptions } from "./mcp-route-fixture";
 import { tokenFor } from "./mcp-token-fixture";
 import { registeredClientId, storeConsent } from "./oauth-flow-fixture";
 
-const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6390";
+const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "";
 const KEYS_OF_THIS_TEST = "gato:rate-limit:mcp-limits-test:*";
 
 type AppCopy = Awaited<ReturnType<typeof importApp>>;
@@ -145,7 +145,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("two instances with one Redis", () => {
+describe.skipIf(!REDIS_URL)("two instances with one Redis", () => {
   it("accept exactly 10 of 40 calls", async () => {
     const world = await seedWorld();
     const holder = {

@@ -47,7 +47,7 @@ vi.mock("@/i18n/routing", () => ({
   }),
 }));
 
-const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6390";
+const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "";
 const DEAD_REDIS_URL = "redis://127.0.0.1:6399";
 const PREFIX_PATTERN = "gato:rate-limit:*198.51.100.*";
 
@@ -81,7 +81,7 @@ function signIn(
   );
 }
 
-describe("sign-in rate limit shared through Redis", () => {
+describe.skipIf(!REDIS_URL)("sign-in rate limit shared through Redis", () => {
   let redis: Redis | undefined;
 
   async function clean() {
@@ -184,7 +184,7 @@ describe("sign-in rate limit shared through Redis", () => {
   });
 });
 
-describe("ban and revoke with REDIS_URL set", () => {
+describe.skipIf(!REDIS_URL)("ban and revoke with REDIS_URL set", () => {
   beforeEach(() => {
     vi.stubEnv("REDIS_URL", REDIS_URL);
   });

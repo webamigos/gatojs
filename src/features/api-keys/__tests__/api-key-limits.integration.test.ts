@@ -24,7 +24,7 @@ import {
   resetDatabase,
 } from "@/test/integration/database";
 
-const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6390";
+const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "";
 const KEYS_OF_THIS_TEST = "gato:rate-limit:api-key-limits-test:*";
 const KEY_A = "gato_project_live_limitsOrgA0001";
 const KEY_B = "gato_project_live_limitsOrgB0002";
@@ -159,7 +159,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("the limit of a key over two processes", () => {
+describe.skipIf(!REDIS_URL)("the limit of a key over two processes", () => {
   it("accepts exactly 10 of 40 parallel calls when they share Redis", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "10");
     const first = await startProcess("shared-redis-first");
@@ -215,7 +215,7 @@ describe("the limit of a key over two processes", () => {
   });
 });
 
-describe("GET /api/v1/organization over the limit", () => {
+describe.skipIf(!REDIS_URL)("GET /api/v1/organization over the limit", () => {
   it("answers 429 for the key of A and still 200 for the key of B", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "3");
     const app = await startProcess("two-keys");

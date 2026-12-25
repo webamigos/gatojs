@@ -32,7 +32,7 @@ const RATE_LIMITED_RETRY = {
 const SIGN_IN_PAGE = /\/sign-in(\?.*)?$/;
 const CODE_PAGE = /\/two-factor$/;
 const CODE_PAGE_FOR_ACCOUNT = /\/two-factor\?next=%2Faccount$/;
-const ACCOUNT_PAGE = /\/account$/;
+const ACCOUNT_PAGE = /^https?:\/\/[^/?]+\/account$/;
 const HOME_PAGE = /\/dashboard$/;
 // WHY: zod calls new Function("") once per page to learn whether eval is allowed and catches the
 // refusal; every page with a zod form reports it, with or without two-factor sign-in.

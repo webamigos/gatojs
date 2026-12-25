@@ -1,6 +1,6 @@
 {
   "name": "jobs",
-  "version": "0.15.8",
+  "version": "0.15.9",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requiresCore": ">=0.91.2",
   "requires": [],

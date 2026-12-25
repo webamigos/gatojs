@@ -30,7 +30,7 @@ import { consumerConnection } from "../connection";
 import {
   createJobProcessor,
   createJobWorkers,
-  organizationExists,
+  findOrganization,
   type JobWorker,
 } from "../consumer";
 import {
@@ -183,16 +183,32 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("organizationExists on a real database", () => {
-  it("is true for an existing organization", async () => {
-    expect(await organizationExists(orgA.id)).toBe(true);
+describe("findOrganization on a real database", () => {
+  it("gives only the timezone of the asked organization", async () => {
+    const tokyo = await createOrganization({
+      name: "Org Tokyo",
+      createdAt: new Date("2026-02-01T00:00:00.000Z"),
+      members: [],
+    });
+    await prisma.organization.update({
+      where: { id: tokyo.id },
+      data: { timezone: "Asia/Tokyo" },
+    });
+
+    expect(await findOrganization(tokyo.id)).toStrictEqual({
+      timezone: "Asia/Tokyo",
+    });
   });
 
-  it("is false for an id no organization has", async () => {
-    expect(await organizationExists(randomUUID())).toBe(false);
+  it("gives a null timezone for an organization that never chose one", async () => {
+    expect(await findOrganization(orgA.id)).toStrictEqual({ timezone: null });
   });
 
-  it("is false for a deleted organization", async () => {
+  it("is null for an id no organization has", async () => {
+    expect(await findOrganization(randomUUID())).toBeNull();
+  });
+
+  it("is null for a deleted organization", async () => {
     const gone = await createOrganization({
       name: "Org Gone",
       createdAt: new Date("2026-03-01T00:00:00.000Z"),
@@ -200,7 +216,7 @@ describe("organizationExists on a real database", () => {
     });
     await prisma.organization.delete({ where: { id: gone.id } });
 
-    expect(await organizationExists(gone.id)).toBe(false);
+    expect(await findOrganization(gone.id)).toBeNull();
   });
 });
 
@@ -245,9 +261,8 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
     const { autorun = true, ...workerOptions } = options;
     const processor = createJobProcessor({
       registry: { job: (name) => ALL_JOBS.find((job) => job.name === name) },
-      organizationExists,
+      findOrganization,
       enqueueJob: noEnqueue,
-      timezone: "UTC",
       log,
     });
     const started = await createJobWorkers({
