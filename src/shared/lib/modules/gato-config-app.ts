@@ -1,4 +1,5 @@
-import { locales, type Locale } from "@/i18n/config";
+import { locales } from "@/i18n/config";
+import type { PerLocale } from "@/i18n/per-locale";
 import { ORG_ROLES, type OrgRole } from "@/shared/lib/auth/roles";
 import { isHttpsUrlOrRootPath } from "./config-urls";
 import type { ModuleDef } from "./define-module";
@@ -13,7 +14,7 @@ export interface GatoImage {
 
 export interface GatoApp {
   name?: string;
-  description?: string | Partial<Record<Locale, string>>;
+  description?: string | PerLocale<string>;
   titleTemplate?: string;
   icons?: { icon?: GatoImage; apple?: GatoImage };
   openGraph?: { image?: GatoImage };

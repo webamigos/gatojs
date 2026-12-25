@@ -1,4 +1,4 @@
-import type { Locale } from "@/i18n/config";
+import type { PerLocale } from "@/i18n/per-locale";
 import type { EmailColor, GatoBranding } from "./gato-config";
 
 export interface ResolvedEmailLogo {
@@ -11,7 +11,7 @@ export interface ResolvedEmailLogo {
 export interface ResolvedEmailBranding {
   logo: ResolvedEmailLogo | null;
   colors: Record<EmailColor, string>;
-  footer: Partial<Record<Locale, string>>;
+  footer: PerLocale<string>;
 }
 
 export const DEFAULT_EMAIL_COLORS: Record<EmailColor, string> = {

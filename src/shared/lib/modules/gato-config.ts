@@ -8,7 +8,8 @@ import type {
   SlotId,
 } from "@/extension-points.generated";
 import { extensionPoints } from "@/extension-points.generated";
-import { locales, type Locale } from "@/i18n/config";
+import { locales } from "@/i18n/config";
+import type { PerLocale } from "@/i18n/per-locale";
 import {
   organizationRolesProblems,
   permissionKeyProblems,
@@ -90,7 +91,7 @@ export type GatoEmailLogo = GatoLogo;
 export interface GatoEmailBranding {
   logo?: GatoEmailLogo;
   colors?: Partial<Record<EmailColor, string>>;
-  footer?: Partial<Record<Locale, string>>;
+  footer?: PerLocale<string>;
 }
 
 export interface GatoBranding {
@@ -104,7 +105,7 @@ export interface GatoLogging {
 
 export interface GatoOrganizationRole {
   base: "member" | "admin";
-  label: Partial<Record<Locale, string>>;
+  label: PerLocale<string>;
   permissions: readonly string[];
   ownerOnly?: boolean;
 }
@@ -343,7 +344,7 @@ function emailColorProblems(
 }
 
 function emailFooterProblems(
-  footer: Partial<Record<Locale, string>>,
+  footer: PerLocale<string>,
 ): string[] {
   return Object.entries(footer).flatMap(([locale, text]) => {
     if (!(locales as readonly string[]).includes(locale)) {
