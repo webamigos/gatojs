@@ -102,3 +102,14 @@ export function browserImports(root: string, entry: string): BrowserImports {
   }
   return { files: [...chains.keys()], packages };
 }
+
+export function describeImport({ specifier, chain }: PackageImport): string {
+  return [...chain, specifier].join(" -> ");
+}
+
+export function isFullZod({ specifier }: PackageImport): boolean {
+  return (
+    specifier === "zod" ||
+    (specifier.startsWith("zod/") && specifier !== "zod/mini")
+  );
+}

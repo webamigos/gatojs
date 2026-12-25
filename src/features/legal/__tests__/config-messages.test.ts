@@ -22,6 +22,9 @@ describe.each([
     ["null", null, "null"],
     ["text", "analytics", "string"],
     ["a number", 5, "number"],
+    ["NaN", Number.NaN, "NaN"],
+    ["Infinity", Infinity, "Infinity"],
+    ["minus Infinity", -Infinity, "-Infinity"],
     ["an array", [], "array"],
     ["a function", () => ({}), "function"],
   ])(
@@ -44,6 +47,10 @@ describe.each([
     ["null", null, "null"],
     ["an object", { analytics: true }, "object"],
     ["a boolean", true, "boolean"],
+    ["a number", 5, "number"],
+    ["NaN", Number.NaN, "NaN"],
+    ["Infinity", Infinity, "Infinity"],
+    ["minus Infinity", -Infinity, "-Infinity"],
   ])(
     "says that cookieCategories given as %s is not an array",
     (_name, cookieCategories, type) => {

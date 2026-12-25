@@ -2,7 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { browserImports, type PackageImport } from "./browser-imports.fixture";
+import {
+  browserImports,
+  describeImport,
+  isFullZod,
+  type PackageImport,
+} from "./browser-imports.fixture";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
 
@@ -14,17 +19,6 @@ const ALLOWED_LEGAL_PACKAGES = [
   "react/jsx-runtime",
   "zod/mini",
 ];
-
-function describeImport({ specifier, chain }: PackageImport): string {
-  return [...chain, specifier].join(" -> ");
-}
-
-function isFullZod({ specifier }: PackageImport): boolean {
-  return (
-    specifier === "zod" ||
-    (specifier.startsWith("zod/") && specifier !== "zod/mini")
-  );
-}
 
 function isLegalImport({ chain }: PackageImport): boolean {
   const importer = chain[chain.length - 1];
