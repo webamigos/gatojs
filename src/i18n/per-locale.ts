@@ -1,3 +1,3 @@
-import type { MessageLocale } from "./messages.generated";
+import type { ProjectLocale } from "./project-locales";
 
-export type PerLocale<T> = Partial<Record<MessageLocale, T>>;
+export type PerLocale<T> = Partial<Record<ProjectLocale, T>>;

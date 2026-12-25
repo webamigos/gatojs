@@ -1,13 +1,13 @@
 import { messagePlaceholders } from "./message-format";
-import type { GatoMessages, MessageLocale } from "./messages.generated";
-import { isProjectLocale } from "./project-locales";
+import type { GatoMessages } from "./messages.generated";
+import type { ProjectLocale } from "./project-locales";
 
 export type MessageOverridesFor<T> = {
   [K in keyof T]?: T[K] extends string ? string : MessageOverridesFor<T[K]>;
 };
 
 export type MessageOverrides = {
-  [L in MessageLocale]?: MessageOverridesFor<GatoMessages[L]>;
+  [L in ProjectLocale]?: MessageOverridesFor<GatoMessages[L]>;
 };
 
 export class MessageOverrideError extends Error {
@@ -106,7 +106,7 @@ export function messageOverrideProblems(input: {
     return ["overrides: must be an object keyed by locale"];
   }
   return sortedKeys(overrides).flatMap((locale) => {
-    if (!locales.includes(locale) && !isProjectLocale(locale)) {
+    if (!locales.includes(locale)) {
       return [`${locale}: unknown locale`];
     }
     const localeOverrides = overrides[locale];

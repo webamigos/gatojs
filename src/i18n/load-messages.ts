@@ -1,5 +1,5 @@
 import * as serverRegistry from "@/server-registry.generated";
-import { locales, type Locale } from "./config";
+import type { Locale } from "./config";
 import { mergeMessages } from "./merge-messages";
 import {
   applyMessageOverrides,
@@ -7,6 +7,7 @@ import {
   messageOverrideProblems,
 } from "./message-overrides";
 import type { MessageLocale } from "./messages.generated";
+import { projectLocales } from "./project-locales";
 
 const OVERRIDES_FILE = "src/gato.messages.ts";
 
@@ -60,7 +61,7 @@ async function loadCheckedOverrides(): Promise<CheckedOverrides> {
     base: Object.fromEntries(entries),
     overrides,
     knownNamespaces: serverRegistry.messageNamespaces,
-    locales,
+    locales: projectLocales,
   });
   if (problems.length > 0) {
     throw new MessageOverrideError(

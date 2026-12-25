@@ -478,11 +478,19 @@ function disabledRequirementProblems(
 }
 
 function requiredLabelLocales(label: PerLocale<string>): readonly string[] {
+  const configuredLocales: readonly string[] = locales;
   const labelLocales = Object.keys(label);
   const fitsGeneratedLocales =
     labelLocales.length === generatedProjectLocales.length &&
     labelLocales.every((locale) => generatedProjectLocales.includes(locale));
-  return fitsGeneratedLocales ? generatedProjectLocales : locales;
+  const hasOnlyGeneratedLocale = labelLocales.some(
+    (locale) =>
+      generatedProjectLocales.includes(locale) &&
+      !configuredLocales.includes(locale),
+  );
+  return fitsGeneratedLocales || hasOnlyGeneratedLocale
+    ? generatedProjectLocales
+    : configuredLocales;
 }
 
 function localizedRolesProblems(

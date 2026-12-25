@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import type { z } from "zod";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import type { PerLocale } from "@/i18n/per-locale";
+import type { GeneratedLocale } from "@/i18n/project-locales";
 import { MailOptionsError } from "./errors";
 
 const EMAIL_ID = /^[a-z0-9-]+\.[a-z0-9-]+$/;
@@ -31,7 +32,7 @@ export type EmailDefinition<S extends z.ZodType = z.ZodType, M = undefined> = {
   sensitive?: boolean;
 };
 
-export type LocalizedMessages<M> = EmailMessages<M>;
+export type LocalizedMessages<M> = Record<GeneratedLocale, M> & PerLocale<M>;
 
 export function defineEmail<S extends z.ZodType, M = undefined>(
   definition: EmailDefinition<S, M>,
