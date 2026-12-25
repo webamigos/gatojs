@@ -24,8 +24,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       icons={{
         success: <CircleCheckIcon className="size-4 text-[var(--success)]" />,
         info: <InfoIcon className="size-4 text-[var(--info)]" />,
-        warning: <TriangleAlertIcon className="size-4 text-[var(--warning)]" />,
-        error: <OctagonXIcon className="size-4 text-[var(--destructive)]" />,
+        warning: (
+          <TriangleAlertIcon className="size-4 text-[var(--toast-warning-text)]" />
+        ),
+        error: (
+          <OctagonXIcon className="size-4 text-[var(--destructive-text)]" />
+        ),
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       style={
@@ -40,12 +44,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
             "color-mix(in oklch, var(--success) 30%, transparent)",
           "--error-bg":
             "color-mix(in oklch, var(--destructive) 15%, var(--popover))",
-          "--error-text": "var(--destructive)",
+          "--error-text": "var(--destructive-text)",
           "--error-border":
             "color-mix(in oklch, var(--destructive) 30%, transparent)",
           "--warning-bg":
             "color-mix(in oklch, var(--warning) 15%, var(--popover))",
-          "--warning-text": "var(--warning)",
+          "--warning-text": "var(--toast-warning-text)",
           "--warning-border":
             "color-mix(in oklch, var(--warning) 30%, transparent)",
           "--info-bg": "color-mix(in oklch, var(--info) 15%, var(--popover))",
