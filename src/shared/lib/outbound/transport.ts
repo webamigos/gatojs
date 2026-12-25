@@ -3,6 +3,7 @@ import http from "node:http";
 import https from "node:https";
 import type { LookupFunction } from "node:net";
 import { withoutIpv6Brackets } from "./check-url";
+import { orAbort } from "./or-abort";
 import type { LookupAll } from "./resolve-host";
 import { SafeFetchError, type SafeFetchErrorCode } from "./safe-fetch-error";
 
@@ -27,10 +28,17 @@ export interface AddressPolicy {
   isBlocked(address: string, url: URL): boolean;
 }
 
-export interface OutboundAnswer {
+interface OutboundHead {
   status: number;
   headers: Record<string, string>;
+}
+
+export interface OutboundAnswer extends OutboundHead {
   body: Buffer;
+}
+
+export interface OutboundStream extends OutboundHead {
+  chunks: AsyncIterable<Buffer>;
 }
 
 export interface OutboundIo {
@@ -77,10 +85,7 @@ function lookupPinnedTo(pinned: LookupAddress): LookupFunction {
   };
 }
 
-function answerOf(
-  response: http.IncomingMessage,
-  body: Buffer,
-): OutboundAnswer {
+function headOf(response: http.IncomingMessage): OutboundHead {
   return {
     status: Number(response.statusCode),
     headers: Object.fromEntries(
@@ -89,7 +94,6 @@ function answerOf(
         String(value),
       ]),
     ),
-    body,
   };
 }
 
@@ -128,10 +132,10 @@ function openRequest(
 function sendTo(
   address: LookupAddress,
   request: OutboundRequest,
-  limits: OutboundLimits,
+  connectTimeoutMs: number,
   signal: AbortSignal,
   injectedRequest: OutboundIo["request"],
-): Promise<OutboundAnswer> {
+): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
     const outgoing = openRequest(address, request, signal, injectedRequest);
 
@@ -140,50 +144,112 @@ function sendTo(
       reject(new SafeFetchError(code, cause));
       outgoing.destroy();
     };
-    const failConnection = (error: Error) =>
-      fail(connectionErrorCode(error), error);
-    const connectTimer = setTimeout(
-      () => fail("connect"),
-      limits.connectTimeoutMs,
-    );
+    const connectTimer = setTimeout(() => fail("connect"), connectTimeoutMs);
 
     outgoing.on("socket", (socket) => {
       socket.on("connect", () => clearTimeout(connectTimer));
     });
-    outgoing.on("error", failConnection);
+    outgoing.on("error", (error) => fail(connectionErrorCode(error), error));
     outgoing.on("upgrade", () => fail("connect"));
     outgoing.on("response", (response) => {
       if (response.statusCode === SWITCHING_PROTOCOLS) {
         fail("connect");
         return;
       }
-      const chunks: Buffer[] = [];
-      let receivedBytes = 0;
-      response.on("data", (chunk: Buffer) => {
-        chunks.push(chunk);
-        receivedBytes += chunk.length;
-        if (receivedBytes > limits.maxResponseBytes) {
-          fail("response-too-large");
-        }
-      });
-      response.on("error", failConnection);
-      response.on("end", () =>
-        resolve(answerOf(response, Buffer.concat(chunks))),
-      );
+      // WHY: Node reports a lost connection only on the request when the body has no declared length.
+      outgoing.on("error", (error) => response.destroy(error));
+      resolve(response);
     });
     outgoing.end(request.body);
   });
 }
 
-function rejectOnAbort(
+function bodyError(error: unknown): SafeFetchError {
+  return error instanceof SafeFetchError
+    ? error
+    : new SafeFetchError(
+        connectionErrorCode(error as NodeJS.ErrnoException),
+        error,
+      );
+}
+
+async function* readChunks(
+  response: http.IncomingMessage,
+  maxResponseBytes: number,
   signal: AbortSignal,
-  settled: AbortSignal,
-): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      signal: settled,
+  release: () => void,
+): AsyncGenerator<Buffer> {
+  let receivedBytes = 0;
+
+  try {
+    for await (const chunk of response as AsyncIterable<Buffer>) {
+      receivedBytes += chunk.length;
+      if (receivedBytes > maxResponseBytes) {
+        throw new SafeFetchError("response-too-large");
+      }
+      yield chunk;
+    }
+  } catch (error) {
+    signal.throwIfAborted();
+    throw bodyError(error);
+  } finally {
+    release();
+  }
+
+  // WHY: once the socket has closed, Node does not tell the reader of a buffered body about an abort.
+  signal.throwIfAborted();
+}
+
+export async function openOutbound(
+  request: OutboundRequest,
+  limits: OutboundLimits,
+  policy: AddressPolicy,
+  io: OutboundIo = {},
+): Promise<OutboundStream> {
+  request.signal?.throwIfAborted();
+  const deadline = new AbortController();
+  const signal = AbortSignal.any([
+    deadline.signal,
+    ...(request.signal ? [request.signal] : []),
+  ]);
+  const totalTimer = setTimeout(
+    () => deadline.abort(new SafeFetchError("timeout")),
+    limits.totalTimeoutMs,
+  );
+  const release = () => clearTimeout(totalTimer);
+
+  try {
+    const response = await orAbort(signal, async () => {
+      const address = await resolveCheckedAddress(request.url, policy, signal);
+      signal.throwIfAborted();
+      return sendTo(
+        address,
+        request,
+        limits.connectTimeoutMs,
+        signal,
+        io.request,
+      );
     });
-  });
+    response.once("close", release);
+
+    return {
+      ...headOf(response),
+      chunks: readChunks(response, limits.maxResponseBytes, signal, release),
+    };
+  } catch (error) {
+    release();
+    throw error;
+  }
+}
+
+export async function collectBody(
+  chunks: AsyncIterable<Buffer>,
+): Promise<Buffer> {
+  const received: Buffer[] = [];
+  for await (const chunk of chunks) {
+    received.push(chunk);
+  }
+  return Buffer.concat(received);
 }
 
 export async function sendOutbound(
@@ -192,31 +258,12 @@ export async function sendOutbound(
   policy: AddressPolicy,
   io: OutboundIo = {},
 ): Promise<OutboundAnswer> {
-  request.signal?.throwIfAborted();
-  const deadline = new AbortController();
-  const settled = new AbortController();
-  const signal = AbortSignal.any([
-    deadline.signal,
-    ...(request.signal ? [request.signal] : []),
-  ]);
-  const deliver = async () => {
-    const address = await resolveCheckedAddress(request.url, policy, signal);
-    signal.throwIfAborted();
-    return sendTo(address, request, limits, signal, io.request);
-  };
-  const totalTimer = setTimeout(
-    () => deadline.abort(new SafeFetchError("timeout")),
-    limits.totalTimeoutMs,
+  const { status, headers, chunks } = await openOutbound(
+    request,
+    limits,
+    policy,
+    io,
   );
 
-  try {
-    return await Promise.race([
-      rejectOnAbort(signal, settled.signal),
-      deliver(),
-    ]);
-  } finally {
-    clearTimeout(totalTimer);
-    // WHY: a listener left on a long-lived signal keeps the whole answer in memory.
-    settled.abort();
-  }
+  return { status, headers, body: await collectBody(chunks) };
 }

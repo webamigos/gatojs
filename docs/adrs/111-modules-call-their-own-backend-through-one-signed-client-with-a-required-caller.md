@@ -16,7 +16,7 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 
 ### Declaration and call
 
-- A module declares a service once with `defineExternalService({ id, env, timeoutMs?, attemptTimeoutMs?, maxResponseBytes? })`. The file imports `server-only`, so a client component cannot use it. The worker can.
+- A module declares a service once with `defineExternalService({ id, env, timeoutMs?, attemptTimeoutMs?, streamTimeoutMs?, maxResponseBytes? })`. The file imports `server-only`, so a client component cannot use it. The worker can.
 - `service.call(caller, request)` needs a caller. `service.callAsSystem(reason, request)` is for a call that belongs to no organization, and needs a written reason. An organization job cannot use it.
 - `path` is a template such as `/v1/reports/{reportId}`, with the values in `params`. The template is logged as written, so an id written into `path` ends up in the logs. The client encodes the values. It refuses an empty value, `.`, `..`, `/` and `\`.
 - `response` is a Zod schema, or `null` when no body is expected.
@@ -58,6 +58,21 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 - In a job the client sends once. The attempts of the job do the rest.
 - **A write with `idempotencyKey: null` is never repeated after a failed call**, neither by the client nor by a job: its error is always `retryable: false`.
 - **A job can still run again without a failed call.** After a job timeout, the next attempt starts from the beginning. After a worker crash, BullMQ runs the job once more. So a write from a job needs a key, from `ctx.jobId` or from the row. `attempts: 1` stops the repeat after a timeout, but not the one after a crash (`maxStalledCount: 1` in `src/features/jobs/runtime/consumer.ts`).
+
+### Streams (added 2026-12-25)
+
+For minutes of work in a service, with progress on the way.
+
+- `service.stream(ctx, request, { event, onEvent, idleTimeoutMs? })` works only with the `ctx` of an organization job. The request is a write with `idempotencyKey: string`.
+- The service answers `200` and one JSON object per line: `{"event": …}` any number of times, then exactly one `{"result": …}` or `{"error": {"code": "…"}}`. An object has only that one key. An empty line keeps the connection alive.
+- The client never repeats a stream. The job does, with the same key.
+- 60 seconds without a byte end the call with `core.external-timeout`; `idleTimeoutMs` changes that. The whole stream has 30 minutes; `streamTimeoutMs` changes that for the service, and `timeoutMs` of a request can only lower it. `timeoutMs` and `attemptTimeoutMs` of the service do not apply. The job needs a `timeoutMs` of its own that is longer.
+- A line has at most 65,536 bytes. `maxResponseBytes` limits the whole answer, all events included.
+- `event` is a Zod schema. An event that does not fit is skipped. The client waits for `onEvent` before it reads on, and that time does not count as silence. An error thrown by `onEvent` does not stop the stream. Each of the two is logged once per call, without the event. The error of `onEvent` is logged as it is, so it must not quote the event.
+- An answer without a result is `core.external-unavailable`, and a job may try again. The same goes for the code `internal`, unless `errors` has it. Any other code is final: the one from `errors`, or `core.external-rejected`. A line that breaks the format is `core.external-bad-response`.
+- An abort closes the connection and does not wait for `onEvent`.
+- In tests the fake answers with `{ status: 200, lines: [{ event: … }, { result: … }] }`. It does not check `maxResponseBytes`.
+- The transport stays on `node:http`, because `fetch` ends an answer that is silent for 5 minutes.
 
 ### Errors and logs
 
@@ -106,25 +121,27 @@ Core has one client, `src/shared/lib/external-services/`. The path of a call is 
 
 Tests without a path are in `src/shared/lib/external-services/__tests__/`. The directory is on the critical list of `mutation-gate.json`.
 
-| Rule                                                   | Held by                                                                                                                                                    |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Required caller, key decision and response             | `service-types.test.ts`                                                                                                                                    |
-| Not in a client bundle                                 | `service-declaration.test.ts`                                                                                                                              |
-| Path, parameters and query                             | `request-target.test.ts`                                                                                                                                   |
-| Context, and its absence of personal data              | `caller-context.test.ts`                                                                                                                                   |
-| Organization of a caller and system calls inside a job | `service-call-request.test.ts`                                                                                                                             |
-| An entry point opens the scope of the request          | `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts`                                                                                |
-| Organization of a caller in a request                  | `service-call-request-organization.test.ts`                                                                                                                |
-| Signature and key rotation                             | `signed-request.test.ts`, `service-call-request.test.ts`                                                                                                   |
-| Env variables                                          | `packages/env/src/__tests__/external-service.test.ts`                                                                                                      |
-| Allowed addresses                                      | `src/shared/lib/outbound/__tests__/operator-policy.test.ts`                                                                                                |
-| Only this client uses the operator policy              | `src/__tests__/architecture/operator-policy-is-for-external-services.test.ts`                                                                              |
-| Time, retries, and one request in a job                | `service-call-timeouts.test.ts`, `service-call-retries.test.ts`                                                                                            |
-| A write without a key is final                         | `service-call-unrepeatable.test.ts`                                                                                                                        |
-| Error codes, and an error that is final in a job       | `response-error.test.ts`, `service-call-answer.test.ts`, `src/features/jobs/runtime/__tests__/consumer-service-call-error.test.ts`                         |
-| Codes returned by a command                            | `src/shared/utils/__tests__/error-handling-service-call.test.ts`                                                                                           |
-| Content of the log                                     | `service-call-logs.test.ts`                                                                                                                                |
-| Behavior of the fake, and no fake in production code   | `service-fake.test.ts`, `service-fake-signature.test.ts`, `service-fake-lifecycle.test.ts`, `src/__tests__/architecture/service-fake-is-for-tests.test.ts` |
+| Rule                                                   | Held by                                                                                                                                                                                   |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required caller, key decision and response             | `service-types.test.ts`                                                                                                                                                                   |
+| Not in a client bundle                                 | `service-declaration.test.ts`                                                                                                                                                             |
+| Path, parameters and query                             | `request-target.test.ts`                                                                                                                                                                  |
+| Context, and its absence of personal data              | `caller-context.test.ts`                                                                                                                                                                  |
+| Organization of a caller and system calls inside a job | `service-call-request.test.ts`                                                                                                                                                            |
+| An entry point opens the scope of the request          | `src/__tests__/architecture/organization-entrypoints-set-the-scope.test.ts`                                                                                                               |
+| Organization of a caller in a request                  | `service-call-request-organization.test.ts`                                                                                                                                               |
+| Signature and key rotation                             | `signed-request.test.ts`, `service-call-request.test.ts`                                                                                                                                  |
+| Env variables                                          | `packages/env/src/__tests__/external-service.test.ts`                                                                                                                                     |
+| Allowed addresses                                      | `src/shared/lib/outbound/__tests__/operator-policy.test.ts`                                                                                                                               |
+| Only this client uses the operator policy              | `src/__tests__/architecture/operator-policy-is-for-external-services.test.ts`                                                                                                             |
+| Time, retries, and one request in a job                | `service-call-timeouts.test.ts`, `service-call-retries.test.ts`                                                                                                                           |
+| A write without a key is final                         | `service-call-unrepeatable.test.ts`                                                                                                                                                       |
+| Error codes, and an error that is final in a job       | `response-error.test.ts`, `service-call-answer.test.ts`, `src/features/jobs/runtime/__tests__/consumer-service-call-error.test.ts`                                                        |
+| Codes returned by a command                            | `src/shared/utils/__tests__/error-handling-service-call.test.ts`                                                                                                                          |
+| Format, limits, time and abort of a stream             | `service-stream-lines.test.ts`, `service-stream-events.test.ts`, `service-stream-time.test.ts`, `service-stream-request.test.ts`                                                          |
+| The transport stays on `node:http`                     | `src/__tests__/architecture/outbound-transport-uses-node-http.test.ts`                                                                                                                    |
+| Content of the log                                     | `service-call-logs.test.ts`                                                                                                                                                               |
+| Behavior of the fake, and no fake in production code   | `service-fake.test.ts`, `service-fake-signature.test.ts`, `service-fake-lifecycle.test.ts`, `service-fake-stream.test.ts`, `src/__tests__/architecture/service-fake-is-for-tests.test.ts` |
 
 No test holds these rules. The skills `gato-code-review` and `gato-security-review` ask for them:
 

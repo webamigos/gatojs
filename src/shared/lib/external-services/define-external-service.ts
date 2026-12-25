@@ -1,6 +1,7 @@
 import "server-only";
 import type { ExternalServiceEnv } from "@gatojs/env";
 import type { z } from "zod";
+import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import { currentOrganizationScope } from "@/shared/lib/tenant-scope/organization-scope";
 import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import { assertServiceLimits, type ServiceLimits } from "./call-limits";
@@ -11,7 +12,13 @@ import {
 } from "./caller-context";
 import { ServiceRequestError } from "./request-target";
 import { callService } from "./service-call";
-import type { ServiceRequest, ServiceResponse } from "./service-request";
+import type {
+  ServiceRequest,
+  ServiceResponse,
+  StreamOptions,
+  StreamRequest,
+} from "./service-request";
+import { streamService } from "./service-stream";
 
 const SERVICE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
@@ -29,6 +36,11 @@ export interface ExternalService {
   callAsSystem<R extends z.ZodType | null>(
     reason: string,
     request: ServiceRequest<R>,
+  ): Promise<ServiceResponse<R>>;
+  stream<R extends z.ZodType | null, E extends z.ZodType>(
+    context: OrganizationJobContext,
+    request: StreamRequest<R>,
+    options: StreamOptions<E>,
   ): Promise<ServiceResponse<R>>;
 }
 
@@ -58,6 +70,22 @@ function assertNoOrganizationJob(): void {
     throw new ServiceRequestError(
       "a job of an organization cannot call a service as the system",
     );
+  }
+}
+
+function assertRunningJob({
+  jobId,
+}: Partial<Pick<OrganizationJobContext, "jobId">>): void {
+  if (jobId === undefined) {
+    throw new ServiceRequestError("a stream needs the context of a job");
+  }
+}
+
+function assertStreamKey({
+  idempotencyKey,
+}: ServiceRequest<z.ZodType | null>): void {
+  if (typeof idempotencyKey !== "string") {
+    throw new ServiceRequestError("a stream needs an idempotencyKey");
   }
 }
 
@@ -99,6 +127,21 @@ export function defineExternalService(
         request,
         signal: request.signal,
       });
+    },
+    async stream(context, request, options) {
+      assertRunningJob(context);
+      assertCallerFitsScope(context);
+      assertStreamKey(request);
+
+      return streamService(
+        {
+          definition,
+          context: callerContext(id, context),
+          request,
+          signal: firstAbortOf(context, request.signal),
+        },
+        options,
+      );
     },
   };
 }

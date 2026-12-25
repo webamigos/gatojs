@@ -10,4 +10,9 @@ export {
   type ServiceQuery,
 } from "./request-target";
 export { ServiceCallError, type ExternalErrorCode } from "./service-call-error";
-export type { ServiceRequest, ServiceResponse } from "./service-request";
+export type {
+  ServiceRequest,
+  ServiceResponse,
+  StreamOptions,
+  StreamRequest,
+} from "./service-request";

@@ -15,10 +15,10 @@ export function parseJson(body: Buffer): ParsedResponse<unknown> {
   }
 }
 
-async function parseWith(
-  schema: z.ZodType,
+export async function parseWith<S extends z.ZodType>(
+  schema: S,
   json: unknown,
-): Promise<ParsedResponse<unknown>> {
+): Promise<ParsedResponse<z.output<S>>> {
   const mismatch = { ok: false, problem: "schema-mismatch" } as const;
 
   try {
@@ -30,19 +30,28 @@ async function parseWith(
   }
 }
 
+export async function parseResult<R extends z.ZodType | null>(
+  schema: R,
+  json: unknown,
+): Promise<ParsedResponse<ServiceResponse<R>>>;
+// WHY: TypeScript cannot resolve ServiceResponse<R> inside a generic body; the signature above ties both together.
+export async function parseResult(
+  schema: z.ZodType | null,
+  json: unknown,
+): Promise<ParsedResponse<unknown>> {
+  return schema === null
+    ? { ok: true, value: undefined }
+    : parseWith(schema, json);
+}
+
 export async function parseResponse<R extends z.ZodType | null>(
   schema: R,
   body: Buffer,
-): Promise<ParsedResponse<ServiceResponse<R>>>;
-// WHY: TypeScript cannot resolve ServiceResponse<R> inside a generic body; the signature above ties both together.
-export async function parseResponse(
-  schema: z.ZodType | null,
-  body: Buffer,
-): Promise<ParsedResponse<unknown>> {
+): Promise<ParsedResponse<ServiceResponse<R>>> {
   if (schema === null) {
-    return { ok: true, value: undefined };
+    return parseResult(schema, undefined);
   }
 
   const json = parseJson(body);
-  return json.ok ? parseWith(schema, json.value) : json;
+  return json.ok ? parseResult(schema, json.value) : json;
 }
