@@ -4,9 +4,10 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fc, test } from "@fast-check/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   excludePattern,
+  isUnchangedGatoFile,
   leftOutMessage,
   runsEveryTest,
   testsOfSuite,
@@ -503,6 +504,19 @@ describe("unchangedGatoTests: the area of a changed file", () => {
     },
   );
 
+  it("does not take a feature path in the middle of another path for the feature", () => {
+    expect(
+      leftOut({
+        files: [
+          "e2e/src/features/users/helper.ts",
+          "e2e/src/features/users/helper.test.ts",
+          USERS_TEST,
+        ],
+        changed: ["e2e/src/features/users/helper.ts"],
+      }),
+    ).toEqual(["src/features/users/services/__tests__/list.test.ts"]);
+  });
+
   it("does not reach a directory whose name starts with the same text", () => {
     expect(
       leftOut({
@@ -604,6 +618,114 @@ describe("unchangedGatoTests: a state without ejected", () => {
         readProject: () => Buffer.from(ORIGINAL),
       }),
     ).toEqual(["src/features/users/services/__tests__/list.test.ts"]);
+  });
+});
+
+describe("isUnchangedGatoFile", () => {
+  const CONFIG = "vitest.integration.config.ts";
+  let project: string;
+
+  beforeEach(() => {
+    project = fs.mkdtempSync(path.join(os.tmpdir(), "unchanged-gato-file-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(project, { recursive: true, force: true });
+  });
+
+  function isUnchanged(state: unknown): boolean {
+    return isUnchangedGatoFile(CONFIG, {
+      state,
+      readProject: (file) => {
+        const target = path.join(project, file);
+        return fs.existsSync(target) ? fs.readFileSync(target) : null;
+      },
+    });
+  }
+
+  function writeConfig(content: string) {
+    fs.writeFileSync(path.join(project, CONFIG), content);
+  }
+
+  it("is true for a file with the recorded content", () => {
+    writeConfig("original\n");
+
+    expect(isUnchanged(stateOf({ files: [CONFIG] }))).toBe(true);
+  });
+
+  it("is false for a file with other content", () => {
+    writeConfig("changed\n");
+
+    expect(isUnchanged(stateOf({ files: [CONFIG] }))).toBe(false);
+  });
+
+  it("is false for a file that the project deleted", () => {
+    expect(isUnchanged(stateOf({ files: [CONFIG] }))).toBe(false);
+  });
+
+  it("is false for an ejected file that still has the recorded content", () => {
+    writeConfig("original\n");
+
+    expect(isUnchanged(stateOf({ files: [CONFIG], ejected: [CONFIG] }))).toBe(
+      false,
+    );
+  });
+
+  it("is true when only another file is ejected", () => {
+    writeConfig("original\n");
+
+    expect(
+      isUnchanged(
+        stateOf({ files: [CONFIG, USERS_TEST], ejected: [USERS_TEST] }),
+      ),
+    ).toBe(true);
+  });
+
+  it("is false for a file that no module records", () => {
+    writeConfig("original\n");
+
+    expect(isUnchanged(stateOf({ files: [USERS_TEST] }))).toBe(false);
+  });
+
+  it.each(["managed", "seed"])(
+    "is false for a file recorded as %s",
+    (value) => {
+      writeConfig("original\n");
+
+      expect(
+        isUnchanged(stateOf({ files: [], recorded: { [CONFIG]: value } })),
+      ).toBe(false);
+    },
+  );
+
+  it("finds the file in any of the modules", () => {
+    writeConfig("original\n");
+
+    expect(
+      isUnchanged({
+        modules: {
+          users: { files: { [USERS_TEST]: ORIGINAL_HASH } },
+          core: { files: { [CONFIG]: ORIGINAL_HASH } },
+        },
+        ejected: {},
+      }),
+    ).toBe(true);
+  });
+
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["without modules", { ejected: {} }],
+    [
+      "with ejected a string",
+      {
+        modules: { core: { files: { [CONFIG]: ORIGINAL_HASH } } },
+        ejected: "none",
+      },
+    ],
+  ])("is false for a state %s", (_name, state) => {
+    writeConfig("original\n");
+
+    expect(isUnchanged(state)).toBe(false);
   });
 });
 
