@@ -376,30 +376,68 @@ describe("workerRedisUrl", () => {
 
 describe("allowedWorkers", () => {
   it.each([
-    { requested: 4, databases: 16, freeConnections: 400, allowed: 4 },
-    { requested: 4, databases: 4, freeConnections: 100, allowed: 4 },
-    { requested: 4, databases: 3, freeConnections: 400, allowed: 1 },
-    { requested: 4, databases: 1, freeConnections: 400, allowed: 1 },
-    { requested: 4, databases: 16, freeConnections: 99, allowed: 1 },
-    { requested: 4, databases: 16, freeConnections: 0, allowed: 1 },
-    { requested: 2, databases: 2, freeConnections: 50, allowed: 2 },
-    { requested: 2, databases: 2, freeConnections: 49, allowed: 1 },
-    { requested: 16, databases: 16, freeConnections: 400, allowed: 16 },
-    { requested: 16, databases: 16, freeConnections: 399, allowed: 1 },
-    { requested: 1, databases: 1, freeConnections: 0, allowed: 1 },
+    { requested: 4, base: 0, databases: 16, freeConnections: 97, allowed: 4 },
+    { requested: 4, base: 0, databases: 16, freeConnections: 80, allowed: 4 },
+    { requested: 4, base: 0, databases: 16, freeConnections: 79, allowed: 1 },
+    { requested: 4, base: 0, databases: 16, freeConnections: 0, allowed: 1 },
+    { requested: 4, base: 0, databases: 4, freeConnections: 400, allowed: 4 },
+    { requested: 4, base: 0, databases: 3, freeConnections: 400, allowed: 1 },
+    { requested: 4, base: 0, databases: 1, freeConnections: 400, allowed: 1 },
+    { requested: 2, base: 0, databases: 2, freeConnections: 40, allowed: 2 },
+    { requested: 2, base: 0, databases: 2, freeConnections: 39, allowed: 1 },
+    {
+      requested: 16,
+      base: 0,
+      databases: 16,
+      freeConnections: 320,
+      allowed: 16,
+    },
+    { requested: 16, base: 0, databases: 16, freeConnections: 319, allowed: 1 },
+    { requested: 1, base: 0, databases: 1, freeConnections: 0, allowed: 1 },
   ])(
     "allows $allowed of $requested with $databases Redis databases and $freeConnections free connections",
-    ({ requested, databases, freeConnections, allowed }) => {
+    ({ requested, base, databases, freeConnections, allowed }) => {
       expect(
-        allowedWorkers({ requested, redis: { databases }, freeConnections }),
+        allowedWorkers({
+          requested,
+          redis: { base, databases },
+          freeConnections,
+        }),
       ).toBe(allowed);
     },
   );
 
   it.each([
-    { requested: 4, freeConnections: 100, allowed: 4 },
-    { requested: 4, freeConnections: 99, allowed: 1 },
-    { requested: 16, freeConnections: 400, allowed: 16 },
+    { requested: 4, base: 15, databases: 16, allowed: 4 },
+    { requested: 4, base: 12, databases: 16, allowed: 4 },
+    { requested: 4, base: 13, databases: 16, allowed: 4 },
+    { requested: 4, base: 3, databases: 4, allowed: 4 },
+    { requested: 4, base: 1, databases: 4, allowed: 1 },
+    { requested: 4, base: 2, databases: 4, allowed: 1 },
+    { requested: 4, base: 1, databases: 5, allowed: 4 },
+    { requested: 4, base: 2, databases: 5, allowed: 1 },
+    { requested: 10, base: 8, databases: 16, allowed: 1 },
+    { requested: 10, base: 9, databases: 16, allowed: 10 },
+    { requested: 10, base: 6, databases: 16, allowed: 10 },
+    { requested: 10, base: 7, databases: 16, allowed: 1 },
+    { requested: 1, base: 2, databases: 4, allowed: 1 },
+  ])(
+    "allows $allowed of $requested from Redis database $base of $databases",
+    ({ requested, base, databases, allowed }) => {
+      expect(
+        allowedWorkers({
+          requested,
+          redis: { base, databases },
+          freeConnections: 400,
+        }),
+      ).toBe(allowed);
+    },
+  );
+
+  it.each([
+    { requested: 4, freeConnections: 80, allowed: 4 },
+    { requested: 4, freeConnections: 79, allowed: 1 },
+    { requested: 16, freeConnections: 320, allowed: 16 },
   ])(
     "without Redis allows $allowed of $requested with $freeConnections free connections",
     ({ requested, freeConnections, allowed }) => {

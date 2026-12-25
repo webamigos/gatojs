@@ -36,11 +36,21 @@ interface WorkerInput {
   database?: string;
   dbPort?: string;
   redis?: string;
+  workers?: string;
+  redisDatabases?: string;
 }
 
-async function startWorker({ pool, database, dbPort, redis }: WorkerInput) {
+async function startWorker({
+  pool,
+  database,
+  dbPort,
+  redis,
+  workers = "4",
+  redisDatabases = "16",
+}: WorkerInput) {
   vi.stubEnv("VITEST_POOL_ID", pool);
-  vi.stubEnv("INTEGRATION_WORKERS", "4");
+  vi.stubEnv("INTEGRATION_RUN_WORKERS", workers);
+  vi.stubEnv("INTEGRATION_RUN_REDIS_DATABASES", redisDatabases);
   vi.stubEnv("INTEGRATION_DATABASE_URL", database);
   vi.stubEnv("DB_PORT", dbPort);
   vi.stubEnv("INTEGRATION_REDIS_URL", redis);
@@ -209,6 +219,52 @@ describe("the Redis database of a worker process", () => {
     expect(redisIndexOf(process.env.REDIS_URL)).toBe(index);
     expect(redisIndexOf(process.env.INTEGRATION_REDIS_URL)).toBe(index);
     expect(new URL(process.env.REDIS_URL ?? "").host).toBe("localhost:6379");
+  });
+
+  it.each([
+    ["1", 15],
+    ["2", 14],
+    ["4", 12],
+  ])(
+    "of process %s goes down from the last database to %i",
+    async (pool, index) => {
+      await startWorker({ pool, redis: "redis://localhost:6379/15" });
+      await evaluateAgain();
+
+      expect(redisIndexOf(process.env.REDIS_URL)).toBe(index);
+      expect(redisIndexOf(process.env.INTEGRATION_REDIS_URL)).toBe(index);
+    },
+  );
+
+  it.each([
+    { workers: "2", redisDatabases: "16", base: 14, index: 15 },
+    { workers: "3", redisDatabases: "16", base: 14, index: 13 },
+    { workers: "4", redisDatabases: "32", base: 15, index: 16 },
+    { workers: "4", redisDatabases: "4", base: 3, index: 2 },
+  ])(
+    "of process 2 of $workers from $base of $redisDatabases is $index",
+    async ({ workers, redisDatabases, base, index }) => {
+      await startWorker({
+        pool: "2",
+        redis: `redis://localhost:6379/${base}`,
+        workers,
+        redisDatabases,
+      });
+
+      expect(redisIndexOf(process.env.REDIS_URL)).toBe(index);
+      expect(redisIndexOf(process.env.INTEGRATION_REDIS_URL)).toBe(index);
+    },
+  );
+
+  it("is the one of the address when the config passed no numbers", async () => {
+    vi.stubEnv("VITEST_POOL_ID", "1");
+    vi.stubEnv("INTEGRATION_RUN_WORKERS", undefined);
+    vi.stubEnv("INTEGRATION_RUN_REDIS_DATABASES", undefined);
+    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://localhost:6379/15");
+    await evaluateAgain();
+
+    expect(redisIndexOf(process.env.REDIS_URL)).toBe(15);
+    expect(redisIndexOf(process.env.INTEGRATION_REDIS_URL)).toBe(15);
   });
 
   it("stays the same when the setup file runs again in the process", async () => {

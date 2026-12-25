@@ -10,15 +10,15 @@ interface Command {
 
 type Callback = (error: Error | null, stdout: string, stderr: string) => void;
 
-const { events, commands, openDatabases, clients, pushResult } = vi.hoisted(
-  () => ({
+const { events, commands, openDatabases, clients, pushResult, purge } =
+  vi.hoisted(() => ({
     events: [] as string[],
     commands: [] as Command[],
     openDatabases: [] as string[],
     clients: { connect: 0, end: 0, openAtCopy: [] as string[][] },
     pushResult: { value: { status: 0, stdout: "in sync", stderr: "" } },
-  }),
-);
+    purge: { exitCode: 0, running: 0, mostRunning: 0 },
+  }));
 
 vi.mock("pg", () => ({
   Client: class {
@@ -59,26 +59,35 @@ vi.mock("ioredis", () => ({
 }));
 
 vi.mock("node:child_process", () => {
-  function note(file: string, args: string[], options: Command["options"]) {
+  function start(file: string, args: string[], options: Command["options"]) {
     commands.push({ file, args, options });
     events.push([file, ...args].join(" "));
+    if (args.includes("jobs:purge")) {
+      purge.running += 1;
+      purge.mostRunning = Math.max(purge.mostRunning, purge.running);
+    }
   }
-  function resultOf(args: string[]) {
-    return args.includes("push")
-      ? pushResult.value
-      : { status: 0, stdout: "", stderr: "" };
+  function finish(args: string[]): number {
+    if (!args.includes("jobs:purge")) {
+      return pushResult.value.status;
+    }
+    purge.running -= 1;
+    return purge.exitCode;
   }
   return {
     spawnSync: (file: string, args: string[], options: Command["options"]) => {
-      note(file, args, options);
-      return resultOf(args);
+      start(file, args, options);
+      return { ...pushResult.value, status: finish(args) };
     },
     execFileSync: (
       file: string,
       args: string[],
       options: Command["options"],
     ) => {
-      note(file, args, options);
+      start(file, args, options);
+      if (finish(args) !== 0) {
+        throw new Error("Command failed");
+      }
       return "";
     },
     execFile: (
@@ -87,16 +96,20 @@ vi.mock("node:child_process", () => {
       options: Command["options"],
       callback?: Callback,
     ) => {
-      note(file, args, options);
-      queueMicrotask(() => callback?.(null, "", ""));
+      start(file, args, options);
+      setImmediate(() => {
+        const failed = finish(args) !== 0;
+        callback?.(failed ? new Error("Command failed") : null, "", "");
+      });
       return new EventEmitter();
     },
     spawn: (file: string, args: string[], options: Command["options"]) => {
-      note(file, args, options);
+      start(file, args, options);
       const child = new EventEmitter();
       setImmediate(() => {
-        child.emit("exit", 0, null);
-        child.emit("close", 0, null);
+        const exitCode = finish(args);
+        child.emit("exit", exitCode, null);
+        child.emit("close", exitCode, null);
       });
       return child;
     },
@@ -107,12 +120,29 @@ vi.mock("@/shared/config/project", () => ({
   project: { slug: "fixture-app" },
 }));
 
+import type { TestProject } from "vitest/node";
 import globalSetup from "../global-setup";
 
 const SHOP_TEST = "postgresql://localhost:5432/shop_test";
 const PUSH = "npx prisma db push";
 const DROP_FIRST = 'DROP DATABASE IF EXISTS "shop_1_test" WITH (FORCE)';
 const COPY_FIRST = 'CREATE DATABASE "shop_1_test" TEMPLATE "shop_test"';
+
+interface Run {
+  workers?: string;
+  redisDatabases?: string;
+}
+
+// WHY: Vitest gives test.env to the test processes only; the global setup sees it in the config of
+// the project it gets, never in its own process.env.
+function setUp({ workers = "1", redisDatabases = "16" }: Run = {}) {
+  const env = {
+    TARGET_ENV: "test",
+    INTEGRATION_RUN_WORKERS: workers,
+    INTEGRATION_RUN_REDIS_DATABASES: redisDatabases,
+  };
+  return globalSetup({ config: { env } } as unknown as TestProject);
+}
 
 let stdoutWrite: ReturnType<typeof vi.spyOn>;
 let stderrWrite: ReturnType<typeof vi.spyOn>;
@@ -133,7 +163,10 @@ beforeEach(() => {
   clients.end = 0;
   clients.openAtCopy = [];
   pushResult.value = { status: 0, stdout: "in sync", stderr: "" };
-  vi.stubEnv("INTEGRATION_WORKERS", "1");
+  Object.assign(purge, { exitCode: 0, running: 0, mostRunning: 0 });
+  vi.stubEnv("INTEGRATION_WORKERS", undefined);
+  vi.stubEnv("INTEGRATION_RUN_WORKERS", undefined);
+  vi.stubEnv("INTEGRATION_RUN_REDIS_DATABASES", undefined);
   vi.stubEnv("INTEGRATION_DATABASE_URL", SHOP_TEST);
   vi.stubEnv("INTEGRATION_REDIS_URL", undefined);
   stdoutWrite = vi
@@ -151,7 +184,7 @@ afterEach(() => {
 
 describe("integration globalSetup", () => {
   it("pushes the schema once with the test database url and writes nothing", async () => {
-    await globalSetup();
+    await setUp();
 
     expect(pushes()).toHaveLength(1);
     const [{ file, args, options }] = pushes();
@@ -167,15 +200,44 @@ describe("integration globalSetup", () => {
   });
 
   it("copies the pushed schema into the database of the one worker", async () => {
-    await globalSetup();
+    await setUp();
 
     expect(
       events.filter((event) => /^npx|^DROP| TEMPLATE /.test(event)),
     ).toEqual([PUSH, DROP_FIRST, COPY_FIRST]);
   });
 
+  it("copies it for every worker of the run", async () => {
+    await setUp({ workers: "3" });
+
+    expect(
+      events.filter((event) => /^npx|^DROP| TEMPLATE /.test(event)),
+    ).toEqual([
+      PUSH,
+      DROP_FIRST,
+      COPY_FIRST,
+      'DROP DATABASE IF EXISTS "shop_2_test" WITH (FORCE)',
+      'CREATE DATABASE "shop_2_test" TEMPLATE "shop_test"',
+      'DROP DATABASE IF EXISTS "shop_3_test" WITH (FORCE)',
+      'CREATE DATABASE "shop_3_test" TEMPLATE "shop_test"',
+    ]);
+  });
+
+  it("prepares one worker when the config passed no numbers", async () => {
+    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://localhost:6379/15");
+
+    await globalSetup({ config: { env: {} } } as unknown as TestProject);
+
+    expect(
+      events.filter((event) => /^npx|^DROP| TEMPLATE /.test(event)),
+    ).toEqual([PUSH, DROP_FIRST, COPY_FIRST]);
+    expect(purges().map(({ options }) => options.env.REDIS_URL)).toEqual([
+      "redis://localhost:6379/15",
+    ]);
+  });
+
   it("has no connection of its own to the database that is copied", async () => {
-    await globalSetup();
+    await setUp();
 
     expect(clients.openAtCopy).toHaveLength(1);
     expect(clients.openAtCopy[0]).not.toContain("shop_test");
@@ -185,7 +247,7 @@ describe("integration globalSetup", () => {
   it("purges the job queues of the worker once, with the test prefix and without force", async () => {
     vi.stubEnv("INTEGRATION_REDIS_URL", "redis://localhost:6379/15");
 
-    await globalSetup();
+    await setUp();
 
     expect(purges()).toHaveLength(1);
     const [{ file, args, options }] = purges();
@@ -195,13 +257,81 @@ describe("integration globalSetup", () => {
     expect(options.env.REDIS_URL).toBe("redis://localhost:6379/15");
   });
 
-  it("purges as the test environment, whatever TARGET_ENV an env file has", async () => {
-    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://localhost:6379/15");
-    vi.stubEnv("TARGET_ENV", undefined);
+  it.each([
+    [
+      "redis://localhost:6379/15",
+      "16",
+      [
+        "redis://localhost:6379/15",
+        "redis://localhost:6379/14",
+        "redis://localhost:6379/13",
+      ],
+    ],
+    [
+      "redis://localhost:6379/15",
+      "32",
+      [
+        "redis://localhost:6379/15",
+        "redis://localhost:6379/16",
+        "redis://localhost:6379/17",
+      ],
+    ],
+    [
+      undefined,
+      "16",
+      [
+        "redis://localhost:6379/0",
+        "redis://localhost:6379/1",
+        "redis://localhost:6379/2",
+      ],
+    ],
+  ])(
+    "purges every worker database of %s with %s databases at the same time",
+    async (redisUrl, redisDatabases, purged) => {
+      vi.stubEnv("INTEGRATION_REDIS_URL", redisUrl);
 
-    await globalSetup();
+      await setUp({ workers: "3", redisDatabases });
+
+      expect(
+        purges().map(({ options }) =>
+          (options.env.REDIS_URL ?? "").replace(/:6379\/?$/, ":6379/0"),
+        ),
+      ).toEqual(purged);
+      expect(purges().map(({ options }) => options.env.JOBS_PREFIX)).toEqual([
+        "fixture-app_test",
+        "fixture-app_test",
+        "fixture-app_test",
+      ]);
+      expect(purge.mostRunning).toBe(3);
+      expect(purge.running).toBe(0);
+    },
+  );
+
+  it("rejects when a purge of INTEGRATION_REDIS_URL fails", async () => {
+    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://localhost:6379/15");
+    purge.exitCode = 1;
+
+    await expect(setUp({ workers: "2" })).rejects.toThrow();
+    expect(purges()).toHaveLength(2);
+  });
+
+  it("goes on without Redis when INTEGRATION_REDIS_URL is not set", async () => {
+    purge.exitCode = 1;
+
+    await expect(setUp({ workers: "2" })).resolves.not.toThrow();
+    expect(purges()).toHaveLength(2);
+  });
+
+  it("purges as the test environment, whatever TARGET_ENV the shell or an env file has", async () => {
+    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://localhost:6379/15");
+
+    vi.stubEnv("TARGET_ENV", undefined);
+    await setUp();
+    vi.stubEnv("TARGET_ENV", "production");
+    await setUp();
 
     expect(purges().map(({ options }) => options.env.TARGET_ENV)).toEqual([
+      "test",
       "test",
     ]);
   });
@@ -209,8 +339,8 @@ describe("integration globalSetup", () => {
   it("rejects with the captured output and the database name when the push exits with 1, and copies nothing", async () => {
     pushResult.value = { status: 1, stdout: "", stderr: "schema error" };
 
-    await expect(globalSetup()).rejects.toThrow(/schema error/);
-    await expect(globalSetup()).rejects.toThrow(/shop_test/);
+    await expect(setUp()).rejects.toThrow(/schema error/);
+    await expect(setUp()).rejects.toThrow(/shop_test/);
     expect(events).not.toContain(DROP_FIRST);
     expect(events).not.toContain(COPY_FIRST);
   });
@@ -218,20 +348,9 @@ describe("integration globalSetup", () => {
   it("rejects before connecting or running a command when the database name does not end in _test", async () => {
     vi.stubEnv("INTEGRATION_DATABASE_URL", "postgresql://localhost:5432/shop");
 
-    await expect(globalSetup()).rejects.toThrow(/must end with _test/);
+    await expect(setUp()).rejects.toThrow(/must end with _test/);
 
     expect(clients.connect).toBe(0);
     expect(commands).toEqual([]);
-  });
-
-  it("rejects a wrong INTEGRATION_WORKERS and drops nothing", async () => {
-    vi.stubEnv("INTEGRATION_WORKERS", "many");
-
-    await expect(globalSetup()).rejects.toThrow(
-      new Error(
-        'INTEGRATION_WORKERS must be a whole number from 1 to 16 (got: "many")',
-      ),
-    );
-    expect(events.filter((event) => event.startsWith("DROP"))).toEqual([]);
   });
 });
