@@ -37,13 +37,16 @@ const GATO_FILES = [
 
 let project: string;
 let ranFile: string;
+let startedFile: string;
 
 beforeEach(() => {
   project = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "run-tests-")),
   );
   ranFile = path.join(project, "ran.txt");
+  startedFile = path.join(project, "started.txt");
   copyTestRunner();
+  noteWhenVitestReadsItsIntegrationConfig();
   linkNodeModules();
   write("package.json", '{ "name": "fixture", "private": true }\n');
   write("src/test/integration/global-setup.ts", "export default () => {};\n");
@@ -78,6 +81,13 @@ function copyTestRunner() {
   if (fs.existsSync(script)) {
     fs.copyFileSync(script, path.join(project, "scripts/run-tests.ts"));
   }
+}
+
+function noteWhenVitestReadsItsIntegrationConfig() {
+  fs.appendFileSync(
+    path.join(project, "vitest.integration.config.ts"),
+    '\nimport { writeFileSync as note } from "node:fs";\nnote(process.env.STARTED_FILE ?? "", "");\n',
+  );
 }
 
 function linkNodeModules() {
@@ -149,6 +159,7 @@ function start(
   env: Record<string, string> = {},
 ) {
   fs.rmSync(ranFile, { force: true });
+  fs.rmSync(startedFile, { force: true });
   const inherited = Object.entries(process.env).filter(
     ([name]) =>
       !/^(VITEST|STRYKER|GATO_|NODE_ENV$|TEST$|FORCE_COLOR$)/.test(name),
@@ -164,6 +175,7 @@ function start(
         NO_COLOR: "1",
         VITEST_MAX_WORKERS: "2",
         RAN_FILE: ranFile,
+        STARTED_FILE: startedFile,
         ...env,
       } as unknown as NodeJS.ProcessEnv,
     },
@@ -171,7 +183,12 @@ function start(
   const ran = fs.existsSync(ranFile)
     ? fs.readFileSync(ranFile, "utf8").split("\n").filter(Boolean).sort()
     : [];
-  return { status, ran, output: stdout + stderr };
+  return {
+    status,
+    ran,
+    output: stdout + stderr,
+    startedIntegration: fs.existsSync(startedFile),
+  };
 }
 
 function runTests(args: string[], env?: Record<string, string>) {
@@ -315,28 +332,65 @@ describe("run-tests with everything", { timeout: TIMEOUT }, () => {
 });
 
 describe("run-tests integration", { timeout: TIMEOUT }, () => {
+  const NO_TESTS_YET = "This project has no integration tests of its own yet.";
+
   it("runs only the integration tests of the project", () => {
     newProject();
     writeFiles([INVOICES, INVOICES_INTEGRATION]);
 
-    const { status, ran, output } = runTests(["integration"]);
+    const { status, ran, output, startedIntegration } = runTests([
+      "integration",
+    ]);
 
     expect(ran).toEqual([
       "src/features/invoices/__tests__/total.integration.test.ts",
     ]);
+    expect(startedIntegration).toBe(true);
     expect(output).toContain(
       "Left out 1 GatoJS test file that this project did not change. Run it with: npm run test:integration:all",
     );
+    expect(output).not.toContain(NO_TESTS_YET);
     expect(status).toBe(0);
   });
 
-  it("is green when nothing is left to test", () => {
+  it("runs an integration test that the project has only in scripts/", () => {
     newProject();
+    writeFiles(["scripts/__tests__/import.integration.test.ts"]);
 
     const { status, ran, output } = runTests(["integration"]);
 
+    expect(ran).toEqual(["scripts/__tests__/import.integration.test.ts"]);
+    expect(output).not.toContain(NO_TESTS_YET);
+    expect(status).toBe(0);
+  });
+
+  it("runs the integration tests next to a changed GatoJS file", () => {
+    newProject();
+    write(USERS_SERVICE, "export const changed = true;\n");
+
+    const { status, ran, output } = runTests(["integration"]);
+
+    expect(ran).toEqual([
+      "src/features/users/services/__tests__/list.integration.test.ts",
+    ]);
+    expect(output).not.toContain(NO_TESTS_YET);
+    expect(status).toBe(0);
+  });
+
+  it("says that the project has none, and does not start Vitest", () => {
+    newProject();
+    writeFiles([INVOICES]);
+
+    const { status, ran, output, startedIntegration } = runTests([
+      "integration",
+    ]);
+
+    expect(output.trim().split("\n")).toEqual([
+      "Left out 1 GatoJS test file that this project did not change. Run it with: npm run test:integration:all",
+      "This project has no integration tests of its own yet.",
+    ]);
+    expect(startedIntegration).toBe(false);
     expect(ran).toEqual([]);
-    expect(output).toContain("Left out 1 GatoJS test file");
     expect(status).toBe(0);
   });
 });

@@ -200,6 +200,62 @@ describe("unchangedGatoTests: which files are tests", () => {
   });
 });
 
+describe("unchangedGatoTests: tests of what the project writes", () => {
+  it("never leaves out a test named .project, in the core or in a module", () => {
+    expect(
+      leftOut({
+        files: [
+          "src/shared/lib/events/__tests__/payloads.project.test.ts",
+          "src/features/users/__tests__/columns.project.test.tsx",
+          "src/features/users/__tests__/rows.project.integration.test.ts",
+          "scripts/lib/__tests__/names.project.test.ts",
+          "packages/env/src/__tests__/names.integration.project.test.ts",
+          USERS_TEST,
+        ],
+      }),
+    ).toEqual(["src/features/users/services/__tests__/list.test.ts"]);
+  });
+
+  it("leaves out tests whose name only resembles it", () => {
+    expect(
+      leftOut({
+        files: [
+          "src/features/users/__tests__/a-project.test.ts",
+          "src/features/users/__tests__/b.projects.test.ts",
+          "src/features/users/__tests__/c.project.more.test.ts",
+          "src/features/users/__tests__/d.project.integration.test.tsx",
+          "src/features/users/__tests__/eXproject.test.ts",
+          "src/features/users/__tests__/f.myproject.integration.test.ts",
+          "src/features/users/__tests__/project.integration.test.ts",
+          "src/features/users/__tests__/project.test.ts",
+          "src/features/x.project.test.ts/__tests__/g.test.ts",
+        ],
+      }),
+    ).toEqual([
+      "src/features/users/__tests__/a-project.test.ts",
+      "src/features/users/__tests__/b.projects.test.ts",
+      "src/features/users/__tests__/c.project.more.test.ts",
+      "src/features/users/__tests__/d.project.integration.test.tsx",
+      "src/features/users/__tests__/eXproject.test.ts",
+      "src/features/users/__tests__/f.myproject.integration.test.ts",
+      "src/features/users/__tests__/project.integration.test.ts",
+      "src/features/users/__tests__/project.test.ts",
+      "src/features/x.project.test.ts/__tests__/g.test.ts",
+    ]);
+  });
+
+  it("still runs the other tests of the feature when such a test is changed", () => {
+    const columns = "src/features/users/__tests__/columns.project.test.ts";
+
+    expect(
+      leftOut({
+        files: [columns, USERS_TEST, ACCOUNT_TEST],
+        changed: [columns],
+      }),
+    ).toEqual(["src/features/account/__tests__/account.test.ts"]);
+  });
+});
+
 describe("unchangedGatoTests: what counts as changed", () => {
   const files = [USERS_SERVICE, USERS_TEST, USERS_DIALOG_TEST, ACCOUNT_TEST];
 
