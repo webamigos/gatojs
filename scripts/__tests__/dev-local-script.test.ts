@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -259,6 +259,31 @@ export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}
     const [code] = await closed;
     expect(code).toBe(130);
     await expectGone([reports.pid, listener.pid, app.pid]);
+  });
+
+  it("starts a service that lives in a sibling folder of the project", async () => {
+    const sibling = `${root}-service`;
+    mkdirSync(sibling);
+    try {
+      writeFileSync(
+        join(sibling, "serve.mjs"),
+        `import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(join(root, "reports.json"))}, JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
+setInterval(() => {}, 1000);
+`,
+      );
+      writeConfig(service({ cwd: `../${basename(sibling)}` }));
+      const { pid, closed } = run();
+      const reports = await recordOf("reports");
+      expect(reports.cwd).toBe(sibling);
+
+      process.kill(-pid, "SIGINT");
+      const [code] = await closed;
+      expect(code).toBe(130);
+      await expectGone([reports.pid]);
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
   });
 
   it("names the command that does not exist and exits with 1", async () => {

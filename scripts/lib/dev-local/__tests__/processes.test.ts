@@ -222,60 +222,36 @@ describe("devProcessProblems", () => {
     ]);
   });
 
-  it.each([
-    [
-      "..",
-      "dev.processes.reports.cwd: must be a folder inside the project, relative to its root: ..",
-    ],
-    [
-      "../reports",
-      "dev.processes.reports.cwd: must be a folder inside the project, relative to its root: ../reports",
-    ],
-    [
-      "services/../../reports",
-      "dev.processes.reports.cwd: must be a folder inside the project, relative to its root: services/../../reports",
-    ],
-    [
-      "/",
-      "dev.processes.reports.cwd: must be a folder inside the project, relative to its root: /",
-    ],
-    [
-      "/services/reports",
-      "dev.processes.reports.cwd: must be a folder inside the project, relative to its root: /services/reports",
-    ],
-  ])("refuses the cwd %s, which leaves the project", (cwd, problem) => {
-    expect(problemsOf([{ ...reports, cwd }])).toEqual([problem]);
-  });
-
-  it("refuses an existing folder next to the project that starts with the project's name", () => {
-    const neighbour = `${root}-reports`;
-    mkdirSync(neighbour);
+  it("accepts the root, the parent folder, a sibling folder and an absolute path", () => {
+    const sibling = `${root}-service`;
+    mkdirSync(sibling);
     try {
+      expect(problemsOf([{ ...reports, cwd: "." }])).toEqual([]);
+      expect(problemsOf([{ ...reports, cwd: ".." }])).toEqual([]);
       expect(
-        problemsOf([{ ...reports, cwd: `../${basename(neighbour)}` }]),
-      ).toEqual([
-        `dev.processes.reports.cwd: must be a folder inside the project, relative to its root: ../${basename(neighbour)}`,
-      ]);
+        problemsOf([{ ...reports, cwd: `../${basename(sibling)}` }]),
+      ).toEqual([]);
+      expect(problemsOf([{ ...reports, cwd: sibling }])).toEqual([]);
     } finally {
-      rmSync(neighbour, { recursive: true, force: true });
+      rmSync(sibling, { recursive: true, force: true });
     }
   });
 
-  it("accepts the root, a path that comes back into the project and a folder whose name starts with two dots", () => {
-    mkdirSync(join(root, "..reports"));
-    expect(
-      problemsOf([
-        { ...reports, cwd: "." },
-        { ...drawings, cwd: "services/../services/drawings" },
-        {
-          name: "third",
-          command: "go",
-          cwd: "..reports",
-          portEnv: "PORT",
-          urlEnv: "THIRD_URL",
-        },
-      ]),
-    ).toEqual([]);
+  it.each([
+    [
+      "../no-such-reports-service",
+      "dev.processes.reports.cwd: folder not found: ../no-such-reports-service",
+    ],
+    [
+      "/no-such-folder/reports",
+      "dev.processes.reports.cwd: folder not found: /no-such-folder/reports",
+    ],
+    [
+      "/services/reports",
+      "dev.processes.reports.cwd: folder not found: /services/reports",
+    ],
+  ])("refuses the missing folder %s outside the project", (cwd, problem) => {
+    expect(problemsOf([{ ...reports, cwd }])).toEqual([problem]);
   });
 
   it("refuses a cwd that does not exist", () => {

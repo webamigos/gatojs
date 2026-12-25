@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GatoConfig } from "@/shared/lib/modules/gato-config";
@@ -126,6 +126,25 @@ describe("runDevLocal with dev.processes", () => {
       cwd: root,
       env: { PORT: "4100" },
     });
+  });
+
+  it("resolves a sibling folder from the project root and keeps an absolute path", async () => {
+    const sibling = `${root}-service`;
+    mkdirSync(sibling);
+    try {
+      const children = await childrenOf({
+        dev: {
+          processes: [
+            { ...reports, cwd: `../${basename(sibling)}` },
+            { ...drawings, cwd: sibling },
+          ],
+        },
+      });
+      expect(children.reports?.cwd).toBe(sibling);
+      expect(children.drawings?.cwd).toBe(sibling);
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
   });
 
   it("gives two services different ports and both URLs to the app, even when every port looks free", async () => {
