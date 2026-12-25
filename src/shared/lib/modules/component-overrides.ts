@@ -89,7 +89,7 @@ export function defineComponentOverride<H extends ComponentHandle>(
     return {
       handle,
       mode: "replace",
-      component: input.replace as OverrideComponentLoader,
+      component: input.replace as unknown as OverrideComponentLoader,
     };
   }
   return {

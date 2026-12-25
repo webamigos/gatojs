@@ -77,7 +77,7 @@ export function overridable<H extends ComponentHandle>(
   handle: H,
   Base: ComponentType<ComponentHandleProps<H>>,
 ): ComponentType<OverridableProps<H>> {
-  const RawBase = Base as ComponentType<OverrideComponentProps>;
+  const RawBase = Base as unknown as ComponentType<OverrideComponentProps>;
   function Overridable({ viewer, ...props }: OverridableProps<H>): ReactNode {
     const override = visibleOverride(handle, viewer);
     useDevtoolsRecordOnce("override", () => ({
