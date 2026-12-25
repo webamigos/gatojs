@@ -1,10 +1,18 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process";
+import * as childProcess from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/shared/lib/prisma";
 import { resetDatabase } from "../database";
 
-vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
+vi.mock("node:child_process", () => ({
+  exec: vi.fn(),
+  execSync: vi.fn(),
+  execFile: vi.fn(),
+  execFileSync: vi.fn(),
+  fork: vi.fn(),
+  spawn: vi.fn(),
+  spawnSync: vi.fn(),
+}));
 
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { $executeRawUnsafe: vi.fn(async () => 0) },
@@ -100,23 +108,22 @@ describe("resetDatabase: TARGET_ENV guard", () => {
 });
 
 describe("resetDatabase: job queues", () => {
-  it("purges the fixture-app_test job prefix once per module load and never forces", async () => {
+  it("starts no process, because the queues are purged before the tests", async () => {
     vi.resetModules();
-    vi.mocked(execFileSync).mockClear();
     vi.stubEnv("TARGET_ENV", "test");
+    vi.stubEnv("DATABASE_URL", "postgresql://localhost:5432/app_2_test");
     const fresh = await import("../database");
 
     await fresh.resetDatabase();
     await fresh.resetDatabase();
 
-    expect(vi.mocked(execFileSync).mock.calls).toEqual([
-      [
-        "npm",
-        ["run", "--if-present", "jobs:purge", "--", "--yes"],
-        expect.objectContaining({
-          env: expect.objectContaining({ JOBS_PREFIX: "fixture-app_test" }),
-        }),
-      ],
-    ]);
+    expect(truncations()).toBe(2);
+    expect(childProcess.exec).not.toHaveBeenCalled();
+    expect(childProcess.execSync).not.toHaveBeenCalled();
+    expect(childProcess.execFile).not.toHaveBeenCalled();
+    expect(childProcess.execFileSync).not.toHaveBeenCalled();
+    expect(childProcess.fork).not.toHaveBeenCalled();
+    expect(childProcess.spawn).not.toHaveBeenCalled();
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
   });
 });
