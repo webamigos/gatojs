@@ -26,7 +26,7 @@ of that name:
 
 - In a project, after `npm install`, `npx gato <command>` runs the project's own CLI from `node_modules`.
 - Outside a project, or before the install, `npx gato <command>` would download the stranger's package. Use
-  `npx gato-cli@latest <command>` there.
+  `npx --yes gato-cli@latest <command>` there.
 
 `gato doctor` (in every mode) and `gato update` print a line when `gato-cli` is missing from the project's
 `package.json` or is not installed. The line does not change the exit code.

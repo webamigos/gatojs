@@ -16,7 +16,7 @@ Seams:
 ### Behaviors
 
 1. `.npmrc` in the repository -> its content is exactly `yes=false\n`.
-2. `gato/gato.json` -> `seedFiles` contains `.npmrc`; the recorded hash in `.gato/state.json` is `"seed"`.
+2. `gato/gato.json` -> `seedFiles` contains `.npmrc`; the recorded hash in a created project is `seed`.
 3. A project assembled with `core` only -> has `.npmrc` with `yes=false`.
 4. `gato update` of a project whose own `.npmrc` holds `registry=https://npm.example.com/` -> the file is unchanged, with no conflict.
 5. `gato doctor --files` after the project changed `.npmrc` -> no changed Gato file is reported.

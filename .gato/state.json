@@ -136,6 +136,7 @@
           ".gitignore",
           ".husky/**",
           ".lintstagedrc.json",
+          ".npmrc",
           ".nvmrc",
           ".prettierignore",
           ".prettierrc",

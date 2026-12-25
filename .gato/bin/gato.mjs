@@ -21441,7 +21441,7 @@ var SUPPORTED_BASE_FORMATS = [
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
     throw new Error(
-      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`
+      `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>`
     );
   }
 }
@@ -29011,7 +29011,7 @@ function runnableCommands(text, project) {
   }
   return text.replace(
     /npx gato(?![\w-])/g,
-    project.bundlePresent ? "npm run gato --" : "npx gato-cli@latest"
+    project.bundlePresent ? "npm run gato --" : "npx --yes gato-cli@latest"
   );
 }
 function kitSourceFromEnv(env) {
