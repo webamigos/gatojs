@@ -73,13 +73,32 @@ They follow the rule of the `jobs` tests: `describe.skipIf(!process.env.INTEGRAT
 1. `role-superadmin` is `Service account` in English and `Konto serwisowe` in Polish, in the users table badge too
 2. No message of the core or a module contains `Web Amigos`
 
+## T5. A project without `jobs` passes its own CI
+
+T3 skips the Redis tests when `INTEGRATION_REDIS_URL` is not set, but the shipped `ci.yml` and `mutation.yml` set it for the whole job, in every project. The Redis service comes only from the `jobs` module (region `gato:ci-integration`), so a project without `jobs` still runs those tests against nothing.
+
+**Files:** `ci/jobs.integration-steps.yml`, `.github/workflows/ci.yml`, `.github/workflows/mutation.yml` (the region through `npm run gato -- generate`), a test in `scripts/gato/__tests__/`, `README.md`, `docs/19-jobs-module.md`, `docs/19b-jobs-module-usage.md`.
+
+**Behaviors**
+
+1. No workflow-level, job-level or step-level `env` of `ci.yml` and `mutation.yml` has `INTEGRATION_REDIS_URL`
+2. The step "Start Redis" of `ci/jobs.integration-steps.yml` appends the line `INTEGRATION_REDIS_URL=redis://localhost:6379/15` to the file in `GITHUB_ENV` once Redis answers `PONG`, and exits 0. Tested by running the step's script in `bash` with a fake `docker` first on `PATH`
+3. Redis never answers -> the step exits 1 and `GITHUB_ENV` stays empty (a fake `sleep` keeps the test fast)
+4. In `ci.yml` and `mutation.yml` of this repository "Start Redis" comes before the step that runs the integration tests, in the same job
+5. In `gatojs.yml` every step that runs `npm run test:integration` or `assemble-fixtures.sh` has `INTEGRATION_REDIS_URL` `redis://localhost:6379/15`, so this repository never skips the Redis tests silently
+6. Docs: `README.md` says that the variable comes from the shell, not from `.env`, and shows the command; `docs/19b-jobs-module-usage.md` says that the memory runtime uses one zone for every job (`timezone`, `UTC` by default), and that a system job enqueued with `ctx.enqueue` has no schedule and gets the app default, like "Run now"
+
+**Mutations to kill:** the write to `GITHUB_ENV` after `exit 0`; the variable written before Redis answers; the static line back in either workflow.
+
 ## Versions
 
 `core`, `jobs`, `webhooks` (its test builds a processor, so it needs the new `jobs`), `api-keys`, and `users` if it has its own version: the next free patch after #663 and #665, with `gato state sync` and the literals in `scripts/gato/__tests__/*-release.test.ts`. Set at the end.
 
 ## For existing projects
 
-Dates that a project computes with `ctx.timezone` move from UTC to the organization's timezone. That is the documented behavior, and the release note says it. `createJobProcessor` and `organizationExists` are internal to the module.
+Dates that a project computes with `ctx.timezone` move from UTC to the organization's timezone. That is the documented behavior, and the release note says it. `createJobProcessor` and `organizationExists` are internal to the module; a project that ejected `worker/main.ts` passes `findOrganization` instead of `organizationExists`.
+
+The release note also says: a value built from "today" (an idempotency key, a daily row, a document number near the end of a period) can shift once around the deploy; a project with its own locales keeps the old service account label in its copied file.
 
 ## Gates
 
