@@ -54,10 +54,13 @@ class Context(BaseModel):
     impersonatedBy: str | None = None
 
 
+def request_target(path: bytes, query: bytes) -> bytes:
+    return path + b"?" + query if query else path
+
+
 def signed_text(
-    method: str, path: bytes, query: bytes, context: str, key: str | None, body: bytes
+    method: str, target: bytes, context: str, key: str | None, body: bytes
 ) -> bytes:
-    target = path + b"?" + query if query else path
     return b"\n".join(
         [
             b"gato-service-v1",
@@ -89,7 +92,8 @@ def verify(scope: Scope, body: bytes, webhook: Webhook, service: str) -> GatoCal
     if header is None:
         raise Refused("no gato-context header")
 
-    text = signed_text(scope["method"], path, scope["query_string"], header, key, body)
+    target = request_target(path, scope["query_string"])
+    text = signed_text(scope["method"], target, header, key, body)
     try:
         webhook.verify(text, dict(headers), json_parse=False)
     except WebhookVerificationError as error:
@@ -105,7 +109,7 @@ def verify(scope: Scope, body: bytes, webhook: Webhook, service: str) -> GatoCal
         raise Refused("this service has no system calls")
 
     actor = context.actor
-    operation = b"\n".join([scope["method"].encode(), path, body])
+    operation = b"\n".join([scope["method"].encode(), target, body])
     return GatoCall(
         organization_id=context.organizationId,
         user_id=actor.userId if isinstance(actor, UserActor) else None,

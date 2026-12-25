@@ -21,6 +21,8 @@ npm run test:python --prefix gato/examples/service   # the Python files alone
 npm run test:client --prefix gato/examples/service   # the TypeScript client against the running example
 ```
 
+`protocol-vectors.json` holds signed requests, each with the expected answer: accepted or refused. A service in another language can use it for its own tests.
+
 ## Run the example
 
 ```bash
