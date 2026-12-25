@@ -69,6 +69,22 @@ Seams:
 12. `listObjects` never returns a temporary file of a write that is still running.
 13. A write that is refused or fails for any reason (scope, invalid key, 403, disk) -> the source is cancelled and the caller gets the original error.
 
+Second round, after the code review and the mutation run:
+
+14. The storage answers 200 after the first 3 of 6 bytes, while the source is still open -> `StorageIncompleteWriteError` with the message `Storage confirmed a write before it received the whole object`, the source is cancelled once, and the connection of the upload is closed. "Received" means the source has ended with the declared length.
+15. `contentLength: 0` with a source that stays open for 200 ms and then ends -> success, never `StorageIncompleteWriteError`; one that sends a byte after 200 ms -> `StorageLengthError`, and the storage gets no request. So an empty source is read to its end before the write starts.
+16. `StreamWriteOptions` gets an optional `signal: AbortSignal`. Aborted before the call -> the write rejects with `signal.reason`, the source is never read and is cancelled once. Aborted after the first chunk, also while the source is silent -> rejects with `signal.reason` within 1 second, the source is cancelled with that reason, no object and no temporary file; an old object stays. A signal aborted after the write has finished changes nothing.
+17. 60 streams from `openObject` on `s3` are open and nobody reads them -> `putObject`, `getObject`, `objectSize` and `deleteObject` still answer. Streams have their own client; its `maxSockets` is 500.
+18. A chunk that is not a `Uint8Array` (`"abc"`) -> `TypeError` with the message `Stream chunks must be Uint8Array`, the source is cancelled, no object and no temporary file.
+19. The first failure wins: the provider rejects with error A, and the source fails with error B while it is being cleaned up -> the caller gets A. The source fails with B first, and the provider then rejects with A -> the caller gets B.
+20. `putObject` on `local` replaces the file by a rename: a failed write leaves `old` and no temporary file, and a reader that opened the old object still reads all of `old`.
+21. `list` hides only whole temporary names: `d/.gato-write-<uuid>.txt` and `d/report.gato-write-<uuid>` are listed.
+22. The temporary file cannot be removed -> the caller gets the original error, and the log gets one entry `[STORAGE] Failed to remove a temporary file` with the path and the error. No temporary file was created (a read-only directory) -> `EACCES` and no log entry.
+23. `new StorageLengthError().message` is `Stream does not match its declared content length`.
+24. The provider cannot be created (`STORAGE_PROVIDER=nope`) -> `InvalidStorageConfigError`, the source is not read and is cancelled once.
+25. An object of 268,435,456 bytes on `s3`, one read and a pause of 1 second -> the storage has sent less than 33,554,432 bytes.
+26. `stat` of the opened file fails with `EIO` on `local` -> `getStream` rejects with that error and the handle is closed once.
+
 ### Mutations to kill
 
 - Removing the scope check from one function -> 4.
@@ -77,6 +93,10 @@ Seams:
 - Sending the last bytes before the end of the source is known -> 8.
 - Accepting a shorter stream -> 6.
 - Deleting the key after a failed write -> 7.
+- Trusting the answer of the storage without checking that the source has ended -> 14.
+- Ignoring `signal` in one provider -> 16.
+- Using one client for streams and for short calls -> 17.
+- Choosing the later error -> 19.
 
 ## T2. Links for a service
 
