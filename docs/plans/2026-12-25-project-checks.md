@@ -1,6 +1,6 @@
 # Bugs found by the docs audit
 
-Requested by the owner on 2026-12-25: fix the product bugs that the audit of the GatoJS docs found. No spec; this plan records the request. Mode: strict. Status: todo.
+Requested by the owner on 2026-12-25: fix the product bugs that the audit of the GatoJS docs found. No spec; this plan records the request. Mode: strict. Status: done.
 
 One branch (`fix/project-checks`), one pull request, three tasks in the order T1, T2, T3. Integration branch: none. Versions are bumped once, at the end (see "Versions"). No new `allowed` entry in any mutation gate. No change in `AGENTS.md` (its byte budget is full), `docs/specs`, `docs/adrs`, `docs/notes` or older plans.
 
@@ -43,14 +43,14 @@ No migration step and no new `gatoFormat`. `gato update` replaces GatoJS files, 
 
 ## T1. Behaviour
 
-Depends on: none. Status: todo.
+Depends on: none. Status: done.
 
 ### T1a. An invalid legal config keeps the terms acceptance (B2)
 
 **Design.** Two small changes, both inside the module:
 
 1. The fail-closed config keeps the wish of the file. `signupTermsAcceptance` present and not `false` means "asked", also when its own value is invalid. The form then shows the required checkbox, and the server refuses a sign-up without it.
-2. While the config is invalid and terms are asked for, the sign-up handler throws. The core already undoes such a sign-up and answers `SIGNUP_HANDLER_FAILED`.
+2. While the config is invalid and terms are asked for, the sign-up handler throws. The core already undoes such a sign-up and answers `SIGNUP_HANDLER_FAILED`. T1e refuses it earlier; the handler stays as a second barrier.
 
 **Which version is recorded: none.** The terms page answers 500 at that moment, so nobody can read what they accept, and `termsVersion` itself can be the invalid field. A row with a guessed version would be false evidence. The field still needs a number, so it uses the default `1`, which never reaches the database.
 
@@ -177,7 +177,7 @@ A password from `.env` is used only when the address in use is the one in `.env`
 
 ## T2. A correct extension passes the project's own checks
 
-Depends on: T1 (the same pull request; no shared files). Status: todo.
+Depends on: T1 (the same pull request; no shared files). Status: done.
 
 ### T2a. Handles with required props (B7)
 
@@ -225,7 +225,7 @@ The repository test keeps the exact list for the core only: the templates in `sr
 - `export type PerLocale<T> = Partial<Record<MessageLocale, T>>` (a type-only import, so the worker is not affected)
 - `EmailMessages<M> = PerLocale<M> & { en: M }`; `LocalizedMessages<M> = EmailMessages<M>`
 
-`LocalizedMessages` stops asking for every language. `pickMessages` already falls back to `en`, and translated mail should use `t`. The runtime checks (`unknown locale: de`) do not change.
+`LocalizedMessages` stops asking for every language. `pickMessages` already falls back to `en`, and translated mail should use `t`. T2f changes the runtime checks, and T2h replaces the types of this section.
 
 **Behaviors**
 
@@ -274,6 +274,31 @@ The present type tests use `de` as the unknown language (`message-overrides.type
 
 **Mutations to kill:** the languages come from `locales` again; every language is loaded; the check of the object is left out.
 
+### T2h. A language the project does not have stays an error
+
+**Why.** T2c typed the per-language texts with `MessageLocale`, which always contains `pl` and `en`, and T2f accepted both at runtime. In a project without `pl`, the override `{ pl: { auth: { "sign-in-title": "x" } } }` then passes both typechecks and the tests, but the running app refuses it for every language. `LocalizedMessages` also became partial, so `messages[locale].subject` in an existing project stopped compiling. This section replaces the types of T2c and the place of the check in T2f.
+
+**Files:** `src/i18n/project-locales.ts`, `per-locale.ts`, `message-overrides.ts`, `load-messages.ts`; `src/shared/lib/mail/define-email.ts`; `src/shared/lib/modules/gato-config.ts`; `scripts/lib/architecture/email-message-keys.ts`; the fixture `invoice-overdue.tsx`; docs.
+
+**Signatures**
+
+- `project-locales.ts`: `type GeneratedLocale` (languages of `./locales.generated`), `type ProjectLocale` (`Locale | GeneratedLocale`), `projectLocales: readonly string[]` (both lists without repeats). In a build both lists are the same, so `ProjectLocale` is exactly the languages of the project
+- `PerLocale<T> = Partial<Record<ProjectLocale, T>>`; `MessageOverrides` is keyed by `ProjectLocale`
+- `LocalizedMessages<M> = Record<GeneratedLocale, M> & PerLocale<M>`: every language of the project is required, as before this plan. `EmailMessages<M>` needs only `en`
+- `messageOverrideProblems` accepts only the `locales` it receives. `loadMessages` passes `projectLocales`; `checkMessageOverrides` passes the languages of `.gato/state.json`
+
+**Behaviors**
+
+1. `checkMessageOverrides(root, ["en"])` with `{ pl: { auth: { "sign-in-title": "x" } } }` -> `["src/gato.messages.ts: pl: unknown locale"]`; the same with `{ pl: {} }`
+2. `messageOverrideProblems` with `locales: ["pl", "en"]` and `{ de: {} }` -> `["de: unknown locale"]`, also when the generated list has `de`
+3. `loadMessages` as in T2g, unchanged: `de` of the generated list is accepted, `xx` is refused
+4. Types in this repository (`pl`, `en`): `EmailMessages` with only `en` compiles; `LocalizedMessages` with only `en` does not, with `en` and `pl` it does; `(m: LocalizedMessages<{ s: string }>, l: Locale) => m[l].s` compiles; `not-a-locale` is refused everywhere
+5. By hand, in a project with `--locales en`: the override of 1 fails `tsconfig.app.json` and `message-overrides-exist.test.ts`; `{ en: … }` passes. In a `de,en` project the results of T2g stay
+6. Role label, test list `pl`, `en`, generated list `de`, `en`: `{ de: "x" }` -> only `organizationRoles.accountant.label.en: a label is required for every project locale`; `{ de, pl }` -> `en` is required and `pl` is not a project locale. The generated list is used when the label has exactly its languages or has a language that only it has
+7. `emailTemplates`: `defineEmail<typeof schema>({ id: "billing.reminder", … })` -> the template `billing.reminder`
+
+**Mutations to kill:** `loadMessages` passes only `locales`; the check ignores the languages it receives; either half of the label rule left out.
+
 ### T2d. A module named `billing` (B10)
 
 **File:** `src/shared/lib/modules/__tests__/gato-config-types.test.ts`: the unknown module becomes `"Not A Module"`, which cannot be a module key.
@@ -297,7 +322,7 @@ In the locales job of `.github/workflows/gatojs.yml`, the `de,en` variant writes
 
 ## T3. Scripts and texts
 
-Depends on: T2. Status: todo.
+Depends on: T2. Status: done.
 
 ### T3a. Mutation scripts (B13, B14, B15)
 
