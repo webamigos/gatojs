@@ -41,7 +41,7 @@ async function* exactChunks(
   let received = 0;
   // WHY: S3 stores the object as soon as contentLength bytes have arrived, so
   // the chunk that completes it leaves only after the source has ended.
-  let heldBack: Uint8Array | undefined;
+  let heldBack: Uint8Array = new Uint8Array();
   for (;;) {
     const { done, value } = await reader.read();
     // WHY: a cancelled source looks like one that has ended.
@@ -66,18 +66,7 @@ async function* exactChunks(
     throw new StorageLengthError();
   }
   onReceived();
-  if (heldBack !== undefined) {
-    yield heldBack;
-  }
-}
-
-async function readToEnd(
-  chunks: AsyncGenerator<Uint8Array, void>,
-): Promise<void> {
-  let next = await chunks.next();
-  while (!next.done) {
-    next = await chunks.next();
-  }
+  yield heldBack;
 }
 
 function guardedBody(
@@ -106,13 +95,14 @@ function guardedBody(
 
 async function writeGuarded(
   reader: ByteReader,
-  { contentLength, signal }: StreamWriteOptions,
+  contentLength: number,
+  signal: AbortSignal,
   write: ExactWrite,
 ): Promise<void> {
   // WHY: only the first abort sets the reason, so the reason of this controller
   // is the first failure of the source, the storage or the caller's signal.
   const upload = new AbortController();
-  const stop = () => upload.abort(signal?.reason);
+  const stop = () => upload.abort(signal.reason);
   let receivedAll = false;
   const chunks = exactChunks(reader, contentLength, upload.signal, () => {
     receivedAll = true;
@@ -120,11 +110,8 @@ async function writeGuarded(
   upload.signal.addEventListener("abort", () =>
     cancelSource(reader, upload.signal.reason),
   );
-  signal?.addEventListener("abort", stop);
+  signal.addEventListener("abort", stop);
   try {
-    if (contentLength === 0) {
-      await readToEnd(chunks);
-    }
     await write(guardedBody(chunks, upload), upload);
     if (!receivedAll) {
       throw new StorageIncompleteWriteError();
@@ -133,18 +120,18 @@ async function writeGuarded(
     upload.abort(error);
     throw upload.signal.reason;
   } finally {
-    signal?.removeEventListener("abort", stop);
+    signal.removeEventListener("abort", stop);
   }
 }
 
 export async function writeExactLength(
   source: ByteStream,
-  options: StreamWriteOptions,
+  { contentLength, signal = new AbortController().signal }: StreamWriteOptions,
   write: ExactWrite,
 ): Promise<void> {
   await cancelSourceOnFailure(source, async () => {
-    options.signal?.throwIfAborted();
-    assertValidLength(options.contentLength);
-    await writeGuarded(source.getReader(), options, write);
+    signal.throwIfAborted();
+    assertValidLength(contentLength);
+    await writeGuarded(source.getReader(), contentLength, signal, write);
   });
 }

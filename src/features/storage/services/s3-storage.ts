@@ -18,7 +18,10 @@ import { writeExactLength } from "./exact-length-write";
 import { toNodeStream, toWebStream } from "./web-stream";
 
 const LIST_PAGE_SIZE = 1000;
-const STREAM_AGENT = { maxSockets: 500 };
+const STREAM_HANDLER = {
+  httpAgent: { maxSockets: 500 },
+  httpsAgent: { maxSockets: 500 },
+};
 
 function isMissingObjectError(error: unknown): boolean {
   return (
@@ -59,10 +62,7 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
   function streamClient(): S3Client {
     // WHY: an open stream keeps its socket, so streams that nobody reads would
     // leave none for the short calls of a shared client.
-    cachedStreamClient ??= createClient({
-      httpAgent: STREAM_AGENT,
-      httpsAgent: STREAM_AGENT,
-    });
+    cachedStreamClient ??= createClient(STREAM_HANDLER);
     return cachedStreamClient;
   }
 
