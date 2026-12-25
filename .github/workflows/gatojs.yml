@@ -639,7 +639,7 @@ jobs:
         working-directory: ${{ runner.temp }}/matrix-app
         run: npm run gato -- generate && git diff --exit-code
 
-      - name: Use the languages of the project in its config
+      - name: Texts in the languages of the project pass the typecheck
         if: matrix.combo.name == 'de-en'
         working-directory: ${{ runner.temp }}/matrix-app
         run: |
@@ -663,6 +663,10 @@ jobs:
 
           export default defineMessageOverrides({ de: {} });
           EOF
+          npm run gato -- generate
+          npm run typecheck
+          git restore src/gato.config.ts
+          rm src/gato.messages.ts
           npm run gato -- generate
 
       - name: Verify project
