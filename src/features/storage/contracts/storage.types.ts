@@ -13,6 +13,23 @@ export interface StreamWriteOptions {
   contentType: string;
   contentLength: number;
   signal?: AbortSignal;
+  ifAbsent?: true;
+}
+
+export interface ReadLinkOptions {
+  expiresInSeconds?: number;
+}
+
+export interface WriteLinkOptions extends ReadLinkOptions {
+  contentType: string;
+  maxBytes: number;
+}
+
+export interface StorageLink {
+  method: "GET" | "PUT";
+  url: string;
+  headers: Record<string, string>;
+  expiresAt: string;
 }
 
 export interface StoredObjectInfo {
@@ -43,6 +60,8 @@ export interface ObjectStorage {
   delete(key: string): Promise<void>;
   list(prefix: string, cursor?: string): Promise<ObjectPage>;
   listPrefixes(prefix: string, cursor?: string): Promise<PrefixPage>;
+  readLink(key: string, options: ReadLinkOptions): Promise<StorageLink>;
+  writeLink(key: string, options: WriteLinkOptions): Promise<StorageLink>;
 }
 
 export type LocalStorageEnv = {

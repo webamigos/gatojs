@@ -5,8 +5,16 @@ import type {
   StoredObject,
 } from "../contracts/storage.types";
 import { writeExactLength } from "../services/exact-length-write";
+import {
+  linkLifetime,
+  readLinkTo,
+  writeLinkLifetime,
+  writeLinkTo,
+} from "../services/link-options";
+import { StorageObjectExistsError } from "../services/storage-errors";
 
 const DEFAULT_PAGE_SIZE = 2;
+const LINK_ORIGIN = "https://storage.invalid/";
 
 type Entry = { object: StoredObject; lastModified: Date };
 
@@ -74,12 +82,17 @@ export function createInMemoryStorage(options?: {
       };
     },
     async putStream(key, body, options) {
+      const refuseTakenKey = () => {
+        if (options.ifAbsent && entries.has(key)) {
+          throw new StorageObjectExistsError();
+        }
+      };
       await writeExactLength(body, options, async (exactBody) => {
+        refuseTakenKey();
+        const received = await collect(exactBody);
+        refuseTakenKey();
         entries.set(key, {
-          object: {
-            body: await collect(exactBody),
-            contentType: options.contentType,
-          },
+          object: { body: received, contentType: options.contentType },
           lastModified: new Date(),
         });
       });
@@ -135,6 +148,16 @@ export function createInMemoryStorage(options?: {
         (item) => item,
       );
       return { prefixes: page, cursor: next };
+    },
+    async readLink(key, options) {
+      return readLinkTo(`${LINK_ORIGIN}${key}`, linkLifetime(options));
+    },
+    async writeLink(key, options) {
+      return writeLinkTo(
+        `${LINK_ORIGIN}${key}`,
+        writeLinkLifetime(options),
+        options.contentType,
+      );
     },
     seed(key, lastModified) {
       entries.set(key, {

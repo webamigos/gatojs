@@ -23,7 +23,8 @@ const URL_USER_INFO_PATTERN =
   /(\b[a-z][a-z0-9+.-]{0,31}:\/\/)[^\s/@]{1,4096}@/gi;
 const BEARER_PATTERN = /\b(Bearer )[\w.~+/=-]{1,4096}/gi;
 const SECRET_PARAMETER_PATTERN =
-  /(?<![\w.])((?:better-auth\.session_token|access_token|api_key|token|secret|password)=)[^\s&;]{1,4096}/gi;
+  /(?<![\w.])((?:better-auth\.session_token|access_token|api_key|x-amz-signature|x-amz-credential|token|secret|password)=)[^\s&;]{1,4096}/gi;
+const STORAGE_LINK_PATTERN = /(\/api\/storage\/links\/)[\w.~%-]+/gi;
 // WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
 // a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
 export const EMAIL_PATTERN = /[\w.+-]{1,64}@[\w.-]{1,253}\.[\w-]{1,63}/g;
@@ -52,6 +53,10 @@ export function secretValuesFromEnv(
 
 export function hideUrlCredentials(text: string): string {
   return text.replace(URL_USER_INFO_PATTERN, `$1${REDACTED}@`);
+}
+
+export function hideStorageLinkTokens(text: string): string {
+  return text.replace(STORAGE_LINK_PATTERN, `$1${REDACTED}`);
 }
 
 function escapeForPattern(text: string): string {
@@ -109,7 +114,10 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     const scanned = text.slice(0, scanLength);
     const redacted = maskAddresses(
       hideUrlCredentials(
-        replaceSecretValues(scanned).replace(JWT_PATTERN, "[REDACTED:JWT]"),
+        hideStorageLinkTokens(replaceSecretValues(scanned)).replace(
+          JWT_PATTERN,
+          "[REDACTED:JWT]",
+        ),
       )
         .replace(BEARER_PATTERN, "$1[REDACTED]")
         .replace(SECRET_PARAMETER_PATTERN, "$1[REDACTED]"),

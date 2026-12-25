@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   type FileHandle,
+  link,
   mkdir,
   open,
   readdir,
@@ -13,6 +14,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
+import { env } from "@/env";
 import { logger } from "@/shared/lib/logger";
 import type {
   ObjectPage,
@@ -22,7 +24,15 @@ import type {
   StoredObjectStream,
 } from "../contracts/storage.types";
 import { writeExactLength } from "./exact-length-write";
+import {
+  linkLifetime,
+  readLinkTo,
+  writeLinkLifetime,
+  writeLinkTo,
+} from "./link-options";
+import { createLinkToken } from "./link-token";
 import { isPathInside } from "./path-inside";
+import { StorageObjectExistsError } from "./storage-errors";
 import { toNodeStream, toWebStream } from "./web-stream";
 
 export class InvalidStorageKeyError extends Error {
@@ -185,21 +195,75 @@ async function removeTemporaryFile(temporaryPath: string): Promise<void> {
   }
 }
 
-async function writeThenRename(
+async function linkToFreeName(
+  temporaryPath: string,
+  objectPath: string,
+): Promise<void> {
+  try {
+    await link(temporaryPath, objectPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new StorageObjectExistsError();
+    }
+    throw error;
+  }
+  await removeTemporaryFile(temporaryPath);
+}
+
+async function writeThenPlace(
   objectPath: string,
   content: Uint8Array | Readable,
+  place: (temporaryPath: string, objectPath: string) => Promise<void>,
   onFailure?: (error: unknown) => void,
 ): Promise<void> {
   await mkdir(path.dirname(objectPath), { recursive: true });
   const temporaryPath = temporaryPathNextTo(objectPath);
   try {
     await writeFile(temporaryPath, content);
-    await rename(temporaryPath, objectPath);
+    await place(temporaryPath, objectPath);
   } catch (error) {
     onFailure?.(error);
     await removeTemporaryFile(temporaryPath);
     throw error;
   }
+}
+
+async function sizeOnDisk(objectPath: string): Promise<number | null> {
+  try {
+    const info = await stat(objectPath);
+    return info.isFile() ? info.size : null;
+  } catch (error) {
+    if (isMissingObjectError(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function writeToFreeName(
+  objectPath: string,
+  body: ReadableStream<Uint8Array>,
+  onFailure: (error: unknown) => void,
+): Promise<void> {
+  if ((await sizeOnDisk(objectPath)) !== null) {
+    throw new StorageObjectExistsError();
+  }
+  await writeThenPlace(
+    objectPath,
+    toNodeStream(body),
+    linkToFreeName,
+    onFailure,
+  );
+}
+
+function linkUrl(token: string): string {
+  return new URL(`/api/storage/links/${token}`, env.APP_URL).href;
+}
+
+const localStorages = new WeakSet<ObjectStorage>();
+
+export function isLocalStorage(storage: ObjectStorage): boolean {
+  return localStorages.has(storage);
 }
 
 async function fileSize(handle: FileHandle): Promise<number | null> {
@@ -230,9 +294,9 @@ async function openFileStream(
 }
 
 export function createLocalStorage(root: string): ObjectStorage {
-  return {
+  const storage: ObjectStorage = {
     async put(key, body) {
-      await writeThenRename(resolveObjectPath(root, key), body);
+      await writeThenPlace(resolveObjectPath(root, key), body, rename);
     },
     async get(key) {
       const objectPath = resolveObjectPath(root, key);
@@ -246,13 +310,20 @@ export function createLocalStorage(root: string): ObjectStorage {
       }
     },
     async putStream(key, body, options) {
-      await writeExactLength(body, options, (exactBody, upload) =>
-        writeThenRename(
-          resolveObjectPath(root, key),
-          toNodeStream(exactBody),
-          (error) => upload.abort(error),
-        ),
-      );
+      await writeExactLength(body, options, async (exactBody, upload) => {
+        const objectPath = resolveObjectPath(root, key);
+        const onFailure = (error: unknown) => upload.abort(error);
+        if (options.ifAbsent) {
+          await writeToFreeName(objectPath, exactBody, onFailure);
+        } else {
+          await writeThenPlace(
+            objectPath,
+            toNodeStream(exactBody),
+            rename,
+            onFailure,
+          );
+        }
+      });
     },
     async getStream(key) {
       const objectPath = resolveObjectPath(root, key);
@@ -266,16 +337,7 @@ export function createLocalStorage(root: string): ObjectStorage {
       }
     },
     async size(key) {
-      const objectPath = resolveObjectPath(root, key);
-      try {
-        const info = await stat(objectPath);
-        return info.isFile() ? info.size : null;
-      } catch (error) {
-        if (isMissingObjectError(error)) {
-          return null;
-        }
-        throw error;
-      }
+      return sizeOnDisk(resolveObjectPath(root, key));
     },
     async delete(key) {
       await rm(resolveObjectPath(root, key), { force: true });
@@ -286,5 +348,28 @@ export function createLocalStorage(root: string): ObjectStorage {
     listPrefixes(prefix, cursor) {
       return listPrefixesUnder(root, prefix, cursor);
     },
+    async readLink(key, options) {
+      const lifetime = linkLifetime(options);
+      const token = createLinkToken({
+        direction: "read",
+        key,
+        expiresAt: lifetime.expiresAt,
+      });
+      return readLinkTo(linkUrl(token), lifetime);
+    },
+    async writeLink(key, options) {
+      const lifetime = writeLinkLifetime(options);
+      const { contentType, maxBytes } = options;
+      const token = createLinkToken({
+        direction: "write",
+        key,
+        expiresAt: lifetime.expiresAt,
+        contentType,
+        maxBytes,
+      });
+      return writeLinkTo(linkUrl(token), lifetime, contentType);
+    },
   };
+  localStorages.add(storage);
+  return storage;
 }

@@ -6,12 +6,14 @@
   "requires": [],
   "files": [
     "src/features/storage/**",
+    "src/app/api/storage/**",
     "docker/storage.compose.yml",
     "docker/storage.selfhost.compose.yml",
     "ci/storage.integration-steps.yml"
   ],
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1194.0"
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0"
   },
   "devDependencies": {},
   "env": [

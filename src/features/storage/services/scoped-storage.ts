@@ -1,9 +1,12 @@
 import type {
   ObjectPage,
   ObjectStorage,
+  ReadLinkOptions,
+  StorageLink,
   StoredObject,
   StoredObjectStream,
   StreamWriteOptions,
+  WriteLinkOptions,
 } from "../contracts/storage.types";
 import { cancelSourceOnFailure } from "./exact-length-write";
 import {
@@ -65,6 +68,22 @@ export function createScopedStorage(provider: ObjectStorage) {
       cursor?: string,
     ): Promise<ObjectPage> {
       return provider.list(namespacePrefix(scope, namespace), cursor);
+    },
+    async createReadLink(
+      scope: StorageScope,
+      key: string,
+      options: ReadLinkOptions,
+    ): Promise<StorageLink> {
+      assertKeyInScope(scope, key);
+      return provider.readLink(key, options);
+    },
+    async createWriteLink(
+      scope: StorageScope,
+      key: string,
+      options: WriteLinkOptions,
+    ): Promise<StorageLink> {
+      assertKeyInScope(scope, key);
+      return provider.writeLink(key, options);
     },
   };
 }

@@ -30,6 +30,22 @@ export class StorageIncompleteWriteError extends Error {
   }
 }
 
+export class StorageObjectExistsError extends Error {
+  name = "StorageObjectExistsError";
+
+  constructor() {
+    super("An object with this key already exists");
+  }
+}
+
+export class StorageLinkError extends Error {
+  name = "StorageLinkError";
+
+  constructor() {
+    super("Invalid storage link options");
+  }
+}
+
 export class InvalidStorageConfigError extends Error {
   name = "InvalidStorageConfigError";
 

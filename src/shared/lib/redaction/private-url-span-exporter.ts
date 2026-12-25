@@ -1,5 +1,5 @@
 import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-node";
-import { hideUrlCredentials, REDACTED } from "./redact";
+import { hideStorageLinkTokens, hideUrlCredentials, REDACTED } from "./redact";
 
 type SpanAttributes = ReadableSpan["attributes"];
 type SpanAttributeValue = SpanAttributes[string];
@@ -24,7 +24,7 @@ const ONE_TIME_ID =
   /(\/(?:reset-password|accept-invitation)\/)(?![:[])[^\s/?#]+/gi;
 
 function hideOneTimeIds(text: string): string {
-  return text.replace(ONE_TIME_ID, `$1${REDACTED}`);
+  return hideStorageLinkTokens(text).replace(ONE_TIME_ID, `$1${REDACTED}`);
 }
 
 // WHY: credentials go first, because a password may hold a raw `?` or `#`, and cutting there

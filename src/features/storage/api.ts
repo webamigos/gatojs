@@ -7,9 +7,12 @@ import { createWithoutStorageScope } from "./services/without-storage-scope";
 import type {
   ObjectPage,
   ObjectStorage,
+  ReadLinkOptions,
+  StorageLink,
   StoredObject,
   StoredObjectStream,
   StreamWriteOptions,
+  WriteLinkOptions,
 } from "./contracts/storage.types";
 
 export {
@@ -19,6 +22,7 @@ export {
   parseStorageKey,
   storageKey,
 } from "./services/storage-key";
+export { answerLinkedRead, answerLinkedWrite } from "./services/link-requests";
 export { downloadHeaders } from "./services/download-headers";
 export type { DownloadHeadersInput } from "./services/download-headers";
 export type { ParsedStorageKey, StorageScope } from "./services/storage-key";
@@ -26,15 +30,20 @@ export {
   InvalidStorageKeyError,
   StorageIncompleteWriteError,
   StorageLengthError,
+  StorageLinkError,
+  StorageObjectExistsError,
   StorageScopeError,
 } from "./services/storage-errors";
 export type {
   ObjectPage,
   ObjectStorage,
   PrefixPage,
+  ReadLinkOptions,
+  StorageLink,
   StoredObject,
   StoredObjectStream,
   StreamWriteOptions,
+  WriteLinkOptions,
 } from "./contracts/storage.types";
 
 export async function putObject(
@@ -104,6 +113,30 @@ export async function listObjects(
     scope,
     namespace,
     cursor,
+  );
+}
+
+export async function createReadLink(
+  scope: StorageScope,
+  key: string,
+  options: ReadLinkOptions = {},
+): Promise<StorageLink> {
+  return createScopedStorage(getStorageProvider()).createReadLink(
+    scope,
+    key,
+    options,
+  );
+}
+
+export async function createWriteLink(
+  scope: StorageScope,
+  key: string,
+  options: WriteLinkOptions,
+): Promise<StorageLink> {
+  return createScopedStorage(getStorageProvider()).createWriteLink(
+    scope,
+    key,
+    options,
   );
 }
 
