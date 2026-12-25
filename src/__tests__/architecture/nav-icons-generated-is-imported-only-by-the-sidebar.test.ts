@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const SIDEBAR = "src/shared/components/app-sidebar.tsx";
-const HOW_TO_FIX = `Import navIcons in one place, ${SIDEBAR}, so public pages do not load the icons. If this project has its own sidebar, change SIDEBAR in this test to its path (first: npm run gato -- eject <this test> --reason "own sidebar").`;
+const HOW_TO_FIX = `Import navIcons in one place, ${SIDEBAR}, so public pages do not load the icons. If this project has its own sidebar, change SIDEBAR in this test to its path (first: npx gato eject <this test> --reason "own sidebar").`;
 
 function sourceFiles(directory: string): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((item) => {
@@ -32,7 +32,7 @@ describe("src/nav-icons.generated.ts", () => {
   it("is generated", () => {
     expect(
       fs.existsSync(path.join(repoRoot, "src/nav-icons.generated.ts")),
-      "Run: npm run gato -- generate",
+      "Run: npx gato generate",
     ).toBe(true);
   });
 

@@ -16,7 +16,6 @@ describe("gato new feature with the real gato generate", () => {
     const outcome = await runNew({
       argv: ["feature", "notes"],
       projectDir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate: (dir) => generate(dir).then(() => undefined),
     });
@@ -48,7 +47,6 @@ describe("gato new command with the real gato generate", () => {
         runNew({
           argv,
           projectDir,
-          distribution: "bundle",
           kinds: SCAFFOLD_KINDS,
           runGenerate: (dir) => generate(dir).then(() => undefined),
         });

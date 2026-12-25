@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 
 export type CliDistribution = "npm" | "bundle";
 
+export const GATO_COMMAND = "npx gato";
+
 export type CliIdentity = { distribution: CliDistribution; version: string };
 
 export type MetaOutcome = {
@@ -25,33 +27,32 @@ const COMMANDS = [
   "new",
 ];
 
-export function usage(distribution: CliDistribution): string {
-  const name = commandPrefix(distribution);
+export function usage(): string {
   return [
-    `Usage: ${name} <command> [options]`,
+    `Usage: ${GATO_COMMAND} <command> [options]`,
     "",
     "Commands:",
-    `  ${name} create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
-    `  ${name} add <module> [--source <path|url>] [--no-install]`,
-    `  ${name} remove <module> [--force] [--no-install]`,
-    `  ${name} list [--source <path|url>]`,
-    `  ${name} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
-    `  ${name} generate`,
-    `  ${name} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
-    `  ${name} new feature <name> [--icon <lucide-name>] [--no-page]`,
-    `  ${name} new model <feature> <Name> [--table <name>]`,
-    `  ${name} new page <feature> <path> [--query <name>]`,
-    `  ${name} new query <feature> <name> [--kind list|get] [--model <Name>]`,
-    `  ${name} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
-    `  ${name} locales [<codes>] [--default <code>]`,
-    `  ${name} locales fill <code>`,
-    `  ${name} doctor --files | --jobs | --agents`,
-    `  ${name} eject <file> --reason "<why>"`,
-    `  ${name} eject --undo <file> [--source <path|url>]`,
-    `  ${name} state sync`,
-    `  ${name} skills link`,
-    `  ${name} help`,
-    `  ${name} version`,
+    `  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
+    `  ${GATO_COMMAND} add <module> [--source <path|url>] [--no-install]`,
+    `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
+    `  ${GATO_COMMAND} list [--source <path|url>]`,
+    `  ${GATO_COMMAND} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
+    `  ${GATO_COMMAND} generate`,
+    `  ${GATO_COMMAND} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
+    `  ${GATO_COMMAND} new feature <name> [--icon <lucide-name>] [--no-page]`,
+    `  ${GATO_COMMAND} new model <feature> <Name> [--table <name>]`,
+    `  ${GATO_COMMAND} new page <feature> <path> [--query <name>]`,
+    `  ${GATO_COMMAND} new query <feature> <name> [--kind list|get] [--model <Name>]`,
+    `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
+    `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
+    `  ${GATO_COMMAND} locales fill <code>`,
+    `  ${GATO_COMMAND} doctor --files | --jobs | --agents`,
+    `  ${GATO_COMMAND} eject <file> --reason "<why>"`,
+    `  ${GATO_COMMAND} eject --undo <file> [--source <path|url>]`,
+    `  ${GATO_COMMAND} state sync`,
+    `  ${GATO_COMMAND} skills link`,
+    `  ${GATO_COMMAND} help`,
+    `  ${GATO_COMMAND} version`,
     "",
     "add, list, update and eject --undo read GatoJS from --source, then GATO_SOURCE,",
     "then the gatoRepo from .gato/state.json at tag v<gatoVersion>.",
@@ -83,10 +84,10 @@ export function runMetaCommand(
 ): MetaOutcome | null {
   const [command] = argv;
   if (command === undefined) {
-    return { exitCode: 1, stdout: null, stderr: usage(identity.distribution) };
+    return { exitCode: 1, stdout: null, stderr: usage() };
   }
   if (HELP_ALIASES.includes(command)) {
-    return { exitCode: 0, stdout: usage(identity.distribution), stderr: null };
+    return { exitCode: 0, stdout: usage(), stderr: null };
   }
   if (VERSION_ALIASES.includes(command)) {
     return { exitCode: 0, stdout: identity.version, stderr: null };
@@ -97,12 +98,21 @@ export function runMetaCommand(
   return {
     exitCode: 1,
     stdout: null,
-    stderr: `Unknown command: ${unknownCommandName(argv)}\n\n${usage(identity.distribution)}`,
+    stderr: `Unknown command: ${unknownCommandName(argv)}\n\n${usage()}`,
   };
 }
 
-export function commandPrefix(distribution?: CliDistribution): string {
-  return distribution === "npm" ? "gato" : "npm run gato --";
+export function runnableCommands(
+  text: string,
+  project: { binInstalled: boolean; bundlePresent: boolean },
+): string {
+  if (project.binInstalled) {
+    return text;
+  }
+  return text.replace(
+    /npx gato(?![\w-])/g,
+    project.bundlePresent ? "npm run gato --" : "npx gato-cli@latest",
+  );
 }
 
 export function kitSourceFromEnv(
@@ -130,9 +140,10 @@ export function cliDependency(input: {
   version: string;
   cliSource: string | null;
   cwd: string;
-}): string | null {
+}): string {
   if (input.cliSource !== null) {
     return `file:${resolve(input.cwd, input.cliSource)}`;
   }
-  return input.distribution === "npm" ? `^${input.version}` : null;
+  // WHY: the version of the bundle may not be on npm yet.
+  return input.distribution === "npm" ? `^${input.version}` : "*";
 }

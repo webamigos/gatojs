@@ -1,0 +1,16 @@
+{
+  "nav": "Requests",
+  "title": "Requests",
+  "empty": "No requests yet",
+  "search": "Search by number or title",
+  "field-title": "Title",
+  "field-number": "Number",
+  "field-created": "Created",
+  "number-hint": "Leave it empty to use the next number: {number}. It can change until you save.",
+  "create": "Add request",
+  "created-success": "Request {number} saved",
+  "permission-set-number": "Enter request numbers by hand",
+  "errors": {
+    "create-failed": "The request could not be saved"
+  }
+}

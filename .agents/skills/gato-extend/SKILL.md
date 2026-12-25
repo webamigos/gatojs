@@ -5,7 +5,7 @@ description: Change how GatoJS behaves in a project without editing Gato files -
 
 # Extending GatoJS without editing Gato files
 
-A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every `npm run gato -- update` replaces it, so an edit there is lost or conflicts with a security fix. Change behaviour from project files through the keys in `EXTENSION_POINTS.md`: it is generated from each module's `src/features/<x>/extension-points.json`, checked against the code by `src/__tests__/architecture/extension-points-exist.test.ts`, and lists every key with its module, label and one line of description. A missing extension point is a GatoJS bug, not a reason to edit the file.
+A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every `npx gato update` replaces it, so an edit there is lost or conflicts with a security fix. Change behaviour from project files through the keys in `EXTENSION_POINTS.md`: it is generated from each module's `src/features/<x>/extension-points.json`, checked against the code by `src/__tests__/architecture/extension-points-exist.test.ts`, and lists every key with its module, label and one line of description. A missing extension point is a GatoJS bug, not a reason to edit the file.
 
 ## 1. Pick the point
 
@@ -63,7 +63,7 @@ src/gato.config.ts is a seed file shipped by `create` with one setting, `defineG
 - Use only keys listed in `EXTENSION_POINTS.md`. A `stable` key changes only with a `gatoFormat` bump and a release note naming the old and new key; an `experimental` key can change in any release, so cover your use of it with a test.
 - Name everything you add after your module: contribution, override, hook and subscriber ids, your events, commands and permissions are `<your-module>.<name>`.
 - A wrong key fails loudly: `npm run typecheck` rejects it in `defineGatoConfig`, importing the registry throws, and the architecture tests name it. Fix the key; never silence the check.
-- Your module's own points (its nav ids, slots, handles, events, commands, permissions) go into `src/features/<x>/extension-points.json` with `stability` and a one-line `description`; then `npm run gato -- generate`. Never edit `EXTENSION_POINTS.md` or `src/extension-points.generated.ts` by hand.
+- Your module's own points (its nav ids, slots, handles, events, commands, permissions) go into `src/features/<x>/extension-points.json` with `stability` and a one-line `description`; then `npx gato generate`. Never edit `EXTENSION_POINTS.md` or `src/extension-points.generated.ts` by hand.
 - Server code (Prisma, `getOrgContext()`) stays out of `module.ts`, `slots.ts`, `client-slots.ts`, `components.ts`, src/gato.components.ts and src/gato.config.ts; it belongs in `subscribers.ts`, `command-hooks.ts`, `setup.ts` or `services/`.
 - A column for the users table is `defineColumnContribution("users.table.columns", { id, priority, header, cell })` from `@/shared/lib/modules/column-slots`, in `client-slots.ts`. It shows data for the current page only and cannot be sorted, searched or filtered (ADR-114). The cell gets `{ row, organizationId }`. Core has no hook that loads data for all ids of the page: a cell that needs more than `row` loads it itself by `row.id`, so a page makes up to 100 such reads. Keep them small, and check access and `organizationId` on the server.
 - A subscriber, hook or setup that touches data filters by the organization it receives, like any other query.
@@ -82,7 +82,7 @@ An organization receives your event through the `webhooks` module only when you 
 1. Check the payload in `src/features/<x>/events.ts`: ids and facts, no secret, no personal data a receiver does not need. A user event (`userEvent(...)`) cannot be published.
 2. In `src/features/<x>/extension-points.json` set `"stability": "stable"` and `"webhook": true` on the event.
 3. Emit it with `{ tx }` inside the write's transaction, so a crash cannot lose it.
-4. Run `npm run gato -- generate`, then `WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`, and commit the changed `webhook-schemas.project.json` (in GatoJS itself: `webhook-schemas.gato.json`).
+4. Run `npx gato generate`, then `WEBHOOK_SCHEMAS_WRITE=1 npm test -- webhook-schemas-contract`, and commit the changed `webhook-schemas.project.json` (in GatoJS itself: `webhook-schemas.gato.json`).
 
 From then on the payload only grows:
 
@@ -107,7 +107,7 @@ export const mailTransport = defineMailTransport({
 ```
 
 - `id` matches `^[a-z][a-z0-9-]{1,31}$`; `smtp` and `console` are reserved. Operators set `MAIL_PROVIDER=<id>`; an unknown id fails at startup.
-- Put the transport in a project module (`projectModules`) with `src/features/<x>/mail-transport.ts` and `env.ts`; run `npm run gato -- generate`. The variables are validated in `env.ts` (`requiredForProvider("MAIL_PROVIDER", "<id>", [...])`); name secrets `*_API_KEY`, `*_TOKEN` or `*_SECRET` so logs mask them.
+- Put the transport in a project module (`projectModules`) with `src/features/<x>/mail-transport.ts` and `env.ts`; run `npx gato generate`. The variables are validated in `env.ts` (`requiredForProvider("MAIL_PROVIDER", "<id>", [...])`); name secrets `*_API_KEY`, `*_TOKEN` or `*_SECRET` so logs mask them.
 - `detectFrom` is the variable that selects the transport when `MAIL_PROVIDER` is unset (SMTP still wins).
 - `context` carries `sensitive` (turn off click and open tracking), `idempotencyKey`, `attempt`, `signal` and `templateId`. Pass the signal to the vendor call: a direct send aborts it after 30 seconds, a queued send passes the job's signal.
 - `mail-ses` cannot honour `sensitive`: SES has no per-message tracking switch. Keep click and open tracking off on the SES configuration set (`SES_CONFIGURATION_SET`), or SES rewrites the links in password reset and sign-in mail.
@@ -148,7 +148,7 @@ A module adds a tab to the development console from `src/features/<x>/devtools.t
 (`defineDevtoolsTab` is in `@/features/devtools/contracts/devtools-tabs`). The component is a `"use client"` file with a default export
 taking `{ entries, snapshot }`. Record with `devtoolsProbe.record("<x>.<kind>", () => data)` from `@/shared/lib/devtools/probe`
 (`useDevtoolsRecordOnce` in client code); it does nothing without a console and a throw in the builder never reaches your code. Then
-`npm run gato -- generate` writes `src/devtools.generated.ts`.
+`npx gato generate` writes `src/devtools.generated.ts`.
 
 - Ids and kinds start with the module key; a wrong prefix, a duplicate id or a tab with no kinds fails the registry.
 - Put the tab in `devtools.ts`, never in `client-slots.ts`: the client registry ships to production, `devtools.ts` is imported only
@@ -182,8 +182,8 @@ export default defineMessageOverrides({
 ## 3. None fits: eject and ask for a point
 
 1. Check again: search `EXTENSION_POINTS.md` for the module, and read the module's docs on https://docs.gatojs.com.
-2. Tell the user that no extension point covers the change and that ejecting makes the file theirs: `npm run gato -- update` then merges it three-way instead of replacing it.
-3. With their agreement: `npm run gato -- eject <file> --reason "<what the project needs and why no point fits>"`, then make the smallest change. `npm run gato -- doctor --files` lists ejected and modified Gato files.
+2. Tell the user that no extension point covers the change and that ejecting makes the file theirs: `npx gato update` then merges it three-way instead of replacing it.
+3. With their agreement: `npx gato eject <file> --reason "<what the project needs and why no point fits>"`, then make the smallest change. `npx gato doctor --files` lists ejected and modified Gato files.
 4. Draft an issue for `webamigos/gatojs`, titled `Extension point: <what>`: the behaviour the project needs, the ejected file and lines, the kind (slot, handle, event, command hook, config) and the key you would expect (`<module>.<name>`). Show the draft; file it only when the user says so.
 
-Generated files (`src/modules.generated.ts`, `src/modules.client.generated.ts`, `src/extension-points.generated.ts`, `EXTENSION_POINTS.md`) and `gato:*` regions are never edited or ejected: change the manifest or the module files and run `npm run gato -- generate`.
+Generated files (`src/modules.generated.ts`, `src/modules.client.generated.ts`, `src/extension-points.generated.ts`, `EXTENSION_POINTS.md`) and `gato:*` regions are never edited or ejected: change the manifest or the module files and run `npx gato generate`.

@@ -5,7 +5,7 @@ import { navIcons } from "@/nav-icons.generated";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 
 const HOW_TO_FIX =
-  "Run: npm run gato -- generate. It reads module.ts as text: write nav as a literal list in that file, and each icon as a plain string.";
+  "Run: npx gato generate. It reads module.ts as text: write nav as a literal list in that file, and each icon as a plain string.";
 
 const registry: readonly ModuleDef[] = modules;
 

@@ -35,11 +35,11 @@ describe("the Steps section of the gato-new-module skill", () => {
   });
 
   it.each([
-    "npm run gato -- new feature <x>",
-    "npm run gato -- new model",
-    "npm run gato -- new query",
-    "npm run gato -- new command",
-    "npm run gato -- new page",
+    "npx gato new feature <x>",
+    "npx gato new model",
+    "npx gato new query",
+    "npx gato new command",
+    "npx gato new page",
     "--dry-run",
     "--json",
     "What each command writes",
@@ -48,7 +48,7 @@ describe("the Steps section of the gato-new-module skill", () => {
   });
 
   it("leads with the commands before the hand-written steps", () => {
-    const firstCommand = steps.indexOf("npm run gato -- new feature");
+    const firstCommand = steps.indexOf("npx gato new feature");
     expect(firstCommand).toBeGreaterThan(-1);
     expect(firstCommand).toBeLessThan(steps.indexOf("gato-task"));
     expect(firstCommand).toBeLessThan(steps.indexOf("isolation test"));
@@ -56,7 +56,7 @@ describe("the Steps section of the gato-new-module skill", () => {
 
   it("puts What each command writes after the commands and before the rules", () => {
     const writes = steps.indexOf("What each command writes");
-    expect(writes).toBeGreaterThan(steps.indexOf("npm run gato -- new page"));
+    expect(writes).toBeGreaterThan(steps.indexOf("npx gato new page"));
     expect(writes).toBeLessThan(steps.indexOf("gato-task"));
   });
 
@@ -77,7 +77,7 @@ describe("AGENTS.md", () => {
 
   it("starts the New feature or module router row with the new feature command", () => {
     expect(row).toMatch(
-      /^\| New feature or module \| `npm run gato -- new feature <x>`/,
+      /^\| New feature or module \| `npx gato new feature <x>`/,
     );
   });
 
@@ -88,12 +88,12 @@ describe("AGENTS.md", () => {
 
   it("lists gato new in the Commands block", () => {
     expect(squash(agents)).toContain(
-      "npm run gato -- new <kind> <args> # scaffold a feature, model, query, command or page (--dry-run, --json)",
+      "npx gato new <kind> <args> # scaffold a feature, model, query, command or page (--dry-run, --json)",
     );
   });
 
   it("keeps the doctor line in the Commands block", () => {
-    expect(agents).toContain("npm run gato -- doctor --agents");
+    expect(agents).toContain("npx gato doctor --agents");
   });
 });
 

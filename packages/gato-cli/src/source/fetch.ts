@@ -77,21 +77,29 @@ export function sourceLocation(input: {
   kitFlag: string | null;
   envSource: string | undefined;
   state: GatoState;
+  projectDir?: string;
 }): string {
-  const source = input.kitFlag ?? input.envSource ?? input.state.kitRepo;
+  const fromUser = input.kitFlag ?? input.envSource;
+  const source = fromUser ?? input.state.kitRepo;
   if (
     source.startsWith("-") ||
     (!isRemote(source) && looksLikeTransport(source))
   ) {
     throw new Error(`Invalid GatoJS source: ${source}`);
   }
-  return isRemote(source) ? source : resolve(source);
+  if (isRemote(source)) {
+    return source;
+  }
+  return fromUser === undefined
+    ? resolve(input.projectDir ?? "", source)
+    : resolve(source);
 }
 
 export async function resolveSource(input: {
   kitFlag: string | null;
   envSource: string | undefined;
   state: GatoState;
+  projectDir?: string;
   runner: Runner;
   tmpDir: string;
 }): Promise<string> {

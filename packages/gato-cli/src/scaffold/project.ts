@@ -16,7 +16,7 @@ function refusalOutsideProject(projectDir: string): string | null {
     return GATOJS_REPOSITORY_MESSAGE;
   }
   if (!existsSync(join(projectDir, GATO_STATE_PATH))) {
-    return `No ${GATO_STATE_PATH} here: run gato new inside a GatoJS project`;
+    return `No ${GATO_STATE_PATH} here: run npx gato new inside a GatoJS project`;
   }
   return null;
 }

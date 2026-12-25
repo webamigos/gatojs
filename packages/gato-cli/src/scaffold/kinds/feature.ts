@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { commandPrefix } from "../../cli.js";
+import { GATO_COMMAND } from "../../cli.js";
 import {
   ICON_NAME,
   iconSuggestion,
@@ -48,7 +48,7 @@ export const featureKind: ScaffoldKind = {
     icon: { type: "string", default: DEFAULT_ICON },
     "no-page": { type: "boolean", default: false },
   },
-  async plan({ facts, positionals, values, distribution }) {
+  async plan({ facts, positionals, values }) {
     const [feature] = positionals;
     const icon = String(values.icon);
     const problems = [
@@ -124,7 +124,7 @@ export const featureKind: ScaffoldKind = {
       skipped: [],
       toTranslate,
       nextSteps: [
-        `${commandPrefix(distribution)} new model ${feature} <Name>`,
+        `${GATO_COMMAND} new model ${feature} <Name>`,
         "npm run verify",
       ],
       tests: withPage

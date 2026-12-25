@@ -97,16 +97,19 @@ Projects run in light mode by default: tests first and locked, without a mutatio
 
 Add them when a project needs them, remove them when it doesn't. A module only adds files: it never edits core code, because the core learns about it through a generated registry. Each module brings its own database models, screens, translations and tests.
 
-| Module       | What it does                                                                                                                           | Status       |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `audit-logs` | Who changed what, and when, in each organization: a ready audit log page plus one call to record events from your own code             | Ready        |
-| `api-keys`   | Organization API keys with scopes, stored as hashes; your endpoints declare the scopes they need and get the organization from the key | Ready        |
-| `storage`    | Object storage for your own code on local disk or S3-compatible storage, with keys scoped to an organization                           | Experimental |
-| `uploads`    | Organization files with public and private files and image resizing, built on `storage`                                                | Ready        |
-| `encryption` | Per-organization encryption of sensitive fields (AES-256-GCM, one data key per organization under a master key)                        | Ready        |
-| `legal`      | Public terms and privacy pages from your own content, and a cookie banner that appears only when you declare optional cookies          | Ready        |
-| `jobs`       | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page                            | Ready        |
-| MCP          | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7                                                         | Planned      |
+| Module       | What it does                                                                                                                                            | Status       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `audit-logs` | Who changed what, and when, in each organization: a ready audit log page plus one call to record events from your own code                              | Ready        |
+| `api-keys`   | Organization API keys with scopes, stored as hashes; your endpoints declare the scopes they need and get the organization from the key                  | Ready        |
+| `storage`    | Object storage for your own code on local disk or S3-compatible storage, with keys scoped to an organization                                            | Experimental |
+| `uploads`    | Organization files with public and private files and image resizing, built on `storage`                                                                 | Ready        |
+| `encryption` | Per-organization encryption of sensitive fields (AES-256-GCM, one data key per organization under a master key)                                         | Ready        |
+| `legal`      | Public terms and privacy pages from your own content, and a cookie banner that appears only when you declare optional cookies                           | Ready        |
+| `jobs`       | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page                                             | Ready        |
+| `numbering`  | Document numbers such as `REQ/12/01/2027` in your format, without duplicates when many people save at once, with monthly, yearly or fiscal-year periods | Experimental |
+| MCP          | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7                                                                          | Planned      |
+
+In a project, after `npm install`:
 
 ```bash
 npx gato add uploads

@@ -63,7 +63,11 @@ function args(overrides: Partial<UpdateArgs> = {}): UpdateArgs {
 
 function run(
   overrides: Partial<UpdateArgs> = {},
-  options: { bundleKitDir?: string; envSource?: string } = {},
+  options: {
+    bundleKitDir?: string;
+    envSource?: string;
+    afterUpdate?: () => Promise<void>;
+  } = {},
 ) {
   return updateFromSource({
     projectDir: dir,
@@ -73,6 +77,7 @@ function run(
     runner,
     log,
     tmpRoot,
+    afterUpdate: options.afterUpdate,
   });
 }
 
@@ -380,5 +385,78 @@ describe("updateFromSource — --from-source", () => {
     expect(callsOf("node")).toEqual([]);
     expect(await snapshotDir(dir, IGNORE)).toEqual(before);
     expect(await readdir(tmpRoot)).toEqual([]);
+  });
+});
+
+describe("updateFromSource — afterUpdate", () => {
+  let authWhenCalled: string[];
+  let afterUpdate: ReturnType<typeof vi.fn<() => Promise<void>>>;
+
+  beforeEach(() => {
+    authWhenCalled = [];
+    afterUpdate = vi.fn<() => Promise<void>>(async () => {
+      authWhenCalled.push(await readAuth());
+    });
+  });
+
+  it("runs once after an update done by the bundle of the target version", async () => {
+    const bundleKitDir = await cloneTag("0.2.0");
+    expect(await run({}, { bundleKitDir, afterUpdate })).toEqual({
+      exitCode: 0,
+    });
+    expect(authWhenCalled).toEqual([UPDATED_AUTH]);
+  });
+
+  it("runs once after an update with --from-source", async () => {
+    const fromKit = await cloneTag("0.2.0");
+    expect(
+      await run({ fromKit }, { bundleKitDir: fromKit, afterUpdate }),
+    ).toEqual({ exitCode: 0 });
+    expect(authWhenCalled).toEqual([UPDATED_AUTH]);
+  });
+
+  it("runs once after an update that ended with conflicts and keeps exit code 1", async () => {
+    await writeFile(join(dir, AUTH_MODULE), "export default { mine: true };\n");
+    await exec("git", ["commit", "-qam", "mine", "--no-verify"], { cwd: dir });
+    const fromKit = await cloneTag("0.2.0");
+    expect(
+      await run({ fromKit }, { bundleKitDir: fromKit, afterUpdate }),
+    ).toEqual({ exitCode: 1 });
+    expect(authWhenCalled).toHaveLength(1);
+    expect(authWhenCalled[0]).toContain("<<<<<<<");
+  });
+
+  it("does not run after a dry run with --from-source", async () => {
+    const fromKit = await cloneTag("0.2.0");
+    expect(
+      await run(
+        { fromKit, dryRun: true },
+        { bundleKitDir: fromKit, afterUpdate },
+      ),
+    ).toEqual({ exitCode: 0 });
+    expect(afterUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not run after a handover to the target bundle", async () => {
+    expect(await run({}, { afterUpdate })).toEqual({ exitCode: 0 });
+    expect(callsOf("node")).toHaveLength(1);
+    expect(afterUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not run when the target bundle fails after a handover", async () => {
+    runner.mockImplementation(async (command, commandArgs, cwd) => {
+      if (command !== "git") throw new Error("node exited with code 1");
+      await spawnRunner(command, commandArgs, cwd);
+    });
+    expect(await run({}, { afterUpdate })).toEqual({ exitCode: 1 });
+    expect(afterUpdate).not.toHaveBeenCalled();
+  });
+
+  it("does not run when the update throws", async () => {
+    const fromKit = await cloneTag("0.1.0");
+    await expect(
+      run({ fromKit }, { bundleKitDir: fromKit, afterUpdate }),
+    ).rejects.toThrow(/0\.1\.0.*0\.2\.0/);
+    expect(afterUpdate).not.toHaveBeenCalled();
   });
 });

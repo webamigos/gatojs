@@ -513,7 +513,7 @@ export async function findExtensionPointProblems(
     CATALOG_FILE,
   );
   if (imported === null) {
-    return [`${CATALOG_FILE}: missing; run npm run gato -- generate`];
+    return [`${CATALOG_FILE}: missing; run npx gato generate`];
   }
   const catalog = imported.extensionPoints ?? {};
   const modules = await moduleDeclarations(root);

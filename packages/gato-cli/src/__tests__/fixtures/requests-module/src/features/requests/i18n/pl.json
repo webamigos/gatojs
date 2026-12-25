@@ -1,0 +1,16 @@
+{
+  "nav": "Wnioski",
+  "title": "Wnioski",
+  "empty": "Nie ma jeszcze wniosków",
+  "search": "Szukaj po numerze lub tytule",
+  "field-title": "Tytuł",
+  "field-number": "Numer",
+  "field-created": "Utworzono",
+  "number-hint": "Zostaw puste, aby użyć następnego numeru: {number}. Może się on zmienić, zanim zapiszesz.",
+  "create": "Dodaj wniosek",
+  "created-success": "Zapisano wniosek {number}",
+  "permission-set-number": "Ręczne wpisywanie numerów wniosków",
+  "errors": {
+    "create-failed": "Nie udało się zapisać wniosku"
+  }
+}

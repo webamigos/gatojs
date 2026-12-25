@@ -214,7 +214,7 @@ export function parseDoctorArgs(argv: string[]): DoctorArgs {
   });
   assertMaxPositionals(positionals, 0);
   if (!values.files && !values.jobs && !values.agents) {
-    throw new Error("Run gato doctor with --files, --jobs or --agents");
+    throw new Error("Run npx gato doctor with --files, --jobs or --agents");
   }
   return { files: values.files, jobs: values.jobs, agents: values.agents };
 }
@@ -234,7 +234,9 @@ export function parseLocalesArgs(argv: string[]): LocalesArgs {
   if (first === "fill") {
     const [, code] = positionals;
     if (code === undefined) {
-      throw new Error("Specify the locale to fill: gato locales fill <code>");
+      throw new Error(
+        "Specify the locale to fill: npx gato locales fill <code>",
+      );
     }
     assertMaxPositionals(positionals, 2);
     if (defaultLocale !== null) {

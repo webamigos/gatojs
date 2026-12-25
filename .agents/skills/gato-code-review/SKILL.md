@@ -53,6 +53,14 @@ A call to a backend service (`defineExternalService`, `src/shared/lib/external-s
 - Deleting an organization reaches the service: a subscriber of `organizations.deleted` enqueues a system job.
 - Tests use `fakeExternalService`, never a mock of the client, and compare two organizations. Example: `src/shared/lib/external-services/__tests__/example-module.test.ts`.
 
+A document number (`numbering`, ADR-116):
+
+- `nextNumber` or `claimNumber` and the write of the record use the same `tx` of `prisma.$transaction`. No slow work after them (mail, HTTP, a file, a job without `tx`): the counter stays locked until the transaction ends.
+- No check of uniqueness in code (`findFirst` before the save, `count() + 1`, `max + 1`): `@@unique([organizationId, <field>])` decides. `withUniqueNumber` goes around `$transaction`, and nothing inside catches the unique error.
+- The module checks no permission: `can(...)` comes before `claimNumber` and `raiseSequence`, on the server, also when the form hides the field.
+- One key per model and field. An import, or a change of `reset` or `yearStartsIn`, calls `raiseSequence`. No `isolationLevel` on the transaction.
+- A `day` from input is validated. A form that shows `previewNextNumber` says that the number can change.
+
 ## 3. Service mode
 
 - A command on organization data has the signature `(input: unknown, confirmation?: unknown)` and, right after `getOrgContext()`/`requireModuleAccess()`, calls `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`) before the first Prisma access.
@@ -81,10 +89,10 @@ What `src/__tests__/server-entrypoints-guard.test.ts` does not see, so read it y
 
 ## 4. Generated files and module boundaries
 
-- `src/modules.generated.ts`, `src/modules.client.generated.ts` and the `gato:*:start/end` regions are not edited by hand. After a module change: `npm run gato -- generate` and no diff in those files.
+- `src/modules.generated.ts`, `src/modules.client.generated.ts` and the `gato:*:start/end` regions are not edited by hand. After a module change: `npx gato generate` and no diff in those files.
 - A module does not change core files. A relation to `User` or `Organization` goes through `schemaRelations` in the manifest, not through an edit of `prisma/schema/auth.prisma` or `prisma/schema/organizations.prisma`.
 - A new project feature has an entry in `projectModules` in `.gato/state.json`.
-- A Gato file is changed only through an extension point from `EXTENSION_POINTS.md` or after `npm run gato -- eject <file> --reason "<why>"`; `npm run gato -- doctor --files` lists the rest.
+- A Gato file is changed only through an extension point from `EXTENSION_POINTS.md` or after `npx gato eject <file> --reason "<why>"`; `npx gato doctor --files` lists the rest.
 
 ## 5. Tests
 

@@ -58,20 +58,143 @@ describe("migrateCliDependency (M4)", () => {
     });
   });
 
-  it("does not add an absent entry", () => {
+  it("adds a missing entry with a caret on the running version and keeps the other entries", () => {
     expect(
-      migrateCliDependency({ devDependencies: { vitest: "^4.0.0" } }, "0.21.0"),
+      migrateCliDependency(
+        {
+          name: "acme-shop",
+          dependencies: { zod: "^4.3.6" },
+          devDependencies: { vitest: "^4.0.0" },
+        },
+        "0.21.0",
+      ),
     ).toEqual({
-      pkg: { devDependencies: { vitest: "^4.0.0" } },
+      pkg: {
+        name: "acme-shop",
+        dependencies: { zod: "^4.3.6" },
+        devDependencies: { vitest: "^4.0.0", "gato-cli": "^0.21.0" },
+      },
+      changed: true,
+    });
+  });
+
+  it("adds devDependencies to a package.json without them", () => {
+    expect(migrateCliDependency({ name: "acme-shop" }, "0.21.0")).toEqual({
+      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "^0.21.0" } },
+      changed: true,
+    });
+  });
+
+  it.each([
+    [
+      "before the first later key",
+      { "@types/node": "^22", vitest: "^4.0.0", yaml: "^2.0.0" },
+      ["@types/node", "gato-cli", "vitest", "yaml"],
+    ],
+    [
+      "last without a later key",
+      { "@types/node": "^22", eslint: "^9.0.0" },
+      ["@types/node", "eslint", "gato-cli"],
+    ],
+    [
+      "first when every key is later",
+      { vitest: "^4.0.0", yaml: "^2.0.0" },
+      ["gato-cli", "vitest", "yaml"],
+    ],
+    [
+      "between a prefix and a longer name",
+      { gato: "^1.0.0", "gato-cli-extra": "^1.0.0" },
+      ["gato", "gato-cli", "gato-cli-extra"],
+    ],
+    [
+      "before the first later key of an unsorted list, which stays unsorted",
+      { yaml: "^2.0.0", "@types/node": "^22", vitest: "^4.0.0" },
+      ["gato-cli", "yaml", "@types/node", "vitest"],
+    ],
+    [
+      "after an earlier unsorted pair",
+      { eslint: "^9.0.0", "@types/node": "^22", vitest: "^4.0.0" },
+      ["eslint", "@types/node", "gato-cli", "vitest"],
+    ],
+  ])("places a missing entry %s", (_name, devDependencies, keys) => {
+    const { pkg } = migrateCliDependency({ devDependencies }, "0.21.0");
+    expect(Object.keys(pkg.devDependencies as object)).toEqual(keys);
+    expect(pkg.devDependencies).toEqual({
+      ...devDependencies,
+      "gato-cli": "^0.21.0",
+    });
+  });
+
+  it("keeps the place of a moved range among unsorted keys", () => {
+    const { pkg } = migrateCliDependency(
+      {
+        devDependencies: {
+          yaml: "^2.0.0",
+          "gato-cli": "^0.20.0",
+          "@types/node": "^22",
+        },
+      },
+      "0.21.0",
+    );
+    expect(Object.entries(pkg.devDependencies as object)).toEqual([
+      ["yaml", "^2.0.0"],
+      ["gato-cli", "^0.21.0"],
+      ["@types/node", "^22"],
+    ]);
+  });
+
+  it.each([["dev"], ["0.0.0-test"], ["0.21.0-beta.1"], [""]])(
+    "adds a missing entry with any version when the running version %j is not plain x.y.z",
+    (running) => {
+      expect(migrateCliDependency({ devDependencies: {} }, running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": "*" } },
+        changed: true,
+      });
+    },
+  );
+
+  it.each([["^0.20.0"], ["^0.21.0"], ["*"]])(
+    "leaves gato-cli %s declared only in dependencies and adds no second entry",
+    (range) => {
+      expect(
+        migrateCliDependency(
+          {
+            dependencies: { "gato-cli": range },
+            devDependencies: { vitest: "^4.0.0" },
+          },
+          "0.21.0",
+        ),
+      ).toEqual({
+        pkg: {
+          dependencies: { "gato-cli": range },
+          devDependencies: { vitest: "^4.0.0" },
+        },
+        changed: false,
+      });
+    },
+  );
+
+  it("adds no devDependencies when gato-cli is in dependencies", () => {
+    expect(
+      migrateCliDependency({ dependencies: { "gato-cli": "*" } }, "0.21.0"),
+    ).toEqual({
+      pkg: { dependencies: { "gato-cli": "*" } },
       changed: false,
     });
   });
 
-  it("does not add devDependencies to a package.json without them", () => {
-    expect(migrateCliDependency({ name: "acme-shop" }, "0.21.0")).toEqual({
-      pkg: { name: "acme-shop" },
+  it("a second pass after adding the entry changes nothing", () => {
+    const first = migrateCliDependency({ name: "acme-shop" }, "0.21.0");
+    expect(migrateCliDependency(first.pkg, "0.21.0")).toEqual({
+      pkg: { name: "acme-shop", devDependencies: { "gato-cli": "^0.21.0" } },
       changed: false,
     });
+  });
+
+  it("does not modify a package.json without the entry", () => {
+    const input = { devDependencies: { vitest: "^4.0.0" } };
+    migrateCliDependency(input, "0.21.0");
+    expect(input).toEqual({ devDependencies: { vitest: "^4.0.0" } });
   });
 
   it("a second pass changes nothing", () => {
@@ -129,7 +252,9 @@ describe("migrateCliDependency (M4)", () => {
     ["^0.19.0 || ^0.20.0"],
     ["latest"],
     ["workspace:*"],
-    ["*"],
+    ["file:../gato-cli-0.20.0.tgz"],
+    ["git+https://github.com/webamigos/gatojs.git#v0.20.0"],
+    ["github:webamigos/gatojs"],
   ])("leaves the range %s it cannot parse unchanged", (range) => {
     expect(migrateCliDependency(dependency(range), "0.21.0")).toEqual({
       pkg: { devDependencies: { "gato-cli": range } },
@@ -156,6 +281,26 @@ describe("migrateCliDependency (M4)", () => {
     (running) => {
       expect(migrateCliDependency(dependency("^0.20.0"), running)).toEqual({
         pkg: { devDependencies: { "gato-cli": "^0.20.0" } },
+        changed: false,
+      });
+    },
+  );
+
+  it.each([
+    ["0.42.0", "^0.42.0"],
+    ["1.0.0", "^1.0.0"],
+  ])("replaces * with a caret on the running %s", (running, expected) => {
+    expect(migrateCliDependency(dependency("*"), running)).toEqual({
+      pkg: { devDependencies: { "gato-cli": expected } },
+      changed: true,
+    });
+  });
+
+  it.each([["dev"], ["0.0.0-test"], [""]])(
+    "leaves * when the running version %j is not plain x.y.z",
+    (running) => {
+      expect(migrateCliDependency(dependency("*"), running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": "*" } },
         changed: false,
       });
     },
@@ -208,6 +353,16 @@ describe("migrateCliDependency (M4)", () => {
     "a running version above the range raises it to a caret on that version",
     ({ range, running }) => {
       expect(migrateCliDependency(dependency(range), running)).toEqual({
+        pkg: { devDependencies: { "gato-cli": `^${running}` } },
+        changed: true,
+      });
+    },
+  );
+
+  test.prop([versionArbitrary])(
+    "a missing entry is added with a caret on the running version",
+    (running) => {
+      expect(migrateCliDependency({}, running)).toEqual({
         pkg: { devDependencies: { "gato-cli": `^${running}` } },
         changed: true,
       });

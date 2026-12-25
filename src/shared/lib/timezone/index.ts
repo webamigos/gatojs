@@ -1,4 +1,5 @@
 export {
+  calendarDayInTimeZone,
   DEFAULT_TIMEZONE,
   endOfDayInTimeZone,
   isCalendarDay,

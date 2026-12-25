@@ -1,0 +1,4 @@
+{
+  "stability": "experimental",
+  "description": "Document numbers in a set format, with a counter per organization, key and period"
+}

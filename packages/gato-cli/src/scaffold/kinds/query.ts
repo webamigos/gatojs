@@ -1,4 +1,4 @@
-import { commandPrefix } from "../../cli.js";
+import { GATO_COMMAND } from "../../cli.js";
 import { existingFeatureNameProblem, kebabNameProblem } from "../names.js";
 import { addRowType } from "../templates/contracts.js";
 import { queryExportName, queryTemplate } from "../templates/query.js";
@@ -24,11 +24,11 @@ export const queryKind: ScaffoldKind = {
     kind: { type: "string", default: "list" },
     model: { type: "string" },
   },
-  async plan({ facts, positionals, values, distribution }) {
+  async plan({ facts, positionals, values }) {
     const [feature, name] = positionals;
     const kind = String(values.kind);
     const problems = [
-      await existingFeatureNameProblem(feature, facts, distribution),
+      await existingFeatureNameProblem(feature, facts),
       kebabNameProblem("Query", name),
       kindProblem(kind, QUERY_KINDS),
     ].filter((problem) => problem !== null);
@@ -38,7 +38,7 @@ export const queryKind: ScaffoldKind = {
     const binding = await bindModel(facts.projectDir, {
       feature,
       requested: values.model as string | undefined,
-      noModelProblem: `Feature ${feature} has no model; run: ${commandPrefix(distribution)} new model ${feature} <Name>`,
+      noModelProblem: `Feature ${feature} has no model; run: ${GATO_COMMAND} new model ${feature} <Name>`,
     });
     if ("problem" in binding) {
       return { refused: [binding.problem] };

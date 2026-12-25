@@ -21,7 +21,7 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 **better-auth** has tables in `prisma/schema/auth.prisma` and `prisma/schema/organizations.prisma`, configuration in `src/shared/lib/auth/` and the `admin` and `organization` plugins.
 
 - Look in the changelog for new and changed model fields. A schema change needs a migration: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
-- Don't change the `gato:relations` regions by hand. Module relations come from `schemaRelations` in the manifests and `npm run gato -- generate` writes them.
+- Don't change the `gato:relations` regions by hand. Module relations come from `schemaRelations` in the manifests and `npx gato generate` writes them.
 - Ids: `advanced.database.generateId` in `src/shared/lib/auth/index.ts` must stay `"uuid"`, because the id columns are native `uuid`. After an upgrade check that new id paths (`forceAllowId`, `encodeDeterministicId`, other places that build an id) still produce UUIDs, and run `npm run test:integration`; a 32-character id fails on the column.
 - The `before` hook on `/admin/*` (protection of `superadmin` accounts) compares better-auth endpoint paths with the `ADMIN_TARGET_PATHS` list (`src/shared/lib/auth/admin-access.ts`). Renamed paths in a new version switch the protection off silently: compare the list with the `admin` plugin's endpoints.
 - `membershipLimit` of the `organization` plugin is a function on purpose: better-auth uses a number also as the default page size of member lists. After an upgrade `organization-member-limit.test.ts` (`src/shared/lib/auth/__tests__/`) must still show a page of 100.
@@ -38,7 +38,7 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 ## GatoJS or project
 
 - **In a project:** the upgrade is a local change. No tool carries fixes from GatoJS into an existing project. If the upgrade needs a code fix that would help other projects, send it as a PR to the `webamigos/gatojs` repo.
-- **In GatoJS:** every dependency has an owner in a `gato/modules/<x>.json` manifest. Change the version in `package.json` (with the lockfile) and in the owner's manifest in the same section, bump the module `version`, run `npm run gato -- state sync`. The ownership test in the CLI gate stops a forgotten manifest. Details: https://docs.gatojs.com/contributing/kit-repository.
+- **In GatoJS:** every dependency has an owner in a `gato/modules/<x>.json` manifest. Change the version in `package.json` (with the lockfile) and in the owner's manifest in the same section, bump the module `version`, run `npx gato state sync`. The ownership test in the CLI gate stops a forgotten manifest. Details: https://docs.gatojs.com/contributing/kit-repository.
 
 ## Report
 

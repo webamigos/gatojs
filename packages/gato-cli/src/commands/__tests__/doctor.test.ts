@@ -137,25 +137,24 @@ describe("doctorFilesReport", () => {
     );
   });
 
-  it("uses the npm run gato -- prefix in next steps for the wa command", () => {
+  it("uses the npx gato prefix in next steps", () => {
     const output = text(
       doctorFilesReport(report({ modified: ["src/a.ts"] }), {
         mode: "warn",
-        cli: "npm run gato --",
+        cli: "npx gato",
       }).lines,
     );
-    expect(output).toContain("npm run gato -- eject --undo src/a.ts");
-    expect(output).toContain('npm run gato -- eject src/a.ts --reason "<why>"');
-    expect(output).not.toContain("gato eject");
+    expect(output).toContain("npx gato eject --undo src/a.ts");
+    expect(output).toContain('npx gato eject src/a.ts --reason "<why>"');
   });
 
-  it("prints the revert hint with git checkout HEAD for the wa command", () => {
+  it("prints the revert hint with git checkout HEAD after npx gato eject --undo", () => {
     const lines = doctorFilesReport(report({ modified: ["src/x.ts"] }), {
       mode: "warn",
-      cli: "npm run gato --",
+      cli: "npx gato",
     }).lines;
     expect(lines).toContain(
-      "    revert: npm run gato -- eject --undo src/x.ts (or git checkout HEAD -- src/x.ts)",
+      "    revert: npx gato eject --undo src/x.ts (or git checkout HEAD -- src/x.ts)",
     );
     expect(text(lines)).not.toContain("git checkout -- src/x.ts");
   });
@@ -532,8 +531,8 @@ describe("doctorFiles", () => {
     const dir = await makeTempDir();
     await writeState(dir, stateWith());
     await writeProjectFile(dir, "src/a.ts", "y");
-    await doctorFiles({ projectDir: dir, cli: "npm run gato --", log });
-    expect(logged()).toContain("npm run gato -- eject --undo src/a.ts");
+    await doctorFiles({ projectDir: dir, cli: "npx gato", log });
+    expect(logged()).toContain("npx gato eject --undo src/a.ts");
   });
 
   it("rejects instead of reporting deleted when a Gato path cannot be read", async () => {

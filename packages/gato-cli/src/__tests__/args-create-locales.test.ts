@@ -119,9 +119,9 @@ describe("parseCreateArgs: --locales and --default-locale", () => {
 
 describe("gato create usage", () => {
   it("documents --locales <codes> and --default-locale <code>", () => {
-    const line = usage("npm")
+    const line = usage()
       .split("\n")
-      .find((text) => text.startsWith("  gato create <dir>"));
+      .find((text) => text.startsWith("  npx gato-cli@latest create <dir>"));
     expect(line).toContain("--locales <codes>");
     expect(line).toContain("--default-locale <code>");
   });

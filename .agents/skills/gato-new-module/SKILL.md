@@ -12,7 +12,7 @@ The full walk-through on the `notes` example: https://docs.gatojs.com/guides/bui
 - **Project feature** (default): code for this client only. An entry in `projectModules` in `.gato/state.json`, just a `manifest`, no version or hashes. `gato state sync` leaves it alone.
 - **GatoJS module**: a feature many projects need. It is built in the `webamigos/gatojs` repo as `gato/modules/<x>.json`, with a version and an owner for every file and dependency (https://docs.gatojs.com/contributing/new-kit-module).
 
-In neither case does a module edit core files. Change core behaviour (a slot, a component override, an event, a command hook, configuration) through the keys in `EXTENSION_POINTS.md`, following the `gato-extend` skill (`.agents/skills/gato-extend/SKILL.md`). Describe the module's own points (navigation ids, slots, events, commands, permissions) in `src/features/<x>/extension-points.json` and run `npm run gato -- generate`.
+In neither case does a module edit core files. Change core behaviour (a slot, a component override, an event, a command hook, configuration) through the keys in `EXTENSION_POINTS.md`, following the `gato-extend` skill (`.agents/skills/gato-extend/SKILL.md`). Describe the module's own points (navigation ids, slots, events, commands, permissions) in `src/features/<x>/extension-points.json` and run `npx gato generate`.
 
 ## 2. Steps
 
@@ -21,11 +21,11 @@ Run `npm run task:mode` first.
 Then scaffold the boilerplate with `gato new` and write the logic by hand:
 
 ```bash
-npm run gato -- new feature <x> [--icon <lucide-name>] [--no-page]
-npm run gato -- new model <x> <Name> [--table <name>]
-npm run gato -- new query <x> <name> [--kind list|get] [--model <Name>]
-npm run gato -- new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]
-npm run gato -- new page <x> <path> [--query <name>]
+npx gato new feature <x> [--icon <lucide-name>] [--no-page]
+npx gato new model <x> <Name> [--table <name>]
+npx gato new query <x> <name> [--kind list|get] [--model <Name>]
+npx gato new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]
+npx gato new page <x> <path> [--query <name>]
 ```
 
 - `--dry-run` prints the plan (files to create, files to edit, refusals) and writes nothing; run it first.
@@ -46,8 +46,8 @@ Then the hand-written steps, which the commands do not replace:
 
 1. **Directory and definition:** `src/features/<x>/module.ts` with `export default defineModule({...})`, strings in `src/features/<x>/i18n/<locale>.json` for every language in `locales` in `.gato/state.json`. Optionally `src/features/<x>/env.ts` (`envSchema`), `src/features/<x>/auth.ts`, `src/features/<x>/auth-client.ts`, `src/features/<x>/mail-transport.ts` (a mail provider: `defineMailTransport`, see the `gato-extend` skill), `src/features/<x>/signup.ts` (client-safe `defineSignupFields([...])`: fields and consents on the sign-up form) and `src/features/<x>/signup.server.ts` (`defineSignupHandler`: stores the module's own values after the user is created; worker-safe, no Next or React).
    A module that cannot work without another one names it in `requires: ["jobs"]`, in `module.ts` and in the manifest: `module.ts` stops the start when `src/gato.config.ts` disables the needed module, the manifest of a GatoJS module makes `gato add` install it, and a project manifest is refused while it is not installed.
-2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npm run gato -- generate` prints `No changes` and the feature does not reach the registry.
-3. `npm run gato -- generate`. Don't fix generated files or `gato:*` regions by hand.
+2. **`projectModules` entry:** the key equals `manifest.name`, `files` has the pattern `src/features/<x>/**`. Without the entry `npx gato generate` prints `No changes` and the feature does not reach the registry.
+3. `npx gato generate`. Don't fix generated files or `gato:*` regions by hand.
 4. **Schema:** the model in its own file `prisma/schema/<x>.prisma`, with `id String @id @default(uuid(7)) @db.Uuid`, a required `organizationId String @map("organization_id") @db.Uuid` (every foreign key is `@db.Uuid`; the architecture test `prisma-ids-are-native-uuids` fails otherwise), an `@@index([organizationId])` index and a relation to `Organization` with `onDelete: Cascade`. Declare the back-relation field on `Organization` (or `User`) in the manifest's `schemaRelations`; the generator writes it. Prisma generates the id, so a raw SQL insert passes `newId()` from `@/shared/lib/ids`, and contracts validate ids from clients with `idSchema` from the same place (a malformed id then behaves like an unknown one). A model with a scalar `organizationId` is covered by the organization guard automatically: a query without an `organizationId` filter, or for another organization than the one of the request, throws `TenantScopeError`. Give every domain table an `organizationId`, also a child table such as invoice lines: the guard does not check a table without it. A foreign key between two such tables is composite, so the database refuses a link to another organization: `@@unique([organizationId, id])` on the parent and `@relation(fields: [organizationId, customerId], references: [organizationId, id])` on the child.
 5. **Migration:** `npx prisma migrate dev --name <name>`, then `npm run db:generate` (`migrate dev` does not generate the client). The project commits the migration directory; GatoJS does not commit migrations.
 6. **Contracts:** types and Zod schemas in `contracts/`.
@@ -128,13 +128,58 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
    - Show "nothing here yet" only without a search and a filter. `DataTable` shows "No results" itself.
 5. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 
+## A document number
+
+A number such as `REQ/12/01/2027` comes from the `numbering` module (`npx gato add numbering`, then a migration). Never `count() + 1` or `max + 1`: two saves at once get the same number. Why it works this way: ADR-116.
+
+1. **Requires:** `requires: ["numbering"]` in `module.ts` and in the manifest.
+2. **Model:** a text field and `@@unique([organizationId, number])` with its default name. Without the constraint the definition does not compile; with a `map:` of your own the person does not see "already taken".
+3. **Definition**, one key per model and field, in `src/features/<x>/<x>-numbers.ts`:
+
+   ```ts
+   import { defineNumbering } from "@/features/numbering/define-numbering";
+
+   export const requestNumbers = defineNumbering({
+     key: "requests.request",
+     model: "Request",
+     field: "number",
+     format: "REQ/{n}/{MM}/{YYYY}",
+     reset: "monthly",
+     manual: "format",
+   });
+   ```
+
+   Leave out `manual` when nobody may type a number.
+
+4. **Command:** take the number and save the record with the same `tx`; `withUniqueNumber` goes around the transaction:
+
+   ```ts
+   const request = await withUniqueNumber(requestNumbers, () =>
+     prisma.$transaction(async (tx) => {
+       const { number } = await nextNumber(tx, context, requestNumbers);
+       return tx.request.create({
+         data: { organizationId: context.organizationId, number, title },
+         select: { id: true, number: true },
+       });
+     }),
+   );
+   ```
+
+   - The counter is locked until the transaction ends: no mail, HTTP or other slow work in it. Keep the default isolation level.
+   - The module checks no permission. A typed number goes through `claimNumber` after `can(context, "<x>.set-number")`; `raiseSequence` needs a check too.
+   - A document with its own date passes `{ day: "2027-01-20" }`, validated with `z.iso.date()`.
+   - After an import, and before a change of `reset` or `yearStartsIn`, call `raiseSequence` once per period.
+
+5. **UI:** `previewNextNumber` reserves nothing, so say that the number can change until the record is saved. Sort the list by `createdAt`, not by the number.
+6. **Tests:** two organizations both get number 1; 20 saves at once give 1 to 20; a failed save leaves the counter alone; a typed number without the permission, and one that is taken.
+
 ## Extending the user
 
 `User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:
 
 - **User-global facts** (phone, bio, locale preference): `UserProfile { userId @unique }` in `prisma/schema/<x>.prisma`, `onDelete: Cascade` to `User`, read with the session `userId`.
 - **Facts about a member in one organization** (department, rate): a model with `organizationId` and `userId`, `@@unique([organizationId, userId])`; the tenant-scope guard applies; clean up on `organizations.member-removed`.
-- Add only the back-relation to `User` through `schemaRelations` in the manifest (`{ "model": "User", "field": "profile UserProfile?" }`), then `npm run gato -- generate`. A scalar column on `User` is not a relation: put it in your own model. Every relation to `User` needs `onDelete: Cascade` or `SetNull`; otherwise a refused sign-up cannot be cleaned up.
+- Add only the back-relation to `User` through `schemaRelations` in the manifest (`{ "model": "User", "field": "profile UserProfile?" }`), then `npx gato generate`. A scalar column on `User` is not a relation: put it in your own model. Every relation to `User` needs `onDelete: Cascade` or `SetNull`; otherwise a refused sign-up cannot be cleaned up.
 - **Collect it at sign-up:** declare the field in `signup.ts` and store it in `signup.server.ts`; the handler gets only my module's values, runs after the user and membership exist, and a failure undoes the sign-up (make it idempotent). Side effects of a sign-up (mail, CRM) belong in this `defineSignupHandler` or in a subscriber of `auth.signed-up`, not in a `user.create.after` database hook, which also runs for a sign-up that is refused afterwards. Admin invites skip the form, so `required` means required on self sign-up.
 - React to identity changes through events (`auth.signed-up`, `organizations.member-added`, `account.profile-updated`, `users.banned`) and better-auth `after` hooks; change behaviour with command `before` hooks (`users.*`); show your data through slots (`account.sections`, `users.table.columns`). See `gato-extend`.
 - **Self-service settings** (a signed-in user changes their own data): a command with `access: "self"` through `defineCommand`, not a hand-written action with `requireUser()`. `run` gets a `SelfContext` (`userId`, `userRole`, `impersonatedBy`; no organization), read without the cookie cache; filter by `context.userId` and never take a user id or `organizationId` from the input. Set `blockedWhenImpersonating` explicitly (`true` for sensitive data). There is no `permission` and no service-mode confirmation: export `(input)` returning `runCommand(command, input, undefined)` and call it from the UI directly. It may emit only user events (`userEvent(...)` with `userId`) about the signed-in user. Model: `src/features/account/services/commands/update-account-name-command.ts` (ADR-101).
@@ -142,7 +187,7 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
 
 ## An endpoint for an API key
 
-An external system calls the app with an organization API key. Such an endpoint is an `apiKeyRoute` under `/api/v1`. Needs the `api-keys` module (`npm run gato -- add api-keys`). A GatoJS module that ships such an endpoint names it in `requires`. Why it works this way: ADR-112.
+An external system calls the app with an organization API key. Such an endpoint is an `apiKeyRoute` under `/api/v1`. Needs the `api-keys` module (`npx gato add api-keys`). A GatoJS module that ships such an endpoint names it in `requires`. Why it works this way: ADR-112.
 
 1. **Scope:** declare it in `module.ts`, with the label in every locale file of the module. A scope that no enabled module declares gives `403` for every key. A key gets its scopes when it is created, so an old key never gets a new scope: create a new key.
 
@@ -227,7 +272,7 @@ Try it: create a key with the scope on the "API keys" page, then `curl -i -H "Au
 ## 4. Pitfalls
 
 - An address that a user typed is called only with `safeFetch(url, init, outboundPolicy(gatoConfig, env.TARGET_ENV))` from `@/shared/lib/outbound`, in a job, never with `fetch`: it refuses internal addresses, checks DNS on every call, follows no redirects and has time and size limits. Check the address with `checkOutboundUrl` when you save it. `safeFetch` sends only `POST`.
-- Prisma reports a missing back-relation and suggests `prisma format` or a manual edit. Do neither: add `schemaRelations` and run `npm run gato -- generate`.
+- Prisma reports a missing back-relation and suggests `prisma format` or a manual edit. Do neither: add `schemaRelations` and run `npx gato generate`.
 - No `npm run db:generate` after a migration: TypeScript doesn't know the model (`Property '<x>' does not exist on type 'PrismaClient'`).
 - A cross-organization read, and raw SQL, only through `withoutTenantScope(reason, fn)` with a reason. Usually this means a missing filter, not a need for an exception. A page needs the exit even when it works without one: another component may set the organization scope first. A subscriber that looks up all organizations of a user needs it too.
 - "is outside the organization of this request": the query names another organization, or a list in `include` or `select` has no filter of its own. Add `where: { organizationId }` to the list. A to-one relation such as `include: { customer: true }` needs none.

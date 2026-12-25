@@ -82,7 +82,6 @@ async function expectRefusal(dir: string, name: string, problem: string) {
   const outcome = await runNew({
     argv: ["feature", name],
     projectDir: dir,
-    distribution: "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -146,7 +145,6 @@ describe("gato new feature: a name that is already a route", () => {
     const outcome = await runNew({
       argv: ["feature", "admin", "--json"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });
@@ -164,7 +162,6 @@ describe("gato new feature: a name that is already a route", () => {
     const outcome = await runNew({
       argv: ["feature", "notes"],
       projectDir: dir,
-      distribution: "bundle",
       kinds: SCAFFOLD_KINDS,
       runGenerate,
     });

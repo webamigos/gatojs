@@ -39,7 +39,8 @@
     "src/shared/lib/delete-in-batches.ts",
     "src/features/webhooks/services/",
     "src/features/webhooks/contracts/webhook.schemas.ts",
-    "src/features/webhooks/contracts/same-events.ts"
+    "src/features/webhooks/contracts/same-events.ts",
+    "src/features/numbering/"
   ],
   "allowed": [
     {

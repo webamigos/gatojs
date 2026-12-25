@@ -22,6 +22,7 @@ Module descriptions: [docs.gatojs.com/modules/overview](https://docs.gatojs.com/
 | `audit-logs` | The organization's event log: the `AuditLog` model, the `/audit-log` page, the `<AuditTrail>` component, membership events. Changes to user accounts go to a separate `AccountAuditLog` table. Retention is a daily schedule, `audit-logs.prune-daily` (365 days by default). It is off by default and needs the `jobs` module; until a project turns it on, both tables grow without limit.                                                                                                                                                                                                    |
 | `api-keys`   | Organization API keys: the `ApiKey` model, the `/api-keys` page for the `owner` and `admin` roles, an activity page per key, `apiKeyRoute` for endpoints (key check, call limits, call log), scopes declared by modules (`apiScopes`), a sample `GET /api/v1/organization` route. Needs the `API_KEY_PEPPER` variable (min. 32 characters); `gato create` does not generate it, so set your own in production. `API_RATE_LIMIT_PER_MINUTE` (default 300) is the limit per key.                                                                                                                  |
 | `uploads`    | Organization files on disk or in S3 storage: the `Upload` model, the `POST /api/uploads` and `GET /api/uploads/<id>` routes, the `<FileUpload>` component, upload purposes declared by modules (`uploadPurposes`), image scaling. `STORAGE_PROVIDER` selects `local` (default, the `STORAGE_LOCAL_PATH` directory) or `s3` (the `S3_*` variables). Locally it needs no extra service; MinIO from `docker-compose.yml` starts only with `--profile s3`. In production `local` needs a durable directory and a single instance ([File storage](https://docs.gatojs.com/deployment/file-storage)). |
+| `numbering`  | Document numbers in a format described in code (`defineNumbering`): the `NumberSequence` model with a counter per organization, key and period, `nextNumber` in your transaction, numbers typed by a person, a preview, and `raiseSequence` for an import. The project's model must have `@@unique([organizationId, <field>])`. No page, no variable and no service. See [the guide](../docs/22-numbering-module.md).                                                                                                                                                                           |
 
 ## `gato create <directory> [options]`
 
@@ -43,7 +44,7 @@ Without `--no-git` the project gets `git init` and a first commit, so `git` must
 
 ## Commands in a project
 
-Run as `npm run gato -- <command>` (the `.gato/bin/gato.mjs` bundle). The same CLI is the npm package `gato-cli` (the `gato` command): [packages/gato-cli/README.md](../packages/gato-cli/README.md).
+Run as `npx gato <command>` after `npm install`: it is the project's own CLI, the npm package `gato-cli` (the `gato` command). Before the install npx would download a stranger's package named `gato`; there use the committed bundle, `node .gato/bin/gato.mjs <command>`. More: [packages/gato-cli/README.md](../packages/gato-cli/README.md).
 
 The kit source for `add`, `list` and `update` (`--source` or the `GATO_SOURCE` variable) is `https://...`, `ssh://...`, `file://...`, `git@...` or a local path.
 
@@ -76,7 +77,7 @@ Details: [GatoJS repository](https://docs.gatojs.com/contributing/kit-repository
 
 - CLI gate: `npm run verify --prefix packages/gato-cli` (lint → typecheck → tests → bundle build). In CI: the `cli` job in `.github/workflows/gatojs.yml`.
 - After a change in `packages/gato-cli/src`, build the bundle (`npm run build --prefix packages/gato-cli`) and commit `.gato/bin/gato.mjs` with the change; CI checks that the bundle is up to date.
-- After changing module manifests (`gato/modules/*.json`) or `gato/gato.json`, run `npm run gato -- state sync` to refresh `.gato/state.json`.
+- After changing module manifests (`gato/modules/*.json`) or `gato/gato.json`, run `npx gato state sync` to refresh `.gato/state.json`.
 - The file ownership test (`packages/gato-cli/src/source/__tests__/ownership.test.ts`) ensures every repository file belongs to exactly one module or to `gatoOnly`. Add a new file to the right module's manifest.
 - If you change a module's files, bump `version` in its manifest. The kit version (`gato/gato.json`) determines the tag.
 - The `assemble` job in `.github/workflows/gatojs.yml` assembles a project from the kit for every module combination (the `combo` matrix), runs `verify`, integration tests (for combinations with `uploads`, after starting MinIO and creating the bucket) and a Docker image build (the `core` and `all` combinations) in it, and checks project module registration. The workflow holds the current list of combinations. Add a new GatoJS module to the matrix and to the `all` combination. To check created projects locally before a pull request, run `npx tsx scripts/gato/verify-assembled.ts` (variants `core` and `jobs`; other variants as arguments, for example `jobs+audit-logs`).

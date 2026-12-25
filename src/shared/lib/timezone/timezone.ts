@@ -86,6 +86,13 @@ function zoneOffsetMs(instant: number, timeZone: string): number {
   return asUtc.getTime() - Math.floor(instant / 1000) * 1000;
 }
 
+export function calendarDayInTimeZone(date: Date, timeZone: string): string {
+  const instant = date.getTime();
+  return new Date(instant + zoneOffsetMs(instant, timeZone))
+    .toISOString()
+    .slice(0, "YYYY-MM-DD".length);
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function firstInstantFrom(localMidnight: number, timeZone: string): Date {

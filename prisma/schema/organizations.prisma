@@ -19,6 +19,7 @@ model Organization {
   dataKey OrganizationDataKey?
   jobOutbox JobOutbox[]
   jobOrganizationSlots JobOrganizationSlot[]
+  numberSequences NumberSequence[]
   uploads Upload[]
   webhookEndpoints WebhookEndpoint[]
   webhookEvents WebhookEvent[]

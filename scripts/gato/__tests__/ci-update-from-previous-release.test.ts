@@ -1,10 +1,11 @@
 // @vitest-environment node
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -348,4 +349,227 @@ describe("update-previous-release.sh prepare with an existing next tag", () => {
     );
     expect(git(workspace, "rev-parse", "v0.116.0^{commit}")).toBe(olderCommit);
   });
+});
+
+describe("update-previous-release.sh verify with an unpublished gato-cli", () => {
+  const TIMEOUT = 60_000;
+  const DEAD_REGISTRY = "http://127.0.0.1:9/";
+  let sandbox = "";
+
+  afterEach(() => {
+    if (sandbox) {
+      rmSync(sandbox, { recursive: true, force: true });
+      sandbox = "";
+    }
+  });
+
+  function environment(): NodeJS.ProcessEnv {
+    const inherited = Object.entries(process.env).filter(
+      ([name]) => !/^npm_/i.test(name),
+    );
+    return {
+      ...Object.fromEntries(inherited),
+      NODE_ENV: "test",
+      GIT_AUTHOR_NAME: "Tester",
+      GIT_AUTHOR_EMAIL: "tester@example.com",
+      GIT_COMMITTER_NAME: "Tester",
+      GIT_COMMITTER_EMAIL: "tester@example.com",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_SYSTEM: "/dev/null",
+      GITHUB_WORKSPACE: path.join(sandbox, "workspace"),
+      RUNNER_TEMP: path.join(sandbox, "runner"),
+      CALLS_FILE: path.join(sandbox, "calls.txt"),
+      npm_config_cache: path.join(sandbox, "npm-cache"),
+      npm_config_registry: DEAD_REGISTRY,
+      npm_config_fetch_retries: "0",
+      npm_config_update_notifier: "false",
+      npm_config_userconfig: path.join(sandbox, "npmrc"),
+    };
+  }
+
+  function put(relative: string, content: string): void {
+    const target = path.join(sandbox, relative);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
+
+  function putJson(relative: string, value: unknown): void {
+    put(relative, `${JSON.stringify(value, null, 2)}\n`);
+  }
+
+  function projectDir(): string {
+    return path.join(sandbox, "runner/old");
+  }
+
+  function git(cwd: string, ...args: string[]): string {
+    return execFileSync("git", args, {
+      cwd,
+      env: environment(),
+      encoding: "utf8",
+    }).trim();
+  }
+
+  function commitTree(dir: string): void {
+    git(dir, "init", "-q");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "--no-verify", "-m", "fixture");
+  }
+
+  function createFixture(generateLine = ""): void {
+    sandbox = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "prev-release-verify-")),
+    );
+    putJson("workspace/gato/gato.json", { version: "0.115.0" });
+    putJson("runner/source/packages/gato-cli/package.json", {
+      name: "gato-cli",
+      version: "99.0.0",
+      type: "module",
+      bin: { gato: "dist/gato.mjs" },
+      files: ["dist/gato.mjs"],
+      scripts: {
+        preinstall: "exit 1",
+        install: "exit 1",
+        postinstall: "exit 1",
+        prepare: "exit 1",
+        prepack: "exit 1",
+      },
+      devDependencies: { "@gatojs/eslint-config": "*", esbuild: "^0.28.2" },
+    });
+    put(
+      "runner/source/.gato/bin/gato.mjs",
+      '#!/usr/bin/env node\nconsole.log("99.0.0");\n',
+    );
+    commitTree(path.join(sandbox, "runner/source"));
+
+    putJson("runner/old/package.json", {
+      name: "old-project",
+      version: "0.1.0",
+      private: true,
+      scripts: {
+        gato: "node .gato/bin/gato.mjs",
+        typecheck: "node .gato/bin/gato.mjs typecheck",
+      },
+      devDependencies: { "gato-cli": "^99.0.0" },
+    });
+    put("runner/old/.gitignore", "node_modules\n");
+    put(
+      "runner/old/.gato/bin/gato.mjs",
+      [
+        'import { execFileSync } from "node:child_process";',
+        'import { appendFileSync, writeFileSync } from "node:fs";',
+        'const dirty = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" }).trim();',
+        'const call = process.argv.slice(2).join(" ");',
+        "appendFileSync(process.env.CALLS_FILE, `${call} [${dirty}]\\n`);",
+        generateLine,
+        "",
+      ].join("\n"),
+    );
+    commitTree(projectDir());
+  }
+
+  function runVerify(): { status: number | null; output: string } {
+    const { status, stdout, stderr } = spawnSync(
+      "bash",
+      [scriptPath, "verify"],
+      {
+        cwd: path.join(sandbox, "workspace"),
+        env: environment(),
+        encoding: "utf8",
+      },
+    );
+    return { status, output: `${stdout}${stderr}` };
+  }
+
+  function passVerify(): void {
+    createFixture();
+    const { status, output } = runVerify();
+    expect(status, output).toBe(0);
+  }
+
+  function calls(): string {
+    return readFileSync(path.join(sandbox, "calls.txt"), "utf8");
+  }
+
+  function readProjectJson(relative: string): unknown {
+    return JSON.parse(readFileSync(path.join(projectDir(), relative), "utf8"));
+  }
+
+  it(
+    "installs the CLI of the source without a registry and links a bin that prints 99.0.0",
+    () => {
+      passVerify();
+      expect(
+        execFileSync(path.join(projectDir(), "node_modules/.bin/gato"), [
+          "--version",
+        ]).toString(),
+      ).toBe("99.0.0\n");
+      expect(
+        readProjectJson("node_modules/gato-cli/package.json"),
+      ).toMatchObject({ name: "gato-cli", version: "99.0.0" });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "points only the gato-cli devDependency at a file: package outside the project",
+    () => {
+      passVerify();
+      const { devDependencies, ...rest } = readProjectJson("package.json") as {
+        devDependencies: Record<string, string>;
+      };
+      expect(Object.keys(devDependencies)).toEqual(["gato-cli"]);
+      expect(devDependencies["gato-cli"]).toMatch(/^file:/);
+      const target = path.resolve(
+        projectDir(),
+        devDependencies["gato-cli"].slice("file:".length),
+      );
+      expect(existsSync(target)).toBe(true);
+      expect(path.relative(projectDir(), target)).toMatch(/^\.\.\//);
+      expect(rest).toEqual({
+        name: "old-project",
+        version: "0.1.0",
+        private: true,
+        scripts: {
+          gato: "node .gato/bin/gato.mjs",
+          typecheck: "node .gato/bin/gato.mjs typecheck",
+        },
+      });
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "runs generate, doctor --files and typecheck in this order on a clean committed tree",
+    () => {
+      passVerify();
+      expect(calls()).toBe("generate []\ndoctor --files []\ntypecheck []\n");
+      expect(git(projectDir(), "status", "--porcelain")).toBe("");
+      expect(git(projectDir(), "log", "-1", "--format=%s")).toBe(
+        "chore: install dependencies",
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "still stops before doctor when generate changes the project",
+    () => {
+      createFixture(
+        'if (call === "generate") writeFileSync("stray.txt", "x\\n");',
+      );
+      const { status, output } = runVerify();
+      expect(status).toBe(1);
+      expect(output).toContain("generate changed the project");
+      expect(output).toContain("?? stray.txt");
+      expect(calls()).toBe("generate []\n");
+    },
+    TIMEOUT,
+  );
+
+  it.each(["gato-cli@", "npm view", "registry.npmjs.org"])(
+    "does not contain %s",
+    (forbidden) => {
+      expect(readScript()).not.toContain(forbidden);
+    },
+  );
 });

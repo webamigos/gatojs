@@ -1,0 +1,111 @@
+import { vi } from "vitest";
+import { auth } from "@/shared/lib/auth";
+import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import {
+  createOrganization,
+  createSession,
+  createUser,
+  resetDatabase,
+} from "@/test/integration/database";
+
+type GetSession = typeof auth.api.getSession;
+
+interface Person {
+  id: string;
+  role: "user" | "superadmin";
+}
+
+export interface World {
+  anna: Person;
+  basia: Person;
+  celina: Person;
+  support: Person;
+  orgA: string;
+  orgB: string;
+}
+
+function setSession(value: object | null): void {
+  vi.spyOn(auth.api, "getSession").mockImplementation(
+    (async () => value) as unknown as GetSession,
+  );
+}
+
+async function person(
+  name: string,
+  role: Person["role"] = "user",
+): Promise<Person> {
+  const { id } = await createUser({ email: `${name}@example.com`, role });
+  return { id, role };
+}
+
+export async function createWorld(): Promise<World> {
+  await resetDatabase();
+  setSession(null);
+  const anna = await person("anna");
+  const basia = await person("basia");
+  const celina = await person("celina");
+  const support = await person("support", "superadmin");
+  const orgA = await createOrganization({
+    name: "Org A",
+    createdAt: new Date("2026-01-01T00:00:00.000Z"),
+    members: [
+      { userId: anna.id, role: "owner" },
+      { userId: basia.id, role: "member" },
+    ],
+  });
+  const orgB = await createOrganization({
+    name: "Org B",
+    createdAt: new Date("2026-02-01T00:00:00.000Z"),
+    members: [{ userId: celina.id, role: "owner" }],
+  });
+  return { anna, basia, celina, support, orgA: orgA.id, orgB: orgB.id };
+}
+
+export async function signInAs(
+  { id, role }: Person,
+  organizationId: string,
+): Promise<void> {
+  const session = await createSession({
+    userId: id,
+    activeOrganizationId: organizationId,
+  });
+  setSession({
+    user: { id, role },
+    session: { id: session.id, activeOrganizationId: organizationId },
+  });
+}
+
+export async function seedRequest(input: {
+  organizationId: string;
+  number: string;
+  title?: string;
+  createdAt?: Date;
+}): Promise<void> {
+  await withoutTenantScope("test seed", () =>
+    prisma.request.create({ data: { title: "Seeded", ...input } }),
+  );
+}
+
+export async function savedNumbers(organizationId: string): Promise<string[]> {
+  const rows = await withoutTenantScope("test assertion", () =>
+    prisma.request.findMany({
+      where: { organizationId },
+      select: { number: true },
+      orderBy: { number: "asc" },
+    }),
+  );
+  return rows.map(({ number }) => number);
+}
+
+export async function countersOf(
+  organizationId: string,
+): Promise<{ key: string; period: string; lastValue: number }[]> {
+  return withoutTenantScope("test assertion", () =>
+    prisma.numberSequence.findMany({
+      where: { organizationId },
+      select: { key: true, period: true, lastValue: true },
+      orderBy: { period: "asc" },
+    }),
+  );
+}

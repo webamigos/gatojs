@@ -36,7 +36,7 @@ describe("parseLocalesArgs", () => {
 
   it("fill without a code is rejected", () => {
     expect(() => parseLocalesArgs(["fill"])).toThrow(
-      "Specify the locale to fill: gato locales fill <code>",
+      "Specify the locale to fill: npx gato locales fill <code>",
     );
   });
 

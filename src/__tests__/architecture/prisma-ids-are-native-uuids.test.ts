@@ -56,6 +56,9 @@ describe("every Prisma id is a native uuid with an explicit version", () => {
           schemaFile(
             "packages/gato-cli/src/__tests__/fixtures/project-module/prisma/schema/notes.prisma",
           ),
+          schemaFile(
+            "packages/gato-cli/src/__tests__/fixtures/requests-module/prisma/schema/requests.prisma",
+          ),
         ]),
       ).toEqual([]);
     },

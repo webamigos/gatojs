@@ -122,7 +122,7 @@ describe("the bundled CLI on a gato/ checkout", () => {
     async () => {
       const outcome = await cli(["help"]);
       expect(outcome.code).toBe(0);
-      expect(outcome.stdout).toContain("  gato state sync\n");
+      expect(outcome.stdout).toContain("  npx gato-cli@latest state sync\n");
       expect(outcome.stdout).not.toContain("kit sync");
     },
     TIMEOUT,

@@ -16,7 +16,7 @@ describe("readProjectFacts", () => {
     expect(refusal).toBeInstanceOf(Error);
     expect((refusal as Error).name).toBe("ScaffoldRefusal");
     expect((refusal as Error).message).toBe(
-      "No .gato/state.json here: run gato new inside a GatoJS project",
+      "No .gato/state.json here: run npx gato new inside a GatoJS project",
     );
   });
 

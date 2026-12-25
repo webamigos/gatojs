@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { agentsReport, INVALID_SETTINGS_JSON } from "../doctor/agents.js";
@@ -6,6 +7,7 @@ import type { GatoFilesReport } from "../doctor/files.js";
 import { declaresSchedules, jobsDoctorLines } from "../doctor/jobs.js";
 import type { JobsDoctorInput } from "../doctor/jobs.js";
 import { probeJobsRedis } from "../doctor/jobs-probe.js";
+import { localCliLines } from "../doctor/local-cli.js";
 import { FILE_PROTECTION_MODE } from "../doctor/mode.js";
 import type { FileProtectionMode } from "../doctor/mode.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
@@ -344,4 +346,19 @@ export async function doctorAgents(options: {
   });
   lines.forEach((line) => options.log(line));
   return { exitCode };
+}
+
+export async function doctorLocalCli(options: {
+  projectDir: string;
+  log: (line: string) => void;
+}): Promise<void> {
+  const { projectDir } = options;
+  const packageJson = await readIfExists(join(projectDir, "package.json"));
+  localCliLines({
+    packageJson: packageJson === null ? null : packageJson.toString("utf8"),
+    binInstalled: existsSync(join(projectDir, "node_modules/.bin/gato")),
+    workspaceCli: existsSync(
+      join(projectDir, "packages/gato-cli/package.json"),
+    ),
+  }).forEach((line) => options.log(line));
 }

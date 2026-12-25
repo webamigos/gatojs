@@ -1,4 +1,5 @@
 /* eslint-disable no-console -- the CLI entry point: the console is its output */
+import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -15,7 +16,12 @@ import {
 } from "./args.js";
 import { addFromSource } from "./commands/add.js";
 import { create } from "./commands/create.js";
-import { doctorAgents, doctorFiles, doctorJobs } from "./commands/doctor.js";
+import {
+  doctorAgents,
+  doctorFiles,
+  doctorJobs,
+  doctorLocalCli,
+} from "./commands/doctor.js";
 import { eject, undoEjectFromSource } from "./commands/eject.js";
 import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
@@ -31,13 +37,15 @@ import { readSourceManifests } from "./source/config.js";
 import { resolveSource } from "./source/fetch.js";
 import { runNew } from "./scaffold/index.js";
 import { SCAFFOLD_KINDS } from "./scaffold/kinds/index.js";
+import { fileFromUserDir, findProjectDir } from "./manifest/project-dir.js";
 import { GATO_STATE_PATH, readState } from "./manifest/state.js";
 import {
   cliDependency,
-  commandPrefix,
   createKitDir,
+  GATO_COMMAND,
   kitSourceFromEnv,
   runMetaCommand,
+  runnableCommands,
   type CliIdentity,
 } from "./cli.js";
 
@@ -49,8 +57,30 @@ const identity: CliIdentity = {
   version: __CLI_VERSION__,
 };
 
+const userDir = process.cwd();
+const projectDir =
+  process.argv[2] === "create" ? userDir : findProjectDir(userDir);
+
+function runnableHere(text: string): string {
+  return runnableCommands(text, {
+    binInstalled: existsSync(join(projectDir, "node_modules/.bin/gato")),
+    bundlePresent: existsSync(join(projectDir, ".gato/bin/gato.mjs")),
+  });
+}
+
+function printLine(line: string): void {
+  console.log(runnableHere(line));
+}
+
+function printError(line: string): void {
+  console.error(runnableHere(line));
+}
+
+function checkLocalCli(): Promise<void> {
+  return doctorLocalCli({ projectDir, log: printLine });
+}
+
 async function listCommand(kit: string | null): Promise<void> {
-  const projectDir = process.cwd();
   const state = await readState(projectDir);
   const tmpDir = await mkdtemp(join(tmpdir(), "gato-list-"));
   try {
@@ -62,6 +92,7 @@ async function listCommand(kit: string | null): Promise<void> {
         kitFlag: kit,
         envSource: kitSourceFromEnv(process.env),
         state,
+        projectDir,
         runner: spawnRunner,
         tmpDir,
       });
@@ -69,34 +100,35 @@ async function listCommand(kit: string | null): Promise<void> {
     } catch (error) {
       availableError = error instanceof Error ? error.message : String(error);
     }
-    list({ state, available, availableError, log: console.log });
+    list({ state, available, availableError, log: printLine });
   } finally {
     await rm(tmpDir, { recursive: true });
   }
 }
 
 async function ejectCommand(argv: string[]): Promise<void> {
-  const { file, reason, undo, kit } = parseEjectArgs(argv);
+  const { file: givenFile, reason, undo, kit } = parseEjectArgs(argv);
+  const file = fileFromUserDir({ projectDir, userDir, file: givenFile });
   if (!undo) {
     await eject({
-      projectDir: process.cwd(),
+      projectDir,
       file,
       reason: reason ?? "",
       now: () => new Date(),
-      log: console.log,
+      log: printLine,
     });
     return;
   }
   const tmpDir = await mkdtemp(join(tmpdir(), "gato-eject-"));
   try {
     await undoEjectFromSource({
-      projectDir: process.cwd(),
+      projectDir,
       file,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
       runner: spawnRunner,
       tmpDir,
-      log: console.log,
+      log: printLine,
     });
   } finally {
     await rm(tmpDir, { recursive: true });
@@ -105,8 +137,8 @@ async function ejectCommand(argv: string[]): Promise<void> {
 
 function printSkillLinks(report: SkillLinkReport): boolean {
   const { info, warnings } = skillLinkMessages(report);
-  info.forEach((line) => console.log(line));
-  warnings.forEach((line) => console.error(line));
+  info.forEach((line) => printLine(line));
+  warnings.forEach((line) => printError(line));
   return info.length + warnings.length > 0;
 }
 
@@ -118,23 +150,23 @@ async function main(argv: string[]): Promise<number> {
   const meta = runMetaCommand(argv, identity);
   if (meta !== null) {
     if (meta.stdout !== null) {
-      console.log(meta.stdout);
+      printLine(meta.stdout);
     }
     if (meta.stderr !== null) {
-      console.error(meta.stderr);
+      printError(meta.stderr);
     }
     return meta.exitCode;
   }
   const [command] = argv;
   if (command === "state") {
-    const { changed } = await stateSync(process.cwd());
-    console.log(changed ? `Updated ${GATO_STATE_PATH}` : "No changes");
+    const { changed } = await stateSync(projectDir);
+    printLine(changed ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
   }
   if (command === "skills") {
     printSkillLinks(
       await linkAgentSkills({
-        projectDir: process.cwd(),
+        projectDir,
         platform: process.platform,
       }),
     );
@@ -143,13 +175,13 @@ async function main(argv: string[]): Promise<number> {
   if (command === "add") {
     const { module, kit, install } = parseAddArgs(argv.slice(1));
     await addFromSource({
-      projectDir: process.cwd(),
+      projectDir,
       module,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
       install,
       runner: spawnRunner,
-      log: console.log,
+      log: printLine,
       tmpRoot: tmpdir(),
     });
     return 0;
@@ -157,12 +189,12 @@ async function main(argv: string[]): Promise<number> {
   if (command === "remove") {
     const { module, force, install } = parseRemoveArgs(argv.slice(1));
     await remove({
-      projectDir: process.cwd(),
+      projectDir,
       module,
       force,
       install,
       runner: spawnRunner,
-      log: console.log,
+      log: printLine,
     });
     return 0;
   }
@@ -171,21 +203,22 @@ async function main(argv: string[]): Promise<number> {
     let exitCode: 0 | 1 = 0;
     if (doctorArgs.files) {
       ({ exitCode } = await doctorFiles({
-        projectDir: process.cwd(),
-        cli: commandPrefix(identity.distribution),
-        log: console.log,
+        projectDir,
+        cli: GATO_COMMAND,
+        log: printLine,
       }));
     }
     if (doctorArgs.jobs) {
-      await doctorJobs({ projectDir: process.cwd(), log: console.log });
+      await doctorJobs({ projectDir, log: printLine });
     }
     if (doctorArgs.agents) {
       const agents = await doctorAgents({
-        projectDir: process.cwd(),
-        log: console.log,
+        projectDir,
+        log: printLine,
       });
       exitCode = Math.max(exitCode, agents.exitCode) as 0 | 1;
     }
+    await checkLocalCli();
     return exitCode;
   }
   if (command === "eject") {
@@ -194,10 +227,10 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "locales") {
     const output = await locales({
-      projectDir: process.cwd(),
+      projectDir,
       ...parseLocalesArgs(argv.slice(1)),
     });
-    output.forEach((line) => console.log(line));
+    output.forEach((line) => printLine(line));
     return 0;
   }
   if (command === "list") {
@@ -206,27 +239,27 @@ async function main(argv: string[]): Promise<number> {
   }
   if (command === "update") {
     const { exitCode } = await updateFromSource({
-      projectDir: process.cwd(),
+      projectDir,
       args: parseUpdateArgs(argv.slice(1)),
       envSource: kitSourceFromEnv(process.env),
       bundleKitDir: bundleKitDir(),
       runner: spawnRunner,
-      log: console.log,
+      log: printLine,
       tmpRoot: tmpdir(),
       cliVersion: identity.version,
+      afterUpdate: checkLocalCli,
     });
     return exitCode;
   }
   if (command === "new") {
     const outcome = await runNew({
       argv: argv.slice(1),
-      projectDir: process.cwd(),
-      distribution: identity.distribution,
+      projectDir,
       kinds: SCAFFOLD_KINDS,
       runGenerate: (dir) => generate(dir).then(() => undefined),
     });
-    process.stdout.write(outcome.stdout);
-    process.stderr.write(outcome.stderr);
+    process.stdout.write(runnableHere(outcome.stdout));
+    process.stderr.write(runnableHere(outcome.stderr));
     return outcome.exitCode;
   }
   if (command === "create") {
@@ -238,7 +271,7 @@ async function main(argv: string[]): Promise<number> {
         distribution: identity.distribution,
         version: identity.version,
         cliSource,
-        cwd: process.cwd(),
+        cwd: userDir,
       }),
       kitDir: createKitDir({
         kitFlag: kit,
@@ -247,20 +280,20 @@ async function main(argv: string[]): Promise<number> {
       }),
       runner: spawnRunner,
       prompter: readlinePrompter,
-      log: console.log,
+      log: printLine,
     });
     return 0;
   }
-  const { changed, skillLinks, notes } = await generate(process.cwd());
+  const { changed, skillLinks, notes } = await generate(projectDir);
   for (const file of changed) {
-    console.log(`changed ${file}`);
+    printLine(`changed ${file}`);
   }
   const printedLinks = printSkillLinks(skillLinks);
   if (changed.length === 0 && !printedLinks) {
-    console.log("No changes");
+    printLine("No changes");
   }
   for (const note of notes) {
-    console.log(note);
+    printLine(note);
   }
   return 0;
 }
@@ -270,7 +303,7 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    printError(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   },
 );

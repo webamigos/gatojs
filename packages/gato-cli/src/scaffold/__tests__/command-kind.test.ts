@@ -1,7 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { usage, type CliDistribution } from "../../cli.js";
+import { usage } from "../../cli.js";
 import { removeTempDirs, snapshotDir } from "../../__tests__/helpers.js";
 import { runNew } from "../index.js";
 import { SCAFFOLD_KINDS } from "../kinds/index.js";
@@ -94,14 +94,10 @@ afterAll(async () => {
   await removeTempDirs();
 });
 
-async function run(
-  argv: string[],
-  options: { dir?: string; distribution?: CliDistribution } = {},
-) {
+async function run(argv: string[], options: { dir?: string } = {}) {
   return runNew({
     argv,
     projectDir: options.dir ?? projectDir,
-    distribution: options.distribution ?? "bundle",
     kinds: SCAFFOLD_KINDS,
     runGenerate,
   });
@@ -119,7 +115,7 @@ function read(path: string, dir = projectDir): Promise<string> {
 async function expectRefusal(
   argv: string[],
   message: string,
-  options: { dir?: string; distribution?: CliDistribution } = {},
+  options: { dir?: string } = {},
 ) {
   const dir = options.dir ?? projectDir;
   const before = await snapshotDir(dir, []);
@@ -233,7 +229,7 @@ describe("gato new command: create (the default kind)", () => {
     ]);
     expect(runGenerate).not.toHaveBeenCalled();
     expect(report.nextSteps).toEqual([
-      "npm run gato -- generate",
+      "npx gato generate",
       "Add the fields a subscriber needs to notes.created in src/features/notes/events.ts",
       "npm run verify",
     ]);
@@ -445,7 +441,7 @@ describe("gato new command: model binding", () => {
     const dir = await makeDataProject({ notesPrisma: null });
     await expectRefusal(
       ["command", "notes", "create-note"],
-      "Feature notes has no model; run: npm run gato -- new model notes <Name>, or use --kind custom",
+      "Feature notes has no model; run: npx gato new model notes <Name>, or use --kind custom",
       { dir },
     );
   });
@@ -455,19 +451,10 @@ describe("gato new command: model binding", () => {
     for (const kind of ["update", "delete"]) {
       await expectRefusal(
         ["command", "notes", `${kind}-note`, "--kind", kind],
-        "Feature notes has no model; run: npm run gato -- new model notes <Name>, or use --kind custom",
+        "Feature notes has no model; run: npx gato new model notes <Name>, or use --kind custom",
         { dir },
       );
     }
-  });
-
-  it("names the npm command in the no-model refusal of the npm distribution", async () => {
-    const dir = await makeDataProject({ notesPrisma: null });
-    await expectRefusal(
-      ["command", "notes", "create-note"],
-      "Feature notes has no model; run: gato new model notes <Name>, or use --kind custom",
-      { dir, distribution: "npm" },
-    );
   });
 
   it("asks for --model when the feature has several models", async () => {
@@ -682,7 +669,7 @@ describe("gato new command: refusals", () => {
   it("refuses a feature that is not a project feature", async () => {
     await expectRefusal(
       ["command", "billing", "issue-invoice"],
-      "Feature billing is not a project feature; run: npm run gato -- new feature billing",
+      "Feature billing is not a project feature; run: npx gato new feature billing",
     );
   });
 
@@ -712,15 +699,9 @@ describe("gato new command: refusals", () => {
 });
 
 describe("usage of new command", () => {
-  it("the bundle distribution lists the command kind with its options", () => {
-    expect(usage("bundle")).toContain(
-      "npm run gato -- new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
-    );
-  });
-
-  it("the npm distribution lists the command kind with gato", () => {
-    expect(usage("npm")).toContain(
-      "gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
+  it("the usage lists the command kind with its options", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
     );
   });
 

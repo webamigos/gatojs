@@ -45,7 +45,7 @@ describe("gato locales fill: edge cases", () => {
     const stateBefore = await read(dir, STATE_PATH);
 
     await expect(fillLocaleFiles(dir, "fr")).rejects.toThrow(
-      'locale "fr" is not in locales: pl, en; add it with gato locales',
+      'locale "fr" is not in locales: pl, en; add it with npx gato locales',
     );
 
     await expect(read(dir, "src/app/messages/fr.json")).rejects.toThrow(

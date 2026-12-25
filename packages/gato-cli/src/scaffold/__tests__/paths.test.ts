@@ -124,7 +124,7 @@ describe("targetProblems", () => {
     "src/i18n/locales.generated.ts",
   ])("refuses the generated file %s", async (path) => {
     expect(await targetProblems(facts, path)).toEqual([
-      `Refusing to write a generated file: ${path} (run npm run gato -- generate instead)`,
+      `Refusing to write a generated file: ${path} (run npx gato generate instead)`,
     ]);
   });
 
@@ -133,9 +133,9 @@ describe("targetProblems", () => {
     ".env.example",
     "prisma/schema/organizations.prisma",
   ])("refuses the file with gato regions %s", async (path) => {
-    const problems = await targetProblems(facts, path);
-    expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain(path);
+    expect(await targetProblems(facts, path)).toEqual([
+      `Refusing to write a file with GatoJS regions: ${path} (run npx gato generate instead)`,
+    ]);
   });
 
   it("refuses a test file", async () => {

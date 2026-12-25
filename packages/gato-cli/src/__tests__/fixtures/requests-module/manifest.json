@@ -1,0 +1,27 @@
+{
+  "name": "requests",
+  "version": "0.1.0",
+  "description": "Requests with a document number",
+  "requires": ["numbering"],
+  "files": [
+    "prisma/schema/requests.prisma",
+    "src/features/requests/**",
+    "src/app/[locale]/(app)/requests/**"
+  ],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [
+    {
+      "model": "Organization",
+      "field": "requests Request[]"
+    },
+    {
+      "model": "User",
+      "field": "requests Request[]"
+    }
+  ],
+  "compose": null,
+  "ciSteps": null,
+  "workspaces": []
+}

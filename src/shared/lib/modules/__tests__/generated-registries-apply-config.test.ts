@@ -25,6 +25,7 @@ const hasOptionalModules = [
   "legal",
   "uploads",
 ].every(isInstalled);
+const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 
 describe.skipIf(!hasGatoModules || !hasOptionalModules)(
@@ -44,6 +45,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "legal",
         "mail-resend",
         "mail-ses",
+        ...numberingWhenInstalled,
         "storage",
         "uploads",
         ...webhooksWhenInstalled,
@@ -64,6 +66,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "legal",
         "mail-resend",
         "mail-ses",
+        ...numberingWhenInstalled,
         "storage",
         "uploads",
         ...webhooksWhenInstalled,
@@ -81,6 +84,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "users",
         "jobs",
         "legal",
+        ...numberingWhenInstalled,
         "uploads",
         ...webhooksWhenInstalled,
       ];

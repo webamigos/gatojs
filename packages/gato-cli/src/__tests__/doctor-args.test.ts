@@ -46,7 +46,7 @@ describe("parseDoctorArgs with --jobs", () => {
 
   it("without a flag throws the message naming --files, --jobs or --agents", () => {
     expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Run gato doctor with --files, --jobs or --agents",
+      "Run npx gato doctor with --files, --jobs or --agents",
     );
   });
 
@@ -70,15 +70,9 @@ describe("parseDoctorArgs with --jobs", () => {
 });
 
 describe("usage for doctor", () => {
-  it("npm usage lists doctor --files | --jobs | --agents", () => {
-    expect(usage("npm").split("\n")).toContain(
-      "  gato doctor --files | --jobs | --agents",
-    );
-  });
-
-  it("bundle usage lists doctor --files | --jobs | --agents", () => {
-    expect(usage("bundle").split("\n")).toContain(
-      "  npm run gato -- doctor --files | --jobs | --agents",
+  it("usage lists doctor --files | --jobs | --agents", () => {
+    expect(usage().split("\n")).toContain(
+      "  npx gato doctor --files | --jobs | --agents",
     );
   });
 });
