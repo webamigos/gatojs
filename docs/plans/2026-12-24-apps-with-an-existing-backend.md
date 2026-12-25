@@ -26,10 +26,11 @@ T2 needs T1. T5 needs T2 and T4. T7 needs T4 and shares its folder with T5, so i
 
 ## Messages
 
-| Key                | pl                 | en              |
-| ------------------ | ------------------ | --------------- |
-| `uploads.progress` | Wysłano {percent}% | {percent}% sent |
-| `uploads.cancel`   | Przerwij wysyłanie | Cancel upload   |
+| Key                      | pl                                                                    | en                                                                    |
+| ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `uploads.progress`       | Wysłano {percent}%                                                    | {percent}% sent                                                       |
+| `uploads.cancel`         | Przerwij wysyłanie                                                    | Cancel upload                                                         |
+| `uploads.error-too-slow` | Połączenie jest zbyt wolne dla tego pliku. Spróbuj z szybszego łącza. | Your connection is too slow for this file. Try again on a faster one. |
 
 ## T0. Measure before we build
 
@@ -163,7 +164,8 @@ Rules for the tests of the provider: for a missing signed header a provider answ
 Seams:
 
 - `ModuleUploadPurpose` gets `textFormats?: readonly { mimeType: string; extension: string; startsWith?: string }[]`.
-- `src/app/api/uploads/raw/route.ts`: `POST` with the file as the body, `purpose` and `fileName` in the query. The multipart route stays.
+- `src/app/api/uploads/raw/route.ts`: `POST` with the file as the body. `purpose` is in the query. The name is in the header `x-file-name`, percent-encoded, because a query ends up in access logs. The service mode confirmation is JSON in the header `x-service-mode-confirmation`. The multipart route stays.
+- `ObjectStorage` gets `deleteStaleWrites(olderThan: Date): Promise<number>`: `local` removes temporary files of writes that never ended, the others return `0`. The orphan job calls it.
 - `src/features/uploads/components/file-upload.tsx`: progress and cancel.
 - `GET /api/uploads/[id]` streams the file.
 
@@ -176,10 +178,24 @@ Seams:
 5. A purpose with `textFormats` for `text/html` or `image/svg+xml` -> the app does not start: `Upload purpose <key> declares forbidden type <type>`.
 6. The user leaves the page in the middle -> no row and no object.
 7. No session -> `401`. A user of another organization who reads the file -> `404`.
-8. A purpose with `resizeImage` on the raw route -> `400 invalid_input`: resizing needs the whole image.
+8. A purpose with `resizeImage` on the raw route gives the same result as the multipart route. The image is read into memory, at most `maxBytes`, because resizing needs all of it. So the component can always use the raw route. (Changed on 2026-12-25; the first version answered `400`, and the component would have needed to know the purpose.)
 9. The component shows `50% sent` after half of the bytes. "Cancel upload" stops the request, and the component is ready for another file.
 10. The service mode confirmation is needed as on the multipart route.
 11. The server answers `408` or closes the connection because the upload took longer than 5 minutes -> the component says that the connection is too slow for this file, and is ready for another one.
+
+Added on 2026-12-25, before the tests:
+
+12. The order of the answers of the raw route: module off `404` -> no or invalid `Content-Length` `411` -> no session `401`, no organization `403` -> no confirmation in service mode `403` -> `Content-Type` other than `application/octet-stream`, or no valid `x-file-name` (1 to 255 characters after decoding) `400 invalid_input` -> unknown purpose `400 unknown_purpose` -> `Content-Length: 0` `400 empty` -> larger than `maxBytes` `413` -> wrong type `415`. Nothing is read from the body before the type check. The `Content-Type` rule makes a browser ask first when another site tries to send a file.
+13. The type is recognized from the first 1,048,576 bytes at most. A `.docx` and an `.xlsx` of several megabytes get the same answer on both routes. After the check the storage gets every byte, also the ones already read.
+14. A text format matches when the name has its `extension` (`PLAN.ICS` too), the content starts with `startsWith` (after an optional UTF-8 byte order mark), and `file-type` finds nothing or the same type. A PDF named `plan.ics` -> `415`, unless the purpose accepts PDF; then it is stored as `application/pdf`. Without `startsWith` only the extension and the zero byte count. Text formats work on both routes.
+15. `text/javascript`, `application/javascript`, `text/css` and the types that are forbidden today -> the app does not start, in `textFormats` and in `mimeTypes`. The message is the one from case 5.
+16. The body ends early, or is longer than `Content-Length` -> `400 invalid_input`; no row and no object. The storage fails -> `500 storage_failed`; no row, and the object is deleted, because S3 may have kept it. A failed insert of the row deletes the object, as today.
+17. The event, the audit entry, the row and the `201` body are the same as on the multipart route for the same file.
+18. `GET /api/uploads/[id]` answers with `Content-Length` and the headers of today, and starts before the whole object is read. The caller hangs up -> the object stream is cancelled. A missing object -> `404`.
+19. The component sends the file with `XMLHttpRequest`, shows a progress bar with the role `progressbar` and `aria-valuenow`, rounds down, and disables the file input while it sends. "Cancel upload" leaves no error message. Leaving the page aborts the request.
+20. The connection breaks after 295 seconds or later, or the server answers `408` -> `error-too-slow`. It breaks earlier -> `error-generic`.
+21. `deleteStaleWrites` with a file `.gato-write-<uuid>` of 25 hours and one of 23 hours, and the limit of 24 hours -> the first is removed, the second and every object stay, the answer is `1`. The orphan job removes the ones older than 24 hours, also when `purgeDeletedOrganizations` is off.
+22. Five files of 50 MB at once need less than 60 MB above idle, measured in a container with the method of T0, not in a test.
 
 ### Mutations to kill
 
