@@ -11,5 +11,12 @@
   "issued-success": "Faktura wystawiona",
   "unpaid-title": "Nieopłacone faktury",
   "unpaid-empty": "Brak nieopłaconych faktur",
-  "action-invoice-issued": "Wystawienie faktury"
+  "action-invoice-issued": "Wystawienie faktury",
+  "summary": "{total, plural, one {# faktura} few {# faktury} many {# faktur} other {# faktury}}",
+  "emails": {
+    "invoice-issued": {
+      "subject": "Wystawiono fakturę {number}",
+      "body": "Faktura {number} jest gotowa."
+    }
+  }
 }

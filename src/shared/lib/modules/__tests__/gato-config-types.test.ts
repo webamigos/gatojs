@@ -30,8 +30,8 @@ describe("defineGatoConfig: keys from the extension points catalog", () => {
       }),
       defineGatoConfig({
         modules: {
-          // @ts-expect-error billing is not a ModuleKey
-          billing: {},
+          // @ts-expect-error no module can have this key
+          "Not A Module": {},
         },
       }),
       defineGatoConfig({

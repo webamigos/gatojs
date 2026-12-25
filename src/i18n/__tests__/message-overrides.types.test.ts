@@ -21,7 +21,7 @@ describe("defineMessageOverrides types", () => {
 
   it("rejects an unknown locale at type level", () => {
     // @ts-expect-error unknown locale
-    defineMessageOverrides({ de: {} });
+    defineMessageOverrides({ "not-a-locale": {} });
   });
 
   it("rejects a non-string message at type level", () => {

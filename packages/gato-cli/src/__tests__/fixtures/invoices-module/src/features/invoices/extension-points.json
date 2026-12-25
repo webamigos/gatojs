@@ -7,6 +7,12 @@
       "description": "Invoices link in the sidebar"
     }
   },
+  "components": {
+    "invoices.summary-card": {
+      "stability": "experimental",
+      "description": "Number of invoices above the list, with a required prop"
+    }
+  },
   "events": {
     "invoices.issued": {
       "stability": "experimental",

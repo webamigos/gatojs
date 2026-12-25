@@ -11,5 +11,12 @@
   "issued-success": "Invoice issued",
   "unpaid-title": "Unpaid invoices",
   "unpaid-empty": "No unpaid invoices",
-  "action-invoice-issued": "Invoice issued"
+  "action-invoice-issued": "Invoice issued",
+  "summary": "{total, plural, one {# invoice} other {# invoices}}",
+  "emails": {
+    "invoice-issued": {
+      "subject": "Invoice {number} issued",
+      "body": "Invoice {number} is ready."
+    }
+  }
 }

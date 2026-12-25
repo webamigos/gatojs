@@ -2,7 +2,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { findMissingEmailMessageKeys } from "../../../scripts/lib/architecture/email-message-keys";
+import {
+  emailTemplates,
+  findMissingEmailMessageKeys,
+} from "../../../scripts/lib/architecture/email-message-keys";
 import { projectLocales } from "../../../scripts/lib/architecture/project-locales";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
@@ -343,6 +346,120 @@ describe("findMissingEmailMessageKeys", () => {
   });
 });
 
+const REMINDER_PATH = "src/features/billing/emails/reminder.tsx";
+
+const REMINDER_SOURCE = `export const reminderEmail = defineEmail({
+  id: "billing.reminder",
+  subject: ({ t }) => t("subject"),
+  render: ({ t }) => <p>{t("intro")}</p>,
+});
+`;
+
+const REMINDER_WITHOUT_LITERAL_ID = `const REMINDER_ID = "billing.reminder";
+export const reminderEmail = defineEmail({
+  id: REMINDER_ID,
+  subject: ({ t }) => t("subject"),
+  render: () => <p>body</p>,
+});
+`;
+
+const FOOTER_SOURCE = `export function BillingFooter() {
+  return <EmailText>Billing</EmailText>;
+}
+`;
+
+describe("emailTemplates", () => {
+  it("reads the literal id of a project template and keeps its path and source", () => {
+    expect(
+      emailTemplates([{ path: REMINDER_PATH, source: REMINDER_SOURCE }]),
+    ).toEqual({
+      templates: [
+        {
+          path: "src/features/billing/emails/reminder.tsx",
+          source: REMINDER_SOURCE,
+          id: "billing.reminder",
+        },
+      ],
+      withoutId: [],
+    });
+  });
+
+  it("names a template whose id is not a literal", () => {
+    expect(
+      emailTemplates([
+        { path: REMINDER_PATH, source: REMINDER_WITHOUT_LITERAL_ID },
+      ]),
+    ).toEqual({
+      templates: [],
+      withoutId: ["src/features/billing/emails/reminder.tsx"],
+    });
+  });
+
+  it("leaves out a shared component that defines no email", () => {
+    expect(
+      emailTemplates([
+        {
+          path: "src/features/billing/emails/billing-footer.tsx",
+          source: FOOTER_SOURCE,
+        },
+      ]),
+    ).toEqual({ templates: [], withoutId: [] });
+  });
+
+  it("leaves out a shared component that has an id of its own", () => {
+    expect(
+      emailTemplates([
+        {
+          path: "src/features/billing/emails/billing-footer.tsx",
+          source: `export const footer = { id: "billing.footer" };\n`,
+        },
+      ]),
+    ).toEqual({ templates: [], withoutId: [] });
+  });
+
+  it("returns empty lists for no files", () => {
+    expect(emailTemplates([])).toEqual({ templates: [], withoutId: [] });
+  });
+
+  it("sorts each file of a mixed list into its own group", () => {
+    const { templates, withoutId } = emailTemplates([
+      { path: "footer.tsx", source: FOOTER_SOURCE },
+      { path: "unnamed.tsx", source: REMINDER_WITHOUT_LITERAL_ID },
+      { path: "reminder.tsx", source: REMINDER_SOURCE },
+      { path: "password-reset.tsx", source: PASSWORD_RESET_SOURCE },
+    ]);
+
+    expect(templates.map(({ path: file, id }) => ({ file, id }))).toEqual([
+      { file: "reminder.tsx", id: "billing.reminder" },
+      { file: "password-reset.tsx", id: "auth.password-reset" },
+    ]);
+    expect(withoutId).toEqual(["unnamed.tsx"]);
+  });
+
+  it("gives the message check a project template with a missing key", () => {
+    const { templates } = emailTemplates([
+      { path: REMINDER_PATH, source: REMINDER_SOURCE },
+    ]);
+
+    expect(
+      findMissingEmailMessageKeys({
+        files: templates,
+        messages: {
+          en: { billing: { emails: { reminder: { intro: "Hello" } } } },
+          pl: {
+            billing: {
+              emails: { reminder: { subject: "Faktura", intro: "Cześć" } },
+            },
+          },
+        },
+        locales: ["en", "pl"],
+      }),
+    ).toEqual([
+      "src/features/billing/emails/reminder.tsx: missing en message billing.emails.reminder.subject",
+    ]);
+  });
+});
+
 function emailFilesIn(directory: string): string[] {
   const absolute = path.join(repoRoot, directory);
   if (!fs.existsSync(absolute)) {
@@ -374,25 +491,43 @@ function repositoryMessages(locale: string): Record<string, unknown> {
   };
 }
 
-describe("repository email templates", () => {
-  it("use only message keys that exist in every locale", () => {
-    const features = fs.readdirSync(path.join(repoRoot, "src/features"));
-    const paths = [
-      ...emailFilesIn("src/shared/lib/mail/emails"),
-      ...features.flatMap((feature) =>
-        emailFilesIn(`src/features/${feature}/emails`),
-      ),
-    ];
-    const files = paths.flatMap((relative) => {
-      const source = fs.readFileSync(path.join(repoRoot, relative), "utf8");
-      const id = /\bid:\s*"([^"]+)"/.exec(source)?.[1];
-      return id === undefined ? [] : [{ path: relative, source, id }];
-    });
+const CORE_EMAIL_DIRECTORIES = [
+  "src/shared/lib/mail/emails",
+  "src/features/auth/emails",
+  "src/features/organizations/emails",
+  "src/features/users/emails",
+];
 
-    const webhooksEmails = features.includes("webhooks")
-      ? ["webhooks.endpoint-disabled"]
-      : [];
-    expect(files.map((file) => file.id).sort()).toEqual([
+function repositoryTemplates() {
+  const features = fs.readdirSync(path.join(repoRoot, "src/features"));
+  const paths = [
+    ...emailFilesIn("src/shared/lib/mail/emails"),
+    ...features.flatMap((feature) =>
+      emailFilesIn(`src/features/${feature}/emails`),
+    ),
+  ];
+  return emailTemplates(
+    paths.map((relative) => ({
+      path: relative,
+      source: fs.readFileSync(path.join(repoRoot, relative), "utf8"),
+    })),
+  );
+}
+
+describe("repository email templates", () => {
+  it("have a literal id", () => {
+    expect(repositoryTemplates().withoutId).toEqual([]);
+  });
+
+  it("of the core are exactly the known ones", () => {
+    const coreIds = repositoryTemplates()
+      .templates.filter((template) =>
+        CORE_EMAIL_DIRECTORIES.includes(path.posix.dirname(template.path)),
+      )
+      .map((template) => template.id)
+      .sort();
+
+    expect(coreIds).toEqual([
       "auth.email-verification",
       "auth.magic-link",
       "auth.password-reset",
@@ -401,11 +536,13 @@ describe("repository email templates", () => {
       "users.impersonation-notice",
       "users.welcome",
       "users.welcome-sign-in",
-      ...webhooksEmails,
     ]);
+  });
+
+  it("use only message keys that exist in every locale, in the project's modules too", () => {
     expect(
       findMissingEmailMessageKeys({
-        files,
+        files: repositoryTemplates().templates,
         messages: Object.fromEntries(
           locales.map((locale) => [locale, repositoryMessages(locale)]),
         ),
