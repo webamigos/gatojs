@@ -18,6 +18,15 @@ const urlKeys: Record<string, PortKey> = {
   S3_ENDPOINT: "MINIO_PORT",
 };
 
+const composeProjectKey = "COMPOSE_PROJECT_NAME";
+
+export const managedEnvKeys: readonly string[] = [
+  "APP_URL",
+  composeProjectKey,
+  ...portKeyOrder,
+  ...Object.keys(urlKeys),
+];
+
 const localUrlPort =
   /^(["']?[a-z][a-z0-9+.-]*:\/\/(?:[^@/]*@)?(?:localhost|127\.0\.0\.1)):\d+/i;
 
@@ -84,7 +93,7 @@ export function prepareEnv(root: string, ports: Ports): void {
 }
 
 export function applyComposeProjectName(text: string, name: string): string {
-  const key = "COMPOSE_PROJECT_NAME";
+  const key = composeProjectKey;
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   let written = false;
   const lines = text

@@ -3,8 +3,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { confirmReset, parseArgs } from "./args";
 import { composeProjectName } from "./compose-project";
+import { planDevProcesses } from "./dev-processes-plan";
 import { prepareEnv, writeComposeProjectName } from "./env-file";
 import { composePorts, pickPorts } from "./ports";
+import { devProcessProblems } from "./processes";
 import { schemaCommand } from "./schema";
 import {
   hasWorker,
@@ -14,8 +16,19 @@ import {
 } from "./services";
 import { urlLines } from "./urls";
 import { devPort } from "../../dev";
+import {
+  GatoConfigError,
+  type GatoConfig,
+} from "../../../src/shared/lib/modules/gato-config";
+import type { GatoDevProcess } from "../../../src/shared/lib/modules/gato-config-dev";
 
-export type Child = { name: string; command: string; args: string[] };
+export type Child = {
+  name: string;
+  command: string;
+  args: string[];
+  cwd?: string;
+  env?: Record<string, string | undefined>;
+};
 
 export type DevLocalDeps = {
   root: string;
@@ -25,6 +38,7 @@ export type DevLocalDeps = {
   dockerRunning: () => Promise<boolean>;
   compose: (args: string[], env?: Record<string, string>) => Promise<number>;
   schema: (args: string[]) => Promise<number>;
+  loadConfig: () => Promise<GatoConfig>;
   start: (children: Child[]) => Promise<number>;
   ask: (question: string) => Promise<string>;
   log: (message: string) => void;
@@ -64,7 +78,19 @@ function mergedEnv(deps: DevLocalDeps): Record<string, string | undefined> {
   return { ...readEnvFile(deps.root), ...deps.env };
 }
 
+async function loadDevProcesses(
+  deps: DevLocalDeps,
+): Promise<readonly GatoDevProcess[]> {
+  const config = await deps.loadConfig();
+  const problems = devProcessProblems(deps.root, config);
+  if (problems.length > 0) {
+    throw new GatoConfigError(problems);
+  }
+  return config.dev?.processes ?? [];
+}
+
 async function up(deps: DevLocalDeps, project: string): Promise<number> {
+  const processes = await loadDevProcesses(deps);
   if (!(await deps.dockerRunning())) {
     deps.error(DOCKER_NOT_RUNNING);
     return 1;
@@ -112,11 +138,22 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
     args: [],
     env: { ...preparedEnv, ...deps.env },
   });
+  const planned = await planDevProcesses({
+    root: deps.root,
+    processes,
+    usedPorts: [appPort, ...Object.values(ports)],
+    isFree: deps.isFree,
+  });
+  Object.entries(planned.urlByName).forEach(([name, url]) =>
+    deps.log(`${name}: ${url}`),
+  );
+  const urls = processes.length > 0 ? { env: planned.appEnv } : {};
   const children: Child[] = [
     {
       name: "app",
       command: "npx",
       args: ["next", "dev", "--port", String(appPort)],
+      ...urls,
     },
   ];
   if (hasWorker(modules)) {
@@ -124,9 +161,10 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
       name: "worker",
       command: "npm",
       args: ["run", "worker:dev"],
+      ...urls,
     });
   }
-  return deps.start(children);
+  return deps.start([...children, ...planned.children]);
 }
 
 async function reset(

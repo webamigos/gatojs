@@ -29,7 +29,7 @@ npm run dev
 A new project's languages: `npm create gato-app` takes `--locales <codes>` and `--default-locale <code>` (only `en` by default); later `npx gato locales <codes>`.
 Working in the GatoJS repository itself? Run `npm ci` first; `npx gato <command>` then works there too.
 
-One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app).
+One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app). It can also start your own service, see [Start another service with `dev:local`](#start-another-service-with-devlocal).
 
 1. `cp .env.example .env` — set `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`).
    Do this before `docker compose up -d`, because Compose reads the ports from `.env` (`DB_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`).
@@ -48,6 +48,34 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
 5. `npm run dev` — the app on `http://localhost:3000`. Open it at the address from `APP_URL`: `127.0.0.1` is a different origin and sign-in
    then fails with `403 INVALID_ORIGIN`. Emails (invitations, password reset) show up in mailpit.
    The dev console (`Alt+Shift+G`) shows commands, events, permissions, SQL and requests; it runs only in `npm run dev`: on by default with `TARGET_ENV=local`, and `GATO_DEVTOOLS=true` turns it on for any other target except `production`.
+
+### Start another service with `dev:local`
+
+A service in any language starts and stops together with the app when `src/gato.config.ts` names it. A Python example:
+
+```ts
+export default defineGatoConfig({
+  dev: {
+    processes: [
+      {
+        name: "reports",
+        command: "uv",
+        args: ["run", "--env-file", ".env", "uvicorn", "main:app", "--reload"],
+        cwd: "services/reports",
+        portEnv: "UVICORN_PORT",
+        urlEnv: "REPORTS_SERVICE_URL",
+      },
+    ],
+  },
+});
+```
+
+- Add `dev` next to the settings that are already in the file. `cwd` is relative to the project root; a sibling folder such as `../reports` works too.
+- `dev:local` picks a free port from 4100 and gives it to the service in `portEnv`. The app and the worker get `http://localhost:<port>` in `urlEnv`.
+- The service gets the environment of your shell, without `PORT`, and nothing from the app's `.env`. Its secrets come from its own env file (here `services/reports/.env`, read by `uv`) or from the shell.
+- `command` and `args` run without a shell: no `&&`, `$VARIABLE` or `*`.
+- When one process ends, or on Ctrl+C, all of them stop. A second Ctrl+C stops them at once.
+- Only `dev:local` reads `dev`; `npm run dev`, the build and production ignore it.
 
 ### Without Docker
 
