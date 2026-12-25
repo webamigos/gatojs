@@ -176,7 +176,7 @@ describe("create from a gato/ checkout", () => {
       json.gatoFormat = 28;
     });
     await expect(messageOf(create(opts()))).resolves.toBe(
-      "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
     );
     expect(existsSync(join(tmp, "acme-shop"))).toBe(false);
   });

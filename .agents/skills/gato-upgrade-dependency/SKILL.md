@@ -31,7 +31,7 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 
 ## Next.js
 
-- Upgrade with the codemod: `npx @next/codemod@latest upgrade <version>`, then review the diff.
+- Upgrade with the codemod: `npx --yes @next/codemod@latest upgrade <version>`, then review the diff.
 - `next dev` started by an agent may append a block to `AGENTS.md`. Don't commit it: `git restore AGENTS.md`.
 - e2e run on the standalone server (`node .next/standalone/server.js`), so build changes show up only there.
 

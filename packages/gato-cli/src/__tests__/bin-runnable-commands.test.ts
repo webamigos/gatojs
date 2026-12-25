@@ -69,7 +69,11 @@ const PLACES: [string, string[], string][] = [
     "Usage: npx gato <command> [options]",
   ],
   ["a project with the bin only", [BIN], "Usage: npx gato <command> [options]"],
-  ["an empty directory", [], "Usage: npx gato-cli@latest <command> [options]"],
+  [
+    "an empty directory",
+    [],
+    "Usage: npx --yes gato-cli@latest <command> [options]",
+  ],
 ];
 
 describe("the bundled CLI names a command that runs where it is", () => {

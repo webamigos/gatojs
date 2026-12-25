@@ -48,7 +48,7 @@
   1. Push tagu → job `publish` publikuje wersję (staged).
   2. Patryk zatwierdza ją na npmjs.com: menu profilu → „Staged Packages”
      (`https://www.npmjs.com/settings/<login>/staged-packages`) → wersja → „Approve”. Albo w terminalu z npm 11:
-     `npx npm@11 stage approve <staged-id>` (id jest w logu joba `publish`: „staged with id …”). Wersja zatwierdzona
+     `npx --yes npm@11 stage approve <staged-id>` (id jest w logu joba `publish`: „staged with id …”). Wersja zatwierdzona
      w przeglądarce znika z listy, więc `stage approve` zwraca potem 404.
      Zaraz po publikacji npm automatycznie sprawdza paczkę (żółta ramka „Validating”, przycisk „Approve”
      nieaktywny); zatwierdzenie jest możliwe dopiero po kilku minutach.

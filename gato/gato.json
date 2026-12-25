@@ -1,5 +1,5 @@
 {
-  "version": "0.138.0",
+  "version": "0.139.0",
   "repo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 27,
   "gatoOnly": [
@@ -92,6 +92,7 @@
     "src/gato.config.ts",
     "src/gato.next.ts",
     "src/gato.fonts.ts",
-    "src/gato.proxy.ts"
+    "src/gato.proxy.ts",
+    ".npmrc"
   ]
 }

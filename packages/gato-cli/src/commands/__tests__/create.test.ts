@@ -757,7 +757,7 @@ describe("create: kitFormat and seed files", () => {
     await expect(
       messageOf(create(opts({ target: dir, yes: true, install: true }))),
     ).resolves.toBe(
-      "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
     );
     expect(existsSync(dir)).toBe(false);
     expect(runner).not.toHaveBeenCalled();
@@ -780,7 +780,7 @@ describe("create: kitFormat and seed files", () => {
     await expect(
       messageOf(create(opts({ target: dir, modules: null, prompter }))),
     ).resolves.toBe(
-      "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
     );
     expect(prompter.ask).not.toHaveBeenCalled();
     expect(prompter.select).not.toHaveBeenCalled();

@@ -1560,7 +1560,7 @@ describe("update: kitFormat, ejected and seed files", () => {
 
     await expect(run(setup)).rejects.toMatchObject({
       message:
-        "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
     });
 
     expect(await snapshotTree(setup.dir)).toEqual(before);

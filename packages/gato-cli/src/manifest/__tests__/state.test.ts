@@ -374,7 +374,7 @@ describe("kit state", () => {
 });
 
 const UNSUPPORTED_FORMAT_99 =
-  "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>";
+  "This project uses GatoJS format 99; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>";
 
 const LOGIN_EJECTED = { reason: "custom login", ejectedAt: "2026-11-23" };
 const BUTTON_EJECTED = { reason: "brand button", ejectedAt: "2026-11-24" };
@@ -493,7 +493,7 @@ describe("kit state: kitFormat and ejected", () => {
     await writeRawState({ kitFormat: 28, modules: {} });
     await expect(readState(tmp)).rejects.toHaveProperty(
       "message",
-      "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+      "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
     );
   });
 
