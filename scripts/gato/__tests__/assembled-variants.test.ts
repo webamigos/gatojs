@@ -199,6 +199,7 @@ describe("projectEnvironment", () => {
       PATH: "/first/bin:/other/node_modules/.bin:/repo/node_modules/.bin-extra:/last/bin",
       CI: "true",
       TARGET_ENV: "ci",
+      GATO_ALL_TESTS: "true",
       VITEST_MAX_WORKERS: "3",
       TURBO_CONCURRENCY: "1",
     });
@@ -237,6 +238,7 @@ describe("projectEnvironment", () => {
           PATH: "/bin",
           CI: "false",
           TARGET_ENV: "production",
+          GATO_ALL_TESTS: "false",
           VITEST_MAX_WORKERS: "16",
           TURBO_CONCURRENCY: "10",
         }),
@@ -246,6 +248,7 @@ describe("projectEnvironment", () => {
       PATH: "/bin",
       CI: "true",
       TARGET_ENV: "ci",
+      GATO_ALL_TESTS: "true",
       VITEST_MAX_WORKERS: "3",
       TURBO_CONCURRENCY: "1",
     });
