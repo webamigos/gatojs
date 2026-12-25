@@ -91,6 +91,7 @@ When `gato-ship` already ran this review in the same run, reuse its result inste
 - A new purpose does not allow a type that `isForbiddenMimeType` refuses (HTML, CSS, scripts, XML with SVG), in `mimeTypes` or `textFormats`.
 - A text format without `startsWith` is only checked by its extension and for zero bytes; use it only for formats without a signature, such as CSV.
 - S3 buckets are private.
+- A link from `createReadLink` or `createWriteLink` works for everyone who reads it and cannot be revoked. It goes only into the body of a service call, never into a log, a job payload, the audit log, an MCP answer or a page. Its lifetime fits the work.
 
 ### 6. API keys and encryption
 
