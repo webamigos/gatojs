@@ -162,7 +162,7 @@ The exact file list is fixed by task T2 with `git mv` so history follows. `tenan
 other `Upload`-aware tests stay.
 
 **D4.** The only importable surface of `storage` is `src/features/storage/api.ts`. Everything else under `services/` and `contracts/`
-is internal. Enforced by an architecture test shipped in the module (`src/features/storage/__tests__/public-surface.test.ts`) that
+is internal. Enforced by an architecture test shipped in the module (`src/features/storage/__tests__/public-surface.project.test.ts`) that
 scans `src/**` outside `storage` for imports of `@/features/storage/*` other than `@/features/storage/api` and
 `@/features/storage/testing` (a module must not edit core lint config to add a restricted-imports rule, AGENTS.md).
 
@@ -256,7 +256,7 @@ The server-only boundary is enforced twice. `api.ts` and `testing/index.ts` star
 in `src/features/encryption/services/organization-encryption.ts`; the Next build rejects a client import and vitest aliases the package to
 its empty file). The client-imports architecture check (`scripts/lib/architecture/client-imports.ts`) reads only direct imports of
 `"use client"` files and does not classify `@/features/storage/api` as a server module, and it is a core file a module does not edit, so
-`public-surface.test.ts` carries its own scan: no `"use client"` file under `src` imports `@/features/storage/api` or `@/features/storage/testing`.
+`public-surface.project.test.ts` carries its own scan: no `"use client"` file under `src` imports `@/features/storage/api` or `@/features/storage/testing`.
 
 ### 6.6 Downloads, signed URLs, streaming (D9, Q7, Q8)
 

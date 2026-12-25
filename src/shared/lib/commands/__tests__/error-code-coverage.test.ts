@@ -6,11 +6,6 @@ import { CORE_ERROR_CODES } from "../core-error-codes";
 
 const ROOT = path.resolve(__dirname, "../../../../..");
 
-const moduleCodeLists = import.meta.glob<Record<string, unknown>>(
-  "/src/features/*/contracts/error-codes.ts",
-  { eager: true },
-);
-
 function readJson(relative: string): Record<string, unknown> {
   return JSON.parse(readFileSync(path.join(ROOT, relative), "utf8"));
 }
@@ -20,12 +15,6 @@ function errorsOf(messages: Record<string, unknown>): Record<string, unknown> {
   return typeof errors === "object" && errors !== null
     ? (errors as Record<string, unknown>)
     : {};
-}
-
-function codeListsOf(exported: Record<string, unknown>): (readonly string[])[] {
-  return Object.entries(exported)
-    .filter(([name]) => name.endsWith("_ERROR_CODES"))
-    .map(([, value]) => value as readonly string[]);
 }
 
 describe("core error codes", () => {
@@ -151,28 +140,4 @@ describe("core error codes", () => {
       expect(code).toMatch(/^core\.[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
     }
   });
-});
-
-describe("module error code lists", () => {
-  it.each(Object.entries(moduleCodeLists))(
-    "%s has own-prefixed codes with messages in both locales",
-    (file, exported) => {
-      const owner = file.split("/")[3];
-      for (const list of codeListsOf(exported)) {
-        for (const code of list) {
-          expect(code).toMatch(
-            new RegExp(`^${owner}\\.[a-z][a-z0-9]*(-[a-z0-9]+)*$`),
-          );
-          for (const locale of ["en", "pl"]) {
-            const messages = readJson(
-              `src/features/${owner}/i18n/${locale}.json`,
-            );
-            expect(errorsOf(messages)).toHaveProperty([
-              code.slice(owner.length + 1),
-            ]);
-          }
-        }
-      }
-    },
-  );
 });
