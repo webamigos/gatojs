@@ -36,7 +36,7 @@ describe("the mail-resend manifest", () => {
 
   it("names the module and describes it", () => {
     expect(manifest.name).toBe("mail-resend");
-    expect(manifest.version).toBe("0.1.1");
+    expect(manifest.version).toBe("0.1.2");
     expect(manifest.description).toBe(
       "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
     );
@@ -80,7 +80,7 @@ describe("the module registration in .gato/state.json", () => {
     const state = readJson(".gato/state.json");
     const modules = state.modules as Record<string, { version?: string }>;
 
-    expect(modules["mail-resend"]?.version).toBe("0.1.1");
+    expect(modules["mail-resend"]?.version).toBe("0.1.2");
   });
 });
 
