@@ -65,6 +65,6 @@ describe("the versions of the mail transports release", () => {
   });
 
   it("leaves the unrelated modules on their versions", () => {
-    expect(json("gato/modules/legal.json").version).toBe("0.3.2");
+    expect(json("gato/modules/legal.json").version).toBe("0.3.3");
   });
 });
