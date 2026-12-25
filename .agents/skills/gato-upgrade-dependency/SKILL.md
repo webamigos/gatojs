@@ -11,8 +11,8 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 
 1. **Changelog** from the current version to the target: breaking changes, schema migrations, required Node and peer dependency versions.
 2. **Upgrade** one library (or one family, e.g. `prisma` with `@prisma/client` and `@prisma/adapter-pg`) per commit. `npm install <package>@<version>` with the lockfile.
-3. `npm run verify`.
-4. `npm run test:integration` (a `*_test` database, locally `docker compose up -d db`).
+3. `npm run verify`, then `npm run test:all`: in a project `verify` leaves out the tests of unchanged GatoJS code, and a new library version can break that code.
+4. `npm run test:integration:all` (a `*_test` database, locally `docker compose up -d db`).
 5. `npm run test:e2e` (needs `docker compose up -d`). Prisma refuses a database reset from an agent without the user's consent, so e2e is run by a human or by an agent after the user's explicit consent.
 6. Security: `npm audit`.
 
@@ -22,12 +22,12 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 
 - Look in the changelog for new and changed model fields. A schema change needs a migration: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
 - Don't change the `gato:relations` regions by hand. Module relations come from `schemaRelations` in the manifests and `npx gato generate` writes them.
-- Ids: `advanced.database.generateId` in `src/shared/lib/auth/index.ts` must stay `"uuid"`, because the id columns are native `uuid`. After an upgrade check that new id paths (`forceAllowId`, `encodeDeterministicId`, other places that build an id) still produce UUIDs, and run `npm run test:integration`; a 32-character id fails on the column.
+- Ids: `advanced.database.generateId` in `src/shared/lib/auth/index.ts` must stay `"uuid"`, because the id columns are native `uuid`. After an upgrade check that new id paths (`forceAllowId`, `encodeDeterministicId`, other places that build an id) still produce UUIDs, and run `npm run test:integration:all`; a 32-character id fails on the column.
 - The `before` hook on `/admin/*` (protection of `superadmin` accounts) compares better-auth endpoint paths with the `ADMIN_TARGET_PATHS` list (`src/shared/lib/auth/admin-access.ts`). Renamed paths in a new version switch the protection off silently: compare the list with the `admin` plugin's endpoints.
 - `membershipLimit` of the `organization` plugin is a function on purpose: better-auth uses a number also as the default page size of member lists. After an upgrade `organization-member-limit.test.ts` (`src/shared/lib/auth/__tests__/`) must still show a page of 100.
 - e2e (`e2e/core-auth.spec.ts`, `e2e/multi-org.spec.ts`) cover invitation and sign-in, sign-up with and without the gate, and password reset. They don't cover impersonation or admin actions: check those by hand or with integration tests.
 
-**Prisma**: after the upgrade `npm run db:generate`, `npm run typecheck`, `npm run test:integration`. Check that `npx prisma migrate dev` creates no empty or unexpected migration.
+**Prisma**: after the upgrade `npm run db:generate`, `npm run typecheck`, `npm run test:integration:all`. Check that `npx prisma migrate dev` creates no empty or unexpected migration.
 
 ## Next.js
 
