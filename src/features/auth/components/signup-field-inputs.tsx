@@ -11,10 +11,8 @@ import {
 import { Link } from "@/i18n/routing";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  signupFieldSchema,
-  type SignupFieldDefinition,
-} from "@/shared/lib/modules/signup-fields";
+import { signupFieldSchema } from "@/shared/lib/modules/signup-field-schemas";
+import type { SignupFieldDefinition } from "@/shared/lib/modules/signup-fields";
 
 type RawValue = string | boolean | undefined;
 export type SignupFieldFormValues = Record<string, RawValue>;
