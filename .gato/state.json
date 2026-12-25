@@ -597,13 +597,13 @@
       "files": {}
     },
     "mcp": {
-      "version": "0.1.0",
+      "version": "0.1.1",
       "manifest": {
         "name": "mcp",
-        "version": "0.1.0",
+        "version": "0.1.1",
         "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
         "requires": [],
-        "requiresCore": ">=0.92.0",
+        "requiresCore": ">=0.93.1",
         "files": [
           "prisma/schema/mcp.prisma",
           "src/app/[locale]/(auth)/oauth/**",

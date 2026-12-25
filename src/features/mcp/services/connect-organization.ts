@@ -39,8 +39,8 @@ export async function pickedOrganization(
   const organizations = await organizationsOf(connection.userId);
   const selection = await findSelection(connection);
   if (selection === null) {
-    const [only] = organizations;
-    return organizations.length === 1 && only !== undefined ? only : null;
+    const [only = null, ...others] = organizations;
+    return others.length === 0 ? only : null;
   }
   if (selection.expired) {
     return null;

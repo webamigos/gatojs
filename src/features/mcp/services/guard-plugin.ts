@@ -8,7 +8,7 @@ import { isSuspended } from "@/shared/lib/auth/account-status";
 import { defaultResource } from "./default-resource";
 import { validateRegistration } from "./registration-rules";
 
-const CLOSED_PATHS: ReadonlySet<string> = new Set([
+const CLOSED_PATHS: ReadonlySet<string | undefined> = new Set([
   "/token",
   "/oauth2/client/rotate-keys",
   "/oauth2/client/rotate-secret",
@@ -33,7 +33,7 @@ const CONSENT_PATH = "/oauth2/consent";
 const REGISTER_PATH = "/oauth2/register";
 const ERROR_PAGE = "/oauth/error";
 
-const CODE_PATHS: ReadonlySet<string> = new Set([
+const CODE_PATHS: ReadonlySet<string | undefined> = new Set([
   AUTHORIZE_PATH,
   CONSENT_PATH,
   "/oauth2/continue",
@@ -58,7 +58,7 @@ export const gatoMcpGuardPlugin = (resource: string) =>
       before: [
         {
           matcher: ({ path, request }) =>
-            request !== undefined && CLOSED_PATHS.has(path ?? ""),
+            request !== undefined && CLOSED_PATHS.has(path),
           handler: createAuthMiddleware(async () => {
             throw new APIError("NOT_FOUND");
           }),
@@ -82,7 +82,7 @@ export const gatoMcpGuardPlugin = (resource: string) =>
           }),
         },
         {
-          matcher: ({ path }) => CODE_PATHS.has(path ?? ""),
+          matcher: ({ path }) => CODE_PATHS.has(path),
           handler: createAuthMiddleware(async (ctx) => {
             const session = await sessionOfTheFlow(ctx);
             if (session === null) {
@@ -124,20 +124,13 @@ export const gatoMcpGuardPlugin = (resource: string) =>
                   "This account is suspended. Contact the administrator.",
               });
             }
-          }),
-        },
-        {
-          matcher: ({ path }) => path === CONSENT_PATH,
-          handler: createAuthMiddleware(async (ctx) => {
-            const session = await getSessionFromCtx(ctx);
-            if (session === null) {
-              return;
+            if (ctx.path === CONSENT_PATH) {
+              const { approveConsent } = await import("./consent-guard");
+              await approveConsent(ctx.body ?? {}, {
+                sessionId: session.session.id,
+                userId: session.user.id,
+              });
             }
-            const { approveConsent } = await import("./consent-guard");
-            await approveConsent(ctx.body ?? {}, {
-              sessionId: session.session.id,
-              userId: session.user.id,
-            });
           }),
         },
       ],

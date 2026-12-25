@@ -12,14 +12,12 @@ import { oncePerKey } from "./once-per-key";
 
 export type ToolsOfCaller = ReadonlyMap<string, RegisteredMcpTool>;
 
-async function allowedKeys<K extends string>(
+async function allowedKeys<K>(
   keys: readonly K[],
-  check: (key: K) => Promise<object | null>,
-): Promise<ReadonlySet<string>> {
+  isAllowed: (key: K) => Promise<boolean>,
+): Promise<ReadonlySet<K>> {
   const distinct = [...new Set(keys)];
-  const allowed = await Promise.all(
-    distinct.map(async (key) => (await check(key)) !== null),
-  );
+  const allowed = await Promise.all(distinct.map(isAllowed));
   return new Set(distinct.filter((_key, index) => allowed[index]));
 }
 
@@ -39,20 +37,21 @@ export async function toolsOfCaller(
   entries: McpToolRegistryInput["tools"],
 ): Promise<ToolsOfCaller> {
   const tools = usableTools(entries);
-  const permissionKeys = tools.flatMap(({ definition: { permission } }) =>
-    permission === undefined ? [] : [permission as PermissionKey],
-  );
   const openModules = await allowedKeys(
     tools.map(({ module }) => module),
-    checkModuleAccess,
+    async (module) => (await checkModuleAccess(module)) !== null,
   );
-  const permissions = await allowedKeys(permissionKeys, checkPermission);
+  const permissions = await allowedKeys(
+    tools.map(({ definition: { permission } }) => permission),
+    async (permission) =>
+      permission === undefined ||
+      (await checkPermission(permission as PermissionKey)) !== null,
+  );
   return new Map(
     tools
       .filter(
         ({ module, definition: { permission } }) =>
-          openModules.has(module) &&
-          (permission === undefined || permissions.has(permission)),
+          openModules.has(module) && permissions.has(permission),
       )
       .map((tool) => [tool.wireName, tool]),
   );

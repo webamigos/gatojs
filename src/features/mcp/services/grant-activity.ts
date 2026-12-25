@@ -10,8 +10,8 @@ const writtenAt = new Map<string, number>();
 
 function isDue({ userId, clientId, organizationId }: Grant, now: number) {
   const key = JSON.stringify([userId, clientId, organizationId]);
-  const last = writtenAt.get(key);
-  if (last !== undefined && now - last < WRITE_INTERVAL_MS) {
+  const last = writtenAt.get(key) ?? -Infinity;
+  if (now - last < WRITE_INTERVAL_MS) {
     return false;
   }
   writtenAt.delete(key);

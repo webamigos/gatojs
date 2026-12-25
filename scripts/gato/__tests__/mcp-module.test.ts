@@ -17,10 +17,10 @@ function readJson(relativePath: string): Json {
 const manifest = () => readJson("gato/modules/mcp.json");
 
 describe("the mcp manifest", () => {
-  it("names the module, is at 0.1.0 and requires no other module", () => {
+  it("names the module, is at 0.1.1 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "mcp",
-      version: "0.1.0",
+      version: "0.1.1",
       requires: [],
       requiresCore: expect.stringMatching(/^>=\d+\.\d+\.\d+$/),
     });
@@ -95,12 +95,12 @@ describe("the mcp manifest", () => {
     ]);
   });
 
-  it("is recorded in .gato/state.json at 0.1.0", () => {
+  it("is recorded in .gato/state.json at 0.1.1", () => {
     const { modules } = readJson(".gato/state.json") as {
       modules: Record<string, { manifest: { version: string } }>;
     };
 
-    expect(modules.mcp?.manifest.version).toBe("0.1.0");
+    expect(modules.mcp?.manifest.version).toBe("0.1.1");
   });
 
   it("stays out of the core manifest", () => {

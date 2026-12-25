@@ -75,11 +75,13 @@ function keyProblems({ key, module }: RegisteredMcpTool): string[] {
   ];
 }
 
-function wireNameProblems(sameName: readonly RegisteredMcpTool[]): string[] {
-  const [first, ...others] = sameName;
+function wireNameProblems([name, sameName]: [
+  string,
+  readonly RegisteredMcpTool[],
+]): string[] {
+  const [first, ...others] = sameName.map(({ key }) => key);
   return others.map(
-    ({ key, wireName: name }) =>
-      `tool keys ${first?.key} and ${key} have the same wire name ${name}`,
+    (key) => `tool keys ${first} and ${key} have the same wire name ${name}`,
   );
 }
 
@@ -178,6 +180,11 @@ export function checkedMcpTools({
     checked.map(({ tool }) => tool),
     ({ wireName: name }) => name,
   );
+  const sharedWireNames = new Set(
+    [...byWireName]
+      .filter(([, sameName]) => sameName.length > 1)
+      .map(([name]) => name),
+  );
   const misnamedModules = new Set(
     entries
       .filter((entry) => !namesItsModule(entry))
@@ -188,14 +195,14 @@ export function checkedMcpTools({
       .filter(
         ({ tool, problems }) =>
           problems.length === 0 &&
-          byWireName.get(tool.wireName)?.length === 1 &&
+          !sharedWireNames.has(tool.wireName) &&
           !misnamedModules.has(tool.module),
       )
       .map(({ tool }) => tool),
     problems: [
       ...declaredModuleProblems(entries),
       ...checked.flatMap(({ problems }) => problems),
-      ...[...byWireName.values()].flatMap(wireNameProblems),
+      ...[...byWireName].flatMap(wireNameProblems),
     ].sort(),
   };
 }
@@ -212,7 +219,7 @@ export function mcpToolRegistry(
 
 export function toolKeyOfWireName(
   entries: McpToolRegistryInput["tools"],
-  name: string,
+  name: string | undefined,
 ): string | undefined {
   return registeredTools(entries).find((tool) => tool.wireName === name)?.key;
 }

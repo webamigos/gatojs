@@ -2,7 +2,12 @@ import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defineMcpTools, defineQueryTool } from "../define-mcp-tools";
-import { McpToolError, mcpToolRegistry } from "../registry";
+import {
+  checkedMcpTools,
+  McpToolError,
+  mcpToolRegistry,
+  toolKeyOfWireName,
+} from "../registry";
 import type {
   McpObjectSchema,
   McpTool,
@@ -34,6 +39,8 @@ const MODULES: McpToolRegistryInput["modules"] = [
   },
   { key: "notes" },
 ];
+
+const openFile = z.looseObject({ id: z.string() });
 
 function tool(
   extra: { input?: unknown; output?: unknown; permission?: string } = {},
@@ -346,6 +353,117 @@ describe("mcpToolRegistry refuses the permission of another module", () => {
   });
 });
 
+describe("a permission that two modules declare", () => {
+  const permissions = {
+    "shared.read": { defaultRoles: ["owner"], labelKey: "permission-read" },
+  } as const;
+  const modules = [
+    { key: "uploads", permissions },
+    { key: "notes", permissions },
+  ] as unknown as McpToolRegistryInput["modules"];
+
+  function problemsOf(module: string) {
+    return checkedMcpTools({
+      tools: [
+        entry(module, {
+          [`${module}.list`]: tool({ permission: "shared.read" }),
+        }),
+      ],
+      modules,
+    }).problems;
+  }
+
+  it.each(["uploads", "notes"])("may be used by a tool of %s", (module) => {
+    expect(problemsOf(module)).toEqual([]);
+  });
+
+  it("may not be used by a third module", () => {
+    expect(problemsOf("files")).toEqual([
+      "tool files.list: permission shared.read is not declared by module files",
+    ]);
+  });
+});
+
+describe("checkedMcpTools", () => {
+  function checked(...tools: McpToolRegistryInput["tools"]) {
+    const result = checkedMcpTools({ tools, modules: MODULES });
+    return {
+      keys: result.tools.map(({ key }) => key),
+      problems: result.problems,
+    };
+  }
+
+  it("leaves out a tool with a problem and keeps the one next to it", () => {
+    expect(
+      checked(
+        entry("uploads", {
+          "uploads.search": tool({ output: openFile }),
+          "uploads.list": tool(),
+        }),
+      ),
+    ).toEqual({
+      keys: ["uploads.list"],
+      problems: [
+        "tool uploads.search: output must list every field; z.looseObject() and catchall() let other fields out",
+      ],
+    });
+  });
+
+  it("leaves out both tools with one wire name", () => {
+    const twin = {
+      module: "uploads",
+      value: defineMcpTools("uploads", { "uploads.list": tool() }),
+    };
+
+    expect(
+      checked(twin, twin, entry("notes", { "notes.list": tool() })),
+    ).toEqual({
+      keys: ["notes.list"],
+      problems: [
+        "tool keys uploads.list and uploads.list have the same wire name uploads_list",
+      ],
+    });
+  });
+
+  it("leaves out every tool of a module that names another one, and no other tool", () => {
+    expect(
+      checked(
+        entry(
+          "uploads",
+          { "uploads.list": tool(), "uploads.search": tool() },
+          "notes",
+        ),
+        entry("notes", { "notes.list": tool() }),
+      ),
+    ).toEqual({
+      keys: ["notes.list"],
+      problems: ["module uploads declares its tools as module notes"],
+    });
+  });
+});
+
+describe("the key of a tool a client names", () => {
+  const TOOLS = [
+    entry("uploads", { "uploads.list": tool(), "uploads.search": tool() }),
+    entry("notes", { "notes.list": tool() }),
+  ];
+
+  it.each([
+    ["uploads_list", "uploads.list"],
+    ["uploads_search", "uploads.search"],
+    ["notes_list", "notes.list"],
+    ["uploads.list", undefined],
+    ["NOTES_LIST", undefined],
+    ["", undefined],
+  ])("for %j is %j", (name, key) => {
+    expect(toolKeyOfWireName(TOOLS, name)).toBe(key);
+  });
+
+  it("does not exist without tools", () => {
+    expect(toolKeyOfWireName([], "uploads_list")).toBeUndefined();
+  });
+});
+
 describe("mcpToolRegistry refuses a schema that no client can be told about", () => {
   it.each([
     ["a date", z.object({ createdAt: z.date() })],
@@ -418,7 +536,6 @@ interface Comment {
 }
 
 const listedFile = z.object({ id: z.string() });
-const openFile = z.looseObject({ id: z.string() });
 
 const strictComment: z.ZodType<Comment> = z.lazy(() =>
   z.object({ text: z.string(), replies: z.array(strictComment) }),
