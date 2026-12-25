@@ -756,7 +756,7 @@ describe("usePolledState with a wrong interval", () => {
     },
   );
 
-  it("still waits 4 seconds after a failure", async () => {
+  it("waits 2 seconds after the first failure", async () => {
     const load = vi.fn<Load>().mockRejectedValue(new Error("offline"));
     renderHook(() =>
       usePolledState({
@@ -767,7 +767,7 @@ describe("usePolledState with a wrong interval", () => {
       }),
     );
 
-    await advance(4999);
+    await advance(2999);
     expect(load).toHaveBeenCalledTimes(1);
     await advance(1);
     expect(load).toHaveBeenCalledTimes(2);
