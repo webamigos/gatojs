@@ -21,8 +21,8 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.93.1"],
-    ["audit-logs", "0.14.0"],
+    ["core", "0.96.0"],
+    ["audit-logs", "0.14.1"],
     ["api-keys", "0.10.4"],
     ["uploads", "0.14.0"],
     ["storage", "0.4.0"],
@@ -76,14 +76,14 @@ describe("the versions of the user events release", () => {
   });
 
   it("has gato-cli at 0.43.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.43.1");
+    expect(json("packages/gato-cli/package.json").version).toBe("0.45.0");
   });
 
   it("has create-gato-app at 0.6.20 pinning gato-cli 0.43.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.20");
+    expect(creator.version).toBe("0.6.22");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.43.1",
+      "0.45.0",
     );
   });
 
@@ -93,11 +93,11 @@ describe("the versions of the user events release", () => {
       { version: string; dependencies?: Record<string, string> }
     >;
     expect(packages["packages/env"].version).toBe("0.10.1");
-    expect(packages["packages/gato-cli"].version).toBe("0.43.1");
-    expect(packages["packages/create-gato-app"].version).toBe("0.6.20");
+    expect(packages["packages/gato-cli"].version).toBe("0.45.0");
+    expect(packages["packages/create-gato-app"].version).toBe("0.6.22");
     expect(
       packages["packages/create-gato-app"].dependencies?.["gato-cli"],
-    ).toBe("0.43.1");
+    ).toBe("0.45.0");
   });
 
   it("bundles gato-cli 0.43.1 in .gato/bin/gato.mjs", () => {
@@ -105,6 +105,6 @@ describe("the versions of the user events release", () => {
       path.join(repoRoot, ".gato/bin/gato.mjs"),
       "utf8",
     );
-    expect(bundle.includes('version: "0.43.1"')).toBe(true);
+    expect(bundle.includes('version: "0.45.0"')).toBe(true);
   });
 });
