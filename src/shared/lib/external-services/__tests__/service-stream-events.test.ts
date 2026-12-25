@@ -60,6 +60,7 @@ describe("an event that does not fit the schema", () => {
     expect(logs.records).toHaveLength(1);
     expect(logs.records[0]).toMatchObject({
       level: "warn",
+      message: "[SERVICE] Event does not fit its schema, skipped",
       attributes: {
         service: "reports",
         path: "/v1/reports/{reportId}/process",
@@ -192,6 +193,7 @@ describe("onEvent that fails", () => {
       expect(logs.records).toHaveLength(1);
       expect(logs.records[0]).toMatchObject({
         level: "error",
+        message: "[SERVICE] onEvent failed, the stream goes on",
         attributes: {
           service: "reports",
           path: "/v1/reports/{reportId}/process",
