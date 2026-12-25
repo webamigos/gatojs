@@ -227,6 +227,9 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
           findOrganization,
           enqueueJob,
           appTimezone: gatoConfig.timezone,
+          scheduleTimezone: (scheduleId) =>
+            base.loaded().schedules.find(({ id }) => id === scheduleId)
+              ?.timezone,
           log: logger,
         }),
         connection: consumer,

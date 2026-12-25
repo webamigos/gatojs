@@ -33,6 +33,7 @@ import {
 
 export interface ProcessableJob extends ContextJob {
   data: unknown;
+  repeatJobKey?: string;
 }
 
 export type JobProcessOutcome = "completed" | "skipped";
@@ -52,6 +53,7 @@ export interface JobProcessorOptions {
   findOrganization: (organizationId: string) => Promise<JobOrganization | null>;
   enqueueJob: EnqueueJob;
   appTimezone?: string;
+  scheduleTimezone?: (scheduleId: string) => string | undefined;
   log?: Logger;
   tracer?: Tracer;
 }
@@ -128,6 +130,12 @@ export function createJobProcessor(options: JobProcessorOptions): JobProcessor {
     return registered;
   }
 
+  function scheduleTimezoneOf(job: ProcessableJob): string | undefined {
+    return job.repeatJobKey === undefined
+      ? undefined
+      : options.scheduleTimezone?.(job.repeatJobKey);
+  }
+
   async function processJob(
     job: ProcessableJob,
     signal?: AbortSignal,
@@ -148,7 +156,7 @@ export function createJobProcessor(options: JobProcessorOptions): JobProcessor {
       return "skipped";
     }
     const timezone = resolveTimezone(
-      organization?.timezone,
+      organization === null ? scheduleTimezoneOf(job) : organization.timezone,
       options.appTimezone,
     );
     const run: JobRun = {
