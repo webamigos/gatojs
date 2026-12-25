@@ -24,13 +24,25 @@ The object store (providers `local` and `s3`, the nine `STORAGE_*` and `S3_*` va
 - **D12. Testing helper** `@/features/storage/testing` (in-memory provider, `useInMemoryStorage`), gated to `NODE_ENV=test`, and a storage-only fixture module for CI.
 - **D13. One integration branch, one merge to `main`**, so no release carries the raw API or the CLI change alone (ADR-87).
 
+## Amendment of 2026-12-25: streams, links and one route
+
+D1 and D7 said that the module has no route, and streams were deferred. Both changed when large files were added.
+
+- **Streams.** `putObjectStream` writes a `ReadableStream` with a known `contentLength`; an incomplete write leaves no object. `openObject` returns a stream and the length. Memory no longer grows with the size of the file.
+- **Answers to a caller.** A route answers with `streamToCaller(stored, signal)`. An object of 1 MiB or less is read whole first, so a slow caller does not hold a connection to the storage. A larger one, or one of unknown length, streams, and its source is cancelled when the caller leaves or takes no byte for 60 seconds.
+- **Connections.** `s3` has separate clients for stream reads, stream writes and short calls. The two stream clients have 500 connections each.
+- **Links.** `createReadLink` and `createWriteLink` give a service access to one object for 15 minutes by default and 6 hours at most. They check the scope like every other call. A link cannot be revoked. A write link does not overwrite an existing object.
+- **One route.** `src/app/api/storage/links/[token]/route.ts` serves the links of the `local` provider. The token holds the direction, the key, the expiry and, for a write, the type and the size limit; it is signed with a key derived from `BETTER_AUTH_SECRET`. With `s3` the bucket signs its own links, and the route answers `404`. There is still no `"use server"` and no client import.
+- **Import surface.** `link-route.ts` is a second entry, only for that route. Every other file imports `@/features/storage/api`.
+- **Limit of `s3`.** A link of `s3` does not enforce `maxBytes`, so the job that gave out the link checks `objectSize`.
+
 ## Rejected alternatives
 
 - Keep storage inside `uploads` and expose it later: every consumer would still install a feature with a table and a UI.
 - Raw key strings as the API: the isolation is real only if a mismatched key is refused.
 - A compatibility shim at `@/features/uploads/services/storage`: it is not an extension point, and a raw-key shim would reopen the hole.
 - Two releases (`storage` first as an unused copy, `requires` later): ships a duplicate API and a manual `gato add` step.
-- `signedUrl`, streaming bodies, a startup write check and a `storage` job that purges deleted organizations: deferred (see the follow-up list in the plan).
+- `signedUrl` and streaming bodies (added later, see the amendment), a startup write check and a `storage` job that purges deleted organizations: deferred (see the follow-up list in the plan).
 
 ## Consequences
 
@@ -41,9 +53,10 @@ The object store (providers `local` and `s3`, the nine `STORAGE_*` and `S3_*` va
 
 ## Enforcement
 
-`src/features/storage/__tests__/public-surface.test.ts` (one import surface, no `"use server"`, no client import, `testing` only in tests); the scope and key tests next to `src/features/storage/services/`; the purpose registry test in `uploads`; the isolation and hazard integration tests; `packages/gato-cli` tests for `update` installing required modules; the CI assemble matrix combos `storage`, `uploads` and `all`. `src/features/storage/services/` is on the `critical` mutation list.
+`src/features/storage/__tests__/public-surface.test.ts` (one import surface, `link-route.ts` only for its route, no `"use server"`, no client import, `testing` only in tests); the scope and key tests next to `src/features/storage/services/`; the purpose registry test in `uploads`; the isolation and hazard integration tests; `packages/gato-cli` tests for `update` installing required modules; the CI assemble matrix combos `storage`, `uploads` and `all`. `src/features/storage/services/` is on the `critical` mutation list.
 
 ## Sources
 
 - `docs/specs/2026-12-04-storage-module.md`, `docs/plans/2026-12-04-storage-module.md` (T1..T9).
+- Amendment: `docs/specs/2026-12-24-apps-with-an-existing-backend.md` (D1 to D3), `docs/plans/2026-12-24-apps-with-an-existing-backend.md` (T1 to T3).
 - [ADR-44](44-uploads-use-purposes-public-or-organization-visibility-with-cache-control-and-revert-the-object-on-a-failed-record-write.md), [ADR-47](47-update-moves-the-whole-project-to-one-kit-version-with-a-three-way-merge-and-conflicts-in-files.md), [ADR-49](49-uploads-storage-provider-is-local-or-s3-and-defaults-to-local.md), [ADR-87](87-a-plan-may-name-an-integration-branch-tasks-merge-into-it-without-a-version-bump-and-the-version-is-bumped-once-in-the-final-pull-request.md).

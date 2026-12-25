@@ -108,13 +108,13 @@ the repository, and in every backup.
 
 Fill every empty value. One command per secret:
 
-| Variable                                                                                | Command                                        | Note                                                                                                                                               |
-| --------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`                                                                    | `openssl rand -base64 32`                      | Signs sessions and invitation links, so after a leak replace the secret itself. Changing it signs everyone out and ends open invitation links.     |
-| `POSTGRES_PASSWORD`                                                                     | `openssl rand -hex 24`                         | Read by PostgreSQL only when it creates the `postgres-data` volume; set it before the first start. Hex, so it needs no escaping in `DATABASE_URL`. |
-| `API_KEY_PEPPER` (`api-keys`)                                                           | `openssl rand -base64 32`                      | Manifest kind `secret-32`. Changing it invalidates every API key.                                                                                  |
-| `ENCRYPTION_MASTER_KEY` (`encryption`)                                                  | `openssl rand -hex 32`                         | Manifest kind `hex-32`. **If it is lost, every encrypted value is lost**; it goes into every backup.                                               |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`storage`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password.                                                                                |
+| Variable                                                                                | Command                                        | Note                                                                                                                                                                                                      |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                                                                    | `openssl rand -base64 32`                      | Signs sessions, invitation links and, with `STORAGE_PROVIDER=local`, storage links, so after a leak replace the secret itself. Changing it signs everyone out and ends open invitation and storage links. |
+| `POSTGRES_PASSWORD`                                                                     | `openssl rand -hex 24`                         | Read by PostgreSQL only when it creates the `postgres-data` volume; set it before the first start. Hex, so it needs no escaping in `DATABASE_URL`.                                                        |
+| `API_KEY_PEPPER` (`api-keys`)                                                           | `openssl rand -base64 32`                      | Manifest kind `secret-32`. Changing it invalidates every API key.                                                                                                                                         |
+| `ENCRYPTION_MASTER_KEY` (`encryption`)                                                  | `openssl rand -hex 32`                         | Manifest kind `hex-32`. **If it is lost, every encrypted value is lost**; it goes into every backup.                                                                                                      |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` (`storage`, only with `STORAGE_PROVIDER=s3`) | `openssl rand -hex 16`, `openssl rand -hex 32` | With the `s3` profile they are also MinIO's root user and password.                                                                                                                                       |
 
 The `generate` field of a variable in `.gato/state.json` (`modules.<name>.manifest.env`) names its kind: `secret-32` and
 `secret-64` are random strings of that many bytes, `hex-32` is 32 bytes written as 64 hex characters.
@@ -282,6 +282,11 @@ is `none` and entries go to OTLP only. Entries are redacted before they are writ
   RustFS). `S3_SESSION_TOKEN` takes temporary credentials.
 
 Files are not moved between providers. Choose before the first upload.
+
+With `local`, a link to one object for a service (`createReadLink`, `createWriteLink`) is a URL of the app under
+`/api/storage/links/`, signed with a key derived from `BETTER_AUTH_SECRET`. The service must reach `APP_URL`. The token in
+the URL opens the object until it expires (15 minutes by default, 6 hours at most), so keep these paths out of the access
+log of your reverse proxy. With `s3` the link goes to `S3_ENDPOINT`, and `BETTER_AUTH_SECRET` does not sign it.
 
 ## TLS
 
