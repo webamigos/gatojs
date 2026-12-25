@@ -246,6 +246,12 @@ Behaviors:
 
 Decided after the tests: a refusal of the second check has the body of the same refusal of the first one. When the second check itself fails, the object is deleted and the answer is `500`. After an abort `streamToCaller` may resolve or reject. `incomingRequests: true` still ignores the links.
 
+After the check in Chromium and the screenshots:
+
+45. The file input is the shared `Input` (`data-slot="input"`), so it looks like the other fields. While a file is sent its name is visible, and a long name is cut, not wrapped. After a finished upload the region of case 42 is visible and says `File uploaded: plan.pdf` or `Plik przesłany: plan.pdf`.
+46. The preview of an image keeps its proportions: 1200x800 shows at 240x160, and in a narrow column it is never wider than the column.
+47. Changes case 42: the focus goes to the file input only when it was in the component or nowhere (`document.body`). A person who writes in another field during the upload keeps the focus there.
+
 Documents of this wave: ADR 91 (streams, links and one route), `docs/self-hosting.md` (`BETTER_AUTH_SECRET` signs storage links too), the storage part of the `gato-extend` or `gato-new-module` skill (`s3` does not enforce `maxBytes`; a job checks the size with `objectSize`, and a deleted object can be written again until `expiresAt`), and a release note for existing projects: stricter `mimeTypes`, the new methods of `ObjectStorage`, and `<FileUpload>` posting to `/api/uploads/raw`.
 
 ### Mutations to kill
