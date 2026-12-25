@@ -164,6 +164,8 @@ Project file:
 
 **File:** `packages/gato-cli/src/commands/doctor.ts`
 
+A password from `.env` is used only when the address in use is the one in `.env`; no address in `.env` means no `.env` password.
+
 **Behaviors** (what the probe receives)
 
 1. `.env` has `REDIS_URL` and `REDIS_PASSWORD`, the environment has neither -> the password of `.env`
@@ -367,12 +369,12 @@ Proposed from `main` (v0.137.0). Versions may move if other pull requests merge 
 
 | Package or module          | Now                     | New                     | Why                                 |
 | -------------------------- | ----------------------- | ----------------------- | ----------------------------------- |
-| `core`                     | 0.91.0                  | 0.91.1                  | T1b, T2, T3                         |
+| `core`                     | 0.91.0                  | 0.91.1                  | T1b, T1e, T2, T3                    |
 | `jobs`                     | 0.15.7, core `>=0.84.0` | 0.15.8, core `>=0.91.1` | uses `final-error.ts`               |
-| `legal`                    | 0.3.0                   | 0.3.1                   | T1a; needs nothing new from core    |
+| `legal`                    | 0.3.0, core `>=0.76.0`  | 0.3.1, core `>=0.91.1`  | T1a, T1e; uses `unavailable`        |
 | `mail-resend`              | 0.1.1                   | 0.1.2                   | its test names the new text         |
 | `packages/env`             | 0.10.0                  | 0.10.1                  | B18                                 |
-| `packages/gato-cli`        | 0.42.0                  | 0.42.1                  | T1c, T3c                            |
+| `packages/gato-cli`        | 0.42.0                  | 0.42.1                  | T1c, T1f, T3c                       |
 | `packages/create-gato-app` | 0.6.17                  | 0.6.18                  | A2 and the pin of `gato-cli` 0.42.1 |
 
 Then `npx gato state sync`, `package-lock.json`, and the CLI bundle (it contains the version).
