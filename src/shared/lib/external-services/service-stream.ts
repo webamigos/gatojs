@@ -12,7 +12,7 @@ import {
 } from "@/shared/lib/outbound/transport";
 import { idleTimeoutMs, outboundLimits, streamTimeoutMs } from "./call-limits";
 import { prepareRequest, signRequest } from "./prepared-request";
-import { parseResult } from "./response-body";
+import { parseResult, type ResponseProblem } from "./response-body";
 import { errorForStreamedCode } from "./response-error";
 import {
   isSuccess,
@@ -27,7 +27,7 @@ import {
 import { readAnswer } from "./service-call";
 import type { ServiceResponse, StreamOptions } from "./service-request";
 import { eventReceiver } from "./stream-events";
-import { filledLines } from "./stream-lines";
+import { filledLines, type StreamLine } from "./stream-lines";
 import { parseMessage, type StreamMessage } from "./stream-message";
 import { watchedChunks, watchStream, type StreamWatch } from "./stream-watch";
 import type { TransportOverride } from "./transport-override";
@@ -72,6 +72,14 @@ async function readEnding<R extends z.ZodType | null>(
     : unexpectedBody(definition.id, status, parsed.problem);
 }
 
+function isCutOff({ hasEnd }: StreamLine, problem: ResponseProblem): boolean {
+  return !hasEnd && problem === "not-json";
+}
+
+function isLostConnection(error: unknown): boolean {
+  return error instanceof SafeFetchError && error.code !== "response-too-large";
+}
+
 async function readMessages<R extends z.ZodType | null>(
   call: ServiceCall<R>,
   { status, chunks }: OutboundStream,
@@ -80,18 +88,28 @@ async function readMessages<R extends z.ZodType | null>(
   const service = call.definition.id;
   let last: LastMessage | undefined;
 
-  for await (const line of filledLines(chunks)) {
-    const message = parseMessage(line);
-    if (!message.ok) {
-      return unexpectedBody(service, status, message.problem);
+  try {
+    for await (const line of filledLines(chunks)) {
+      const message = parseMessage(line.bytes);
+      if (!message.ok) {
+        if (isCutOff(line, message.problem)) {
+          break;
+        }
+        return unexpectedBody(service, status, message.problem);
+      }
+      if (last !== undefined) {
+        return unexpectedBody(service, status, "schema-mismatch");
+      }
+      if (message.value.kind === "event") {
+        await receiveEvent(message.value.value);
+      } else {
+        last = message.value;
+      }
     }
-    if (last !== undefined) {
-      return unexpectedBody(service, status, "schema-mismatch");
-    }
-    if (message.value.kind === "event") {
-      await receiveEvent(message.value.value);
-    } else {
-      last = message.value;
+  } catch (error) {
+    call.signal?.throwIfAborted();
+    if (last === undefined || !isLostConnection(error)) {
+      throw error;
     }
   }
 

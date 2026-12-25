@@ -149,15 +149,23 @@ function sendTo(
     outgoing.on("socket", (socket) => {
       socket.on("connect", () => clearTimeout(connectTimer));
     });
-    outgoing.on("error", (error) => fail(connectionErrorCode(error), error));
+    const failToConnect = (error: Error) =>
+      fail(connectionErrorCode(error), error);
+    outgoing.on("error", failToConnect);
     outgoing.on("upgrade", () => fail("connect"));
     outgoing.on("response", (response) => {
       if (response.statusCode === SWITCHING_PROTOCOLS) {
         fail("connect");
         return;
       }
+      // WHY: destroying the request, as fail does, drops the part of the body nobody has read yet.
+      outgoing.off("error", failToConnect);
       // WHY: Node reports a lost connection only on the request when the body has no declared length.
-      outgoing.on("error", (error) => response.destroy(error));
+      outgoing.on("error", (error) => {
+        if (!response.complete) {
+          response.destroy(error);
+        }
+      });
       resolve(response);
     });
     outgoing.end(request.body);

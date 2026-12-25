@@ -9,6 +9,8 @@ import {
 } from "react";
 
 const DEFAULT_INTERVAL_MS = 5000;
+const MIN_INTERVAL_MS = 1000;
+const LOAD_TIMEOUT_MS = 30_000;
 const MAX_RETRY_DELAY_MS = 30_000;
 const MAX_FAILURES_IN_A_ROW = 5;
 
@@ -39,38 +41,56 @@ interface Poller {
   stop: () => void;
 }
 
+type Timer = ReturnType<typeof setTimeout>;
+
 type Phase =
   | { name: "stopped" }
-  | { name: "waiting"; timer: ReturnType<typeof setTimeout> }
-  | { name: "paused" }
-  | { name: "loading" };
+  | { name: "waiting"; dueAt: number; timer: Timer }
+  | { name: "paused"; dueAt: number }
+  | { name: "loading"; timer: Timer };
 
 function createPoller<T>(options: PollerOptions<T>): Poller {
   let phase: Phase = { name: "stopped" };
   let failures = 0;
 
   const enter = (next: Phase) => {
-    if (phase.name === "waiting") {
+    if ("timer" in phase) {
       clearTimeout(phase.timer);
     }
     phase = next;
   };
 
-  const scheduleNext = () => {
+  const waitUntil = (dueAt: number) => {
     if (document.hidden) {
-      enter({ name: "paused" });
+      enter({ name: "paused", dueAt });
       return;
     }
-    const timer = setTimeout(callLoad, options.delayAfter(failures));
-    enter({ name: "waiting", timer });
+    const timer = setTimeout(callLoad, dueAt - performance.now());
+    enter({ name: "waiting", dueAt, timer });
+  };
+
+  const scheduleNext = () =>
+    waitUntil(performance.now() + options.delayAfter(failures));
+
+  const countFailure = () => {
+    failures += 1;
+    if (failures === MAX_FAILURES_IN_A_ROW) {
+      enter({ name: "stopped" });
+      options.onFailedChange(true);
+    } else {
+      scheduleNext();
+    }
   };
 
   const callLoad = async () => {
     if (document.hidden) {
-      enter({ name: "paused" });
+      enter({ name: "paused", dueAt: performance.now() });
       return;
     }
-    const thisCall: Phase = { name: "loading" };
+    const thisCall: Phase = {
+      name: "loading",
+      timer: setTimeout(countFailure, LOAD_TIMEOUT_MS),
+    };
     enter(thisCall);
     try {
       const state = await options.load();
@@ -86,24 +106,21 @@ function createPoller<T>(options: PollerOptions<T>): Poller {
         scheduleNext();
       }
     } catch {
-      if (phase !== thisCall) {
-        return;
-      }
-      failures += 1;
-      if (failures === MAX_FAILURES_IN_A_ROW) {
-        enter({ name: "stopped" });
-        options.onFailedChange(true);
-      } else {
-        scheduleNext();
+      if (phase === thisCall) {
+        countFailure();
       }
     }
   };
 
   const followVisibility = () => {
     if (document.hidden && phase.name === "waiting") {
-      enter({ name: "paused" });
+      enter({ name: "paused", dueAt: phase.dueAt });
     } else if (!document.hidden && phase.name === "paused") {
-      void callLoad();
+      if (failures === 0) {
+        void callLoad();
+      } else {
+        waitUntil(phase.dueAt);
+      }
     }
   };
   document.addEventListener("visibilitychange", followVisibility);
@@ -135,12 +152,13 @@ export function usePolledState<T>({
   const loadNewest = useEffectEvent(() => load());
   const isDoneNow = useEffectEvent((next: T) => isDone(next));
   const shouldStart = useEffectEvent(() => !failed && !isDone(state));
-  const delayAfter = useEffectEvent((failures: number) =>
-    Math.max(
-      intervalMs,
-      Math.min(intervalMs * 2 ** failures, MAX_RETRY_DELAY_MS),
-    ),
-  );
+  const delayAfter = useEffectEvent((failures: number) => {
+    const baseMs = intervalMs >= MIN_INTERVAL_MS ? intervalMs : MIN_INTERVAL_MS;
+    return Math.max(
+      baseMs,
+      Math.min(baseMs * 2 ** failures, MAX_RETRY_DELAY_MS),
+    );
+  });
 
   useEffect(() => {
     const poller = createPoller<T>({
