@@ -1,0 +1,375 @@
+// @vitest-environment node
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
+import type { AddressInfo } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import type { ObjectStorage } from "../../contracts/storage.types";
+import { createS3Storage } from "../s3-storage";
+import {
+  bytes,
+  closedSource,
+  describeObjectStreams,
+  FAILING_WRITES,
+  openSource,
+  outcomeOf,
+  readBytes,
+  text,
+} from "./object-stream-contract";
+
+const CHUNK = new Uint8Array(65536).fill(97);
+const KEY = "orgs/org1/exports/a.txt";
+
+type Answer = (request: IncomingMessage, response: ServerResponse) => void;
+type SavedObject = { body: Buffer; contentType: string | undefined };
+
+const objects = new Map<string, SavedObject>();
+const requests: string[] = [];
+const putHeaders: IncomingMessage["headers"][] = [];
+let receivedBytes = 0;
+let openUploads = 0;
+let answer: Answer | undefined;
+let server: Server;
+let storage: ObjectStorage;
+
+function sendError(
+  response: ServerResponse,
+  status: number,
+  code: string,
+): void {
+  response.writeHead(status, { "Content-Type": "application/xml" });
+  response.end(`<Error><Code>${code}</Code><Message>${code}</Message></Error>`);
+}
+
+function sendList(url: URL, response: ServerResponse): void {
+  const prefix = url.searchParams.get("prefix") ?? "";
+  const matching = [...objects.keys()]
+    .filter((key) => key.startsWith(prefix))
+    .sort();
+  const contents = matching
+    .map(
+      (key) =>
+        `<Contents><Key>${key}</Key><LastModified>2026-01-01T00:00:00.000Z</LastModified></Contents>`,
+    )
+    .join("");
+  response.writeHead(200, { "Content-Type": "application/xml" });
+  response.end(
+    `<ListBucketResult><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`,
+  );
+}
+
+function receiveObject(
+  request: IncomingMessage,
+  response: ServerResponse,
+  key: string,
+): void {
+  const chunks: Buffer[] = [];
+  openUploads += 1;
+  putHeaders.push(request.headers);
+  request.on("data", (chunk: Buffer) => {
+    receivedBytes += chunk.byteLength;
+    chunks.push(chunk);
+  });
+  request.on("error", () => undefined);
+  request.on("close", () => {
+    openUploads -= 1;
+  });
+  request.on("end", () => {
+    objects.set(key, {
+      body: Buffer.concat(chunks),
+      contentType: request.headers["content-type"],
+    });
+    response.writeHead(200, { ETag: '"etag"' });
+    response.end();
+  });
+}
+
+function sendObject(
+  request: IncomingMessage,
+  response: ServerResponse,
+  key: string,
+): void {
+  const saved = objects.get(key);
+  if (saved === undefined) {
+    if (request.method === "HEAD") {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    sendError(response, 404, "NoSuchKey");
+    return;
+  }
+  response.writeHead(200, {
+    "Content-Length": saved.body.byteLength,
+    ...(saved.contentType === undefined
+      ? {}
+      : { "Content-Type": saved.contentType }),
+  });
+  response.end(request.method === "HEAD" ? undefined : saved.body);
+}
+
+function handle(request: IncomingMessage, response: ServerResponse): void {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  const key = decodeURIComponent(url.pathname.replace(/^\/bucket\/?/, ""));
+  requests.push(`${request.method} ${url.pathname}`);
+  if (answer !== undefined) {
+    answer(request, response);
+    return;
+  }
+  if (request.method === "PUT") {
+    receiveObject(request, response, key);
+    return;
+  }
+  if (key === "") {
+    sendList(url, response);
+    return;
+  }
+  sendObject(request, response, key);
+}
+
+beforeAll(async () => {
+  server = createServer(handle);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = server.address() as AddressInfo;
+  storage = createS3Storage({
+    STORAGE_PROVIDER: "s3",
+    S3_ENDPOINT: `http://127.0.0.1:${port}`,
+    S3_REGION: "auto",
+    S3_ACCESS_KEY_ID: "key",
+    S3_SECRET_ACCESS_KEY: "secret",
+    S3_BUCKET: "bucket",
+    S3_FORCE_PATH_STYLE: true,
+  });
+});
+
+afterAll(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+beforeEach(() => {
+  objects.clear();
+  requests.length = 0;
+  putHeaders.length = 0;
+  receivedBytes = 0;
+  answer = undefined;
+});
+
+describeObjectStreams({
+  label: "s3 over HTTP",
+  open: () => storage,
+  storedContentType: "text/plain",
+});
+
+describe("S3 storage putStream over HTTP", () => {
+  it("sends one PUT with the length and the content type", async () => {
+    await storage.putStream(
+      KEY,
+      closedSource(bytes("abc"), bytes("def")),
+      text(6),
+    );
+
+    expect(requests).toEqual(["PUT /bucket/orgs/org1/exports/a.txt"]);
+    expect(putHeaders[0]).toMatchObject({
+      "content-length": "6",
+      "content-type": "text/plain",
+    });
+  });
+
+  it("holds back the last bytes while the source is still open", async () => {
+    const source = openSource();
+    source.push("abcdef");
+    const outcome = outcomeOf(storage.putStream(KEY, source.stream, text(6)));
+    await delay(200);
+
+    expect(receivedBytes).toBeLessThan(6);
+    expect([...objects.keys()]).toEqual([]);
+
+    source.close();
+    expect(await outcome).toBe("stored");
+    expect(objects.get(KEY)!.body.toString()).toBe("abcdef");
+  });
+
+  it.each(FAILING_WRITES)(
+    "never completes the upload and closes its connection when %s",
+    async (_label, failing) => {
+      const { stream, error } = failing();
+
+      const outcome = await outcomeOf(storage.putStream(KEY, stream, text(6)));
+
+      expect(outcome).toEqual(error);
+      await vi.waitFor(() => expect(openUploads).toBe(0));
+      await delay(50);
+      expect([...objects.keys()]).toEqual([]);
+      expect(requests.filter((line) => line.startsWith("DELETE"))).toEqual([]);
+    },
+  );
+
+  it.each([-1, 1.5, Number.NaN])(
+    "sends no request for the length %d",
+    async (contentLength) => {
+      const outcome = await outcomeOf(
+        storage.putStream(
+          KEY,
+          closedSource(bytes("abcdef")),
+          text(contentLength),
+        ),
+      );
+
+      expect(outcome).toHaveProperty("name", "StorageLengthError");
+      expect(requests).toEqual([]);
+    },
+  );
+
+  it("sends the first bytes before the source has ended", async () => {
+    const source = openSource();
+    source.push("a".repeat(65536));
+    source.push("b".repeat(65536));
+    source.push("c".repeat(65536));
+    const outcome = outcomeOf(
+      storage.putStream(KEY, source.stream, text(262144)),
+    );
+
+    await vi.waitFor(() => expect(receivedBytes).toBeGreaterThan(0));
+
+    source.push("d".repeat(65536));
+    source.close();
+    expect(await outcome).toBe("stored");
+    expect(objects.get(KEY)!.body.byteLength).toBe(262144);
+  });
+
+  it("stops reading the source while the bucket does not take the bytes", async () => {
+    let pulledBytes = 0;
+    const source = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          await new Promise((resolve) => setImmediate(resolve));
+          pulledBytes += 65536;
+          controller.enqueue(CHUNK);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    let stalled: IncomingMessage | undefined;
+    answer = (request) => {
+      stalled = request;
+      request.on("error", () => undefined);
+      request.pause();
+    };
+
+    const outcome = outcomeOf(storage.putStream(KEY, source, text(268435456)));
+    await vi.waitFor(() => expect(stalled).toBeDefined());
+    await delay(1000);
+    const pulledWhileStalled = pulledBytes;
+    stalled!.destroy();
+
+    expect(await outcome).toBeInstanceOf(Error);
+    expect(pulledWhileStalled).toBeLessThan(33554432);
+  });
+
+  it("passes on a refusal of the bucket", async () => {
+    answer = (request, response) => {
+      request.resume();
+      request.on("end", () => sendError(response, 403, "AccessDenied"));
+    };
+
+    const outcome = await outcomeOf(
+      storage.putStream(KEY, closedSource(bytes("abcdef")), text(6)),
+    );
+
+    expect(outcome).toHaveProperty("name", "AccessDenied");
+  });
+});
+
+describe("S3 storage getStream over HTTP", () => {
+  it("leaves the content type and the length undefined when the bucket does not send them", async () => {
+    answer = (_request, response) => {
+      response.writeHead(200);
+      response.write("abc");
+      response.end("def");
+    };
+
+    const stored = await storage.getStream(KEY);
+
+    expect(stored!.contentType).toBeUndefined();
+    expect(stored!.contentLength).toBeUndefined();
+    expect(await readBytes(stored!.body)).toEqual([97, 98, 99, 100, 101, 102]);
+  });
+
+  it("returns the stream before the bucket has sent the whole object", async () => {
+    let finish: (() => void) | undefined;
+    answer = (_request, response) => {
+      response.writeHead(200, { "Content-Length": 6 });
+      response.write("abc");
+      finish = () => response.end("def");
+    };
+
+    const stored = await storage.getStream(KEY);
+
+    expect(stored!.contentLength).toBe(6);
+    finish!();
+    expect(await readBytes(stored!.body)).toEqual([97, 98, 99, 100, 101, 102]);
+  });
+
+  it.each(["in the middle", "before the first read"])(
+    "closes the connection when the reader cancels %s",
+    async (moment) => {
+      let closed = false;
+      answer = (_request, response) => {
+        response.writeHead(200, { "Content-Length": 268435456 });
+        response.write(CHUNK);
+        response.on("close", () => {
+          closed = true;
+        });
+      };
+      const stored = await storage.getStream(KEY);
+      const reader = stored!.body.getReader();
+      if (moment === "in the middle") {
+        await reader.read();
+      }
+      expect(closed).toBe(false);
+
+      await reader.cancel();
+
+      await vi.waitFor(() => expect(closed).toBe(true));
+    },
+  );
+
+  it("fails the reader when the connection breaks in the middle", async () => {
+    answer = (_request, response) => {
+      response.writeHead(200, { "Content-Length": 6 });
+      response.write("abc");
+      setTimeout(() => response.destroy(), 20);
+    };
+
+    const stored = await storage.getStream(KEY);
+
+    await expect(readBytes(stored!.body)).rejects.toThrow();
+  });
+
+  it.each([
+    [403, "AccessDenied"],
+    [404, "NoSuchBucket"],
+  ])(
+    "rejects instead of returning null for the answer %d %s",
+    async (status, code) => {
+      answer = (_request, response) => sendError(response, status, code);
+
+      await expect(storage.getStream(KEY)).rejects.toHaveProperty("name", code);
+    },
+  );
+});
