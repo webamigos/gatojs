@@ -105,7 +105,7 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
     }
   }
 
-  const isFinished = uploaded !== null && !sending && !errorKey;
+  const isFinished = uploaded !== null && !sending;
 
   return (
     <div ref={component} className="flex flex-col gap-2">

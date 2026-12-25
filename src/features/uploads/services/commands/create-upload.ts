@@ -208,7 +208,7 @@ async function receiveRawUpload(
   { headers, signal, url }: Request,
   content: UploadContent,
 ): Promise<CreateUploadResult> {
-  if (!WHOLE_NUMBER.test(headers.get("content-length") ?? "")) {
+  if (!WHOLE_NUMBER.test(String(headers.get("content-length")))) {
     return failure(411, "length_required");
   }
   const confirmation = headers.get("x-service-mode-confirmation");
@@ -242,7 +242,7 @@ async function storeUpload(
     fileName,
     purpose: purposeKey,
     signal,
-    recheckAccess = async () => null,
+    recheckAccess,
   }: IncomingUpload,
 ): Promise<CreateUploadResult> {
   const purpose = resolveUploadPurpose(purposeKey);
@@ -290,9 +290,9 @@ async function storeUpload(
     await removeObject(context, id, key);
     return refusal ?? failure(500, "storage_failed");
   }
-  let refusedAccess: UploadFailure | null;
+  let refusedAccess: UploadFailure | null | undefined;
   try {
-    refusedAccess = await recheckAccess();
+    refusedAccess = await recheckAccess?.();
   } catch (error) {
     await removeObject(context, id, key);
     throw error;

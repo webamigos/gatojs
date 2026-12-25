@@ -71,7 +71,7 @@ export async function streamToCaller(
   signal: AbortSignal,
 ): Promise<ByteStream> {
   const reader = body.getReader();
-  return contentLength !== undefined && contentLength <= WHOLE_OBJECT_BYTES
+  return (contentLength ?? Infinity) <= WHOLE_OBJECT_BYTES
     ? readWhole(reader, signal)
     : streamWhileTaken(reader, signal);
 }

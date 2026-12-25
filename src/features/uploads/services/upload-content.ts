@@ -78,7 +78,8 @@ export function contentOfBody(
       let mayHaveMore = received > 0;
       while (mayHaveMore && received < size) {
         // WHY: the answer is already decided; a body that breaks has no rest.
-        mayHaveMore = await readChunk().then(Boolean, () => false);
+        const chunk = await readChunk().catch(() => undefined);
+        mayHaveMore = chunk !== undefined;
       }
     },
     async readStart() {

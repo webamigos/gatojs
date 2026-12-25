@@ -79,15 +79,18 @@ function directoryPartOf(prefix: string): string {
   return prefix.slice(0, prefix.lastIndexOf("/") + 1);
 }
 
-async function resolveListingDirectory(
+interface DirectoryLocation {
+  realRoot: string;
+  directory: string;
+}
+
+async function resolveDirectory(
   root: string,
-  prefix: string,
-): Promise<{ realRoot: string; directory: string } | null> {
-  assertValidPrefix(prefix);
-  const directoryKey = directoryPartOf(prefix);
+  directoryPath: string,
+): Promise<DirectoryLocation | null> {
   try {
     const realRoot = await realpath(root);
-    const directory = await realpath(path.resolve(root, directoryKey));
+    const directory = await realpath(directoryPath);
     const info = await stat(directory);
     if (!info.isDirectory() || !isPathInside(realRoot, directory)) {
       return null;
@@ -99,6 +102,14 @@ async function resolveListingDirectory(
     }
     throw error;
   }
+}
+
+async function resolveListingDirectory(
+  root: string,
+  prefix: string,
+): Promise<DirectoryLocation | null> {
+  assertValidPrefix(prefix);
+  return resolveDirectory(root, path.resolve(root, directoryPartOf(prefix)));
 }
 
 function keyOf(realRoot: string, absolutePath: string): string {
@@ -155,7 +166,7 @@ async function deleteStaleWritesUnder(
   root: string,
   olderThan: Date,
 ): Promise<number> {
-  const location = await resolveListingDirectory(root, "");
+  const location = await resolveDirectory(root, root);
   if (location === null) {
     return 0;
   }
