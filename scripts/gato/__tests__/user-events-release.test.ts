@@ -23,10 +23,10 @@ describe("the versions of the user events release", () => {
   it.each([
     ["core", "0.91.4"],
     ["audit-logs", "0.13.1"],
-    ["api-keys", "0.10.2"],
+    ["api-keys", "0.10.3"],
     ["uploads", "0.12.1"],
     ["storage", "0.3.4"],
-    ["jobs", "0.15.8"],
+    ["jobs", "0.15.9"],
   ])(
     "has %s at %s in its manifest and in the repository's state",
     (name, version) => {

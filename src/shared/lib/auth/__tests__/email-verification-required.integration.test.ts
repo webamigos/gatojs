@@ -90,7 +90,7 @@ import {
 const ORIGIN = "http://localhost:3000";
 const PASSWORD = "ada-password-123";
 const SIGNED_UP_AT = new Date("2026-12-19T10:00:00.000Z");
-const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6390";
+const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "";
 const RATE_LIMIT_KEYS = "gato:rate-limit:*send-verification-email*";
 
 function cookiesFrom(response: Response): string {
@@ -401,7 +401,7 @@ describe("send the link again", () => {
     expect(verificationMailsTo("ada@example.com")).toHaveLength(1);
   });
 
-  describe("with the rate limiter on", () => {
+  describe.skipIf(!REDIS_URL)("with the rate limiter on", () => {
     let redis: Redis | undefined;
 
     async function cleanKeys() {

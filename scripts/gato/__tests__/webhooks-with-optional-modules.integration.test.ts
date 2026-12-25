@@ -62,7 +62,7 @@ import { consumerConnection } from "@/features/jobs/runtime/connection";
 import {
   createJobProcessor,
   createJobWorkers,
-  organizationExists,
+  findOrganization,
   type JobWorker,
 } from "@/features/jobs/runtime/consumer";
 import { createFailedReporter } from "@/features/jobs/runtime/failed-report";
@@ -263,9 +263,8 @@ describe.skipIf(!redisUrl)(
         jobs,
         processor: createJobProcessor({
           registry: { job: (name) => jobs.find((job) => job.name === name) },
-          organizationExists,
+          findOrganization,
           enqueueJob,
-          timezone: "UTC",
         }),
         connection: consumerConnection({
           REDIS_URL: redisUrl ?? "",

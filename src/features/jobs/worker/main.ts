@@ -42,7 +42,7 @@ import {
 import {
   createJobProcessor,
   createJobWorkers,
-  organizationExists,
+  findOrganization,
   type JobWorker,
 } from "../runtime/consumer";
 import {
@@ -65,8 +65,6 @@ import {
 } from "./start";
 import { describeStartupError } from "./startup-error";
 import { startTelemetry, type WorkerTelemetry } from "./telemetry";
-
-const WORKER_TIMEZONE = "UTC";
 
 interface LoadedRegistry {
   registry: JobRegistry;
@@ -226,9 +224,12 @@ function startDeps(telemetry: WorkerTelemetry): StartWorkerDeps {
         jobs,
         processor: createJobProcessor({
           registry: base.loaded().registry,
-          organizationExists,
+          findOrganization,
           enqueueJob,
-          timezone: WORKER_TIMEZONE,
+          appTimezone: gatoConfig.timezone,
+          scheduleTimezone: (scheduleId) =>
+            base.loaded().schedules.find(({ id }) => id === scheduleId)
+              ?.timezone,
           log: logger,
         }),
         connection: consumer,

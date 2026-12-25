@@ -518,7 +518,7 @@ describe("UsersManager: wiersz konta serwisowego", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("wiersz superadmina ma odznakę „Serwis (Web Amigos)”, a nie „Administrator”", () => {
+  it("wiersz superadmina ma odznakę „Konto serwisowe”, a nie „Administrator”", () => {
     renderManager(TARGETS, {
       currentUserId: "viewer",
       currentUserRole: "admin",
@@ -526,14 +526,12 @@ describe("UsersManager: wiersz konta serwisowego", () => {
     });
 
     const serviceRow = rowOf(SUPERADMIN_EMAIL);
-    expect(
-      within(serviceRow).getByText("Serwis (Web Amigos)"),
-    ).toBeInTheDocument();
+    expect(within(serviceRow).getByText("Konto serwisowe")).toBeInTheDocument();
     expect(
       within(serviceRow).queryByText("Administrator"),
     ).not.toBeInTheDocument();
     expect(
-      within(rowOf(ADMIN_EMAIL)).queryByText("Serwis (Web Amigos)"),
+      within(rowOf(ADMIN_EMAIL)).queryByText("Konto serwisowe"),
     ).not.toBeInTheDocument();
   });
 });

@@ -144,26 +144,36 @@ const noEnqueue: EnqueueJob = async () => ({
 
 function setup(options: {
   jobs: RegisteredJob[];
-  organizations?: readonly string[];
-  existsError?: Error;
+  organizations?: Readonly<Record<string, string | null>>;
+  appTimezone?: string;
+  scheduleTimezones?: Readonly<Record<string, string>>;
+  lookupError?: Error;
   enqueueJob?: EnqueueJob;
 }) {
   const log = recordingLogger();
   const checked: string[] = [];
+  const scheduleLookups: string[] = [];
   const processor = createJobProcessor({
     registry: registryOf(...options.jobs),
-    organizationExists: async (organizationId) => {
+    findOrganization: async (organizationId) => {
       checked.push(organizationId);
-      if (options.existsError !== undefined) {
-        throw options.existsError;
+      if (options.lookupError !== undefined) {
+        throw options.lookupError;
       }
-      return (options.organizations ?? ["org-a"]).includes(organizationId);
+      const timezone = (options.organizations ?? { "org-a": "Europe/Warsaw" })[
+        organizationId
+      ];
+      return timezone === undefined ? null : { timezone };
     },
     enqueueJob: options.enqueueJob ?? noEnqueue,
-    timezone: "Europe/Warsaw",
+    appTimezone: options.appTimezone,
+    scheduleTimezone: (scheduleId) => {
+      scheduleLookups.push(scheduleId);
+      return options.scheduleTimezones?.[scheduleId];
+    },
     log,
   });
-  return { processor, log, checked };
+  return { processor, log, checked, scheduleLookups };
 }
 
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
@@ -319,7 +329,7 @@ describe("createJobProcessor: organization gone", () => {
     const run = vi.fn();
     const { processor, checked } = setup({
       jobs: [orgJob(run)],
-      organizations: [],
+      organizations: {},
     });
 
     const outcome = await processor(fakeJob(envelope()).job);
@@ -332,7 +342,7 @@ describe("createJobProcessor: organization gone", () => {
   it("logs exactly one info entry 'organization gone, job skipped' with job, jobId and organizationId", async () => {
     const { processor, log } = setup({
       jobs: [orgJob(() => undefined)],
-      organizations: [],
+      organizations: {},
     });
 
     await processor(fakeJob(envelope()).job);
@@ -355,7 +365,7 @@ describe("createJobProcessor: organization gone", () => {
     const run = vi.fn();
     const { processor } = setup({
       jobs: [orgJob(run)],
-      organizations: ["org-b"],
+      organizations: { "org-b": null },
     });
 
     const outcome = await processor(fakeJob(envelope()).job);
@@ -374,11 +384,11 @@ describe("createJobProcessor: organization gone", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("runs a system job without consulting organizationExists", async () => {
+  it("runs a system job without looking up an organization", async () => {
     const run = vi.fn();
     const { processor, checked } = setup({
       jobs: [systemJob(run)],
-      organizations: [],
+      organizations: {},
     });
 
     const outcome = await processor(
@@ -390,16 +400,228 @@ describe("createJobProcessor: organization gone", () => {
     expect(checked).toStrictEqual([]);
   });
 
-  it("rejects with the lookup error, retryable, when organizationExists fails", async () => {
+  it("rejects with the lookup error, retryable, when findOrganization fails", async () => {
     const run = vi.fn();
     const failure = new Error("database unavailable");
-    const { processor } = setup({ jobs: [orgJob(run)], existsError: failure });
+    const { processor } = setup({ jobs: [orgJob(run)], lookupError: failure });
 
     const error = await rejection(processor(fakeJob(envelope()).job));
 
     expect(error).toBe(failure);
     expect(error).not.toBeInstanceOf(UnrecoverableError);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("createJobProcessor: ctx.timezone", () => {
+  function timezoneRecorder() {
+    const timezones: string[] = [];
+    const run: Run = (_payload, ctx) => void timezones.push(ctx.timezone);
+    return { timezones, run };
+  }
+
+  it("is the organization's timezone, not the app default", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor } = setup({
+      jobs: [orgJob(run)],
+      organizations: { "org-a": "America/New_York" },
+      appTimezone: "Europe/Warsaw",
+    });
+
+    await processor(fakeJob(envelope()).job);
+
+    expect(timezones).toStrictEqual(["America/New_York"]);
+  });
+
+  it("is the app default when the organization never chose a timezone", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor } = setup({
+      jobs: [orgJob(run)],
+      organizations: { "org-a": null },
+      appTimezone: "Europe/Warsaw",
+    });
+
+    const outcome = await processor(fakeJob(envelope()).job);
+
+    expect(outcome).toBe("completed");
+    expect(timezones).toStrictEqual(["Europe/Warsaw"]);
+  });
+
+  it("is UTC when neither the organization nor the app has a timezone", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor } = setup({
+      jobs: [orgJob(run)],
+      organizations: { "org-a": null },
+    });
+
+    await processor(fakeJob(envelope()).job);
+
+    expect(timezones).toStrictEqual(["UTC"]);
+  });
+
+  it("is the app default for a system job without a schedule, with no organization or schedule lookup", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor, checked, scheduleLookups } = setup({
+      jobs: [systemJob(run)],
+      organizations: { "org-a": "Asia/Tokyo" },
+      appTimezone: "Europe/Warsaw",
+      scheduleTimezones: { "reports.daily": "Asia/Tokyo" },
+    });
+
+    await processor(fakeJob(systemEnvelope(), { name: "x.sys" }).job);
+
+    expect(timezones).toStrictEqual(["Europe/Warsaw"]);
+    expect(checked).toStrictEqual([]);
+    expect(scheduleLookups).toStrictEqual([]);
+  });
+
+  it("is the zone of the schedule that started a system job, not the app default", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor, checked, scheduleLookups } = setup({
+      jobs: [systemJob(run)],
+      appTimezone: "Europe/Warsaw",
+      scheduleTimezones: {
+        "reports.daily": "Asia/Tokyo",
+        "reports.weekly": "America/New_York",
+      },
+    });
+
+    await processor(
+      fakeJob(systemEnvelope(), {
+        name: "x.sys",
+        repeatJobKey: "reports.daily",
+      }).job,
+    );
+
+    expect(timezones).toStrictEqual(["Asia/Tokyo"]);
+    expect(scheduleLookups).toStrictEqual(["reports.daily"]);
+    expect(checked).toStrictEqual([]);
+  });
+
+  it.each([
+    ["the app default", "Europe/Warsaw", "Europe/Warsaw"],
+    ["UTC without an app timezone", undefined, "UTC"],
+  ])(
+    "is %s for a system job whose schedule is gone",
+    async (_zone, appTimezone, expected) => {
+      const { timezones, run } = timezoneRecorder();
+      const { processor } = setup({
+        jobs: [systemJob(run)],
+        appTimezone,
+        scheduleTimezones: { "reports.weekly": "America/New_York" },
+      });
+
+      const outcome = await processor(
+        fakeJob(systemEnvelope(), {
+          name: "x.sys",
+          repeatJobKey: "reports.daily",
+        }).job,
+      );
+
+      expect(outcome).toBe("completed");
+      expect(timezones).toStrictEqual([expected]);
+    },
+  );
+
+  it.each([
+    ["the organization's timezone", "America/New_York", "America/New_York"],
+    [
+      "the app default when the organization never chose one",
+      null,
+      "Europe/Warsaw",
+    ],
+  ])(
+    "is %s for an organization job, never the zone of its schedule",
+    async (_zone, organizationTimezone, expected) => {
+      const { timezones, run } = timezoneRecorder();
+      const { processor } = setup({
+        jobs: [orgJob(run)],
+        organizations: { "org-a": organizationTimezone },
+        appTimezone: "Europe/Warsaw",
+        scheduleTimezones: { "reports.daily": "Asia/Tokyo" },
+      });
+
+      await processor(
+        fakeJob(envelope(), { repeatJobKey: "reports.daily" }).job,
+      );
+
+      expect(timezones).toStrictEqual([expected]);
+    },
+  );
+
+  it("is the app default for a scheduled system job when the processor knows no schedule zones", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const processor = createJobProcessor({
+      registry: registryOf(systemJob(run)),
+      findOrganization: async () => null,
+      enqueueJob: noEnqueue,
+      appTimezone: "Europe/Warsaw",
+      log: recordingLogger(),
+    });
+
+    const outcome = await processor(
+      fakeJob(systemEnvelope(), {
+        name: "x.sys",
+        repeatJobKey: "reports.daily",
+      }).job,
+    );
+
+    expect(outcome).toBe("completed");
+    expect(timezones).toStrictEqual(["Europe/Warsaw"]);
+  });
+
+  it("is UTC for a system job without an app timezone", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor } = setup({ jobs: [systemJob(run)] });
+
+    await processor(fakeJob(systemEnvelope(), { name: "x.sys" }).job);
+
+    expect(timezones).toStrictEqual(["UTC"]);
+  });
+
+  it("skips the job of a gone organization even when the app has a timezone", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor } = setup({
+      jobs: [orgJob(run)],
+      organizations: {},
+      appTimezone: "Europe/Warsaw",
+    });
+
+    const outcome = await processor(fakeJob(envelope()).job);
+
+    expect(outcome).toBe("skipped");
+    expect(timezones).toStrictEqual([]);
+  });
+
+  it("follows a timezone changed between two attempts, with one lookup per attempt", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const organizations: Record<string, string | null> = {
+      "org-a": "Europe/Warsaw",
+    };
+    const { processor, checked } = setup({
+      jobs: [orgJob(run)],
+      organizations,
+    });
+
+    await processor(fakeJob(envelope()).job);
+    organizations["org-a"] = "Asia/Tokyo";
+    await processor(fakeJob(envelope(), { attemptsMade: 1 }).job);
+
+    expect(timezones).toStrictEqual(["Europe/Warsaw", "Asia/Tokyo"]);
+    expect(checked).toStrictEqual(["org-a", "org-a"]);
+  });
+
+  it("gives jobs of two organizations their own timezones", async () => {
+    const { timezones, run } = timezoneRecorder();
+    const { processor } = setup({
+      jobs: [orgJob(run)],
+      organizations: { "org-a": "America/New_York", "org-b": "Asia/Tokyo" },
+    });
+
+    await processor(fakeJob(envelope()).job);
+    await processor(fakeJob(envelope({ organizationId: "org-b" })).job);
+
+    expect(timezones).toStrictEqual(["America/New_York", "Asia/Tokyo"]);
   });
 });
 
@@ -437,7 +659,7 @@ describe("createJobProcessor: organization scope", () => {
           scopes.push([payload.n as number, currentOrganizationScope()]);
         }),
       ],
-      organizations: ["org-a", "org-b"],
+      organizations: { "org-a": null, "org-b": null },
     });
 
     const first = processor(fakeJob(envelope({ payload: { n: 1 } })).job);
