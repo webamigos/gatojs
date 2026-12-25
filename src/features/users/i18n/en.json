@@ -13,7 +13,7 @@
   "col-created": "Created",
   "role-admin": "Administrator",
   "role-user": "User",
-  "role-superadmin": "Service (Web Amigos)",
+  "role-superadmin": "Service account",
   "dialog-invite-title": "Invite user",
   "dialog-invite-description": "The user is added to the current organization and receives an email with a link to set their own password.",
   "dialog-invite-description-passwords-off": "The user is added to the current organization and receives an email with a link to the sign-in page.",

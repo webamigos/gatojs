@@ -16,7 +16,7 @@ Web Amigos hands the app over to a client but needs service access during the su
   - only a superadmin can grant the `superadmin` role;
   - impersonation is decided by a separate rule ([ADR-20](20-impersonation-depends-on-the-role-and-admin-impersonation.md)).
 - The hook reads the target's role from the database (`targetRoleOf` in `src/shared/lib/auth/admin-guard.ts`, by `userId` or session token) and the actor's role from the database session, not from the cookie cache.
-- Superadmin accounts are visible to `admin` in the list with a "Service (Web Amigos)" label and no actions.
+- Superadmin accounts are visible to `admin` in the list with a "Service account" label and no actions.
 - A superadmin account is created deliberately: `npm run admin:create -- --email <email> --role superadmin`.
 
 ## Rejected alternatives
