@@ -25935,6 +25935,7 @@ var PERMISSION_BITS2 = 511;
 var MANAGED2 = "managed";
 var FIRST_GATO_FORMAT3 = 13;
 var GATO_DIR = ".gato";
+var ALL_TESTS_HINT = "Run npm run test:all once: it also runs the tests of GatoJS";
 var UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 function checkVersions(current, target) {
   const order = compareVersions(target, current);
@@ -26257,6 +26258,14 @@ function migrationUndo(created, backupCurrent) {
   );
   return line === null ? [] : [line];
 }
+async function allTestsHints(projectDir2) {
+  const packageJson = await readIfExists7(join21(projectDir2, PACKAGE_JSON4));
+  if (packageJson === null) {
+    return [];
+  }
+  const { scripts } = JSON.parse(packageJson.toString("utf8"));
+  return scripts?.["test:all"] === void 0 ? [] : [ALL_TESTS_HINT];
+}
 async function planFillUnlessConflict(projectDir2, state, plan) {
   if (plan.files.some((file2) => file2.action === "conflict")) {
     return new Array();
@@ -26463,6 +26472,7 @@ async function update(options) {
   } else {
     installLine.forEach((line) => log(line));
   }
+  (await allTestsHints(projectDir2)).forEach((line) => log(line));
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
@@ -31965,7 +31975,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.43.1"
+  version: "0.44.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

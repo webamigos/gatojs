@@ -90,6 +90,8 @@ const PERMISSION_BITS = 0o777;
 const MANAGED = "managed";
 const FIRST_GATO_FORMAT = 13;
 const GATO_DIR = ".gato";
+const ALL_TESTS_HINT =
+  "Run npm run test:all once: it also runs the tests of GatoJS";
 const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 
 export function checkVersions(
@@ -512,6 +514,17 @@ function migrationUndo(
   return line === null ? [] : [line];
 }
 
+async function allTestsHints(projectDir: string): Promise<string[]> {
+  const packageJson = await readIfExists(join(projectDir, PACKAGE_JSON));
+  if (packageJson === null) {
+    return [];
+  }
+  const { scripts } = JSON.parse(packageJson.toString("utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  return scripts?.["test:all"] === undefined ? [] : [ALL_TESTS_HINT];
+}
+
 async function planFillUnlessConflict(
   projectDir: string,
   state: GatoState,
@@ -743,6 +756,7 @@ export async function update(
   } else {
     installLine.forEach((line) => log(line));
   }
+  (await allTestsHints(projectDir)).forEach((line) => log(line));
   return { exitCode: undecided.size > 0 ? 1 : 0 };
 }
 
