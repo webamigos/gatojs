@@ -12,6 +12,8 @@ Copy these files into your own service:
 
 `main.py` shows how to put them together. `gato_stream.py` needs `gato_auth.py`; `gato_files.py` works alone.
 
+If replicas of your service run on several machines, they must share one store of used webhook ids, such as a database server or Redis, because only processes on one machine share the SQLite file in `main.py`.
+
 ## Run the tests
 
 You need [uv](https://docs.astral.sh/uv/) and, for the second suite, `npm ci` in the root of the repository. Run both from the root:

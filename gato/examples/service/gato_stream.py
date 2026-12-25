@@ -120,7 +120,8 @@ async def _run(call: GatoCall, work: Work, progress: Progress) -> None:
         last_line = _error_line(failure.code)
     except WorkCancelled:
         pass
-    except Exception as error:
+    except (Exception, SystemExit) as error:
+        # A SystemExit that leaves this task would stop the whole server.
         _log_crash(call, error)
     finally:
         progress._put(last_line, is_last=True)

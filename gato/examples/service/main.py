@@ -82,7 +82,11 @@ def use_commas(source: TextIO, result: TextIO) -> int:
 
 
 def remember_webhook_id(webhook_id: str) -> bool:
-    """In a database, because all processes of the service must share the ids."""
+    """In a database, because all processes of the service must share the ids.
+
+    Only processes on one machine share this SQLite file. For replicas on several
+    machines, use a database server or Redis.
+    """
     now = time.time()
     with closing(sqlite3.connect(DATABASE)) as db, db:
         db.execute("DELETE FROM seen_webhook_ids WHERE expires_at < ?", (now,))

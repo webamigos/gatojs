@@ -8,7 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from standardwebhooks import Webhook, WebhookVerificationError
 from starlette.concurrency import run_in_threadpool
-from starlette.requests import Request
+from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -149,11 +149,14 @@ class GatoAuth:
 
         request = Request(scope, receive)
         body = b""
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > MAX_BODY_BYTES:
-                await error_response(413, "body-too-large")(scope, receive, send)
-                return
+        try:
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > MAX_BODY_BYTES:
+                    await error_response(413, "body-too-large")(scope, receive, send)
+                    return
+        except ClientDisconnect:
+            return
 
         try:
             call = verify(scope, body, self.webhook, self.service)
