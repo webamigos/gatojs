@@ -7,7 +7,14 @@ import {
   it,
   vi,
 } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
@@ -1801,4 +1808,93 @@ describe("OrganizationMembers: the focus after cancelling an invitation", () => 
       await expectFocusToSettleOn(() => email);
     },
   );
+
+  // WHY: a browser clicks the focused button on every keydown of Enter that is not prevented, also a repeated one;
+  // jsdom never does and user-event does not set `repeat`.
+  async function enterKeyDownOnFocused(repeat: boolean): Promise<boolean> {
+    const focused = document.activeElement as HTMLElement;
+    let allowed = false;
+    await act(async () => {
+      allowed = fireEvent.keyDown(focused, {
+        key: "Enter",
+        code: "Enter",
+        repeat,
+      });
+      if (allowed) {
+        fireEvent.click(focused);
+      }
+    });
+    return allowed;
+  }
+
+  it.each(["first@new.test", "second@new.test", "third@new.test"])(
+    "a repeated Enter on Cancel of %s is prevented and cancels nothing",
+    async (email) => {
+      mockCancelInvitation.mockResolvedValue(CANCELLED);
+      render(list({ invitations: THREE }));
+      act(() => cancelButtonOf(email).focus());
+
+      const allowed = await enterKeyDownOnFocused(true);
+
+      expect(allowed).toBe(false);
+      expect(mockCancelInvitation).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a first press of Enter on Cancel is not prevented and cancels this invitation", async () => {
+    mockCancelInvitation.mockResolvedValue(CANCELLED);
+    render(list({ invitations: THREE }));
+    act(() => cancelButtonOf("first@new.test").focus());
+
+    const allowed = await enterKeyDownOnFocused(false);
+
+    expect(allowed).toBe(true);
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+    ]);
+  });
+
+  it("a repeated Tab on Cancel is not prevented", () => {
+    render(list({ invitations: THREE }));
+    const button = cancelButtonOf("first@new.test");
+    act(() => button.focus());
+
+    const allowed = fireEvent.keyDown(button, {
+      key: "Tab",
+      code: "Tab",
+      repeat: true,
+    });
+
+    expect(allowed).toBe(true);
+  });
+
+  it("a held Enter cancels one invitation and a new press after the release cancels the next one", async () => {
+    mockCancelInvitation.mockResolvedValue(CANCELLED);
+    const { rerender } = render(list({ invitations: THREE }));
+    act(() => cancelButtonOf("first@new.test").focus());
+
+    await enterKeyDownOnFocused(false);
+    await waitFor(() => expect(stableRouter.refresh).toHaveBeenCalledTimes(1));
+    rerender(list({ invitations: [SECOND, THIRD] }));
+    await expectFocusToSettleOn(() => cancelButtonOf("second@new.test"));
+
+    await enterKeyDownOnFocused(true);
+    await enterKeyDownOnFocused(true);
+
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+    ]);
+    expect(cancelButtonOf("second@new.test")).toHaveFocus();
+
+    fireEvent.keyUp(cancelButtonOf("second@new.test"), {
+      key: "Enter",
+      code: "Enter",
+    });
+    await enterKeyDownOnFocused(false);
+
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+      [{ invitationId: "inv-2" }],
+    ]);
+  });
 });
