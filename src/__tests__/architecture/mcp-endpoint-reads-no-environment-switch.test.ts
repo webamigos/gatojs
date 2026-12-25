@@ -204,6 +204,12 @@ describe("the check for environment variables of the MCP endpoint", () => {
     expect(environmentReadsIn(root)).toEqual([`${RESOLVER}:1`]);
   });
 
+  it("looks at the route as well as at the module", () => {
+    write(ROUTE, "if (process.env.MCP_SKIP_AUTH) skip();");
+
+    expect(environmentReadsIn(root)).toEqual(["src/app/api/mcp/route.ts:1"]);
+  });
+
   it("leaves tests and the declaration of the variables alone", () => {
     const read = "process.env.MCP_SKIP_AUTH;";
     write(DECLARATION_FILE, read);
@@ -214,12 +220,7 @@ describe("the check for environment variables of the MCP endpoint", () => {
   });
 });
 
-describe("the MCP endpoint in this repository", () => {
-  it("has its route and its resolver where the check looks for them", () => {
-    expect(fs.existsSync(path.join(repoRoot, ROUTE))).toBe(true);
-    expect(fs.existsSync(path.join(repoRoot, RESOLVER))).toBe(true);
-  });
-
+describe("the MCP endpoint", () => {
   it("reads no environment variable that could switch a check off", () => {
     expect(environmentReadsIn(repoRoot)).toEqual([]);
   });

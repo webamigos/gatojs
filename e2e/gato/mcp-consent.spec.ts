@@ -24,6 +24,7 @@ interface WaitingClient {
 
 let client: WaitingClient;
 let clientId: string;
+let secondOrganizationId: string;
 
 async function openClient(): Promise<WaitingClient> {
   const received: URL[] = [];
@@ -99,6 +100,7 @@ test.describe("connecting an AI app on the overlay build", () => {
 
   test("setup: Ola has two organizations and an app is registered", async ({
     page,
+    request: aiApp,
     baseURL,
   }) => {
     test.setTimeout(120_000);
@@ -118,8 +120,10 @@ test.describe("connecting an AI app on the overlay build", () => {
       },
     });
     expect(created.status()).toBe(200);
+    secondOrganizationId = ((await created.json()) as { id: string }).id;
 
-    const registered = await page.request.post("/api/auth/oauth2/register", {
+    // WHY: an AI app has no cookies of the person; better-auth refuses cookies without an Origin header.
+    const registered = await aiApp.post("/api/auth/oauth2/register", {
       data: {
         client_name: "Claude",
         redirect_uris: [client.redirectUri],
@@ -133,6 +137,7 @@ test.describe("connecting an AI app on the overlay build", () => {
 
   test("sign-in, picker and consent give a token for the chosen organization", async ({
     page,
+    request: aiApp,
     baseURL,
   }) => {
     test.setTimeout(120_000);
@@ -159,7 +164,7 @@ test.describe("connecting an AI app on the overlay build", () => {
     expect(client.received).toHaveLength(1);
     const [callback] = client.received;
     expect(callback?.searchParams.get("state")).toBe("e2e-state");
-    const exchanged = await page.request.post("/api/auth/oauth2/token", {
+    const exchanged = await aiApp.post("/api/auth/oauth2/token", {
       form: {
         grant_type: "authorization_code",
         client_id: clientId,
@@ -176,8 +181,24 @@ test.describe("connecting an AI app on the overlay build", () => {
     expect(claimsOf(accessToken)).toMatchObject({
       aud: `${baseURL}/api/mcp`,
       scope: "mcp:read offline_access",
-      org_id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      org_id: secondOrganizationId,
     });
+
+    const askForTools = (headers: Record<string, string>) =>
+      aiApp.post("/api/mcp", {
+        headers: {
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-06-18",
+          ...headers,
+        },
+        data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+      });
+    expect((await askForTools({})).status()).toBe(401);
+    const listed = await askForTools({
+      authorization: `Bearer ${accessToken}`,
+    });
+    expect(listed.status()).toBe(200);
+    expect(await listed.text()).toContain('"organizations_list-members"');
     expect(violations).toEqual([]);
   });
 

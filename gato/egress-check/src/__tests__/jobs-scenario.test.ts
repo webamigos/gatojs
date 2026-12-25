@@ -59,6 +59,7 @@ function harness(
   let pageCalls = 0;
   const options: JobsScenarioOptions = {
     appUrl: "http://app:3000",
+    publicUrl: "https://app.example.com",
     relayUrl: "http://relay:8025",
     workerUrl: "http://worker:3100",
     email: "admin@example.com",
@@ -201,6 +202,56 @@ describe("runJobsScenario", () => {
     assert.equal(poll?.method, "GET");
     assert.equal(poll?.url, "http://app:3000/en/admin/jobs");
     assert.equal(poll?.headers?.cookie, "session=abc");
+  });
+
+  it("talks to the container and names the public address as the origin", async () => {
+    const { options, requests } = harness([healthy], [pageOf(tickPage(1))]);
+    await runJobsScenario(options);
+    assert.deepStrictEqual(
+      requests.map((request) => `${request.method} ${request.url}`),
+      [
+        "GET http://worker:3100/health",
+        "POST http://app:3000/api/auth/sign-in/email",
+        "GET http://app:3000/en/admin/jobs",
+      ],
+    );
+    assert.equal(requests[1].headers?.origin, "https://app.example.com");
+    assert.ok(
+      [undefined, "https://app.example.com"].includes(
+        requests[2].headers?.origin,
+      ),
+      requests[2].headers?.origin,
+    );
+  });
+
+  it("sends the secure session cookie back on every poll of the jobs page", async () => {
+    const pages = [tickPage(0), tickPage(1)];
+    const { options, requests } = harness([], [], {
+      http: async (request) => {
+        requests.push(request);
+        if (request.url === "http://worker:3100/health") {
+          return respond(200, "ok");
+        }
+        if (request.url === "http://app:3000/api/auth/sign-in/email") {
+          return respond(200, "{}", {
+            "set-cookie": [
+              "__Secure-better-auth.session_token=token.signature%3D; Path=/; HttpOnly; Secure; SameSite=Lax",
+            ],
+          });
+        }
+        return respond(200, pages.shift() ?? tickPage(1));
+      },
+    });
+    await runJobsScenario(options);
+    assert.deepStrictEqual(
+      requests.map((request) => request.headers?.cookie),
+      [
+        undefined,
+        undefined,
+        "__Secure-better-auth.session_token=token.signature%3D",
+        "__Secure-better-auth.session_token=token.signature%3D",
+      ],
+    );
   });
 
   it("does not invite, upload or read the relay", async () => {
