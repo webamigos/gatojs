@@ -11,11 +11,12 @@ const TESTS = [
   "scripts/**/*.integration.test.ts",
 ];
 
-// WHY: two of them build the worker into one directory of the repository and the third measures
-// time, so nothing else may run next to them.
+// WHY: bundle and worker-check build into one directory of the repository, prisma measures time,
+// and claim-race fills the connection pool on purpose, so a busy machine ends Prisma's wait.
 const TESTS_THAT_RUN_ALONE = [
   "src/features/jobs/worker/__tests__/bundle.integration.test.ts",
   "src/features/jobs/worker/__tests__/worker-check.integration.test.ts",
+  "src/features/webhooks/services/__tests__/claim-race.integration.test.ts",
   "src/shared/lib/__tests__/prisma.integration.test.ts",
 ];
 
