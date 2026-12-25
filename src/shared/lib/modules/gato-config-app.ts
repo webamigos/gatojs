@@ -1,5 +1,6 @@
 import { locales } from "@/i18n/config";
 import type { PerLocale } from "@/i18n/per-locale";
+import { isProjectLocale } from "@/i18n/project-locales";
 import { ORG_ROLES, type OrgRole } from "@/shared/lib/auth/roles";
 import { isHttpsUrlOrRootPath } from "./config-urls";
 import type { ModuleDef } from "./define-module";
@@ -70,7 +71,7 @@ function descriptionProblems(description: GatoApp["description"]): string[] {
     return descriptionTextProblems("app.description", description);
   }
   return Object.entries(description).flatMap(([locale, text]) => {
-    if (!(locales as readonly string[]).includes(locale)) {
+    if (!isProjectLocale(locale)) {
       return [`app.description.${locale}: unknown locale: ${locale}`];
     }
     return descriptionTextProblems(`app.description.${locale}`, text);

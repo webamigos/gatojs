@@ -116,6 +116,12 @@ function roleProblems(
   ];
 }
 
+export function roleCountProblems(config: GatoConfig): string[] {
+  return Object.keys(config.organizationRoles ?? {}).length > MAX_CUSTOM_ROLES
+    ? [`organizationRoles: at most ${MAX_CUSTOM_ROLES} roles`]
+    : [];
+}
+
 export function organizationRolesProblems(
   config: GatoConfig,
   modules: readonly ModuleDef[],
@@ -124,9 +130,7 @@ export function organizationRolesProblems(
   const roles = Object.entries(config.organizationRoles ?? {});
   const owners = permissionOwners(modules);
   return [
-    ...(roles.length > MAX_CUSTOM_ROLES
-      ? [`organizationRoles: at most ${MAX_CUSTOM_ROLES} roles`]
-      : []),
+    ...roleCountProblems(config),
     ...roles.flatMap(([name, role]) =>
       roleProblems(name, role, owners, config, projectLocales),
     ),
