@@ -30,6 +30,7 @@ echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
 const SIMPLE_IF =
   "${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}";
+const VERIFY_IF = "${{ !cancelled() }}";
 const ASSEMBLE_IF =
   "${{ !cancelled() && needs.cli.result == 'success' && needs.changes.outputs.docs_only != 'true' }}";
 
@@ -57,13 +58,13 @@ const GATED: Record<string, Record<string, string>> = {
     "update-from-previous-release": SIMPLE_IF,
   },
   "packages.yml": { smoke: SIMPLE_IF },
-  "ci.yml": { integration: SIMPLE_IF },
+  "ci.yml": { integration: SIMPLE_IF, verify: VERIFY_IF },
 };
 
 const UNGATED: Record<string, string[]> = {
   "gatojs.yml": ["cli", "release-scripts", "cli-package"],
   "packages.yml": ["create-gato-app"],
-  "ci.yml": ["verify"],
+  "ci.yml": [],
 };
 
 const KIT_ONLY_PATH = /(?<![\w.-])(?:scripts\/)?gato\/[\w.-]/;
@@ -565,10 +566,10 @@ describe("changes job in the shipped ci.yml", () => {
     expect(needsOf(job as Job)).toContain("changes");
   });
 
-  it("leaves verify without if and without needs", () => {
+  it("runs verify after changes, also when changes failed or only docs/ changed", () => {
     const job = loadWorkflow("ci.yml").jobs.verify;
-    expect(job?.if).toBeUndefined();
-    expect(needsOf(job as Job)).toEqual([]);
+    expect(job?.if).toBe(VERIFY_IF);
+    expect(needsOf(job as Job)).toEqual(["changes"]);
   });
 
   it("reports integration when its if is removed in a fixture", () => {
@@ -595,9 +596,9 @@ describe("changes job in the shipped ci.yml", () => {
     );
   });
 
-  it("reports verify when it needs changes in a fixture", () => {
+  it("reports verify when a failed changes job would skip it in a fixture", () => {
     const workflow = structuredClone(loadWorkflow("ci.yml"));
-    (workflow.jobs.verify as Job).needs = ["changes"];
+    delete (workflow.jobs.verify as Job).if;
     expect(findWorkflowProblems("ci.yml", workflow).join("\n")).toContain(
       "verify",
     );

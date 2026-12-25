@@ -1,0 +1,354 @@
+// @vitest-environment node
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+const repoRoot = path.resolve(import.meta.dirname, "../..");
+const TIMEOUT = 60_000;
+
+const ARCHITECTURE = "src/__tests__/architecture.test.ts";
+const USERS_LIST = "src/features/users/services/__tests__/list.test.ts";
+const USERS_FORM = "src/features/users/components/__tests__/form.test.ts";
+const USERS_SERVICE = "src/features/users/services/list.ts";
+const USER_CARD = "src/features/user/__tests__/card.test.ts";
+const MAIL = "src/shared/lib/mail/__tests__/send.test.ts";
+const MAIL_SEND = "src/shared/lib/mail/send.ts";
+const PAGE = "src/app/[locale]/(app)/__tests__/page.test.ts";
+const USERS_INTEGRATION =
+  "src/features/users/services/__tests__/list.integration.test.ts";
+const INVOICES = "src/features/invoices/__tests__/total.test.ts";
+const INVOICES_INTEGRATION =
+  "src/features/invoices/__tests__/total.integration.test.ts";
+
+const GATO_FILES = [
+  ARCHITECTURE,
+  USERS_LIST,
+  USERS_FORM,
+  USERS_SERVICE,
+  USER_CARD,
+  MAIL,
+  MAIL_SEND,
+  PAGE,
+  USERS_INTEGRATION,
+];
+
+let project: string;
+let ranFile: string;
+
+beforeEach(() => {
+  project = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "run-tests-")),
+  );
+  ranFile = path.join(project, "ran.txt");
+  copyTestRunner();
+  linkNodeModules();
+  write("package.json", '{ "name": "fixture", "private": true }\n');
+  write("src/test/integration/global-setup.ts", "export default () => {};\n");
+  write("src/test/integration/setup-env.ts", "export {};\n");
+});
+
+afterEach(() => {
+  fs.rmSync(project, { recursive: true, force: true });
+});
+
+function write(file: string, content: string) {
+  const target = path.join(project, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, content);
+}
+
+function copyTestRunner() {
+  for (const name of fs.readdirSync(repoRoot)) {
+    if (/^vitest\..*ts$/.test(name)) {
+      fs.copyFileSync(path.join(repoRoot, name), path.join(project, name));
+    }
+  }
+  fs.cpSync(
+    path.join(repoRoot, "scripts/lib"),
+    path.join(project, "scripts/lib"),
+    {
+      recursive: true,
+      filter: (source) => path.basename(source) !== "__tests__",
+    },
+  );
+  const script = path.join(repoRoot, "scripts/run-tests.ts");
+  if (fs.existsSync(script)) {
+    fs.copyFileSync(script, path.join(project, "scripts/run-tests.ts"));
+  }
+}
+
+function linkNodeModules() {
+  const target = path.join(project, "node_modules");
+  fs.mkdirSync(target);
+  for (const name of fs.readdirSync(path.join(repoRoot, "node_modules"))) {
+    if (![".cache", ".vite", ".vite-temp"].includes(name)) {
+      fs.symlinkSync(
+        path.join(repoRoot, "node_modules", name),
+        path.join(target, name),
+      );
+    }
+  }
+}
+
+function contentOf(file: string): string {
+  if (!file.includes(".test.")) {
+    return `export const name = ${JSON.stringify(file)};\n`;
+  }
+  return [
+    'import { appendFileSync } from "node:fs";',
+    'import { it } from "vitest";',
+    'it("runs", () => {',
+    `  appendFileSync(process.env.RAN_FILE ?? "", ${JSON.stringify(`${file}\n`)});`,
+    "});",
+    "",
+  ].join("\n");
+}
+
+function writeFiles(files: string[]) {
+  for (const file of files) {
+    write(file, contentOf(file));
+  }
+}
+
+function writeState(
+  files: string[],
+  ejected: Record<string, { reason: string; ejectedAt: string }> = {},
+) {
+  const hashes = files.map((file) => [
+    file,
+    createHash("sha256").update(contentOf(file)).digest("hex"),
+  ]);
+  write(
+    ".gato/state.json",
+    JSON.stringify({
+      gatoVersion: "1.0.0",
+      modules: {
+        core: {
+          version: "1.0.0",
+          manifest: {},
+          files: Object.fromEntries(hashes),
+        },
+      },
+      projectModules: {},
+      ejected,
+    }),
+  );
+}
+
+function newProject() {
+  writeFiles(GATO_FILES);
+  writeState(GATO_FILES);
+}
+
+function start(
+  executable: "tsx" | "vitest",
+  args: string[],
+  env: Record<string, string> = {},
+) {
+  fs.rmSync(ranFile, { force: true });
+  const inherited = Object.entries(process.env).filter(
+    ([name]) =>
+      !/^(VITEST|STRYKER|GATO_|NODE_ENV$|TEST$|FORCE_COLOR$)/.test(name),
+  );
+  const { status, stdout, stderr } = spawnSync(
+    path.join(project, "node_modules/.bin", executable),
+    args,
+    {
+      cwd: project,
+      encoding: "utf8",
+      env: {
+        ...Object.fromEntries(inherited),
+        NO_COLOR: "1",
+        VITEST_MAX_WORKERS: "2",
+        RAN_FILE: ranFile,
+        ...env,
+      } as unknown as NodeJS.ProcessEnv,
+    },
+  );
+  const ran = fs.existsSync(ranFile)
+    ? fs.readFileSync(ranFile, "utf8").split("\n").filter(Boolean).sort()
+    : [];
+  return { status, ran, output: stdout + stderr };
+}
+
+function runTests(args: string[], env?: Record<string, string>) {
+  return start("tsx", ["scripts/run-tests.ts", ...args], env);
+}
+
+describe("run-tests in a project", { timeout: TIMEOUT }, () => {
+  it("runs src/__tests__ and the tests of the project, and names what it left out", () => {
+    newProject();
+    writeFiles([INVOICES, INVOICES_INTEGRATION]);
+
+    const { status, ran, output } = runTests(["unit"]);
+
+    expect(ran).toEqual([
+      "src/__tests__/architecture.test.ts",
+      "src/features/invoices/__tests__/total.test.ts",
+    ]);
+    expect(output.match(/Left out .*/g)).toEqual([
+      "Left out 5 GatoJS test files that this project did not change. Run them with: npm run test:all",
+    ]);
+    expect(status).toBe(0);
+  });
+
+  it("runs all tests of a feature with a changed file, and hands an option on to Vitest", () => {
+    newProject();
+    write(USERS_SERVICE, "export const changed = true;\n");
+
+    const { status, ran, output } = runTests(["unit", "--reporter=json"]);
+
+    expect(ran).toEqual([
+      "src/__tests__/architecture.test.ts",
+      "src/features/users/components/__tests__/form.test.ts",
+      "src/features/users/services/__tests__/list.test.ts",
+    ]);
+    expect(output).toContain('"numTotalTests":3');
+    expect(status).toBe(0);
+  });
+
+  it("runs the tests next to an ejected file that is still unchanged", () => {
+    newProject();
+    writeState(GATO_FILES, {
+      [MAIL_SEND]: { reason: "own transport", ejectedAt: "2026-12-25" },
+    });
+
+    expect(runTests(["unit"]).ran).toEqual([
+      "src/__tests__/architecture.test.ts",
+      "src/shared/lib/mail/__tests__/send.test.ts",
+    ]);
+  });
+
+  it("runs a GatoJS test that a path argument names", () => {
+    newProject();
+
+    const { status, ran, output } = runTests(["unit", "src/features/users/"]);
+
+    expect(ran).toEqual([
+      "src/features/users/components/__tests__/form.test.ts",
+      "src/features/users/services/__tests__/list.test.ts",
+    ]);
+    expect(output).not.toContain("Left out");
+    expect(status).toBe(0);
+  });
+
+  it("ends with the exit code of Vitest when a test fails", () => {
+    newProject();
+    write(
+      INVOICES,
+      'import { expect, it } from "vitest";\nit("adds the lines", () => { expect(1).toBe(2); });\n',
+    );
+
+    const { status, ran, output } = runTests(["unit"]);
+
+    expect(ran).toEqual(["src/__tests__/architecture.test.ts"]);
+    expect(output).toContain("adds the lines");
+    expect(status).toBe(1);
+  });
+
+  it("leaves out more paths than a command line or a variable can hold", () => {
+    const directory = `src/features/long/${"d".repeat(200)}/${"e".repeat(200)}/${"f".repeat(180)}`;
+    const files = Array.from(
+      { length: 1300 },
+      (_, index) => `${directory}/${index}-${"g".repeat(220)}.test.ts`,
+    );
+    writeFiles([...files, INVOICES]);
+    writeState(files);
+
+    const { status, ran, output } = runTests(["unit"]);
+
+    expect(ran).toEqual(["src/features/invoices/__tests__/total.test.ts"]);
+    expect(output).toContain("Left out 1300 GatoJS test files");
+    expect(status).toBe(0);
+  });
+});
+
+describe("run-tests with everything", { timeout: TIMEOUT }, () => {
+  const EVERY_UNIT_TEST = [
+    "src/__tests__/architecture.test.ts",
+    "src/app/[locale]/(app)/__tests__/page.test.ts",
+    "src/features/user/__tests__/card.test.ts",
+    "src/features/users/components/__tests__/form.test.ts",
+    "src/features/users/services/__tests__/list.test.ts",
+    "src/shared/lib/mail/__tests__/send.test.ts",
+  ];
+
+  it.each<[string, () => void, Record<string, string>]>([
+    [
+      "without .gato/state.json",
+      () => fs.rmSync(path.join(project, ".gato"), { recursive: true }),
+      {},
+    ],
+    [
+      "with a .gato/state.json that is not JSON",
+      () => write(".gato/state.json", "<<<<<<< project\n"),
+      {},
+    ],
+    [
+      "in the GatoJS repository",
+      () => write("gato/gato.json", '{ "version": "1.0.0" }\n'),
+      {},
+    ],
+    ["with GATO_ALL_TESTS=true", () => {}, { GATO_ALL_TESTS: "true" }],
+  ])("runs every unit test %s", (_name, prepare, env) => {
+    newProject();
+    prepare();
+
+    const { status, ran, output } = runTests(["unit"], env);
+
+    expect(ran).toEqual(EVERY_UNIT_TEST);
+    expect(output).not.toContain("Left out");
+    expect(status).toBe(0);
+  });
+
+  it("does not change what a later run of Vitest itself sees", () => {
+    newProject();
+
+    expect(runTests(["unit"]).ran).toEqual([
+      "src/__tests__/architecture.test.ts",
+    ]);
+    expect(start("vitest", ["run"]).ran).toEqual(EVERY_UNIT_TEST);
+  });
+});
+
+describe("run-tests integration", { timeout: TIMEOUT }, () => {
+  it("runs only the integration tests of the project", () => {
+    newProject();
+    writeFiles([INVOICES, INVOICES_INTEGRATION]);
+
+    const { status, ran, output } = runTests(["integration"]);
+
+    expect(ran).toEqual([
+      "src/features/invoices/__tests__/total.integration.test.ts",
+    ]);
+    expect(output).toContain(
+      "Left out 1 GatoJS test file that this project did not change. Run it with: npm run test:integration:all",
+    );
+    expect(status).toBe(0);
+  });
+
+  it("is green when nothing is left to test", () => {
+    newProject();
+
+    const { status, ran, output } = runTests(["integration"]);
+
+    expect(ran).toEqual([]);
+    expect(output).toContain("Left out 1 GatoJS test file");
+    expect(status).toBe(0);
+  });
+});
+
+describe("run-tests with a wrong suite", { timeout: TIMEOUT }, () => {
+  it("ends with 1, names the suite and runs nothing", () => {
+    newProject();
+
+    const { status, ran, output } = runTests(["smoke"]);
+
+    expect(ran).toEqual([]);
+    expect(output).toContain("smoke");
+    expect(status).toBe(1);
+  });
+});
