@@ -212,7 +212,15 @@ Decided after the tests:
 25. Forbidden in both lists, without looking at case or parameters: `text/css`, every type whose name contains `javascript`, `ecmascript`, `jscript` or `livescript`, and every type that ends in `+xml` or `/xml`. A browser runs scripts in an XML page too.
 26. `x-file-name` with a control character, `%00` included -> `400 invalid_input`. The multipart route refuses such a name as well.
 27. No `purpose` in the query -> `400 invalid_input`.
-28. `HEAD /api/uploads/[id]` answers with the headers of `GET` and leaves no file and no connection open.
+28. `HEAD /api/uploads/[id]` answers with the headers of `GET` and leaves no file and no connection open. Next.js does it: it calls `GET` and cancels the body, so there is no code and no unit test of ours.
+
+Added after the review of the code:
+
+29. The caller of `GET /api/uploads/[id]` leaves before the answer starts, also while the object is being opened -> the object stream is cancelled. A caller who leaves after the last byte changes nothing and causes no unhandled rejection.
+30. The raw upload is answered with `502` or `504` after 295 seconds or later, as a proxy in front of the app does -> `error-too-slow`. The same status earlier -> `error-generic`. `408` -> `error-too-slow` at any time.
+31. `text/xsl` is forbidden too, in both lists and without looking at case or parameters: a browser reads it as XML.
+32. An empty file in the component -> the progress never shows `NaN`, and the answer `400` gives `error-generic`.
+33. A temporary file that disappears while `deleteStaleWrites` runs -> no error, and the others are still removed.
 
 ### Mutations to kill
 
