@@ -141,11 +141,11 @@ Project file:
 
 ### T1e. A sign-up that cannot finish is refused before anything is written
 
-**Why.** While the legal config is invalid and terms are asked for, every sign-up creates a user and undoes it. The refusal can come first. A social sign-up can also return after the terms version changed.
+**Why.** While the legal config is invalid and terms are asked for, every sign-up creates a user and undoes it. The refusal can come first.
 
 **Files:** `src/shared/lib/modules/signup-fields.ts`, `src/shared/lib/auth/signup-field-validation.ts`, `src/features/legal/signup.ts`, `signup.server.ts`, `legal-config.ts` or a small error file, `docs/18-legal-module.md`.
 
-**Signatures:** `SignupFieldDefinition` gets `unavailable?: true`: no sign-up can finish while such a field is declared. `validatedSignupFields` throws `signupHandlerFailedError()` when the values are valid and a declared field is unavailable. `class LegalTermsOutdatedError extends Error` in `legal-config.ts`.
+**Signatures:** `SignupFieldDefinition` gets `unavailable?: true`: no sign-up can finish while such a field is declared. `validatedSignupFields` throws `signupHandlerFailedError()` when the values are valid and a declared field is unavailable.
 
 **Behaviors**
 
@@ -155,10 +155,10 @@ Project file:
 4. `signupFields` of legal: invalid config that asks for terms -> the field has `unavailable: true`; valid config -> the field has no key `unavailable`
 5. Integration, invalid config that asks for terms, box ticked: `POST /sign-up/email` with a new address and with a registered address -> the same status 400 and the same body, code `SIGNUP_HANDLER_FAILED`; no user is created (also for a moment: no mail is sent), user count unchanged
 6. Integration: `POST /sign-in/social` with `requestSignUp: true`, box ticked, the same config -> 400 `SIGNUP_HANDLER_FAILED`, no redirect URL
-7. Handler: valid config with `termsVersion: 3`, value `2` -> rejects with `LegalTermsOutdatedError`, message `The accepted terms version 2 is not the current version 3`; no `upsert`. Value `3` -> one `upsert`
+7. Handler: unchanged with a valid config. It stores the version the person accepted, also when `termsVersion` rose while a social sign-up was at the provider (`signup-terms.integration.test.ts`). The placeholder version 1 cannot arrive this way, because 6 refuses the start
 8. The handler still refuses with the `LegalConfigError` when the config is invalid (second barrier)
 
-**Mutations to kill:** the unavailable check left out; checked before the values; the version comparison left out.
+**Mutations to kill:** the unavailable check left out; checked before the values.
 
 ### T1f. `doctor --jobs` uses the password of `.env` only with the address of `.env`
 
