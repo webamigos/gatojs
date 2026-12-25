@@ -114,6 +114,7 @@ GatoJS runs its own tests before a release, so `npm test`, `npm run verify` and 
 The GatoJS tests that check your code always run: `src/__tests__` and every `*.project.test.ts`.
 When you change or eject a GatoJS file, the tests of its feature run again. The last line of a run says how many test files were left out.
 
+- A changed GatoJS file outside `src/`, `scripts/`, `packages/` and `e2e/`, for example a Prisma schema, brings no tests back: run `npm run test:all` after such a change.
 - Run `npm run test:all` after `npx gato update` and after a dependency upgrade. `ci.yml` does it on its own when the GatoJS version or `package-lock.json` changes.
 - A path always works: `npm test -- src/features/users` or `npx vitest run src/features/users`.
 - `GATO_ALL_TESTS=true` makes `npm test`, `npm run verify` and `npm run test:integration` run every test.
