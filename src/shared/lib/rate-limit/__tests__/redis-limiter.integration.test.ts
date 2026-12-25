@@ -2,12 +2,12 @@ import { Redis } from "ioredis";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createRedisLimiter } from "../redis-limiter";
 
-const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "redis://localhost:6390";
+const REDIS_URL = process.env.INTEGRATION_REDIS_URL ?? "";
 const PREFIX = "gato:rate-limit:limiter-test:";
 const OTHER_PREFIX = "gato:rate-limit:limiter-test-other:";
 const RULE = { windowSeconds: 60, max: 3 };
 
-describe("createRedisLimiter on a real Redis", () => {
+describe.skipIf(!REDIS_URL)("createRedisLimiter on a real Redis", () => {
   let redis: Redis;
   let secondRedis: Redis;
 
