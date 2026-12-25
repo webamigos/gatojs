@@ -11,7 +11,7 @@ import {
 } from "../format.js";
 
 const unsupported = (format: number) =>
-  `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>`;
+  `This project uses GatoJS format ${format}; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>`;
 
 describe("supported formats", () => {
   it("a project state and a target source may be format 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 or 27", () => {
@@ -141,7 +141,7 @@ describe("assertSupportedGatoFormat", () => {
       assertSupportedGatoFormat(23, [13, 14, 15, 16, 17, 18, 19, 20, 21, 22]),
     ).toThrow(
       new Error(
-        "This project uses GatoJS format 23; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 23; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
   });
@@ -154,7 +154,7 @@ describe("assertSupportedGatoFormat", () => {
       ),
     ).toThrow(
       new Error(
-        "This project uses GatoJS format 24; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 24; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
   });
@@ -167,7 +167,7 @@ describe("assertSupportedGatoFormat", () => {
       ),
     ).toThrow(
       new Error(
-        "This project uses GatoJS format 25; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 25; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
   });
@@ -180,7 +180,7 @@ describe("assertSupportedGatoFormat", () => {
       ),
     ).toThrow(
       new Error(
-        "This project uses GatoJS format 26; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 26; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
   });
@@ -193,7 +193,7 @@ describe("assertSupportedGatoFormat", () => {
       ),
     ).toThrow(
       new Error(
-        "This project uses GatoJS format 27; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 27; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
   });

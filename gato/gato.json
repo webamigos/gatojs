@@ -92,6 +92,7 @@
     "src/gato.config.ts",
     "src/gato.next.ts",
     "src/gato.fonts.ts",
-    "src/gato.proxy.ts"
+    "src/gato.proxy.ts",
+    ".npmrc"
   ]
 }

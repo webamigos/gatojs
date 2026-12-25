@@ -14,7 +14,7 @@ const readJson = (relative: string) =>
 describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
   "seed files in the repository",
   () => {
-    it("gato/gato.json declares README.md, src/theme.css, the legal config and content, src/gato.config.ts, src/gato.next.ts, src/gato.fonts.ts and src/gato.proxy.ts as seed files", () => {
+    it("gato/gato.json declares README.md, src/theme.css, the legal config and content, src/gato.config.ts, src/gato.next.ts, src/gato.fonts.ts, src/gato.proxy.ts and .npmrc as seed files", () => {
       expect(readJson("gato/gato.json").seedFiles).toEqual([
         "README.md",
         "src/theme.css",
@@ -28,6 +28,7 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
         "src/gato.next.ts",
         "src/gato.fonts.ts",
         "src/gato.proxy.ts",
+        ".npmrc",
       ]);
     });
 

@@ -112,7 +112,7 @@ export function runnableCommands(
   }
   return text.replace(
     /npx gato(?![\w-])/g,
-    project.bundlePresent ? "npm run gato --" : "npx gato-cli@latest",
+    project.bundlePresent ? "npm run gato --" : "npx --yes gato-cli@latest",
   );
 }
 

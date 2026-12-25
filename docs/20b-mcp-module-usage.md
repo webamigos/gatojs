@@ -561,7 +561,7 @@ Start the app with `npm run dev`. Its address for AI apps is `http://localhost:3
 them:
 
 ```bash
-npx @modelcontextprotocol/inspector --server-url http://localhost:3000/api/mcp --transport http
+npx --yes @modelcontextprotocol/inspector --server-url http://localhost:3000/api/mcp --transport http
 ```
 
 Sign in, pick the organization and choose "Allow". You should see `invoices_list` and `invoices_get`. Then sign in as a

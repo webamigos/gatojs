@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.92.1",
+      "version": "0.92.2",
       "manifest": {
         "name": "core",
-        "version": "0.92.1",
+        "version": "0.92.2",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -136,6 +136,7 @@
           ".gitignore",
           ".husky/**",
           ".lintstagedrc.json",
+          ".npmrc",
           ".nvmrc",
           ".prettierignore",
           ".prettierrc",
