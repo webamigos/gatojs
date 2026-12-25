@@ -12,7 +12,7 @@ type WriteGrant = {
   contentType: string;
   maxBytes: number;
 };
-type LinkGrant = ReadGrant | WriteGrant;
+export type LinkGrant = ReadGrant | WriteGrant;
 
 function signatureOf(payload: string): string {
   const linkKey = createHmac("sha256", env.BETTER_AUTH_SECRET)

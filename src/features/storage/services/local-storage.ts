@@ -14,7 +14,6 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
-import { env } from "@/env";
 import { logger } from "@/shared/lib/logger";
 import type {
   ObjectPage,
@@ -30,7 +29,6 @@ import {
   writeLinkLifetime,
   writeLinkTo,
 } from "./link-options";
-import { createLinkToken } from "./link-token";
 import { isPathInside } from "./path-inside";
 import { StorageObjectExistsError } from "./storage-errors";
 import { toNodeStream, toWebStream } from "./web-stream";
@@ -309,10 +307,6 @@ async function writeToFreeName(
   );
 }
 
-function linkUrl(token: string): string {
-  return new URL(`/api/storage/links/${token}`, env.APP_URL).href;
-}
-
 const localStorages = new WeakSet<ObjectStorage>();
 
 export function isLocalStorage(storage: ObjectStorage): boolean {
@@ -403,24 +397,26 @@ export function createLocalStorage(root: string): ObjectStorage {
     },
     async readLink(key, options) {
       const lifetime = linkLifetime(options);
-      const token = createLinkToken({
+      const { localLinkUrl } = await import("./local-link-url");
+      const url = localLinkUrl({
         direction: "read",
         key,
         expiresAt: lifetime.expiresAt,
       });
-      return readLinkTo(linkUrl(token), lifetime);
+      return readLinkTo(url, lifetime);
     },
     async writeLink(key, options) {
       const lifetime = writeLinkLifetime(options);
       const { contentType, maxBytes } = options;
-      const token = createLinkToken({
+      const { localLinkUrl } = await import("./local-link-url");
+      const url = localLinkUrl({
         direction: "write",
         key,
         expiresAt: lifetime.expiresAt,
         contentType,
         maxBytes,
       });
-      return writeLinkTo(linkUrl(token), lifetime, contentType);
+      return writeLinkTo(url, lifetime, contentType);
     },
     deleteStaleWrites(olderThan) {
       return deleteStaleWritesUnder(root, olderThan);
