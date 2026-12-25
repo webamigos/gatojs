@@ -27,7 +27,7 @@ import { consumerConnection } from "../runtime/connection";
 import {
   createJobProcessor,
   createJobWorkers,
-  organizationExists,
+  findOrganization,
   type JobWorker,
 } from "../runtime/consumer";
 import { queueNameFor } from "../runtime/queue-names";
@@ -125,9 +125,8 @@ describe.skipIf(!redisUrl)(
         jobs,
         processor: createJobProcessor({
           registry,
-          organizationExists,
+          findOrganization,
           enqueueJob,
-          timezone: "UTC",
         }),
         connection: consumerConnection({
           REDIS_URL: redisUrl ?? "",

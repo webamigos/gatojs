@@ -41,7 +41,7 @@ import { consumerConnection } from "../runtime/connection";
 import {
   createJobProcessor,
   createJobWorkers,
-  organizationExists,
+  findOrganization,
   type JobWorker,
 } from "../runtime/consumer";
 import { queueNameFor } from "../runtime/queue-names";
@@ -244,9 +244,8 @@ describe.skipIf(!redisUrl)(
         registry: {
           job: (name) => (name === job.name ? job : undefined),
         },
-        organizationExists,
+        findOrganization,
         enqueueJob: async () => ({ outboxId: "unused", duplicate: false }),
-        timezone: "UTC",
       });
       const started = await createJobWorkers({
         jobs: [job],
