@@ -7,7 +7,14 @@ import {
   it,
   vi,
 } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
@@ -1403,6 +1410,14 @@ describe("OrganizationMembers: the invite card", () => {
       table(),
     );
   });
+
+  it("has a title that can take the focus but is not a Tab stop", () => {
+    render(list({ invitations: INVITATIONS }));
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Invite someone" }),
+    ).toHaveAttribute("tabindex", "-1");
+  });
 });
 
 describe("OrganizationMembers: the focus after a row action", () => {
@@ -1650,5 +1665,236 @@ describe("OrganizationMembers: the focus after a row action", () => {
     rerender(list({ items: [CID], filters: { page: 2 } }));
 
     await expectFocusToSettleOn(() => document.body);
+  });
+});
+
+describe("OrganizationMembers: the focus after cancelling an invitation", () => {
+  const CANCELLED = { data: {}, error: null };
+  const [FIRST, SECOND] = INVITATIONS;
+  const THIRD: OrganizationInvitationRow = {
+    ...SECOND,
+    id: "inv-3",
+    email: "third@new.test",
+  };
+  const THREE = [FIRST, SECOND, THIRD];
+
+  let restoreFocusRules = () => {};
+
+  beforeEach(() => {
+    restoreFocusRules = focusLikeABrowser();
+  });
+
+  afterEach(() => {
+    restoreFocusRules();
+  });
+
+  function cancelButtonOf(email: string): HTMLElement {
+    return screen.getByRole("button", {
+      name: `Cancel the invitation of ${email}`,
+    });
+  }
+
+  async function pressEnterOn(button: HTMLElement) {
+    const user = userEvent.setup();
+    act(() => button.focus());
+    await user.keyboard("{Enter}");
+  }
+
+  async function cancelWithKeyboard(button: HTMLElement) {
+    mockCancelInvitation.mockResolvedValue(CANCELLED);
+    await pressEnterOn(button);
+    await waitFor(() => expect(stableRouter.refresh).toHaveBeenCalledTimes(1));
+  }
+
+  it.each([
+    ["the first", "the next one", FIRST, [SECOND, THIRD], SECOND],
+    ["the middle one", "the next one", SECOND, [FIRST, THIRD], THIRD],
+    ["the last", "the previous one", THIRD, [FIRST, SECOND], SECOND],
+  ])(
+    "cancelling %s of three moves the focus to Cancel of %s",
+    async (_place, _target, cancelled, left, target) => {
+      const { rerender } = render(list({ invitations: THREE }));
+
+      await cancelWithKeyboard(cancelButtonOf(cancelled.email));
+      rerender(list({ invitations: left }));
+
+      await expectFocusToSettleOn(() => cancelButtonOf(target.email));
+    },
+  );
+
+  it("an invitation that comes back as cancelled moves the focus to the next one too", async () => {
+    const { rerender } = render(list({ invitations: THREE }));
+
+    await cancelWithKeyboard(cancelButtonOf("first@new.test"));
+    rerender(
+      list({ invitations: [{ ...FIRST, status: "canceled" }, SECOND, THIRD] }),
+    );
+
+    expect(screen.queryByText("first@new.test")).toBeNull();
+    await expectFocusToSettleOn(() => cancelButtonOf("second@new.test"));
+  });
+
+  it("two invitations cancelled one after the other end on the third one", async () => {
+    const { rerender } = render(list({ invitations: THREE }));
+    await cancelWithKeyboard(cancelButtonOf("first@new.test"));
+    rerender(list({ invitations: [SECOND, THIRD] }));
+    await expectFocusToSettleOn(() => cancelButtonOf("second@new.test"));
+
+    await userEvent.setup().keyboard("{Enter}");
+    await waitFor(() => expect(stableRouter.refresh).toHaveBeenCalledTimes(2));
+    rerender(list({ invitations: [THIRD] }));
+
+    await expectFocusToSettleOn(() => cancelButtonOf("third@new.test"));
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+      [{ invitationId: "inv-2" }],
+    ]);
+  });
+
+  it.each([
+    ["en", "Cancel the invitation of first@new.test", "Invite someone"],
+    ["pl", "Anuluj zaproszenie dla first@new.test", "Zaproś osobę"],
+  ] as const)(
+    "in %s cancelling the only invitation moves the focus to the heading of the card",
+    async (locale, cancel, heading) => {
+      const { rerender } = render(list({ locale, invitations: [FIRST] }));
+
+      await cancelWithKeyboard(screen.getByRole("button", { name: cancel }));
+      rerender(list({ locale, invitations: [] }));
+
+      await expectFocusToSettleOn(() =>
+        screen.getByRole("heading", { level: 2, name: heading }),
+      );
+    },
+  );
+
+  it.each([
+    ["refused", () => Promise.resolve({ data: null, error: { code: "NO" } })],
+    ["lost", () => Promise.reject(new Error("Failed to fetch"))],
+  ])(
+    "a cancel that is %s keeps the focus on its button and does not move it later",
+    async (_label, result) => {
+      mockCancelInvitation.mockImplementation(result);
+      const { rerender } = render(list({ invitations: THREE }));
+
+      await pressEnterOn(cancelButtonOf("first@new.test"));
+
+      await waitFor(() =>
+        expect(mockCancelInvitation).toHaveBeenCalledTimes(1),
+      );
+      await expectFocusToSettleOn(() => cancelButtonOf("first@new.test"));
+      expect(cancelButtonOf("first@new.test")).toBeEnabled();
+      expect(stableRouter.refresh).not.toHaveBeenCalled();
+
+      rerender(list({ invitations: [SECOND, THIRD] }));
+
+      await expectFocusToSettleOn(() => document.body);
+    },
+  );
+
+  it.each([
+    ["another invitation is left", [SECOND]],
+    ["no invitation is left", []],
+  ])(
+    "the focus stays in the email field when the person went there before the row left and %s",
+    async (_label, left: OrganizationInvitationRow[]) => {
+      const { rerender } = render(list({ invitations: [FIRST, ...left] }));
+      await cancelWithKeyboard(cancelButtonOf("first@new.test"));
+      const email = screen.getByRole("textbox", { name: "Email" });
+      act(() => email.focus());
+
+      rerender(list({ invitations: left }));
+
+      await expectFocusToSettleOn(() => email);
+    },
+  );
+
+  // WHY: a browser clicks the focused button on every keydown of Enter that is not prevented, also a repeated one;
+  // jsdom never does and user-event does not set `repeat`.
+  async function enterKeyDownOnFocused(repeat: boolean): Promise<boolean> {
+    const focused = document.activeElement as HTMLElement;
+    let allowed = false;
+    await act(async () => {
+      allowed = fireEvent.keyDown(focused, {
+        key: "Enter",
+        code: "Enter",
+        repeat,
+      });
+      if (allowed) {
+        fireEvent.click(focused);
+      }
+    });
+    return allowed;
+  }
+
+  it.each(["first@new.test", "second@new.test", "third@new.test"])(
+    "a repeated Enter on Cancel of %s is prevented and cancels nothing",
+    async (email) => {
+      mockCancelInvitation.mockResolvedValue(CANCELLED);
+      render(list({ invitations: THREE }));
+      act(() => cancelButtonOf(email).focus());
+
+      const allowed = await enterKeyDownOnFocused(true);
+
+      expect(allowed).toBe(false);
+      expect(mockCancelInvitation).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a first press of Enter on Cancel is not prevented and cancels this invitation", async () => {
+    mockCancelInvitation.mockResolvedValue(CANCELLED);
+    render(list({ invitations: THREE }));
+    act(() => cancelButtonOf("first@new.test").focus());
+
+    const allowed = await enterKeyDownOnFocused(false);
+
+    expect(allowed).toBe(true);
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+    ]);
+  });
+
+  it("a repeated Tab on Cancel is not prevented", () => {
+    render(list({ invitations: THREE }));
+    const button = cancelButtonOf("first@new.test");
+    act(() => button.focus());
+
+    const allowed = fireEvent.keyDown(button, {
+      key: "Tab",
+      code: "Tab",
+      repeat: true,
+    });
+
+    expect(allowed).toBe(true);
+  });
+
+  it("a held Enter cancels one invitation and a new press after the release cancels the next one", async () => {
+    mockCancelInvitation.mockResolvedValue(CANCELLED);
+    const { rerender } = render(list({ invitations: THREE }));
+    act(() => cancelButtonOf("first@new.test").focus());
+
+    await enterKeyDownOnFocused(false);
+    await waitFor(() => expect(stableRouter.refresh).toHaveBeenCalledTimes(1));
+    rerender(list({ invitations: [SECOND, THIRD] }));
+    await expectFocusToSettleOn(() => cancelButtonOf("second@new.test"));
+
+    await enterKeyDownOnFocused(true);
+    await enterKeyDownOnFocused(true);
+
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+    ]);
+    expect(cancelButtonOf("second@new.test")).toHaveFocus();
+
+    fireEvent.keyUp(cancelButtonOf("second@new.test"), {
+      key: "Enter",
+      code: "Enter",
+    });
+    await enterKeyDownOnFocused(false);
+
+    expect(mockCancelInvitation.mock.calls).toEqual([
+      [{ invitationId: "inv-1" }],
+      [{ invitationId: "inv-2" }],
+    ]);
   });
 });

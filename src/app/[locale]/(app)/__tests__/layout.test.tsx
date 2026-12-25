@@ -29,6 +29,9 @@ const {
   mockGetSwitchableOrganizations: vi.fn(),
 }));
 
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ getAll: () => [] }),
+}));
 vi.mock("@/i18n/routing", () => ({ redirect: mockRedirect }));
 vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/shared/lib/auth/helpers", () => ({

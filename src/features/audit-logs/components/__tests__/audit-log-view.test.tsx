@@ -260,6 +260,18 @@ describe.each([
     expect(url.searchParams.has("page")).toBe(false);
   });
 
+  it("takes at most 200 characters, so the address never has a text that the server ignores", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(filterTree(FILTERS));
+    const input = screen.getByLabelText(label);
+
+    expect(input).toHaveAttribute("maxlength", "200");
+    await user.type(input, `${"d".repeat(200)}x`);
+    await user.tab();
+
+    expect(pushedUrl().searchParams.get(key)).toBe("d".repeat(200));
+  });
+
   it("nowe filtry po blur nie nadpisują tekstu wpisywanego ponownie w pole z fokusem", async () => {
     const user = userEvent.setup();
     const { rerender } = render(filterTree(FILTERS));

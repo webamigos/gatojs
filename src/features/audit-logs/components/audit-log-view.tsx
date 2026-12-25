@@ -15,6 +15,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { useColumnVisibility } from "@/components/ui/use-column-visibility";
+import { MAX_SEARCH_LENGTH } from "@/shared/lib/list/search-limit";
 import { clientModules } from "@/modules.client.generated";
 import { useListSorting } from "@/shared/hooks/use-list-sorting";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
@@ -94,6 +95,7 @@ function TextFilterField({
       <Input
         id={id}
         value={draft}
+        maxLength={MAX_SEARCH_LENGTH}
         onChange={(event) => setDraft(event.target.value)}
         onFocus={() => setIsFocused(true)}
         onBlur={(event) => handleBlur(event.target.value)}

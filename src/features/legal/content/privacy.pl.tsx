@@ -1,6 +1,6 @@
 import { project } from "@/shared/config/project";
 
-export const updatedAt = "2026-11-27";
+export const updatedAt = "2026-12-24";
 
 const essentialCookies = [
   {
@@ -29,6 +29,11 @@ const essentialCookies = [
     name: "NEXT_LOCALE",
     purpose: "Zapamiętuje wybrany język.",
     lifetime: "Sesja przeglądarki",
+  },
+  {
+    name: "data-table-columns-*",
+    purpose: "Zapamiętuje, które kolumny listy zostały ukryte.",
+    lifetime: "1 rok",
   },
   {
     name: "cookie_consent",

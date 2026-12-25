@@ -292,7 +292,7 @@ export function DataTable<TData>({
           />
         </div>
       )}
-      <div className="overflow-x-auto">
+      <div className={cn("overflow-x-auto", rows.length === 0 && "@container")}>
         <Table aria-label={ariaLabel}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -373,10 +373,12 @@ export function DataTable<TData>({
             {rows.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center text-muted-foreground"
+                  colSpan={table.getVisibleLeafColumns().length}
+                  className="p-0"
                 >
-                  {emptyMessage ?? tCommon("no-results")}
+                  <div className="sticky left-0 flex min-h-24 w-[100cqw] items-center justify-center p-2 text-center whitespace-normal text-muted-foreground">
+                    {emptyMessage ?? tCommon("no-results")}
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (

@@ -41,7 +41,7 @@ export function DataTableColumnVisibility<TData>({
   columns,
   visibility,
   onVisibilityChange,
-  size = "sm",
+  size = "toolbar",
 }: DataTableColumnVisibilityProps<TData>) {
   const t = useTranslations("common");
   const hideableColumns = getHideableColumnDefs(columns);

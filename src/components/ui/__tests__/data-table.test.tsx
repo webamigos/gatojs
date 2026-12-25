@@ -73,6 +73,31 @@ describe("DataTable default empty message", () => {
   });
 });
 
+describe("DataTable empty message next to a hidden column", () => {
+  it("spans the two columns that are left of three", () => {
+    const columns: ColumnDef<Row>[] = [
+      { id: "first", header: "First" },
+      { id: "second", header: "Second" },
+      { id: "third", header: "Third" },
+    ];
+    inLocale(
+      "en",
+      <DataTable
+        columns={columns}
+        data={[]}
+        columnVisibility={{ second: false }}
+        onColumnVisibilityChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+    expect(screen.getByRole("cell", { name: "No results" })).toHaveAttribute(
+      "colspan",
+      "2",
+    );
+  });
+});
+
 describe("DataTablePagination default labels", () => {
   it("uses English labels in en", () => {
     inLocale("en", <DataTablePagination {...PAGINATION} />);
