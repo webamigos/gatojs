@@ -143,6 +143,11 @@ const changesOfAMember: [string, () => void, number][] = [
     () => world.signIn({ memberRole: null }),
     403,
   ],
+  [
+    "another member of the organization signs in",
+    () => world.signIn({ userId: "user-2" }),
+    403,
+  ],
   ["service mode begins", () => world.signInAsServiceAccount(), 403],
 ];
 
@@ -225,6 +230,19 @@ describe("a raw upload whose sender loses access before the end of the body", ()
       expect(response.status).toBe(status);
       expect(everStored).toHaveLength(1);
       expect(world.traces()).toEqual(NO_TRACES);
+    },
+  );
+
+  it.each([
+    ["another user", { userId: "user-2" }],
+    ["another organization", { organizationId: "org-b" }],
+  ])(
+    "is answered with the code unauthorized when the session is now of %s",
+    async (_, session) => {
+      const response = await uploadWhile(() => world.signIn(session));
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: "unauthorized" });
     },
   );
 

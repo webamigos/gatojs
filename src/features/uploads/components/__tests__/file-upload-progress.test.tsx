@@ -105,6 +105,10 @@ describe("FileUpload while it sends", () => {
         "aria-valuenow",
         "50",
       );
+      expect(screen.getByRole("progressbar")).toHaveAttribute(
+        "aria-valuetext",
+        progress,
+      );
       expect(screen.getByRole("button", { name: cancel })).toBeEnabled();
     },
   );
@@ -260,6 +264,22 @@ describe("FileUpload with an empty file", () => {
   });
 });
 
+describe("FileUpload after a file that is not an image", () => {
+  it("shows no preview", async () => {
+    renderUpload();
+    const request = await choose();
+
+    act(() => request.answer(201, CREATED));
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "File uploaded: plan.ics",
+      ),
+    );
+    expect(document.querySelector("img")).toBeNull();
+  });
+});
+
 describe("FileUpload that is cancelled", () => {
   it("stops the request, shows no error and sends another file", async () => {
     renderUpload();
@@ -329,6 +349,24 @@ describe("FileUpload that is cancelled", () => {
 
     expect(request.aborted).toBe(true);
     expect(onUploaded).not.toHaveBeenCalled();
+  });
+
+  it("goes away without an error while the user writes in another field", async () => {
+    const unhandled = vi.fn<(reason: unknown) => void>();
+    process.on("unhandledRejection", unhandled);
+    render(<input aria-label="Notes" />);
+    const { unmount } = renderUpload();
+    const request = await choose();
+    const notes = screen.getByRole("textbox", { name: "Notes" });
+    act(() => notes.focus());
+
+    unmount();
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    process.off("unhandledRejection", unhandled);
+
+    expect(request.aborted).toBe(true);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(notes).toHaveFocus();
   });
 });
 

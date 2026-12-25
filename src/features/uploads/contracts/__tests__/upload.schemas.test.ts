@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fc, test } from "@fast-check/vitest";
-import { uploadFormSchema } from "../upload.schemas";
+import { rawUploadSchema, uploadFormSchema } from "../upload.schemas";
 
 function parseWithName(name: string) {
   return uploadFormSchema.safeParse({
@@ -68,4 +68,24 @@ describe("uploadFormSchema nazwa pliku", () => {
 
     expect(result.success).toBe(false);
   });
+});
+
+describe("rawUploadSchema file name", () => {
+  it.each(["%", "100%.pdf", "%E0%A4%A", "%FF.pdf"])(
+    "says that %s is not percent-encoded correctly",
+    (fileName) => {
+      const result = rawUploadSchema.safeParse({
+        contentType: "application/octet-stream",
+        fileName,
+        purpose: "scan",
+      });
+
+      expect(result.error?.issues).toEqual([
+        expect.objectContaining({
+          path: ["fileName"],
+          message: "The file name is not percent-encoded correctly",
+        }),
+      ]);
+    },
+  );
 });

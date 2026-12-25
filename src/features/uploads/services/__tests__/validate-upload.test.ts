@@ -62,6 +62,19 @@ describe("validateUpload", () => {
     ).toEqual({ ok: false, status: 415, error: "unsupported_type" });
   });
 
+  it("refuses a text format when the file has no name", async () => {
+    const calendar = purpose({
+      mimeTypes: [],
+      textFormats: [{ mimeType: "text/calendar", extension: "ics" }],
+    });
+
+    expect(await validateUpload(text("BEGIN:VCALENDAR"), calendar)).toEqual({
+      ok: false,
+      status: 415,
+      error: "unsupported_type",
+    });
+  });
+
   it("odrzuca SVG nawet gdy cel nielegalnie go dopuszcza", async () => {
     expect(
       await validateUpload(

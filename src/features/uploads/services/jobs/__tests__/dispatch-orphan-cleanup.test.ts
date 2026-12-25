@@ -535,8 +535,9 @@ describe("dispatchOrphanCleanup unfinished writes", () => {
 
     await dispatch();
 
-    expect(logger.info).toHaveBeenCalledTimes(1);
-    expect(countsLogged()).toEqual([[removed]]);
+    expect(logger.info.mock.calls).toEqual([
+      ["Deleted unfinished writes", { deleted: removed }],
+    ]);
   });
 
   it("logs the removed writes also when purging is off", async () => {

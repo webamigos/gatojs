@@ -189,6 +189,33 @@ describe("local storage deleteStaleWrites", () => {
     },
   );
 
+  it("does not count a temporary file that disappears before it is checked", async () => {
+    await place(`orgs/o1/exports/${STALE}`, ONE_HOUR_OLDER);
+    await place(`orgs/o1/exports/${STALE_TOO}`, ONE_HOUR_OLDER);
+    disk.beforeStat = async (file) => {
+      if (path.basename(file) === STALE) {
+        await fs.rm(file, { force: true });
+      }
+    };
+
+    expect(await storage.deleteStaleWrites(LIMIT)).toBe(1);
+    expect(await filesIn(root)).toEqual([]);
+  });
+
+  it("reports a temporary file that cannot be checked and keeps it", async () => {
+    const denied = Object.assign(new Error("denied"), { code: "EACCES" });
+    await place(`orgs/o1/exports/${STALE}`, ONE_HOUR_OLDER);
+    disk.beforeStat = async (file) => {
+      if (path.basename(file) === STALE) {
+        throw denied;
+      }
+    };
+
+    await expect(storage.deleteStaleWrites(LIMIT)).rejects.toBe(denied);
+
+    expect(await filesIn(root)).toEqual([`orgs/o1/exports/${STALE}`]);
+  });
+
   it("does not disturb a write that is running", async () => {
     const source = openSource();
     source.push("abc");

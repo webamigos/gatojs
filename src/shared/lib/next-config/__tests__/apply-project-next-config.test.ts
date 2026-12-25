@@ -389,6 +389,20 @@ describe("applyProjectNextConfig logging", () => {
     ).toEqual({ incomingRequests: false, fetches: { fullUrl: true } });
   });
 
+  it.each<[string, NextConfig["logging"]]>([
+    ["no logging", undefined],
+    ["the log of requests turned on", { incomingRequests: true }],
+    ["another option of logging", { fetches: { fullUrl: true } }],
+  ])("leaves %s as it is when the GatoJS config has none", (_, own) => {
+    const result = applyProjectNextConfig(
+      gatoConfig(),
+      logging(own),
+      "phase-development-server",
+    );
+
+    expect(result.logging).toEqual(own);
+  });
+
   it("keeps the logging of the project when the GatoJS config has none", () => {
     const result = applyProjectNextConfig(
       gatoConfig(),

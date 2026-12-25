@@ -167,12 +167,14 @@ export function createUploadWorld() {
       };
     },
     signIn({
+      userId = "user-1",
       organizationId = "org-a",
       userRole = "user",
       memberRole = "member",
       banned = false,
       banExpires = null,
     }: {
+      userId?: string;
       organizationId?: string | null;
       userRole?: string;
       memberRole?: string | null;
@@ -180,7 +182,7 @@ export function createUploadWorld() {
       banExpires?: Date | null;
     } = {}): void {
       session.value = {
-        user: { id: "user-1", role: userRole, banned, banExpires },
+        user: { id: userId, role: userRole, banned, banExpires },
         session: { activeOrganizationId: organizationId },
       };
       account.banned = banned;

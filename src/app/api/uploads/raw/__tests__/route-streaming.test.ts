@@ -367,6 +367,7 @@ describe("a sender that goes away", () => {
       expect(response.status).toBe(499);
       expect(await response.text()).toBe("");
       expect(world.traces()).toEqual(NO_TRACES);
+      expect(world.loggedErrors).toEqual([]);
     },
   );
 
@@ -390,6 +391,7 @@ describe("a sender that goes away", () => {
     expect(response.status).toBe(499);
     expect(await response.text()).toBe("");
     expect(world.traces()).toEqual(NO_TRACES);
+    expect(world.loggedErrors).toEqual([]);
   });
 
   it("writes no row before the object is complete", async () => {

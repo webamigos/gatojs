@@ -321,7 +321,9 @@ describe("streamToCaller with a caller who stops taking bytes", () => {
       await pass(1_000);
 
       expect(source.cancelled).toHaveBeenCalledTimes(1);
-      expect(await failureOf(reader)).toBeInstanceOf(Error);
+      expect(await failureOf(reader)).toMatchObject({
+        message: "The caller took no byte for 60 seconds",
+      });
     },
   );
 
@@ -502,7 +504,7 @@ describe("streamToCaller with a caller who leaves", () => {
   );
 
   it.each(CANCEL_CASES)(
-    "while a read of a large object waits cancels %s once and ends the read",
+    "while a read of a large object waits cancels %s once and fails the read",
     async (_label, cancelFailure) => {
       const caller = new AbortController();
       const source = openSource(cancelFailure);
@@ -513,14 +515,16 @@ describe("streamToCaller with a caller who leaves", () => {
       const waiting = watch(reader.read());
       await settle();
       expect(waiting.state).toBe("pending");
+      const left = new Error("the caller left");
 
-      caller.abort();
+      caller.abort(left);
       await settle();
       await reader.cancel().catch(() => undefined);
       await settle();
 
       expect(source.cancelled).toHaveBeenCalledTimes(1);
-      expect(waiting.state).not.toBe("pending");
+      expect(waiting.state).toBe("rejected");
+      expect(waiting.error).toBe(left);
     },
   );
 

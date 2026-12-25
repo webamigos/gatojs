@@ -231,6 +231,8 @@ describe("listUploadPurposes", () => {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/json",
     "application/postscript",
+    "application/xml-dtd",
+    "application/vnd.sample+xml-package",
     "text/plain; note=text/javascript",
   ])("accepts %s, which only looks like a forbidden type", (mimeType) => {
     setModules([
