@@ -76,6 +76,7 @@ export default defineGatoConfig({
 - `command` and `args` run without a shell: no `&&`, `$VARIABLE` or `*`.
 - When one process ends, or on Ctrl+C, all of them stop. A second Ctrl+C stops them at once.
 - Only `dev:local` reads `dev`; `npm run dev`, the build and production ignore it.
+- It does not work on native Windows (use WSL2), or for a program that moves itself to the background.
 
 ### Without Docker
 
