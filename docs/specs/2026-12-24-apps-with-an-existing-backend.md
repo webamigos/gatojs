@@ -171,6 +171,27 @@ Recommendation: (a). The page has the signed text, the headers, the content of `
 
 Decided by: the owner, 2026-12-24, who asked to extend the documentation where it has gaps
 
+## Measurements (2026-12-25)
+
+Containers on one machine; Next 16.5 standalone on Node 22, FastAPI on uvicorn, MinIO, AWS SDK 3.1194. Not measured: Railway, Cloudflare R2, the jobs worker as the caller.
+
+| Question | Result |
+| --- | --- |
+| A streamed response of 15 minutes, an empty line every 15 s | Complete after 900 s, all 60 lines, longest gap 15.0 s. **D5 holds.** |
+| The same with `fetch` and 5 silent minutes | Fails after 303 s. Our client uses `node:http`, which has no such limit, and has to stay on it. |
+| The network is cut without a word | `node:http` notices nothing for at least 870 s. The 60 s idle limit of D5 is required. |
+| The service ends the response without a result | Neither client reports an error, so our code has to check it. |
+| Memory above idle, 50 MB, `PutObject` with a stream | 39 MB for one upload, 42–43 MB for five. In use: 1–6 MB; the rest waits for garbage collection. |
+| The same with `lib-storage` multipart | 50–56 MB for one, 173–183 MB for five |
+| The same with `formData()`, today's way | 104–204 MB for one, 557–606 MB for five |
+| A write link with a fixed `Content-Type` on MinIO | `403` for another type, but only with `content-type` in `signableHeaders`. Without it the type is not checked. |
+| A signed `Content-Length` | An exact size, not a maximum: the check after the upload stays. |
+| A signed `If-None-Match: *` | The second write gets `412`, and the first object stays. |
+
+Consequences: T1 writes with `PutObject` and a known length. A write link carries its headers. The service URL on Railway has to be the private one, because its public proxy ends a request after [15 minutes](https://docs.railway.com/networking/public-networking/specs-and-limits). An upload has 5 minutes, a limit of Node itself, so 50 MB needs about 1.4 Mbit/s.
+
 ## Open questions
 
-None. Answers of the owner, 2026-12-24: the work is part of the 1.0 milestone; work may start again after a deploy; a link may last up to 6 hours; the import of accounts and data belongs to the application that moves.
+The memory goal of 30 MB above idle is missed by about 10 MB. Proposal: "under 50 MB, and it does not grow with the number of uploads". The alternative is `--max-semi-space-size=1` in the image (11–15 MB), which affects the whole app and has a CPU cost that was not measured.
+
+Answers of the owner, 2026-12-24: the work is part of the 1.0 milestone; work may start again after a deploy; a link may last up to 6 hours; the import of accounts and data belongs to the application that moves.

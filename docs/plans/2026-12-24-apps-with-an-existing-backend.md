@@ -33,7 +33,7 @@ T2 needs T1. T5 needs T2 and T4. T7 needs T4 and shares its folder with T5, so i
 
 ## T0. Measure before we build
 
-**Branch:** none, a throwaway spike · Depends on: none · Status: todo
+**Branch:** none, a throwaway spike · Depends on: none · Status: measured on 2026-12-25, numbers in the spec; Railway and R2 are still open
 
 Questions, each answered with a number in the spec:
 
@@ -87,6 +87,7 @@ Seams:
 - `src/app/api/storage/links/[token]/route.ts`: `GET` and `PUT`, only for the `local` provider.
 - Dependency: `@aws-sdk/s3-request-presigner`, in the version of `@aws-sdk/client-s3`.
 - The logger's list of sensitive keys gets the query parameters of a signed link.
+- `s3`: `signableHeaders` contains `host`, `content-type` and `if-none-match`; the client signs with `requestChecksumCalculation: "WHEN_REQUIRED"`. `headers` of a write link has `Content-Type` and `If-None-Match: *`.
 
 ### Behaviors
 
@@ -100,10 +101,12 @@ Seams:
 8. `STORAGE_PROVIDER=s3` -> the route answers `404` for every token.
 9. `s3`: the link has the bucket and the key, and a `PUT` with another `Content-Type` -> `403` from MinIO.
 10. A log line with a link as an attribute -> the signature is not in the output.
+11. `s3`: a second `PUT` with the same write link -> `412` from MinIO, and the first object stays.
 
 ### Mutations to kill
 
 - Skipping the direction, the expiry, the size or the provider check -> 4, 3, 6, 8.
+- Leaving `content-type` or `if-none-match` out of the signed headers -> 9, 11.
 - Comparing signatures without a constant-time function -> an architecture test looks for `timingSafeEqual`.
 
 ## T3. Large files and text formats in uploads
@@ -129,6 +132,7 @@ Seams:
 8. A purpose with `resizeImage` on the raw route -> `400 invalid_input`: resizing needs the whole image.
 9. The component shows `50% sent` after half of the bytes. "Cancel upload" stops the request, and the component is ready for another file.
 10. The service mode confirmation is needed as on the multipart route.
+11. The server answers `408` or closes the connection because the upload took longer than 5 minutes -> the component says that the connection is too slow for this file, and is ready for another one.
 
 ### Mutations to kill
 
@@ -161,6 +165,7 @@ Seams:
 11. A context of a request instead of a job -> a type error, and `ServiceRequestError` at run time.
 12. `onEvent` throws -> the call goes on, and the error is logged once.
 13. Every existing test of `sendOutbound` and `call` passes unchanged.
+14. `openOutbound` stays on `node:http`: an architecture test finds no `fetch` in `transport.ts`.
 
 ### Mutations to kill
 
