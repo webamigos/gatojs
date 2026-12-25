@@ -1,0 +1,10 @@
+{
+  "name": "@gatojs/service-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:python": "uv run --locked pytest",
+    "test:client": "tsc --noEmit -p tsconfig.json && vitest run --config vitest.config.mts"
+  }
+}
