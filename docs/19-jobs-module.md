@@ -250,8 +250,9 @@ Pending rows are never deleted automatically; dispatched rows older than 7 days 
    `TZ`. A schedule with `timezone: "organization"` fires per organization, at its local time, through the minute tick
    (`jobs.organization-schedules-tick`); it only starts after it was enabled, looks back at most 2 hours, and skips a
    slot that falls into a skipped DST hour.
-   This decides when the job fires, not `ctx.timezone` in the handler: that is the organization's timezone, else the app
-   default (`timezone` in `src/gato.config.ts`), else UTC; in a system job it is the app default, else UTC.
+   In the handler, `ctx.timezone` is the organization's timezone, else the app default (`timezone` in
+   `src/gato.config.ts`), else UTC; in a system job it is the zone of the schedule that started it, else the app default,
+   else UTC. "Run now" in `/admin/jobs` carries no schedule, so a system job started there gets the app default.
 5. A schedule removed from the config or disabled is removed from Redis when the worker starts; a restart cannot revive it.
 
 **Draining before a deploy.** There is no pause switch. Send `SIGTERM` (every platform does on deploy): `/health`
