@@ -30,6 +30,12 @@ function provider(name: string): ObjectStorage {
     delete: async () => {},
     list: async () => ({ items: [] }),
     listPrefixes: async () => ({ prefixes: [] }),
+    readLink: async () => {
+      throw new Error(`${name} readLink`);
+    },
+    writeLink: async () => {
+      throw new Error(`${name} writeLink`);
+    },
   };
 }
 

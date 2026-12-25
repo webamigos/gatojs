@@ -93,11 +93,20 @@ describe("storage public surface", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("has no api route under src/app/api/storage", () => {
+  it("has exactly one file under src/app/api/storage, the route of the links", () => {
     const apiRoot = path.join(SRC, "app/api");
-    const entries = existsSync(apiRoot) ? readdirSync(apiRoot) : [];
+    const files = readdirSync(apiRoot)
+      .filter((entry) => entry.startsWith("storage"))
+      .flatMap((entry) =>
+        readdirSync(path.join(apiRoot, entry), {
+          recursive: true,
+          withFileTypes: true,
+        }),
+      )
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => relative(path.join(entry.parentPath, entry.name)));
 
-    expect(entries.filter((entry) => entry.startsWith("storage"))).toEqual([]);
+    expect(files).toEqual(["app/api/storage/links/[token]/route.ts"]);
   });
 
   it("keeps module.ts free of imports from services", () => {

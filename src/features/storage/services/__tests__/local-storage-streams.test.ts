@@ -30,6 +30,7 @@ import {
   text,
   withUnhandledRejections,
 } from "./object-stream-contract";
+import { describeIfAbsentWrites } from "./if-absent-contract";
 
 const runsAsRoot = process.getuid?.() === 0;
 const LARGE_FILE_BYTES = 1024 * 1024;
@@ -85,6 +86,64 @@ describeObjectStreams({
   label: "local",
   open: () => storage,
   storedContentType: undefined,
+});
+
+describeIfAbsentWrites({
+  label: "local",
+  open: () => storage,
+  refusesBeforeTheEnd: true,
+  letsOthersWriteMeanwhile: true,
+  raceRounds: 40,
+});
+
+describe("local storage putStream with ifAbsent on the disk", () => {
+  const absent = { ...text(6), ifAbsent: true as const };
+
+  it.each([
+    ["while a part of the source is missing", ["abc"]],
+    ["before the source has ended", ["abc", "def"]],
+  ])(
+    "leaves only the first file when the key is taken, %s",
+    async (_label, chunks) => {
+      await storage.put(KEY, bytes("old"), "text/plain");
+      const source = openSource();
+      for (const chunk of chunks) {
+        source.push(chunk);
+      }
+
+      const outcome = await settledWithinASecond(
+        outcomeOf(storage.putStream(KEY, source.stream, absent)),
+      );
+
+      expect(outcome).toHaveProperty("name", "StorageObjectExistsError");
+      expect(await readFile(path.join(root, KEY), "utf8")).toBe("old");
+      expect(await filesInSandbox()).toEqual([
+        "objects/orgs/org1/exports/a.txt",
+      ]);
+    },
+  );
+
+  it("leaves one file after two writes that start together", async () => {
+    await Promise.all([
+      outcomeOf(storage.putStream(KEY, closedSource(bytes("abcdef")), absent)),
+      outcomeOf(storage.putStream(KEY, closedSource(bytes("ghijkl")), absent)),
+    ]);
+
+    expect(await filesInSandbox()).toEqual(["objects/orgs/org1/exports/a.txt"]);
+  });
+
+  it("does not call a disk error a taken key", async () => {
+    await storage.put("a.txt", bytes("a"), "text/plain");
+
+    const outcome = await outcomeOf(
+      storage.putStream("a.txt/b", closedSource(bytes("abcdef")), absent),
+    );
+
+    expect(outcome).toMatchObject({
+      name: "Error",
+      code: expect.stringMatching(/^(EEXIST|ENOTDIR)$/),
+    });
+  });
 });
 
 describe("local storage putStream on the disk", () => {

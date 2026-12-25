@@ -125,9 +125,10 @@ describe("the storage module manifest", () => {
     });
   });
 
-  it("owns the feature directory and the renamed docker and ci files, and no route or schema", () => {
+  it("owns the feature directory, the route of the links and the renamed docker and ci files, and no schema", () => {
     expect(manifest().files).toEqual([
       "src/features/storage/**",
+      "src/app/api/storage/**",
       "docker/storage.compose.yml",
       "docker/storage.selfhost.compose.yml",
       "ci/storage.integration-steps.yml",
@@ -142,9 +143,10 @@ describe("the storage module manifest", () => {
     });
   });
 
-  it("declares the S3 client as its only dependency", () => {
+  it("declares the S3 client and its presigner, in one version, as its only dependencies", () => {
     expect(manifest().dependencies).toEqual({
       "@aws-sdk/client-s3": "^3.1194.0",
+      "@aws-sdk/s3-request-presigner": "^3.1194.0",
     });
   });
 

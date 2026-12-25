@@ -10,12 +10,21 @@ import {
   storedText,
   text,
 } from "../../services/__tests__/object-stream-contract";
+import { describeIfAbsentWrites } from "../../services/__tests__/if-absent-contract";
 import { createInMemoryStorage } from "../in-memory-storage";
 
 describeObjectStreams({
   label: "memory",
   open: () => createInMemoryStorage(),
   storedContentType: "text/plain",
+});
+
+describeIfAbsentWrites({
+  label: "memory",
+  open: () => createInMemoryStorage(),
+  refusesBeforeTheEnd: true,
+  letsOthersWriteMeanwhile: true,
+  raceRounds: 10,
 });
 
 describe("in-memory storage streams", () => {

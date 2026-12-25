@@ -31,6 +31,7 @@ import {
   text,
   withUnhandledRejections,
 } from "./object-stream-contract";
+import { describeIfAbsentWrites } from "./if-absent-contract";
 
 const CHUNK = new Uint8Array(65536).fill(97);
 const KEY = "orgs/org1/exports/a.txt";
@@ -73,6 +74,10 @@ function sendList(url: URL, response: ServerResponse): void {
   );
 }
 
+function isTaken(request: IncomingMessage, key: string): boolean {
+  return request.headers["if-none-match"] === "*" && objects.has(key);
+}
+
 function receiveObject(
   request: IncomingMessage,
   response: ServerResponse,
@@ -81,6 +86,9 @@ function receiveObject(
   const chunks: Buffer[] = [];
   openUploads.add(request);
   putHeaders.push(request.headers);
+  if (isTaken(request, key)) {
+    sendError(response, 412, "PreconditionFailed");
+  }
   request.on("data", (chunk: Buffer) => {
     receivedBytes += chunk.byteLength;
     chunks.push(chunk);
@@ -90,6 +98,13 @@ function receiveObject(
     openUploads.delete(request);
   });
   request.on("end", () => {
+    if (response.writableEnded) {
+      return;
+    }
+    if (isTaken(request, key)) {
+      sendError(response, 412, "PreconditionFailed");
+      return;
+    }
     objects.set(key, {
       body: Buffer.concat(chunks),
       contentType: request.headers["content-type"],
@@ -192,6 +207,45 @@ describeObjectStreams({
   label: "s3 over HTTP",
   open: () => storage,
   storedContentType: "text/plain",
+});
+
+describeIfAbsentWrites({
+  label: "s3 over HTTP",
+  open: () => storage,
+  refusesBeforeTheEnd: true,
+  letsOthersWriteMeanwhile: true,
+  raceRounds: 10,
+});
+
+describe("S3 storage putStream with ifAbsent over HTTP", () => {
+  it("asks the bucket itself to refuse a taken key, only with the option", async () => {
+    await storage.putStream(KEY, closedSource(bytes("abcdef")), {
+      ...text(6),
+      ifAbsent: true,
+    });
+    await storage.putStream(KEY, closedSource(bytes("ghijkl")), text(6));
+
+    expect(putHeaders.map((headers) => headers["if-none-match"])).toEqual([
+      "*",
+      undefined,
+    ]);
+  });
+
+  it("passes on a refusal that is not about a taken key", async () => {
+    answer = (request, response) => {
+      request.resume();
+      request.on("end", () => sendError(response, 403, "AccessDenied"));
+    };
+
+    const outcome = await outcomeOf(
+      storage.putStream(KEY, closedSource(bytes("abcdef")), {
+        ...text(6),
+        ifAbsent: true,
+      }),
+    );
+
+    expect(outcome).toHaveProperty("name", "AccessDenied");
+  });
 });
 
 describe("S3 storage putStream over HTTP", () => {

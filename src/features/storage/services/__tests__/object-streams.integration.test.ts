@@ -25,6 +25,7 @@ import {
   readBytes,
   text,
 } from "./object-stream-contract";
+import { describeIfAbsentWrites } from "./if-absent-contract";
 
 const endpoint = process.env.INTEGRATION_S3_ENDPOINT ?? "http://localhost:9000";
 const accessKeyId = process.env.INTEGRATION_S3_ACCESS_KEY_ID ?? "minioadmin";
@@ -78,6 +79,16 @@ describeObjectStreams({
   label: "s3 with a real bucket",
   open: () => createObjectStorage(s3Env),
   storedContentType: "text/plain",
+});
+
+// WHY: MinIO answers a conditional write only after the whole body, and keeps
+// other writers of the key waiting until then.
+describeIfAbsentWrites({
+  label: "s3 with a real bucket",
+  open: () => createObjectStorage(s3Env),
+  refusesBeforeTheEnd: false,
+  letsOthersWriteMeanwhile: false,
+  raceRounds: 5,
 });
 
 describe("S3 storage streams with a real bucket", () => {
