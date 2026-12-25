@@ -115,7 +115,7 @@ describe("update across the gatoFormat 27 bump", () => {
 
     await expect(updateTo020(kitDir, dir)).rejects.toThrow(
       new Error(
-        "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx gato-cli@latest update <version>",
+        "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
 
