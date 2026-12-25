@@ -1,6 +1,6 @@
 {
   "name": "mail-resend",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
   "requires": [],
   "requiresCore": ">=0.74.0",

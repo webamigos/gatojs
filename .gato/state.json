@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.91.0",
+      "version": "0.91.1",
       "manifest": {
         "name": "core",
-        "version": "0.91.0",
+        "version": "0.91.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -373,13 +373,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.7",
+      "version": "0.15.8",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.7",
+        "version": "0.15.8",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.84.0",
+        "requiresCore": ">=0.91.1",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -486,10 +486,10 @@
       "files": {}
     },
     "legal": {
-      "version": "0.3.0",
+      "version": "0.3.1",
       "manifest": {
         "name": "legal",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
         "requiresCore": ">=0.76.0",
@@ -517,10 +517,10 @@
       "files": {}
     },
     "mail-resend": {
-      "version": "0.1.1",
+      "version": "0.1.2",
       "manifest": {
         "name": "mail-resend",
-        "version": "0.1.1",
+        "version": "0.1.2",
         "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
         "requires": [],
         "requiresCore": ">=0.74.0",

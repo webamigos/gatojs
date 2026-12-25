@@ -1,6 +1,6 @@
 {
   "name": "legal",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Public terms and privacy pages and an opt-in cookie consent banner",
   "requiresCore": ">=0.76.0",
   "requires": [],

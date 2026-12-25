@@ -20116,7 +20116,7 @@ function relationLineType(field) {
   return type;
 }
 function notARelationMessage(moduleName, relation) {
-  return `Module "${moduleName}": schemaRelations line "${relation.field}" on model ${relation.model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see docs/notes/2026-12-17-extending-users-and-accounts.md).`;
+  return `Module "${moduleName}": schemaRelations line "${relation.field}" on model ${relation.model} is not a relation; schemaRelations may only add relation fields such as "profile UserProfile?" or "invoices Invoice[]". Keep the data in a model your module owns, keyed by userId or organizationId, and add only the back-relation (see https://docs.gatojs.com/guides/extending-users-and-accounts).`;
 }
 var moduleManifestSchema = external_exports.object({
   name: external_exports.string().min(1),
@@ -24784,11 +24784,12 @@ async function doctorJobs(options) {
   const jobsInstalled = state.modules.jobs !== void 0;
   const scheduleFiles = await scheduleFilesOf(projectDir2);
   const dotenv = await readIfExists6(join18(projectDir2, ".env"));
-  const redisUrl = nonBlank(env.REDIS_URL) ?? (dotenv === null ? void 0 : dotenvValue(dotenv.toString("utf8"), "REDIS_URL"));
-  const prefix = nonBlank(env.JOBS_PREFIX) ?? state.project.slug;
+  const variable = (key) => nonBlank(env[key]) ?? (dotenv === null ? void 0 : dotenvValue(dotenv.toString("utf8"), key));
+  const redisUrl = variable("REDIS_URL");
+  const prefix = variable("JOBS_PREFIX") ?? state.project.slug;
   let redis = { status: "skipped" };
   if (jobsInstalled && redisUrl !== void 0) {
-    const password = nonBlank(env.REDIS_PASSWORD);
+    const password = variable("REDIS_PASSWORD");
     redis = await probe({
       projectDir: projectDir2,
       redisUrl,
@@ -25748,7 +25749,7 @@ async function decideAdded(path2, kit, input2) {
   }
   return {
     file: planned(path2, "conflict", {
-      reason: "project file at the path of a new kit file"
+      reason: "project file at the path of a new GatoJS file"
     }),
     mismatchedBase: false
   };
@@ -25767,7 +25768,7 @@ async function mergeChanged(path2, base, project, kit, input2) {
   });
   if ("binary" in merged) {
     return planned(path2, "conflict", {
-      reason: "binary file changed in both the project and the kit"
+      reason: "binary file changed in both the project and GatoJS"
     });
   }
   if (merged.conflicts > 0) {
@@ -25796,7 +25797,7 @@ async function decideExisting(path2, base, kit, input2) {
       return UNCHANGED;
     }
     return {
-      file: undecided(path2, "deleted in the project, changed in the kit"),
+      file: undecided(path2, "deleted in the project, changed in GatoJS"),
       mismatchedBase: false
     };
   }
@@ -25806,7 +25807,7 @@ async function decideExisting(path2, base, kit, input2) {
   const projectEqualsBase = projectHash === baseHash && recordedMatchesBase;
   const mismatchedBase = projectHash === recordedHash && recordedHash !== baseHash;
   if (!kit) {
-    const file3 = projectEqualsBase ? planned(path2, "removed") : undecided(path2, "changed in the project, deleted in the kit");
+    const file3 = projectEqualsBase ? planned(path2, "removed") : undecided(path2, "changed in the project, deleted in GatoJS");
     return { file: file3, mismatchedBase };
   }
   if (projectEqualsBase) {
@@ -29177,7 +29178,7 @@ async function applyPlan(facts, plan, options) {
 // src/scaffold/project.ts
 import { existsSync as existsSync9 } from "node:fs";
 import { join as join26 } from "node:path";
-var GATOJS_REPOSITORY_MESSAGE = "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-kit-module";
+var GATOJS_REPOSITORY_MESSAGE = "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-module";
 var ScaffoldRefusal = class extends Error {
   name = "ScaffoldRefusal";
 };
@@ -31214,7 +31215,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.42.0"
+  version: "0.42.1"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
