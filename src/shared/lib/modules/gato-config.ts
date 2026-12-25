@@ -343,9 +343,7 @@ function emailColorProblems(
     );
 }
 
-function emailFooterProblems(
-  footer: PerLocale<string>,
-): string[] {
+function emailFooterProblems(footer: PerLocale<string>): string[] {
   return Object.entries(footer).flatMap(([locale, text]) => {
     if (!(locales as readonly string[]).includes(locale)) {
       return [`branding.email.footer.${locale}: unknown locale: ${locale}`];
