@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 const SRC = path.resolve(__dirname, "../../..");
 const STORAGE = path.join(SRC, "features/storage");
 const ALLOWED_OUTSIDE_IMPORTS = ["api", "testing"];
+const LINK_ROUTE = "app/api/storage/links/[token]/route.ts";
 const KNOWN_EXCEPTIONS = new Set([
+  `${LINK_ROUTE}@link-route`,
   "features/uploads/services/read-upload.ts@services/content-disposition",
   "shared/lib/modules/__tests__/generated-registries-apply-config.test.ts@env",
 ]);
@@ -14,6 +16,8 @@ const KNOWN_EXCEPTIONS = new Set([
 const SOURCE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
 const TEST_FILE = /(\.test\.|\.spec\.|__tests__)/;
 const STORAGE_IMPORT = /["']@\/features\/storage\/([^"']+)["']/g;
+const LINK_ROUTE_IMPORT =
+  /["'](?:@\/features\/storage|(?:\.\.?\/)+(?:[^"']*\/)?)\/?link-route(?:\.ts)?["']/;
 const SERVER_ONLY_FIRST = /^\s*import\s+["']server-only["']/;
 
 function walk(directory: string): string[] {
@@ -60,6 +64,18 @@ describe("scanner helpers", () => {
     ).toEqual(["api", "services/x"]);
   });
 
+  it.each([
+    [`import { a } from "@/features/storage/link-route";`, true],
+    [`const b = await import("@/features/storage/link-route");`, true],
+    [`export { c } from "./link-route";`, true],
+    [`import { d } from "../../features/storage/link-route";`, true],
+    [`import { e } from "@/features/storage/api";`, false],
+    [`import { f } from "./services/link-requests";`, false],
+    [`import { g } from "./my-link-route";`, false],
+  ])("detects an import of the link route module in %s", (source, expected) => {
+    expect(LINK_ROUTE_IMPORT.test(source)).toBe(expected);
+  });
+
   it("detects a use client directive at the top of a file", () => {
     expect(
       startsWithDirective(`"use client";\nimport x from "y";`, "use client"),
@@ -83,6 +99,20 @@ describe("storage public surface", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("lets only the route of the links import link-route", () => {
+    const importers = nonTestFiles
+      .filter((file) => LINK_ROUTE_IMPORT.test(readFileSync(file, "utf8")))
+      .map(relative);
+
+    expect(importers).toEqual([LINK_ROUTE]);
+  });
+
+  it("starts link-route.ts with the server-only import", () => {
+    expect(readFileSync(path.join(STORAGE, "link-route.ts"), "utf8")).toMatch(
+      SERVER_ONLY_FIRST,
+    );
+  });
+
   it("has no use server file", () => {
     const offenders = walk(STORAGE)
       .filter((file) =>
@@ -93,11 +123,20 @@ describe("storage public surface", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("has no api route under src/app/api/storage", () => {
+  it("has exactly one file under src/app/api/storage, the route of the links", () => {
     const apiRoot = path.join(SRC, "app/api");
-    const entries = existsSync(apiRoot) ? readdirSync(apiRoot) : [];
+    const files = readdirSync(apiRoot)
+      .filter((entry) => entry.startsWith("storage"))
+      .flatMap((entry) =>
+        readdirSync(path.join(apiRoot, entry), {
+          recursive: true,
+          withFileTypes: true,
+        }),
+      )
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => relative(path.join(entry.parentPath, entry.name)));
 
-    expect(entries.filter((entry) => entry.startsWith("storage"))).toEqual([]);
+    expect(files).toEqual(["app/api/storage/links/[token]/route.ts"]);
   });
 
   it("keeps module.ts free of imports from services", () => {

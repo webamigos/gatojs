@@ -77,10 +77,12 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
       }
       const seq = collector.reserve();
       let safeData: unknown;
+      let secretValues: ReadonlyMap<string, string>;
       try {
+        secretValues = deps.secretValues();
         const kept =
           kind === "query" && !deps.sqlParams() ? withoutParams(data) : data;
-        safeData = redact(kept, { secretValues: deps.secretValues() });
+        safeData = redact(kept, { secretValues });
       } catch (error) {
         collector.release(seq);
         throw error;
@@ -96,7 +98,7 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
           collector.insert(seq, {
             session,
             requestId: resolved.requestId,
-            page: resolved.page,
+            page: redact(resolved.page, { secretValues }) as string | null,
             kind,
             module: moduleOfKind(kind),
             durationMs: kind === "command" ? commandDuration(safeData) : null,

@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
   experimental: { agentUpgrade: false },
   serverExternalPackages: ["bullmq", "ioredis"],
   transpilePackages: ["@gatojs/env", "@gatojs/observability"],
+  // WHY: next dev prints the whole path, and the token in it opens the object.
+  logging: { incomingRequests: { ignore: [/\/api\/storage\/links\//] } },
   typescript: { tsconfigPath: "tsconfig.app.json" },
   async headers() {
     return [{ source: "/(.*)", headers: [...securityHeaders] }];

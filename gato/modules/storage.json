@@ -1,17 +1,19 @@
 {
   "name": "storage",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "Object storage for other modules: local disk or S3, no UI",
-  "requiresCore": ">=0.66.0",
+  "requiresCore": ">=0.93.0",
   "requires": [],
   "files": [
     "src/features/storage/**",
+    "src/app/api/storage/**",
     "docker/storage.compose.yml",
     "docker/storage.selfhost.compose.yml",
     "ci/storage.integration-steps.yml"
   ],
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1194.0"
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0"
   },
   "devDependencies": {},
   "env": [

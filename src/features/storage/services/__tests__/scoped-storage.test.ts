@@ -11,11 +11,16 @@ import { createScopedStorage } from "../scoped-storage";
 
 const provider = {
   put: vi.fn(),
+  putStream: vi.fn(),
   get: vi.fn(),
+  getStream: vi.fn(),
   size: vi.fn(),
   delete: vi.fn(),
   list: vi.fn(),
   listPrefixes: vi.fn(),
+  readLink: vi.fn(),
+  writeLink: vi.fn(),
+  deleteStaleWrites: vi.fn(),
 } satisfies Record<keyof ObjectStorage, ReturnType<typeof vi.fn>>;
 
 const O1 = organizationScope({ organizationId: "org1" });
