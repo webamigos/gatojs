@@ -47,7 +47,5 @@ export async function deletePendingCodes(
   const ids = candidates
     .filter(({ value }) => isInScope(value, scope))
     .map(({ id }) => id);
-  if (ids.length > 0) {
-    await tx.verification.deleteMany({ where: { id: { in: ids } } });
-  }
+  await tx.verification.deleteMany({ where: { id: { in: ids } } });
 }

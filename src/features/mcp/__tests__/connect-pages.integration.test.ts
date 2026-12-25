@@ -141,6 +141,17 @@ describe("the organization picker", () => {
     },
   );
 
+  it("gets only the id and the name of an organization, and whether it may be picked", async () => {
+    const { organizationOptionsOf } =
+      await import("@/features/mcp/services/connect-organization");
+
+    const options = await organizationOptionsOf(world.basiaId);
+
+    expect(options).toEqual([
+      { id: world.alfaId, name: "Alfa", mayConnect: true },
+    ]);
+  });
+
   it.each(["en", "pl"] as const)(
     "names in %s the app that asks",
     async (locale) => {

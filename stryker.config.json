@@ -12,6 +12,8 @@
     "src/features/**/services/**/*.ts",
     "src/features/jobs/outbox/**/*.ts",
     "src/features/**/contracts/**/*.ts",
+    "src/features/mcp/auth.ts",
+    "src/features/mcp/env.ts",
     "src/i18n/**/*.ts",
     "src/app/api/**/*.ts",
     "scripts/lib/**/*.ts",
