@@ -222,6 +222,30 @@ Added after the review of the code:
 32. An empty file in the component -> the progress never shows `NaN`, and the answer `400` gives `error-generic`.
 33. A temporary file that disappears while `deleteStaleWrites` runs -> no error, and the others are still removed.
 
+### Round 3: after the reviews of the whole wave
+
+Seams:
+
+- `src/features/storage/services/answer-stream.ts`, exported from `@/features/storage/api`: `streamToCaller(stored: StoredObjectStream, signal: AbortSignal): Promise<ReadableStream<Uint8Array>>`. Both `GET /api/uploads/[id]` and the link route answer with it, and so can a route of a project. It replaces `close-when-caller-leaves.ts`.
+- `src/features/storage/link-route.ts` exports `answerLinkedRead(token, signal)` and `answerLinkedWrite(token, request)`; `api.ts` no longer does. Only the link route imports it.
+- `UploadContent` of the raw route gets a way to read and drop the rest of the body.
+
+Behaviors:
+
+34. `streamToCaller` with a `contentLength` of 1,048,576 bytes or less -> the source is read to its end before the promise resolves, and the result gives the same bytes. The connection to the storage is free although the caller reads slowly.
+35. A longer or unknown length -> the result streams. The caller takes no byte for 60 seconds while one is ready -> the source is cancelled and the result ends with an error. A byte taken every 59 seconds for 5 minutes -> no error. A slow storage is not a slow caller: 60 seconds of waiting for the source changes nothing.
+36. The signal is aborted before the call, while a small object is read, or later -> the source is cancelled, and nothing is an unhandled rejection. This holds for the link route too.
+37. The source fails while a small object is read -> the promise rejects with that error.
+38. `s3` uses one client for stream reads and another for stream writes, 500 connections each; the short calls keep their own.
+39. After the body of a raw upload is stored, access is checked again. No session or a banned user -> `401`; another active organization, no membership, or a changed service mode -> `403`; in each case the object is deleted, and there is no row, event or audit entry.
+40. The raw route refuses after it has read a part of the body (`415`, `invalid_image`, a storage failure) -> the answer does not wait, and the rest of the body is read and dropped, so the browser shows the reason and not a broken connection. A refusal before the first read leaves the body alone. The caller goes away -> reading stops. Checked in Chromium too, with a production build and a 30 MB file of a wrong type: the message about the type shows within 2 seconds after the file is sent.
+41. A file name with half of a surrogate pair -> the file is sent, with `U+FFFD` in its place. When sending throws -> `error-generic`, and the component is ready for another file.
+42. After "Cancel upload", after an error and after a finished upload the keyboard focus is on the file input. A region with `role="status"` says `File uploaded` or `Plik przesłany` after a finished upload, and is empty while a file is sent.
+43. The removal of unfinished writes logs how many it removed, and nothing for `0`. When it fails, the purge of deleted organizations still runs, and then the job fails with the first error.
+44. `src/gato.next.ts` returns its own `logging`, also with its own `incomingRequests.ignore` -> requests to `/api/storage/links/` are still ignored, next to the ones of the project. `logging: false` stays `false`, and `incomingRequests: false` stays too.
+
+Documents of this wave: ADR 91 (streams, links and one route), `docs/self-hosting.md` (`BETTER_AUTH_SECRET` signs storage links too), the storage part of the `gato-extend` or `gato-new-module` skill (`s3` does not enforce `maxBytes`; a job checks the size with `objectSize`, and a deleted object can be written again until `expiresAt`), and a release note for existing projects: stricter `mimeTypes`, the new methods of `ObjectStorage`, and `<FileUpload>` posting to `/api/uploads/raw`.
+
 ### Mutations to kill
 
 - Checking only the extension -> 2.
