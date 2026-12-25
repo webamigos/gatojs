@@ -10,6 +10,11 @@ import {
 export const EXAMPLE_SERVICE_SECRET =
   "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=";
 
+const PUBLISHED_SECRETS = [
+  EXAMPLE_SERVICE_SECRET,
+  "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtcHJldmlvdXM=",
+];
+
 export interface ExternalServiceEnv {
   url: string;
   secret: string;
@@ -61,7 +66,7 @@ function secretProblem(
     return SECRET_FORMAT_MESSAGE;
   }
   if (
-    value === EXAMPLE_SERVICE_SECRET &&
+    PUBLISHED_SECRETS.includes(value) &&
     refusesExampleValues(targetEnvOrUndefined(env))
   ) {
     return EXAMPLE_VALUE_REFUSED_MESSAGE;
