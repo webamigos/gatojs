@@ -68,6 +68,7 @@ export function projectEnvironment(
     PATH: searchPath.join(path.delimiter),
     CI: "true",
     TARGET_ENV: "ci",
+    GATO_ALL_TESTS: "true",
     VITEST_MAX_WORKERS: "3",
     TURBO_CONCURRENCY: "1",
   } as unknown as NodeJS.ProcessEnv;
