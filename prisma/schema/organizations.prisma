@@ -19,6 +19,8 @@ model Organization {
   dataKey OrganizationDataKey?
   jobOutbox JobOutbox[]
   jobOrganizationSlots JobOrganizationSlot[]
+  mcpConnectSelections McpConnectSelection[]
+  mcpGrantActivities McpGrantActivity[]
   numberSequences NumberSequence[]
   uploads Upload[]
   webhookEndpoints WebhookEndpoint[]

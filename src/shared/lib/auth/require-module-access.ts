@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/routing";
 import { env } from "@/env";
@@ -13,12 +12,17 @@ import {
   recordPermission,
   type ModuleDecision,
 } from "./permissions";
+import { refuseAccess } from "./refuse-access";
+import { currentRequestPrincipal } from "./request-principal";
 
 export async function resolveOrgContext(): Promise<OrgContext> {
   try {
     return await getOrgContext();
   } catch (error) {
-    if (error instanceof NoOrganizationError) {
+    if (
+      error instanceof NoOrganizationError &&
+      currentRequestPrincipal() === null
+    ) {
       return redirect({ href: "/no-organization", locale: await getLocale() });
     }
     throw error;
@@ -60,7 +64,7 @@ export async function requireModuleAccess(
   const { context, decision } = await evaluateModuleAccess(moduleKey);
   recordPermission("requireModuleAccess", moduleKey, context, decision);
   if (!decision.allowed) {
-    notFound();
+    refuseAccess(moduleKey);
   }
   return context;
 }

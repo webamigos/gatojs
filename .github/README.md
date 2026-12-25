@@ -107,7 +107,7 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `legal`      | Public terms and privacy pages from your own content, and a cookie banner that appears only when you declare optional cookies                           | Ready        |
 | `jobs`       | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page                                             | Ready        |
 | `numbering`  | Document numbers such as `REQ/12/01/2027` in your format, without duplicates when many people save at once, with monthly, yearly or fiscal-year periods | Experimental |
-| MCP          | Expose your app to AI assistants over MCP with OAuth, built on better-auth 1.7                                                                          | Planned      |
+| `mcp`        | AI apps such as Claude and ChatGPT read data for a signed-in person through read-only tools of your modules, with OAuth sign-in                         | Experimental |
 
 In a project, after `npm install`:
 
@@ -146,7 +146,7 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 
 ## 🧭 Roadmap
 
-- The MCP module
+- Tools for AI apps that change data, in the `mcp` module
 - Encryption keys in a cloud KMS and key rotation
 - Terms acceptance at sign-up for the `legal` module
 - Configurable locales (in progress): any set of languages, a `gato locales` command and English as the default for new projects

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -10,9 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { continuesOAuthFlow } from "../lib/oauth-continuation";
 import { openNextPath } from "../lib/open-next-path";
 import { normalizeBackupCode, normalizeTotpCode } from "../lib/two-factor-code";
 import { twoFactorErrorKey } from "../lib/two-factor-error";
+import { OAuthRequestExpired } from "./oauth-request-expired";
+import { useOAuthRequest } from "./use-oauth-request";
+import { usePageQuery } from "./use-page-query";
 
 export interface TwoFactorFormProps {
   next?: string;
@@ -48,26 +52,15 @@ const BACKUP_VIEW = {
   },
 } as const;
 
-function subscribeToNothing(): () => void {
-  return () => undefined;
-}
-
-function useRawQuery(): string {
-  return useSyncExternalStore(
-    subscribeToNothing,
-    () => window.location.search,
-    () => "",
-  );
-}
-
 export function TwoFactorForm({ next }: TwoFactorFormProps) {
   const router = useRouter();
   const t = useTranslations("auth");
   const tAll = useTranslations();
-  const query = useRawQuery();
+  const query = usePageQuery();
   const [usesBackupCode, setUsesBackupCode] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const oauthRequest = useOAuthRequest();
   const view = usesBackupCode ? BACKUP_VIEW : APP_VIEW;
 
   const {
@@ -79,15 +72,25 @@ export function TwoFactorForm({ next }: TwoFactorFormProps) {
   } = useForm<CodeValues>({ defaultValues: { code: "" } });
   const busy = isSubmitting || accepted;
 
-  async function onSubmit(values: CodeValues) {
+  function clearErrors() {
     setErrorKey(null);
+    oauthRequest.clearExpired();
+  }
+
+  async function onSubmit(values: CodeValues) {
+    clearErrors();
     try {
-      const { error } = await view.verify(view.normalize(values.code));
+      const { data, error } = await view.verify(view.normalize(values.code));
       if (error && error.code !== ALREADY_SIGNED_IN) {
-        setErrorKey(twoFactorErrorKey(error));
+        if (!oauthRequest.noteExpired(error)) {
+          setErrorKey(twoFactorErrorKey(error));
+        }
         return;
       }
       setAccepted(true);
+      if (continuesOAuthFlow(data)) {
+        return;
+      }
       openNextPath(router, next);
     } catch {
       setErrorKey(CONNECTION_ERROR_KEY);
@@ -97,7 +100,7 @@ export function TwoFactorForm({ next }: TwoFactorFormProps) {
   function switchView() {
     flushSync(() => {
       reset();
-      setErrorKey(null);
+      clearErrors();
       setUsesBackupCode(!usesBackupCode);
     });
     setFocus("code");
@@ -114,6 +117,7 @@ export function TwoFactorForm({ next }: TwoFactorFormProps) {
           onSubmit={handleSubmit(onSubmit)}
           className="space-y-4"
         >
+          {oauthRequest.expired && <OAuthRequestExpired />}
           {errorKey !== null && (
             <p role="alert" className="text-sm text-destructive">
               {tAll(errorKey)}

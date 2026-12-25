@@ -2,7 +2,7 @@ import type { ParseArgsOptionsConfig } from "node:util";
 import type { GatoState } from "../manifest/schema.js";
 
 export type ScaffoldKindName =
-  "feature" | "model" | "query" | "command" | "page";
+  "feature" | "model" | "query" | "command" | "page" | "mcp-tool";
 
 export type PlannedCreate = { path: string; content: string };
 

@@ -9,6 +9,7 @@ import {
   isolationTestHint,
   kindProblem,
   mergeChanges,
+  queryFilePath,
   readOptional,
 } from "./data-access.js";
 
@@ -49,7 +50,7 @@ export const queryKind: ScaffoldKind = {
     const previousTypes = await readOptional(facts.projectDir, typesPath);
     const { creates, edits } = mergeChanges([
       fileChange(
-        `${featureDir}/services/queries/${name}-query.ts`,
+        queryFilePath(feature, name),
         null,
         queryTemplate({ feature, name, kind: kind as QueryKindName, model }),
       ),

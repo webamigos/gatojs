@@ -16,6 +16,14 @@ const BETTER_AUTH_MODELS = [
   "Member",
   "Invitation",
   "TwoFactor",
+  "Jwks",
+  "OauthClient",
+  "OauthResource",
+  "OauthClientResource",
+  "OauthRefreshToken",
+  "OauthAccessToken",
+  "OauthConsent",
+  "OauthClientAssertion",
 ];
 
 const VALID_ORGANIZATION =
@@ -146,6 +154,21 @@ describe("id columns without a Prisma relation are native uuids", () => {
       "prisma/schema/x.prisma: AccountAuditLog.impersonatedBy must be @db.Uuid",
     ]);
   });
+
+  it.each(["OauthRefreshToken", "OauthAccessToken"])(
+    "reports %s.sessionId declared as plain text in a minimal schema",
+    (model) => {
+      expect(
+        findIdViolations(
+          file(
+            `model ${model} {\n  id String @id @default(uuid(4)) @db.Uuid\n  sessionId String?\n}`,
+          ),
+        ),
+      ).toEqual([
+        `prisma/schema/x.prisma: ${model}.sessionId must be @db.Uuid`,
+      ]);
+    },
+  );
 
   it("accepts Session.impersonatedBy with @db.Uuid in a minimal schema", () => {
     expect(

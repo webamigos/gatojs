@@ -41,6 +41,8 @@ const BLOCKED_PATHS = [
   "/account-info",
   "/sign-in/magic-link",
   "/magic-link/verify",
+  "/oauth2/consent",
+  "/oauth2/continue",
 ];
 
 const BLOCKED_PREFIXES = ["/admin/", "/callback/", "/passkey/", "/two-factor/"];
@@ -95,6 +97,7 @@ const FLAGGED_COMMANDS = [
   "api-keys.create",
   "api-keys.delete",
   "api-keys.revoke",
+  "mcp.disconnect",
   "organizations.resend-invitation",
   "users.ban",
   "users.invite",

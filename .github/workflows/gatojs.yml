@@ -199,10 +199,12 @@ jobs:
             modules: "webhooks"
           - name: numbering
             modules: "numbering"
+          - name: mcp
+            modules: "mcp"
           - name: jobs+audit-logs+uploads
             modules: "jobs,audit-logs,uploads"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,mcp"
     services:
       postgres:
         image: postgres:16
@@ -383,7 +385,7 @@ jobs:
             modules: "numbering"
             fixtures: "requests"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,mcp"
             fixtures: "reports,notes,people,invoices,requests"
     services:
       postgres:
@@ -567,13 +569,13 @@ jobs:
       matrix:
         combo:
           - name: pl
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,mcp"
             flags: "--locales pl"
           - name: en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,mcp"
             flags: ""
           - name: de-en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,mcp"
             flags: "--locales de,en --default-locale de"
     services:
       postgres:

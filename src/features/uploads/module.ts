@@ -15,6 +15,10 @@ export default defineModule({
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-delete-others",
     },
+    "uploads.view-all": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-view-all",
+    },
   },
   uploadPurposes: [
     {

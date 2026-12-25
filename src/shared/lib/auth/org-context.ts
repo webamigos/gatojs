@@ -6,11 +6,16 @@ import { gatoConfig } from "@/server-registry.generated";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { resolveTimezone } from "@/shared/lib/timezone";
+import { isSuspended } from "./account-status";
 import {
   readAuthoritativeSession,
   rememberRequestOrganization,
   requestAuthGeneration,
 } from "./request-auth";
+import {
+  currentRequestPrincipal,
+  type RequestPrincipal,
+} from "./request-principal";
 import { roleCatalog } from "./project-roles";
 import { resolveMemberRole, type ResolvedRole } from "./role-catalog";
 import {
@@ -63,6 +68,15 @@ async function findOrganizationTimezone(
   return prisma.organization.findUnique({
     where: { id: organizationId },
     select: { timezone: true },
+  });
+}
+
+async function findAccountSuspension(
+  userId: string,
+): Promise<{ banned: boolean | null; banExpires: Date | null } | null> {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: { banned: true, banExpires: true },
   });
 }
 
@@ -127,7 +141,89 @@ function resolveStoredRole(stored: string): ResolvedRole {
   return resolved;
 }
 
+function acceptContext(
+  actor: Pick<
+    OrgContext,
+    "userId" | "organizationId" | "userRole" | "serviceMode" | "impersonatedBy"
+  >,
+  role: ResolvedRole,
+  organizationTimezone: string | null,
+): OrgContext {
+  recordContext("ok", {
+    userId: actor.userId,
+    organizationId: actor.organizationId,
+    orgRole: role.base,
+    memberRole: role.name,
+    roleKnown: role.known,
+    userRole: actor.userRole,
+    serviceMode: actor.serviceMode,
+  });
+  return {
+    ...actor,
+    orgRole: role.base,
+    memberRole: role.name,
+    timezone: effectiveTimezone(organizationTimezone),
+  };
+}
+
+async function readPrincipalRows(userId: string, organizationId: string) {
+  // WHY: Prisma drops an undefined filter, so a principal without an id would match any member.
+  if (!userId || !organizationId) {
+    return null;
+  }
+  const [member, organization, account] = await Promise.all([
+    findMemberRole(organizationId, userId),
+    findOrganizationTimezone(organizationId),
+    findAccountSuspension(userId),
+  ]);
+  if (!member || !organization || !account) {
+    return null;
+  }
+  return isSuspended(account, new Date()) ? null : { member, organization };
+}
+
+async function resolvePrincipalContext({
+  userId,
+  organizationId,
+}: RequestPrincipal): Promise<OrgContext> {
+  const userRole = USER_ROLES.USER;
+  const rows = await readPrincipalRows(userId, organizationId);
+  if (rows === null) {
+    throw refuseWithoutOrganization(userId, organizationId, userRole);
+  }
+  return acceptContext(
+    {
+      userId,
+      organizationId,
+      userRole,
+      serviceMode: false,
+      impersonatedBy: null,
+    },
+    resolveStoredRole(rows.member.role),
+    rows.organization.timezone,
+  );
+}
+
+const contextsOfPrincipalRuns = new WeakMap<
+  RequestPrincipal,
+  Promise<OrgContext>
+>();
+
+function principalContextOfRun(
+  principal: RequestPrincipal,
+): Promise<OrgContext> {
+  const context =
+    contextsOfPrincipalRuns.get(principal) ??
+    resolvePrincipalContext(principal);
+  contextsOfPrincipalRuns.set(principal, context);
+  return context;
+}
+
 export function getOrgContext(): Promise<OrgContext> {
+  const principal = currentRequestPrincipal();
+  if (principal !== null) {
+    return principalContextOfRun(principal);
+  }
   return resolveOnce(requestAuthGeneration());
 }
 
@@ -157,25 +253,10 @@ const resolveOnce = cache(async (generation: symbol): Promise<OrgContext> => {
     throw refuseWithoutOrganization(userId, organizationId, userRole);
   }
   const role = member ? resolveStoredRole(member.role) : SERVICE_MODE_ROLE;
-  const serviceMode = !member;
-  recordContext("ok", {
-    userId,
-    organizationId,
-    orgRole: role.base,
-    memberRole: role.name,
-    roleKnown: role.known,
-    userRole,
-    serviceMode,
-  });
   rememberRequestOrganization(generation, organizationId);
-  return {
-    userId,
-    organizationId,
-    orgRole: role.base,
-    memberRole: role.name,
-    userRole,
-    serviceMode,
-    impersonatedBy,
-    timezone: effectiveTimezone(organization.timezone),
-  };
+  return acceptContext(
+    { userId, organizationId, userRole, serviceMode: !member, impersonatedBy },
+    role,
+    organization.timezone,
+  );
 });

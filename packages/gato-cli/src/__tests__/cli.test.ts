@@ -50,7 +50,7 @@ describe("usage", () => {
     const commandLines = linesOf(usage()).filter((line) =>
       line.startsWith("  "),
     );
-    expect(commandLines).toHaveLength(21);
+    expect(commandLines).toHaveLength(22);
     expect(
       commandLines.filter((line) => !line.startsWith("  npx gato ")),
     ).toEqual([
@@ -108,7 +108,7 @@ describe("runnableCommands", () => {
     [
       "neither the bin nor the bundle",
       nothing,
-      "run npx gato-cli@latest generate",
+      "run npx --yes gato-cli@latest generate",
     ],
   ])("with %s names a command that runs there", (_name, project, expected) => {
     expect(runnableCommands("run npx gato generate", project)).toBe(expected);
@@ -122,7 +122,7 @@ describe("runnableCommands", () => {
 
   it("replaces every occurrence with the published package", () => {
     expect(runnableCommands("npx gato a\nnpx gato b", nothing)).toBe(
-      "npx gato-cli@latest a\nnpx gato-cli@latest b",
+      "npx --yes gato-cli@latest a\nnpx --yes gato-cli@latest b",
     );
   });
 

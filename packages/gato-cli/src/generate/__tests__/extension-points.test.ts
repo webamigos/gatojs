@@ -52,6 +52,7 @@ const EMPTY: ExtensionPointCatalog = {
   mail: [],
   emails: [],
   devtoolsTabs: [],
+  mcpTools: [],
 };
 
 const DESCRIPTION_160 =
@@ -128,6 +129,7 @@ describe("readExtensionPoints", () => {
         mail: { "demo.mail": point("M") },
         emails: { "demo.email": point("L") },
         devtoolsTabs: { "demo.tab": point("T") },
+        mcpTools: { "demo.tool": point("O") },
       },
     });
     const row = (key: string, description: string) => ({
@@ -152,6 +154,7 @@ describe("readExtensionPoints", () => {
       mail: [row("demo.mail", "M")],
       emails: [row("demo.email", "L")],
       devtoolsTabs: [row("demo.tab", "T")],
+      mcpTools: [row("demo.tool", "O")],
     });
   });
 
@@ -576,6 +579,7 @@ describe("renderExtensionPointsTs", () => {
         "  mail: [],",
         "  emails: [],",
         "  devtoolsTabs: [],",
+        "  mcpTools: [],",
         TS_SATISFIES,
         "",
         "export type ModuleKey = never;",
@@ -632,6 +636,7 @@ describe("renderExtensionPointsTs", () => {
         "  mail: [],",
         "  emails: [],",
         "  devtoolsTabs: [],",
+        "  mcpTools: [],",
         TS_SATISFIES,
         "",
         "export type ModuleKey = never;",
@@ -672,6 +677,7 @@ describe("renderExtensionPointsTs", () => {
         mail: [row("m.mail")],
         emails: [row("m.email")],
         devtoolsTabs: [row("m.tab")],
+        mcpTools: [row("m.tool")],
       }),
     ).toBe(
       [
@@ -714,6 +720,9 @@ describe("renderExtensionPointsTs", () => {
         "  ],",
         "  devtoolsTabs: [",
         '    { key: "m.tab", module: "m", stability: "stable", description: "d" },',
+        "  ],",
+        "  mcpTools: [",
+        '    { key: "m.tool", module: "m", stability: "stable", description: "d" },',
         "  ],",
         TS_SATISFIES,
         "",
@@ -768,7 +777,8 @@ describe("renderExtensionPointsTs", () => {
     expect(lines[jobsAt + 6]).toBe("  mail: [],");
     expect(lines[jobsAt + 7]).toBe("  emails: [],");
     expect(lines[jobsAt + 8]).toBe("  devtoolsTabs: [],");
-    expect(lines[jobsAt + 9]).toBe(TS_SATISFIES);
+    expect(lines[jobsAt + 9]).toBe("  mcpTools: [],");
+    expect(lines[jobsAt + 10]).toBe(TS_SATISFIES);
   });
 
   it("joins two job names into one union", () => {
@@ -912,6 +922,12 @@ describe("renderExtensionPointsMarkdown", () => {
       "A project's languages are the `locales` and `defaultLocale` in `.gato/state.json`, a BCP 47 language code with an optional region (such as `de`, `pt-BR`, `es-419`). Change them with `npx gato locales <codes> [--default <code>]`; `npx gato locales fill <code>` copies missing keys from English.",
       "",
       "## Dev console tabs",
+      "",
+      expect.stringMatching(/\S/),
+      "",
+      "_None._",
+      "",
+      "## MCP tools",
       "",
       expect.stringMatching(/\S/),
       "",
@@ -1076,6 +1092,7 @@ describe("renderExtensionPointsMarkdown", () => {
       mail: [row("m.mail")],
       emails: [row("m.email")],
       devtoolsTabs: [row("m.tab")],
+      mcpTools: [row("m.tool")],
     }).split("\n");
     const rowAfter = (heading: string) => lines[lines.indexOf(heading) + 6];
     expect(rowAfter("## Modules")).toBe("| `m` | m | stable | d |");
@@ -1099,6 +1116,7 @@ describe("renderExtensionPointsMarkdown", () => {
     expect(rowAfter("## Dev console tabs")).toBe(
       "| `m.tab` | m | stable | d |",
     );
+    expect(rowAfter("## MCP tools")).toBe("| `m.tool` | m | stable | d |");
     expect(lines).not.toContain("_None._");
   });
 
@@ -1357,7 +1375,7 @@ describe("devtoolsTabs catalog", () => {
     );
   });
 
-  it("renders the Dev console tabs section last, with the row and its label", () => {
+  it("renders the Dev console tabs section before the MCP tools, with the row and its label", () => {
     const lines = renderExtensionPointsMarkdown({
       ...EMPTY,
       devtoolsTabs: [
@@ -1371,9 +1389,10 @@ describe("devtoolsTabs catalog", () => {
     }).split("\n");
     const headingAt = lines.indexOf("## Dev console tabs");
     expect(headingAt).toBeGreaterThan(lines.indexOf("## Schedules"));
-    expect(lines.filter((line) => line.startsWith("## ")).at(-1)).toBe(
+    expect(lines.filter((line) => line.startsWith("## ")).slice(-2)).toEqual([
       "## Dev console tabs",
-    );
+      "## MCP tools",
+    ]);
     expect(lines[headingAt + 2]).toBe(
       "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.",
     );
@@ -1388,7 +1407,10 @@ describe("devtoolsTabs catalog", () => {
     const headingAt = lines.indexOf("## Dev console tabs");
     expect(headingAt).toBeGreaterThan(-1);
     expect(lines[headingAt + 4]).toBe("_None._");
-    expect(lines.slice(headingAt + 5)).toEqual([""]);
+    expect(lines.slice(headingAt + 5, headingAt + 7)).toEqual([
+      "",
+      "## MCP tools",
+    ]);
   });
 
   it("renders devtoolsTabs rows in the TS catalog after schedules and none when empty", () => {
@@ -1459,20 +1481,21 @@ describe("the Mail catalog kind", () => {
     ]);
   });
 
-  it("orders the headings Schedules, Mail, Email templates, Messages, Locales, Dev console tabs and keeps Dev console tabs last", () => {
+  it("orders the headings Schedules, Mail, Email templates, Messages, Locales, Dev console tabs, MCP tools and keeps MCP tools last", () => {
     const headings = renderExtensionPointsMarkdown({
       ...EMPTY,
       mail: [MAIL_SEND],
     })
       .split("\n")
       .filter((line) => line.startsWith("## "));
-    expect(headings.slice(-6)).toEqual([
+    expect(headings.slice(-7)).toEqual([
       "## Schedules",
       "## Mail",
       "## Email templates",
       "## Messages",
       "## Locales",
       "## Dev console tabs",
+      "## MCP tools",
     ]);
   });
 

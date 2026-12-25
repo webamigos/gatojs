@@ -44,6 +44,7 @@ export function usage(): string {
     `  ${GATO_COMMAND} new page <feature> <path> [--query <name>]`,
     `  ${GATO_COMMAND} new query <feature> <name> [--kind list|get] [--model <Name>]`,
     `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
+    `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
     `  ${GATO_COMMAND} doctor --files | --jobs | --agents`,
@@ -111,7 +112,7 @@ export function runnableCommands(
   }
   return text.replace(
     /npx gato(?![\w-])/g,
-    project.bundlePresent ? "npm run gato --" : "npx gato-cli@latest",
+    project.bundlePresent ? "npm run gato --" : "npx --yes gato-cli@latest",
   );
 }
 

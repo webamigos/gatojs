@@ -18,7 +18,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const NOT_A_PROJECT = "this is not a GatoJS project";
 const NEW_NOT_A_PROJECT =
-  "No .gato/state.json here: run npx gato-cli@latest new inside a GatoJS project";
+  "No .gato/state.json here: run npx --yes gato-cli@latest new inside a GatoJS project";
 const SUBFOLDERS = ["src", "docs", "packages/env"];
 const OUTSIDE_A_PROJECT = ["create", "help", "version"];
 const AUTH_MODULE = "src/features/auth/module.ts";

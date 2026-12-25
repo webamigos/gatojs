@@ -1,5 +1,4 @@
 import "server-only";
-import { notFound } from "next/navigation";
 import type { PermissionKey } from "@/extension-points.generated";
 import { env } from "@/env";
 import type { OrgContext } from "./org-context";
@@ -8,6 +7,7 @@ import {
   recordPermission,
   type ModuleDecision,
 } from "./permissions";
+import { refuseAccess } from "./refuse-access";
 import { resolveOrgContext } from "./require-module-access";
 
 function decide(context: OrgContext, key: PermissionKey): ModuleDecision {
@@ -38,7 +38,7 @@ export async function requirePermission(
   const decision = decide(context, key);
   recordPermission("requirePermission", key, context, decision);
   if (!decision.allowed) {
-    notFound();
+    refuseAccess(key);
   }
   return context;
 }

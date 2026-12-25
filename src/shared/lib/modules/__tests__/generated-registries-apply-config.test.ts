@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/gato.config", () => ({
   default: {
@@ -23,10 +23,15 @@ const hasOptionalModules = [
   "encryption",
   "jobs",
   "legal",
+  "mcp",
   "uploads",
 ].every(isInstalled);
 const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe.skipIf(!hasGatoModules || !hasOptionalModules)(
   "generated registries with api-keys and audit-logs disabled in the config",
@@ -45,6 +50,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "legal",
         "mail-resend",
         "mail-ses",
+        "mcp",
         ...numberingWhenInstalled,
         "storage",
         "uploads",
@@ -66,6 +72,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "legal",
         "mail-resend",
         "mail-ses",
+        "mcp",
         ...numberingWhenInstalled,
         "storage",
         "uploads",
@@ -84,6 +91,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "users",
         "jobs",
         "legal",
+        "mcp",
         ...numberingWhenInstalled,
         "uploads",
         ...webhooksWhenInstalled,
@@ -92,10 +100,25 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
       expect(moduleMessages.en.map((loader) => loader.key)).toEqual(expected);
     });
 
-    it("authPlugins and auditSinks are empty", async () => {
-      const { authPlugins, auditSinks } = await import("@/modules.generated");
-      expect(authPlugins).toEqual([]);
+    it("auditSinks is empty without audit-logs", async () => {
+      const { auditSinks } = await import("@/modules.generated");
       expect(auditSinks).toEqual([]);
+    });
+
+    it("authPlugins holds the plugins of mcp and of no other module", async () => {
+      vi.stubEnv("APP_URL", "https://app.example.com");
+      vi.resetModules();
+      const { authPlugins } = await import("@/modules.generated");
+      expect(
+        (authPlugins as readonly { id: string }[]).map(({ id }) => id),
+      ).toEqual(["jwt", "oauth-provider", "gato-mcp-guard"]);
+    });
+
+    it("authPlugins is empty while APP_URL is not set, as in a build", async () => {
+      vi.stubEnv("APP_URL", undefined);
+      vi.resetModules();
+      const { authPlugins } = await import("@/modules.generated");
+      expect(authPlugins).toEqual([]);
     });
 
     it("moduleEnvSchemas holds the schemas of the enabled modules in order and not the one of api-keys", async () => {
@@ -109,15 +132,16 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         await schemaOf("jobs"),
         await schemaOf("mail-resend"),
         await schemaOf("mail-ses"),
+        await schemaOf("mcp"),
         await schemaOf("storage"),
       ];
       const registered: readonly unknown[] = moduleEnvSchemas;
 
       expect(enabled.map((schema) => registered.indexOf(schema))).toEqual([
-        0, 1, 2, 3, 4, 5,
+        0, 1, 2, 3, 4, 5, 6,
       ]);
       expect(registered).not.toContain(await schemaOf("api-keys"));
-      expect(registered).toHaveLength(6 + webhooksWhenInstalled.length);
+      expect(registered).toHaveLength(7 + webhooksWhenInstalled.length);
     });
 
     it("moduleSubscribers has no entry of a disabled module", async () => {
@@ -160,9 +184,11 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
       expect(owners).not.toContain("audit-logs");
     });
 
-    it("authClientPlugins is empty", async () => {
+    it("authClientPlugins holds the plugin of mcp and of no other module", async () => {
       const { authClientPlugins } = await import("@/modules.client.generated");
-      expect(authClientPlugins).toEqual([]);
+      expect(
+        (authClientPlugins as readonly { id: string }[]).map(({ id }) => id),
+      ).toEqual(["oauth-provider-client"]);
     });
 
     it("gatoBranding is an empty object for a config without branding", async () => {

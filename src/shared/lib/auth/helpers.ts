@@ -5,7 +5,9 @@ import { redirect } from "@/i18n/routing";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
+import { ModuleAccessDeniedError } from "./module-access-denied-error";
 import { readAuthoritativeSession } from "./request-auth";
+import { currentRequestPrincipal } from "./request-principal";
 
 export async function getCurrentUser() {
   const session = await readAuthoritativeSession();
@@ -13,6 +15,9 @@ export async function getCurrentUser() {
 }
 
 export async function requireUser() {
+  if (currentRequestPrincipal() !== null) {
+    throw new ModuleAccessDeniedError("account");
+  }
   const user = await getCurrentUser();
   if (!user) {
     return redirect({ href: "/sign-in", locale: await getLocale() });
@@ -21,6 +26,9 @@ export async function requireUser() {
 }
 
 export async function getAdminUserOrNull() {
+  if (currentRequestPrincipal() !== null) {
+    return null;
+  }
   const session = await readAuthoritativeSession();
   if (!session) {
     return redirect({ href: "/sign-in", locale: await getLocale() });

@@ -70,15 +70,23 @@ describe("buildRoleCatalog without custom roles", () => {
     expect(roleNames(catalog)).toEqual(["owner", "admin", "member"]);
   });
 
-  it("gives admin both shipped permissions by their default roles", () => {
+  it("gives admin every shipped permission by their default roles", () => {
     expect(rolePermissions(catalog, "admin")).toEqual(
-      new Set(["organizations.manage-settings", "uploads.delete-others"]),
+      new Set([
+        "organizations.manage-settings",
+        "organizations.view-members",
+        "uploads.delete-others",
+      ]),
     );
   });
 
-  it("gives owner both shipped permissions", () => {
+  it("gives owner every shipped permission", () => {
     expect(rolePermissions(catalog, "owner")).toEqual(
-      new Set(["organizations.manage-settings", "uploads.delete-others"]),
+      new Set([
+        "organizations.manage-settings",
+        "organizations.view-members",
+        "uploads.delete-others",
+      ]),
     );
   });
 
@@ -101,13 +109,33 @@ describe("buildRoleCatalog under config F", () => {
   });
 
   it.each([
-    ["owner", ["organizations.manage-settings", "uploads.delete-others"]],
-    ["admin", ["organizations.manage-settings"]],
+    [
+      "owner",
+      [
+        "organizations.manage-settings",
+        "organizations.view-members",
+        "uploads.delete-others",
+      ],
+    ],
+    ["admin", ["organizations.manage-settings", "organizations.view-members"]],
     ["member", []],
     ["accountant", ["uploads.delete-others"]],
-    ["office-admin", ["organizations.manage-settings"]],
-    ["files-admin", ["organizations.manage-settings", "uploads.delete-others"]],
-    ["trusted-admin", ["organizations.manage-settings"]],
+    [
+      "office-admin",
+      ["organizations.manage-settings", "organizations.view-members"],
+    ],
+    [
+      "files-admin",
+      [
+        "organizations.manage-settings",
+        "organizations.view-members",
+        "uploads.delete-others",
+      ],
+    ],
+    [
+      "trusted-admin",
+      ["organizations.manage-settings", "organizations.view-members"],
+    ],
   ])("gives %s exactly the permissions of the F table", (role, expected) => {
     expect(rolePermissions(catalogF(), role)).toEqual(new Set(expected));
   });

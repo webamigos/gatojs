@@ -19,8 +19,8 @@ function findRepositoryRoot(start: string): string | null {
 describe("the repository's own gato/gato.json", () => {
   const repositoryRoot = findRepositoryRoot(import.meta.dirname) ?? "";
 
-  it("is format 26", async () => {
-    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(26);
+  it("is format 27", async () => {
+    expect((await readSourceConfig(repositoryRoot)).gatoFormat).toBe(27);
   });
 
   it("lists the four DX4 seed files in seedFiles", async () => {
@@ -56,6 +56,24 @@ describe("the repository's own gato/gato.json", () => {
       "utf8",
     );
     expect(eslintConfig).toContain('"src/nav-icons.generated.ts"');
+  });
+
+  it("lists src/mcp-tools.generated.ts in generatedFiles", async () => {
+    expect((await readSourceConfig(repositoryRoot)).generatedFiles).toContain(
+      "src/mcp-tools.generated.ts",
+    );
+  });
+
+  it("ignores src/mcp-tools.generated.ts in .prettierignore and in the eslint globalIgnores", async () => {
+    const prettierIgnore = (
+      await readFile(join(repositoryRoot, ".prettierignore"), "utf8")
+    ).split("\n");
+    expect(prettierIgnore).toContain("src/mcp-tools.generated.ts");
+    const eslintConfig = await readFile(
+      join(repositoryRoot, "eslint.config.mjs"),
+      "utf8",
+    );
+    expect(eslintConfig).toContain('"src/mcp-tools.generated.ts"');
   });
 
   it("lists src/devtools.generated.ts in generatedFiles", async () => {

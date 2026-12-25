@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { isReactEmailPath } from "../../../src/shared/lib/mail/react-email-paths";
+import { resolvedPath } from "./import-specifiers";
 import { listFiles, readRepoFile } from "./repo-files";
 
 export const WORKER_ROOT_FILES =
@@ -18,6 +19,8 @@ const NEXT_PACKAGES = ["next", "next-intl"];
 const REACT_PACKAGES = ["react", "react-dom"];
 const REACT_EMAIL_SCOPE = "@react-email/";
 const CLIENT_REGISTRIES = ["@/modules.generated", "@/modules.client.generated"];
+const MCP_TOOL_MODULES =
+  /^src\/(mcp-tools\.generated|features\/[^/]+\/mcp-tools|shared\/lib\/mcp-tools(\/.*)?)$/;
 const SOURCE_ROOT = "src/";
 const ALIAS_ROOT = "@/";
 const RELATIVE_SPECIFIER = /^\.\.?\//;
@@ -34,8 +37,16 @@ function isSessionFile(file: string): boolean {
   return (WORKER_SESSION_FILES as readonly string[]).includes(file);
 }
 
+function isMcpToolModule(file: string, specifier: string): boolean {
+  const target = resolvedPath(file, specifier);
+  return target !== null && MCP_TOOL_MODULES.test(target);
+}
+
 function forbiddenSpecifier(file: string, specifier: string): boolean {
-  if (CLIENT_REGISTRIES.includes(specifier)) {
+  if (
+    CLIENT_REGISTRIES.includes(specifier) ||
+    isMcpToolModule(file, specifier)
+  ) {
     return true;
   }
   if (NEXT_PACKAGES.some((name) => isPackage(specifier, name))) {

@@ -9,6 +9,7 @@
   "cancel": "Przerwij wysyłanie",
   "file-label": "Wybierz plik",
   "permission-delete-others": "Usuwanie plików innych osób",
+  "permission-view-all": "Widok wszystkich plików",
   "errors": {
     "delete-failed": "Nie udało się usunąć pliku",
     "delete-denied": "Brak uprawnień do usunięcia pliku",

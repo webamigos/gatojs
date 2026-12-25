@@ -42,6 +42,8 @@ const JSON_REFUSED_EXACT_PATHS = [
   "/sign-in/social",
   "/account-info",
   "/sign-in/magic-link",
+  "/oauth2/consent",
+  "/oauth2/continue",
 ];
 
 const REDIRECTED_EXACT_PATHS = ["/magic-link/verify"];
@@ -62,6 +64,9 @@ const OPEN_PATHS = [
   "/passkeys",
   "/two-factor",
   "/passkey",
+  "/oauth2",
+  "/oauth2/consents",
+  "/oauth2/token",
   "/admin",
   "/administrator/x",
   "/admin/stop-impersonating",
@@ -82,7 +87,7 @@ function sessionLoader<T>(session: T): () => Promise<T> {
 }
 
 describe("the blocked surface", () => {
-  it("lists exactly the twenty-seven blocked exact paths", () => {
+  it("lists exactly the twenty-nine blocked exact paths", () => {
     expect([...IMPERSONATION_BLOCKED_PATHS].sort()).toEqual(
       [...EXACT_PATHS].sort(),
     );

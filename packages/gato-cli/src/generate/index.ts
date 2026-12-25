@@ -20,6 +20,7 @@ import {
   renderRegistry,
 } from "./registry.js";
 import type { RegistryModule } from "./registry.js";
+import { exportsValue, tokenize } from "./module-source.js";
 import { checkNavIcons, renderNavIcons } from "./nav-icons.js";
 import { listPublicFiles, renderPublicFiles } from "./public-files.js";
 import { registeredFeatures } from "./registered-features.js";
@@ -31,6 +32,7 @@ const SERVER_REGISTRY = "src/modules.generated.ts";
 const CLIENT_REGISTRY = "src/modules.client.generated.ts";
 const PACKAGE_JSON = "package.json";
 const DEVTOOLS_FILE = "src/devtools.generated.ts";
+const MCP_TOOLS_FILE = "src/mcp-tools.generated.ts";
 const LOCALES_FILE = "src/i18n/locales.generated.ts";
 const MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 const PUBLIC_FILES_FILE = "src/public-files.generated.ts";
@@ -46,6 +48,7 @@ export const GENERATED_FILES: readonly string[] = [
   SERVER_REGISTRY,
   CLIENT_REGISTRY,
   DEVTOOLS_FILE,
+  MCP_TOOLS_FILE,
   LOCALES_FILE,
   MESSAGES_TYPE_FILE,
   PUBLIC_FILES_FILE,
@@ -92,6 +95,24 @@ async function messageLocales(
   return [...projectLocales, ...onDisk];
 }
 
+async function detectAuth(
+  base: string,
+  name: string,
+): Promise<Pick<RegistryModule, "hasAuth" | "hasAuthPlugins">> {
+  const source = await readIfExists(join(base, "auth.ts"));
+  if (source === null) {
+    return { hasAuth: false, hasAuthPlugins: false };
+  }
+  const tokens = tokenize(source);
+  const hasAuthPlugins = exportsValue(tokens, "authPlugins");
+  if (hasAuthPlugins && exportsValue(tokens, "authPlugin")) {
+    throw new Error(
+      `src/features/${name}/auth.ts exports both authPlugin and authPlugins`,
+    );
+  }
+  return { hasAuth: true, hasAuthPlugins };
+}
+
 async function detectFeature(
   projectDir: string,
   name: string,
@@ -109,7 +130,7 @@ async function detectFeature(
     name,
     hasModuleTs: await exists(join(base, "module.ts")),
     hasEnv: await exists(join(base, "env.ts")),
-    hasAuth: await exists(join(base, "auth.ts")),
+    ...(await detectAuth(base, name)),
     hasAuthClient: await exists(join(base, "auth-client.ts")),
     hasAuditSink: await exists(join(base, "audit-sink.ts")),
     hasLogSink: await exists(join(base, "log-sink.ts")),
@@ -122,6 +143,7 @@ async function detectFeature(
     hasJobs: await exists(join(base, "jobs.ts")),
     hasJobRuntime: await exists(join(base, "job-runtime.ts")),
     hasDevtoolsTabs: await exists(join(base, "devtools.ts")),
+    hasMcpTools: await exists(join(base, "mcp-tools.ts")),
     hasMailAttachments: await exists(join(base, "mail-attachments.ts")),
     hasMailTransport: await exists(join(base, "mail-transport.ts")),
     hasSignup: await exists(join(base, "signup.ts")),
@@ -223,6 +245,7 @@ export async function generate(projectDir: string): Promise<{
     [SERVER_REGISTRY, registry.server],
     [CLIENT_REGISTRY, registry.client],
     [DEVTOOLS_FILE, registry.devtools],
+    [MCP_TOOLS_FILE, registry.mcpTools],
     [LOCALES_FILE, renderLocales(state.locales, state.defaultLocale)],
     [MESSAGES_TYPE_FILE, renderMessagesType(features, loaderLocales)],
     [PUBLIC_FILES_FILE, renderPublicFiles(await listPublicFiles(projectDir))],

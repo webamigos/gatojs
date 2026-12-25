@@ -27,6 +27,7 @@ const PACKAGE_DIR = path.resolve(
   "..",
 );
 const REPO = path.resolve(PACKAGE_DIR, "..", "..");
+const PUBLIC_URL = "https://app.example.com";
 const APP_URL = "http://app:3000";
 const RELAY_URL = "http://relay:8025";
 const WORKER_URL = "http://worker:3100";
@@ -288,12 +289,12 @@ function withoutRedisHost(env: string, jobs: boolean): string {
   return [...kept, `REDIS_URL=${LOOPBACK_REDIS_URL}`].join("\n");
 }
 
-function environmentValues(storage: Storage): Record<string, string> {
+export function environmentValues(storage: Storage): Record<string, string> {
   const kit = JSON.parse(
     readFileSync(path.join(REPO, ".gato/state.json"), "utf8"),
   ) as KitFile;
   return {
-    APP_URL,
+    APP_URL: PUBLIC_URL,
     BETTER_AUTH_SECRET: randomBase64(32),
     POSTGRES_PASSWORD: randomHex(24),
     REDIS_PASSWORD: randomHex(24),
@@ -740,6 +741,7 @@ async function runPass(
     const scenario = {
       http: curlClient(stack.network, resolver, images.check),
       appUrl: APP_URL,
+      publicUrl: PUBLIC_URL,
       relayUrl: RELAY_URL,
       email: ADMIN_EMAIL,
       password,

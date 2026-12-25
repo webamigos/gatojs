@@ -73,3 +73,32 @@ describe("proxy.ts matcher: every page route reaches the proxy", () => {
     expect(matches(url)).toBe(true);
   });
 });
+
+describe("proxy.ts matcher: OAuth discovery", () => {
+  it.each([
+    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/api/mcp",
+    "/.well-known/oauth-authorization-server",
+    "/.well-known/oauth-authorization-server/api/auth",
+  ])("skips %s, so its route handler answers", (url) => {
+    expect(matches(url)).toBe(false);
+  });
+
+  it.each([
+    "/.well-known/security.txt",
+    "/.well-known/apple-app-site-association",
+    "/.well-known/openid-configuration",
+    "/.well-known/oauth-protected-resource-x",
+    "/.well-known/oauth-protected-resource.json",
+    "/.well-known/oauth-authorization-server-x",
+    "/.well-known/oauth-authorization-server.json",
+    "/.well-known/oauth-client",
+    "/.well-known/other/oauth-protected-resource",
+    "/en/.well-known/oauth-protected-resource",
+    "/en/.well-known/oauth-authorization-server/api/auth",
+    "/xwell-known/oauth-protected-resource",
+    "/oauth-protected-resource",
+  ])("runs for %s", (url) => {
+    expect(matches(url)).toBe(true);
+  });
+});

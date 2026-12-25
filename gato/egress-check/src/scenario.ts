@@ -25,6 +25,7 @@ export type HttpClient = (request: HttpRequest) => Promise<HttpResponse>;
 export type ScenarioOptions = {
   http: HttpClient;
   appUrl: string;
+  publicUrl: string;
   relayUrl: string;
   email: string;
   password: string;
@@ -73,7 +74,7 @@ async function signIn(options: ScenarioOptions): Promise<string> {
   const response = await options.http({
     method: "POST",
     url: `${options.appUrl}/api/auth/sign-in/email`,
-    headers: { origin: options.appUrl },
+    headers: { origin: options.publicUrl },
     json: { email: options.email, password: options.password },
   });
   expectStatus("sign-in", response, 200);
@@ -88,7 +89,7 @@ async function invite(options: ScenarioOptions, cookie: string): Promise<void> {
   const response = await options.http({
     method: "POST",
     url: `${options.appUrl}/api/auth/organization/invite-member`,
-    headers: { origin: options.appUrl, cookie },
+    headers: { origin: options.publicUrl, cookie },
     json: { email: INVITEE_EMAIL, role: "member" },
   });
   expectStatus("invite", response, 200);
@@ -127,7 +128,7 @@ async function upload(
   const response = await options.http({
     method: "POST",
     url: `${options.appUrl}/api/uploads`,
-    headers: { origin: options.appUrl, cookie },
+    headers: { origin: options.publicUrl, cookie },
     file: {
       field: "file",
       name: "egress-check.png",

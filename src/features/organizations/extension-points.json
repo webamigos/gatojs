@@ -57,6 +57,16 @@
     "organizations.manage-settings": {
       "stability": "stable",
       "description": "Change organization settings such as the timezone (default: owner, admin)"
+    },
+    "organizations.view-members": {
+      "stability": "experimental",
+      "description": "List the members with their names and roles through the tool organizations.list-members (default: owner, admin)"
+    }
+  },
+  "mcpTools": {
+    "organizations.list-members": {
+      "stability": "experimental",
+      "description": "Lists the members with name, role and suspension, without email addresses"
     }
   },
   "authPaths": {

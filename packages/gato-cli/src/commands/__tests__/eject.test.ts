@@ -347,6 +347,12 @@ describe("eject", () => {
       "src/public-files.generated.ts is generated; change the manifest or module files and run npx gato generate",
     ],
     [
+      "src/mcp-tools.generated.ts",
+      "src/mcp-tools.generated.ts",
+      "x",
+      "src/mcp-tools.generated.ts is generated; change the manifest or module files and run npx gato generate",
+    ],
+    [
       "src/nav-icons.generated.ts",
       "src/nav-icons.generated.ts",
       "x",

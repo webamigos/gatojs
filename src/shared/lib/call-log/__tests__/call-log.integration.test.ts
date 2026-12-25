@@ -36,7 +36,7 @@ import {
 import { scopesOf, seenQueries } from "@/test/integration/query-scopes";
 import { callLogSettled, flushCallLog, recordCall } from "../index";
 import { writeCallRows } from "../write-rows";
-import { recordOf, rowsOf } from "./call-log.fixture";
+import { recordOf, rowOf, rowsOf } from "./call-log.fixture";
 
 let orgA: string;
 let orgB: string;
@@ -96,6 +96,16 @@ describe("one flush with calls of two organizations", () => {
     await expect(countOf(orgA)).resolves.toBe(3);
     await expect(countOf(orgB)).resolves.toBe(0);
     expect(logged).toEqual([["warn", "[CALL LOG] Rows dropped", { count: 2 }]]);
+  });
+
+  it("gives up a row of a deleted organization after 4 inserts", async () => {
+    record(orgB, 1);
+    await prisma.organization.delete({ where: { id: orgB } });
+
+    await expect(flushCallLog()).resolves.toBeUndefined();
+
+    expect(scopesOf("ApiCallLog.createMany")).toEqual([orgB, orgB, orgB, orgB]);
+    expect(logged).toEqual([["warn", "[CALL LOG] Rows dropped", { count: 1 }]]);
   });
 
   it("stores every column of the record", async () => {
@@ -170,6 +180,130 @@ describe("writeCallRows on Postgres", () => {
     ).resolves.toEqual([]);
 
     await expect(countOf(orgA)).resolves.toBe(1001);
+  });
+});
+
+describe("a user deleted before the rows are written", () => {
+  let deletedId: string;
+  let otherDeletedId: string;
+
+  function rowsWithUsers(organizationId: string) {
+    return prisma.apiCallLog.findMany({
+      where: { organizationId },
+      select: { id: true, userId: true, count: true, operation: true },
+      orderBy: { id: "asc" },
+    });
+  }
+
+  beforeEach(async () => {
+    ({ id: deletedId } = await createUser({ email: "gone@example.com" }));
+    ({ id: otherDeletedId } = await createUser({ email: "left@example.com" }));
+  });
+
+  it("costs no row of the organization and no user of another row", async () => {
+    await prisma.user.delete({ where: { id: deletedId } });
+    await prisma.user.delete({ where: { id: otherDeletedId } });
+
+    await expect(
+      writeCallRows([
+        rowOf(1, { organizationId: orgA, userId }),
+        rowOf(2, { organizationId: orgA, userId: deletedId, count: 5 }),
+        rowOf(3, { organizationId: orgA, userId: null }),
+        rowOf(4, { organizationId: orgA, userId: otherDeletedId }),
+        rowOf(5, { organizationId: orgA, userId }),
+        rowOf(6, { organizationId: orgB, userId }),
+        rowOf(7, { organizationId: orgB, userId: deletedId }),
+      ]),
+    ).resolves.toEqual([]);
+
+    const operation = "organization.read";
+    await expect(rowsWithUsers(orgA)).resolves.toEqual([
+      {
+        id: "0190a000-0000-7000-8000-000000000001",
+        userId,
+        count: 1,
+        operation,
+      },
+      {
+        id: "0190a000-0000-7000-8000-000000000002",
+        userId: null,
+        count: 5,
+        operation,
+      },
+      {
+        id: "0190a000-0000-7000-8000-000000000003",
+        userId: null,
+        count: 1,
+        operation,
+      },
+      {
+        id: "0190a000-0000-7000-8000-000000000004",
+        userId: null,
+        count: 1,
+        operation,
+      },
+      {
+        id: "0190a000-0000-7000-8000-000000000005",
+        userId,
+        count: 1,
+        operation,
+      },
+    ]);
+    await expect(rowsWithUsers(orgB)).resolves.toEqual([
+      {
+        id: "0190a000-0000-7000-8000-000000000006",
+        userId,
+        count: 1,
+        operation,
+      },
+      {
+        id: "0190a000-0000-7000-8000-000000000007",
+        userId: null,
+        count: 1,
+        operation,
+      },
+    ]);
+  });
+
+  it("costs nothing in a flush of recorded calls, and the log stays empty", async () => {
+    recordCall(recordOf({ organizationId: orgA, userId: deletedId }));
+    recordCall(recordOf({ organizationId: orgA, userId }));
+    await prisma.user.delete({ where: { id: deletedId } });
+    await flushCallLog();
+
+    const rows = await rowsWithUsers(orgA);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.userId)).toEqual(
+      expect.arrayContaining([null, userId]),
+    );
+    expect(logged).toEqual([]);
+  });
+
+  it("costs no row when 1,001 rows of one organization are written", async () => {
+    await prisma.user.delete({ where: { id: deletedId } });
+
+    await expect(
+      writeCallRows([
+        rowOf(1, { organizationId: orgA, userId: deletedId }),
+        ...rowsOf(2, 1001, { organizationId: orgA, userId }),
+      ]),
+    ).resolves.toEqual([]);
+
+    await expect(countOf(orgA)).resolves.toBe(1001);
+    await expect(
+      prisma.apiCallLog.count({ where: { organizationId: orgA, userId } }),
+    ).resolves.toBe(1000);
+  });
+
+  it("does not save the rows of a deleted organization, and says how many were lost", async () => {
+    recordCall(recordOf({ organizationId: orgB, userId: deletedId }));
+    recordCall(recordOf({ organizationId: orgA, userId: deletedId }));
+    await prisma.user.delete({ where: { id: deletedId } });
+    await prisma.organization.delete({ where: { id: orgB } });
+    await flushCallLog();
+
+    await expect(countOf(orgA)).resolves.toBe(1);
+    expect(logged).toEqual([["warn", "[CALL LOG] Rows dropped", { count: 1 }]]);
   });
 });
 

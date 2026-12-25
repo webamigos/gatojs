@@ -18,7 +18,8 @@ export type CatalogKind =
   | "schedules"
   | "mail"
   | "emails"
-  | "devtoolsTabs";
+  | "devtoolsTabs"
+  | "mcpTools";
 export type CatalogRow = {
   key: string;
   module: string;
@@ -43,6 +44,7 @@ export const CATALOG_KINDS: readonly CatalogKind[] = [
   "mail",
   "emails",
   "devtoolsTabs",
+  "mcpTools",
 ];
 export const APP_EXTENSION_POINTS_FILE =
   "src/shared/lib/modules/extension-points.json";
@@ -65,6 +67,7 @@ const FILE_KEY_TO_KIND = {
   mail: "mail",
   emails: "emails",
   devtoolsTabs: "devtoolsTabs",
+  mcpTools: "mcpTools",
 } as const satisfies Record<string, Exclude<CatalogKind, "modules">>;
 
 const stabilitySchema = z.enum(["stable", "experimental"], {
@@ -107,6 +110,7 @@ const pointFields = {
   mail: pointsSchema,
   emails: pointsSchema,
   devtoolsTabs: pointsSchema,
+  mcpTools: pointsSchema,
 };
 
 const featureFileSchema = z.strictObject({
@@ -207,6 +211,7 @@ function emptyCatalog(): ExtensionPointCatalog {
     mail: [],
     emails: [],
     devtoolsTabs: [],
+    mcpTools: [],
   };
 }
 
@@ -390,6 +395,11 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
     "devtoolsTabs",
     "Dev console tabs",
     "Contribute from a module's `devtools.ts`; the dev console lists them next to its own tabs.",
+  ],
+  [
+    "mcpTools",
+    "MCP tools",
+    "Declare read-only tools for AI assistants with `defineMcpTools` in a module's `mcp-tools.ts`; the optional `mcp` module serves them.",
   ],
 ];
 
