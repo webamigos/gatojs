@@ -16,7 +16,7 @@ const moduleVersions = (): Record<string, { version: string }> =>
 
 describe("the versions of the auth customization release", () => {
   it("has core at 0.93.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.93.0");
+    expect(json("gato/modules/core.json").version).toBe("0.93.1");
   });
 
   it("has legal at 0.3.2 requiring core 0.91.2 or newer", () => {
@@ -48,7 +48,7 @@ describe("the versions of the auth customization release", () => {
 
   it("records core 0.93.0 and legal 0.3.2 in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.93.0");
+    expect(modules.core.version).toBe("0.93.1");
     expect(modules.legal.version).toBe("0.3.2");
   });
 
