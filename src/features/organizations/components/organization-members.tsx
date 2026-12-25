@@ -6,6 +6,7 @@ import {
   useOptimistic,
   useRef,
   useState,
+  type KeyboardEvent,
 } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -59,6 +60,14 @@ interface OrganizationMembersProps {
 type InvitationRole = Parameters<
   typeof authClient.organization.inviteMember
 >[0]["role"];
+
+// WHY: the focus moves to the next Cancel button while Enter is still down, and a browser
+// clicks the focused button on every repeated keydown.
+function ignoreHeldEnter(event: KeyboardEvent) {
+  if (event.repeat && event.key === "Enter") {
+    event.preventDefault();
+  }
+}
 
 export function OrganizationMembers({
   organizationName,
@@ -338,6 +347,7 @@ export function OrganizationMembers({
                             email: invitation.email,
                           })}
                           disabled={busyId === invitation.id}
+                          onKeyDown={ignoreHeldEnter}
                           onClick={() => onCancelInvitation(invitation.id)}
                         >
                           {tCommon("cancel")}
