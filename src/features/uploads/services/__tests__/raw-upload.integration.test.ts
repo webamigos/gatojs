@@ -419,18 +419,20 @@ describe("a raw upload that fails", () => {
 
   it("deletes the object when the database refuses the row", async () => {
     const written = await whileTheObjectIsStored((key) =>
-      prisma.upload.create({
-        data: {
-          organizationId: world.orgB.id,
-          uploadedById: world.bob.id,
-          purpose: "test-plan",
-          key,
-          fileName: "taken.ics",
-          mimeType: "text/calendar",
-          size: 1,
-          visibility: "ORGANIZATION",
-        },
-      }),
+      withoutTenantScope("test: another organization has the key", () =>
+        prisma.upload.create({
+          data: {
+            organizationId: world.orgB.id,
+            uploadedById: world.bob.id,
+            purpose: "test-plan",
+            key,
+            fileName: "taken.ics",
+            mimeType: "text/calendar",
+            size: 1,
+            visibility: "ORGANIZATION",
+          },
+        }),
+      ),
     );
 
     const response = await send();

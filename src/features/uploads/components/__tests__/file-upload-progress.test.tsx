@@ -64,6 +64,11 @@ async function choose(name = "plan.ics"): Promise<FakeXmlHttpRequest> {
   return requests[before]!;
 }
 
+function expectShownToEveryone(element: HTMLElement): void {
+  expect(element).toBeVisible();
+  expect(element.closest(".sr-only")).toBeNull();
+}
+
 function expectReadyForAnotherFile(): void {
   expect(fileInput()).toBeEnabled();
   expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
@@ -185,6 +190,40 @@ describe("FileUpload while it sends", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
     expect(onUploaded).not.toHaveBeenCalled();
     await waitFor(expectReadyForAnotherFile);
+  });
+});
+
+describe("FileUpload as a field of a form", () => {
+  it("uses the shared input for the file", () => {
+    renderUpload();
+
+    expect(fileInput()).toHaveAttribute("data-slot", "input");
+  });
+
+  it.each(["plan.pdf", "plan {name} <b>2</b>.pdf"])(
+    "shows the name %s from the start to the end of sending",
+    async (name) => {
+      renderUpload();
+      expect(screen.queryByText(name, { exact: false })).toBeNull();
+
+      const request = await choose(name);
+
+      expectShownToEveryone(screen.getByText(name, { exact: false }));
+      act(() => request.progress(4, 4));
+      expectShownToEveryone(screen.getByText(name, { exact: false }));
+    },
+  );
+
+  it("shows the name of the file that is sent now", async () => {
+    renderUpload();
+    const first = await choose("first.pdf");
+    act(() => first.answer(415, { error: "unsupported_type" }));
+    await waitFor(expectReadyForAnotherFile);
+
+    await choose("second.pdf");
+
+    expectShownToEveryone(screen.getByText("second.pdf", { exact: false }));
+    expect(screen.queryByText("first.pdf", { exact: false })).toBeNull();
   });
 });
 
@@ -515,6 +554,50 @@ describe("FileUpload for the keyboard and a screen reader", () => {
     },
   );
 
+  it.each(endings)(
+    "moves the focus from Cancel upload to the file input after %s",
+    async (_, end) => {
+      renderUpload();
+      const request = await choose();
+      const cancel = screen.getByRole("button", { name: "Cancel upload" });
+      act(() => cancel.focus());
+      expect(cancel).toHaveFocus();
+
+      act(() => end(request));
+
+      await waitFor(expectReadyForAnotherFile);
+      await waitFor(() => expect(fileInput()).toHaveFocus());
+    },
+  );
+
+  it.each(endings)(
+    "leaves a person who writes in another field there after %s",
+    async (_, end) => {
+      const left = vi.fn();
+      render(<input aria-label="Notes" onBlur={left} />);
+      renderUpload();
+      const request = await choose();
+      const user = userEvent.setup();
+      const notes = screen.getByRole("textbox", { name: "Notes" });
+      await user.click(notes);
+      await user.keyboard("be");
+
+      act(() => end(request));
+      await waitFor(expectReadyForAnotherFile);
+      await act(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => resolve());
+          }),
+      );
+      await user.keyboard("fore");
+
+      expect(notes).toHaveFocus();
+      expect(notes).toHaveValue("before");
+      expect(left).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not take the focus when the page opens", () => {
     renderUpload();
 
@@ -522,23 +605,32 @@ describe("FileUpload for the keyboard and a screen reader", () => {
   });
 
   it.each([
-    ["en", "File uploaded"],
-    ["pl", "Plik przesłany"],
+    ["en", "File uploaded: plan.pdf"],
+    ["pl", "Plik przesłany: plan.pdf"],
   ] as const)(
-    "says in %s that the file is uploaded, and only then",
+    "shows in %s which file is uploaded, and only then",
     async (locale, message) => {
       renderUpload({ locale });
       const region = screen.getByRole("status");
       expect(region).toBeEmptyDOMElement();
 
-      const request = await choose();
+      const request = await choose("plan.pdf");
       act(() => request.progress(4, 4));
       expect(region).toBeEmptyDOMElement();
-      act(() => request.answer(201, CREATED));
+      act(() =>
+        request.answer(201, {
+          id: "upl-2",
+          url: "/api/uploads/upl-2",
+          fileName: "plan.pdf",
+          mimeType: "application/pdf",
+          size: 4,
+        }),
+      );
 
       await waitFor(() => expect(region).toHaveTextContent(message));
       expect(region.textContent).toBe(message);
       expect(screen.getByRole("status")).toBe(region);
+      expectShownToEveryone(region);
     },
   );
 
@@ -547,7 +639,9 @@ describe("FileUpload for the keyboard and a screen reader", () => {
     const first = await choose();
     act(() => first.answer(201, CREATED));
     await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("File uploaded"),
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "File uploaded: plan.ics",
+      ),
     );
 
     await choose("second.ics");

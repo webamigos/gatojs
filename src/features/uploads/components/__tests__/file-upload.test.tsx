@@ -128,6 +128,18 @@ describe("FileUpload", () => {
     expect(preview).toHaveAttribute("src", "/api/uploads/upl-1");
   });
 
+  it("has the classes that keep the preview of an image from stretching", async () => {
+    const { container } = renderUpload();
+
+    await userEvent.setup().upload(fileInput(container), pngFile());
+    await answerNext(201, CREATED);
+
+    expect(await screen.findByRole("img")).toHaveClass(
+      "self-start",
+      "max-w-full",
+    );
+  });
+
   it("w trybie serwisowym nie wysyła żądania przed decyzją w oknie", async () => {
     const user = userEvent.setup();
     const { container } = renderUpload({ active: true });
