@@ -254,20 +254,29 @@ const resolveVars = (value: string, tokens: Map<string, string>): string => {
   return resolved;
 };
 
+const declaredValue = (
+  css: Root,
+  theme: Theme,
+  classes: string,
+  property: string,
+): string | undefined => {
+  const selectors = classes
+    .split(/\s+/)
+    .flatMap((name) =>
+      theme === "dark" ? [`.${name}`, `.${name}:is(.dark *)`] : [`.${name}`],
+    );
+  return rulesMatching(css, selectors)
+    .flatMap((rule) => appliedDeclarations(rule))
+    .findLast((decl) => decl.prop === property)?.value;
+};
+
 const styleOf = (
   css: Root,
   theme: Theme,
   classes: string,
   property: string,
 ): Color => {
-  const selectors = classes
-    .split(/\s+/)
-    .flatMap((name) =>
-      theme === "dark" ? [`.${name}`, `.${name}:is(.dark *)`] : [`.${name}`],
-    );
-  const value = rulesMatching(css, selectors)
-    .flatMap((rule) => appliedDeclarations(rule))
-    .findLast((decl) => decl.prop === property)?.value;
+  const value = declaredValue(css, theme, classes, property);
   if (value === undefined) {
     throw new Error(`No ${property} for "${classes}"`);
   }
@@ -282,8 +291,62 @@ const classesOf = (element: ReactElement): string => {
   return classes.replaceAll("&gt;", ">").replaceAll("&amp;", "&");
 };
 
+const classesDownTo = (element: ReactElement, text: string): string[] => {
+  const markup = renderToStaticMarkup(element);
+  const end = markup.indexOf(`>${text}<`);
+  if (end === -1) {
+    throw new Error(`"${text}" is not rendered`);
+  }
+  const open: string[] = [];
+  for (const [tag, classes] of markup
+    .slice(0, end + 1)
+    .matchAll(/<\/?[a-z][^>]*?(?:class="([^"]*)"[^>]*)?>/g)) {
+    if (tag.startsWith("</")) {
+      open.pop();
+    } else {
+      open.push(classes ?? "");
+    }
+  }
+  return open;
+};
+
+const opacityOf = (css: Root, theme: Theme, classes: string): number => {
+  const value = declaredValue(css, theme, classes, "opacity") ?? "1";
+  const opacity = Number.parseFloat(value) / (value.endsWith("%") ? 100 : 1);
+  if (Number.isNaN(opacity)) {
+    throw new Error(`Unsupported opacity: ${value}`);
+  }
+  return opacity;
+};
+
+const inheritedTextColor = (
+  css: Root,
+  theme: Theme,
+  chain: string[],
+): Color => {
+  const owner = chain.findLast(
+    (classes) => declaredValue(css, theme, classes, "color") !== undefined,
+  );
+  const color = styleOf(css, theme, owner ?? "", "color");
+  return {
+    ...color,
+    alpha: chain.reduce(
+      (alpha, classes) => alpha * opacityOf(css, theme, classes),
+      color.alpha,
+    ),
+  };
+};
+
 const alertClasses = classesOf(
   createElement(InlineAlert, { variant: "destructive", title: "Error" }),
+);
+const alertDescriptionChain = classesDownTo(
+  createElement(InlineAlert, {
+    variant: "destructive",
+    title: "Error",
+    description: "Details",
+  }),
+  "Details",
 );
 const badgeClasses = classesOf(
   createElement(Badge, { variant: "destructive" }, "Error"),
@@ -294,6 +357,7 @@ const utilities = [
   "bg-destructive border-destructive ring-destructive",
   "text-destructive text-destructive-foreground text-muted-foreground",
   alertClasses,
+  ...alertDescriptionChain,
   badgeClasses,
 ].join(" ");
 
@@ -368,6 +432,31 @@ describe("contrast helper", () => {
     },
   );
 
+  it("the chain of a text holds only its open ancestors, from the outside in", () => {
+    const element = createElement(
+      "div",
+      { className: "outer" },
+      createElement("p", { className: "sibling" }, "Title"),
+      createElement(
+        "div",
+        null,
+        createElement("p", { className: "own" }, "Details"),
+      ),
+    );
+
+    expect(classesDownTo(element, "Details")).toEqual(["outer", "", "own"]);
+  });
+
+  it("the opacity of an ancestor multiplies the opacity of the text", () => {
+    const css = postcss.parse(
+      ".outer { color: #ff0000; opacity: 50%; } .own { opacity: 0.8; }",
+    );
+    const color = inheritedTextColor(css, "light", ["outer", "", "own"]);
+
+    expect(toHex(color)).toBe("#ff0000");
+    expect(color.alpha).toBeCloseTo(0.4, 10);
+  });
+
   it("red has the OKLCH hue 29.23 of the CSS Color specification", () => {
     expect(hueOf(parseColor("#ff0000"))).toBeCloseTo(29.23, 1);
   });
@@ -415,6 +504,24 @@ describe("shipped theme", () => {
         expect(tint.alpha).toBeLessThan(1);
         expect(
           contrast(color(classes), over(tint, background(surface))),
+        ).toBeGreaterThanOrEqual(4.5);
+      },
+    );
+
+    it.each(["bg-card", "bg-background"])(
+      "the description of a destructive alert over %s has a contrast of at least 4.5 with its opacity",
+      (surface) => {
+        const description = inheritedTextColor(
+          css,
+          theme,
+          alertDescriptionChain,
+        );
+
+        expect(
+          contrast(
+            description,
+            over(background(alertClasses), background(surface)),
+          ),
         ).toBeGreaterThanOrEqual(4.5);
       },
     );
