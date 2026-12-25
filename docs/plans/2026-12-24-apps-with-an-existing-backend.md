@@ -67,6 +67,7 @@ Seams:
 10. `openObject` returns `{ body: ReadableStream<Uint8Array>, contentType: string | undefined, contentLength: number | undefined }`. `s3` returns the content type that was stored; `local` returns `undefined`, as `getObject` does.
 11. A reader cancels the stream of `openObject` in the middle -> the file handle (`local`) or the connection (`s3`) is closed.
 12. `listObjects` never returns a temporary file of a write that is still running.
+13. A write that is refused or fails for any reason (scope, invalid key, 403, disk) -> the source is cancelled and the caller gets the original error.
 
 ### Mutations to kill
 

@@ -27,7 +27,7 @@ export function closedSource(
   );
 }
 
-export function openSource() {
+export function openSource(cancelFailure?: Error) {
   const pulled = vi.fn<() => void>();
   const cancelled = vi.fn<(reason: unknown) => void>();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -41,6 +41,9 @@ export function openSource() {
       },
       cancel(reason) {
         cancelled(reason);
+        if (cancelFailure !== undefined) {
+          throw cancelFailure;
+        }
       },
     },
     { highWaterMark: 0 },
@@ -61,6 +64,28 @@ export function outcomeOf(write: Promise<void>): Promise<unknown> {
     (error: unknown) => error,
   );
 }
+
+export async function withUnhandledRejections<T>(
+  run: () => Promise<T>,
+): Promise<{ result: T; unhandled: unknown[] }> {
+  const unhandled: unknown[] = [];
+  const collect = (reason: unknown) => {
+    unhandled.push(reason);
+  };
+  process.on("unhandledRejection", collect);
+  try {
+    const result = await run();
+    await delay(20);
+    return { result, unhandled };
+  } finally {
+    process.off("unhandledRejection", collect);
+  }
+}
+
+export const CANCEL_CASES: [string, Error | undefined][] = [
+  ["a source that cancels cleanly", undefined],
+  ["a source whose cancel rejects", new Error("cancel failed")],
+];
 
 export async function readBytes(
   stream: ReadableStream<Uint8Array>,
@@ -397,6 +422,26 @@ export function describeObjectStreams(options: {
         expect(source.pulled).not.toHaveBeenCalled();
         expect(source.cancelled).toHaveBeenCalledTimes(1);
         expect(await storedText(storage, key)).toBe("old");
+      },
+    );
+
+    it.each([
+      ["too long", 6],
+      ["of an invalid length", -1],
+    ])(
+      "reports the length of a write that is %s even when the cancel of the source rejects",
+      async (_label, contentLength) => {
+        const source = openSource(new Error("cancel failed"));
+        source.push("abcdefg");
+
+        const { result, unhandled } = await withUnhandledRejections(() =>
+          outcomeOf(storage.putStream(key, source.stream, text(contentLength))),
+        );
+
+        expect(result).toBeInstanceOf(StorageLengthError);
+        expect(source.cancelled).toHaveBeenCalledTimes(1);
+        expect(unhandled).toEqual([]);
+        expect(await storage.getStream(key)).toBeNull();
       },
     );
 

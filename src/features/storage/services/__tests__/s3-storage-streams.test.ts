@@ -20,6 +20,7 @@ import type { ObjectStorage } from "../../contracts/storage.types";
 import { createS3Storage } from "../s3-storage";
 import {
   bytes,
+  CANCEL_CASES,
   closedSource,
   describeObjectStreams,
   FAILING_WRITES,
@@ -27,6 +28,7 @@ import {
   outcomeOf,
   readBytes,
   text,
+  withUnhandledRejections,
 } from "./object-stream-contract";
 
 const CHUNK = new Uint8Array(65536).fill(97);
@@ -294,6 +296,44 @@ describe("S3 storage putStream over HTTP", () => {
     expect(outcome).toHaveProperty("name", "AccessDenied");
   });
 });
+
+describe.each(CANCEL_CASES)(
+  "a failed S3 putStream with %s",
+  (_label, cancelFailure) => {
+    it("cancels the open source and passes on a 403 of the bucket", async () => {
+      answer = (_request, response) => sendError(response, 403, "AccessDenied");
+      const source = openSource(cancelFailure);
+      source.push("abc");
+      source.push("de");
+
+      const { result, unhandled } = await withUnhandledRejections(() =>
+        outcomeOf(storage.putStream(KEY, source.stream, text(6))),
+      );
+
+      expect(result).toHaveProperty("name", "AccessDenied");
+      expect(result).toHaveProperty("$metadata.httpStatusCode", 403);
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
+      expect(unhandled).toEqual([]);
+    });
+
+    it("cancels the open source and passes on a broken connection", async () => {
+      answer = (request) => request.socket.destroy();
+      const source = openSource(cancelFailure);
+      source.push("abc");
+      source.push("de");
+
+      const { result, unhandled } = await withUnhandledRejections(() =>
+        outcomeOf(storage.putStream(KEY, source.stream, text(6))),
+      );
+
+      expect(result).toMatchObject({
+        code: expect.stringMatching(/^(ECONNRESET|EPIPE)$/),
+      });
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
+      expect(unhandled).toEqual([]);
+    });
+  },
+);
 
 describe("S3 storage getStream over HTTP", () => {
   it("leaves the content type and the length undefined when the bucket does not send them", async () => {

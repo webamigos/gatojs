@@ -7,6 +7,7 @@ import type { StoredObjectStream, StreamWriteOptions } from "../api";
 import {
   bytes,
   closedSource,
+  openSource,
   outcomeOf,
   readBytes,
 } from "../services/__tests__/object-stream-contract";
@@ -112,6 +113,25 @@ describe("api stream functions over the configured provider", () => {
       expect(outcome).toHaveProperty("name", "StorageLengthError");
       expect(await api.openObject(org1, KEY)).toBeNull();
       expect(await api.listObjects(org1, "exports")).toEqual({ items: [] });
+    },
+  );
+
+  it.each([
+    ["another organization", "orgs/org2/exports/a.csv", "StorageScopeError"],
+    ["no organization", "orgs/org1/../org2/x", "InvalidStorageKeyError"],
+  ])(
+    "cancels the unread source of a write to a key of %s",
+    async (_label, key, name) => {
+      const { api, org1 } = await loadApi();
+      const source = openSource();
+
+      const outcome = await outcomeOf(
+        api.putObjectStream(org1, key, source.stream, SIX_BYTES),
+      );
+
+      expect(outcome).toHaveProperty("name", name);
+      expect(source.pulled).not.toHaveBeenCalled();
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
     },
   );
 });

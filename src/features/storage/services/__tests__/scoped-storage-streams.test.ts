@@ -6,9 +6,12 @@ import { InvalidStorageKeyError, StorageScopeError } from "../storage-errors";
 import { globalScope, organizationScope } from "../storage-key";
 import {
   bytes,
+  CANCEL_CASES,
   closedSource,
   openSource,
+  outcomeOf,
   text,
+  withUnhandledRejections,
 } from "./object-stream-contract";
 
 const provider = {
@@ -153,3 +156,32 @@ describe("stream functions with a key that breaks the key rules", () => {
     },
   );
 });
+
+describe.each(CANCEL_CASES)(
+  "a refused putObjectStream with %s",
+  (_label, cancelFailure) => {
+    it.each([
+      [
+        "a key of another organization",
+        "orgs/org2/exports/a.csv",
+        StorageScopeError,
+      ],
+      ["an invalid key", "orgs/org1/../org2/x", InvalidStorageKeyError],
+    ])(
+      "cancels the source unread and rejects with the original error for %s",
+      async (_key, key, expected) => {
+        const source = openSource(cancelFailure);
+
+        const { result, unhandled } = await withUnhandledRejections(() =>
+          outcomeOf(storage.putObjectStream(ORG1, key, source.stream, text(6))),
+        );
+
+        expect(result).toBeInstanceOf(expected);
+        expect(source.pulled).not.toHaveBeenCalled();
+        expect(source.cancelled).toHaveBeenCalledTimes(1);
+        expect(unhandled).toEqual([]);
+        expectNoProviderCall();
+      },
+    );
+  },
+);

@@ -18,6 +18,7 @@ import type { ObjectStorage } from "../../contracts/storage.types";
 import { createLocalStorage } from "../local-storage";
 import {
   bytes,
+  CANCEL_CASES,
   closedSource,
   describeObjectStreams,
   FAILING_WRITES,
@@ -25,6 +26,7 @@ import {
   outcomeOf,
   readBytes,
   text,
+  withUnhandledRejections,
 } from "./object-stream-contract";
 
 const runsAsRoot = process.getuid?.() === 0;
@@ -216,6 +218,65 @@ describe("local storage putStream on the disk", () => {
     },
   );
 });
+
+describe.each(CANCEL_CASES)(
+  "a refused local putStream with %s",
+  (_label, cancelFailure) => {
+    it.each(["../escape.txt", "a/../b.txt", ""])(
+      "cancels the source unread for the invalid key %j",
+      async (key) => {
+        const source = openSource(cancelFailure);
+
+        const { result, unhandled } = await withUnhandledRejections(() =>
+          outcomeOf(storage.putStream(key, source.stream, text(6))),
+        );
+
+        expect(result).toHaveProperty("name", "InvalidStorageKeyError");
+        expect(source.pulled).not.toHaveBeenCalled();
+        expect(source.cancelled).toHaveBeenCalledTimes(1);
+        expect(unhandled).toEqual([]);
+        expect(await filesInSandbox()).toEqual([]);
+      },
+    );
+
+    it("cancels the source and passes on the disk error when a file is where a directory is needed", async () => {
+      await storage.put("a.txt", bytes("a"), "text/plain");
+      const source = openSource(cancelFailure);
+      source.push("abc");
+
+      const { result, unhandled } = await withUnhandledRejections(() =>
+        outcomeOf(storage.putStream("a.txt/b", source.stream, text(6))),
+      );
+
+      expect(result).toMatchObject({
+        code: expect.stringMatching(/^(EEXIST|ENOTDIR)$/),
+      });
+      expect(source.cancelled).toHaveBeenCalledTimes(1);
+      expect(unhandled).toEqual([]);
+      expect(await filesInSandbox()).toEqual(["objects/a.txt"]);
+    });
+
+    it.skipIf(runsAsRoot)(
+      "cancels the source and passes on the disk error when the directory is read-only",
+      async () => {
+        await mkdir(root);
+        await chmod(root, 0o500);
+        const source = openSource(cancelFailure);
+        source.push("abc");
+
+        const { result, unhandled } = await withUnhandledRejections(() =>
+          outcomeOf(storage.putStream("a.txt", source.stream, text(6))),
+        );
+        await chmod(root, 0o700);
+
+        expect(result).toMatchObject({ code: "EACCES" });
+        expect(source.cancelled).toHaveBeenCalledTimes(1);
+        expect(unhandled).toEqual([]);
+        expect(await filesInSandbox()).toEqual([]);
+      },
+    );
+  },
+);
 
 describe("local storage getStream on the disk", () => {
   const file = () => path.join(root, "large.bin");

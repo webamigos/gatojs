@@ -20,6 +20,7 @@ import {
   bytes,
   closedSource,
   describeObjectStreams,
+  openSource,
   outcomeOf,
   readBytes,
   text,
@@ -94,6 +95,27 @@ describe("S3 storage streams with a real bucket", () => {
       new ListMultipartUploadsCommand({ Bucket: bucket }),
     );
     expect(uploads.Uploads ?? []).toEqual([]);
+  });
+
+  it("cancels the open source of a write with an unknown access key", async () => {
+    const refused = createObjectStorage({
+      ...s3Env,
+      S3_ACCESS_KEY_ID: "unknown-access-key",
+    });
+    const source = openSource();
+    source.push("abc");
+    source.push("de");
+
+    const outcome = await outcomeOf(
+      refused.putStream(
+        "orgs/org1/exports/refused.txt",
+        source.stream,
+        text(1048576),
+      ),
+    );
+
+    expect(outcome).toHaveProperty("name", "InvalidAccessKeyId");
+    expect(source.cancelled).toHaveBeenCalledTimes(1);
   });
 
   it("rejects both functions for a bucket that does not exist", async () => {
