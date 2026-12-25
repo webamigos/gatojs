@@ -1,6 +1,6 @@
 import { createAuthMiddleware } from "better-auth/api";
 
-const RESOURCE_PATHS: ReadonlySet<string> = new Set([
+const RESOURCE_PATHS: ReadonlySet<string | undefined> = new Set([
   "/oauth2/authorize",
   "/oauth2/token",
 ]);
@@ -16,7 +16,7 @@ function namesNoResource(parameters: unknown): boolean {
 // has one resource, so a client that names none means that one.
 export function defaultResource(resource: string) {
   return {
-    matcher: ({ path }: { path?: string }) => RESOURCE_PATHS.has(path ?? ""),
+    matcher: ({ path }: { path?: string }) => RESOURCE_PATHS.has(path),
     handler: createAuthMiddleware(async ({ query, body }) => ({
       context: {
         ...(namesNoResource(query) ? { query: { resource } } : {}),

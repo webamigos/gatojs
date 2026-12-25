@@ -41,8 +41,8 @@ export async function signedOAuthRequest(
 
 export async function currentOAuthRequest(): Promise<OAuthRequest | null> {
   const state = await getOAuthProviderState();
-  return parseRequest(
-    state?.query ?? "",
-    state?.postLoginClearedForSession ?? null,
-  );
+  if (!state?.query) {
+    return null;
+  }
+  return parseRequest(state.query, state.postLoginClearedForSession ?? null);
 }
