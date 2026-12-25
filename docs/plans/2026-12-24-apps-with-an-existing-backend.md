@@ -205,6 +205,15 @@ Added on 2026-12-25, before the tests:
 21. `deleteStaleWrites` with a file `.gato-write-<uuid>` of 25 hours and one of 23 hours, and the limit of 24 hours -> the first is removed, the second and every object stay, the answer is `1`. The orphan job removes the ones older than 24 hours, also when `purgeDeletedOrganizations` is off.
 22. Five files of 50 MB at once need less than 60 MB above idle, measured in a container with the method of T0, not in a test.
 
+Decided after the tests:
+
+23. The sender goes away -> `499` with an empty body, as for a storage link.
+24. The removal of unfinished writes runs before the purge of deleted organizations, so it also happens when the purge stops at its limit. The 24 hours do not depend on `graceHours`.
+25. Forbidden in both lists, without looking at case or parameters: `text/css`, every type whose name contains `javascript`, `ecmascript`, `jscript` or `livescript`, and every type that ends in `+xml` or `/xml`. A browser runs scripts in an XML page too.
+26. `x-file-name` with a control character, `%00` included -> `400 invalid_input`. The multipart route refuses such a name as well.
+27. No `purpose` in the query -> `400 invalid_input`.
+28. `HEAD /api/uploads/[id]` answers with the headers of `GET` and leaves no file and no connection open.
+
 ### Mutations to kill
 
 - Checking only the extension -> 2.
