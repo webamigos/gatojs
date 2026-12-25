@@ -88,22 +88,39 @@ describe("the gato-extend skill, extended for mail stage 2", () => {
   );
 });
 
+const CORE_OWNERS = [
+  "app",
+  "core",
+  "auth",
+  "organizations",
+  "users",
+  "account",
+  "dashboard",
+  "devtools",
+];
+
 describe("the Email templates section of EXTENSION_POINTS.md", () => {
   const section = sectionOf(
     read("EXTENSION_POINTS.md"),
     /^## Email templates\s*$/,
   );
 
-  it("lists exactly the core templates, and the webhooks one only when that module is installed", () => {
-    const ids = section
-      .split(/\r?\n/)
-      .flatMap((line) => /^\| `([a-z-]+\.[a-z-]+)` \|/.exec(line)?.[1] ?? []);
-    const webhooksEmails = fs.existsSync(
-      path.join(repoRoot, "src/features/webhooks"),
-    )
-      ? ["webhooks.endpoint-disabled"]
+  const rows = section.split(/\r?\n/).flatMap((line) => {
+    const match = /^\| `([^`]+)` \| ([^|]+) \|/.exec(line);
+    return match
+      ? [{ key: match[1] ?? "", owner: match[2]?.trim() ?? "" }]
       : [];
-    expect(ids).toEqual([
+  });
+
+  it("lists exactly the known templates of the core, whatever other modules add", () => {
+    const coreKeys = rows
+      .filter(
+        ({ key, owner }) =>
+          CORE_OWNERS.includes(owner) ||
+          CORE_OWNERS.includes(key.split(".")[0] ?? ""),
+      )
+      .map(({ key }) => key);
+    expect(coreKeys).toEqual([
       "auth.email-verification",
       "auth.magic-link",
       "auth.password-reset",
@@ -112,9 +129,18 @@ describe("the Email templates section of EXTENSION_POINTS.md", () => {
       "users.impersonation-notice",
       "users.welcome",
       "users.welcome-sign-in",
-      ...webhooksEmails,
     ]);
   });
+
+  it.skipIf(!fs.existsSync(path.join(repoRoot, "src/features/webhooks")))(
+    "lists the disabled endpoint template when the webhooks module is installed",
+    () => {
+      expect(rows).toContainEqual({
+        key: "webhooks.endpoint-disabled",
+        owner: "webhooks",
+      });
+    },
+  );
 });
 
 describe("the Mail row of the agent instructions", () => {

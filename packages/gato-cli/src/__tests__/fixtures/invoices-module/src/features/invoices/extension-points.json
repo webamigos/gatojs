@@ -40,5 +40,15 @@
       "stability": "experimental",
       "description": "Runs invoices.daily-summary every day at 08:00 in the organization time zone, enabled by default"
     }
+  },
+  "emails": {
+    "invoices.invoice-issued": {
+      "stability": "experimental",
+      "description": "Tells the customer that an invoice was issued, with its number"
+    },
+    "invoices.invoice-overdue": {
+      "stability": "experimental",
+      "description": "Reminds the customer about an overdue invoice, with its number and the days past due"
+    }
   }
 }

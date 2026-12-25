@@ -159,6 +159,7 @@ Depends on: T1 (the same pull request; no shared files). Status: todo.
 ### T2b. Project email templates (B8)
 
 **Files:** `src/__tests__/architecture/email-message-keys-exist.test.ts`, `scripts/lib/architecture/email-message-keys.ts`.
+Second place with the same exact list: `src/__tests__/architecture/mail-api-docs.test.ts` (the Email templates table of `EXTENSION_POINTS.md`); it also compares core templates only.
 
 **Signatures** (in `email-message-keys.ts`)
 
