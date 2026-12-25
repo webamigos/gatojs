@@ -180,9 +180,9 @@ describe("messageOverrideProblems", () => {
   });
 
   it("reports a locale the project does not have", () => {
-    expect(problems({ de: { auth: { "sign-in-title": "x" } } })).toEqual([
-      "de: unknown locale",
-    ]);
+    expect(
+      problems({ "not-a-locale": { auth: { "sign-in-title": "x" } } }),
+    ).toEqual(["not-a-locale: unknown locale"]);
   });
 
   it("reports a namespace given as a string", () => {
@@ -262,10 +262,13 @@ describe("messageOverrideProblems", () => {
 
   it("reports every problem, locales sorted first and then keys", () => {
     expect(
-      problems({ en: { auth: { "sign-in-titel": "x" } }, de: {} }),
+      problems({
+        "not-a-locale": {},
+        en: { auth: { "sign-in-titel": "x" } },
+      }),
     ).toEqual([
-      "de: unknown locale",
       "en.auth.sign-in-titel: unknown message key",
+      "not-a-locale: unknown locale",
     ]);
   });
 

@@ -276,12 +276,12 @@ describe("organizationRolesProblems on a role's label", () => {
           label: {
             en: "Accountant",
             pl: "Księgowy",
-            de: "Buchhalter",
+            "not-a-locale": "Accountant",
           } as RoleDeclaration["label"],
         }),
       ),
     ).toEqual([
-      "organizationRoles.accountant.label.de: de is not a project locale",
+      "organizationRoles.accountant.label.not-a-locale: not-a-locale is not a project locale",
     ]);
   });
 

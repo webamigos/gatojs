@@ -190,8 +190,10 @@ describe("appProblems: titleTemplate", () => {
 describe("appProblems: description", () => {
   it("an unknown locale key is rejected", () => {
     expect(
-      problemsOf({ description: { de: "x" } as GatoApp["description"] }),
-    ).toEqual(["app.description.de: unknown locale: de"]);
+      problemsOf({
+        description: { "not-a-locale": "x" } as GatoApp["description"],
+      }),
+    ).toEqual(["app.description.not-a-locale: unknown locale: not-a-locale"]);
   });
 
   it("a 301-character text for a locale is rejected", () => {

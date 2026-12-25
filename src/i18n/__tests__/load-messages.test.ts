@@ -171,12 +171,12 @@ describe("loadMessages", () => {
 
   it("joins several problems one per line", async () => {
     const { loadMessages } = await loadWith({
-      overrides: { de: {}, en: { auth: { "sign-in-titel": "x" } } },
+      overrides: { "not-a-locale": {}, en: { auth: { "sign-in-titel": "x" } } },
     });
 
     await expect(loadMessages("en")).rejects.toMatchObject({
       message:
-        "Invalid message overrides in src/gato.messages.ts:\nde: unknown locale\nen.auth.sign-in-titel: unknown message key",
+        "Invalid message overrides in src/gato.messages.ts:\nen.auth.sign-in-titel: unknown message key\nnot-a-locale: unknown locale",
     });
   });
 

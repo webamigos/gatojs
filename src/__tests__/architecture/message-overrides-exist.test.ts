@@ -73,13 +73,13 @@ describe("checkMessageOverrides", () => {
 
   it("reports every problem with the file prefix", async () => {
     writeOverrides({
-      de: {},
+      "not-a-locale": {},
       en: { auth: { "sign-in-titel": "x" } },
     });
 
     expect(await checkMessageOverrides(root, ["pl", "en"])).toEqual([
-      "src/gato.messages.ts: de: unknown locale",
       "src/gato.messages.ts: en.auth.sign-in-titel: unknown message key",
+      "src/gato.messages.ts: not-a-locale: unknown locale",
     ]);
   });
 
@@ -114,10 +114,13 @@ describe("checkMessageOverrides", () => {
   });
 
   it("uses the locales it is given", async () => {
-    writeOverrides({ en: { common: { save: "Store" } } });
+    writeOverrides({ "not-a-locale": {} });
 
+    expect(await checkMessageOverrides(root, ["pl", "not-a-locale"])).toEqual(
+      [],
+    );
     expect(await checkMessageOverrides(root, ["pl"])).toEqual([
-      "src/gato.messages.ts: en: unknown locale",
+      "src/gato.messages.ts: not-a-locale: unknown locale",
     ]);
   });
 

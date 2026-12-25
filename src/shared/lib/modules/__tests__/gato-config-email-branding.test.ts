@@ -287,8 +287,10 @@ describe("brandingProblems: email footer", () => {
   });
 
   it("a footer for a locale the project does not have is rejected", () => {
-    expect(brandingProblems(withFooter({ de: "Acme GmbH" }))).toEqual([
-      "branding.email.footer.de: unknown locale: de",
+    expect(
+      brandingProblems(withFooter({ "not-a-locale": "Acme GmbH" })),
+    ).toEqual([
+      "branding.email.footer.not-a-locale: unknown locale: not-a-locale",
     ]);
   });
 
