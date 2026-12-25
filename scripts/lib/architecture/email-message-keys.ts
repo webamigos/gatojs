@@ -4,6 +4,35 @@ export interface EmailMessageFile {
   id: string;
 }
 
+export interface EmailSource {
+  path: string;
+  source: string;
+}
+
+const DEFINE_EMAIL = "defineEmail(";
+const LITERAL_ID = /\bid:\s*["']([^"']+)["']/;
+
+export function emailTemplates(files: EmailSource[]): {
+  templates: (EmailSource & { id: string })[];
+  withoutId: string[];
+} {
+  const templates: (EmailSource & { id: string })[] = [];
+  const withoutId: string[] = [];
+  for (const file of files) {
+    const start = file.source.indexOf(DEFINE_EMAIL);
+    if (start === -1) {
+      continue;
+    }
+    const id = LITERAL_ID.exec(file.source.slice(start))?.[1];
+    if (id === undefined) {
+      withoutId.push(file.path);
+    } else {
+      templates.push({ path: file.path, source: file.source, id });
+    }
+  }
+  return { templates, withoutId };
+}
+
 const TRANSLATE_CALL = /\bt\(\s*(?:"([^"]*)"|'([^']*)'|`([^`]*)`)/g;
 
 function emailMessagesPath(id: string): string {
