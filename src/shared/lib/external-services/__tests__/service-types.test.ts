@@ -99,7 +99,12 @@ describe("the types of a service call", () => {
 
   it("offer no option that changes the network policy", () => {
     expectTypeOf<keyof ExternalServiceDefinition>().toEqualTypeOf<
-      "id" | "env" | "timeoutMs" | "attemptTimeoutMs" | "maxResponseBytes"
+      | "id"
+      | "env"
+      | "timeoutMs"
+      | "attemptTimeoutMs"
+      | "streamTimeoutMs"
+      | "maxResponseBytes"
     >();
     expectTypeOf<
       Extract<ServiceRequest<null>, { method: "GET" }>["method"]

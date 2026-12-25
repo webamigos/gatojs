@@ -13,7 +13,6 @@ import {
 import {
   endStreams,
   jobContext,
-  LONG,
   PROCESS,
   settle,
   startStreamService,
@@ -283,7 +282,7 @@ describe("a line that breaks the format", () => {
   it("closes the connection while the service still works", async () => {
     const server = await startStreamService();
     const ending = endingOf(
-      reportsAt(server.url, LONG).stream(jobContext(), PROCESS, {
+      reportsAt(server.url).stream(jobContext(), PROCESS, {
         event: STEP,
         onEvent,
       }),
@@ -383,7 +382,7 @@ describe("the size of a line", () => {
   it("is refused before the line ends", async () => {
     const server = await startStreamService();
     const ending = endingOf(
-      reportsAt(server.url, LONG).stream(jobContext(), PROCESS, {
+      reportsAt(server.url).stream(jobContext(), PROCESS, {
         event: STEP,
         onEvent,
       }),
@@ -432,7 +431,7 @@ describe("the size of the whole answer", () => {
   it("counts every chunk of a long stream", async () => {
     const server = await startStreamService();
     const ending = endingOf(
-      reportsAt(server.url, { ...LONG, maxResponseBytes: 50 }).stream(
+      reportsAt(server.url, { maxResponseBytes: 50 }).stream(
         jobContext(),
         PROCESS,
         { event: STEP, onEvent },
@@ -587,7 +586,7 @@ describe("an error line", () => {
     },
   );
 
-  it.each(["internal", "planted-code", "constructor", "__proto__", ""])(
+  it.each(["planted-code", "Internal", "constructor", "__proto__", ""])(
     "with the unknown code %j is a refusal without that code",
     async (code) => {
       const { ending } = await streamError(`{"error":{"code":"${code}"}}\n`);
@@ -603,4 +602,59 @@ describe("an error line", () => {
       expect(JSON.stringify(logs.records)).not.toContain("planted");
     },
   );
+
+  it.each([
+    ["other known codes", errors],
+    ["no known codes", undefined],
+  ])(
+    "with the code internal and %s is a failed service, so a job may try again",
+    async (_name, known) => {
+      const server = await startService({
+        status: 200,
+        body: '{"error":{"code":"internal"}}\n',
+      });
+
+      const ending = await endingOf(
+        reportsAt(server.url).stream(
+          jobContext(),
+          { ...PROCESS, errors: known },
+          { event: STEP, onEvent },
+        ),
+      );
+
+      expect(ending).toMatchObject({
+        error: {
+          name: "ServiceCallError",
+          code: "core.external-unavailable",
+          retryable: true,
+          status: 200,
+        },
+        atMs: 0,
+      });
+      expect(server.arrivals).toHaveLength(1);
+      expect(logs.records).toHaveLength(1);
+      expect(logs.records[0]?.attributes?.code).toBe(
+        "core.external-unavailable",
+      );
+    },
+  );
+
+  it("with the code internal gives the module's own code and is final when it has one", async () => {
+    const server = await startService({
+      status: 200,
+      body: '{"error":{"code":"internal"}}\n',
+    });
+
+    const ending = await endingOf(
+      reportsAt(server.url).stream(
+        jobContext(),
+        { ...PROCESS, errors: { internal: "reports.failed" } },
+        { event: STEP, onEvent },
+      ),
+    );
+
+    expect(ending).toMatchObject({
+      error: { code: "reports.failed", retryable: false, status: 200 },
+    });
+  });
 });

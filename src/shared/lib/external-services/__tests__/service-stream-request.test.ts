@@ -35,7 +35,6 @@ import {
 import {
   endStreams,
   jobContext,
-  LONG,
   PROCESS,
   startStreamService,
   STEP,
@@ -294,7 +293,7 @@ describe("the client never repeats a stream", () => {
     const server = await startService(answer, DONE);
 
     const ending = await endingOf(
-      reportsAt(server.url, LONG).stream(jobContext(), PROCESS, options),
+      reportsAt(server.url).stream(jobContext(), PROCESS, options),
     );
     await pass(120_000);
 

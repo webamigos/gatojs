@@ -17,7 +17,6 @@ import {
 import {
   endStreams,
   jobContext,
-  LONG,
   PROCESS,
   settle,
   startStreamService,
@@ -261,7 +260,7 @@ describe("a slow onEvent", () => {
     const onEvent = vi.fn(() => saved.promise);
     const server = await startStreamService();
     const ending = endingOf(
-      reportsAt(server.url, LONG).stream(jobContext(), PROCESS, {
+      reportsAt(server.url).stream(jobContext(), PROCESS, {
         event: STEP,
         onEvent,
         idleTimeoutMs: 2_000,
@@ -281,11 +280,11 @@ describe("a slow onEvent", () => {
     expect(await ending).toEqual({ value: { ok: true }, atMs: 5_000 });
   });
 
-  it("does not outlive timeoutMs", async () => {
+  it("does not outlive the time limit of the stream", async () => {
     const onEvent = vi.fn(() => new Promise(() => {}));
     const server = await startService({ status: 200, body: TWO_STEPS });
     const ending = endingOf(
-      reportsAt(server.url, { timeoutMs: 1_000 }).stream(
+      reportsAt(server.url, { streamTimeoutMs: 1_000 }).stream(
         jobContext(),
         PROCESS,
         { event: STEP, onEvent },
@@ -313,7 +312,6 @@ describe("a slow onEvent", () => {
     const server = await startStreamService();
     const ending = endingOf(
       reportsAt(server.url, {
-        ...LONG,
         maxResponseBytes: 500_000_000,
       }).stream(jobContext({ signal: controller.signal }), PROCESS, {
         event: STEP,

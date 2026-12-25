@@ -14,7 +14,6 @@ import {
 import {
   endStreams,
   jobContext,
-  LONG,
   PROCESS,
   settle,
   startStreamService,
@@ -45,10 +44,14 @@ afterEach(async () => {
   await endWorld();
 });
 
-type Limits = { timeoutMs?: number; attemptTimeoutMs?: number };
+type Limits = {
+  timeoutMs?: number;
+  attemptTimeoutMs?: number;
+  streamTimeoutMs?: number;
+};
 
 async function begin({
-  service = LONG,
+  service = {},
   call = {},
   idleTimeoutMs,
   signal,
@@ -205,11 +208,12 @@ describe("idleTimeoutMs", () => {
   );
 });
 
-describe("the time limit of the whole call", () => {
-  it("does not start again with a line", async () => {
-    const { server, ending, work } = await begin({
-      service: { timeoutMs: 1_000 },
-    });
+describe("the time limit of the whole stream", () => {
+  it.each([
+    ["of the service", { service: { streamTimeoutMs: 1_000 } }],
+    ["of the request", { call: { timeoutMs: 1_000 } }],
+  ])("%s does not start again with a line", async (_name, limits) => {
+    const { server, ending, work } = await begin(limits);
     await pass(300);
     await work.write('{"event":{"step":1}}\n');
     await pass(300);
@@ -225,34 +229,106 @@ describe("the time limit of the whole call", () => {
   });
 
   it.each([
-    ["is 10 seconds by default", {}, {}, 10_000],
+    ["is 30 minutes by default", {}, {}, 1_800_000],
+    [
+      "is not the one of a call or of an attempt",
+      { timeoutMs: 1_000, attemptTimeoutMs: 500 },
+      {},
+      1_800_000,
+    ],
+    ["is lowered by the service", { streamTimeoutMs: 20_000 }, {}, 20_000],
+    ["is raised by the service", { streamTimeoutMs: 3_600_000 }, {}, 3_600_000],
     [
       "is lowered by the request",
-      { timeoutMs: 30_000 },
+      { streamTimeoutMs: 30_000 },
       { timeoutMs: 3_000 },
       3_000,
     ],
     [
       "is not raised by the request",
-      { timeoutMs: 4_000 },
+      { streamTimeoutMs: 4_000 },
       { timeoutMs: 5_000 },
       4_000,
     ],
     [
-      "includes the limit for one attempt",
-      { timeoutMs: 30_000, attemptTimeoutMs: 2_000 },
+      "is not raised above the default by the request",
       {},
-      2_000,
+      { timeoutMs: 3_600_000 },
+      1_800_000,
     ],
   ])("%s", async (_name, service, call, atMs) => {
-    const { server, ending, work } = await begin({ service, call });
+    const { server, ending, work } = await begin({
+      service,
+      call,
+      idleTimeoutMs: 5_000_000,
+    });
     await work.openAnswer();
 
-    await pass(50_000);
+    await pass(4_000_000);
 
     expect(await ending).toMatchObject({ error: TIMEOUT, atMs });
     expect(server.arrivals).toHaveLength(1);
   });
+
+  it("refuses a wrong limit of the request before it is sent", async () => {
+    const server = await startService({ status: 200, body: RESULT });
+
+    const ending = await endingOf(
+      reportsAt(server.url).stream(
+        jobContext(),
+        { ...PROCESS, timeoutMs: 0 },
+        { event: STEP, onEvent },
+      ),
+    );
+
+    expect(ending).toMatchObject({
+      error: {
+        name: "ServiceRequestError",
+        message: "timeoutMs must be a whole number from 1 to 2147483647",
+      },
+    });
+    expect(server.arrivals).toHaveLength(0);
+  });
+});
+
+describe("streamTimeoutMs", () => {
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2_147_483_648])(
+    "may not be %d in a declaration",
+    (streamTimeoutMs) => {
+      expect(() =>
+        reportsAt("http://reports:8000", { streamTimeoutMs }),
+      ).toThrow(
+        /^streamTimeoutMs must be a whole number from 1 to 2147483647$/,
+      );
+    },
+  );
+
+  it.each([1, 2_147_483_647])("may be %d", (streamTimeoutMs) => {
+    expect(reportsAt("http://reports:8000", { streamTimeoutMs }).id).toBe(
+      "reports",
+    );
+  });
+
+  it.each([1_000, 60_000])(
+    "of %d does not change the limit of a normal call",
+    async (streamTimeoutMs) => {
+      const server = await startStreamService();
+      const ending = endingOf(
+        reportsAt(server.url, { streamTimeoutMs }).call(jobContext(), {
+          ...PROCESS,
+          idempotencyKey: null,
+        }),
+      );
+      await server.work();
+
+      await pass(100_000);
+
+      expect(await ending).toMatchObject({
+        error: { code: "core.external-timeout" },
+        atMs: 10_000,
+      });
+    },
+  );
 });
 
 describe("an abort", () => {
@@ -349,6 +425,41 @@ describe("an abort", () => {
     saved.resolve();
     await settle();
     expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(logs.records).toEqual([]);
+  });
+
+  it("while the schema of an event is parsing keeps that event from onEvent", async () => {
+    const parsed = Promise.withResolvers<void>();
+    let isParsing = false;
+    const server = await startStreamService();
+    const ending = endingOf(
+      reportsAt(server.url).stream(
+        jobContext({ signal: controller.signal }),
+        PROCESS,
+        {
+          event: STEP.transform(async (event) => {
+            isParsing = true;
+            await parsed.promise;
+            return event;
+          }),
+          onEvent,
+        },
+      ),
+    );
+    const work = await server.work();
+    await work.write('{"event":{"step":1}}\n');
+    await until(
+      () => isParsing,
+      () => "the event was not parsed",
+    );
+
+    controller.abort(reason);
+
+    expect(await ending).toEqual({ error: reason, atMs: 0 });
+    expect(await work.closesWithinOneSecond()).toBe(true);
+    parsed.resolve();
+    await settle();
+    expect(onEvent).not.toHaveBeenCalled();
     expect(logs.records).toEqual([]);
   });
 });

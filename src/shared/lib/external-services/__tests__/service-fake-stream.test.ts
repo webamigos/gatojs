@@ -130,8 +130,13 @@ describe("the rules of the real stream behind the fake", () => {
     ],
     [
       "an unknown error",
-      { status: 200, lines: [{ error: { code: "internal" } }] },
+      { status: 200, lines: [{ error: { code: "other" } }] },
       { code: "core.external-rejected", retryable: false, status: 200 },
+    ],
+    [
+      "an internal error",
+      { status: 200, lines: [{ error: { code: "internal" } }] },
+      { code: "core.external-unavailable", retryable: true, status: 200 },
     ],
     [
       "two results",

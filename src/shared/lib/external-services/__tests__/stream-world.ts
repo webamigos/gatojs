@@ -20,8 +20,6 @@ export const PROCESS = {
 
 export const STEP = z.object({ step: z.number() });
 
-export const LONG = { timeoutMs: 1_800_000 };
-
 export interface Work {
   arrival: Arrival;
   openAnswer(status?: number): Promise<void>;
