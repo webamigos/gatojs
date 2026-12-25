@@ -84,6 +84,9 @@ Second round, after the code review and the mutation run:
 24. The provider cannot be created (`STORAGE_PROVIDER=nope`) -> `InvalidStorageConfigError`, the source is not read and is cancelled once.
 25. An object of 268,435,456 bytes on `s3`, one read and a pause of 1 second -> the storage has sent less than 33,554,432 bytes.
 26. `stat` of the opened file fails with `EIO` on `local` -> `getStream` rejects with that error and the handle is closed once.
+27. After a write has ended, well or badly, no `abort` listener of it is left on `signal` (`getEventListeners(signal, "abort")` is empty).
+
+Memory, measured on 2026-12-25 with the T0 method (Next.js standalone in `node:22-alpine`, 50 MB files at 100 Mbit/s, three runs, RSS above idle): five writes at once 36–41 MB, five reads at once 45–47 MB. One write needs 24–26 MB, one read 25–30 MB.
 
 ### Mutations to kill
 
