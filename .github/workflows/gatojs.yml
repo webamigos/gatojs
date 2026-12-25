@@ -661,7 +661,9 @@ jobs:
           cat > src/gato.messages.ts <<'EOF'
           import { defineMessageOverrides } from "@/i18n/message-overrides";
 
-          export default defineMessageOverrides({ de: {} });
+          export default defineMessageOverrides({
+            de: { common: { save: "Sichern" } },
+          });
           EOF
           npm run gato -- generate
 
