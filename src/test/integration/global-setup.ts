@@ -1,8 +1,14 @@
+import path from "node:path";
 import { Client } from "pg";
 import type { TestProject } from "vitest/node";
 import { assertTestDatabase, integrationDatabaseUrl } from "./database-url";
+import {
+  createExtensions,
+  extensionsInMigrations,
+} from "./migration-extensions";
 import { purgeJobQueues } from "./purge-job-queues";
 import { pushSchema } from "./push-schema";
+import { quotedIdentifier } from "./quoted-identifier";
 import { prepareWorkerDatabases } from "./worker-databases";
 import { readRunSize } from "./workers";
 
@@ -30,7 +36,7 @@ async function ensureDatabaseExists(
     [name],
   );
   if (existing.rowCount === 0) {
-    await client.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
+    await client.query(`CREATE DATABASE ${quotedIdentifier(name)}`);
   }
 }
 
@@ -40,6 +46,10 @@ export default async function globalSetup(project: TestProject): Promise<void> {
   const name = assertTestDatabase(databaseUrl);
   await withMaintenanceClient(databaseUrl, (client) =>
     ensureDatabaseExists(client, name),
+  );
+  await createExtensions(
+    databaseUrl,
+    extensionsInMigrations(path.join("prisma", "migrations")),
   );
   pushSchema(databaseUrl);
   await withMaintenanceClient(databaseUrl, (client) =>
