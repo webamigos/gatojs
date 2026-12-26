@@ -66,6 +66,8 @@ export { allOrNone, requiredForProvider, type EnvRule } from "./rules";
 export {
   SOCIAL_PROVIDER_IDS,
   socialProviderEnvNames,
+} from "./social-provider-ids";
+export {
   socialProviderEnvRules,
   socialProviderEnvWarnings,
 } from "./social-providers";

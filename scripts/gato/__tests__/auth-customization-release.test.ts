@@ -19,14 +19,14 @@ describe("the versions of the auth customization release", () => {
     expect(json("gato/modules/core.json").version).toBe("0.99.0");
   });
 
-  it("has legal at 0.3.2 requiring core 0.91.2 or newer", () => {
+  it("has legal at 0.3.3 requiring core 0.91.2 or newer", () => {
     const legal = json("gato/modules/legal.json");
-    expect(legal.version).toBe("0.3.2");
+    expect(legal.version).toBe("0.3.3");
     expect(legal.requiresCore).toBe(">=0.91.2");
   });
 
   it("has @gatojs/env at 0.10.1", () => {
-    expect(json("packages/env/package.json").version).toBe("0.10.1");
+    expect(json("packages/env/package.json").version).toBe("0.11.0");
   });
 
   it("has gato-cli at 0.46.0", () => {
@@ -46,10 +46,10 @@ describe("the versions of the auth customization release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(27);
   });
 
-  it("records core 0.99.0 and legal 0.3.2 in the repository's state", () => {
+  it("records core 0.99.0 and legal 0.3.3 in the repository's state", () => {
     const modules = moduleVersions();
     expect(modules.core.version).toBe("0.99.0");
-    expect(modules.legal.version).toBe("0.3.2");
+    expect(modules.legal.version).toBe("0.3.3");
   });
 
   it("leaves the unrelated modules on their versions", () => {

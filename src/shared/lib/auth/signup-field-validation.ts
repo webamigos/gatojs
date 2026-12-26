@@ -1,8 +1,8 @@
 import { APIError } from "better-auth/api";
-import {
-  signupFieldSchema,
-  type SignupFieldDefinition,
-  type SignupFieldEntry,
+import { signupFieldSchema } from "@/shared/lib/modules/signup-field-schemas";
+import type {
+  SignupFieldDefinition,
+  SignupFieldEntry,
 } from "@/shared/lib/modules/signup-fields";
 import { signupHandlerFailedError } from "./signup-handlers";
 

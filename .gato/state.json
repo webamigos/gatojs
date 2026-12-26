@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.141.1",
+  "gatoVersion": "0.142.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 27,
   "project": {
@@ -497,10 +497,10 @@
       "files": {}
     },
     "legal": {
-      "version": "0.3.2",
+      "version": "0.3.3",
       "manifest": {
         "name": "legal",
-        "version": "0.3.2",
+        "version": "0.3.3",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
         "requiresCore": ">=0.91.2",

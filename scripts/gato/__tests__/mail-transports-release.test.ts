@@ -38,7 +38,7 @@ describe("the versions of the mail transports release", () => {
   });
 
   it("has @gatojs/env at 0.10.1", () => {
-    expect(json("packages/env/package.json").version).toBe("0.10.1");
+    expect(json("packages/env/package.json").version).toBe("0.11.0");
   });
 
   it("has gato-cli at 0.46.0", () => {
@@ -65,6 +65,6 @@ describe("the versions of the mail transports release", () => {
   });
 
   it("leaves the unrelated modules on their versions", () => {
-    expect(json("gato/modules/legal.json").version).toBe("0.3.2");
+    expect(json("gato/modules/legal.json").version).toBe("0.3.3");
   });
 });

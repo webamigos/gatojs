@@ -64,10 +64,10 @@ describe("the versions of the user events release", () => {
 
   it("has the other modules and @gatojs/env on their versions", () => {
     expect(json("gato/modules/encryption.json").version).toBe("0.4.0");
-    expect(json("gato/modules/legal.json").version).toBe("0.3.2");
+    expect(json("gato/modules/legal.json").version).toBe("0.3.3");
     expect(json("gato/modules/mail-resend.json").version).toBe("0.1.2");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
-    expect(json("packages/env/package.json").version).toBe("0.10.1");
+    expect(json("packages/env/package.json").version).toBe("0.11.0");
   });
 
   it("declares gatoFormat 27 in gato/gato.json and in .gato/state.json", () => {
@@ -92,7 +92,7 @@ describe("the versions of the user events release", () => {
       string,
       { version: string; dependencies?: Record<string, string> }
     >;
-    expect(packages["packages/env"].version).toBe("0.10.1");
+    expect(packages["packages/env"].version).toBe("0.11.0");
     expect(packages["packages/gato-cli"].version).toBe("0.46.0");
     expect(packages["packages/create-gato-app"].version).toBe("0.6.23");
     expect(
