@@ -136,6 +136,17 @@ describe("applyTransition", () => {
     ]);
   });
 
+  it("drops a reason that the transition does not declare", async () => {
+    expect(await apply({ ...approve(), reason: "Duplicate" })).toMatchObject({
+      to: "approved",
+    });
+
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { transition: "approve", toStatus: "approved", reason: null },
+    ]);
+    expect(await statusOf(submitted)).toBe("approved");
+  });
+
   it("stores the service mode and the person behind an impersonated session", async () => {
     await apply(approve(), {
       context: contextOf(world.anna, world.orgA, {
