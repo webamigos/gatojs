@@ -159,7 +159,10 @@ async function waitForBlockedLocks(
   while (Date.now() < deadline) {
     const rows = await prisma.$queryRaw<{ waiting: bigint }[]>`
       SELECT count(*) AS waiting FROM pg_locks
-      WHERE locktype = ${lockType} AND NOT granted`;
+      WHERE locktype = ${lockType} AND NOT granted
+        AND pid IN (
+          SELECT pid FROM pg_stat_activity WHERE datname = current_database()
+        )`;
     if (Number(rows[0]?.waiting ?? 0) >= expected) {
       return;
     }

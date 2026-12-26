@@ -85,6 +85,7 @@ import {
 } from "@/features/storage/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { keepUntilTestEnds } from "@/test/keep-until-test-ends";
 import {
   createOrganization,
   createSession,
@@ -137,18 +138,23 @@ function send({
   signal?: AbortSignal;
 } = {}): Promise<Response> {
   return POST(
-    new Request(`http://localhost/api/uploads/raw?purpose=test-plan${query}`, {
-      method: "POST",
-      body,
-      signal,
-      headers: {
-        "content-type": "application/octet-stream",
-        "content-length": String(length),
-        "x-file-name": fileName,
-        ...headers,
-      },
-      duplex: "half",
-    } as RequestInit),
+    keepUntilTestEnds(
+      new Request(
+        `http://localhost/api/uploads/raw?purpose=test-plan${query}`,
+        {
+          method: "POST",
+          body,
+          signal,
+          headers: {
+            "content-type": "application/octet-stream",
+            "content-length": String(length),
+            "x-file-name": fileName,
+            ...headers,
+          },
+          duplex: "half",
+        } as RequestInit,
+      ),
+    ),
   );
 }
 

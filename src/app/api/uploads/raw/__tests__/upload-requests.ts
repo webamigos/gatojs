@@ -1,3 +1,5 @@
+import { keepUntilTestEnds } from "@/test/keep-until-test-ends";
+
 export const bytesOf = (text: string) => new TextEncoder().encode(text);
 
 const LETTER_A = 97;
@@ -69,13 +71,15 @@ export function rawRequest({
       sent.set(name, value);
     }
   }
-  return new Request(`http://localhost/api/uploads/raw${query}`, {
-    method: "POST",
-    headers: sent,
-    body: body as BodyInit,
-    signal,
-    duplex: "half",
-  } as RequestInit);
+  return keepUntilTestEnds(
+    new Request(`http://localhost/api/uploads/raw${query}`, {
+      method: "POST",
+      headers: sent,
+      body: body as BodyInit,
+      signal,
+      duplex: "half",
+    } as RequestInit),
+  );
 }
 
 export function multipartRequest(input: {

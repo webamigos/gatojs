@@ -306,7 +306,7 @@ describe("listenForOutbox with a real pg client", () => {
 
     try {
       await prisma.$queryRawUnsafe(
-        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query = 'LISTEN gato_job_outbox' AND pid <> $1",
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND query = 'LISTEN gato_job_outbox' AND pid <> $1",
         listenerProcessId(),
       );
       await waitUntil(() => wakes > 0, 5000);
