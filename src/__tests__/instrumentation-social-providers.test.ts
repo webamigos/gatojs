@@ -1,6 +1,20 @@
 // @vitest-environment node
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { register } from "@/instrumentation";
+import { clearProjectEnv } from "@/test/project-env";
+
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled(await importOriginal());
+});
 
 vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -54,6 +68,10 @@ function spyOnStartupOutput() {
     warn: vi.spyOn(console, "warn").mockImplementation(() => {}),
   };
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 describe("register: auth.socialProviders from gato.config against the provider env", () => {
   beforeAll(async () => {

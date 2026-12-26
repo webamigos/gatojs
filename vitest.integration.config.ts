@@ -3,13 +3,16 @@ import path from "path";
 import { fileURLToPath } from "node:url";
 import { integrationRun } from "./src/test/integration/integration-run";
 import { runSizeEnv } from "./src/test/integration/workers";
+import {
+  INTEGRATION_TEST_DIRECTORIES,
+  leftOutTestPatterns,
+} from "./scripts/lib/left-out-tests";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const TESTS = [
-  "src/**/*.integration.test.ts",
-  "scripts/**/*.integration.test.ts",
-];
+const TESTS = INTEGRATION_TEST_DIRECTORIES.map(
+  (directory) => `${directory}/**/*.integration.test.ts`,
+);
 
 // WHY: bundle and worker-check build into one directory of the repository, prisma measures time,
 // and claim-race fills the connection pool on purpose, so a busy machine ends Prisma's wait.
@@ -23,6 +26,7 @@ const TESTS_THAT_RUN_ALONE = [
 const EXCLUDED = [
   ...configDefaults.exclude,
   "scripts/gato/ci/scaffold-fixture/**",
+  ...leftOutTestPatterns(),
 ];
 
 const resolve = {

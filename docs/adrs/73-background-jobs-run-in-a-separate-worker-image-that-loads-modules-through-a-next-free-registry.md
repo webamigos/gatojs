@@ -77,7 +77,7 @@ is not available in the worker")` when called. `handleCommandError` rethrows tha
   static import graph from the registry and the module files.
 - `src/features/jobs/worker/bundle-check.ts` (tests in `src/features/jobs/worker/__tests__/`): the metafile check that
   `npm run worker:build` runs; `npm run verify:modules` runs `worker:build` and `worker:check`.
-- `src/__tests__/architecture/core-reads-the-server-registry.test.ts` and `src/shared/lib/jobs/__tests__/server-registry-jobs.test.ts`:
+- `src/__tests__/architecture/core-reads-the-server-registry.test.ts` and `src/shared/lib/jobs/__tests__/server-registry-jobs.project.test.ts`:
   the core files read the server registry, and the real registry passes the job registry check.
 
 ## Sources

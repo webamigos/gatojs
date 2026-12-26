@@ -6,6 +6,9 @@ set -euo pipefail
 
 : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is not set}"
 
+# A project leaves out the tests of GatoJS by default; this job checks them next to the fixtures.
+export GATO_ALL_TESTS=true
+
 FIXTURES_DIR="$GITHUB_WORKSPACE/packages/gato-cli/src/__tests__/fixtures"
 REQUESTED="${1:-}"
 

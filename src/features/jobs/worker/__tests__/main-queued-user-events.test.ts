@@ -1,9 +1,23 @@
 // @vitest-environment node
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { clearProjectEnv } from "@/test/project-env";
 
 const { state } = vi.hoisted(() => ({
   state: { subscribers: {} as Record<string, unknown> },
 }));
+
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled(await importOriginal());
+});
 
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -63,6 +77,10 @@ function queued(id: string) {
     queued: { job: "jobs.outbox-prune", payload: () => ({}) },
   };
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 describe("worker --check with a queued subscriber of a user event", () => {
   beforeAll(async () => {

@@ -1,10 +1,10 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
-import { spawn as spawnChild } from "node:child_process";
 import dotenv from "dotenv";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { probePort } from "./dev-database-hint";
+import { runChild } from "./lib/run-child";
 
 const DEFAULT_PORT = 3000;
 const PROBE_TIMEOUT_MS = 300;
@@ -136,20 +136,8 @@ export async function isPortBusy(port: number): Promise<boolean> {
 }
 
 function runNext(command: string, args: string[]): Promise<number> {
-  return new Promise((resolve) => {
-    const child = spawnChild("npx", [command, ...args], {
-      stdio: "inherit",
-      shell: process.platform === "win32",
-    });
-    const forward = (signal: NodeJS.Signals) => child.kill(signal);
-    process.on("SIGINT", forward);
-    process.on("SIGTERM", forward);
-    child.once("error", () => resolve(1));
-    child.once("exit", (code, signal) => {
-      process.off("SIGINT", forward);
-      process.off("SIGTERM", forward);
-      resolve(code ?? (signal === null ? 1 : 130));
-    });
+  return runChild("npx", [command, ...args], {
+    shell: process.platform === "win32",
   });
 }
 

@@ -15,6 +15,12 @@ import {
   vi,
 } from "vitest";
 import { register } from "@/instrumentation";
+import { clearProjectEnv } from "@/test/project-env";
+
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled(await importOriginal());
+});
 
 interface ReceivedRequest {
   method: string | undefined;
@@ -65,6 +71,10 @@ function stubValidEnv() {
   vi.stubEnv("REDIS_URL", "redis://localhost:6379");
   vi.stubEnv("REDIS_PASSWORD", undefined);
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 describe("register: log export over OTLP", () => {
   beforeAll(async () => {

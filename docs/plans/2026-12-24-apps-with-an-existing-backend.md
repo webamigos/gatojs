@@ -110,7 +110,7 @@ Seams:
 
 - `src/features/storage/api.ts`: `createReadLink(scope, key, { expiresInSeconds? })`, `createWriteLink(scope, key, { contentType, maxBytes, expiresInSeconds? })`, both `Promise<{ method: "GET" | "PUT"; url: string; headers: Record<string, string>; expiresAt: string }>`.
 - `src/app/api/storage/links/[token]/route.ts`: `GET` and `PUT`, only for the `local` provider.
-- `src/features/storage/__tests__/public-surface.test.ts` now allows exactly this one route under `src/app/api/storage` and no other.
+- `src/features/storage/__tests__/public-surface.project.test.ts` now allows exactly this one route under `src/app/api/storage` and no other.
 - `ObjectStorage` gets `readLink(key, options)` and `writeLink(key, options)`; the scope check stays in `scoped-storage.ts`, next to the others. The in-memory storage returns a link under `https://storage.invalid/`.
 - `services/storage-errors.ts`: `StorageLinkError` (message `Invalid storage link options`) and `StorageObjectExistsError`, both exported from `api.ts`.
 - Dependency: `@aws-sdk/s3-request-presigner`, in the version of `@aws-sdk/client-s3`.
