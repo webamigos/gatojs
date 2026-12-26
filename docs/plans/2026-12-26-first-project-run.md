@@ -314,27 +314,31 @@ Versions: `core` patch (0.100.1 after T3); `uploads` 0.14.1 -> 0.14.2.
 Seams:
 
 - `scripts/lib/missing-env-file.ts` (new): `missingEnvFileHint(root: string, env: Record<string, string | undefined>): string | null`.
-- `scripts/dev-database-hint.ts`: prints the hint when there is no `DATABASE_URL`. This runs before `npm run dev`.
-- `scripts/admin-create.ts`, `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: print the hint after the error, in the existing `catch` of `main`.
+- `scripts/dev-database-hint.ts`: prints the hint when there is no `DATABASE_URL`. This runs before `npm run dev`. `main` takes the project folder as `root: string` next to `env`, `probe` and `error`.
+- `scripts/admin-create.ts`, `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: print the hint after the error, in the existing `catch` of `main`. The `catch` of `admin-create.ts` imports `./lib/admin-create` again, which throws the same error a second time and ends in a stack trace: it must print the message without that import.
+- `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: stop when `DATABASE_URL` is unset or blank, before they load Prisma. These three do not read `env` first, and without a connection string the PostgreSQL client takes `PGHOST` and `PGPORT` or `localhost:5432`, so `admin:remove --yes` could change a database that the project never named. `admin-create.ts` stops earlier, on its environment check.
 - `scripts/run-tests.ts`: starts Vitest with `VITE_CONFIG_NATIVE_IGNORE_WARNING=true`, unless the shell already sets it.
 - `src/__tests__/architecture/dotenv-quiet.test.ts`: `git ls-files -z --cached --others --exclude-standard`; the scan of the project is skipped outside a git repository.
 - `src/__tests__/instrumentation.test.ts`: the mock of `@/gato.config` leaves out `auth`. `instrumentation-auth-startup-checks.test.ts` already tests the warnings of `auth` with its own values.
-- `gato/modules/uploads.json`: the description, then `gato state sync`.
-- `README.md`: "Manual setup" and step 3.
+- `gato/modules/uploads.json`: the description, then `gato state sync`. The same description in `gato/README.md` and in `src/features/uploads/extension-points.json`; `EXTENSION_POINTS.md` and `src/extension-points.generated.ts` are generated from the latter (`gato generate`).
+- `README.md`: step 3 of "Manual setup". The two command blocks ("Manual setup" and "Without Docker") keep `npx prisma migrate dev --name init`: they are for a new project.
 
 ### Behaviors
 
 1. `missingEnvFileHint` in a folder without `.env` and `.env.local`, `DATABASE_URL` unset or `""` -> `There is no .env file. Run npm run dev:local (it creates .env and starts the database and the app), or copy .env.example to .env.`
 2. `.env` exists -> `null`; only `.env.local` exists -> `null`; no file, but `DATABASE_URL=postgresql://localhost:5432/x` in the shell -> `null`.
 3. `npm run dev` without `.env` -> the text of 1 on stderr; the pre-check still exits 0. With a `.env` whose database does not answer -> the existing `No database at …` text, not the text of 1.
-4. `admin:create -- --email a@example.com --password long-enough-password` in a folder without `.env` -> exit 1; stderr has the existing `Invalid environment variables: …` line and then the text of 1. The same for the other three scripts.
-5. The same script with a `.env` that has a wrong `APP_URL` -> exit 1 without the text of 1.
+4. `admin:create -- --email a@example.com --password long-enough-password` in a folder without `.env` -> exit 1; stderr has the existing `Invalid environment variables: …` line and then the text of 1. The other three scripts do not check the environment: see 12.
+5. Each of the four scripts with a `.env` that has a wrong `APP_URL` -> exit 1 without the text of 1.
 6. `npm test` -> Vitest gets `VITE_CONFIG_NATIVE_IGNORE_WARNING=true`, and the output has no `configLoader: 'native'`. With `VITE_CONFIG_NATIVE_IGNORE_WARNING=` (empty) in the shell -> it stays empty.
 7. A git repository with an untracked `scripts/a.ts` that calls `dotenv.config()` -> the scan reports `scripts/a.ts:2`; the same file in an ignored folder -> not reported.
 8. A new project after `git init`, before `git add` -> `dotenv-quiet.test.ts` passes.
 9. `src/gato.config.ts` with `auth: { emailVerification: "required", magicLink: true }` -> `instrumentation.test.ts` passes.
-10. The description of `uploads` in the wizard and in `gato list` -> `Files for your features: an upload component and API, on disk or in S3 (no page of its own)`.
+10. The description of `uploads` in the wizard and in `gato list` -> `Files for your features: an upload component and API, on disk or in S3 (no page of its own)`. The module tables of `EXTENSION_POINTS.md` and `gato/README.md` have the same text.
 11. `README.md` has no text `The project ships without migrations`. Step 3 says: `npx prisma migrate dev` applies the migrations in `prisma/migrations`; when the folder has none yet, add `--name init` to create the first one, and commit the folder.
+12. `admin-remove`, `admin-reset-two-factor` and `setup-organizations` without `.env` and without `DATABASE_URL` -> exit 1; stderr is exactly two lines: `DATABASE_URL is not set, so no database was contacted.` and the text of 1.
+13. The same scripts with a `.env` that has no `DATABASE_URL`, or a blank one (`DATABASE_URL=`) -> exit 1; stderr is exactly the first line of 12, without the text of 1.
+14. All four scripts without `DATABASE_URL`, or with a blank one, while `PGHOST` and `PGPORT` point to a listening server -> exit 1, and the server gets no connection.
 
 ### Mutations to kill
 
@@ -344,6 +348,7 @@ Seams:
 - A value from the shell is overwritten -> 6.
 - `--others` or `--exclude-standard` is dropped (by hand) -> 7.
 - The mock keeps `auth` (by hand) -> 9.
+- The check of `DATABASE_URL` comes after Prisma is loaded and used -> 14.
 
 Verify by hand: `git clone` a project to a new folder, `npm install`, `npm run dev`, and follow only what the terminal says.
 
