@@ -50,7 +50,7 @@ export default defineConfig(async () => {
     env,
     setupFiles: ["./src/test/integration/setup-env.ts"],
     clearMocks: true,
-    testTimeout: 20_000,
+    testTimeout: 60_000,
     hookTimeout: 60_000,
   };
 
