@@ -166,3 +166,83 @@ describe("a shared variable that both modules accept", () => {
     });
   });
 });
+
+describe("a shared variable that both modules accept with different outputs", () => {
+  it.each([
+    ["the number first", [owner, reader]],
+    ["the text first", [reader, owner]],
+  ])("still fails to merge, %s", (_order, modules) => {
+    const source = { ...core, SHARED: "65536" };
+
+    expect(() => checkEnv(source, modules)).toThrow("Unmergable intersection");
+    expect(() => parseEnv(source, modules)).toThrow("Unmergable intersection");
+  });
+});
+
+describe("modules that each refuse a variable of their own", () => {
+  const first = z.object({
+    FIRST: z.string().refine(() => false, "FIRST is bad"),
+  });
+  const second = z.object({
+    SECOND: z.string().refine(() => false, "SECOND is bad"),
+  });
+  const firstIsBad = { name: "FIRST", message: "FIRST is bad" };
+  const secondIsBad = { name: "SECOND", message: "SECOND is bad" };
+  const source = { ...core, FIRST: "x", SECOND: "x" };
+
+  it.each([
+    ["first, second", [first, second], [firstIsBad, secondIsBad]],
+    ["second, first", [second, first], [secondIsBad, firstIsBad]],
+  ])("are both reported in the order %s", (_order, modules, issues) => {
+    expect(checkEnv(source, modules)).toEqual({ ok: false, issues });
+    expect(checkBuildEnv(source, modules)).toEqual({
+      invalid: issues,
+      missing: [],
+    });
+  });
+});
+
+describe("a module with a strict schema that names only its own variable", () => {
+  const strict = z.strictObject({
+    STRICT: z.string().refine((value) => value === "good", "STRICT is bad"),
+  });
+  const plain = z.object({ PLAIN: z.string() });
+  const modules: [string, z.ZodType[]][] = [
+    ["before another module", [strict, plain]],
+    ["after another module", [plain, strict]],
+  ];
+
+  it.each(modules)(
+    "is accepted next to the core variables %s",
+    (_order, schemas) => {
+      const source = { ...core, STRICT: "good", PLAIN: "text" };
+
+      expect(checkEnv(source, schemas)).toMatchObject({
+        ok: true,
+        env: {
+          STRICT: "good",
+          PLAIN: "text",
+          APP_URL: "https://app.example.com",
+        },
+      });
+      expect(checkBuildEnv(source, schemas)).toEqual({
+        invalid: [],
+        missing: [],
+      });
+    },
+  );
+
+  it.each(modules)(
+    "has only its own bad value reported %s",
+    (_order, schemas) => {
+      const source = { ...core, STRICT: "wrong", PLAIN: "text" };
+      const issue = { name: "STRICT", message: "STRICT is bad" };
+
+      expect(checkEnv(source, schemas)).toEqual({ ok: false, issues: [issue] });
+      expect(checkBuildEnv(source, schemas)).toEqual({
+        invalid: [issue],
+        missing: [],
+      });
+    },
+  );
+});
