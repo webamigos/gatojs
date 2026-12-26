@@ -26097,7 +26097,13 @@ async function rollbackUpdate(input2) {
     }
   }
 }
+function ejectedFilesManagedIn(target, state) {
+  return Object.keys(state.ejected).filter(
+    (path2) => target.config.managedFiles.includes(path2)
+  );
+}
 function nextState(state, target, undecided2) {
+  const returned = ejectedFilesManagedIn(target, state);
   const paths = [...target.files.keys()];
   const modules = Object.fromEntries(
     target.manifests.map((manifest) => {
@@ -26124,7 +26130,12 @@ function nextState(state, target, undecided2) {
     ...state,
     kitVersion: target.version,
     kitFormat: target.config.gatoFormat,
-    modules
+    modules,
+    ejected: Object.fromEntries(
+      Object.entries(state.ejected).filter(
+        ([path2]) => !returned.includes(path2)
+      )
+    )
   };
 }
 async function writeUpdate(input2) {
@@ -26479,7 +26490,12 @@ async function update(options) {
     migrating,
     log
   });
-  [...migrationSteps, ...installing2, ...report].forEach((line) => log(line));
+  const returnedLines = ejectedFilesManagedIn(target, state).map(
+    (path2) => `${path2} belongs to the project now: removed it from ejected in ${GATO_STATE_PATH}`
+  );
+  [...migrationSteps, ...installing2, ...report, ...returnedLines].forEach(
+    (line) => log(line)
+  );
   const undoLines = migrating ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)] : [UNDO_LINE];
   const installLine = overlay.cliDependencyRange ? [
     `Run npm install: package.json now asks for gato-cli ${overlay.cliDependencyRange} and package-lock.json does not yet`
@@ -30623,6 +30639,11 @@ function commandsRefusal(modulePath, problem) {
 function problemOf(result) {
   return result !== null && "problem" in result ? String(result.problem) : null;
 }
+function customEventAdvice({ feature }) {
+  return [
+    `If the command writes data, declare an event in src/features/${feature}/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.`
+  ];
+}
 async function localeChanges(facts, featureDir, messages) {
   const changes = [];
   const skipped = [];
@@ -30754,7 +30775,7 @@ var commandKind = {
       skipped: locales2.skipped,
       toTranslate: locales2.toTranslate,
       nextSteps: [
-        ...event === null ? [] : [
+        ...event === null ? customEventAdvice(request) : [
           `Add the fields a subscriber needs to ${event.name} in ${event.path}`
         ],
         "npm run verify"
@@ -32038,7 +32059,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.47.0"
+  version: "0.47.1"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

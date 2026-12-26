@@ -246,11 +246,21 @@ async function rollbackUpdate(input: {
   }
 }
 
+function ejectedFilesManagedIn(
+  target: SourceSnapshot,
+  state: GatoState,
+): string[] {
+  return Object.keys(state.ejected).filter((path) =>
+    target.config.managedFiles.includes(path),
+  );
+}
+
 function nextState(
   state: GatoState,
   target: SourceSnapshot,
   undecided: Set<string>,
 ): GatoState {
+  const returned = ejectedFilesManagedIn(target, state);
   const paths = [...target.files.keys()];
   const modules = Object.fromEntries(
     target.manifests.map((manifest) => {
@@ -281,6 +291,11 @@ function nextState(
     kitVersion: target.version,
     kitFormat: target.config.gatoFormat,
     modules,
+    ejected: Object.fromEntries(
+      Object.entries(state.ejected).filter(
+        ([path]) => !returned.includes(path),
+      ),
+    ),
   };
 }
 
@@ -723,7 +738,13 @@ export async function update(
     migrating,
     log,
   });
-  [...migrationSteps, ...installing, ...report].forEach((line) => log(line));
+  const returnedLines = ejectedFilesManagedIn(target, state).map(
+    (path) =>
+      `${path} belongs to the project now: removed it from ejected in ${GATO_STATE_PATH}`,
+  );
+  [...migrationSteps, ...installing, ...report, ...returnedLines].forEach(
+    (line) => log(line),
+  );
   const undoLines = migrating
     ? [UNDO_LINE, ...migrationUndo(created, project.backupCurrent)]
     : [UNDO_LINE];
