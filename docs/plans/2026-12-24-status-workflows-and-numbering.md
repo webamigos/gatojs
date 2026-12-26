@@ -391,8 +391,11 @@ Texts of the two modules. The labels of a project's statuses and transitions are
 | `workflows.errors.reason-too-long`        | Powód może mieć najwyżej 1000 znaków                             | The reason can have at most 1,000 characters                   |
 | `workflows.change-status`                 | Zmień status                                                     | Change status                                                  |
 | `workflows.change-status-of`              | Zmień status: {record}                                           | Change status: {record}                                        |
+| `workflows.no-more-changes`               | Brak dalszych zmian statusu                                      | No more status changes                                         |
+| `workflows.no-more-changes-of`            | Brak dalszych zmian statusu: {record}                            | No more status changes: {record}                               |
 | `workflows.toast-changed`                 | Status zmieniony                                                 | Status changed                                                 |
 | `workflows.reason-label`                  | Powód                                                            | Reason                                                         |
+| `workflows.go-back`                       | Wróć                                                             | Go back                                                        |
 | `workflows.history-empty`                 | Brak historii                                                    | No history yet                                                 |
 | `workflows.history-created`               | Utworzono                                                        | Created                                                        |
 | `workflows.history-changed-to`            | zmieniono na                                                     | changed to                                                     |
@@ -798,14 +801,14 @@ The query knows the module, not the row rules of the project. If a project hides
 
 - `status-badge.tsx`: `<StatusBadge view={StatusView} />`. Works on the server and in a client table.
 - `transition-actions.tsx`: client component, `{ action, recordId, recordLabel?, status, transitions, onChanged? }`. A menu "Change status" with one item per transition. With `recordLabel` (`REQ/1/01/2027`) the button is named "Change status: REQ/1/01/2027" and the label is the description of the dialog.
-- `transition-reason-dialog.tsx`: opens for `reason: "required"` or `"optional"`, and for `destructive` as a confirmation. Take the form from `src/features/users/components/suspend-user-dialog.tsx`.
+- `transition-reason-dialog.tsx`: opens for `reason: "required"` or `"optional"`, and for `destructive` as a confirmation. Take the form from `src/features/users/components/suspend-user-dialog.tsx`. The button that closes it says "Go back" ("Wróć"), because "Cancel" next to a transition such as "Cancel request" is unclear. A dialog higher than the screen scrolls (`DialogContent` in `src/components/ui/dialog.tsx`).
 - `status-history.tsx`: server component, `{ workflow, recordId }`.
 
 **How it works.** The menu calls the action through `useServiceModeAction().run` and sends the `status` it shows as `from`. Success: a toast, `onChanged`, `router.refresh()`. Failure: a toast with `result.error` and also `router.refresh()`, so the page shows the real status. The menu stays disabled until the refresh ends.
 
 The dialog remembers the record, its label and its status from the moment it opened. It closes after a success and after a refusal where a retry cannot help: `workflows.status-changed`, `workflows.transition-not-allowed`, `workflows.record-not-found`, `core.denied`, `core.impersonation-blocked`. After any other refusal it stays open with its text.
 
-Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list uses `useRowFocus` from ADR-114 and puts its `rowMayLeave` in `RowMayLeaveProvider`; it does not need `onChanged` for the focus. When no transition is left after a change or a refusal, an element with `tabIndex={-1}` in the place of the menu takes the focus, unless the focus is elsewhere.
+Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list uses `useRowFocus` from ADR-114 and puts its `rowMayLeave` in `RowMayLeaveProvider`; it does not need `onChanged` for the focus. When no transition is left after a change or a refusal, an element with `tabIndex={-1}` in the place of the menu takes the focus, unless the focus is elsewhere. It has text for a screen reader: "No more status changes" ("Brak dalszych zmian statusu"), and with `recordLabel` "No more status changes: REQ/1/01/2027".
 
 ### Behaviors
 

@@ -180,7 +180,11 @@ export function TransitionActions({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span ref={menuOrItsPlace} tabIndex={-1} className="sr-only" />
+        <span ref={menuOrItsPlace} tabIndex={-1} className="sr-only">
+          {recordLabel
+            ? t("no-more-changes-of", { record: recordLabel })
+            : t("no-more-changes")}
+        </span>
       )}
       {asked !== null && (
         <TransitionReasonDialog

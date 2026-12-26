@@ -19,6 +19,18 @@ function NumberCell({ row }: { row: Row<RequestRow> }) {
   );
 }
 
+function TitleCell({ row }: { row: Row<RequestRow> }) {
+  const { title } = row.original;
+  return (
+    <span
+      title={title}
+      className="line-clamp-2 max-w-72 min-w-32 whitespace-normal wrap-anywhere"
+    >
+      {title}
+    </span>
+  );
+}
+
 function StatusCell({ row }: { row: Row<RequestRow> }) {
   return <StatusBadge view={row.original.statusView} />;
 }
@@ -52,12 +64,17 @@ export function buildRequestColumns(
       enableSorting: false,
       cell: NumberCell,
     },
-    { accessorKey: "title", header: t("field-title"), sortDescFirst: false },
     {
       accessorKey: "status",
       header: t("field-status"),
       enableSorting: false,
       cell: StatusCell,
+    },
+    {
+      accessorKey: "title",
+      header: t("field-title"),
+      sortDescFirst: false,
+      cell: TitleCell,
     },
     {
       accessorKey: "createdAt",

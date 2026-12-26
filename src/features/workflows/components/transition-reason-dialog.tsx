@@ -47,7 +47,6 @@ export function TransitionReasonDialog({
   onConfirm,
 }: TransitionReasonDialogProps) {
   const t = useTranslations("workflows");
-  const tc = useTranslations("common");
   const fieldId = useId();
   const errorId = useId();
   const {
@@ -131,7 +130,7 @@ export function TransitionReasonDialog({
               onClick={onClose}
               disabled={busy}
             >
-              {tc("cancel")}
+              {t("go-back")}
             </Button>
             <BusyButton
               type="submit"
