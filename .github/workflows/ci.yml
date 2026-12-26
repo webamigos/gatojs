@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
+      all_tests: ${{ steps.tests.outputs.all_tests }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,8 +42,40 @@ jobs:
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
+      # The tests of GatoJS run too when GatoJS or a library got a new version, or when this step cannot tell.
+      - name: Decide whether the tests of GatoJS run
+        id: tests
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          gato_version() {
+            git show "$1:.gato/state.json" | node -e '
+              const { gatoVersion } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+              if (typeof gatoVersion !== "string") throw new Error("no gatoVersion");
+              console.log(gatoVersion);
+            '
+          }
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base=$(git merge-base "origin/$BASE_REF" HEAD) || base=""
+          else
+            base="$BEFORE"
+          fi
+          all_tests=true
+          if [ -n "$base" ] \
+            && git diff --quiet "$base" HEAD -- package-lock.json \
+            && version_before=$(gato_version "$base") \
+            && version_after=$(gato_version HEAD) \
+            && [ "$version_before" = "$version_after" ]; then
+            all_tests=false
+          fi
+          echo "all_tests=$all_tests" >> "$GITHUB_OUTPUT"
+
   verify:
     name: Generate + verify
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -65,6 +98,8 @@ jobs:
         run: git diff --exit-code
 
       - name: Verify (lint, typecheck, test, build)
+        env:
+          GATO_ALL_TESTS: ${{ needs.changes.outputs.all_tests != 'false' }}
         run: npm run verify
 
   integration:
@@ -138,4 +173,6 @@ jobs:
       # gato:ci-integration:end
 
       - name: Integration tests
+        env:
+          GATO_ALL_TESTS: ${{ needs.changes.outputs.all_tests != 'false' }}
         run: npm run test:integration

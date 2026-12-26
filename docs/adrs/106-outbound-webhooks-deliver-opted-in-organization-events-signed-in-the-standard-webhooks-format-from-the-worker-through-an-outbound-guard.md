@@ -116,7 +116,7 @@ The optional module `webhooks` (`src/features/webhooks/`, needs `jobs` and `encr
 
 - Tests of the module: `src/features/webhooks/`, in the `__tests__` directories (unit tests, and integration tests on Postgres and Redis with two organizations). The scenarios of the delivery pipeline run on both.
 - Tests of the core parts: `src/shared/lib/outbound/__tests__/`, `src/shared/lib/signing/__tests__/` and `src/shared/lib/tenant-scope/__tests__/organization-lock*.test.ts`.
-- The event list and the payloads: `src/shared/lib/events/__tests__/webhook-events-registry.test.ts`, `src/shared/lib/events/__tests__/webhook-schemas-contract.test.ts` and `scripts/gato/__tests__/webhook-schemas-release-baseline.test.ts`.
+- The event list and the payloads: `src/shared/lib/events/__tests__/webhook-events-registry.test.ts`, `src/shared/lib/events/__tests__/webhook-events-registry.project.test.ts`, `src/shared/lib/events/__tests__/webhook-schemas-contract.project.test.ts` and `scripts/gato/__tests__/webhook-schemas-release-baseline.test.ts`.
 - `src/features/webhooks/services/` and `src/features/webhooks/contracts/webhook.schemas.ts` are on the critical list of `mutation-gate.json`.
 - Convention only: that new code uses `safeFetch` for a user-supplied address. The `gato-security-review` skill asks for it.
 

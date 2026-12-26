@@ -20,6 +20,14 @@ function stubValidCore(databaseUrl = FIRST_DATABASE_URL) {
   vi.stubEnv("APP_URL", "http://localhost:3000");
   vi.stubEnv("EMAIL_FROM", "Gato Project <noreply@example.com>");
   vi.stubEnv("MULTI_ORG", "true");
+  vi.stubEnv("AUTH_PUBLIC_SIGNUP", undefined);
+  vi.stubEnv("MAIL_PROVIDER", undefined);
+  vi.stubEnv("SMTP_URL", undefined);
+  vi.stubEnv("SMTP_HOST", undefined);
+  vi.stubEnv("SMTP_PORT", undefined);
+  vi.stubEnv("SMTP_USER", undefined);
+  vi.stubEnv("SMTP_PASS", undefined);
+  vi.stubEnv("SMTP_SECURE", undefined);
   vi.stubEnv("RESEND_API_KEY", undefined);
   vi.stubEnv("OTEL_EXPORTER_OTLP_ENDPOINT", undefined);
 }

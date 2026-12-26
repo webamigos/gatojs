@@ -39,6 +39,13 @@ describe("consentCookieSchema", () => {
     expect(choiceKeys(result.data)).toEqual(["analytics", "marketing"]);
   });
 
+  it("drops unknown keys next to the version, the choices and the time", () => {
+    const result = consentCookieSchema.safeParse({ v: 1, c: {}, t: 5, x: 1 });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({ v: 1, c: {}, t: 5 });
+  });
+
   it("accepts empty choices and a decision time of zero", () => {
     const result = consentCookieSchema.safeParse({ v: 1, c: {}, t: 0 });
 
@@ -57,6 +64,13 @@ describe("consentCookieSchema", () => {
     ["a fractional decision time", { v: 1, c: {}, t: 1.5 }],
     ["a decision time given as text", { v: 1, c: {}, t: "x" }],
     ["a missing decision time", { v: 1, c: {} }],
+    ["a version given as null", { v: null, c: {}, t: 1 }],
+    ["a version above the safe integers", { v: 9007199254740992, c: {}, t: 1 }],
+    ["an infinite version", { v: Infinity, c: {}, t: 1 }],
+    [
+      "a decision time above the safe integers",
+      { v: 1, c: {}, t: 9007199254740992 },
+    ],
     ["choices as an array", { v: 1, c: [], t: 1 }],
     ["choices as null", { v: 1, c: null, t: 1 }],
     ["missing choices", { v: 1, t: 1 }],

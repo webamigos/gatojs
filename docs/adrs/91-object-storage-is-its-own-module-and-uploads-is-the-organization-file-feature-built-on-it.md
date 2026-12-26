@@ -53,7 +53,7 @@ D1 and D7 said that the module has no route, and streams were deferred. Both cha
 
 ## Enforcement
 
-`src/features/storage/__tests__/public-surface.test.ts` (one import surface, `link-route.ts` only for its route, no `"use server"`, no client import, `testing` only in tests); the scope and key tests next to `src/features/storage/services/`; the purpose registry test in `uploads`; the isolation and hazard integration tests; `packages/gato-cli` tests for `update` installing required modules; the CI assemble matrix combos `storage`, `uploads` and `all`. `src/features/storage/services/` is on the `critical` mutation list.
+`src/features/storage/__tests__/public-surface.project.test.ts` (one import surface, `link-route.ts` only for its route, no `"use server"`, no client import, `testing` only in tests); the scope and key tests next to `src/features/storage/services/`; the purpose registry test in `uploads`; the isolation and hazard integration tests; `packages/gato-cli` tests for `update` installing required modules; the CI assemble matrix combos `storage`, `uploads` and `all`. `src/features/storage/services/` is on the `critical` mutation list.
 
 ## Sources
 

@@ -26,6 +26,12 @@ import {
 } from "@/features/devtools/services/instance";
 import { register } from "@/instrumentation";
 import { removeDevtoolsSink } from "@/shared/lib/devtools/probe";
+import { clearProjectEnv } from "@/test/project-env";
+
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled(await importOriginal());
+});
 
 vi.mock("next/headers", () => ({
   headers: () => {
@@ -117,6 +123,10 @@ function emitResetRequest() {
   span.updateName("GET /[locale]/reset-password");
   span.end();
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 describe("register: trace export over OTLP", () => {
   beforeAll(async () => {

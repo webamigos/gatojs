@@ -11,10 +11,15 @@ import {
 } from "vitest";
 
 type Endpoint = typeof import("@/features/mcp/services/endpoint");
+type SharedLimiter = typeof import("@/shared/lib/rate-limit/shared-limiter");
+type LimiterOptions = Parameters<SharedLimiter["createSharedLimiter"]>[0];
 
-const { endpointOfCall } = vi.hoisted(() => {
+const { endpointOfCall, PATIENT_WAIT_MS } = vi.hoisted(() => {
   process.env.MCP_RATE_LIMIT_PER_MINUTE = "10";
-  return { endpointOfCall: new WeakMap<Request, Endpoint>() };
+  return {
+    endpointOfCall: new WeakMap<Request, Endpoint>(),
+    PATIENT_WAIT_MS: 15_000,
+  };
 });
 // WHY: the route imports the endpoint at every call, from the registry of the copy that was
 // started last. This sends a call to the endpoint loaded with the copy that received it.
@@ -31,6 +36,18 @@ vi.mock("@/features/mcp/services/endpoint", () => {
       endpointOf(call[0]).answerCall(...call),
   };
 });
+// WHY: after 100 ms without an answer of Redis the app counts in its own memory. On a busy
+// machine that hides whether the count is shared, so these cases wait longer.
+vi.mock(
+  "@/shared/lib/rate-limit/shared-limiter",
+  async (importOriginal: () => Promise<SharedLimiter>) => {
+    const { createSharedLimiter } = await importOriginal();
+    return {
+      createSharedLimiter: (options: LimiterOptions) =>
+        createSharedLimiter({ ...options, waitMs: PATIENT_WAIT_MS }),
+    };
+  },
+);
 vi.mock("@/gato.config", () => ({
   default: { security: { requestTenantGuard: "error" } },
 }));
@@ -94,14 +111,20 @@ async function startProcess(name: string): Promise<AppCopy> {
   try {
     const copy = await importApp();
     copies.push(copy);
-    await (await copy.getRedisClient())?.ping();
+    const client = await copy.getRedisClient();
+    if (client === null) {
+      throw new Error("a copy of the app has no Redis");
+    }
+    client.options.commandTimeout = PATIENT_WAIT_MS;
+    await client.ping();
     return copy;
   } finally {
     renamed.mockRestore();
   }
 }
 
-// WHY: Redis has 100 ms to answer before an instance counts alone, so the calls come in pairs.
+// WHY: a failed call is counted after the check of its address, so with all calls at once more
+// than 60 would pass the check. In pairs the count is exact.
 async function statusesOfPairs(
   instances: AppCopy[],
   pairs: number,

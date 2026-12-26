@@ -20,7 +20,7 @@ Decision record: [ADR-88](adrs/88-command-errors-are-codes-translated-on-the-ser
 
 4. **Direct `"use server"` actions.** An action that does not call `runCommand` (it calls `handleCommandError` or returns `failure(...)` itself) passes its result through `translateActionResult` as the last step. Without it the raw code reaches the UI. Pass the fallback to `handleCommandError` as `{ code }` for a code, or as a string for legacy text.
 
-5. **Tests.** Assert `result.code`, not the text. The texts are tested once per language by the resolver tests; add your codes to a coverage test like `src/shared/lib/commands/__tests__/error-code-coverage.test.ts`.
+5. **Tests.** Assert `result.code`, not the text. The texts are tested once per language by the resolver tests; `src/shared/lib/commands/__tests__/error-code-coverage.project.test.ts` checks that every code in your `contracts/error-codes.ts` has a message.
 
 6. **Overrides.** A `translateResult` override keeps working and runs after the default resolver. Delete a module-local `translate*Result` function once its keys moved under `errors`.
 

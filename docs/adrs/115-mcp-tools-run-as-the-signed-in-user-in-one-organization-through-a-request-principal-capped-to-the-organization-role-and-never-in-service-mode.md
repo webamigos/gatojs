@@ -79,7 +79,7 @@ A module declares tools in `src/features/<x>/mcp-tools.ts` with `defineMcpTools`
 - `src/__tests__/architecture/mcp-tools-only-read.test.ts`: a tool reaches no command and no database write.
 - `src/__tests__/architecture/mcp-tools-read-through-queries.test.ts`: `mcp-tools.ts` does not import Prisma.
 - `src/__tests__/architecture/mcp-endpoint-reads-no-environment-switch.test.ts`: no variable switches a check off.
-- `src/shared/lib/mcp-tools/__tests__/generated-mcp-tools.test.ts`: every declared tool of a project follows the rules of the registry.
+- `src/shared/lib/mcp-tools/__tests__/generated-mcp-tools.project.test.ts`: every declared tool of a project follows the rules of the registry.
 - `src/features/mcp/__tests__/`: the whole OAuth flow, two organizations, lost access and ended connections on a real database.
 
 ## Sources

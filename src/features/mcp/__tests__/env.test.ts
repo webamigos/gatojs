@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/gato.config", async () => {
   const { optionalModulesOff } = await import("./optional-modules-fixture");
-  return {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled({
     default: {
       modules: {
         ...optionalModulesOff(
@@ -20,7 +21,7 @@ vi.mock("@/gato.config", async () => {
         devtools: { enabled: false },
       },
     },
-  };
+  });
 });
 
 import { moduleEnvSchemas } from "@/server-registry.generated";

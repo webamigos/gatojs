@@ -230,7 +230,7 @@ Seams:
   transiently for `uploads` until T5.
 - Provider construction fails closed (spec 6.2 Errors): `InvalidStorageConfigError` (`name` as a string) when `isModuleEnabled("storage")` is false, checked first because `resolveStorageEnv({})` is valid, or when `resolveStorageEnv` over `process.env` reports issues; T4 first
   adds a test observing what `env` holds when `storage` is disabled in `gato.config` and keeps whichever behaviour is safe.
-- `__tests__/public-surface.test.ts`: (a) no file outside `src/features/storage/` imports `@/features/storage/*` other than `api` and `testing`; (b) no file under
+- `__tests__/public-surface.project.test.ts`: (a) no file outside `src/features/storage/` imports `@/features/storage/*` other than `api` and `testing`; (b) no file under
   `src/features/storage/` starts with `"use server"`; (c) no `src/app/api/storage*` path; (d) `module.ts` imports nothing from `services/`; (e) no non-test file outside
   `storage` imports `@/features/storage/testing`; (f) `api.ts` and `testing/index.ts` start with `import "server-only"` (spec 6.5); (g) no `"use client"` file under `src` imports
   `@/features/storage/api` or `@/features/storage/testing` (a fixture client source importing it is reported by the scan; `client-imports.ts` only sees direct imports and is a core file, so it is not edited).
@@ -266,7 +266,7 @@ Integration (`*.integration.test.ts`, run for **both** providers: a temporary di
 `assertKeyInScope` removed from each of the four object calls (one mutant each); the list prefix without its trailing `/`; `listObjects` ignoring the namespace; the namespace not validated;
 the empty-reason check removed or `trim()` dropped; the scope validation removed from `listObjects`; the enabled-module check removed or run after `resolveStorageEnv`; the provider called before the scope check; the cursor not forwarded; `null` turned into an error; the `server-only` import removed from `api.ts`; the client-import scan ignoring `"use client"` files.
 
-**Files:** `services/{scoped-storage,without-storage-scope,storage}.ts`, `api.ts`, `__tests__/public-surface.test.ts`, unit and integration tests.
+**Files:** `services/{scoped-storage,without-storage-scope,storage}.ts`, `api.ts`, `__tests__/public-surface.project.test.ts`, unit and integration tests.
 **Gates:** `npm run verify`, `npm run test:integration` (MinIO and Postgres up, as the `gatojs.yml` assemble job), strict mutation (critical), `npm run test:mutation:gate`, `gato-code-review`.
 
 ## T5. `uploads` runs on the scoped API; orphan cleanup stops owning other namespaces
@@ -285,7 +285,7 @@ Seams:
 - `uploads/services/jobs/dispatch-orphan-cleanup.ts`: the organization listing and the deleted-organization purge run inside
   `withoutStorageScope("uploads: sweep storage of deleted organizations", (provider) => ...)`; behaviour unchanged.
 - `uploads/services/upload-purposes.ts`: `listUploadPurposes()` reads definitions from `@/modules.data.generated` (worker-safe) instead of `@/modules.generated`, and throws
-  `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`, and `Upload purpose key <k> is not a valid storage namespace` when it does not match `^[a-z][a-z0-9-]{0,62}$`. Both are thrown by a new `validateUploadPurposes()` (run by an architecture-style test `src/features/uploads/__tests__/upload-purposes-registry.test.ts` over the real registry); `listUploadPurposes()` itself returns only valid purposes and logs one `error` naming each skipped key, so one bad purpose never fails `maxUploadBytes()`, `resolveUploadPurpose()` or the orphan job.
+  `Upload purpose key <k> collides with module key <m>` when a purpose key equals an installed module's `key`, and `Upload purpose key <k> is not a valid storage namespace` when it does not match `^[a-z][a-z0-9-]{0,62}$`. Both are thrown by a new `validateUploadPurposes()` (run by an architecture-style test `src/features/uploads/__tests__/upload-purposes-registry.project.test.ts` over the real registry); `listUploadPurposes()` itself returns only valid purposes and logs one `error` naming each skipped key, so one bad purpose never fails `maxUploadBytes()`, `resolveUploadPurpose()` or the orphan job.
 - Mutation files: re-check the `jobs/*` `allowed` entries and the `ratchet-floor.json` `allowedPerFile` counts for `delete-orphaned-uploads.ts` (6) and `dispatch-orphan-cleanup.ts` (7) after the rewrite; entries whose mutant no longer exists are re-keyed or removed in the same PR, flagged for owner approval (spec R2); a new survivor is removed by a code change, never allowed.
 - User-visible failures (spec R3): a new failure of the upload route handler (an unknown or nonconforming purpose key) returns `{ error: "<code>" }` in the body, like `not_found`, `too_large`, and the code gets `errors.*` keys in `uploads/i18n/en.json` and `pl.json`. The 403 of an unconfirmed service-mode request is translated through `resolveCommandResult(codedFailure(...))` (ADR-88), so tests assert the code, not a Polish message. Decided by: owner, 2026-12-08.
 - `storage/api.ts`: the transient raw exports are removed; `uploads` no longer imports `listObjectPrefixes` (the sweep uses the provider handed out by `withoutStorageScope`).
@@ -323,7 +323,7 @@ Scope built from the context instead of the record in `read-upload` (a forged ke
 `withoutStorageScope` reason emptied; the deleted-organization pattern widened; the 404 turned into a throw; `createUpload` writing before the service-mode check; a purpose prefix listed without the
 trailing `/` (a purpose `a` matching `ab`).
 
-**Files:** the `uploads` files above and their tests, `uploads/__tests__/upload-purposes-registry.test.ts`, `storage/api.ts`, and the upgrade note for nonconforming purpose keys (in the squash commit body of the task's PR, so the release note carries it; T9 repeats it in the docs).
+**Files:** the `uploads` files above and their tests, `uploads/__tests__/upload-purposes-registry.project.test.ts`, `storage/api.ts`, and the upgrade note for nonconforming purpose keys (in the squash commit body of the task's PR, so the release note carries it; T9 repeats it in the docs).
 **Gates:** `npm run verify`, `npm run test:integration`, strict mutation on every changed source file (`uploads/services/` and `storage/services/` are critical), `npm run test:mutation:gate`,
 `gato-code-review`; the integration branch merges to `main` after the version PR.
 

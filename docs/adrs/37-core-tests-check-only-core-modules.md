@@ -10,7 +10,7 @@ Core tests compare the module registry with a literal: the access matrix, the na
 
 ## Decision
 
-`src/shared/lib/auth/__tests__/access-matrix.test.ts` and `src/shared/lib/modules/__tests__/nav.test.ts` filter the registry to the five core modules from `src/test/core-modules.ts` (`account`, `auth`, `dashboard`, `organizations`, `users`), and `src/shared/components/__tests__/app-sidebar.test.tsx` to the same five keys written in the test. All modules are guarded by a general registry consistency test, `src/shared/lib/modules/__tests__/registry-consistency.test.ts` (unique keys and menu addresses, addresses starting with `/`, translations in every language).
+`src/shared/lib/auth/__tests__/access-matrix.test.ts` and `src/shared/lib/modules/__tests__/nav.test.ts` filter the registry to the five core modules from `src/test/core-modules.ts` (`account`, `auth`, `dashboard`, `organizations`, `users`), and `src/shared/components/__tests__/app-sidebar.test.tsx` to the same five keys written in the test. All modules are guarded by a general registry consistency test, `src/shared/lib/modules/__tests__/registry-consistency.project.test.ts` (unique keys and menu addresses, addresses starting with `/`, translations in every language).
 
 ## Rejected alternatives
 

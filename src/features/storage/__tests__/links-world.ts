@@ -2,6 +2,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { vi } from "vitest";
+import { keepUntilTestEnds } from "@/test/keep-until-test-ends";
 
 export const NOW = "2026-12-25T12:00:00.000Z";
 export const KEY = "orgs/org1/exports/a.csv";
@@ -70,13 +71,15 @@ export function putRequest(
   headers: Record<string, string>,
   signal?: AbortSignal,
 ): Request {
-  return new Request(`https://app.example.test/api/storage/links/${token}`, {
-    method: "PUT",
-    body,
-    headers,
-    signal,
-    duplex: "half",
-  } as RequestInit);
+  return keepUntilTestEnds(
+    new Request(`https://app.example.test/api/storage/links/${token}`, {
+      method: "PUT",
+      body,
+      headers,
+      signal,
+      duplex: "half",
+    } as RequestInit),
+  );
 }
 
 export async function wholeAnswer(response: Response) {
