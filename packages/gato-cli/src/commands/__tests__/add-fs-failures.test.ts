@@ -96,7 +96,7 @@ describe("add: zapis przerwany w połowie", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: true,
         runner,
@@ -125,7 +125,7 @@ describe("add: zapis przerwany w połowie", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: true,
         runner,
@@ -158,7 +158,7 @@ describe("add: awaria usuwania pliku modułu przy sprzątaniu", () => {
     failures.removeError = removeError;
     const error = await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir: kitCopy,
       install: false,
       runner,

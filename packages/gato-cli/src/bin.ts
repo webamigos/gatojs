@@ -174,10 +174,10 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "add") {
-    const { module, kit, install } = parseAddArgs(argv.slice(1));
+    const { modules, kit, install } = parseAddArgs(argv.slice(1));
     await addFromSource({
       projectDir,
-      module,
+      modules,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
       install,

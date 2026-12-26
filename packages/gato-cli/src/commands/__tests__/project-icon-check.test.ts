@@ -59,7 +59,7 @@ async function addDemo(dir: string, demoSource?: string) {
   }
   return add({
     projectDir: dir,
-    module: "demo",
+    modules: ["demo"],
     kitDir,
     install: true,
     runner,

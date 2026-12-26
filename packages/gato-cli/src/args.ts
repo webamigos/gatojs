@@ -131,20 +131,22 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
   };
 }
 
-export type AddArgs = { module: string; kit: string | null; install: boolean };
+export type AddArgs = {
+  modules: string[];
+  kit: string | null;
+  install: boolean;
+};
 
 export function parseAddArgs(argv: string[]): AddArgs {
   const { values, positionals } = parseOptions(argv, {
     source: { type: "string" },
     "no-install": { type: "boolean", default: false },
   });
-  const [module] = positionals;
-  if (module === undefined) {
+  if (positionals.length === 0) {
     throw new Error("Specify the module name");
   }
-  assertMaxPositionals(positionals, 1);
   return {
-    module,
+    modules: positionals,
     kit: optionalValue(values.source, "--source"),
     install: !values["no-install"],
   };

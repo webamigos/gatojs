@@ -33,7 +33,7 @@ export function usage(): string {
     "",
     "Commands:",
     `  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
-    `  ${GATO_COMMAND} add <module> [--source <path|url>] [--no-install]`,
+    `  ${GATO_COMMAND} add <module...> [--source <path|url>] [--no-install]`,
     `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
     `  ${GATO_COMMAND} list [--source <path|url>]`,
     `  ${GATO_COMMAND} update <version> [--source <path|url>] [--dry-run] [--no-install]`,

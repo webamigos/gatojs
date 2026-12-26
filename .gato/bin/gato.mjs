@@ -20301,13 +20301,11 @@ function parseAddArgs(argv) {
     source: { type: "string" },
     "no-install": { type: "boolean", default: false }
   });
-  const [module] = positionals;
-  if (module === void 0) {
+  if (positionals.length === 0) {
     throw new Error("Specify the module name");
   }
-  assertMaxPositionals(positionals, 1);
   return {
-    module,
+    modules: positionals,
     kit: optionalValue(values.source, "--source"),
     install: !values["no-install"]
   };
@@ -23504,21 +23502,33 @@ async function englishSources(input2) {
   }
   return sources;
 }
-async function add(options) {
-  const { projectDir: projectDir2, module, kitDir, runner, log } = options;
-  const state = await readState(projectDir2);
-  if (module in state.modules) {
-    throw new Error(`Module ${module} is already installed`);
-  }
-  if (module in state.projectModules) {
+function assertNotInProject(requested, state) {
+  const installed = requested.filter(
+    (name) => Object.hasOwn(state.modules, name)
+  );
+  if (installed.length > 0) {
     throw new Error(
-      `Module ${module} is a project module; rename it or remove its projectModules entry`
+      installed.length === 1 ? `Module ${installed[0]} is already installed` : `Modules ${installed.join(", ")} are already installed`
     );
   }
+  const projectModule = requested.find(
+    (name) => Object.hasOwn(state.projectModules, name)
+  );
+  if (projectModule !== void 0) {
+    throw new Error(
+      `Module ${projectModule} is a project module; rename it or remove its projectModules entry`
+    );
+  }
+}
+async function add(options) {
+  const { projectDir: projectDir2, kitDir, runner, log } = options;
+  const requested = [...new Set(options.modules)];
+  const state = await readState(projectDir2);
+  assertNotInProject(requested, state);
   const config2 = await readSourceConfig(kitDir);
   const manifests = await readSourceManifests(kitDir);
-  const toAdd = resolveModules([module], manifests).filter(
-    (manifest) => !(manifest.name in state.modules)
+  const toAdd = resolveModules(requested, manifests).filter(
+    (manifest) => !Object.hasOwn(state.modules, manifest.name)
   );
   const coreVersion = (state.modules.core ?? toAdd.find((manifest) => manifest.name === "core"))?.version;
   if (coreVersion === void 0) {
@@ -23618,10 +23628,13 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     try {
       await runner("npm", ["install"], projectDir2);
     } catch {
-      throw new Error("Module added, but npm install failed. Run: npm install");
+      const subject = requested.length === 1 ? "Module" : "Modules";
+      throw new Error(
+        `${subject} added, but npm install failed. Run: npm install`
+      );
     }
   }
-  log(`npx prisma migrate dev --name add-${module}`);
+  log(`npx prisma migrate dev --name add-${requested.join("-")}`);
   const missingVariables = missingRequiredVariables({
     projectEnv: await readProjectEnv(projectDir2),
     manifests: toAdd
@@ -23655,7 +23668,7 @@ async function addFromSource(options) {
     });
     return await add({
       projectDir: options.projectDir,
-      module: options.module,
+      modules: options.modules,
       kitDir,
       install: options.install,
       runner: options.runner,
@@ -29003,7 +29016,7 @@ function usage() {
     "",
     "Commands:",
     `  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
-    `  ${GATO_COMMAND} add <module> [--source <path|url>] [--no-install]`,
+    `  ${GATO_COMMAND} add <module...> [--source <path|url>] [--no-install]`,
     `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
     `  ${GATO_COMMAND} list [--source <path|url>]`,
     `  ${GATO_COMMAND} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
@@ -32025,7 +32038,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.46.0"
+  version: "0.47.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
@@ -32132,10 +32145,10 @@ async function main(argv) {
     return 0;
   }
   if (command === "add") {
-    const { module, kit, install } = parseAddArgs(argv.slice(1));
+    const { modules, kit, install } = parseAddArgs(argv.slice(1));
     await addFromSource({
       projectDir,
-      module,
+      modules,
       kitFlag: kit,
       envSource: kitSourceFromEnv(process.env),
       install,

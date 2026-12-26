@@ -47,7 +47,14 @@ async function projectWithCore(version: string): Promise<string> {
 }
 
 function addDemo(projectDir: string, module = "demo") {
-  return add({ projectDir, module, kitDir, install: false, runner, log });
+  return add({
+    projectDir,
+    modules: [module],
+    kitDir,
+    install: false,
+    runner,
+    log,
+  });
 }
 
 describe("add: requiresCore", () => {

@@ -66,10 +66,10 @@ async function projectWithEnv(
   return dir;
 }
 
-function addTo(projectDir: string, module: string) {
+function addTo(projectDir: string, ...modules: string[]) {
   return add({
     projectDir,
-    module,
+    modules,
     kitDir,
     install: false,
     runner: async () => {},
@@ -169,6 +169,38 @@ describe("add: required variables missing in .env", () => {
     expect(lines.join("\n")).not.toContain("hunter2");
     expect(lines.join("\n")).not.toContain("swordfish");
     expect(await readFile(join(dir, ".env"), "utf8")).toBe(env);
+  });
+});
+
+describe("add: required variables of several modules", () => {
+  it("names the variables of all given modules in one line", async () => {
+    const dir = await projectWithEnv("");
+
+    await addTo(dir, "jobs", "api-keys", "storage");
+
+    expect(requiredLines()).toHaveLength(1);
+    expect(namedAsRequired()).toEqual(["API_KEY_PEPPER", "REDIS_URL"]);
+  });
+
+  it("names a variable once when a given module is also required by another", async () => {
+    const dir = await projectWithEnv("");
+
+    await addTo(dir, "webhooks", "api-keys", "jobs");
+
+    expect(requiredLines()).toHaveLength(1);
+    expect(namedAsRequired()).toEqual([
+      "API_KEY_PEPPER",
+      "ENCRYPTION_MASTER_KEY",
+      "REDIS_URL",
+    ]);
+  });
+
+  it("names only the second module's variable when the first one's is set", async () => {
+    const dir = await projectWithEnv("API_KEY_PEPPER=s3cret-pepper\n");
+
+    await addTo(dir, "api-keys", "jobs");
+
+    expect(namedAsRequired()).toEqual(["REDIS_URL"]);
   });
 });
 

@@ -31,7 +31,7 @@ describe("usage", () => {
 
   it.each([
     "  npx gato-cli@latest create <dir>",
-    "  npx gato add <module>",
+    "  npx gato add <module...>",
     "  npx gato remove <module>",
     "  npx gato list",
     "  npx gato generate",
@@ -44,6 +44,15 @@ describe("usage", () => {
     "  npx gato eject --undo <file>",
   ])("lists a line starting with %s", (prefix) => {
     expect(linesOf(usage()).some((line) => line.startsWith(prefix))).toBe(true);
+  });
+
+  it("add takes several modules, remove takes one", () => {
+    expect(linesOf(usage())).toContain(
+      "  npx gato add <module...> [--source <path|url>] [--no-install]",
+    );
+    expect(linesOf(usage())).toContain(
+      "  npx gato remove <module> [--force] [--no-install]",
+    );
   });
 
   it("only create leaves npx gato: every other command line starts with it", () => {

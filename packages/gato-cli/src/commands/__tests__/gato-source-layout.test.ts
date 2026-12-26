@@ -191,7 +191,7 @@ describe("add from a gato/ checkout", () => {
     );
     const result = await add({
       projectDir: dir,
-      module: "audit-logs",
+      modules: ["audit-logs"],
       kitDir: source,
       install: false,
       runner,
