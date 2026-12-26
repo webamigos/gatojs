@@ -326,6 +326,13 @@ server {
 appended to, because a caller that sends its own header would otherwise have no trusted address and escape the limits per
 address.
 
+### Without Docker
+
+When you start `node .next/standalone/server.js` yourself, set `HOSTNAME=0.0.0.0` and close the port in the firewall, or
+set `HOSTNAME=localhost`. Do not use `HOSTNAME=127.0.0.1` or `::1`: Next.js calls that address `localhost` in one place
+and by its number in another, so every page redirects to itself. `localhost` can mean only `::1` on some systems; the
+reverse proxy must then call `localhost` too.
+
 ## Back up
 
 A backup set is the database, the files and the environment, taken in the same window with `app` stopped:

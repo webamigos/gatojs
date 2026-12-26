@@ -47,7 +47,7 @@ export function usage(): string {
     `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
-    `  ${GATO_COMMAND} doctor --files | --jobs | --agents`,
+    `  ${GATO_COMMAND} doctor [--files | --jobs | --agents]`,
     `  ${GATO_COMMAND} eject <file> --reason "<why>"`,
     `  ${GATO_COMMAND} eject --undo <file> [--source <path|url>]`,
     `  ${GATO_COMMAND} state sync`,
