@@ -110,7 +110,7 @@ Answered on 2026-12-26: every recommendation below is accepted.
 1. **Item 5:** may `.env.example` and `.env.selfhost.example` belong to the project, merged by `gato update` (option A)? Recommended: **yes**. T3 depends on it.
 2. **Item 5:** should the wizard ask about organizations and sign-up already before 1.0? Recommended: **no**, after 1.0.
 3. **Item 8:** is a documented recipe enough for demo data before 1.0 (option A)? Recommended: **yes**.
-4. **Item 11:** may a command fail when its input schema gives another value the second time, also when it "worked" so far? Recommended: **yes**, with a release note. T5 depends on it.
+4. **Item 11:** may a command fail when its input schema gives another value the second time, also when it "worked" so far? Recommended: **yes**, with a release note. T5 depends on it. Refined on 2026-12-26: it fails in development and tests, and in production only when the command has enabled hooks (T5 has the rule).
 5. **Item 4:** may `dev:local` move the app to the next free port for one run, without a change in `.env`? Recommended: **yes**. T2 depends on it. A sign-in through Google or GitHub registered for port 3000 does not work in such a run; the printed line says why.
 6. **Item 18:** may `dev:local` create the first migration in a project that has none and an empty database, and ask the person to commit it (option A)? Recommended: **yes**. T1 depends on it.
 
@@ -363,22 +363,34 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/missing-env-
 
 Item 11.
 
-Versions: `core` minor (0.101.0 after T4), with a release note: a command whose input schema changes its own output now fails. Move the conversion into `run`.
+Versions: `core` minor (0.101.0 after T4), with a release note: see "Release note" below.
 
-`runCommand` parses the input, lets the hooks of other modules change it, and parses it again. This stays: a hook must not bypass the validation. New is a check **before** the hooks that the schema gives the same value for its own output. It runs in every command, with or without hooks, so the author sees the error on the first try and not months later, when another module adds a hook.
+`runCommand` parses the input, lets the hooks of other modules change it, and parses it again. This stays: a hook must not bypass the validation. New is a check **before** the hooks that the schema gives the same value for its own output. It runs in every command, with or without hooks, so the author sees the error during development and not months later, when another module adds a hook.
+
+What a failed check does depends on `NODE_ENV` and on the enabled hooks of the command:
+
+| `NODE_ENV`       | Enabled hooks | Result                                                                                                        |
+| ---------------- | ------------- | ------------------------------------------------------------------------------------------------------------- |
+| not `production` | any           | The command fails with the `CommandError`, before the first hook                                              |
+| `production`     | none          | `run` gets the value of the first parse, the command succeeds, and `logger.warn` is written                   |
+| `production`     | at least one  | The command fails with the `CommandError`, before the first hook: the parse after the hooks cannot be skipped |
+
+The exception for production is there because the difference can depend on the data. `z.string().trim().transform((v) => v.slice(0, 5))` works for most texts, but `"abcd efg"` gives `"abcd "` and then `"abcd"`. Such a harmless command must not fail for some users only.
+
+The warning is `logger.warn(message, { command: key })` with the same message as the error, once per command key in a process, and without any input value. A second parse that is refused, or in which the schema throws, counts as a failed check. Fields marked `organizationScoped` are checked in every case.
 
 The alternative was to skip the second parse when a command has no hooks. It hides the problem until the first hook arrives, and then the data changes in silence.
 
 Seams:
 
-- `src/shared/lib/commands/run-command.ts`: `inputAfterHooks`. Compare with `isDeepStrictEqual` from `node:util`. The check is part of the existing `reparse` step when there are no hooks, so the dev console shows the same steps as today.
+- `src/shared/lib/commands/run-command.ts`: `inputAfterHooks`. Compare with `isDeepStrictEqual` from `node:util`. The check is part of the existing `reparse` step when there are no hooks, so the dev console shows the same steps as today. With hooks the check adds no step, and a failed check sets `failedAt` to `reparse`.
 - `docs/adrs/62-…`: an amendment.
 
 This file is on the `critical` list of `mutation-gate.json`.
 
 ### Behaviors
 
-The command is `probe.price`, and `run` returns its input.
+The command is `probe.price`, and `run` returns its input. `NODE_ENV` is `test` in 1 to 10: the same as `development`.
 
 1. `amount: z.coerce.number().transform((n) => n * 100)`, input `{ amount: "5" }`, no hooks -> the failure result of the command; `run` not called; the log has a `CommandError` with the message `input schema of probe.price does not accept its own output: move the .transform() into run`.
 2. `note: z.string().transform((v) => (v === "" ? null : v))`, input `{ note: "" }` -> the same error.
@@ -389,7 +401,15 @@ The command is `probe.price`, and `run` returns its input.
 7. A valid schema, and a hook that returns `{ id: 42 }` for a text field -> the message stays `before hooks returned invalid input for probe.price`.
 8. A command with `access: "self"` and the schema of 1 -> the same error with its own key.
 9. The dev console steps of a command without hooks -> the same names in the same order as today.
-10. Two organizations: a member of organization A sends `organizationId` of B in a field marked `organizationScoped` -> refused, as today.
+10. Two organizations: a member of organization A sends `organizationId` of B in a field marked `organizationScoped` -> refused, as today. In production too, also when the schema changes its own output.
+11. `code: z.string().trim().transform((v) => v.slice(0, 5))`, input `{ code: "abcd efg" }`, `development` or `test`, with and without a hook -> the error of 1.
+12. The schema and input of 11, `production`, no hooks -> success; `run` gets `{ code: "abcd " }`.
+13. The schema and input of 1, `production`, no hooks -> success; `run` gets `{ amount: 500 }`; `logger.warn` is called with `input schema of probe.price does not accept its own output: move the .transform() into run` and `{ command: "probe.price" }`; `logger.error` is not called.
+14. The schemas of 1 and 11, `production`, one enabled hook -> the error of 1; the hook and `run` are not called. A hook of a disabled module does not count: the result of 13.
+15. `production`, no hooks: two calls of one command -> one warning; one call each of two commands -> two warnings, each with its own key.
+16. `token: z.string().transform((v) => "ref-" + v)`, input `{ token: "hidden-7731" }`, in `production` and `development`, with and without a hook -> no log call contains `hidden-7731`.
+17. The schema of 1 with a hook, in the dev console -> `failedAt` is `reparse`, and there is no hook step.
+18. `tags: z.any().transform((v) => v.split(","))`, input `{ tags: "a,b" }` -> the error of 1 in `test`; in `production` without hooks `run` gets `{ tags: ["a", "b"] }`.
 
 ### Mutations to kill
 
@@ -398,6 +418,26 @@ The command is `probe.price`, and `run` returns its input.
 - The check runs after the hooks -> 3.
 - The parse after the hooks is dropped -> 7.
 - `===` instead of a deep comparison -> 4, 6.
+- Production uses the second parse -> 12, 13.
+- The production exception also applies with hooks -> 14.
+- The exception also applies outside production -> 1, 11.
+- The warning is written on every call, or once for all commands -> 15.
+- The log carries the input -> 16.
+
+### Known limits
+
+- A value made on each parse, such as `crypto.randomUUID()` or `new Date()` inside a `.transform()`, counts as a change. It is an error in development, and in production only with an enabled hook. A generated `.default()` keeps working.
+- A `.transform()` that changes the object of a `z.date()` in place runs twice in silence, also in production: both parses share one object, so the comparison sees no difference. `z.coerce.date()` makes a new object and is caught.
+- The check sees only the value of the call. `0 * 100` is `0`, so the schema of 1 passes for `0`; a hook that then sets `5` gives `500`.
+- In production without hooks a schema that fails the check keeps working, until a module with a hook for that command is enabled. The warning in the log says so in advance.
+
+### Release note
+
+> A command whose input schema changes its own output now fails in development and in tests, with the error `input schema of <key> does not accept its own output: move the .transform() into run`. Example: `z.coerce.number().transform((n) => n * 100)` used to turn `"5"` into `50000`. Move the conversion into `run`, or write it so that a second pass changes nothing: trim after cutting a text, not before.
+>
+> In production a command without hooks from other modules does not fail: `run` gets the value of the first parse (`500`), and the log has one warning per command. A command with such a hook fails in production too.
+>
+> An id or a date made inside a `.transform()` is a change as well: make it in `run`, or use `.default()`. The check does not see a `.transform()` that changes a `z.date()` value in place (return a new `Date`), or a value that happens to stay the same, such as `0 * 100`.
 
 Verify by hand: the full unit and integration suites, because they run every command of GatoJS; start each example project and use its forms.
 

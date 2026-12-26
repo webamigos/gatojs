@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { inspect } from "node:util";
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -67,7 +68,7 @@ vi.mock("@/modules.client.generated", () => ({
       key: "probe",
       nav: [],
       routePrefixes: [],
-      commands: ["probe.price"],
+      commands: ["probe.price", "probe.order"],
       permissions: {
         "probe.manage": {
           defaultRoles: ["owner"],
@@ -102,12 +103,24 @@ const CENTS = z.object({
   amount: z.coerce.number().transform((n) => n * 100),
 });
 
+const CUT_AFTER_TRIM = z.object({
+  code: z
+    .string()
+    .trim()
+    .transform((v) => v.slice(0, 5)),
+});
+
+const SPLIT_TEXT = z.object({
+  tags: z.any().transform((v) => v.split(",")),
+});
+
 const runSpy =
   vi.fn<(input: CommandInput) => Promise<OperationResult<unknown>>>();
 
 function priceCommand(
   input: CommandSchema,
   options: {
+    key?: string;
     permission?: string;
     deniedMessage?: string;
     invalidInputMessage?: (error: z.ZodError) => string;
@@ -206,6 +219,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   removeDevtoolsSink();
 });
 
@@ -284,6 +298,8 @@ describe("runCommand: an input schema that changes its own output", () => {
       z.object({ prices: z.set(z.number().transform((n) => n * 2)) }),
       { prices: new Set([1]) },
     ],
+    ["cuts a text after trimming it", CUT_AFTER_TRIM, { code: "abcd efg" }],
+    ["throws on its own output", SPLIT_TEXT, { tags: "a,b" }],
     [
       "gives a row another id on each parse",
       z.object({
@@ -868,6 +884,24 @@ describe("runCommand: the dev console steps around the check", () => {
     ]);
   });
 
+  it("a refused schema with a hook fails at reparse, before the hook step", async () => {
+    registerHook(() => undefined);
+    const entries = captureCommands();
+
+    await runCommand(priceCommand(CENTS), { amount: "5" }, undefined);
+
+    expect(entries).toHaveLength(1);
+    expect(entries[0].input).toEqual({ amount: 500 });
+    expect(entries[0].failedAt).toBe("reparse");
+    expect(entries[0].thrown).toMatchObject({
+      name: "CommandError",
+      message: OWN_OUTPUT_ERROR,
+    });
+    expect(entries[0].steps.map(({ name }) => name)).not.toContain(
+      "hook:probe.check",
+    );
+  });
+
   it("a refused schema without hooks fails at reparse and shows the parsed input", async () => {
     const entries = captureCommands();
 
@@ -890,6 +924,285 @@ describe("runCommand: the dev console steps around the check", () => {
       "reparse",
     ]);
   });
+});
+
+function logged(): string {
+  return inspect(
+    Object.values(mockLogger).flatMap((log) => log.mock.calls),
+    { depth: Infinity },
+  );
+}
+
+describe("runCommand in development: an input schema that changes its own output", () => {
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "development");
+  });
+
+  it.each([
+    ["without a hook", false],
+    ["with a hook", true],
+  ])("fails the command %s", async (_case, withHook) => {
+    if (withHook) {
+      registerHook(() => undefined);
+    }
+
+    const result = await runCommand(
+      priceCommand(CUT_AFTER_TRIM),
+      { code: "abcd efg" },
+      undefined,
+    );
+
+    expect(result).toEqual(FAILURE_RESULT);
+    expect(runSpy).not.toHaveBeenCalled();
+    expect(loggedErrors()).toEqual([
+      [FAILURE, "CommandError", OWN_OUTPUT_ERROR],
+    ]);
+  });
+});
+
+describe("runCommand in production: an input schema that changes its own output", () => {
+  const WARNING = [OWN_OUTPUT_ERROR, { command: "probe.price" }];
+
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "production");
+  });
+
+  it.each<[string, CommandSchema, unknown, unknown]>([
+    ["a multiplied number", CENTS, { amount: "5" }, { amount: 500 }],
+    [
+      "a text cut after trimming",
+      CUT_AFTER_TRIM,
+      { code: "abcd efg" },
+      { code: "abcd " },
+    ],
+    [
+      "an empty text turned into null",
+      z.object({ note: z.string().transform((v) => (v === "" ? null : v)) }),
+      { note: "" },
+      { note: null },
+    ],
+    [
+      "a second value hidden behind a catch",
+      z.object({ amount: z.string().transform(Number).catch(0) }),
+      { amount: "5" },
+      { amount: 5 },
+    ],
+    [
+      "a transform that throws on its own output",
+      SPLIT_TEXT,
+      { tags: "a,b" },
+      { tags: ["a", "b"] },
+    ],
+  ])(
+    "without hooks run gets the first parse of %s, with a warning",
+    async (_case, schema, input, expected) => {
+      const result = await runCommand(priceCommand(schema), input, undefined);
+
+      expect(result).toEqual({ success: true, data: expected });
+      expect(runInputs()).toStrictEqual([expected]);
+      expect(mockLogger.warn.mock.calls).toEqual([WARNING]);
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a self command without hooks gets the first parse, with a warning of its own key", async () => {
+    const result = await runCommand(
+      selfPriceCommand(CENTS),
+      { amount: "5" },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: true, data: { amount: 500 } });
+    expect(mockLogger.warn.mock.calls).toEqual([
+      [
+        "input schema of account.price does not accept its own output: move the .transform() into run",
+        { command: "account.price" },
+      ],
+    ]);
+  });
+
+  it("two calls of one command run with their own values and warn once", async () => {
+    const command = priceCommand(CENTS);
+
+    await runCommand(command, { amount: "5" }, undefined);
+    await runCommand(command, { amount: "7" }, undefined);
+
+    expect(runInputs()).toStrictEqual([{ amount: 500 }, { amount: 700 }]);
+    expect(mockLogger.warn.mock.calls).toEqual([WARNING]);
+  });
+
+  it("two commands warn twice, each with its own key", async () => {
+    await runCommand(priceCommand(CENTS), { amount: "5" }, undefined);
+    await runCommand(
+      priceCommand(CENTS, { key: "probe.order" }),
+      { amount: "5" },
+      undefined,
+    );
+
+    expect(mockLogger.warn.mock.calls).toEqual([
+      WARNING,
+      [
+        "input schema of probe.order does not accept its own output: move the .transform() into run",
+        { command: "probe.order" },
+      ],
+    ]);
+  });
+
+  it("a harmless first call does not use up the warning", async () => {
+    const command = priceCommand(CUT_AFTER_TRIM);
+
+    await runCommand(command, { code: "abc" }, undefined);
+    expect(mockLogger.warn).not.toHaveBeenCalled();
+    await runCommand(command, { code: "abcd efg" }, undefined);
+
+    expect(mockLogger.warn.mock.calls).toEqual([WARNING]);
+  });
+
+  it.each<[string, CommandSchema, unknown]>([
+    ["a multiplied number", CENTS, { amount: "5" }],
+    ["a text cut after trimming", CUT_AFTER_TRIM, { code: "abcd efg" }],
+  ])(
+    "with an enabled hook %s fails the command before the hook",
+    async (_case, schema, input) => {
+      const before = registerHook(() => undefined);
+
+      const result = await runCommand(priceCommand(schema), input, undefined);
+
+      expect(result).toEqual(FAILURE_RESULT);
+      expect(before).not.toHaveBeenCalled();
+      expect(runSpy).not.toHaveBeenCalled();
+      expect(loggedErrors()).toEqual([
+        [FAILURE, "CommandError", OWN_OUTPUT_ERROR],
+      ]);
+    },
+  );
+
+  it("with an enabled self hook a self command fails before the hook", async () => {
+    const before = registerSelfHook(() => undefined);
+
+    const result = await runCommand(
+      selfPriceCommand(CENTS),
+      { amount: "5" },
+      undefined,
+    );
+
+    expect(result.success).toBe(false);
+    expect(before).not.toHaveBeenCalled();
+    expect(runSpy).not.toHaveBeenCalled();
+  });
+
+  it("a hook of a module that is not enabled does not make the command fail", async () => {
+    const before = vi.fn<CommandHook["before"]>(() => undefined);
+    hookStore.entries.push({
+      module: "ghost",
+      command: "probe.price",
+      hook: { id: "ghost.check", before },
+    });
+
+    const result = await runCommand(
+      priceCommand(CENTS),
+      { amount: "5" },
+      undefined,
+    );
+
+    expect(result).toEqual({ success: true, data: { amount: 500 } });
+    expect(before).not.toHaveBeenCalled();
+  });
+
+  it("another organization's id in a scoped field is refused, also when the schema changes its output", async () => {
+    const command = priceCommand(
+      z.object({
+        amount: z.coerce.number().transform((n) => n * 100),
+        workspaceId: z.string().meta({ organizationScoped: true }),
+      }),
+    );
+
+    const foreign = await runCommand(
+      command,
+      { amount: "5", workspaceId: "org-b" },
+      undefined,
+    );
+    const own = await runCommand(
+      command,
+      { amount: "5", workspaceId: "org-a" },
+      undefined,
+    );
+
+    expect(foreign).toEqual(FAILURE_RESULT);
+    expect(own.success).toBe(true);
+    expect(runInputs()).toStrictEqual([{ amount: 500, workspaceId: "org-a" }]);
+    expect(loggedErrors()).toEqual([
+      [
+        FAILURE,
+        "CommandError",
+        "organization-scoped field rejected for probe.price: workspaceId",
+      ],
+    ]);
+  });
+
+  it.each(ACCEPTED)(
+    "%s runs without a warning",
+    async (_case, schema, input, expected) => {
+      await runCommand(priceCommand(schema), input, undefined);
+
+      expect(runInputs()).toStrictEqual([expected]);
+      expect(mockLogger.warn).not.toHaveBeenCalled();
+    },
+  );
+
+  it("a hook returning a number for a text field is still blamed for it", async () => {
+    registerHook(() => ({ id: 42 }));
+
+    const result = await runCommand(
+      priceCommand(z.object({ id: z.string() })),
+      { id: "a" },
+      undefined,
+    );
+
+    expect(result).toEqual(FAILURE_RESULT);
+    expect(loggedErrors()).toEqual([[FAILURE, "CommandError", HOOK_ERROR]]);
+  });
+
+  test.prop([fc.string({ unit: "grapheme" })])(
+    "no text makes a command that cuts it fail",
+    async (code) => {
+      const result = await runCommand(
+        cachedCommand(CUT_AFTER_TRIM),
+        { code },
+        undefined,
+      );
+
+      expect(result.success).toBe(true);
+    },
+  );
+});
+
+describe("runCommand: the log of an input schema that changes its own output", () => {
+  it.each([
+    ["production", false],
+    ["production", true],
+    ["development", false],
+    ["development", true],
+  ])(
+    "has no input value in %s (with a hook: %s)",
+    async (environment, withHook) => {
+      vi.stubEnv("NODE_ENV", environment);
+      if (withHook) {
+        registerHook(() => undefined);
+      }
+
+      await runCommand(
+        priceCommand(
+          z.object({ token: z.string().transform((v) => `ref-${v}`) }),
+        ),
+        { token: "hidden-7731" },
+        undefined,
+      );
+
+      expect(logged()).toContain(OWN_OUTPUT_ERROR);
+      expect(logged()).not.toContain("hidden-7731");
+    },
+  );
 });
 
 describe("runCommand: an organization-scoped field behind the check", () => {
