@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
+import { mailTransportDescriptors } from "@/server-registry.generated";
 import { parseDotenv } from "../../../scripts/lib/architecture/dotenv";
 import {
   checkSelfhostCompose,
@@ -17,6 +18,11 @@ const ENV_FILE = ".env.selfhost.example";
 
 const MAIL_PROVIDER_ISSUE =
   ".env.selfhost.example: MAIL_PROVIDER: no mail provider configured for production: set SMTP_HOST, SMTP_URL or RESEND_API_KEY, or MAIL_PROVIDER=console to send no mail";
+
+const hasResend = mailTransportDescriptors.some(
+  ({ id, enabled }) => id === "resend" && enabled,
+);
+const knowsResend = mailTransportDescriptors.some(({ id }) => id === "resend");
 
 interface KitState {
   modules: Record<
@@ -1001,6 +1007,41 @@ describe("checkSelfhostEnvExample", () => {
     writeEnv(replaced(baseLines, "MAIL_PROVIDER", "MAIL_PROVIDER=console"));
     expect(checkSelfhostEnvExample(root)).toEqual([]);
   });
+
+  it.runIf(hasResend)(
+    "accepts MAIL_PROVIDER=resend with a key when a module brings Resend",
+    () => {
+      writeEnv([
+        ...replaced(baseLines, "MAIL_PROVIDER", "MAIL_PROVIDER=resend"),
+        "RESEND_API_KEY=re_own",
+      ]);
+      expect(checkSelfhostEnvExample(root)).toEqual([]);
+    },
+  );
+
+  it.runIf(hasResend)(
+    "accepts RESEND_API_KEY alone when a module brings Resend",
+    () => {
+      writeEnv([
+        ...replaced(baseLines, "MAIL_PROVIDER", "MAIL_PROVIDER="),
+        "RESEND_API_KEY=re_own",
+      ]);
+      expect(checkSelfhostEnvExample(root)).toEqual([]);
+    },
+  );
+
+  it.skipIf(knowsResend)(
+    "advises to add mail-resend when no module brings Resend",
+    () => {
+      writeEnv([
+        ...replaced(baseLines, "MAIL_PROVIDER", "MAIL_PROVIDER=resend"),
+        "RESEND_API_KEY=re_own",
+      ]);
+      expect(checkSelfhostEnvExample(root)).toEqual([
+        '.env.selfhost.example: MAIL_PROVIDER: mail transport "resend" is provided by module "mail-resend"; run npx gato add mail-resend',
+      ]);
+    },
+  );
 
   it("keeps a configured SMTP_HOST next to MAIL_PROVIDER=smtp", () => {
     writeEnv([...baseLines, "SMTP_HOST=mail.corp"]);

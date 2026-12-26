@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import dotenv from "dotenv";
 import { describe, expect, it } from "vitest";
+import { mailTransportDescriptors } from "@/server-registry.generated";
 import { EXAMPLE_BETTER_AUTH_SECRET, parseEnv } from "@gatojs/env";
 
 function readEnvExample(): string {
@@ -12,7 +13,9 @@ function readEnvExample(): string {
 describe(".env.example against the core env schema from @gatojs/env", () => {
   it("parses .env.example copied as .env", () => {
     const example = dotenv.parse(readEnvExample());
-    const e = parseEnv(example, []);
+    const e = parseEnv(example, [], {
+      mailTransports: mailTransportDescriptors,
+    });
     expect(e.DATABASE_URL).toBe(example.DATABASE_URL);
     expect(Object.keys(e)).not.toContain("RESEND_API_KEY");
   });

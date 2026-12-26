@@ -308,6 +308,7 @@ Seams:
 12. The same with `--event invoices.approved`, and `--kind create` -> no such line.
 13. `untranslatedLocalesNote(["en", "de"], ["en", "pl"])` -> `These languages start as English copies: de. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.`; `["de", "fr"]` -> the same with `de, fr`; `["en", "pl"]` -> `null`; an empty `shipped` list (unknown) -> `null`.
 14. The wizard with `--yes --locales en,de` -> prints the text of 13 once. With `--locales en` -> prints nothing about languages.
+15. The checks of `.env.example` and `.env.selfhost.example` (`scripts/lib/architecture/env-example.ts`, `selfhost.ts`) know the mail transports of the installed modules: with `mail-resend`, `MAIL_PROVIDER=resend` and `RESEND_API_KEY=re_own` -> no issue, and `RESEND_API_KEY` alone without `SMTP_URL` and `MAIL_PROVIDER` -> no issue. Without the module, `MAIL_PROVIDER=resend` -> `mail transport "resend" is provided by module "mail-resend"; run npx gato add mail-resend`.
 
 ### Mutations to kill
 
@@ -316,6 +317,7 @@ Seams:
 - The state is written in a dry run -> 8.
 - The hint is printed for every kind, or never -> 11, 12.
 - The note lists shipped languages, or appears for an empty list -> 13.
+- One of the two checks does not get the mail transports -> 15.
 
 Verify by hand: create a project from the checkout (`--source`), set `MULTI_ORG=true` in `.env.example`, run `npm run verify`. Then update the `saas` example to the new version: its two `ejected` entries can go.
 
@@ -324,7 +326,7 @@ Verify by hand: create a project from the checkout (`--source`), set `MULTI_ORG=
 - `gato generate`, `add`, `remove` and `update` rewrite the lines between `gato:modules:start` and `gato:modules:end`, so an edit there is lost.
 - A second line with the same name below `gato:modules:end` works. The last value wins in `dotenv` (Prisma, scripts), `@next/env`, `node --env-file`, `docker compose` and a shell. A line above the region loses to the region. `add`, `generate` and `update` keep the line, and `gato doctor --files` stays clean.
 - No general test forbids a repeated name. In a project with `uploads` and `jobs`, the shipped tests that mention `.env.example` passed with `S3_BUCKET`, `JOBS_CONCURRENCY` and `STORAGE_LOCAL_PATH` repeated.
-- **Known limit:** `src/features/jobs/__tests__/first-run-defaults.test.ts` requires exactly one line `JOBS_DB_POOL_MAX=20` in `.env.example` and in `.env.selfhost.example`, so a project with `jobs` cannot change this one default. The check of the shipped value belongs in `scripts/gato/__tests__/`; it needs a patch of `jobs`.
+- The check of the shipped `JOBS_DB_POOL_MAX=20` is in `scripts/gato/__tests__/`, so a project with `jobs` can change this default too (`jobs` 0.15.12).
 
 Gates: `npm run verify`; `npm run verify --prefix packages/gato-cli`; `npm run test:mutation:task --prefix packages/gato-cli -- src/commands/update.ts,src/scaffold/kinds/command.ts`; the same for `packages/create-gato-app` with `src/locale-code.ts`; the `gato-code-review` skill; `npx tsx scripts/gato/verify-assembled.ts`.
 

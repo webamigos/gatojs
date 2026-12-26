@@ -269,6 +269,30 @@ describe("the tests a project gets, with its own values", () => {
     expect(status).toBe(0);
   });
 
+  it("pass with Resend as the mail provider in both files", () => {
+    setVariables(".env.example", { MAIL_PROVIDER: "resend", SMTP_URL: "" });
+    addBelowModuleRegion(".env.example", ["RESEND_API_KEY=re_own"]);
+    setVariables(".env.selfhost.example", { MAIL_PROVIDER: "resend" });
+    addBelowModuleRegion(".env.selfhost.example", ["RESEND_API_KEY=re_own"]);
+
+    const { status, files, failures } = runTests(...SHIPPED_ENV_TESTS);
+
+    expect(failures).toEqual([]);
+    expect(files).toBe("11");
+    expect(status).toBe(0);
+  });
+
+  it("pass with RESEND_API_KEY alone in .env.example", () => {
+    setVariables(".env.example", { SMTP_URL: "" });
+    addBelowModuleRegion(".env.example", ["RESEND_API_KEY=re_own"]);
+
+    const { status, files, failures } = runTests(...SHIPPED_ENV_TESTS);
+
+    expect(failures).toEqual([]);
+    expect(files).toBe("11");
+    expect(status).toBe(0);
+  });
+
   it("fail and name MULTI_ORG when it is set to yes", () => {
     setVariables(".env.example", { MULTI_ORG: "yes" });
 
