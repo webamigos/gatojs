@@ -136,7 +136,7 @@ T1 to T5 do not need each other's code, so one that waits for an answer does not
 
 ## T1. `dev:local` creates the first migration of a project
 
-**Branch:** `fix/dev-local-first-migration` · Depends on: question 6 · Status: todo
+**Branch:** `fix/dev-local-first-migration` · Depends on: question 6 · Status: done
 
 Item 18.
 
