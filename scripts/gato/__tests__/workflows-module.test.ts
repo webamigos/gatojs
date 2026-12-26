@@ -38,8 +38,8 @@ describe("the workflows manifest", () => {
     });
   });
 
-  it("requires core 0.99.0 or newer", () => {
-    expect(manifest().requiresCore).toBe(">=0.99.0");
+  it("requires core 0.99.7 or newer", () => {
+    expect(manifest().requiresCore).toBe(">=0.99.7");
   });
 
   it("owns the schema and the feature", () => {
@@ -100,7 +100,7 @@ describe("workflows in the repository", () => {
     expect(state.modules.workflows?.manifest).toMatchObject({
       name: "workflows",
       version: "0.1.0",
-      requiresCore: ">=0.99.0",
+      requiresCore: ">=0.99.7",
     });
   });
 

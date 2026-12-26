@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.99.5",
+      "version": "0.99.7",
       "manifest": {
         "name": "core",
-        "version": "0.99.5",
+        "version": "0.99.7",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -887,7 +887,7 @@
         "version": "0.1.0",
         "description": "Statuses and transitions of a record, described in code, with a history of every change",
         "requires": [],
-        "requiresCore": ">=0.99.0",
+        "requiresCore": ">=0.99.7",
         "files": [
           "prisma/schema/workflows.prisma",
           "src/features/workflows/**"
