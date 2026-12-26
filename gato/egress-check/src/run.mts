@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 import { findEscapes, verdict } from "./capture.ts";
 import { fillEnv } from "./env-file.ts";
+import { retried } from "./retry.ts";
 import {
   runJobsScenario,
   runScenario,
@@ -324,7 +325,9 @@ async function ensureImage(reference: string): Promise<void> {
   });
   if (inspected.code !== 0) {
     console.log(`pulling ${reference}`);
-    await mustRun("docker", ["pull", reference]);
+    await retried(`docker pull ${reference}`, () =>
+      mustRun("docker", ["pull", reference]),
+    );
   }
 }
 
@@ -816,7 +819,9 @@ async function runSealed(
   options: Options,
 ): Promise<SealedRun> {
   console.log("creating the sealed stack");
-  await stack.compose(["up", "--no-start"]);
+  await retried("docker compose up --no-start", () =>
+    stack.compose(["up", "--no-start"]),
+  );
   await stack.compose(["up", "-d", "capture"]);
   const captureId = await stack.containerId("capture");
   await waitForCapture(captureId);
