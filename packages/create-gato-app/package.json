@@ -1,6 +1,6 @@
 {
   "name": "create-gato-app",
-  "version": "0.6.24",
+  "version": "0.6.25",
   "description": "Create a GatoJS project with one command. GatoJS is an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor.",
   "license": "Apache-2.0",
   "type": "module",
