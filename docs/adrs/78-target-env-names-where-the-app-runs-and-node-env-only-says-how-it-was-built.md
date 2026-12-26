@@ -94,3 +94,7 @@ answer; the deployment has to.
 - Spec [2026-11-29-dev-console.md](../specs/2026-11-29-dev-console.md), Part A; plan
   [2026-12-01-target-env.md](../plans/2026-12-01-target-env.md).
 - PRs #168 (schema and defaults), #170 (consumers), #171 (`doctor` line).
+
+## Amendment (command input check, 2026-12-26)
+
+- `src/shared/lib/commands/run-command.ts` has a second `NODE_ENV` switch: outside `NODE_ENV=production` a command whose input schema does not accept its own output fails, and in a built server without `before` hooks it runs with a warning ([ADR-62](62-gato-commands-run-through-define-command-with-before-hooks-only.md)). It stays on `NODE_ENV` because it asks whether the author is developing or testing the command, not which environment the built server is. The file was already on the allowlist.

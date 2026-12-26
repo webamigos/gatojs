@@ -359,11 +359,11 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/missing-env-
 
 ## T5. A command input that cannot be parsed twice fails with a clear error
 
-**Branch:** `fix/command-input-parsed-twice` · Depends on: question 4 · Status: todo
+**Branch:** `fix/command-input-parsed-twice` · Depends on: question 4 · Status: done
 
 Item 11.
 
-Versions: `core` minor (0.101.0 after T4), with a release note: see "Release note" below.
+Versions: `core` minor (0.99.8 -> 0.100.0), with a release note: see "Release note" below.
 
 `runCommand` parses the input, lets the hooks of other modules change it, and parses it again. This stays: a hook must not bypass the validation. New is a check **before** the hooks that the schema gives the same value for its own output. It runs in every command, with or without hooks, so the author sees the error during development and not months later, when another module adds a hook.
 

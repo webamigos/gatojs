@@ -49,6 +49,7 @@ import {
   type CommandSchema,
   type SelfCommandHook,
 } from "./define-command";
+import { repeatableInputError, warnOncePerCommand } from "./repeatable-input";
 
 type AnyCommand = Command<CommandSchema, OperationResult<unknown>, EventName>;
 
@@ -220,6 +221,21 @@ async function parseInput(
   return parsed;
 }
 
+function inputWithoutHooks(
+  command: AnyCommand,
+  input: CommandInput,
+): CommandInput {
+  const error = repeatableInputError(command, input);
+  if (error === null) {
+    return input;
+  }
+  if (process.env.NODE_ENV !== "production") {
+    throw error;
+  }
+  warnOncePerCommand(command.key, error.message);
+  return input;
+}
+
 async function inputAfterHooks<C>(
   command: AnyCommand,
   hooks: readonly BeforeHook<C>[],
@@ -228,6 +244,14 @@ async function inputAfterHooks<C>(
   trace: CommandTrace,
 ): Promise<CommandInput> {
   trace.parsed(input);
+  if (hooks.length === 0) {
+    return trace.step("reparse", () => inputWithoutHooks(command, input));
+  }
+  const error = repeatableInputError(command, input);
+  if (error !== null) {
+    trace.rejectedAt("reparse");
+    throw error;
+  }
   let current = input;
   for (const hook of hooks) {
     const before = current;
