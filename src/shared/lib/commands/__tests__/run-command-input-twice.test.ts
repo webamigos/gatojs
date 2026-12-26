@@ -429,6 +429,25 @@ const ATTACHMENT = new File(["report"], "report.txt", { type: "text/plain" });
 const FORM = new FormData();
 FORM.set("attachment", ATTACHMENT);
 
+function hasInvalidDate(value: unknown): boolean {
+  return inspect(value, {
+    depth: Infinity,
+    maxArrayLength: Infinity,
+  }).includes("Invalid Date");
+}
+
+// WHY: on Node 22 isDeepStrictEqual says that two invalid dates differ, wherever they are.
+const valueWithoutInvalidDate = fc
+  .anything({
+    withBigInt: true,
+    withDate: true,
+    withMap: true,
+    withSet: true,
+    withSparseArray: true,
+    withTypedArray: true,
+  })
+  .filter((value) => !hasInvalidDate(value));
+
 type AcceptedCase = [string, CommandSchema, unknown, unknown];
 
 const ACCEPTED: AcceptedCase[] = [
@@ -542,6 +561,34 @@ const ACCEPTED: AcceptedCase[] = [
     z.object({ ratio: z.unknown().transform(Number) }),
     { ratio: "none" },
     { ratio: Number.NaN },
+  ],
+  [
+    "NaN in the keys of a Map and the members of a Set",
+    z.object({ seen: z.any().transform((v) => structuredClone(v)) }),
+    {
+      seen: [
+        new Map<unknown, number>([
+          [Number.NaN, 1],
+          [{ ratio: Number.NaN }, 2],
+        ]),
+        new Set([Number.NaN, [Number.NaN]]),
+      ],
+    },
+    {
+      seen: [
+        new Map<unknown, number>([
+          [Number.NaN, 1],
+          [{ ratio: Number.NaN }, 2],
+        ]),
+        new Set([Number.NaN, [Number.NaN]]),
+      ],
+    },
+  ],
+  [
+    "an invalid date the schema passes on",
+    z.object({ due: z.any() }),
+    { due: new Date(Number.NaN) },
+    { due: new Date(Number.NaN) },
   ],
   [
     "minus zero",
@@ -729,16 +776,7 @@ describe("runCommand: an input schema that accepts its own output", () => {
     },
   );
 
-  test.prop([
-    fc.anything({
-      withBigInt: true,
-      withDate: true,
-      withMap: true,
-      withSet: true,
-      withSparseArray: true,
-      withTypedArray: true,
-    }),
-  ])(
+  test.prop([valueWithoutInvalidDate])(
     "no value is refused by a schema that returns an equal copy each time",
     async (value) => {
       const result = await runCommand(

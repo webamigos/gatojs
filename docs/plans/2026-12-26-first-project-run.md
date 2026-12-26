@@ -455,6 +455,7 @@ The command is `probe.price`, and `run` returns its input. `NODE_ENV` is `test` 
 - A value made on each parse, such as `crypto.randomUUID()` or `new Date()` inside a `.transform()`, counts as a change. It is an error in development, and in production only with an enabled hook. A generated `.default()` keeps working.
 - A `.transform()` that changes the object of a `z.date()` in place runs twice in silence, also in production: both parses share one object, so the comparison sees no difference. `z.coerce.date()` makes a new object and is caught.
 - The check sees only the value of the call. `0 * 100` is `0`, so the schema of 1 passes for `0`; a hook that then sets `5` gives `500`.
+- On Node 22 `isDeepStrictEqual` says that two separate invalid dates differ, wherever they are (a field, a list, a Map key or value, a Set member), so a `.transform()` that makes an invalid `Date` on each parse fails the check; `z.date()` and `z.coerce.date()` refuse an invalid date before that, `NaN` is equal everywhere, and Node 24 says the dates are equal.
 - In production without hooks a schema that fails the check keeps working, until a module with a hook for that command is enabled. The warning in the log says so in advance.
 
 ### Release note
