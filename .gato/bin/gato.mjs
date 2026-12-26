@@ -23360,7 +23360,7 @@ function schemaChanged(base, target) {
   return [...paths].filter((path2) => path2.startsWith(SCHEMA_PREFIX)).some((path2) => {
     const before = base.files.get(path2)?.content;
     const after = target.files.get(path2)?.content;
-    return !before || !after || !before.equals(after);
+    return !before || !after || contentHash(path2, before) !== contentHash(path2, after);
   });
 }
 function newEnvNames(base, target) {

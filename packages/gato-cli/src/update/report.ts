@@ -1,3 +1,4 @@
+import { contentHash } from "../assemble/hash.js";
 import { compareCodePoint } from "../compare.js";
 import type { PlanAction, PlannedFile, UpdatePlan } from "./plan.js";
 import type { SourceSnapshot } from "./snapshot.js";
@@ -60,7 +61,11 @@ function schemaChanged(base: SourceSnapshot, target: SourceSnapshot): boolean {
     .some((path) => {
       const before = base.files.get(path)?.content;
       const after = target.files.get(path)?.content;
-      return !before || !after || !before.equals(after);
+      return (
+        !before ||
+        !after ||
+        contentHash(path, before) !== contentHash(path, after)
+      );
     });
 }
 
