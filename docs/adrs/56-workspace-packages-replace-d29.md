@@ -67,6 +67,9 @@ could hold a package: the `Dockerfile` copied only the root `package.json` and l
   failed in every project created without `--cli-source`. Rewriting the lockfile was chosen over not copying it:
   the project keeps the dependency versions the kit was tested with, and `npm ci` in its Docker build stays
   reproducible.
+  Amended 2026-12-26: this is about the tool workspaces and links to them. A project lockfile does list the `gato-cli`
+  package from npm. npm writes that entry: `npm install`, or `npm install --package-lock-only` with
+  `create-gato-app --skip-install`, because `npm ci` fails without it.
 
 ## Enforcement
 
