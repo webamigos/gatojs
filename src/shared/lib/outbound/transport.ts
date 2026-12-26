@@ -46,6 +46,7 @@ export interface OutboundIo {
 }
 
 const SWITCHING_PROTOCOLS = 101;
+const MAX_TRIED_ADDRESSES = 4;
 const MIN_ADDRESS_ATTEMPT_MS = 10;
 const TLS_ERROR_CODE = /CERT|TLS|SSL|EPROTO|UNABLE_TO|INVALID_CA/;
 
@@ -76,6 +77,18 @@ async function resolveCheckedAddresses(
     throw new SafeFetchError("dns");
   }
   return [first, ...others];
+}
+
+function addressesToTry([
+  first,
+  ...others
+]: CheckedAddresses): CheckedAddresses {
+  const next = others.slice(0, MAX_TRIED_ADDRESSES - 1);
+  const otherFamily = others.find(({ family }) => family !== first.family);
+  if (otherFamily === undefined || next.includes(otherFamily)) {
+    return [first, ...next];
+  }
+  return [first, ...next.slice(0, -1), otherFamily];
 }
 
 function lookupPinnedTo(pinned: CheckedAddresses): LookupFunction {
@@ -264,7 +277,7 @@ export async function openOutbound(
       );
       signal.throwIfAborted();
       return sendTo(
-        addresses,
+        addressesToTry(addresses),
         request,
         limits.connectTimeoutMs,
         signal,
