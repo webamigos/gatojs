@@ -83,6 +83,20 @@ async function run(
   };
 }
 
+async function withListener<T>(action: (port: number) => Promise<T>) {
+  let connections = 0;
+  const server = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const result = await action((server.address() as AddressInfo).port);
+  server.close();
+  await once(server, "close");
+  return { connections, result };
+}
+
 describe("a script on the database", { timeout: TIMEOUT }, () => {
   it("admin-create.ts names the invalid variables and then prints the hint in a folder without .env", async () => {
     const { status, errorLines } = await run(...ADMIN_CREATE);
@@ -142,22 +156,32 @@ describe("a script on the database", { timeout: TIMEOUT }, () => {
         if (content !== null) {
           fs.writeFileSync(path.join(folder, ".env"), content);
         }
-        let connections = 0;
-        const server = createServer((socket) => {
-          connections += 1;
-          socket.destroy();
-        });
-        server.listen(0, "127.0.0.1");
-        await once(server, "listening");
-
-        const { status } = await run(script, args, {
-          PGPORT: String((server.address() as AddressInfo).port),
-        });
-        server.close();
-        await once(server, "close");
+        const { connections, result } = await withListener((port) =>
+          run(script, args, { PGPORT: String(port) }),
+        );
 
         expect(connections).toBe(0);
-        expect(status).toBe(1);
+        expect(result.status).toBe(1);
+      },
+    );
+  });
+
+  describe.each(["the shell", ".env"])("with DATABASE_URL in %s", (place) => {
+    it.each(SCRIPTS_WITH_PRISMA_ONLY)(
+      "%s goes on and connects to that database",
+      async (script, args) => {
+        const { connections, result } = await withListener((port) => {
+          const url = `postgresql://127.0.0.1:${port}/x`;
+          if (place === "the shell") {
+            return run(script, args, { DATABASE_URL: url });
+          }
+          fs.writeFileSync(path.join(folder, ".env"), `DATABASE_URL=${url}\n`);
+          return run(script, args);
+        });
+
+        expect(connections).toBeGreaterThan(0);
+        expect(result.stderr).not.toContain("DATABASE_URL is not set");
+        expect(result.status).toBe(1);
       },
     );
   });
@@ -173,6 +197,7 @@ describe("a script on the database", { timeout: TIMEOUT }, () => {
       const { status, stderr } = await run(script, args);
 
       expect(stderr).not.toBe("");
+      expect(stderr).not.toContain("DATABASE_URL is not set");
       expect(stderr).not.toContain("There is no .env file");
       expect(status).toBe(1);
     },
@@ -186,6 +211,7 @@ describe("a script on the database", { timeout: TIMEOUT }, () => {
       });
 
       expect(stderr).not.toBe("");
+      expect(stderr).not.toContain("DATABASE_URL is not set");
       expect(stderr).not.toContain("There is no .env file");
       expect(status).toBe(1);
     },
