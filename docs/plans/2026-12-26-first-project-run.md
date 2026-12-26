@@ -2,7 +2,7 @@
 
 Source request: the owner, 2026-12-26. Building the five projects of [gatojs-examples](https://github.com/webamigos/gatojs-examples) showed problems that everybody meets in a first project. Check each one in the code and plan the fixes that are worth it. No spec. Base: `main` at `d49212e2` (GatoJS 0.144.1). Task mode: strict (`npm run task:mode`).
 
-Integration branch: none. Status: proposed, waits for the owner's answers (see "Questions for the owner").
+Integration branch: none. Status: accepted by the owner on 2026-12-26.
 
 ## Goal
 
@@ -104,6 +104,8 @@ Checked in a temporary PostgreSQL 16 with the GatoJS schema:
 - `migrate deploy` on a pushed database fails with `P3005`. This is what a second person gets who used `db push` before the first one committed migrations.
 
 ## Questions for the owner
+
+Answered on 2026-12-26: every recommendation below is accepted.
 
 1. **Item 5:** may `.env.example` and `.env.selfhost.example` belong to the project, merged by `gato update` (option A)? Recommended: **yes**. T3 depends on it.
 2. **Item 5:** should the wizard ask about organizations and sign-up already before 1.0? Recommended: **no**, after 1.0.
