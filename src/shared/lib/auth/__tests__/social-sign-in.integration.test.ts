@@ -598,6 +598,137 @@ describe("invitation hint on invite-only social sign-up", () => {
   });
 });
 
+describe("invitation page as the callback URL of an invite-only social sign-up", () => {
+  async function inviteToBothOrganizations(): Promise<void> {
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+      role: "member",
+      createdAt: new Date("2026-12-10T00:00:00.000Z"),
+    });
+    await invite({
+      id: INV_B,
+      organizationId: world.orgB,
+      email: "new@example.com",
+      role: "admin",
+      createdAt: new Date("2026-12-12T00:00:00.000Z"),
+    });
+  }
+
+  it.each([
+    [
+      "the link value",
+      () =>
+        `/accept-invitation/${createInvitationLinkValue({ id: INV_B, email: "new@example.com" })}`,
+    ],
+    ["a bare id under a locale", () => `/en/accept-invitation/${INV_B}`],
+  ])(
+    "a verified address with %s of the newer invitation joins only that organization",
+    async (_label, callbackURL) => {
+      await inviteToBothOrganizations();
+
+      await signInWithStub({ callbackURL: callbackURL() });
+
+      expect(await membershipsOf("new@example.com")).toEqual([
+        { organizationId: world.orgB, role: "admin" },
+      ]);
+      expect(await statusOf(INV_B)).toBe("accepted");
+      expect(await statusOf(INV_A)).toBe("pending");
+    },
+  );
+
+  it("an unverified provider email with its own link value is refused with email_not_verified", async () => {
+    stubProfile.emailVerified = false;
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+    });
+
+    const { callback } = await signInWithStub({
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({ id: INV_A, email: "new@example.com" })}`,
+    });
+
+    expect(errorOf(callback)).toBe("email_not_verified");
+    expect(
+      await prisma.user.count({ where: { email: "new@example.com" } }),
+    ).toBe(0);
+    expect(await membershipsOf("new@example.com")).toEqual([]);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
+
+  it("another address's invitation is not used and the own invitation wins", async () => {
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+    });
+    await invite({
+      id: INV_OTHER,
+      organizationId: world.orgB,
+      email: "other@example.com",
+      role: "admin",
+    });
+
+    await signInWithStub({
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({ id: INV_OTHER, email: "other@example.com" })}`,
+    });
+
+    expect(await membershipsOf("new@example.com")).toEqual([
+      { organizationId: world.orgA, role: "member" },
+    ]);
+    expect(await statusOf(INV_A)).toBe("accepted");
+    expect(await statusOf(INV_OTHER)).toBe("pending");
+  });
+
+  it("another address's invitation does not let an uninvited address in", async () => {
+    await invite({
+      id: INV_OTHER,
+      organizationId: world.orgB,
+      email: "other@example.com",
+    });
+
+    const { callback } = await signInWithStub({
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({ id: INV_OTHER, email: "other@example.com" })}`,
+    });
+
+    expect(errorOf(callback)).toBe("SIGNUP_DISABLED");
+    expect(
+      await prisma.user.count({ where: { email: "new@example.com" } }),
+    ).toBe(0);
+    expect(await statusOf(INV_OTHER)).toBe("pending");
+  });
+
+  it("a person who already has an account signs in without joining, and the invitation stays pending", async () => {
+    const userId = await localUser({
+      email: "new@example.com",
+      emailVerified: true,
+    });
+    await linkStubAccount(userId);
+    await prisma.member.create({
+      data: { userId, organizationId: world.orgB, role: "member" },
+    });
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+      role: "admin",
+    });
+
+    const { callback } = await signInWithStub({
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({ id: INV_A, email: "new@example.com" })}`,
+    });
+
+    expect(errorOf(callback)).toBeNull();
+    expect(await sessionsOf(userId)).toBe(1);
+    expect(await membershipsOf("new@example.com")).toEqual([
+      { organizationId: world.orgB, role: "member" },
+    ]);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
+});
+
 describe("the ID token form of /sign-in/social", () => {
   it.each([false, true])(
     "is refused with 400 SOCIAL_ID_TOKEN_NOT_SUPPORTED, no user and no session (AUTH_PUBLIC_SIGNUP=%s)",

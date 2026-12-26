@@ -11,6 +11,7 @@ export interface ReceivedRequest {
 export interface LocalServer {
   port: number;
   received: ReceivedRequest[];
+  connectionCount: () => number;
   firstRequest: Promise<void>;
   firstSocketClosed: Promise<void>;
   stop: () => Promise<void>;
@@ -18,8 +19,10 @@ export interface LocalServer {
 
 export async function startLocalServer(
   answer: (response: http.ServerResponse) => void,
+  host = "127.0.0.1",
 ): Promise<LocalServer> {
   const received: ReceivedRequest[] = [];
+  let connections = 0;
   const requestArrived = Promise.withResolvers<void>();
   const socketClosed = Promise.withResolvers<void>();
 
@@ -38,15 +41,17 @@ export async function startLocalServer(
     });
   });
   server.on("connection", (socket) => {
+    connections += 1;
     socket.on("close", () => socketClosed.resolve());
   });
   await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
+    server.listen(0, host, resolve);
   });
 
   return {
     port: (server.address() as AddressInfo).port,
     received,
+    connectionCount: () => connections,
     firstRequest: requestArrived.promise,
     firstSocketClosed: socketClosed.promise,
     stop: () =>

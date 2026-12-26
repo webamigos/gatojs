@@ -430,7 +430,7 @@ describe("safeFetch: DNS rebinding", () => {
     expect(lookup).toHaveBeenCalledTimes(1);
   });
 
-  it("two public answers connect to the first one only", async () => {
+  it("two public answers are both offered to Node in their order, the first one first", async () => {
     const { connectedAddresses, requests } = send({
       lookup: lookupReturning(PUBLIC_V4, OTHER_PUBLIC_V4),
     });
@@ -446,6 +446,7 @@ describe("safeFetch: DNS rebinding", () => {
     expect(connectedAddresses).toEqual(["93.184.215.14"]);
     expect(every.mock.calls[0][1]).toEqual([
       { address: "93.184.215.14", family: 4 },
+      { address: "93.184.215.15", family: 4 },
     ]);
   });
 

@@ -1,21 +1,12 @@
 import { sameEmail } from "@/shared/lib/email-filter";
 import { prisma } from "@/shared/lib/prisma";
-import { readInvitationLinkValue } from "./invitation-link-value";
+import { invitationLinkFromNext } from "./invitation-link-from-next";
 import { magicLinkTokenDigest } from "./magic-link-preview";
-import { nextDestination } from "./safe-next-path";
-
-const INVITATION_PAGE = "/accept-invitation/";
 
 const HINT_PREFIX = "magic-link-invitation:";
 
 export function invitationIdFromNext(next: string): string | null {
-  const { path } = nextDestination(next);
-  if (!path.startsWith(INVITATION_PAGE)) {
-    return null;
-  }
-  return (
-    readInvitationLinkValue(path.slice(INVITATION_PAGE.length))?.id ?? null
-  );
+  return invitationLinkFromNext(next)?.id ?? null;
 }
 
 export function magicLinkInvitationHintIdentifier(token: string): string {
