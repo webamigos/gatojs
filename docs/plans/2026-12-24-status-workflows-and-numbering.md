@@ -657,8 +657,8 @@ Every error starts with `workflow requests.request: `.
 
 **Seams**
 
-- `applyTransition(tx, workflow, actor, input): Promise<StatusTransition>`. Throws a `DomainError` with a code. For a project command that changes more than the status in one transaction.
-- `runTransition(workflow, context: OrgContext, input, announce): Promise<OperationResult<StatusTransition>>`. Opens the transaction, applies, calls `announce(tx, change)`, commits, writes the audit row.
+- `applyTransition(tx, workflow, actor, input): Promise<StatusTransition>`. Throws a `DomainError` with a code. For a project command that changes more than the status in one transaction. With the context of a job outside a job it throws a plain `Error` before the first query, like `runSystemTransition`; the context of a person is not affected.
+- `runTransition(workflow, context: OrgContext, input, announce): Promise<OperationResult<StatusTransition>>`. Opens the transaction, applies, calls `announce(tx, change)`, commits, writes the audit row. The audit row uses the user id that was checked inside the transaction, so nothing is read after the commit and a database failure there does not stop `afterCommit`. Neither the result nor the event has this id.
 - `runSystemTransition(workflow, ctx: OrganizationJobContext, input, announce)`: the same for a job.
 - `announce(tx, change)` returns nothing (`emit` of a command) or `{ afterCommit }` (`emitEvent` in a job); the engine calls `afterCommit` after the commit.
 - `startWorkflow(tx, workflow, actor, recordId): Promise<void>`.
@@ -672,10 +672,13 @@ Every error starts with `workflow requests.request: `.
 3. `blockedWhenImpersonating` → `core.impersonation-blocked`.
 4. `reason: "required"` and no text → `workflows.reason-required`.
 5. `input.from` is not in `from` → `workflows.transition-not-allowed`.
-6. `updateMany({ where: { id, organizationId, [field]: input.from }, data: { [field]: to } })`. If the count is 0: the record exists in this organization → `workflows.status-changed`, else `workflows.record-not-found`.
-7. Read the record. The row is locked by step 6. Call `refuse` with the record as it was, with the old status. A code → throw it.
-8. Insert `StatusChange`.
-9. `onTransition(tx, change)`.
+6. Only when the transition has `refuse`: read the record and keep its `updatedAt`, if the model has a field with this name. The record does not exist → `workflows.record-not-found`.
+7. `updateMany({ where: { id, organizationId, [field]: input.from }, data: { [field]: to } })`. If the count is 0: the record exists in this organization → `workflows.status-changed`, else `workflows.record-not-found`.
+8. Read the record. The row is locked by step 7. Call `refuse` with this record, the old status and the `updatedAt` from step 6. A code → throw it.
+9. Insert `StatusChange`.
+10. `onTransition(tx, change)`.
+
+The name `updatedAt` is the convention: the update in step 7 sets an `@updatedAt` field, so without step 6 `refuse` would always see the current time. A field with `@updatedAt` and another name shows the time of this transition.
 
 `api.ts` must load in the worker: no import of Next, React or `src/shared/lib/commands/command-errors.ts` (it imports `next-intl/server`). Throw `new DomainError(code, { code })` from `src/shared/utils/error-handling.ts`.
 

@@ -1,3 +1,4 @@
+import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import type {
   StatusTransition,
   TransitionInput,
@@ -7,11 +8,30 @@ import type {
   WorkflowTransaction,
   WorkflowTransition,
 } from "../define-workflow";
-import type { TransitionActor } from "./actor";
+import { isJob, type TransitionActor } from "./actor";
 import { refusal } from "./refusal";
 import { addStatusChange } from "./status-history";
-import { moveStatus, readRecord, recordKey } from "./status-model";
+import {
+  moveStatus,
+  readRecord,
+  recordKey,
+  type WorkflowRecord,
+} from "./status-model";
 import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
+
+export interface AppliedTransition {
+  change: StatusTransition;
+  actorUserId: string | null;
+}
+
+// WHY: a job skips the permission check, so a request must not get in with a made-up context.
+function assertJobContextInJob(actor: TransitionActor): void {
+  if (isJob(actor) && !isInJobScope()) {
+    throw new Error(
+      "applyTransition with the context of a job works only inside a job",
+    );
+  }
+}
 
 function declaredTransition(
   { transitions }: Workflow,
@@ -40,6 +60,14 @@ function acceptedReason(
   return rule === undefined ? null : reason;
 }
 
+function lastChange(
+  record: WorkflowRecord | undefined,
+): Readonly<Record<string, unknown>> {
+  return record !== undefined && "updatedAt" in record
+    ? { updatedAt: record.updatedAt }
+    : {};
+}
+
 async function moveRecord(
   tx: WorkflowTransaction,
   workflow: Workflow,
@@ -48,6 +76,8 @@ async function moveRecord(
   { recordId, from }: TransitionInput,
 ): Promise<void> {
   const key = recordKey(actor, recordId);
+  // WHY: the update below sets an @updatedAt field, so refuse would see the time of this change.
+  const before = transition.refuse && (await readRecord(tx, workflow, key));
   const moved = await moveStatus(tx, workflow, key, {
     from,
     to: transition.to,
@@ -58,16 +88,21 @@ async function moveRecord(
   }
   // WHY: asked after the update, because only then is the row locked against other changes.
   assertNotRefused(
-    recordRefusal(transition, { ...record, [workflow.field]: from }, actor),
+    recordRefusal(
+      transition,
+      { ...record, ...lastChange(before), [workflow.field]: from },
+      actor,
+    ),
   );
 }
 
-export async function applyTransition(
+export async function applyTransitionWithActor(
   tx: WorkflowTransaction,
   workflow: Workflow,
   actor: TransitionActor,
   input: TransitionInput,
-): Promise<StatusTransition> {
+): Promise<AppliedTransition> {
+  assertJobContextInJob(actor);
   const { recordId, transition: name, from } = input;
   const transition = declaredTransition(workflow, name);
   assertNotRefused(actorRefusal(transition, actor));
@@ -95,5 +130,15 @@ export async function applyTransition(
     organizationId: actor.organizationId,
     actorUserId,
   });
+  return { change, actorUserId };
+}
+
+export async function applyTransition(
+  tx: WorkflowTransaction,
+  workflow: Workflow,
+  actor: TransitionActor,
+  input: TransitionInput,
+): Promise<StatusTransition> {
+  const { change } = await applyTransitionWithActor(tx, workflow, actor, input);
   return change;
 }
