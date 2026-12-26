@@ -699,6 +699,34 @@ describe("invitation page as the callback URL of an invite-only social sign-up",
     ).toBe(0);
     expect(await statusOf(INV_OTHER)).toBe("pending");
   });
+
+  it("a person who already has an account signs in without joining, and the invitation stays pending", async () => {
+    const userId = await localUser({
+      email: "new@example.com",
+      emailVerified: true,
+    });
+    await linkStubAccount(userId);
+    await prisma.member.create({
+      data: { userId, organizationId: world.orgB, role: "member" },
+    });
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+      role: "admin",
+    });
+
+    const { callback } = await signInWithStub({
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({ id: INV_A, email: "new@example.com" })}`,
+    });
+
+    expect(errorOf(callback)).toBeNull();
+    expect(await sessionsOf(userId)).toBe(1);
+    expect(await membershipsOf("new@example.com")).toEqual([
+      { organizationId: world.orgB, role: "member" },
+    ]);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
 });
 
 describe("the ID token form of /sign-in/social", () => {
