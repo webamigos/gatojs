@@ -2,7 +2,7 @@
 
 Source request: the owner, 2026-12-26. Merging to `main` releases GatoJS at once, but `gato-cli` and `create-gato-app` reach npm later, after a tag pushed by hand and an approval on npm. In between, `npx gato update` fails with `ETARGET`. The approval on npm must stay. No spec. Base: `main` at `82439c6`. Task mode: strict.
 
-Integration branch: none. Status: proposed, waits for the owner's decision.
+Integration branch: none. Status: accepted by the owner on 2026-12-26.
 
 ## Recommendation
 
@@ -56,7 +56,7 @@ It is not a single case. Times are UTC, from the release commits and the npm reg
 
 ## Decisions for the owner
 
-1. **Do urgent fixes wait too?** The plan says yes and has no override: an override would release exactly the broken combination. The way out is to approve the package, or to revert the CLI change.
+1. **Do urgent fixes wait too?** Decided 2026-12-26: yes. The plan says so and has no override: an override would release exactly the broken combination. The way out is to approve the package, or to revert the CLI change.
 2. **Should the tag be pushed automatically?** Not in this plan. A forgotten tag now holds the release instead of breaking updates, and the run prints the commands. It can be a later step.
 
 ## Process per task
