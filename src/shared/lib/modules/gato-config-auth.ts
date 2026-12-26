@@ -1,4 +1,7 @@
-import { SOCIAL_PROVIDER_IDS, socialProviderEnvNames } from "@gatojs/env";
+import {
+  SOCIAL_PROVIDER_IDS,
+  socialProviderEnvNames,
+} from "@gatojs/env/social-providers";
 import { isSensitiveKey } from "@/shared/lib/redaction/sensitive-keys";
 import type { GatoConfig } from "./gato-config";
 
