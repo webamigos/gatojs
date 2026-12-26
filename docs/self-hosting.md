@@ -275,7 +275,8 @@ is `none` and entries go to OTLP only. Entries are redacted before they are writ
   `minio-init` creates the bucket `S3_BUCKET`, then stays up and reports healthy, so `--wait` returns only once the
   bucket exists. MinIO keeps its data in `./volumes/minio` next to the Compose file (a
   bind mount, because a module region cannot declare a named volume). Every later `dc` command needs `--profile s3`
-  too, or it ignores the MinIO services.
+  too, or it ignores the MinIO services. `npm run dev:local -- --reset` in the same directory empties `./volumes/minio`
+  too, when this MinIO is stopped: keep the self-hosted stack in its own checkout.
 
 - **An external S3 store:** set `STORAGE_PROVIDER=s3`, the keys and `S3_ENDPOINT`, `S3_REGION`, `S3_FORCE_PATH_STYLE`
   from the [preset table](https://docs.gatojs.com/deployment/file-storage#s3-presets) (AWS S3, Cloudflare R2, Scaleway, Backblaze B2, MinIO,

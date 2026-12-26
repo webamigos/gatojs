@@ -11,7 +11,7 @@ Thanks for your interest. GatoJS is a Next.js starter kit: a working application
 3. `npm run dev:local` creates `.env`, starts the stack in its own Compose project on free ports, applies the schema, and starts the app (plus the worker when `jobs` is installed). If `npm run dev` finds no database, it prints a hint to use `dev:local`.
 4. In a second terminal: `npm run admin:create -- --email you@example.com --role superadmin` (the password is printed once).
 5. Open the URLs the command prints: the app, Mailpit UI and, with `jobs`, the jobs admin.
-6. `npm run dev:local -- --down` stops the containers (data kept); `npm run dev:local -- --reset` also deletes the local data after confirmation (`--yes` skips the question): it empties `postgres`, `redis`, `minio` and `uploads` in `volumes/`. It refuses to run when `volumes` or one of these folders is a symbolic link.
+6. `npm run dev:local -- --down` stops the containers (data kept); `npm run dev:local -- --reset` also deletes the local data after confirmation (`--yes` skips the question): it empties `postgres`, `redis`, `minio` and `uploads` in `volumes/`. It stops without deleting when `volumes` or one of these folders is a symbolic link, or when another running container uses them (for example one started with plain `docker compose up -d`).
 
 The getting-started guide is https://docs.gatojs.com/quickstart.
 
