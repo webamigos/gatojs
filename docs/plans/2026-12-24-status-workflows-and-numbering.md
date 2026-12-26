@@ -1,12 +1,26 @@
 # Status workflows and document numbering: plan
 
-Status: **accepted by the owner on 2026-12-24**, with every recommendation in "Questions for the owner". Spec: [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md), sections 1 and 2 only. The owner accepted that scope on 2026-12-22. Everything else in the spec is out.
+Status: **accepted by the owner on 2026-12-24**, with every recommendation in "Questions for the owner". N1 to N3 are released, W1 to W6 are done and wait for the release. Decisions: [ADR-116](../adrs/116-a-document-number-comes-from-a-counter-row-in-the-callers-transaction-and-the-database-decides-about-uniqueness.md) and [ADR-118](../adrs/118-a-status-change-is-an-update-with-a-condition-on-the-old-status-made-by-one-engine-through-the-projects-own-command.md). Spec: [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md), sections 1 and 2 only. The owner accepted that scope on 2026-12-22. Everything else in the spec is out.
 
 Base when written: `afba83b9` (branch `feat/lists-last-gaps`, GatoJS 0.134.0, core 0.89.0, audit-logs 0.13.0, gato-cli 0.41.0, create-gato-app 0.6.16, `gatoFormat` 25). Line numbers are from it. Task mode: strict.
 
 Integration branches: `feat/numbering` for N1 to N3, `feat/workflows` for W1 to W6. Both start from `origin/main`. `main` gets each module once, complete.
 
 **Changes after the plan was accepted (numbering).** A manual number may be at most `maxSkip` (default 10,000) ahead of the counter; a larger one is refused with `numbering.number-too-far-ahead`. A period without free numbers gives `numbering.numbers-used-up`. Two keys with the same model, field and format are refused. The functions that move the counter do not accept the root Prisma client, only a transaction. Where a task below says something else, this paragraph is right.
+
+**Changes after the plan was accepted (workflows).** Where a decision or a task below says something else, this list is right.
+
+- `refuse` gets the old status and the `updatedAt` from before the change. The name `updatedAt` is the convention.
+- `onTransition(tx, change, { organizationId, actorUserId })` has a third argument.
+- `auditTransition(workflow, actor, change)` is part of `api.ts`, for a command that uses `applyTransition`.
+- `runSystemTransition` returns the `StatusTransition`, not an `OperationResult`, and throws its refusals. Like `applyTransition` with the context of a job, it works only inside a job.
+- In a job the callback must return the result of `emitEvent`; the types check it. In `runTransition` it may return nothing, because `emit` of a command returns nothing. A project that calls `emitEvent` there must return its result, otherwise `afterCommit` is lost.
+- The user of a job was deleted in the meantime: `actorUserId` is empty in the history and in the audit log.
+- `Member`, `StatusChange` and the field `Invitation.role` cannot be used in a workflow. Several workflows on one model and field are allowed; a record belongs to one of them.
+- A change in service mode shows only "Support" in the history, without a name. A change during impersonation shows the name of the account and "Support" (D11).
+- A project deletes the record first and then its history, in one transaction (D8).
+- The menu stays disabled until the page has refreshed, and `TransitionActions` has an optional `recordLabel`.
+- Two more texts: `workflows.errors.reason-too-long` and `workflows.history-changed-to`.
 
 ## The plan in short
 
@@ -372,12 +386,14 @@ Texts of the two modules. The labels of a project's statuses and transitions are
 | `workflows.errors.status-changed`         | Status zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie | The status has changed in the meantime. Check it and try again |
 | `workflows.errors.transition-not-allowed` | Tej zmiany nie można wykonać w obecnym statusie                  | This change is not possible in the current status              |
 | `workflows.errors.reason-required`        | Podaj powód                                                      | Enter a reason                                                 |
+| `workflows.errors.reason-too-long`        | Powód może mieć najwyżej 1000 znaków                             | The reason can have at most 1,000 characters                   |
 | `workflows.change-status`                 | Zmień status                                                     | Change status                                                  |
 | `workflows.change-status-of`              | Zmień status: {record}                                           | Change status: {record}                                        |
 | `workflows.toast-changed`                 | Status zmieniony                                                 | Status changed                                                 |
 | `workflows.reason-label`                  | Powód                                                            | Reason                                                         |
 | `workflows.history-empty`                 | Brak historii                                                    | No history yet                                                 |
 | `workflows.history-created`               | Utworzono                                                        | Created                                                        |
+| `workflows.history-changed-to`            | zmieniono na                                                     | changed to                                                     |
 | `workflows.history-limited`               | Pokazano ostatnie 100 zmian                                      | The last 100 changes are shown                                 |
 | `workflows.actor-system`                  | System                                                           | System                                                         |
 | `workflows.actor-deleted`                 | Usunięte konto                                                   | Deleted account                                                |
@@ -402,7 +418,7 @@ In the behaviors below, `A` and `B` are organizations, ANNA is `owner` of `A`, B
 
 ## N1. `numbering` module: format, periods, definition
 
-**Branch** `feat/numbering-format` · Depends on: none · Status: built, not released · J, 2 days · D25, D26, D28, D29
+**Branch** `feat/numbering-format` · Depends on: none · Status: done, released · J, 2 days · D25, D26, D28, D29
 
 **Why.** All later code trusts the format. A wrong format must stop the app at start, not give two documents the same number a year later.
 
@@ -494,7 +510,7 @@ Every error starts with `numbering requests.request: `.
 
 ## N2. `numbering`: counter, manual numbers, preview
 
-**Branch** `feat/numbering-counter` · Depends on: N1 · Status: built, not released · S, 2 days · D19 to D24, D27, D29
+**Branch** `feat/numbering-counter` · Depends on: N1 · Status: done, released · S, 2 days · D19 to D24, D27, D29
 
 **Why.** This is the promise of the module: no duplicates and no gaps, also when many people save at once.
 
@@ -555,7 +571,7 @@ Definition: `REQ/{n}/{MM}/{YYYY}`, monthly. Zone of `A`: `Europe/Warsaw`.
 
 ## N3. `numbering`: fixture, generated project, docs, release
 
-**Branch** `feat/numbering-release` · Depends on: N2 · Status: in progress · J, 2 days
+**Branch** `feat/numbering-release` · Depends on: N2 · Status: done, released · J, 2 days
 
 **Why.** The module is for generated projects. It is done when a new project can use it, not when the tests here are green.
 
@@ -594,7 +610,7 @@ Definition: `REQ/{n}/{MM}/{YYYY}`, monthly. Zone of `A`: `Europe/Warsaw`.
 
 ## W1. `workflows` module: definition, types, history table
 
-**Branch** `feat/workflows-definition` · Depends on: none · Status: todo · S, 2 days · D1 to D4, D10, D14, D15
+**Branch** `feat/workflows-definition` · Depends on: none · Status: done · S, 2 days · D1 to D4, D10, D14, D15
 
 **Why.** Everything else reads the definition. Strict types here mean that a wrong status name is a compile error in the project.
 
@@ -612,8 +628,8 @@ Definition: `REQ/{n}/{MM}/{YYYY}`, monthly. Zone of `A`: `Europe/Warsaw`.
 
 - `defineWorkflow({ key, model, field, initial, statuses, transitions }): Workflow`. The result also has `module`, the part of `key` before the dot. It is frozen.
 - A status: `{ labelKey: string; badge: WorkflowBadge; retired?: true }`.
-- A transition: `{ from, to, permission: PermissionKey | null, labelKey, reason?: "required" | "optional", destructive?: true, blockedWhenImpersonating?: true, refuse?(record, { userId }): string | null, onTransition?(tx, change): Promise<void> }`.
-- `type WorkflowModel`: Prisma models with `id` and `organizationId`; `field` must be text or an enum.
+- A transition: `{ from, to, permission: PermissionKey | null, labelKey, reason?: "required" | "optional", destructive?: true, blockedWhenImpersonating?: true, refuse?(record, { userId }): string | null, onTransition?(tx, change, { organizationId, actorUserId }): Promise<void> }`.
+- `type WorkflowModel`: Prisma models with `id` and `organizationId`, without `Member` and `StatusChange`; `field` must be text or an enum, and not `Invitation.role`.
 - `transitionInputSchema`: `{ recordId: idSchema, transition, from, reason? }`; names up to 64 characters, `reason` trimmed, up to 1,000.
 - `statusTransitionEvent`: `{ workflow, recordId, statusChangeId, transition, from, to }`. The reason is **not** in the event, because it can hold personal data and events can go to webhooks.
 
@@ -646,7 +662,7 @@ Every error starts with `workflow requests.request: `.
 
 ## W2. `workflows`: the transition engine
 
-**Branch** `feat/workflows-engine` · Depends on: W1 · Status: todo · S, 3 days · D3, D5 to D9, D11 to D14, D17
+**Branch** `feat/workflows-engine` · Depends on: W1 · Status: done · S, 3 days · D3, D5 to D9, D11 to D14, D17
 
 **Why.** This is the security rule of the module. Who may approve what is decided here and nowhere else.
 
@@ -659,7 +675,8 @@ Every error starts with `workflow requests.request: `.
 
 - `applyTransition(tx, workflow, actor, input): Promise<StatusTransition>`. Throws a `DomainError` with a code. For a project command that changes more than the status in one transaction. With the context of a job outside a job it throws a plain `Error` before the first query, like `runSystemTransition`; the context of a person is not affected.
 - `runTransition(workflow, context: OrgContext, input, announce): Promise<OperationResult<StatusTransition>>`. Opens the transaction, applies, calls `announce(tx, change)`, commits, writes the audit row. The audit row uses the user id that was checked inside the transaction, so nothing is read after the commit and a database failure there does not stop `afterCommit`. Neither the result nor the event has this id.
-- `runSystemTransition(workflow, ctx: OrganizationJobContext, input, announce)`: the same for a job.
+- `runSystemTransition(workflow, ctx: OrganizationJobContext, input, announce): Promise<StatusTransition>`: the same for a job, but a refusal is thrown. Outside a job it throws a plain `Error`.
+- `auditTransition(workflow, actor, change): Promise<void>`: the audit row for a command that uses `applyTransition`; call it after the commit.
 - `announce(tx, change)` returns nothing (`emit` of a command) or `{ afterCommit }` (`emitEvent` in a job); the engine calls `afterCommit` after the commit.
 - `startWorkflow(tx, workflow, actor, recordId): Promise<void>`.
 - `deleteStatusHistory(tx, workflow, context, recordId): Promise<void>`.
@@ -676,7 +693,7 @@ Every error starts with `workflow requests.request: `.
 7. `updateMany({ where: { id, organizationId, [field]: input.from }, data: { [field]: to } })`. If the count is 0: the record exists in this organization → `workflows.status-changed`, else `workflows.record-not-found`.
 8. Read the record. The row is locked by step 7. Call `refuse` with this record, the old status and the `updatedAt` from step 6. A code → throw it.
 9. Insert `StatusChange`.
-10. `onTransition(tx, change)`.
+10. `onTransition(tx, change, { organizationId, actorUserId })`.
 
 The name `updatedAt` is the convention: the update in step 7 sets an `@updatedAt` field, so without step 6 `refuse` would always see the current time. A field with `@updatedAt` and another name shows the time of this transition.
 
@@ -725,7 +742,7 @@ Statuses and transitions of the example. `requests.approve` is for `owner` and `
 
 ## W3. `workflows`: available transitions, status views, history
 
-**Branch** `feat/workflows-reads` · Depends on: W2 · Status: todo · J, 1.5 days · D6, D9 to D11, D15, D16
+**Branch** `feat/workflows-reads` · Depends on: W2 · Status: done · J, 1.5 days · D6, D9 to D11, D15, D16
 
 **Why.** The UI must show only what the engine will accept, with texts in the user's language.
 
@@ -756,7 +773,7 @@ The query knows the module, not the row rules of the project. If a project hides
 6. History of a record with 101 changes → 100 rows, newest first, `limited: true`; with 100 → `limited: false`.
 7. The record id of `B`, asked by ANNA → no rows.
 8. BASIA has no access to the module → `notFound()`.
-9. Actor deleted → `{ kind: "deleted" }`; a job → `{ kind: "system" }`; a person → `{ kind: "user", name: "Anna" }`. The email is never in the row.
+9. Actor deleted → `{ kind: "deleted" }`; a change in service mode → `{ kind: "support" }`, without a name; a job → `{ kind: "system" }`; a person → `{ kind: "user", name: "Anna" }`. The email is never in the row.
 10. `serviceMode` or `impersonatedBy` set → `support: true`; the id and name of the support person are not in the row.
 11. A history row with a status that is no longer declared → shown with its raw name.
 
@@ -771,7 +788,7 @@ The query knows the module, not the row rules of the project. If a project hides
 
 ## W4. `workflows`: badge, action menu with reason, history list
 
-**Branch** `feat/workflows-ui` · Depends on: W3 · Status: todo · J, 2.5 days · D11, D15, D16
+**Branch** `feat/workflows-ui` · Depends on: W3 · Status: done · J, 2.5 days · D11, D15, D16
 
 **Why.** Service mode, focus and errors are easy to get wrong. One tested piece saves this work in every project.
 
@@ -814,7 +831,7 @@ Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list 
 
 ## W5. Fixture with a workflow, browser tests, generated project
 
-**Branch** `test/workflows-fixture` · Depends on: W4, N3 · Status: todo · S, 2.5 days
+**Branch** `test/workflows-fixture` · Depends on: W4, N3 · Status: done · S, 2.5 days
 
 **Why.** The repository has no page that uses these modules. Without this task nothing proves that the example works in a real app.
 
@@ -854,15 +871,15 @@ Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list 
 
 ## W6. `workflows`: docs, ADR, skills, release
 
-**Branch** `docs/workflows-release` · Depends on: W5 · Status: todo · J, 1.5 days
+**Branch** `docs/workflows-release` · Depends on: W5 · Status: done in this repository; the docs page and the release follow · J, 1.5 days
 
 **Files**
 
-- `docs/adrs/`: "A status change is an update with a condition on the old status, made by one engine through the project's own command". It records D2 to D18 and the known limits. Next free number.
-- `.agents/skills/gato-new-module/SKILL.md`: a section "A record with a status". `.agents/skills/gato-code-review/SKILL.md`: a direct write to a workflow status is a finding; `refuse` has no side effects; a delete command removes the history.
+- `docs/adrs/`: "A status change is an update with a condition on the old status, made by one engine through the project's own command". It records D1 to D18 and the known limits: [ADR-118](../adrs/118-a-status-change-is-an-update-with-a-condition-on-the-old-status-made-by-one-engine-through-the-projects-own-command.md).
+- `.agents/skills/gato-new-module/SKILL.md`: a section "A record with a status". `.agents/skills/gato-code-review/SKILL.md`: a direct write to a workflow status is a finding; `refuse` has no side effects; a delete command removes the history after the record; the callback of `runTransition` returns the result of `emitEvent`.
 - `AGENTS.md`: one Task Router row, together with numbering if the byte limit is close. No prettier.
 - [The spec](../specs/2026-12-16-business-records.md): sections 1 and 2 point to this plan and to the ADR.
-- Repository `gatojs-docs`: a page `modules/workflows`: the example, permissions, `refuse` and `onTransition`, jobs, events and webhooks, UI (`statusView` for each row on the server; `availableTransitions` with the whole record, only selected fields to the client; `recordLabel`), deleting records, and the SQL for a new status name:
+- Repository `gatojs-docs`: a page `modules/workflows`: the example, permissions, `refuse` and `onTransition`, jobs, events and webhooks, UI (`statusView` for each row on the server; `availableTransitions` with the whole record, only selected fields to the client; `recordLabel`), deleting records (the record first, then the history), who can read the reasons, a mistake in the module part of the key (404 in `StatusHistory`), and the SQL for a new status name:
 
   ```sql
   UPDATE requests SET status = 'accepted' WHERE status = 'approved';
@@ -872,7 +889,7 @@ Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list 
     WHERE workflow = 'requests.request' AND to_status = 'approved';
   ```
 
-**Versions.** `workflows` 0.1.0; core patch (`e2e/global-setup.ts`). `gatoFormat` stays 25; `gato-cli` and `create-gato-app` stay. Fixtures are not part of the npm packages.
+**Versions.** `workflows` 0.1.0 with `requiresCore` >=0.99.7; core 0.99.7 (`e2e/global-setup.ts` and `src/test/browser-focus.ts`; 0.99.6 belongs to another change). `gatoFormat` stays 25; `gato-cli` and `create-gato-app` stay. Fixtures are not part of the npm packages.
 
 **Tests:** `cited-paths-exist` and `documented-commands-exist` in `src/__tests__/architecture/`, `agent-instructions-fit-the-budget`. No behaviors and no mutations: this task adds no code. **Permissions:** none.
 
@@ -880,10 +897,10 @@ Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list 
 
 ## Versions
 
-| Release      | Bumped                        | Stays                                          |
-| ------------ | ----------------------------- | ---------------------------------------------- |
-| A: numbering | `numbering` 0.1.0, core minor | `gatoFormat` 25, `gato-cli`, `create-gato-app` |
-| B: workflows | `workflows` 0.1.0, core patch | the same                                       |
+| Release      | Bumped                         | Stays                                          |
+| ------------ | ------------------------------ | ---------------------------------------------- |
+| A: numbering | `numbering` 0.1.0, core minor  | `gatoFormat` 25, `gato-cli`, `create-gato-app` |
+| B: workflows | `workflows` 0.1.0, core 0.99.7 | the same                                       |
 
 Semantic-release makes one GatoJS minor release from each `feat` merge.
 
@@ -892,7 +909,7 @@ Semantic-release makes one GatoJS minor release from each `feat` merge.
 - **History order across servers.** Rows are ordered by the time of the app server. With several servers and a wrong clock, two changes in the same second can be shown in the wrong order. The status itself is always right.
 - **Impersonation in jobs.** `JobOrigin` has no `impersonatedBy`. A transition by a job that an impersonated user started does not show it. This is an older gap for all jobs.
 - **Direct writes.** Code that writes `status` with Prisma skips the rules and the history (D18).
-- **Row rules of a project.** The history query checks the module and the organization, not who may see one record (W3).
+- **Row rules of a project.** The history query checks the module and the organization, not who may see one record (W3). Everyone with access to the module can read the reasons.
 - **One counter is one line.** Saving many records with one key waits in line. Thousands of records in one import should use `raiseSequence` and set the numbers themselves.
 
 ## Not in this plan
