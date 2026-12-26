@@ -2,6 +2,7 @@
 import { fstatSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { keepUntilTestEnds } from "@/test/keep-until-test-ends";
 import { KEY, NOW, openLinksWorld, paramsOf, tokenOf } from "./links-world";
 
 vi.mock("@/modules.data.generated", () => ({
@@ -59,13 +60,14 @@ async function readLinkOf(size: number) {
   const { api, org1, route } = await world.load();
   await api.putObject(org1, KEY, new Uint8Array(size).fill(97), "text/csv");
   const token = tokenOf((await api.createReadLink(org1, KEY)).url);
-  return (signal?: AbortSignal) =>
-    route.GET(
+  return async (signal?: AbortSignal) => {
+    const request = keepUntilTestEnds(
       new Request(`https://app.example.test/api/storage/links/${token}`, {
         signal,
       }),
-      paramsOf(token),
     );
+    return keepUntilTestEnds(await route.GET(request, paramsOf(token)));
+  };
 }
 
 describe("the functions behind the route of the links", () => {
@@ -146,6 +148,19 @@ describe("GET with a read link and the file of the object", () => {
     caller.abort();
 
     await vi.waitFor(() => expect(timesTheObjectIsOpen()).toBe(0));
+    await realDelay(20);
+  });
+
+  it("closes a large file when the server cancels the body after a disconnect, even without the abort signal", async () => {
+    const caller = new AbortController();
+    const get = await readLinkOf(5_000_000);
+    const response = await get(caller.signal);
+    expect(timesTheObjectIsOpen()).toBe(1);
+
+    await response.body!.cancel();
+
+    await vi.waitFor(() => expect(timesTheObjectIsOpen()).toBe(0));
+    expect(caller.signal.aborted).toBe(false);
     await realDelay(20);
   });
 

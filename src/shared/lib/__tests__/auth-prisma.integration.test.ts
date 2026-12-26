@@ -126,7 +126,7 @@ describe("the connection pool of the two clients", () => {
       await expect(clients.authPrisma.user.count({ where })).resolves.toBe(1);
 
       const { rows } = await observer.query(
-        "SELECT count(*)::int AS open FROM pg_stat_activity WHERE application_name = $1",
+        "SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1",
         [POOL_MARK],
       );
       expect(rows).toEqual([{ open: 1 }]);

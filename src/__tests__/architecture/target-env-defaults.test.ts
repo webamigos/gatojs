@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checkEnv } from "@gatojs/env";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ViteUserConfigExport } from "vitest/config";
 import { parse } from "yaml";
 import { moduleEnvSchemas } from "@/server-registry.generated";
 import { parseDotenv } from "../../../scripts/lib/architecture/dotenv";
@@ -67,6 +68,12 @@ function runnerStage(dockerfile: string): string[] {
   return next === -1 ? rest : rest.slice(0, next);
 }
 
+async function resolveConfig(config: ViteUserConfigExport) {
+  return typeof config === "function"
+    ? await config({ command: "serve", mode: "test" })
+    : await config;
+}
+
 describe(".env.example and TARGET_ENV", () => {
   let root: string;
 
@@ -114,6 +121,10 @@ describe(".env.example and TARGET_ENV", () => {
 });
 
 describe("TARGET_ENV defaults per place", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it(".env.selfhost.example sets TARGET_ENV=production in the core part", () => {
     expect(
       parseDotenv(coreSectionOf(readRepoText(".env.selfhost.example"))),
@@ -138,9 +149,17 @@ describe("TARGET_ENV defaults per place", () => {
     expect(vitestConfig.test?.env?.TARGET_ENV).toBe("test");
   });
 
-  it("vitest.integration.config.ts pins TARGET_ENV to test", () => {
-    expect(vitestIntegrationConfig.test?.env?.TARGET_ENV).toBe("test");
-  });
+  it("vitest.integration.config.ts pins TARGET_ENV to test", async () => {
+    vi.stubEnv(
+      "INTEGRATION_DATABASE_URL",
+      "postgresql://127.0.0.1:1/shop_test",
+    );
+    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://127.0.0.1:1/15");
+
+    const config = await resolveConfig(vitestIntegrationConfig);
+
+    expect(config.test?.env?.TARGET_ENV).toBe("test");
+  }, 20_000);
 
   it("unit tests run with TARGET_ENV=test", () => {
     expect(process.env.TARGET_ENV).toBe("test");
