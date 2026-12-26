@@ -74,7 +74,11 @@ export function renderActions({
 } = {}) {
   const action = vi.fn<Action>(async () => SUCCESS);
   const onChanged = vi.fn();
-  const page = (shownStatus: string, shownRecord = RECORD_ID) => (
+  const page = (
+    shownStatus: string,
+    shownRecord = RECORD_ID,
+    shownTransitions = transitions,
+  ) => (
     <TestIntlProvider locale={locale} messages={workflowMessages[locale]}>
       <ServiceModeProvider
         active={serviceMode}
@@ -86,7 +90,7 @@ export function renderActions({
           recordId={shownRecord}
           recordLabel={recordLabel}
           status={shownStatus}
-          transitions={transitions}
+          transitions={shownTransitions}
           onChanged={listens ? onChanged : undefined}
         />
       </ServiceModeProvider>
@@ -98,6 +102,7 @@ export function renderActions({
     onChanged,
     container,
     showStatus: (next: string) => rerender(page(next)),
+    showNoTransitions: () => rerender(page(status, RECORD_ID, [])),
     showRecord: (next: string) => rerender(page(status, next)),
     user: userEvent.setup(),
   };

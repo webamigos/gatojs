@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { refresh, toast } = vi.hoisted(() => ({
@@ -274,7 +274,7 @@ describe("a destructive transition without a reason", () => {
 });
 
 describe("a dialog that is closed", () => {
-  it.each(["Cancel", "Escape"])(
+  it.each(["Go back", "Escape"])(
     "with %s sends nothing, gives the focus back and forgets the text",
     async (way) => {
       const { user, action } = renderActions();
@@ -284,8 +284,8 @@ describe("a dialog that is closed", () => {
         "Duplicate",
       );
 
-      if (way === "Cancel") {
-        await user.click(first.getByRole("button", { name: "Cancel" }));
+      if (way === "Go back") {
+        await user.click(first.getByRole("button", { name: "Go back" }));
       } else {
         await user.keyboard("{Escape}");
       }
@@ -296,6 +296,29 @@ describe("a dialog that is closed", () => {
       expect(refresh).not.toHaveBeenCalled();
       const second = await openDialog(user, "Return to author");
       expect(second.getByRole("textbox", { name: /^Reason/ })).toHaveValue("");
+    },
+  );
+});
+
+describe("the buttons of the dialog", () => {
+  it.each([
+    ["en", "Change status", "Cancel request", "Go back"],
+    ["en", "Change status", "Discard", "Go back"],
+    ["pl", "Zmień status", "Cancel request", "Wróć"],
+    ["pl", "Zmień status", "Discard", "Wróć"],
+  ] as const)(
+    "in %s after %s and %s include %s and no plain Cancel",
+    async (locale, menu, label, back) => {
+      const { user } = renderActions({ locale });
+      await choose(user, label, menu);
+
+      const dialog = within(await screen.findByRole("dialog", { name: label }));
+
+      expect(dialog.getByRole("button", { name: back })).toBeEnabled();
+      expect(dialog.getByRole("button", { name: label })).toBeEnabled();
+      expect(
+        dialog.queryByRole("button", { name: /^(Cancel|Anuluj)$/ }),
+      ).toBeNull();
     },
   );
 });

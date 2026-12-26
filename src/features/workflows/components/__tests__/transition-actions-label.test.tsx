@@ -44,6 +44,42 @@ describe("the menu of a record with a label", () => {
   );
 });
 
+describe("the place of a menu that has nothing left", () => {
+  it.each([
+    ["en", undefined, "No more status changes"],
+    ["pl", undefined, "Brak dalszych zmian statusu"],
+    ["en", "REQ/1/01/2027", "No more status changes: REQ/1/01/2027"],
+    ["pl", "REQ/1/01/2027", "Brak dalszych zmian statusu: REQ/1/01/2027"],
+    ["en", "{REQ} <b>1</b>", "No more status changes: {REQ} <b>1</b>"],
+  ] as const)(
+    "says so to a screen reader in %s with the label %s",
+    (locale, recordLabel, text) => {
+      const { container, showNoTransitions } = renderActions({
+        locale,
+        recordLabel,
+      });
+      expect(container).not.toHaveTextContent(text);
+
+      showNoTransitions();
+
+      const place = container.querySelector('[tabindex="-1"]');
+      expect(place?.textContent).toBe(text);
+      expect(place).toHaveClass("sr-only");
+      expect(container.textContent).toBe(text);
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
+
+  it.each([undefined, "REQ/1/01/2027"])(
+    "is not there when there was no transition from the start, with the label %s",
+    (recordLabel) => {
+      const { container } = renderActions({ transitions: [], recordLabel });
+
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
+});
+
 describe("the menu of a record without a label", () => {
   it.each([
     ["en", "Change status"],

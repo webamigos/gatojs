@@ -330,7 +330,7 @@ test.describe("requests with a workflow on the overlay build", () => {
     const dialog = page.getByRole("dialog", { name: "Cancel request" });
 
     await choose(page, "Table", "Cancel request");
-    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await dialog.getByRole("button", { name: "Go back", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(changeStatus(rowOf(page, "Table"))).toBeFocused();
 
