@@ -2,7 +2,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { runChild } from "../run-child";
 
 const SIGNALS = ["SIGINT", "SIGTERM"] as const;
@@ -17,6 +25,10 @@ const WAIT_FOR_SIGNAL = `
 const DIE_FROM_SIGNAL = `
   setTimeout(() => process.exit(99), 5000);
   require("node:fs").writeFileSync(process.env.READY_FILE, "");
+`;
+const KILL_ITSELF = `
+  setTimeout(() => process.exit(99), 5000);
+  process.kill(process.pid, process.env.OWN_SIGNAL);
 `;
 const COMPARE_STREAMS = `
   const { fstatSync } = require("node:fs");
@@ -41,6 +53,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const signal of SIGNALS) {
     for (const listener of addedListeners(signal)) {
       process.off(signal, listener);
@@ -82,12 +95,48 @@ describe("runChild: the exit code", () => {
     expect(await runNode("process.exit(3)")).toBe(3);
   });
 
-  it("is 1 for a command that cannot start", async () => {
-    expect(await runChild(path.join(directory, "missing"), [])).toBe(1);
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+    ["SIGKILL", 137],
+  ] as const)(
+    "names the signal when the child ends by its own %s",
+    async (signal, code) => {
+      expect(await runNode(KILL_ITSELF, { OWN_SIGNAL: signal })).toBe(code);
+    },
+  );
+});
+
+describe("runChild: a command that does not exist", () => {
+  let consoleError: MockInstance<typeof console.error>;
+
+  beforeEach(() => {
+    consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
-  it("is 130 for a child that a signal ends", async () => {
-    expect(await runNode('process.kill(process.pid, "SIGKILL")')).toBe(130);
+  it("resolves 1", async () => {
+    expect(await runChild("no-such-command", [])).toBe(1);
+  });
+
+  it("says once which command did not start and why", async () => {
+    await runChild("no-such-command", []);
+
+    expect(consoleError.mock.calls).toEqual([
+      ["Cannot start no-such-command: spawn no-such-command ENOENT"],
+    ]);
+  });
+
+  it.each(SIGNALS)("leaves no %s listener behind", async (signal) => {
+    const countBefore = process.listenerCount(signal);
+
+    await runChild("no-such-command", []);
+
+    expect(process.listenerCount(signal)).toBe(countBefore);
+  });
+
+  it("is not reported for a child that starts and fails", async () => {
+    expect(await runNode("process.exit(3)")).toBe(3);
+    expect(consoleError.mock.calls).toEqual([]);
   });
 });
 
@@ -129,9 +178,15 @@ describe("runChild: signals", () => {
     },
   );
 
-  it.each(SIGNALS)("is 130 when %s ends the child", async (signal) => {
-    expect(await signalReaches(DIE_FROM_SIGNAL, signal)).toBe(130);
-  });
+  it.each([
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as const)(
+    "names the signal when a forwarded %s ends the child",
+    async (signal, code) => {
+      expect(await signalReaches(DIE_FROM_SIGNAL, signal)).toBe(code);
+    },
+  );
 
   it("stops listening for signals when the child ends", async () => {
     await runNode("process.exit(0)");
