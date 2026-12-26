@@ -638,6 +638,26 @@ describe("invitation page as the callback URL of an invite-only social sign-up",
     },
   );
 
+  it("an unverified provider email with its own link value is refused with email_not_verified", async () => {
+    stubProfile.emailVerified = false;
+    await invite({
+      id: INV_A,
+      organizationId: world.orgA,
+      email: "new@example.com",
+    });
+
+    const { callback } = await signInWithStub({
+      callbackURL: `/accept-invitation/${createInvitationLinkValue({ id: INV_A, email: "new@example.com" })}`,
+    });
+
+    expect(errorOf(callback)).toBe("email_not_verified");
+    expect(
+      await prisma.user.count({ where: { email: "new@example.com" } }),
+    ).toBe(0);
+    expect(await membershipsOf("new@example.com")).toEqual([]);
+    expect(await statusOf(INV_A)).toBe("pending");
+  });
+
   it("another address's invitation is not used and the own invitation wins", async () => {
     await invite({
       id: INV_A,

@@ -145,6 +145,34 @@ describe("sendOutbound: a host with addresses of both families", () => {
   });
 });
 
+describe("sendOutbound: time for each address", () => {
+  const first = { address: "172.18.0.2", family: 4 };
+  const second = { address: "fd00::2", family: 6 };
+  const third = { address: "172.18.0.3", family: 4 };
+
+  it.each([
+    ["the whole time for one address", 5_000, [first], 5_000],
+    ["half for each of two", 5_000, [first, second], 2_500],
+    ["a third, rounded down, for three", 5_000, [first, second, third], 1_666],
+    ["a share just above the smallest", 22, [first, second], 11],
+    ["a share equal to the smallest", 20, [first, second], 10],
+    ["10 ms instead of a share of 9", 18, [first, second], 10],
+    ["10 ms instead of a share of 0", 1, [first, second], 10],
+  ])("gives %s", async (_label, connectTimeoutMs, addresses, expected) => {
+    const { requests } = send({
+      lookup: async () => addresses,
+      limits: { connectTimeoutMs },
+    });
+    await flush();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toHaveProperty(
+      "autoSelectFamilyAttemptTimeout",
+      expected,
+    );
+  });
+});
+
 describe("sendOutbound: timeouts of the given limits", () => {
   it("a server that never answers fails at totalTimeoutMs and the socket is closed", async () => {
     const { outcome, sockets } = send({
