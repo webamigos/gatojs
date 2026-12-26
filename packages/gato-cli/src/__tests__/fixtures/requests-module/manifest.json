@@ -1,8 +1,8 @@
 {
   "name": "requests",
   "version": "0.1.0",
-  "description": "Requests with a document number",
-  "requires": ["numbering"],
+  "description": "Requests with a document number and a status workflow",
+  "requires": ["workflows", "numbering"],
   "files": [
     "prisma/schema/requests.prisma",
     "src/features/requests/**",

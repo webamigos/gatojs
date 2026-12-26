@@ -420,8 +420,8 @@ jobs:
           - name: jobs+audit-logs+uploads
             modules: "jobs,audit-logs,uploads"
             fixtures: "invoices"
-          - name: numbering
-            modules: "numbering"
+          - name: workflows+numbering
+            modules: "workflows,numbering"
             fixtures: "requests"
           - name: all
             modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"

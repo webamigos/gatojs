@@ -131,7 +131,9 @@ export const requestWorkflow = defineWorkflow({
       permission: "requests.approve",
       labelKey: "transition-approve",
       refuse: (request, { userId }) =>
-        request.createdById === userId ? "requests.own-request" : null,
+        userId !== null && request.createdById === userId
+          ? "requests.own-request"
+          : null,
     },
     cancel: {
       from: ["draft", "submitted", "approved"],

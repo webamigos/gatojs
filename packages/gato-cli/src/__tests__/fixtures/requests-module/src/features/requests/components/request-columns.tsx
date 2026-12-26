@@ -1,7 +1,41 @@
 import type { useTranslations } from "next-intl";
 import type { ColumnDef, Row } from "@/components/ui/data-table";
+import { StatusBadge } from "@/features/workflows/components/status-badge";
+import { TransitionActions } from "@/features/workflows/components/transition-actions";
+import { Link } from "@/i18n/routing";
+import { stickyActionsColumn } from "@/shared/components/list/list-columns";
 import { OrganizationTime } from "@/shared/components/timezone/organization-time";
 import type { RequestRow } from "../contracts/request.types";
+import { transitionRequestCommand } from "../services/commands/transition-request-command";
+
+function NumberCell({ row }: { row: Row<RequestRow> }) {
+  return (
+    <Link
+      href={`/requests/${row.original.id}`}
+      className="font-medium underline-offset-4 hover:underline"
+    >
+      {row.original.number}
+    </Link>
+  );
+}
+
+function StatusCell({ row }: { row: Row<RequestRow> }) {
+  return <StatusBadge view={row.original.statusView} />;
+}
+
+function ActionsCell({ row }: { row: Row<RequestRow> }) {
+  const { id, status, transitions } = row.original;
+  return (
+    <div className="flex justify-end">
+      <TransitionActions
+        action={transitionRequestCommand}
+        recordId={id}
+        status={status}
+        transitions={transitions}
+      />
+    </div>
+  );
+}
 
 function CreatedCell({ row }: { row: Row<RequestRow> }) {
   return <OrganizationTime date={row.original.createdAt} />;
@@ -15,13 +49,21 @@ export function buildRequestColumns(
       accessorKey: "number",
       header: t("field-number"),
       enableSorting: false,
+      cell: NumberCell,
     },
     { accessorKey: "title", header: t("field-title"), sortDescFirst: false },
+    {
+      accessorKey: "status",
+      header: t("field-status"),
+      enableSorting: false,
+      cell: StatusCell,
+    },
     {
       accessorKey: "createdAt",
       header: t("field-created"),
       sortDescFirst: true,
       cell: CreatedCell,
     },
+    { ...stickyActionsColumn(t("col-actions")), cell: ActionsCell },
   ];
 }
