@@ -18,6 +18,16 @@ const seedAfterLoadingSetup = async (worker: string | undefined) => {
   return fc.readConfigureGlobal().seed;
 };
 
+const loadSetupWithoutProjectEnvFiles = async () => {
+  vi.doMock("dotenv", () => ({ default: { config: () => ({ parsed: {} }) } }));
+  vi.resetModules();
+  try {
+    await import("../../vitest.setup");
+  } finally {
+    vi.doUnmock("dotenv");
+  }
+};
+
 const staticImportSpecifiersOfSetup = () => {
   const source = ts.createSourceFile(
     "vitest.setup.ts",
@@ -79,9 +89,8 @@ describe("vitest.setup.ts", () => {
   it("sets LOG_LEVEL=silent when neither LOG_LEVEL nor TEST_LOG_LEVEL is set", async () => {
     vi.stubEnv("LOG_LEVEL", undefined);
     vi.stubEnv("TEST_LOG_LEVEL", undefined);
-    vi.resetModules();
 
-    await import("../../vitest.setup");
+    await loadSetupWithoutProjectEnvFiles();
 
     expect(process.env.LOG_LEVEL).toBe("silent");
   });
@@ -89,9 +98,8 @@ describe("vitest.setup.ts", () => {
   it("ignores a LOG_LEVEL=info coming from an env file when TEST_LOG_LEVEL is not set", async () => {
     vi.stubEnv("LOG_LEVEL", "info");
     vi.stubEnv("TEST_LOG_LEVEL", undefined);
-    vi.resetModules();
 
-    await import("../../vitest.setup");
+    await loadSetupWithoutProjectEnvFiles();
 
     expect(process.env.LOG_LEVEL).toBe("silent");
   });

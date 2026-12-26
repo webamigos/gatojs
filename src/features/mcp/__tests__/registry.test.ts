@@ -1,6 +1,8 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
+import { clearProjectEnv } from "@/test/project-env";
+import { withProjectModulesDisabled } from "@/test/project-modules";
 
 const { config } = vi.hoisted(() => ({
   config: { modules: {} as Record<string, { enabled: boolean }> },
@@ -17,6 +19,7 @@ async function loadRegistry(input: {
   appUrl: string | undefined;
   enabled?: boolean;
 }) {
+  clearProjectEnv();
   vi.stubEnv("APP_URL", input.appUrl);
   vi.stubEnv("DATABASE_URL", "postgresql://u:p@localhost:5432/wa");
   vi.stubEnv("BETTER_AUTH_SECRET", "s".repeat(32));
@@ -26,7 +29,14 @@ async function loadRegistry(input: {
   vi.stubEnv("ENCRYPTION_MASTER_KEY", "1f".repeat(32));
   vi.stubEnv("REDIS_URL", "redis://localhost:6390");
   vi.stubEnv("STORAGE_PROVIDER", "local");
-  config.modules = input.enabled === false ? { mcp: { enabled: false } } : {};
+  Object.assign(
+    config,
+    withProjectModulesDisabled({
+      default: {
+        modules: input.enabled === false ? { mcp: { enabled: false } } : {},
+      },
+    }).default,
+  );
   vi.resetModules();
   return import("@/server-registry.generated");
 }

@@ -136,6 +136,7 @@ describe("the sink lifecycle", () => {
   });
 
   it("drops query params unless GATO_DEVTOOLS_SQL_PARAMS is true", async () => {
+    vi.stubEnv("GATO_DEVTOOLS_SQL_PARAMS", undefined);
     const { devtoolsProbe, getCollector, ensureSinkInstalled } = await load();
     const collector = getCollector();
     const session = collector.openSession();
