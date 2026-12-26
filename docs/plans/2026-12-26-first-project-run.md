@@ -99,7 +99,7 @@ The GatoJS repository ships no migrations by design ([ADR-13](../adrs/13-the-kit
 
 Checked in a temporary PostgreSQL 16 with the GatoJS schema:
 
-- `prisma migrate diff --from-empty --to-config-datasource --exit-code` changes nothing and exits 0 for an empty database, 2 for one with tables, 1 when the database does not answer.
+- `prisma migrate diff --from-empty --to-config-datasource --exit-code` changes nothing and exits 0 for an empty database, 2 for one with tables, 1 when the database does not answer. For a database that does not exist it exits 1 with `Error: P1003` on stderr; `prisma migrate dev --name init` creates that database, also without a terminal (Prisma 7.10.1).
 - After `db push`, a row in `organizations`, `migrate diff … -o prisma/migrations/0_init/migration.sql` and `migrate resolve --applied 0_init`, the next `migrate dev --name add-extra` works, and the row is still there. `migrate deploy` builds a new database from the same two migrations.
 - `migrate deploy` on a pushed database fails with `P3005`. This is what a second person gets who used `db push` before the first one committed migrations.
 
@@ -146,14 +146,14 @@ Rules:
 
 - Migrations exist -> `prisma migrate deploy`, as today.
 - The GatoJS repository (`gato/gato.json` exists) without migrations -> `prisma db push`, as today.
-- A project without migrations and with an empty database -> `prisma migrate dev --name init`.
+- A project without migrations and with an empty database, or one that does not exist yet -> `prisma migrate dev --name init`.
 - A project without migrations and with tables in the database -> `prisma db push`, as today, and then the baseline steps. `dev:local` never runs `migrate dev` or a reset on such a database.
 
 Seams:
 
 - `scripts/lib/dev-local/schema.ts`: `schemaPlan(input: { migrations: string[]; isGatoRepository: boolean; databaseIsEmpty: () => Promise<boolean> }): Promise<{ command: string[]; note: string | null }>` replaces `schemaCommand`.
 - `scripts/lib/dev-local/run.ts`: `up` runs the command and logs the note after it succeeded. `DevLocalDeps` gets `databaseIsEmpty: () => Promise<boolean>`.
-- `scripts/dev-local.ts`: `databaseIsEmpty` runs `npx prisma migrate diff --from-empty --to-config-datasource --exit-code` without showing its list of tables. Exit 0 -> `true`, 2 -> `false`, anything else rejects.
+- `scripts/dev-local.ts`: `databaseIsEmpty` runs `npx prisma migrate diff --from-empty --to-config-datasource --exit-code` without showing its list of tables. Exit 0 -> `true`, 2 -> `false`. Exit 1 with Prisma's error code `P1003` on stderr (`Error: P1003`, also in colour) -> `true`: the database does not exist yet, and `migrate dev` creates it, as `db push` did. This error text is not shown. Anything else rejects with `Cannot read the database`, and the stderr of Prisma is shown.
 - `README.md`: one line next to `npm run dev:local`: `In a project without migrations it also creates the first one in prisma/migrations: commit this folder.` The rest of the migration text is item 15 (T4).
 - `.agents/skills/gato-ui-screenshots/SKILL.md`: the schema line. `docs/adrs/13-…`: an amendment.
 
@@ -178,9 +178,13 @@ Then commit prisma/migrations.
 6. The schema command exits 1 in case 1 or 2 -> exit 1, error `Applying the database schema failed`, no note, the app does not start.
 7. `databaseIsEmpty` rejects with `Cannot read the database` -> exit 1 with this message; no schema command.
 8. `migrate deploy` exits 1 -> exit 1, error `Applying the database schema failed. If Prisma printed P3005, this database was made without migrations. To keep the data, mark each migration whose tables already exist: npx prisma migrate resolve --applied <name>. To start again with an empty database: npm run dev:local -- --reset.`
-9. `scripts/dev-local.ts` with a fake `npx` on `PATH`: `migrate diff` exits 0 -> the next call is `prisma migrate dev --name init`; exits 2 -> `prisma db push`; exits 1 -> dev:local exits 1 and output has `Cannot read the database`. The text that the fake `migrate diff` prints to stdout is not in the output.
+9. `scripts/dev-local.ts` with a fake `npx` on `PATH`: `migrate diff` exits 0 -> the next call is `prisma migrate dev --name init`; exits 2 -> `prisma db push`; exits 1 -> dev:local exits 1 and output has `Cannot read the database`. The text that the fake `migrate diff` prints to stdout is not in the output. Exit 1 with `Error: P1003` on stderr -> the next call is `prisma migrate dev --name init`, and the output has neither this error nor `Cannot read the database`. Exit 1 with another code or without one (`P1001`, `P1000`, a host named `P1003`, port 1003) -> dev:local exits 1, and the output has the stderr of Prisma and `Cannot read the database`.
 10. By hand, with Docker, in a project made with `--skip-install`: `npm install`, `npm run dev:local`, `npm run admin:create`, add a model, `npx prisma migrate dev --name add-note` -> no question about a reset, and the administrator can still sign in.
 11. By hand, in a project started with GatoJS 0.144.1 (pushed database, one administrator): update, `npm run dev:local`, run the two commands of `<note-pushed>`, then `npx prisma migrate dev --name add-note` -> the administrator is still there.
+
+### Known limits
+
+- `migrate diff` also calls a database empty when it has only views, tables in another schema or the table `_prisma_migrations`; with old rows in `_prisma_migrations`, `migrate dev` stops with Prisma's advice to reset and deletes nothing itself.
 
 ### Mutations to kill
 
@@ -188,6 +192,8 @@ Then commit prisma/migrations.
 - The check for the repository dropped -> 4.
 - The database is asked before the migrations are checked -> 3.
 - Exit 2 or 1 of `migrate diff` read as empty -> 9.
+- Every exit 1 counts as empty, or `P1003` is looked for anywhere in the text -> 9.
+- `P1003` counts as a failure, or its text is shown -> 9.
 - The note is printed before the command, or after a failure -> 6.
 - The two notes swapped -> 1, 2.
 

@@ -446,6 +446,101 @@ if (isDiff) {
         expect(code).toBe(1);
       },
     );
+
+    const failing = (text: string, exit = 1) =>
+      `fs.writeSync(2, ${JSON.stringify(text)}); process.exitCode = ${exit};`;
+
+    it.each([
+      {
+        form: "plain",
+        onDiff: failing(
+          "Loaded Prisma config from prisma.config.ts.\n\nError: P1003\n\nDatabase `shell` does not exist\n\n",
+        ),
+      },
+      {
+        form: "coloured",
+        onDiff: failing(
+          "\u001b[1m\u001b[31mError: \u001b[39m\u001b[22m\u001b[31mP1003\n\n\u001b[39m\u001b[31mDatabase `shell` does not exist\u001b[39m\n\n",
+        ),
+      },
+      {
+        form: "split into two writes",
+        onDiff: `fs.writeSync(2, "Error: P1"); setTimeout(() => { ${failing("003\n\nDatabase `shell` does not exist\n\n")} }, 150);`,
+      },
+    ])(
+      "creates the first migration when the database does not exist yet ($form P1003), without showing an error",
+      async ({ onDiff }) => {
+        writeNpx(onDiff);
+        const { closed, output } = run({ DATABASE_URL: SHELL_DATABASE });
+        await closed;
+
+        expect(calls()).toEqual([
+          { args: DIFF, database: SHELL_DATABASE, answers: "" },
+          {
+            args: ["prisma", "migrate", "dev", "--name", "init"],
+            database: SHELL_DATABASE,
+            answers: "",
+          },
+          expect.objectContaining({
+            args: ["next", "dev", "--port", "3000"],
+          }),
+        ]);
+        expect(output()).toContain(
+          "Created the first migration in prisma/migrations. Commit this folder: other people and the deployment need it.\n",
+        );
+        expect(output()).not.toContain("003");
+        expect(output()).not.toContain("does not exist");
+        expect(output()).not.toContain("Cannot read the database");
+      },
+    );
+
+    it.each([
+      {
+        failure: "P1001 for a host named P1003",
+        onDiff: failing(
+          "Error: P1001\n\nCan't reach database server at `P1003:5432`\n\n",
+        ),
+        reason: "Can't reach database server at `P1003:5432`",
+      },
+      {
+        failure: "P1000",
+        onDiff: failing(
+          "Error: P1000\n\nAuthentication failed against database server\n\n",
+        ),
+        reason: "Authentication failed against database server",
+      },
+      {
+        failure: "an error without a code that mentions port 1003",
+        onDiff: failing("Error: connect ECONNREFUSED 127.0.0.1:1003\n"),
+        reason: "Error: connect ECONNREFUSED 127.0.0.1:1003",
+      },
+      {
+        failure: "a longer code that starts with P1003",
+        onDiff: failing("Error: P10031\n\nAnother problem\n\n"),
+        reason: "Another problem",
+      },
+      {
+        failure: "P1003 with an exit code other than 1",
+        onDiff: failing(
+          "Error: P1003\n\nDatabase `shell` does not exist\n\n",
+          127,
+        ),
+        reason: "Database `shell` does not exist",
+      },
+    ])(
+      "stops and shows Prisma's reason for $failure",
+      async ({ onDiff, reason }) => {
+        writeNpx(onDiff);
+        const { closed, output } = run();
+        const [code] = await closed;
+
+        expect(calls().map(({ args }) => args)).toEqual([DIFF]);
+        expect(output()).toContain(reason);
+        expect(output()).toContain("Cannot read the database");
+        expect(output()).not.toContain("secret_ledger");
+        expect(code).toBe(1);
+      },
+    );
   });
 
   describe("--reset --yes", () => {
