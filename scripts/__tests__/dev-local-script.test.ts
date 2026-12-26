@@ -319,6 +319,240 @@ setInterval(() => {}, 1000);
     await expectGone([app.pid, worker.pid]);
   });
 
+  describe("the schema of a project without migrations", () => {
+    const DIFF = [
+      "prisma",
+      "migrate",
+      "diff",
+      "--from-empty",
+      "--to-config-datasource",
+      "--exit-code",
+    ];
+    const SHELL_DATABASE = "postgresql://shell@localhost:1/shell";
+
+    const writeNpx = (onDiff: string) =>
+      write(
+        "bin/npx",
+        `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const isDiff = args[2] === "diff";
+const call = {
+  args,
+  database: process.env.DATABASE_URL ?? "unset",
+  answers: isDiff || args[0] !== "prisma" ? "" : fs.readFileSync(0, "utf8"),
+};
+fs.appendFileSync("calls.jsonl", JSON.stringify(call) + "\\n");
+if (isDiff) {
+  fs.writeSync(1, "[+] Added tables\\n  - secret_ledger\\n");
+  ${onDiff}
+}
+`,
+        0o755,
+      );
+
+    const calls = () =>
+      readFileSync(join(root, "calls.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              args: string[];
+              database: string;
+              answers: string;
+            },
+        );
+
+    beforeEach(() => {
+      write(".gato/state.json", '{ "modules": {} }\n');
+    });
+
+    it("creates the first migration when migrate diff exits 0, on the database it checked", async () => {
+      writeNpx("process.exitCode = 0;");
+      const { closed, output } = run({ DATABASE_URL: SHELL_DATABASE });
+      await closed;
+
+      expect(calls()).toEqual([
+        { args: DIFF, database: SHELL_DATABASE, answers: "" },
+        {
+          args: ["prisma", "migrate", "dev", "--name", "init"],
+          database: SHELL_DATABASE,
+          answers: "",
+        },
+        expect.objectContaining({
+          args: ["next", "dev", "--port", "3000"],
+        }),
+      ]);
+      expect(output()).toContain(
+        "Created the first migration in prisma/migrations. Commit this folder: other people and the deployment need it.\n",
+      );
+      expect(output()).not.toContain("Added tables");
+      expect(output()).not.toContain("secret_ledger");
+    });
+
+    it("only pushes when migrate diff exits 2, and hides its list of tables", async () => {
+      writeNpx("process.exitCode = 2;");
+      const { closed, output } = run({ DATABASE_URL: SHELL_DATABASE });
+      await closed;
+
+      expect(calls()).toEqual([
+        { args: DIFF, database: SHELL_DATABASE, answers: "" },
+        {
+          args: ["prisma", "db", "push"],
+          database: SHELL_DATABASE,
+          answers: "",
+        },
+        expect.objectContaining({
+          args: ["next", "dev", "--port", "3000"],
+        }),
+      ]);
+      expect(output()).toContain(
+        "  npx prisma migrate resolve --applied 0_init\nThen commit prisma/migrations.\n",
+      );
+      expect(output()).not.toContain("Added tables");
+      expect(output()).not.toContain("secret_ledger");
+    });
+
+    it("does not hang on a list of tables larger than a pipe holds", async () => {
+      writeNpx(
+        'fs.writeSync(1, "  - secret_ledger\\n".repeat(20_000)); process.exitCode = 2;',
+      );
+      const { closed, output } = run();
+      await closed;
+
+      expect(calls()[1]?.args).toEqual(["prisma", "db", "push"]);
+      expect(output()).not.toContain("secret_ledger");
+    });
+
+    it.each([
+      { ending: "exits 1", onDiff: "process.exitCode = 1;" },
+      { ending: "exits 3", onDiff: "process.exitCode = 3;" },
+      { ending: "exits 127", onDiff: "process.exitCode = 127;" },
+      {
+        ending: "is killed by a signal",
+        onDiff: 'process.kill(process.pid, "SIGKILL");',
+      },
+    ])(
+      "stops before any schema command when migrate diff $ending",
+      async ({ onDiff }) => {
+        writeNpx(onDiff);
+        const { closed, output } = run();
+        const [code] = await closed;
+
+        expect(calls().map(({ args }) => args)).toEqual([DIFF]);
+        expect(output()).toContain("Cannot read the database");
+        expect(output()).not.toContain("secret_ledger");
+        expect(code).toBe(1);
+      },
+    );
+
+    const failing = (text: string, exit = 1) =>
+      `fs.writeSync(2, ${JSON.stringify(text)}); process.exitCode = ${exit};`;
+
+    it.each([
+      {
+        form: "plain",
+        onDiff: failing(
+          "Loaded Prisma config from prisma.config.ts.\n\nError: P1003\n\nDatabase `shell` does not exist\n\n",
+        ),
+      },
+      {
+        form: "coloured",
+        onDiff: failing(
+          "\u001b[1m\u001b[31mError: \u001b[39m\u001b[22m\u001b[31mP1003\n\n\u001b[39m\u001b[31mDatabase `shell` does not exist\u001b[39m\n\n",
+        ),
+      },
+      {
+        form: "split into two writes",
+        onDiff: `fs.writeSync(2, "Error: P1"); setTimeout(() => { ${failing("003\n\nDatabase `shell` does not exist\n\n")} }, 150);`,
+      },
+    ])(
+      "creates the first migration when the database does not exist yet ($form P1003), without showing an error",
+      async ({ onDiff }) => {
+        writeNpx(onDiff);
+        const { closed, output } = run({ DATABASE_URL: SHELL_DATABASE });
+        await closed;
+
+        expect(calls()).toEqual([
+          { args: DIFF, database: SHELL_DATABASE, answers: "" },
+          {
+            args: ["prisma", "migrate", "dev", "--name", "init"],
+            database: SHELL_DATABASE,
+            answers: "",
+          },
+          expect.objectContaining({
+            args: ["next", "dev", "--port", "3000"],
+          }),
+        ]);
+        expect(output()).toContain(
+          "Created the first migration in prisma/migrations. Commit this folder: other people and the deployment need it.\n",
+        );
+        expect(output()).not.toContain("003");
+        expect(output()).not.toContain("does not exist");
+        expect(output()).not.toContain("Cannot read the database");
+      },
+    );
+
+    it.each([
+      {
+        failure: "P1001 for a host named P1003",
+        onDiff: failing(
+          "Error: P1001\n\nCan't reach database server at `P1003:5432`\n\n",
+        ),
+        reason: "Can't reach database server at `P1003:5432`",
+      },
+      {
+        failure: "P1000",
+        onDiff: failing(
+          "Error: P1000\n\nAuthentication failed against database server\n\n",
+        ),
+        reason: "Authentication failed against database server",
+      },
+      {
+        failure: "an error without a code that mentions port 1003",
+        onDiff: failing("Error: connect ECONNREFUSED 127.0.0.1:1003\n"),
+        reason: "Error: connect ECONNREFUSED 127.0.0.1:1003",
+      },
+      {
+        failure: "a longer code that starts with P1003",
+        onDiff: failing("Error: P10031\n\nAnother problem\n\n"),
+        reason: "Another problem",
+      },
+      {
+        failure: "P1003 with an exit code other than 1",
+        onDiff: failing(
+          "Error: P1003\n\nDatabase `shell` does not exist\n\n",
+          127,
+        ),
+        reason: "Database `shell` does not exist",
+      },
+    ])(
+      "stops and shows Prisma's reason for $failure",
+      async ({ onDiff, reason }) => {
+        writeNpx(onDiff);
+        const { closed, output } = run();
+        const [code] = await closed;
+
+        expect(calls().map(({ args }) => args)).toEqual([DIFF]);
+        expect(output()).toContain(reason);
+        expect(output()).toContain("Cannot read the database");
+        expect(output()).not.toContain("secret_ledger");
+        expect(code).toBe(1);
+      },
+    );
+
+    it("stops with only the short error when npx cannot be started", async () => {
+      rmSync(join(root, "bin/npx"));
+      write("bin/docker", "#!/bin/sh\nexit 0\n", 0o755);
+      const { closed, output } = run({ PATH: join(root, "bin") });
+      const [code] = await closed;
+
+      expect(output()).toBe("Cannot read the database\n");
+      expect(code).toBe(1);
+    });
+  });
+
   describe("--reset --yes", () => {
     const writeDocker = (psOutput: string, psExit = 0) =>
       write(

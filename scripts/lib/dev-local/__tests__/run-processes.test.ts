@@ -55,6 +55,7 @@ describe("runDevLocal with dev.processes", () => {
     dockerRunning: vi.fn(async () => true),
     containersUsing: vi.fn(async () => []),
     compose: vi.fn(async () => 0),
+    databaseIsEmpty: vi.fn(async () => true),
     schema: vi.fn(async () => 0),
     start: vi.fn<(children: Child[]) => Promise<number>>(async () => 130),
     ask: vi.fn(async () => "n"),

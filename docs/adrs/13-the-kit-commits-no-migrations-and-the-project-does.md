@@ -29,3 +29,10 @@ In the GatoJS repository: the file `prisma/migrations/.gitignore`. In a client p
 ## Sources
 
 - [Design doc](../specs/2026-10-26-wa-kit-design.md) §5 and §9; rulings R2 and R22 in the [plan 1 handoff](../notes/2026-10-26-plan-1-handoff.md); [plan 2](../plans/2026-10-27-wa-kit-plan-2-cli.md), decision D8; `kit/kit.json` (`kitOnly`).
+
+## Amendment (`dev:local`, 2026-12-26)
+
+- In a project without migrations and with an empty database, or one that does not exist yet, `npm run dev:local` creates the first migration (`prisma migrate dev --name init`) and asks the person to commit `prisma/migrations`. It used to run `prisma db push`, and the first own `prisma migrate dev` then asked to reset the database.
+- A database that already has tables only gets `prisma db push`, and `dev:local` prints the two commands that record its current state as the migration `0_init`. It never runs `migrate dev` or a reset on such a database.
+- The GatoJS repository keeps `db push`. `dev:local` recognizes it by the file `gato/gato.json`, which a project never gets.
+- Enforcement: `scripts/lib/dev-local/__tests__/schema.test.ts`, `scripts/lib/dev-local/__tests__/run-schema.test.ts` and `scripts/__tests__/dev-local-script.test.ts`.

@@ -79,6 +79,7 @@ const makeDeps = (
   compose: vi.fn<
     (args: string[], env?: Record<string, string>) => Promise<number>
   >(async (args) => composeExit(args)),
+  databaseIsEmpty: vi.fn(async () => true),
   schema: vi.fn<(args: string[]) => Promise<number>>(async () => 0),
   start: vi.fn<(children: { name: string }[]) => Promise<number>>(
     async () => 130,
