@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { planAppPorts } from "./app-ports";
 import { confirmReset, parseArgs } from "./args";
 import { composeProjectName } from "./compose-project";
 import { planDevProcesses } from "./dev-processes-plan";
@@ -16,7 +17,6 @@ import {
   type ModuleState,
 } from "./services";
 import { urlLines } from "./urls";
-import { devPort } from "../../dev";
 import {
   GatoConfigError,
   type GatoConfig,
@@ -58,7 +58,7 @@ const CONTAINER_ROOT = "/project";
 const EMPTY_FOLDERS_SCRIPT = `if grep " ${CONTAINER_ROOT}/volumes/" /proc/self/mountinfo; then echo "Another folder is mounted inside the local data: unmount it first." >&2; exit 1; fi; find "$@" -mindepth 1 -delete`;
 
 const COMPOSE_FAILURE =
-  "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.";
+  "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env, and the same port in DATABASE_URL, SMTP_URL or REDIS_URL.";
 
 const SCHEMA_FAILURE = "Applying the database schema failed";
 
@@ -119,6 +119,10 @@ async function applySchema(deps: DevLocalDeps): Promise<boolean> {
   return true;
 }
 
+function withEnv(child: Child, env: Record<string, string>): Child {
+  return Object.keys(env).length > 0 ? { ...child, env } : child;
+}
+
 async function up(deps: DevLocalDeps, project: string): Promise<number> {
   const processes = await loadDevProcesses(deps);
   if (!(await deps.dockerRunning())) {
@@ -135,6 +139,13 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
   const ports = reusing
     ? composePorts(merged, services)
     : await pickPorts(merged, services, deps.isFree);
+  const appPorts = await planAppPorts({
+    env: merged,
+    shellEnv: deps.env,
+    hasWorker: hasWorker(modules),
+    usedPorts: Object.values(ports),
+    isFree: deps.isFree,
+  });
   if (!reusing) {
     prepareEnv(deps.root, ports);
     writeComposeProjectName(deps.root, project);
@@ -156,39 +167,41 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
     return 1;
   }
 
-  const preparedEnv = readEnvFile(deps.root);
-  const appUrl = preparedEnv.APP_URL ?? "http://localhost:3000";
-  urlLines(ports, appUrl, modules).forEach((line) => deps.log(line));
+  const { appPort, workerPort, appUrl, appEnv, workerEnv, notes } = appPorts;
+  [...notes, ...urlLines(ports, appUrl, modules)].forEach((line) =>
+    deps.log(line),
+  );
 
-  const appPort = devPort({
-    args: [],
-    env: { ...preparedEnv, ...deps.env },
-  });
   const planned = await planDevProcesses({
     root: deps.root,
     processes,
-    usedPorts: [appPort, ...Object.values(ports)],
+    usedPorts: [
+      appPort,
+      ...(workerPort === null ? [] : [workerPort]),
+      ...Object.values(ports),
+    ],
     isFree: deps.isFree,
   });
   Object.entries(planned.urlByName).forEach(([name, url]) =>
     deps.log(`${name}: ${url}`),
   );
-  const urls = processes.length > 0 ? { env: planned.appEnv } : {};
   const children: Child[] = [
-    {
-      name: "app",
-      command: "npx",
-      args: ["next", "dev", "--port", String(appPort)],
-      ...urls,
-    },
+    withEnv(
+      {
+        name: "app",
+        command: "npx",
+        args: ["next", "dev", "--port", String(appPort)],
+      },
+      { ...appEnv, ...planned.appEnv },
+    ),
   ];
   if (hasWorker(modules)) {
-    children.push({
-      name: "worker",
-      command: "npm",
-      args: ["run", "worker:dev"],
-      ...urls,
-    });
+    children.push(
+      withEnv(
+        { name: "worker", command: "npm", args: ["run", "worker:dev"] },
+        { ...workerEnv, ...planned.appEnv },
+      ),
+    );
   }
   return deps.start([...children, ...planned.children]);
 }
