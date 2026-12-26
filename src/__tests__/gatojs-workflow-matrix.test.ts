@@ -148,6 +148,23 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     expect(combo(name, job)?.modules.split(",")).toContain("numbering");
   });
 
+  it("has the workflows-only combo", () => {
+    expect(combo("workflows")).toEqual({
+      name: "workflows",
+      modules: "workflows",
+    });
+  });
+
+  it.each([
+    ["assemble", "all"],
+    ["assemble-fixtures", "all"],
+    ["assemble-locales", "pl"],
+    ["assemble-locales", "en"],
+    ["assemble-locales", "de-en"],
+  ] as const)("installs workflows in the %s combo %s", (job, name) => {
+    expect(combo(name, job)?.modules.split(",")).toContain("workflows");
+  });
+
   it("lists storage and uploads explicitly in the all combo", () => {
     const modules = combo("all")?.modules.split(",");
 
