@@ -17,6 +17,8 @@ const TRUNCATED_KEY = "[TRUNCATED]";
 // replaced, while a huge string costs no more than a short one.
 const SCAN_MARGIN = 512;
 const MINIMUM_SECRET_LENGTH = 8;
+// WHY: the shell sets these to a folder; "pwd" in their names would hide every path in a stack.
+const WORKING_DIRECTORY_NAMES: readonly string[] = ["PWD", "OLDPWD"];
 const AT_SIGN = /@/;
 const JWT_PATTERN = /\beyJ[\w-]{1,4096}\.[\w-]{1,4096}\.[\w-]{1,4096}/g;
 const URL_USER_INFO_PATTERN =
@@ -43,7 +45,9 @@ export function secretValuesFromEnv(
 ): Map<string, string> {
   const secrets = new Map<string, string>();
   for (const [name, value] of Object.entries(env)) {
-    const isSecretName = isSensitiveKey(name) || name === "DATABASE_URL";
+    const isSecretName =
+      (isSensitiveKey(name) && !WORKING_DIRECTORY_NAMES.includes(name)) ||
+      name === "DATABASE_URL";
     if (isSecretName && (value?.length ?? 0) >= MINIMUM_SECRET_LENGTH) {
       secrets.set(value as string, name);
     }

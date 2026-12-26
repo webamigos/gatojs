@@ -16,6 +16,13 @@
 - Sinks: a module file `src/features/<x>/log-sink.ts` exports `logSink = defineLogSink({...})`. `gato generate` registers it in `logSinks` of `src/server-registry.generated.ts`; `src/instrumentation.ts` and the worker `main.ts` install the list. The file is worker-safe: no Next.js or React. A failing sink reports to stderr and never through the logger.
 - Format: `gatoFormat` 18 adds the `log-sink.ts` file kind and the `logSinks` export.
 
+## Amendment: failed job attempts and the working directory
+
+2026-12-27.
+
+- The worker logs a failed job attempt (`job attempt failed`) with the name of the error only, because a message can hold personal data. With `TARGET_ENV=local` it also logs the error itself, message and stack, redacted like every entry: a developer could not tell from `ReferenceError` alone what broke.
+- The env variables `PWD` and `OLDPWD`, by exactly these names, are not secrets. The shell sets them to a folder, and the `pwd` fragment replaced that folder in every stack. A secret with the same value stays hidden, and so does a `pwd` key of an entry.
+
 ## Rejected alternatives
 
 - Require an OTLP endpoint in production: makes OpenTelemetry infrastructure mandatory for a small app.

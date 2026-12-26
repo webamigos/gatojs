@@ -198,27 +198,38 @@ export function createMemoryJobRuntime(options: {
   return runtime;
 }
 
-export function createTestJobContext(
-  options: {
-    organizationId?: string;
-    actorUserId?: string | null;
-    serviceMode?: boolean;
-    timezone?: string;
-    enqueuedAt?: Date;
-  } = {},
-): JobContext<JobScope> & {
-  readonly enqueued: readonly {
-    name: string;
-    payload: unknown;
-    options: JobEnqueueOptions | undefined;
-  }[];
+interface TestEnqueuedJob {
+  name: string;
+  payload: unknown;
+  options: JobEnqueueOptions | undefined;
+}
+
+type TestJobContext<S extends JobScope> = JobContext<S> & {
+  readonly enqueued: readonly TestEnqueuedJob[];
   readonly stages: readonly string[];
-} {
-  const enqueued: {
-    name: string;
-    payload: unknown;
-    options: JobEnqueueOptions | undefined;
-  }[] = [];
+};
+
+interface TestJobContextOptions {
+  organizationId?: string;
+  actorUserId?: string | null;
+  serviceMode?: boolean;
+  timezone?: string;
+  enqueuedAt?: Date;
+}
+
+export function createTestJobContext(
+  options: TestJobContextOptions & { organizationId: string },
+): TestJobContext<"organization">;
+export function createTestJobContext(
+  options?: TestJobContextOptions & { organizationId?: undefined },
+): TestJobContext<"system">;
+export function createTestJobContext(
+  options?: TestJobContextOptions,
+): TestJobContext<JobScope>;
+export function createTestJobContext(
+  options: TestJobContextOptions = {},
+): TestJobContext<JobScope> {
+  const enqueued: TestEnqueuedJob[] = [];
   const stages: string[] = [];
   return Object.freeze({
     ...organizationField(options.organizationId),
@@ -244,8 +255,5 @@ export function createTestJobContext(
       enqueued.push({ name, payload, options: enqueueOptions });
       return { outboxId: `test-outbox-${enqueued.length}`, duplicate: false };
     },
-  }) as JobContext<JobScope> & {
-    readonly enqueued: typeof enqueued;
-    readonly stages: typeof stages;
-  };
+  }) as TestJobContext<JobScope>;
 }
