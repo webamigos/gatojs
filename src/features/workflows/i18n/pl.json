@@ -1,0 +1,18 @@
+{
+  "errors": {
+    "record-not-found": "Nie znaleziono rekordu",
+    "status-changed": "Status zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie",
+    "transition-not-allowed": "Tej zmiany nie można wykonać w obecnym statusie",
+    "reason-required": "Podaj powód"
+  },
+  "change-status": "Zmień status",
+  "toast-changed": "Status zmieniony",
+  "reason-label": "Powód",
+  "history-empty": "Brak historii",
+  "history-created": "Utworzono",
+  "history-limited": "Pokazano ostatnie 100 zmian",
+  "actor-system": "System",
+  "actor-deleted": "Usunięte konto",
+  "support-badge": "Wsparcie",
+  "action-status-changed": "Zmiana statusu"
+}

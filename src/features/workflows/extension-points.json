@@ -1,0 +1,4 @@
+{
+  "stability": "experimental",
+  "description": "Statuses and transitions of a record, described in code, with a history of every change"
+}

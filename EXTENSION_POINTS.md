@@ -27,6 +27,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `uploads` | uploads | stable | Organization files on disk or in S3 storage |
 | `users` | users | stable | Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request |
 | `webhooks` | webhooks | experimental | Outbound webhooks: organization endpoints with signing secrets for selected events |
+| `workflows` | workflows | experimental | Statuses and transitions of a record, described in code, with a history of every change |
 
 ## Nav items
 
