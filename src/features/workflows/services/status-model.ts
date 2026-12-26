@@ -7,7 +7,9 @@ import type {
 import type { TransitionActor } from "./actor";
 import { refusal } from "./refusal";
 
-type WorkflowRecord = Parameters<NonNullable<WorkflowTransition["refuse"]>>[0] &
+export type WorkflowRecord = Parameters<
+  NonNullable<WorkflowTransition["refuse"]>
+>[0] &
   Readonly<Record<string, unknown>>;
 
 interface RecordKey {
@@ -34,14 +36,19 @@ function delegateOf(
 }
 
 // WHY: Prisma drops an undefined condition, so a missing id would match every record.
-export function recordKey(
-  { organizationId }: TransitionActor,
+export function findRecordKey(
+  { organizationId }: Pick<TransitionActor, "organizationId">,
   id: string,
-): RecordKey {
-  if (!isId(id)) {
+): RecordKey | null {
+  return isId(id) ? { id, organizationId } : null;
+}
+
+export function recordKey(actor: TransitionActor, id: string): RecordKey {
+  const key = findRecordKey(actor, id);
+  if (key === null) {
     throw refusal("workflows.record-not-found");
   }
-  return { id, organizationId };
+  return key;
 }
 
 export async function readRecord(

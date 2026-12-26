@@ -1,4 +1,3 @@
-import { can } from "@/shared/lib/auth/permissions";
 import type {
   StatusTransition,
   TransitionInput,
@@ -8,10 +7,11 @@ import type {
   WorkflowTransaction,
   WorkflowTransition,
 } from "../define-workflow";
-import { isJob, type TransitionActor } from "./actor";
+import type { TransitionActor } from "./actor";
 import { refusal } from "./refusal";
 import { addStatusChange } from "./status-history";
 import { moveStatus, readRecord, recordKey } from "./status-model";
+import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
 
 function declaredTransition(
   { transitions }: Workflow,
@@ -23,18 +23,9 @@ function declaredTransition(
   return transitions[name];
 }
 
-function assertPermitted(
-  { permission, blockedWhenImpersonating }: WorkflowTransition,
-  actor: TransitionActor,
-): void {
-  if (isJob(actor)) {
-    return;
-  }
-  if (permission !== null && !can(actor, permission)) {
-    throw refusal("core.denied");
-  }
-  if (blockedWhenImpersonating && actor.impersonatedBy !== null) {
-    throw refusal("core.impersonation-blocked");
+function assertNotRefused(code: string | null): void {
+  if (code !== null) {
+    throw refusal(code);
   }
 }
 
@@ -52,24 +43,23 @@ function acceptedReason(
 async function moveRecord(
   tx: WorkflowTransaction,
   workflow: Workflow,
-  { refuse, to }: WorkflowTransition,
+  transition: WorkflowTransition,
   actor: TransitionActor,
   { recordId, from }: TransitionInput,
 ): Promise<void> {
   const key = recordKey(actor, recordId);
-  const moved = await moveStatus(tx, workflow, key, { from, to });
+  const moved = await moveStatus(tx, workflow, key, {
+    from,
+    to: transition.to,
+  });
   const record = await readRecord(tx, workflow, key);
   if (!moved) {
     throw refusal("workflows.status-changed");
   }
   // WHY: asked after the update, because only then is the row locked against other changes.
-  const code = refuse?.(
-    { ...record, [workflow.field]: from },
-    { userId: isJob(actor) ? null : actor.userId },
+  assertNotRefused(
+    recordRefusal(transition, { ...record, [workflow.field]: from }, actor),
   );
-  if (typeof code === "string") {
-    throw refusal(code);
-  }
 }
 
 export async function applyTransition(
@@ -80,9 +70,9 @@ export async function applyTransition(
 ): Promise<StatusTransition> {
   const { recordId, transition: name, from } = input;
   const transition = declaredTransition(workflow, name);
-  assertPermitted(transition, actor);
+  assertNotRefused(actorRefusal(transition, actor));
   const reason = acceptedReason(transition, input.reason);
-  if (!transition.from.includes(from)) {
+  if (!startsFrom(transition, from)) {
     throw refusal("workflows.transition-not-allowed");
   }
   await moveRecord(tx, workflow, transition, actor, input);

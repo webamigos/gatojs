@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { prisma } from "@/shared/lib/prisma";
 import type { StatusTransition } from "./contracts/transition.schemas";
 
-type RecordOf<Model extends Prisma.ModelName> =
+export type RecordOf<Model extends Prisma.ModelName> =
   Prisma.TypeMap["model"][Model]["payload"]["scalars"];
 
 // WHY: roles have their own rules, and a transition must not rewrite the history.
