@@ -20,7 +20,7 @@ When npm fails, the wizard falls back to the message: it warns and still exits 0
 
 ## T1. Complete the lockfile when the install is skipped
 
-**Branch:** `claude/kind-feynman-c6gmic` · Depends on: none · Status: in progress
+**Branch:** `claude/kind-feynman-c6gmic` · Depends on: none · Status: done
 
 Versions: `create-gato-app` 0.6.24 → 0.6.25 (`packages/create-gato-app/package.json`, `package-lock.json`). `gato-cli` stays 0.47.0. No module manifest changes.
 
