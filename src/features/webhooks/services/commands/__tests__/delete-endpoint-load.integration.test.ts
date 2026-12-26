@@ -114,8 +114,8 @@ async function seedLog(
     status,
     ageInDays,
   );
-  // WHY: when autovacuum has counted only a few rows, Postgres plans the delete of a batch as a
-  // nested loop over the whole log, which takes seconds instead of milliseconds.
+  // WHY: deleting a batch is fast, but its cascade to webhook_attempts gets slow when a pooled
+  // connection keeps a plan made while the tables were almost empty.
   await prisma.$executeRaw`ANALYZE webhook_deliveries, webhook_attempts`;
 }
 
