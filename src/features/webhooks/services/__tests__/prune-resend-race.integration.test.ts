@@ -36,6 +36,7 @@ vi.mock("@/shared/lib/auth", async () => {
 import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import {
+  HELD_TRANSACTION_MS,
   openGates,
   watched,
   type Gates,
@@ -119,7 +120,7 @@ async function seedRecentForeignLog(): Promise<void> {
 }
 
 function inTransaction<T>(work: (tx: Transaction) => Promise<T>): Promise<T> {
-  return prisma.$transaction(work, { timeout: 20_000 });
+  return prisma.$transaction(work, { timeout: HELD_TRANSACTION_MS });
 }
 
 function keepEventFromBeingDeleted(tx: Transaction): Promise<unknown> {

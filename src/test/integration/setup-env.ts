@@ -3,6 +3,7 @@ import { integrationDatabaseUrl } from "./database-url";
 import { integrationRedisUrl } from "./redis-url";
 import { readRunSize, workerDatabaseUrl, workerRedisUrl } from "./workers";
 import { localServicePorts } from "../service-ports";
+import "../wait-for-limit";
 
 const worker = Number(process.env.VITEST_POOL_ID ?? 1);
 const { workers, redisDatabases } = readRunSize(process.env);

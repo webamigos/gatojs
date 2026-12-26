@@ -10,6 +10,11 @@ const GATE_KEYS = {
   row: 7203,
 } as const;
 
+// WHY: a step ends before the statement_timeout of 30 s cancels a statement at a gate, and the
+// transaction around the steps outlives a step, so a stuck step reports itself.
+const STEP_LIMIT_MS = 25_000;
+export const HELD_TRANSACTION_MS = 40_000;
+
 type Gate = keyof typeof GATE_KEYS;
 
 // WHY: the pool sets its own statement_timeout, and a real one depends on the speed of the machine.
@@ -187,7 +192,7 @@ export async function openGates() {
           throw new Error("some work still runs");
         }
       },
-      { timeout: 15_000, interval: 10 },
+      { timeout: STEP_LIMIT_MS, interval: 10 },
     );
   }
 

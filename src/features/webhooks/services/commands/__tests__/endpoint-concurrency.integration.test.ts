@@ -30,6 +30,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import { resetDatabase } from "@/test/integration/database";
 import {
+  HELD_TRANSACTION_MS,
   openGates,
   watched,
   type Running,
@@ -130,7 +131,7 @@ async function inTheOrderOfTheLock<T>(
         }
         return { running };
       },
-      { timeout: 20_000 },
+      { timeout: HELD_TRANSACTION_MS },
     );
     return await Promise.all(running);
   } finally {
