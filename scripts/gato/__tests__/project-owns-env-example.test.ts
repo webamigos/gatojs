@@ -35,6 +35,9 @@ const SHIPPED_ENV_TESTS = [
   "src/__tests__/architecture/target-env-defaults.test.ts",
   "src/__tests__/env-example",
   "src/features/devtools/__tests__/module.test.ts",
+  "src/features/jobs/__tests__/first-run-defaults.test.ts",
+  "src/features/mail-resend/__tests__/module-files.test.ts",
+  "src/features/storage/__tests__/env-example.test.ts",
   "src/features/users/__tests__/impersonation-notice-worker-safety.test.ts",
 ];
 
@@ -95,6 +98,14 @@ function setVariables(file: string, values: Record<string, string>): void {
   writeFileSync(inProject(file), content);
 }
 
+function addBelowModuleRegion(file: string, lines: string[]): void {
+  const content = readFileSync(inProject(file), "utf8");
+  if (!content.endsWith("# gato:modules:end\n")) {
+    throw new Error(`${file} does not end with the module region`);
+  }
+  writeFileSync(inProject(file), `${content}${lines.join("\n")}\n`);
+}
+
 function runTests(...files: string[]) {
   const environment: NodeJS.ProcessEnv = { ...process.env, NO_COLOR: "1" };
   for (const name of Object.keys(environment)) {
@@ -130,7 +141,7 @@ beforeAll(() => {
       "--source",
       repoRoot,
       "--modules",
-      "",
+      "jobs,mail-resend,storage",
       "--no-install",
     ],
     { cwd: root, stdio: "pipe" },
@@ -240,10 +251,21 @@ describe("the tests a project gets, with its own values", () => {
       MAIL_PROVIDER: "console",
     });
 
+    addBelowModuleRegion(".env.example", [
+      "JOBS_DB_POOL_MAX=5",
+      "S3_SECRET_ACCESS_KEY=own-secret",
+      "S3_SESSION_TOKEN=own-token",
+      "RESEND_API_KEY=re_own",
+    ]);
+    addBelowModuleRegion(".env.selfhost.example", [
+      "JOBS_DB_POOL_MAX=5",
+      "S3_BUCKET=own-bucket",
+    ]);
+
     const { status, files, failures } = runTests(...SHIPPED_ENV_TESTS);
 
     expect(failures).toEqual([]);
-    expect(files).toBe("8");
+    expect(files).toBe("11");
     expect(status).toBe(0);
   });
 

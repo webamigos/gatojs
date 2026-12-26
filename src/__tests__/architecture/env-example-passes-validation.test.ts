@@ -126,10 +126,12 @@ describe("checkEnvExample", () => {
   });
 
   it("overrides NODE_ENV to development, so NODE_ENV=production without any mail provider passes", () => {
-    const withoutMail = ["SMTP_URL", "SMTP_HOST", "MAIL_PROVIDER"].reduce(
-      withoutVariable,
-      realEnvExample,
-    );
+    const withoutMail = [
+      "SMTP_URL",
+      "SMTP_HOST",
+      "MAIL_PROVIDER",
+      "RESEND_API_KEY",
+    ].reduce(withoutVariable, realEnvExample);
     writeEnvExample(
       `${withoutMail}\nSMTP_URL=\nSMTP_HOST=\nMAIL_PROVIDER=\nNODE_ENV=production\n`,
     );

@@ -86,3 +86,16 @@ describe("the values GatoJS ships in .env.selfhost.example", () => {
     expect(Object.keys(declared)).not.toContain("SMTP_URL");
   });
 });
+
+describe("the values GatoJS ships for the jobs module", () => {
+  it.each([".env.example", ".env.selfhost.example"])(
+    "set JOBS_DB_POOL_MAX=20 once in %s",
+    (file) => {
+      expect(
+        read(file)
+          .split("\n")
+          .filter((line) => line.startsWith("JOBS_DB_POOL_MAX=")),
+      ).toEqual(["JOBS_DB_POOL_MAX=20"]);
+    },
+  );
+});
