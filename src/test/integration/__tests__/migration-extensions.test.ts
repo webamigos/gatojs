@@ -134,9 +134,42 @@ describe("extensionsInMigrations", () => {
     ["a block comment over lines", "/*\nCREATE EXTENSION postgis;\n*/"],
     ["DROP EXTENSION", "DROP EXTENSION citext;"],
     ["DROP EXTENSION IF EXISTS", "DROP EXTENSION IF EXISTS citext;"],
+    [
+      "a string literal",
+      "INSERT INTO notes VALUES ('run CREATE EXTENSION postgis first');",
+    ],
+    [
+      "a string literal with a doubled quote",
+      "INSERT INTO notes VALUES ('it''s CREATE EXTENSION postgis');",
+    ],
+    [
+      "a quoted identifier",
+      'ALTER TABLE notes ADD COLUMN "the CREATE EXTENSION postgis note" text;',
+    ],
     ["an empty file", ""],
   ])("finds nothing in %s", (_form, sql) => {
     expect(extensionsOf(sql)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "two hyphens in a string literal",
+      "INSERT INTO notes VALUES ('a -- b'); CREATE EXTENSION citext;",
+    ],
+    [
+      "a comment start in a string literal",
+      "INSERT INTO notes VALUES ('a /* b'); CREATE EXTENSION citext; /* end */",
+    ],
+    [
+      "two hyphens in a quoted identifier",
+      'ALTER TABLE notes ADD COLUMN "a -- b" text; CREATE EXTENSION citext;',
+    ],
+    [
+      "a comment start in a quoted identifier",
+      'ALTER TABLE notes ADD COLUMN "a /* b" text; CREATE EXTENSION citext; /* end */',
+    ],
+  ])("finds a statement after %s", (_form, sql) => {
+    expect(extensionsOf(sql)).toEqual(["citext"]);
   });
 
   it("still finds the statements around comments", () => {
