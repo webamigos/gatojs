@@ -201,7 +201,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/sc
 
 ## T2. `dev:local` finds free ports for the app and the worker
 
-**Branch:** `fix/dev-local-app-ports` · Depends on: none · Status: todo
+**Branch:** `fix/dev-local-app-ports` · Depends on: none · Status: done
 
 Items 4, 17 and the Prisma part of 16.
 
@@ -213,6 +213,14 @@ Rules:
 - When the port is busy, the app takes the next free one, only for this run. `.env` does not change.
 - `APP_URL` for the app and the worker always has the port on which the app runs.
 - There is no move when the person chose the port in the shell (`PORT`), or when `APP_URL` is not a local `http://` address (a tunnel or a proxy points to that port). Then a busy port is an error, before any container starts.
+
+Decided while doing the task:
+
+- A busy `JOBS_WORKER_PORT` moves too when it comes from the shell, with the note. Only `PORT` of the shell is fixed.
+- Without `APP_URL` and with 3000 busy, the app moves but gets no `APP_URL`: the app itself reports the missing variable. The log shows the real address.
+- A worker port that becomes busy because the app has just taken it (behavior 14) gets the same note as any busy port.
+- `APP_URL` is also corrected without a move: when `PORT` in `.env` names another port, and when a local `http://` address has no port.
+- A wrong `JOBS_WORKER_PORT` is left to the worker, which reports it; an empty one means 3100.
 
 Seams:
 
@@ -248,6 +256,7 @@ Existing tests in `run.test.ts` and `run-processes.test.ts` that expect `isFree`
 18. A service in `dev.processes` with `urlEnv: "REPORTS_SERVICE_URL"`, 3000 busy -> the app child has `{ APP_URL: "http://localhost:3001", REPORTS_SERVICE_URL: "http://localhost:4100" }`.
 19. `docker compose up` fails -> error `docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env, and the same port in DATABASE_URL, SMTP_URL or REDIS_URL.`
 20. `scripts/dev-local.ts` with a fake `npx` on `PATH` that writes its environment to a file -> the schema call of Prisma has `PRISMA_HIDE_UPDATE_MESSAGE=1`.
+21. 3000 busy, and the merged environment has a non-blank `AUTH_<ID>_CLIENT_ID` -> one more log line right after the line about the busy port: `Sign-in through an outside provider (such as Google or GitHub) works only on the address registered there, so it can fail this time.` One line for any number of providers. No such line when the app did not move, when there is no such variable, or when it is blank.
 
 ### Mutations to kill
 
@@ -259,6 +268,7 @@ Existing tests in `run.test.ts` and `run-processes.test.ts` that expect `isFree`
 - The check runs after Compose -> 6, 7.
 - The ports of the app or of Compose are left out of the used ports -> 14, 17.
 - `.env` is written -> 2.
+- The line about sign-in is also printed when the app did not move or the client ID is blank, or it is missing after a move -> 21.
 
 Verify by hand: start a project with `npm run dev:local`, start a second one, sign in to both (use a private window for the second, because cookies on `localhost` are shared). Start the same project twice: Next.js itself refuses the second dev server.
 

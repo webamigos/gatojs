@@ -232,10 +232,13 @@ describe("runDevLocal with dev.processes", () => {
   });
 
   it.each([[{}], [{ dev: {} }], [{ dev: { processes: [] } }]])(
-    "starts what it started before and looks for no port with the config %j",
+    "starts what it started before and checks only the ports of the app and the worker with the config %j",
     async (config) => {
       install({ jobs: {} });
-      const deps = makeDeps(config);
+      const isFree = vi.fn<(port: number) => Promise<boolean>>(
+        async () => true,
+      );
+      const deps = makeDeps(config, { isFree });
       await runDevLocal([], deps);
       expect(deps.start.mock.calls).toEqual([
         [
@@ -249,7 +252,9 @@ describe("runDevLocal with dev.processes", () => {
           ],
         ],
       ]);
-      expect(deps.isFree).not.toHaveBeenCalled();
+      expect(
+        [...new Set(isFree.mock.calls.map(([port]) => port))].sort(),
+      ).toEqual([3000, 3100]);
     },
   );
 
@@ -317,7 +322,7 @@ describe("runDevLocal with dev.processes", () => {
   it("stops when no port from 4100 is free", async () => {
     const deps = makeDeps(
       { dev: { processes: [reports] } },
-      { isFree: async () => false },
+      { isFree: async (port) => port < 4100 },
     );
     await expect(runDevLocal([], deps)).resolves.toBe(1);
     expect(deps.error.mock.calls).toEqual([
@@ -351,7 +356,7 @@ describe("runDevLocal with dev.processes", () => {
         },
         {
           env: { PORT: String(appPort) },
-          isFree: async (port) => !busy.includes(port),
+          isFree: async (port) => port === appPort || !busy.includes(port),
         },
       );
       const ports = Object.values(children)
