@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { missingEnvFileHint } from "./lib/missing-env-file";
 
 export type DatabaseTarget = { host: string; port: number };
 
@@ -61,6 +62,7 @@ export function probePort(
 }
 
 type MainDeps = {
+  root: string;
   env: Record<string, string | undefined>;
   probe: (target: DatabaseTarget) => Promise<boolean>;
   error: (message: string) => void;
@@ -68,6 +70,11 @@ type MainDeps = {
 
 export async function main(deps: MainDeps): Promise<number> {
   try {
+    const envFileHint = missingEnvFileHint(deps.root, deps.env);
+    if (envFileHint !== null) {
+      deps.error(envFileHint);
+      return 0;
+    }
     const target = databaseTarget(deps.env.DATABASE_URL);
     if (target === null) {
       return 0;
@@ -96,8 +103,10 @@ const isEntryPoint =
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isEntryPoint) {
+  const root = process.cwd();
   main({
-    env: { ...readDotenv(process.cwd()), ...process.env },
+    root,
+    env: { ...readDotenv(root), ...process.env },
     probe: (target) => probePort(target, PROBE_TIMEOUT_MS),
     error: (message) => console.error(message),
   }).then((code) => process.exit(code));

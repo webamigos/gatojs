@@ -894,7 +894,7 @@ Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list 
     WHERE workflow = 'requests.request' AND to_status = 'approved';
   ```
 
-**Versions.** `workflows` 0.1.0 with `requiresCore` >=0.99.7; core 0.99.7 (`e2e/global-setup.ts` and `src/test/browser-focus.ts`; 0.99.6 belongs to another change). `gatoFormat` stays 25; `gato-cli` and `create-gato-app` stay. Fixtures are not part of the npm packages.
+**Versions.** `workflows` 0.1.0 with `requiresCore` >=0.99.9; core 0.99.9 (`e2e/global-setup.ts` and `src/test/browser-focus.ts`; 0.99.6 belongs to another change). `gatoFormat` stays 25; `gato-cli` and `create-gato-app` stay. Fixtures are not part of the npm packages.
 
 **Tests:** `cited-paths-exist` and `documented-commands-exist` in `src/__tests__/architecture/`, `agent-instructions-fit-the-budget`. No behaviors and no mutations: this task adds no code. **Permissions:** none.
 
@@ -905,7 +905,7 @@ Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list 
 | Release      | Bumped                         | Stays                                          |
 | ------------ | ------------------------------ | ---------------------------------------------- |
 | A: numbering | `numbering` 0.1.0, core minor  | `gatoFormat` 25, `gato-cli`, `create-gato-app` |
-| B: workflows | `workflows` 0.1.0, core 0.99.7 | the same                                       |
+| B: workflows | `workflows` 0.1.0, core 0.99.9 | the same                                       |
 
 Semantic-release makes one GatoJS minor release from each `feat` merge.
 

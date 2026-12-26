@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface as createPrompt } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { isPortBusy } from "./dev";
 import { startChildren } from "./lib/dev-local/children";
 import { isPortFree } from "./lib/dev-local/ports";
@@ -49,6 +50,47 @@ function containersUsing(path: string): Promise<string[]> {
   });
 }
 
+function saysDatabaseDoesNotExist(prismaErrors: string): boolean {
+  return stripVTControlCharacters(prismaErrors)
+    .split(/\r?\n/)
+    .includes("Error: P1003");
+}
+
+function databaseIsEmpty(): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "npx",
+      [
+        ...["prisma", "migrate", "diff", "--from-empty"],
+        ...["--to-config-datasource", "--exit-code"],
+      ],
+      { stdio: ["ignore", "ignore", "pipe"] },
+    );
+    const fail = () => reject(new Error("Cannot read the database"));
+    let errors = "";
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      errors += chunk;
+    });
+    child.once("error", fail);
+    child.once("close", (code) => {
+      if (code === 0) {
+        resolve(true);
+        return;
+      }
+      if (code === 2) {
+        resolve(false);
+        return;
+      }
+      if (code === 1 && saysDatabaseDoesNotExist(errors)) {
+        resolve(true);
+        return;
+      }
+      process.stderr.write(errors);
+      fail();
+    });
+  });
+}
+
 async function loadConfig(): Promise<GatoConfig> {
   const file = join(process.cwd(), "src/gato.config.ts");
   if (!existsSync(file)) {
@@ -87,6 +129,7 @@ runDevLocal(process.argv.slice(2), {
     }),
   containersUsing,
   compose: (args, env) => runToExit("docker", ["compose", ...args], env),
+  databaseIsEmpty,
   schema: (args) => runToExit("npx", args),
   loadConfig,
   start: (children) => startChildren(children, { log, error }),

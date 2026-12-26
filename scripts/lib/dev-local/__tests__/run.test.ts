@@ -32,6 +32,7 @@ const makeDeps = (root: string, overrides = {}) => ({
   compose: vi.fn<
     (args: string[], env?: Record<string, string>) => Promise<number>
   >(async () => 0),
+  databaseIsEmpty: vi.fn(async () => true),
   schema: vi.fn<(args: string[]) => Promise<number>>(async () => 0),
   start: vi.fn<(children: { name: string }[]) => Promise<number>>(
     async () => 130,
@@ -60,7 +61,9 @@ describe("runDevLocal", () => {
         MAILPIT_SMTP_PORT: "1045",
       }),
     );
-    expect(deps.schema).toHaveBeenCalledWith(["prisma", "db", "push"]);
+    expect(deps.schema.mock.calls).toEqual([
+      [["prisma", "migrate", "dev", "--name", "init"]],
+    ]);
     expect(deps.start.mock.calls[0][0].map((c) => c.name)).toEqual(["app"]);
     expect(code).toBe(130);
     expect(
@@ -221,18 +224,22 @@ describe("runDevLocal start flow", () => {
     return root;
   };
 
-  it("pushes the schema when prisma/migrations is missing", async () => {
+  it("creates the first migration when prisma/migrations is missing", async () => {
     const deps = makeDeps(rootWith({ noDir: true }));
     await runDevLocal([], deps);
-    expect(deps.schema).toHaveBeenCalledWith(["prisma", "db", "push"]);
+    expect(deps.schema.mock.calls).toEqual([
+      [["prisma", "migrate", "dev", "--name", "init"]],
+    ]);
   });
 
-  it("pushes the schema when prisma/migrations holds only files", async () => {
+  it("creates the first migration when prisma/migrations holds only files", async () => {
     const deps = makeDeps(
-      rootWith({ files: ["migration_lock.toml", ".gitkeep"] }),
+      rootWith({ files: ["migration_lock.toml", ".gitignore"] }),
     );
     await runDevLocal([], deps);
-    expect(deps.schema).toHaveBeenCalledWith(["prisma", "db", "push"]);
+    expect(deps.schema.mock.calls).toEqual([
+      [["prisma", "migrate", "dev", "--name", "init"]],
+    ]);
   });
 
   it("deploys migrations when a subfolder sits next to files", async () => {

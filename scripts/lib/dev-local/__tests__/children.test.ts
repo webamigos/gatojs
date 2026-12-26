@@ -41,8 +41,10 @@ const blockUntil = (isTrue: () => boolean) => {
   }
 };
 
+// WHY: the other child waits only for the file to exist, so it must never be
+// there without the pid.
 const REPORT_PID =
-  "require('node:fs').writeFileSync(process.argv[1], String(process.pid));";
+  "require('node:fs').writeFileSync(process.argv[1] + '.tmp', String(process.pid)); require('node:fs').renameSync(process.argv[1] + '.tmp', process.argv[1]);";
 const STAY = "setInterval(() => {}, 1000);";
 const IGNORE_SIGTERM = "process.on('SIGTERM', () => {});";
 
