@@ -197,7 +197,7 @@ function start(
   fs.rmSync(startedFile, { force: true });
   const inherited = Object.entries(process.env).filter(
     ([name]) =>
-      !/^(VITEST|STRYKER|GATO_|INTEGRATION_|NODE_ENV$|TEST$|FORCE_COLOR$)/.test(
+      !/^(VITEST|VITE_CONFIG_|STRYKER|GATO_|INTEGRATION_|NODE_ENV$|TEST$|FORCE_COLOR$)/.test(
         name,
       ),
   );
@@ -568,6 +568,56 @@ describe(
 
       expect(ran).toEqual(["src/__tests__/architecture.test.ts"]);
       expect(output).toContain("Left out 5 GatoJS test files");
+    });
+  },
+);
+
+describe(
+  "run-tests and the config loader of Vite",
+  { timeout: TIMEOUT },
+  () => {
+    const NOTE_VARIABLE = [
+      'import { appendFileSync } from "node:fs";',
+      'import { it } from "vitest";',
+      'it("notes the variable", () => {',
+      "  const value = process.env.VITE_CONFIG_NATIVE_IGNORE_WARNING;",
+      '  appendFileSync(process.env.RAN_FILE ?? "", JSON.stringify(value ?? null) + "\\n");',
+      "});",
+      "",
+    ].join("\n");
+
+    function projectWithNotes() {
+      newProject();
+      write(INVOICES, NOTE_VARIABLE);
+      write(INVOICES_INTEGRATION, NOTE_VARIABLE);
+    }
+
+    it.each([
+      ["when it leaves tests out", ["unit"], ['"true"', ARCHITECTURE]],
+      ["for a named path", ["unit", "src/features/invoices/"], ['"true"']],
+      ["for the integration suite", ["integration"], ['"true"']],
+    ])("turns the warning off %s", (_name, args, expected) => {
+      projectWithNotes();
+
+      const { status, ran, output } = runTests(args);
+
+      expect(output).not.toContain("configLoader: 'native'");
+      expect(ran).toEqual(expected);
+      expect(status).toBe(0);
+    });
+
+    it.each([
+      ["when it leaves tests out", ["unit"], ['""', ARCHITECTURE]],
+      ["for a named path", ["unit", "src/features/invoices/"], ['""']],
+    ])("keeps an empty value of the shell %s", (_name, args, expected) => {
+      projectWithNotes();
+
+      const { status, ran } = runTests(args, {
+        VITE_CONFIG_NATIVE_IGNORE_WARNING: "",
+      });
+
+      expect(ran).toEqual(expected);
+      expect(status).toBe(0);
     });
   },
 );

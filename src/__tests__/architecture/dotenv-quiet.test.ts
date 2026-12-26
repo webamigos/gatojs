@@ -2,8 +2,9 @@
 import { fc, test } from "@fast-check/vitest";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -101,23 +102,51 @@ function loudDotenvLines(source: string): number[] {
     .map((call) => call.line);
 }
 
-function trackedSourceFiles(): string[] {
-  return execFileSync("git", ["ls-files", "-z"], {
-    cwd: repoRoot,
+// WHY: a git hook exports GIT_DIR and GIT_INDEX_FILE, which would send these commands to another repository.
+function git(directory: string, args: string[]): string {
+  return execFileSync("git", args, {
+    cwd: directory,
     encoding: "utf8",
-  })
+    env: Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+    ) as unknown as NodeJS.ProcessEnv,
+  });
+}
+
+function isInGitRepository(directory: string): boolean {
+  const parent = path.dirname(directory);
+  return (
+    fs.existsSync(path.join(directory, ".git")) ||
+    (parent !== directory && isInGitRepository(parent))
+  );
+}
+
+function sourceFiles(root: string): string[] {
+  return git(root, [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+  ])
     .split("\0")
     .filter(
       (file) =>
         SOURCE_FILE.test(file) &&
         file !== THIS_FILE &&
         !EXCLUDED_SEGMENTS.some((segment) => `/${file}`.includes(segment)) &&
-        fs.existsSync(path.join(repoRoot, file)),
+        fs.existsSync(path.join(root, file)),
     );
 }
 
-function readRepoFile(file: string): string {
-  return fs.readFileSync(path.join(repoRoot, file), "utf8");
+function readSource(root: string, file: string): string {
+  return fs.readFileSync(path.join(root, file), "utf8");
+}
+
+function loudDotenvCalls(root: string): string[] {
+  return sourceFiles(root).flatMap((file) =>
+    loudDotenvLines(readSource(root, file)).map((line) => `${file}:${line}`),
+  );
 }
 
 describe("loudDotenvLines", () => {
@@ -230,36 +259,91 @@ describe("loudDotenvLines", () => {
   );
 });
 
-describe("dotenv.config w repozytorium jest wyciszony", () => {
-  it("skan obejmuje znane wywołania dotenv.config", () => {
-    const filesWithCalls = trackedSourceFiles().filter(
-      (file) => dotenvConfigCalls(readRepoFile(file)).length > 0,
-    );
+describe("loudDotenvCalls", () => {
+  const LOUD = 'import dotenv from "dotenv";\ndotenv.config();\n';
+  const QUIET =
+    'import dotenv from "dotenv";\ndotenv.config({ quiet: true });\n';
 
-    expect(filesWithCalls).toEqual(
-      expect.arrayContaining([
-        "prisma.config.ts",
-        "scripts/admin-create.ts",
-        "scripts/setup-organizations.ts",
-        "vitest.setup.ts",
-      ]),
-    );
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "dotenv-quiet-"));
   });
 
-  it("skan pomija node_modules, fixtures i katalogi generowane", () => {
-    const files = trackedSourceFiles();
-
-    expect(files).toContain("vitest.setup.ts");
-    expect(files.some((file) => file.includes("/fixtures/"))).toBe(false);
-    expect(files.some((file) => file.includes("node_modules/"))).toBe(false);
-    expect(files.some((file) => file.startsWith("src/generated/"))).toBe(false);
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it("każde wywołanie dotenv.config przekazuje quiet: true", () => {
-    const offenders = trackedSourceFiles().flatMap((file) =>
-      loudDotenvLines(readRepoFile(file)).map((line) => `${file}:${line}`),
-    );
+  function write(file: string, content: string) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), content);
+  }
 
-    expect(offenders).toEqual([]);
+  it("reports an untracked file of a repository without a commit", () => {
+    git(root, ["init", "--quiet"]);
+    write("scripts/a.ts", LOUD);
+    write("scripts/b.ts", QUIET);
+
+    expect(loudDotenvCalls(root)).toEqual(["scripts/a.ts:2"]);
+  });
+
+  it("reports a tracked file", () => {
+    git(root, ["init", "--quiet"]);
+    write("scripts/a.ts", LOUD);
+    git(root, ["add", "scripts/a.ts"]);
+
+    expect(loudDotenvCalls(root)).toEqual(["scripts/a.ts:2"]);
+  });
+
+  it("does not report a file in an ignored folder", () => {
+    git(root, ["init", "--quiet"]);
+    write(".gitignore", "/build/\n");
+    write("build/scripts/a.ts", LOUD);
+
+    expect(loudDotenvCalls(root)).toEqual([]);
+  });
+
+  it("knows a repository by .git in the folder or above it", () => {
+    fs.mkdirSync(path.join(root, "apps/web"), { recursive: true });
+    expect(isInGitRepository(path.join(root, "apps/web"))).toBe(false);
+
+    git(root, ["init", "--quiet"]);
+    expect(isInGitRepository(path.join(root, "apps/web"))).toBe(true);
+    expect(isInGitRepository(root)).toBe(true);
   });
 });
+
+describe.skipIf(!isInGitRepository(repoRoot))(
+  "dotenv.config w repozytorium jest wyciszony",
+  () => {
+    it("skan obejmuje znane wywołania dotenv.config", () => {
+      const filesWithCalls = sourceFiles(repoRoot).filter(
+        (file) => dotenvConfigCalls(readSource(repoRoot, file)).length > 0,
+      );
+
+      expect(filesWithCalls).toEqual(
+        expect.arrayContaining([
+          "prisma.config.ts",
+          "scripts/admin-create.ts",
+          "scripts/setup-organizations.ts",
+          "vitest.setup.ts",
+        ]),
+      );
+    });
+
+    it("skan pomija node_modules, fixtures i katalogi generowane", () => {
+      const files = sourceFiles(repoRoot);
+
+      expect(files).toContain("vitest.setup.ts");
+      expect(files.some((file) => file.includes("/fixtures/"))).toBe(false);
+      expect(files.some((file) => file.includes("node_modules/"))).toBe(false);
+      expect(files.some((file) => file.startsWith("src/generated/"))).toBe(
+        false,
+      );
+    });
+
+    it("każde wywołanie dotenv.config przekazuje quiet: true", () => {
+      expect(loudDotenvCalls(repoRoot)).toEqual([]);
+    });
+  },
+);

@@ -1,7 +1,10 @@
 // @vitest-environment node
 import { fc, test } from "@fast-check/vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   databaseTarget,
   devDatabaseHint,
@@ -182,6 +185,19 @@ describe("probePort", () => {
 });
 
 describe("main", () => {
+  const NO_ENV_FILE =
+    "There is no .env file. Run npm run dev:local (it creates .env and starts the database and the app), or copy .env.example to .env.";
+
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "dev-database-hint-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
   function collect() {
     const lines: string[] = [];
     return { lines, error: (message: string) => lines.push(message) };
@@ -191,6 +207,7 @@ describe("main", () => {
     const port = await closedPort();
     const { lines, error } = collect();
     const code = await main({
+      root,
       env: { DATABASE_URL: `postgresql://127.0.0.1:${port}/db` },
       probe: (target) => probePort(target, 300),
       error,
@@ -205,6 +222,7 @@ describe("main", () => {
     const port = await listenOnFreePort();
     const { lines, error } = collect();
     const code = await main({
+      root,
       env: { DATABASE_URL: `postgresql://127.0.0.1:${port}/db` },
       probe: (target) => probePort(target, 300),
       error,
@@ -216,6 +234,7 @@ describe("main", () => {
   it("prints the docker compose hint when the env names a Compose project", async () => {
     const { lines, error } = collect();
     const code = await main({
+      root,
       env: {
         DATABASE_URL: "postgresql://localhost:5432/db",
         COMPOSE_PROJECT_NAME: "acme-x1y2z3",
@@ -232,6 +251,7 @@ describe("main", () => {
   it("prints the dev:local hint when the env has no Compose project", async () => {
     const { lines, error } = collect();
     await main({
+      root,
       env: { DATABASE_URL: "postgresql://localhost:5432/db" },
       probe: async () => false,
       error,
@@ -244,6 +264,7 @@ describe("main", () => {
   it("exits 0 without printing when the probe throws", async () => {
     const { lines, error } = collect();
     const code = await main({
+      root,
       env: { DATABASE_URL: "postgresql://localhost:5470/db" },
       probe: async () => {
         throw new Error("boom");
@@ -258,6 +279,7 @@ describe("main", () => {
     const { lines, error } = collect();
     let probed = false;
     const code = await main({
+      root,
       env: { DATABASE_URL: "not a url" },
       probe: async () => {
         probed = true;
@@ -270,19 +292,47 @@ describe("main", () => {
     expect(lines).toEqual([]);
   });
 
-  it("exits 0 without probing when DATABASE_URL is missing", async () => {
-    const { lines, error } = collect();
-    let probed = false;
-    const code = await main({
-      env: {},
-      probe: async () => {
-        probed = true;
-        return false;
-      },
-      error,
-    });
-    expect(code).toBe(0);
-    expect(probed).toBe(false);
-    expect(lines).toEqual([]);
-  });
+  it.each([
+    ["missing", {}],
+    ["empty", { DATABASE_URL: "" }],
+  ])(
+    "tells how to get a .env without probing when DATABASE_URL is %s and there is no file",
+    async (_name, env) => {
+      const { lines, error } = collect();
+      let probed = false;
+      const code = await main({
+        root,
+        env,
+        probe: async () => {
+          probed = true;
+          return false;
+        },
+        error,
+      });
+      expect(code).toBe(0);
+      expect(probed).toBe(false);
+      expect(lines).toEqual([NO_ENV_FILE]);
+    },
+  );
+
+  it.each([".env", ".env.local"])(
+    "exits 0 without printing or probing when %s has no DATABASE_URL",
+    async (file) => {
+      writeFileSync(join(root, file), "APP_URL=http://localhost:3000\n");
+      const { lines, error } = collect();
+      let probed = false;
+      const code = await main({
+        root,
+        env: {},
+        probe: async () => {
+          probed = true;
+          return false;
+        },
+        error,
+      });
+      expect(code).toBe(0);
+      expect(probed).toBe(false);
+      expect(lines).toEqual([]);
+    },
+  );
 });
