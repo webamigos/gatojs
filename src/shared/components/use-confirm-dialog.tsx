@@ -51,8 +51,8 @@ export function useConfirmDialog(): ConfirmDialog {
     };
   }, [settle]);
 
-  // WHY: the caller goes on only after the dialog has closed and given the focus back, so a
-  // second click cannot land on a dialog it opens next, and it may remove the button that asked.
+  // WHY: the caller goes on only after the dialog has closed and given the focus back: it may
+  // remove the button that asked, and a click during the closing misses a dialog it opens next.
   useEffect(() => {
     if (question === null) {
       settle();
