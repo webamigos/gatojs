@@ -222,6 +222,28 @@ describe("runDevLocal --reset with a link in place of a data folder", () => {
       "16",
     );
   });
+
+  it("refuses volumes/postgres that becomes a link while Compose goes down", async () => {
+    addData("volumes/postgres");
+    addData("volumes/redis");
+    const deps = makeDeps(() => {
+      rmSync(join(root, "volumes/postgres"), { recursive: true });
+      symlinkSync(outside, join(root, "volumes/postgres"));
+      return 0;
+    });
+
+    const code = await runDevLocal(["--reset", "--yes"], deps);
+
+    expect(readdirSync(outside)).toEqual(["keep.txt"]);
+    expect(readFileSync(join(outside, "keep.txt"), "utf8")).toBe(
+      "outside data",
+    );
+    expect(hasData("volumes/redis")).toBe(true);
+    expect(deps.error.mock.calls).toEqual([[refusedPostgres]]);
+    expect(code).toBe(1);
+    expect(composeCalls(deps)).toEqual([downWithVolumes]);
+    expect(deps.log).not.toHaveBeenCalled();
+  });
 });
 
 describe("runDevLocal --reset when the host may not delete the data", () => {
