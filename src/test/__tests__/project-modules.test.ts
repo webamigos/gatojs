@@ -13,6 +13,12 @@ function writeState(state: unknown) {
   );
 }
 
+function writeFeatureFile(file: string) {
+  const target = path.join(directory, "src/features", file);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, "export {};");
+}
+
 beforeEach(() => {
   directory = mkdtempSync(path.join(tmpdir(), "gato-project-modules-"));
   mkdirSync(path.join(directory, ".gato"));
@@ -28,6 +34,9 @@ describe("withProjectModulesDisabled", () => {
       modules: { jobs: {} },
       projectModules: { invoices: {}, reports: {} },
     });
+    writeFeatureFile("jobs/module.ts");
+    writeFeatureFile("invoices/module.ts");
+    writeFeatureFile("reports/module.ts");
 
     expect(withProjectModulesDisabled({ default: {} }, directory)).toEqual({
       default: {
@@ -41,6 +50,7 @@ describe("withProjectModulesDisabled", () => {
 
   it("keeps the rest of the project's config, also of a module it disables", () => {
     writeState({ projectModules: { reports: {} } });
+    writeFeatureFile("reports/module.ts");
 
     expect(
       withProjectModulesDisabled(
@@ -63,6 +73,16 @@ describe("withProjectModulesDisabled", () => {
           reports: { enabled: false, access: { adminOnly: true } },
         },
       },
+    });
+  });
+
+  it("leaves out a project module without a module file, which the registry does not have", () => {
+    writeState({ projectModules: { people: {}, reports: {} } });
+    writeFeatureFile("people/module.ts");
+    writeFeatureFile("reports/services/report-files.ts");
+
+    expect(withProjectModulesDisabled({ default: {} }, directory)).toEqual({
+      default: { modules: { people: { enabled: false } } },
     });
   });
 
