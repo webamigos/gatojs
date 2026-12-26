@@ -57,7 +57,7 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the server-side lists release", () => {
   it.each([
-    ["core", "0.96.0"],
+    ["core", "0.99.1"],
     ["audit-logs", "0.14.1"],
   ])("has %s at %s in the manifest and in the state", (name, version) => {
     expect(manifest(name).version).toBe(version);
