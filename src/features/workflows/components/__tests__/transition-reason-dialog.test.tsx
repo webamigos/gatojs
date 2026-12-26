@@ -1,0 +1,298 @@
+import { act, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const { refresh, toast } = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/i18n/routing", () => ({
+  useRouter: () => ({ refresh, push: vi.fn() }),
+}));
+vi.mock("sonner", () => ({ toast }));
+
+import type { OperationResult } from "@/shared/types/common";
+import { expectFocusToSettleOn, focusLikeABrowser } from "@/test/browser-focus";
+import type { StatusTransition } from "../../contracts/transition.schemas";
+import {
+  answerServiceMode,
+  choose,
+  menuButton,
+  openDialog,
+  ORGANIZATION_ID,
+  RECORD_ID,
+  renderActions,
+  SUCCESS,
+} from "./transition-actions-fixture";
+
+let stopFocusing: () => void;
+
+beforeEach(() => {
+  stopFocusing = focusLikeABrowser();
+});
+
+afterEach(() => {
+  stopFocusing();
+});
+
+async function untilClosed(): Promise<void> {
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
+const CANCEL_INPUT = {
+  recordId: RECORD_ID,
+  transition: "cancel",
+  from: "submitted",
+};
+
+describe("a transition with a required reason", () => {
+  it("asks for the reason first and sends it", async () => {
+    const { user, action, onChanged } = renderActions();
+
+    const dialog = await openDialog(user, "Cancel request");
+    expect(action).not.toHaveBeenCalled();
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...CANCEL_INPUT, reason: "Duplicate" }],
+    ]);
+    expect(toast.success.mock.calls).toEqual([["Status changed"]]);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await expectFocusToSettleOn(() => menuButton());
+  });
+
+  it.each([
+    ["en", "nothing", "", "Change status", /^Reason/, "Enter a reason"],
+    ["en", "only spaces", "   ", "Change status", /^Reason/, "Enter a reason"],
+    ["pl", "nothing", "", "Zmień status", /^Powód/, "Podaj powód"],
+  ] as const)(
+    "is not sent in %s with %s",
+    async (locale, _what, reason, menu, field, message) => {
+      const { user, action } = renderActions({ locale });
+      await choose(user, "Cancel request", menu);
+      const textbox = await screen.findByRole("textbox", { name: field });
+      expect(textbox).not.toHaveAttribute("aria-invalid", "true");
+
+      if (reason !== "") {
+        await user.type(textbox, reason);
+      }
+      await user.click(screen.getByRole("button", { name: "Cancel request" }));
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(textbox).toHaveAttribute("aria-invalid", "true");
+      expect(textbox).toHaveAccessibleDescription(
+        expect.stringContaining(message),
+      );
+      expect(action).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["en", "Change status", /^Reason/, /1[,.\s]?000 characters/],
+    ["pl", "Zmień status", /^Powód/, /1[,.\s]?000 znaków/],
+  ] as const)(
+    "names the limit in %s when the reason has 1001 characters",
+    async (locale, menu, field, message) => {
+      const { user, action } = renderActions({ locale });
+      await choose(user, "Cancel request", menu);
+      const textbox = await screen.findByRole("textbox", { name: field });
+
+      await user.click(textbox);
+      await user.paste("a".repeat(1001));
+      await user.click(screen.getByRole("button", { name: "Cancel request" }));
+
+      await waitFor(() =>
+        expect(textbox).toHaveAttribute("aria-invalid", "true"),
+      );
+      expect(textbox).toHaveAccessibleDescription(
+        expect.stringMatching(message),
+      );
+      expect(textbox).toHaveValue("a".repeat(1001));
+      expect(action).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it("accepts a reason of 1000 characters", async () => {
+    const { user, action } = renderActions();
+    const dialog = await openDialog(user, "Cancel request");
+
+    await user.click(dialog.getByRole("textbox", { name: /^Reason/ }));
+    await user.paste("a".repeat(1000));
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...CANCEL_INPUT, reason: "a".repeat(1000) }],
+    ]);
+  });
+
+  it("runs once for a double click", async () => {
+    const { user, action } = renderActions();
+    const answer = Promise.withResolvers<OperationResult<StatusTransition>>();
+    action.mockReturnValue(answer.promise);
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+
+    await user.dblClick(dialog.getByRole("button", { name: "Cancel request" }));
+    await act(async () => answer.resolve(SUCCESS));
+
+    await untilClosed();
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a transition with an optional reason", () => {
+  it("is sent without a reason key when the field is empty", async () => {
+    const { user, action } = renderActions();
+
+    const dialog = await openDialog(user, "Return to author");
+    expect(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+    ).toBeInTheDocument();
+    expect(action).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole("button", { name: "Return to author" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ recordId: RECORD_ID, transition: "return", from: "submitted" }],
+    ]);
+  });
+
+  it("is sent with the reason that was entered", async () => {
+    const { user, action } = renderActions();
+
+    const dialog = await openDialog(user, "Return to author");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Add the invoice",
+    );
+    await user.click(dialog.getByRole("button", { name: "Return to author" }));
+
+    await untilClosed();
+    expect(action.mock.calls[0]?.[0]).toStrictEqual({
+      recordId: RECORD_ID,
+      transition: "return",
+      from: "submitted",
+      reason: "Add the invoice",
+    });
+  });
+});
+
+describe("a destructive transition without a reason", () => {
+  it("asks for a confirmation without a field", async () => {
+    const { user, action } = renderActions();
+
+    const dialog = await openDialog(user, "Discard");
+    expect(dialog.queryByRole("textbox")).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+    await user.click(dialog.getByRole("button", { name: "Discard" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ recordId: RECORD_ID, transition: "discard", from: "submitted" }],
+    ]);
+  });
+});
+
+describe("a dialog that is closed", () => {
+  it.each(["Cancel", "Escape"])(
+    "with %s sends nothing, gives the focus back and forgets the text",
+    async (way) => {
+      const { user, action } = renderActions();
+      const first = await openDialog(user, "Cancel request");
+      await user.type(
+        first.getByRole("textbox", { name: /^Reason/ }),
+        "Duplicate",
+      );
+
+      if (way === "Cancel") {
+        await user.click(first.getByRole("button", { name: "Cancel" }));
+      } else {
+        await user.keyboard("{Escape}");
+      }
+
+      await untilClosed();
+      await expectFocusToSettleOn(() => menuButton());
+      expect(action).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+      const second = await openDialog(user, "Return to author");
+      expect(second.getByRole("textbox", { name: /^Reason/ })).toHaveValue("");
+    },
+  );
+});
+
+describe("a transition with a reason in service mode", () => {
+  it("keeps the text after Cancel and sends it after the confirmation", async () => {
+    const { user, action } = renderActions({ serviceMode: true });
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+    await answerServiceMode(user, "Cancel");
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(action).not.toHaveBeenCalled();
+    expect(await screen.findByRole("textbox", { name: /^Reason/ })).toHaveValue(
+      "Duplicate",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+    await answerServiceMode(user, "Change");
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [
+        { ...CANCEL_INPUT, reason: "Duplicate" },
+        { serviceModeConfirmed: true, organizationId: ORGANIZATION_ID },
+      ],
+    ]);
+  });
+});
+
+describe("a transition with a reason that fails", () => {
+  it("shows the text of the answer and refreshes once", async () => {
+    const { user, action, onChanged } = renderActions();
+    action.mockResolvedValue({
+      success: false,
+      code: "workflows.status-changed",
+      error: "The status has changed in the meantime. Check it and try again",
+    });
+    const dialog = await openDialog(user, "Discard");
+
+    await user.click(dialog.getByRole("button", { name: "Discard" }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(toast.error.mock.calls).toEqual([
+      ["The status has changed in the meantime. Check it and try again"],
+    ]);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("says that the connection was lost", async () => {
+    const { user, action } = renderActions();
+    action.mockRejectedValue(new TypeError("Failed to fetch"));
+    const dialog = await openDialog(user, "Discard");
+
+    await user.click(dialog.getByRole("button", { name: "Discard" }));
+
+    await waitFor(() =>
+      expect(toast.error.mock.calls).toEqual([
+        ["Connection error. Please try again."],
+      ]),
+    );
+  });
+});
