@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Prisma, StatusChange } from "@/generated/prisma/client";
+import type { StatusChange } from "@/generated/prisma/client";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { prisma } from "@/shared/lib/prisma";
 import type {
@@ -12,23 +12,24 @@ import { findRecordKey } from "../status-model";
 
 const MAX_ROWS = 100;
 
-type Origin = Pick<StatusChange, "source" | "serviceMode">;
+type ChangeAuthor = Pick<StatusChange, "source" | "serviceMode"> & {
+  actor: { name: string } | null;
+};
 
-function isNamed({ source, serviceMode }: Origin): boolean {
-  return source !== "system" && !serviceMode;
-}
-
-function actorOf(
-  { source, serviceMode }: Origin,
-  name: string | undefined,
-): StatusHistoryActor {
+function actorOf({
+  source,
+  serviceMode,
+  actor,
+}: ChangeAuthor): StatusHistoryActor {
   if (source === "system") {
     return { kind: "system" };
   }
   if (serviceMode) {
     return { kind: "support" };
   }
-  return name === undefined ? { kind: "deleted" } : { kind: "user", name };
+  return actor === null
+    ? { kind: "deleted" }
+    : { kind: "user", name: actor.name };
 }
 
 export async function getStatusHistoryQuery(
@@ -40,13 +41,12 @@ export async function getStatusHistoryQuery(
   if (key === null) {
     return { rows: [], limited: false };
   }
-  const where = {
-    organizationId: key.organizationId,
-    workflow: workflow.key,
-    recordId: key.id,
-  } satisfies Prisma.StatusChangeWhereInput;
   const found = await prisma.statusChange.findMany({
-    where,
+    where: {
+      organizationId: key.organizationId,
+      workflow: workflow.key,
+      recordId: key.id,
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_ROWS + 1,
     select: {
@@ -59,24 +59,17 @@ export async function getStatusHistoryQuery(
       source: true,
       serviceMode: true,
       impersonatedBy: true,
+      actor: { select: { name: true } },
     },
   });
-  const changes = found.slice(0, MAX_ROWS);
-  // WHY: a second read, so that the name of a support person never leaves the database.
-  const named = await prisma.statusChange.findMany({
-    where: {
-      ...where,
-      id: { in: changes.filter(isNamed).map(({ id }) => id) },
-    },
-    select: { id: true, actor: { select: { name: true } } },
-  });
-  const names = new Map(named.map(({ id, actor }) => [id, actor?.name]));
   return {
-    rows: changes.map(({ source, serviceMode, impersonatedBy, ...change }) => ({
-      ...change,
-      actor: actorOf({ source, serviceMode }, names.get(change.id)),
-      support: serviceMode || impersonatedBy !== null,
-    })),
+    rows: found
+      .slice(0, MAX_ROWS)
+      .map(({ source, serviceMode, impersonatedBy, actor, ...change }) => ({
+        ...change,
+        actor: actorOf({ source, serviceMode, actor }),
+        support: serviceMode || impersonatedBy !== null,
+      })),
     limited: found.length > MAX_ROWS,
   };
 }
