@@ -499,3 +499,55 @@ describe("upload purpose registry validation", () => {
     expect("objectKey" in uploadPurposesModule).toBe(false);
   });
 });
+
+describe("the size limit of an upload purpose", () => {
+  const notes = (maxBytes: number) => ({
+    key: "notes",
+    mimeTypes: ["image/png"],
+    maxBytes,
+    visibility: "organization",
+  });
+
+  it.each([1, 2_147_483_647])("accepts %d bytes", (maxBytes) => {
+    setModules([notes(maxBytes)]);
+
+    expect(() => validateUploadPurposes()).not.toThrow();
+    expect(listUploadPurposes()).toEqual([
+      {
+        key: "notes",
+        mimeTypes: ["image/png"],
+        maxBytes,
+        visibility: "organization",
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      2_147_483_648,
+      "Upload purpose notes allows 2147483648 bytes, the limit is 2147483647",
+    ],
+    [0, "Upload purpose notes has an invalid maxBytes: 0"],
+    [-1, "Upload purpose notes has an invalid maxBytes: -1"],
+    [1.5, "Upload purpose notes has an invalid maxBytes: 1.5"],
+    [Number.NaN, "Upload purpose notes has an invalid maxBytes: NaN"],
+    [
+      Number.POSITIVE_INFINITY,
+      "Upload purpose notes has an invalid maxBytes: Infinity",
+    ],
+  ])("refuses %d bytes and names the purpose", (maxBytes, message) => {
+    setModules([editorImage], [notes(maxBytes)]);
+
+    expect(() => validateUploadPurposes()).toThrow(new Error(message));
+    expect(() => listUploadPurposes()).toThrow(new Error(message));
+  });
+
+  test.prop([fc.integer({ min: 1, max: 2_147_483_647 })])(
+    "accepts every whole number of bytes the database can record",
+    (maxBytes) => {
+      setModules([notes(maxBytes)]);
+
+      expect(() => validateUploadPurposes()).not.toThrow();
+    },
+  );
+});

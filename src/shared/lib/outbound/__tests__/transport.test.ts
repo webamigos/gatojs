@@ -89,6 +89,62 @@ describe("sendOutbound: address policy", () => {
   });
 });
 
+describe("sendOutbound: a host with addresses of both families", () => {
+  type PinnedLookup = (
+    hostname: string,
+    options: { all?: boolean },
+    callback: (...answer: unknown[]) => void,
+  ) => void;
+
+  const bothFamilies: LookupAll = async () => [
+    { address: "fd00::2", family: 6 },
+    { address: "172.18.0.2", family: 4 },
+  ];
+
+  it("a lookup without all gets the first address and its family", async () => {
+    const { requests } = send({ lookup: bothFamilies });
+    await flush();
+    const single = vi.fn();
+    (requests[0]?.lookup as unknown as PinnedLookup)("reports", {}, single);
+
+    expect(single.mock.calls).toEqual([[null, "fd00::2", 6]]);
+  });
+
+  it("a lookup with all gets every address in the order of the resolver", async () => {
+    const { requests } = send({ lookup: bothFamilies });
+    await flush();
+    const every = vi.fn();
+    (requests[0]?.lookup as unknown as PinnedLookup)(
+      "reports",
+      { all: true },
+      every,
+    );
+
+    expect(every.mock.calls).toEqual([
+      [
+        null,
+        [
+          { address: "fd00::2", family: 6 },
+          { address: "172.18.0.2", family: 4 },
+        ],
+      ],
+    ]);
+  });
+
+  it("no address that accepts the connection fails at connectTimeoutMs", async () => {
+    const { outcome } = send({
+      lookup: bothFamilies,
+      server: { neverConnects: true },
+      limits: { connectTimeoutMs: 200 },
+    });
+    await advance(199);
+    expect(outcome.settled).toBe(false);
+    await advance(1);
+
+    expect(outcome.error).toHaveProperty("code", "connect");
+  });
+});
+
 describe("sendOutbound: timeouts of the given limits", () => {
   it("a server that never answers fails at totalTimeoutMs and the socket is closed", async () => {
     const { outcome, sockets } = send({
