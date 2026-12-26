@@ -74,6 +74,13 @@ describe("missingWorkflowMessages", () => {
     ).toEqual(["status.draft"]);
   });
 
+  it("lists the labels of a group that is null", () => {
+    expect(missingWorkflowMessages(nested, { status: null })).toEqual([
+      "status.draft",
+      "status.sent",
+    ]);
+  });
+
   it("lists every label when there are no messages", () => {
     expect(missingWorkflowMessages(nested, {})).toEqual([
       "status.draft",

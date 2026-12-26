@@ -106,6 +106,12 @@ describe("statusView", () => {
     ]);
   });
 
+  it("logs an unknown status as a warning", async () => {
+    statusView(await getStatusViews(requestWorkflow), "outdated");
+
+    expect(logs.records.map(({ level }) => level)).toEqual(["warn"]);
+  });
+
   it("logs every unknown name", async () => {
     const views = await getStatusViews(requestWorkflow);
 

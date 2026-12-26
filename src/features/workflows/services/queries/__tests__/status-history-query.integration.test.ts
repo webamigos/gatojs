@@ -242,7 +242,13 @@ describe("a change made by support", () => {
 
     const row = await onlyRow();
 
-    expect(row).toMatchObject({
+    expect(row).toStrictEqual({
+      id: expect.any(String),
+      transition: null,
+      fromStatus: null,
+      toStatus: "submitted",
+      reason: null,
+      createdAt: expect.any(Date),
       actor: { kind: "user", name: "Anna" },
       support: true,
     });
@@ -256,7 +262,16 @@ describe("a change made by support", () => {
 
     const row = await onlyRow();
 
-    expect(row).toMatchObject({ toStatus: "submitted", support: true });
+    expect(row).toStrictEqual({
+      id: expect.any(String),
+      transition: null,
+      fromStatus: null,
+      toStatus: "submitted",
+      reason: null,
+      createdAt: expect.any(Date),
+      actor: { kind: "support" },
+      support: true,
+    });
     const text = JSON.stringify(row);
     expect(text).not.toContain(world.support);
     expect(text).not.toContain("Hidden Helper");
@@ -299,6 +314,33 @@ describe("the length and the order of a history", () => {
     expect(rows.map(({ reason }) => reason)).toEqual([
       "third",
       "second",
+      "first",
+    ]);
+  });
+
+  it("puts the higher id first when two changes have the same time", async () => {
+    const createdAt = new Date("2027-01-05T15:00:00.000Z");
+    await add({
+      id: "01a27925-0900-7000-8000-0000000000e2",
+      reason: "middle",
+      createdAt,
+    });
+    await add({
+      id: "01a27925-0900-7000-8000-0000000000e3",
+      reason: "last",
+      createdAt,
+    });
+    await add({
+      id: "01a27925-0900-7000-8000-0000000000e1",
+      reason: "first",
+      createdAt,
+    });
+
+    const { rows } = await history();
+
+    expect(rows.map(({ reason }) => reason)).toEqual([
+      "last",
+      "middle",
       "first",
     ]);
   });
