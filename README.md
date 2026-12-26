@@ -205,7 +205,7 @@ More in the [Railway guide](https://docs.gatojs.com/deployment/railway).
 
 ```bash
 npx gato list                       # installed modules and those available in GatoJS
-npx gato add <module>               # add a module from GatoJS
+npx gato add <module...>            # add one or more modules from GatoJS
 npx gato remove <module> [--force]  # remove a module (--force: also locally changed files)
 ```
 
