@@ -9,7 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { connect } from "node:net";
+import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -99,8 +99,18 @@ const accepts = (port: number) =>
     socket.once("error", () => done(false));
   });
 
+const freePort = async () => {
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  server.close();
+  await once(server, "close");
+  return typeof address === "object" && address !== null ? address.port : 0;
+};
+
 describe("scripts/dev-local.ts", () => {
   let root: string;
+  let appPort: number;
   let script: ChildProcess | undefined;
 
   const write = (name: string, text: string, mode = 0o644) => {
@@ -172,13 +182,14 @@ export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}
       interval: 20,
     });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    appPort = await freePort();
     root = realpathSync(mkdtempSync(join(tmpdir(), "dev-local-script-")));
     write("package.json", "{}\n");
     write(".gato/state.json", '{ "modules": { "jobs": {} } }\n');
     write(
       ".env",
-      "COMPOSE_PROJECT_NAME=dev-local-script\nAPP_URL=http://localhost:3000\nBETTER_AUTH_SECRET=app-only\n",
+      `COMPOSE_PROJECT_NAME=dev-local-script\nAPP_URL=http://localhost:${appPort}\nBETTER_AUTH_SECRET=app-only\n`,
     );
     write("bin/docker", FAKE_DOCKER, 0o755);
     write("bin/npx", FAKE_RUNNER, 0o755);
@@ -246,7 +257,8 @@ export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}
 
   it("the service gets the shell's environment without the app's PORT, and nothing from .env", async () => {
     writeConfig(service({ portEnv: "REPORTS_PORT" }));
-    const { pid, closed } = run({ PORT: "3999", FROM_SHELL: "yes" });
+    const shellPort = String(await freePort());
+    const { pid, closed } = run({ PORT: shellPort, FROM_SHELL: "yes" });
     const listener = await recordOf("listener");
     const reports = await recordOf("reports");
     const app = await recordOf("app");
@@ -258,7 +270,7 @@ export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}
       appSecret: "unset",
       fromShell: "yes",
     });
-    expect(app.args).toEqual(["next", "dev", "--port", "3999"]);
+    expect(app.args).toEqual(["next", "dev", "--port", shellPort]);
 
     process.kill(pid, "SIGTERM");
     const [code] = await closed;
@@ -386,7 +398,7 @@ if (isDiff) {
           answers: "",
         },
         expect.objectContaining({
-          args: ["next", "dev", "--port", "3000"],
+          args: ["next", "dev", "--port", String(appPort)],
         }),
       ]);
       expect(output()).toContain(
@@ -409,7 +421,7 @@ if (isDiff) {
           answers: "",
         },
         expect.objectContaining({
-          args: ["next", "dev", "--port", "3000"],
+          args: ["next", "dev", "--port", String(appPort)],
         }),
       ]);
       expect(output()).toContain(
@@ -417,6 +429,29 @@ if (isDiff) {
       );
       expect(output()).not.toContain("Added tables");
       expect(output()).not.toContain("secret_ledger");
+    });
+
+    it("applies the schema without the update advertisement of Prisma", async () => {
+      write(
+        "bin/npx",
+        `#!/usr/bin/env node
+const fs = require("node:fs");
+const [tool, , detail] = process.argv.slice(2);
+if (tool === "prisma" && detail !== "diff") {
+  fs.writeFileSync("schema-env.json", JSON.stringify(process.env));
+}
+`,
+        0o755,
+      );
+      const { closed } = run({ DATABASE_URL: SHELL_DATABASE });
+      await closed;
+
+      expect(
+        JSON.parse(readFileSync(join(root, "schema-env.json"), "utf8")),
+      ).toMatchObject({
+        PRISMA_HIDE_UPDATE_MESSAGE: "1",
+        DATABASE_URL: SHELL_DATABASE,
+      });
     });
 
     it("does not hang on a list of tables larger than a pipe holds", async () => {
@@ -487,7 +522,7 @@ if (isDiff) {
             answers: "",
           },
           expect.objectContaining({
-            args: ["next", "dev", "--port", "3000"],
+            args: ["next", "dev", "--port", String(appPort)],
           }),
         ]);
         expect(output()).toContain(

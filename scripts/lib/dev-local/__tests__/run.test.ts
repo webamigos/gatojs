@@ -26,7 +26,7 @@ const makeDeps = (root: string, overrides = {}) => ({
   root,
   slug: "gato-project",
   env: {} as Record<string, string | undefined>,
-  isFree: vi.fn(async () => true),
+  isFree: vi.fn<(port: number) => Promise<boolean>>(async () => true),
   dockerRunning: vi.fn(async () => true),
   containersUsing: vi.fn<(path: string) => Promise<string[]>>(async () => []),
   compose: vi.fn<
@@ -43,6 +43,9 @@ const makeDeps = (root: string, overrides = {}) => ({
   loadConfig: async () => ({}),
   ...overrides,
 });
+
+const checkedPorts = (deps: ReturnType<typeof makeDeps>) =>
+  [...new Set(deps.isFree.mock.calls.map(([port]) => port))].sort();
 
 describe("runDevLocal", () => {
   let root: string;
@@ -116,7 +119,7 @@ describe("runDevLocal", () => {
     const code = await runDevLocal([], deps);
     expect(code).toBe(1);
     expect(deps.error).toHaveBeenCalledWith(
-      "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.",
+      "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env, and the same port in DATABASE_URL, SMTP_URL or REDIS_URL.",
     );
     expect(deps.error).not.toHaveBeenCalledWith(
       "Docker is not running: start Docker and run the command again.",
@@ -133,7 +136,7 @@ describe("runDevLocal", () => {
       "Docker is not running: start Docker and run the command again.",
     );
     expect(deps.error).not.toHaveBeenCalledWith(
-      "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.",
+      "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env, and the same port in DATABASE_URL, SMTP_URL or REDIS_URL.",
     );
     expect(deps.compose).not.toHaveBeenCalled();
     expect(deps.schema).not.toHaveBeenCalled();
@@ -300,7 +303,12 @@ describe("runDevLocal start flow", () => {
     );
     await runDevLocal([], deps);
     expect(deps.start).toHaveBeenCalledWith([
-      { name: "app", command: "npx", args: ["next", "dev", "--port", "3009"] },
+      {
+        name: "app",
+        command: "npx",
+        args: ["next", "dev", "--port", "3009"],
+        env: { APP_URL: "http://localhost:3009" },
+      },
     ]);
   });
 
@@ -329,7 +337,7 @@ describe("runDevLocal with the project's Compose project", () => {
   const reusedEnv =
     "COMPOSE_PROJECT_NAME=acme-x1y2z3\nDATABASE_URL=postgresql://localhost:5432/x\nSMTP_URL=smtp://localhost:1025\n";
 
-  it("reuses the project named in .env with the Compose default ports and probes nothing", async () => {
+  it("reuses the project named in .env with the Compose default ports and probes only the port of the app", async () => {
     const root = rootWithEnv(reusedEnv);
     const deps = makeDeps(root, { slug: "acme" });
     await runDevLocal([], deps);
@@ -337,7 +345,7 @@ describe("runDevLocal with the project's Compose project", () => {
       ["-p", "acme-x1y2z3", "up", "-d", "--wait", "db", "mail"],
       { DB_PORT: "5432", MAILPIT_UI_PORT: "8025", MAILPIT_SMTP_PORT: "1025" },
     );
-    expect(deps.isFree).not.toHaveBeenCalled();
+    expect(checkedPorts(deps)).toEqual([3000]);
     expect(readEnv(root)).toBe(reusedEnv);
   });
 
@@ -369,7 +377,7 @@ describe("runDevLocal with the project's Compose project", () => {
         MINIO_CONSOLE_PORT: "9001",
       }),
     );
-    expect(deps.isFree).not.toHaveBeenCalled();
+    expect(checkedPorts(deps)).toEqual([3000, 3100]);
     expect(readEnv(root)).toBe(envFile);
   });
 
@@ -383,7 +391,7 @@ describe("runDevLocal with the project's Compose project", () => {
       ["-p", "acme-x1y2z3", "up", "-d", "--wait", "db", "mail"],
       { DB_PORT: "5433", MAILPIT_UI_PORT: "8025", MAILPIT_SMTP_PORT: "1025" },
     );
-    expect(deps.isFree).not.toHaveBeenCalled();
+    expect(checkedPorts(deps)).toEqual([3000]);
     expect(readEnv(root)).toBe(envFile);
   });
 
@@ -423,7 +431,7 @@ describe("runDevLocal with the project's Compose project", () => {
       "db",
       "mail",
     ]);
-    expect(deps.isFree).not.toHaveBeenCalled();
+    expect(checkedPorts(deps)).toEqual([3000]);
   });
 
   it("falls back to <slug>-local, picks free ports and writes the name to .env once", async () => {
