@@ -22,6 +22,10 @@ export interface EnvIssue {
 export type EnvCheck =
   { ok: true; env: CoreEnv } | { ok: false; issues: EnvIssue[] };
 
+export type EnvParse =
+  | { success: true; data: CoreEnv }
+  | { success: false; issues: z.core.$ZodIssue[] };
+
 export interface EnvCheckOptions extends MailEnvOptions {
   socialProviderIds?: readonly string[];
 }
@@ -64,6 +68,32 @@ export function fullSchema(
   );
 }
 
+// WHY: next to an open schema a strict module schema does not refuse the variables of the others.
+const acceptsEveryName = z.unknown().overwrite(() => ({}));
+
+export function safeParseEnv(
+  source: EnvSource,
+  moduleSchemas: readonly z.ZodType[],
+  options: EnvCheckOptions,
+): EnvParse {
+  const issues = [
+    coreEnvSchema,
+    rawTransportRules(options),
+    ...moduleSchemas,
+  ].flatMap(
+    (schema) =>
+      z.intersection(acceptsEveryName, schema).safeParse(source).error
+        ?.issues ?? [],
+  );
+  if (issues.length > 0) {
+    return { success: false, issues };
+  }
+  return {
+    success: true,
+    data: fullSchema(moduleSchemas, options).parse(source),
+  };
+}
+
 export function uniqueIssues(issues: readonly z.core.$ZodIssue[]): EnvIssue[] {
   const seen = new Set<string>();
   const unique: EnvIssue[] = [];
@@ -83,11 +113,11 @@ export function checkEnv(
   moduleSchemas: readonly z.ZodType[],
   options: EnvCheckOptions = {},
 ): EnvCheck {
-  const result = fullSchema(moduleSchemas, options).safeParse(source);
+  const result = safeParseEnv(source, moduleSchemas, options);
   if (result.success) {
     return { ok: true, env: result.data };
   }
-  return { ok: false, issues: uniqueIssues(result.error.issues) };
+  return { ok: false, issues: uniqueIssues(result.issues) };
 }
 
 export function formatEnvReport(issues: readonly EnvIssue[]): string {

@@ -12,8 +12,8 @@ const json = (relative: string): Record<string, unknown> =>
   >;
 
 describe("the versions of the project locales release", () => {
-  it("has core at 0.99.1", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.99.1");
+  it("has core at 0.99.2", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.99.2");
   });
 
   it("has legal at 0.3.3 requiring core 0.91.2 or newer", () => {
@@ -45,12 +45,12 @@ describe("the versions of the project locales release", () => {
     expect(state.defaultLocale).toBe("pl");
   });
 
-  it("records core 0.99.1 and legal 0.3.3 in the repository's state", () => {
+  it("records core 0.99.2 and legal 0.3.3 in the repository's state", () => {
     const modules = json(".gato/state.json").modules as Record<
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.99.1");
+    expect(modules.core.version).toBe("0.99.2");
     expect(modules.legal.version).toBe("0.3.3");
   });
 });
