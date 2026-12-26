@@ -267,16 +267,72 @@ describe("planAppPorts for the worker", () => {
     ).toMatchObject({ workerEnv: { JOBS_WORKER_PORT: "3101" } });
   });
 
-  it.each(["abc", "70000", "3100x"])(
+  it("does not take the port that the shell gives to the app", async () => {
+    expect(
+      await plan({ file: LOCAL, shell: { PORT: "3100" }, hasWorker: true }),
+    ).toEqual({
+      appPort: 3100,
+      workerPort: 3101,
+      appUrl: "http://localhost:3100",
+      appEnv: { APP_URL: "http://localhost:3100" },
+      workerEnv: {
+        APP_URL: "http://localhost:3100",
+        JOBS_WORKER_PORT: "3101",
+      },
+      notes: ["Port 3100 is busy: the worker uses 3101 this time."],
+    });
+  });
+
+  it.each([
+    { JOBS_WORKER_PORT: "1", workerPort: 1 },
+    { JOBS_WORKER_PORT: "65535", workerPort: 65535 },
+    { JOBS_WORKER_PORT: " 3200 ", workerPort: 3200 },
+  ])(
+    "accepts the worker port $JOBS_WORKER_PORT",
+    async ({ JOBS_WORKER_PORT, workerPort }) => {
+      expect(
+        await plan({ file: { ...LOCAL, JOBS_WORKER_PORT }, hasWorker: true }),
+      ).toMatchObject({ workerPort, workerEnv: {}, notes: [] });
+    },
+  );
+
+  it("moves from a busy worker port written with spaces around it", async () => {
+    expect(
+      await plan({
+        file: { ...LOCAL, JOBS_WORKER_PORT: " 3200 " },
+        hasWorker: true,
+        busy: [3200],
+      }),
+    ).toMatchObject({
+      workerPort: 3201,
+      workerEnv: { JOBS_WORKER_PORT: "3201" },
+      notes: ["Port 3200 is busy: the worker uses 3201 this time."],
+    });
+  });
+
+  it("treats a JOBS_WORKER_PORT of only spaces as the default 3100", async () => {
+    expect(
+      await plan({
+        file: { ...LOCAL, JOBS_WORKER_PORT: "  " },
+        hasWorker: true,
+      }),
+    ).toMatchObject({ workerPort: 3100, workerEnv: {} });
+  });
+
+  it.each(["abc", "70000", "3100x", "x3100", "0", "65536", "0x10"])(
     "leaves the wrong JOBS_WORKER_PORT %s to the worker",
     async (JOBS_WORKER_PORT) => {
-      const { appPort, workerEnv, notes } = await plan({
-        file: { ...LOCAL, JOBS_WORKER_PORT },
-        hasWorker: true,
-        busy: [3100],
-      });
-      expect({ appPort, workerEnv, notes }).toEqual({
+      expect(
+        await plan({
+          file: { ...LOCAL, JOBS_WORKER_PORT },
+          hasWorker: true,
+          busy: [0, 16, 3100],
+        }),
+      ).toEqual({
         appPort: 3000,
+        workerPort: null,
+        appUrl: "http://localhost:3000",
+        appEnv: {},
         workerEnv: {},
         notes: [],
       });
@@ -295,6 +351,94 @@ describe("planAppPorts for the worker", () => {
     expect(workerPort).toBeNull();
     expect(notes).toEqual([]);
     expect(isFree).not.toHaveBeenCalledWith(3100);
+  });
+});
+
+describe("planAppPorts with sign-in through an outside provider", () => {
+  const APP_MOVED =
+    "Port 3000 is busy: the app uses 3001 this time. APP_URL in .env is not changed.";
+  const SIGN_IN_CAN_FAIL =
+    "Sign-in through an outside provider (such as Google or GitHub) works only on the address registered there, so it can fail this time.";
+
+  it.each([
+    { from: ".env", file: { AUTH_GOOGLE_CLIENT_ID: "id-1" }, shell: {} },
+    { from: "the shell", file: {}, shell: { AUTH_GITHUB_CLIENT_ID: "id-2" } },
+    {
+      from: "a provider of the project",
+      file: { AUTH_ACME_ID2_CLIENT_ID: "id-3" },
+      shell: {},
+    },
+  ])(
+    "warns once, right after the note about the app, with a client ID from $from",
+    async ({ file, shell }) => {
+      const { notes } = await plan({
+        file: { ...LOCAL, ...file },
+        shell,
+        hasWorker: true,
+        busy: [3000, 3100],
+      });
+      expect(notes).toEqual([
+        APP_MOVED,
+        SIGN_IN_CAN_FAIL,
+        "Port 3100 is busy: the worker uses 3101 this time.",
+      ]);
+    },
+  );
+
+  it("warns once for several providers", async () => {
+    const { notes } = await plan({
+      file: {
+        ...LOCAL,
+        AUTH_GOOGLE_CLIENT_ID: "id-1",
+        AUTH_GITHUB_CLIENT_ID: "id-2",
+      },
+      busy: [3000],
+    });
+    expect(notes).toEqual([APP_MOVED, SIGN_IN_CAN_FAIL]);
+  });
+
+  it("says nothing when only the worker moved", async () => {
+    const { notes } = await plan({
+      file: { ...LOCAL, AUTH_GOOGLE_CLIENT_ID: "id-1" },
+      hasWorker: true,
+      busy: [3100],
+    });
+    expect(notes).toEqual([
+      "Port 3100 is busy: the worker uses 3101 this time.",
+    ]);
+  });
+
+  it.each([
+    { reason: "no provider is set", env: {} },
+    { reason: "the client ID is empty", env: { AUTH_GOOGLE_CLIENT_ID: "" } },
+    {
+      reason: "the client ID is only spaces",
+      env: { AUTH_GOOGLE_CLIENT_ID: "  " },
+    },
+    {
+      reason: "only a client secret is set",
+      env: { AUTH_GOOGLE_CLIENT_SECRET: "secret" },
+    },
+    {
+      reason: "the client ID belongs to something else",
+      env: { STRIPE_CLIENT_ID: "id", OAUTH_GOOGLE_CLIENT_ID: "id" },
+    },
+    {
+      reason: "the name only contains a client ID variable",
+      env: { AUTH_GOOGLE_CLIENT_ID_OLD: "id", MY_AUTH_GOOGLE_CLIENT_ID: "id" },
+    },
+  ])("says only that the app moved when $reason", async ({ env }) => {
+    const { notes } = await plan({ file: { ...LOCAL, ...env }, busy: [3000] });
+    expect(notes).toEqual([APP_MOVED]);
+  });
+
+  it("follows the shell when it blanks the client ID of .env", async () => {
+    const { notes } = await plan({
+      file: { ...LOCAL, AUTH_GOOGLE_CLIENT_ID: "id-1" },
+      shell: { AUTH_GOOGLE_CLIENT_ID: "" },
+      busy: [3000],
+    });
+    expect(notes).toEqual([APP_MOVED]);
   });
 });
 

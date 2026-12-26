@@ -121,6 +121,24 @@ describe("runDevLocal choosing the ports of the app and the worker", () => {
     expect(readEnv()).toBe(LOCAL_ENV);
   });
 
+  it("says right after the busy port that sign-in through a provider can fail", async () => {
+    writeEnv(`${LOCAL_ENV}AUTH_GOOGLE_CLIENT_ID=id-1\n`);
+    const { logs } = await run({ busy: [3000] });
+    const moved = logs.indexOf(
+      "Port 3000 is busy: the app uses 3001 this time. APP_URL in .env is not changed.",
+    );
+    expect(moved).toBeGreaterThanOrEqual(0);
+    expect(logs[moved + 1]).toBe(
+      "Sign-in through an outside provider (such as Google or GitHub) works only on the address registered there, so it can fail this time.",
+    );
+  });
+
+  it("does not mention sign-in when the app keeps its port", async () => {
+    writeEnv(`${LOCAL_ENV}AUTH_GOOGLE_CLIENT_ID=id-1\n`);
+    const { logs } = await run();
+    expect(logs).toEqual(["App: http://localhost:3000", MAILPIT]);
+  });
+
   it("does not write the new port to the .env that the first run creates", async () => {
     rmSync(join(root, ".env"));
     writeFileSync(
@@ -264,6 +282,16 @@ describe("runDevLocal choosing the ports of the app and the worker", () => {
       "APP_URL=http://localhost:3099\nCOMPOSE_PROJECT_NAME=acme-x1y2z3\n",
     );
     const { app, worker } = await run({ busy: [3099] });
+    expect(app?.args).toEqual(["next", "dev", "--port", "3100"]);
+    expect(worker?.env).toEqual({
+      APP_URL: "http://localhost:3100",
+      JOBS_WORKER_PORT: "3101",
+    });
+  });
+
+  it("moves the worker away from the PORT of the shell", async () => {
+    install({ jobs: {} });
+    const { app, worker } = await run({ shell: { PORT: "3100" } });
     expect(app?.args).toEqual(["next", "dev", "--port", "3100"]);
     expect(worker?.env).toEqual({
       APP_URL: "http://localhost:3100",

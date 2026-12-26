@@ -95,9 +95,12 @@ describe("verify-assembled.ts with a replaced gato create", () => {
   });
 
   afterEach(() => {
-    if (fs.existsSync(pidFile)) {
+    const pid = fs.existsSync(pidFile)
+      ? Number(fs.readFileSync(pidFile, "utf8"))
+      : 0;
+    if (pid > 0) {
       try {
-        process.kill(Number(fs.readFileSync(pidFile, "utf8")), "SIGKILL");
+        process.kill(pid, "SIGKILL");
       } catch (error) {
         expect(error).toMatchObject({ code: "ESRCH" });
       }

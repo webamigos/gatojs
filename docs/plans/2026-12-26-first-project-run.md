@@ -256,6 +256,7 @@ Existing tests in `run.test.ts` and `run-processes.test.ts` that expect `isFree`
 18. A service in `dev.processes` with `urlEnv: "REPORTS_SERVICE_URL"`, 3000 busy -> the app child has `{ APP_URL: "http://localhost:3001", REPORTS_SERVICE_URL: "http://localhost:4100" }`.
 19. `docker compose up` fails -> error `docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env, and the same port in DATABASE_URL, SMTP_URL or REDIS_URL.`
 20. `scripts/dev-local.ts` with a fake `npx` on `PATH` that writes its environment to a file -> the schema call of Prisma has `PRISMA_HIDE_UPDATE_MESSAGE=1`.
+21. 3000 busy, and the merged environment has a non-blank `AUTH_<ID>_CLIENT_ID` -> one more log line right after the line about the busy port: `Sign-in through an outside provider (such as Google or GitHub) works only on the address registered there, so it can fail this time.` One line for any number of providers. No such line when the app did not move, when there is no such variable, or when it is blank.
 
 ### Mutations to kill
 
@@ -267,6 +268,7 @@ Existing tests in `run.test.ts` and `run-processes.test.ts` that expect `isFree`
 - The check runs after Compose -> 6, 7.
 - The ports of the app or of Compose are left out of the used ports -> 14, 17.
 - `.env` is written -> 2.
+- The line about sign-in is also printed when the app did not move or the client ID is blank, or it is missing after a move -> 21.
 
 Verify by hand: start a project with `npm run dev:local`, start a second one, sign in to both (use a private window for the second, because cookies on `localhost` are shared). Start the same project twice: Next.js itself refuses the second dev server.
 
