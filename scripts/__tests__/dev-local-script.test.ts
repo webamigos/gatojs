@@ -319,6 +319,135 @@ setInterval(() => {}, 1000);
     await expectGone([app.pid, worker.pid]);
   });
 
+  describe("the schema of a project without migrations", () => {
+    const DIFF = [
+      "prisma",
+      "migrate",
+      "diff",
+      "--from-empty",
+      "--to-config-datasource",
+      "--exit-code",
+    ];
+    const SHELL_DATABASE = "postgresql://shell@localhost:1/shell";
+
+    const writeNpx = (onDiff: string) =>
+      write(
+        "bin/npx",
+        `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+const isDiff = args[2] === "diff";
+const call = {
+  args,
+  database: process.env.DATABASE_URL ?? "unset",
+  answers: isDiff || args[0] !== "prisma" ? "" : fs.readFileSync(0, "utf8"),
+};
+fs.appendFileSync("calls.jsonl", JSON.stringify(call) + "\\n");
+if (isDiff) {
+  fs.writeSync(1, "[+] Added tables\\n  - secret_ledger\\n");
+  ${onDiff}
+}
+`,
+        0o755,
+      );
+
+    const calls = () =>
+      readFileSync(join(root, "calls.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              args: string[];
+              database: string;
+              answers: string;
+            },
+        );
+
+    beforeEach(() => {
+      write(".gato/state.json", '{ "modules": {} }\n');
+    });
+
+    it("creates the first migration when migrate diff exits 0, on the database it checked", async () => {
+      writeNpx("process.exitCode = 0;");
+      const { closed, output } = run({ DATABASE_URL: SHELL_DATABASE });
+      await closed;
+
+      expect(calls()).toEqual([
+        { args: DIFF, database: SHELL_DATABASE, answers: "" },
+        {
+          args: ["prisma", "migrate", "dev", "--name", "init"],
+          database: SHELL_DATABASE,
+          answers: "",
+        },
+        expect.objectContaining({
+          args: ["next", "dev", "--port", "3000"],
+        }),
+      ]);
+      expect(output()).toContain(
+        "Created the first migration in prisma/migrations. Commit this folder: other people and the deployment need it.\n",
+      );
+      expect(output()).not.toContain("Added tables");
+      expect(output()).not.toContain("secret_ledger");
+    });
+
+    it("only pushes when migrate diff exits 2, and hides its list of tables", async () => {
+      writeNpx("process.exitCode = 2;");
+      const { closed, output } = run({ DATABASE_URL: SHELL_DATABASE });
+      await closed;
+
+      expect(calls()).toEqual([
+        { args: DIFF, database: SHELL_DATABASE, answers: "" },
+        {
+          args: ["prisma", "db", "push"],
+          database: SHELL_DATABASE,
+          answers: "",
+        },
+        expect.objectContaining({
+          args: ["next", "dev", "--port", "3000"],
+        }),
+      ]);
+      expect(output()).toContain(
+        "  npx prisma migrate resolve --applied 0_init\nThen commit prisma/migrations.\n",
+      );
+      expect(output()).not.toContain("Added tables");
+      expect(output()).not.toContain("secret_ledger");
+    });
+
+    it("does not hang on a list of tables larger than a pipe holds", async () => {
+      writeNpx(
+        'fs.writeSync(1, "  - secret_ledger\\n".repeat(20_000)); process.exitCode = 2;',
+      );
+      const { closed, output } = run();
+      await closed;
+
+      expect(calls()[1]?.args).toEqual(["prisma", "db", "push"]);
+      expect(output()).not.toContain("secret_ledger");
+    });
+
+    it.each([
+      { ending: "exits 1", onDiff: "process.exitCode = 1;" },
+      { ending: "exits 3", onDiff: "process.exitCode = 3;" },
+      { ending: "exits 127", onDiff: "process.exitCode = 127;" },
+      {
+        ending: "is killed by a signal",
+        onDiff: 'process.kill(process.pid, "SIGKILL");',
+      },
+    ])(
+      "stops before any schema command when migrate diff $ending",
+      async ({ onDiff }) => {
+        writeNpx(onDiff);
+        const { closed, output } = run();
+        const [code] = await closed;
+
+        expect(calls().map(({ args }) => args)).toEqual([DIFF]);
+        expect(output()).toContain("Cannot read the database");
+        expect(output()).not.toContain("secret_ledger");
+        expect(code).toBe(1);
+      },
+    );
+  });
+
   describe("--reset --yes", () => {
     const writeDocker = (psOutput: string, psExit = 0) =>
       write(
