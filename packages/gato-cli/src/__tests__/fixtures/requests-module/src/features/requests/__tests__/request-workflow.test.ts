@@ -72,6 +72,7 @@ describe("the approval of an own request", () => {
           status: "submitted",
           createdById,
           createdAt: new Date("2027-01-05T10:00:00.000Z"),
+          updatedAt: new Date("2027-01-06T10:00:00.000Z"),
         },
         { userId },
       ),
