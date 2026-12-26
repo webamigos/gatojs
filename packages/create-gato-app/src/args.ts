@@ -92,7 +92,7 @@ export const USAGE = [
   "  --setup                      start Docker (unless --database own), migrate and create the admin",
   "                               without asking",
   "  --skip-docker                do not start Docker (no migrate, no admin:create unless --database own)",
-  "  --skip-install               write files only: no npm install, Docker or first commit;",
+  "  --skip-install               write files and the lockfile only: no node_modules, Docker or first commit;",
   "                               an unsupported Node only warns (alias --no-install)",
   "  --no-git                     no git init and no first commit",
   "",

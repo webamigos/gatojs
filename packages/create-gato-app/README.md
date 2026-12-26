@@ -92,8 +92,9 @@ otherwise (the directory existed before, Docker was started or the removal faile
 `Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`, plus a hint to run
 `docker compose down -v` there when Docker was started.
 
-`--skip-install` writes files only: no `npm install`, Docker, migration or first commit (a commit before the first
-`npm install` would be dirty right away, because npm rewrites the lockfile). `git init` still runs.
+`--skip-install` writes the files and completes `package-lock.json` with `npm install --package-lock-only`, so `npm ci`
+works at once. This needs the npm registry; when it fails, the wizard warns, asks you to run `npm install` and still
+exits with 0. There is no `node_modules`, Docker, migration or first commit: the commit is left to you. `git init` still runs.
 
 ## Flags
 
@@ -118,7 +119,7 @@ otherwise (the directory existed before, Docker was started or the removal faile
 | `--yes`                          | Ask nothing; defaults for everything not given (setup included).                  |
 | `--setup`                        | Set up the database without asking (with `--database own`: migrate and create the admin, no Docker). |
 | `--skip-docker`                  | Do not start Docker (and so no migration or admin, unless `--database own`).      |
-| `--skip-install`, `--no-install` | Write files only; an unsupported Node only warns.                                 |
+| `--skip-install`, `--no-install` | Write the files and a complete `package-lock.json`, install nothing; an unsupported Node only warns. |
 | `--no-git`                       | No `git init` and no first commit.                                                |
 | `--gato-version <x.y.z>`         | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the latest release, else the highest tag. |
 | `--source <path>`                | Use a local GatoJS checkout instead of downloading one (development, CI).         |
@@ -184,7 +185,7 @@ SMOKE_INSTALL=1 bash packages/create-gato-app/scripts/smoke-pack.sh "$PWD"
 The smoke script packs `gato-cli` and `create-gato-app`, installs both tarballs into an empty prefix, creates projects
 from this checkout (with and without `--cli-source <gato-cli tarball>`), and checks versions, the `gato-cli` tarball's
 file list, the exact pin, generated secrets, `COMPOSE_PROJECT_NAME`, the storage answers and the mail answer in
-`.env`. With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
+`.env`. It also checks that `npm ci` accepts the lockfile of a `--skip-install` project (`npm ci --dry-run`). With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
 `checkEnv` from `@gatojs/env` inside the project.
 `SMOKE_INSTALL=1` also lets the wizard install a project with `--skip-docker` (one commit, clean tree), checks that the
 projects' `gato` is the packed one, and runs the wizard against a busy `DB_PORT` set in the shell environment. CI runs the same script in `.github/workflows/packages.yml`.

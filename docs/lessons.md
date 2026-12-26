@@ -102,6 +102,7 @@ After a nontrivial correction or a non-obvious gotcha:
 - [A caret range like `^1.6.26` can already resolve to 1.7.x, so read the lockfile to learn which version actually runs](lessons/a-caret-range-already-runs-the-next-minor.md)
 - [Since better-auth 1.7.3 a schema mismatch rejects sign-in at runtime, in production too; a plugin with tables fails at login, not at build](lessons/better-auth-checks-the-prisma-schema-at-startup.md)
 - [npm keeps a workspace link from a copied lockfile even when the folder is gone, so a project lockfile must not list kit-only workspaces](lessons/npm-keeps-a-lockfile-workspace-link-to-a-missing-folder.md)
+- [npm accepts a hand-written lockfile entry without `integrity` and never adds it later, so let npm write lockfile entries](lessons/npm-never-adds-integrity-to-a-hand-written-lockfile-entry.md)
 - [The pinned npm rewrites unrelated lockfile entries (it drops `libc` from `@next/swc-linux-*`); restore them to keep the diff about your change](lessons/pinned-npm-drops-libc-fields-from-the-lockfile.md)
 - [BullMQ 6 makes `ioredis` a peer dependency and today resolves `ioredis` 6; pin both in the manifest](lessons/bullmq-6-makes-ioredis-a-peer-dependency.md)
 

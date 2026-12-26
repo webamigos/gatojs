@@ -275,6 +275,25 @@ async function install(context: Context): Promise<boolean> {
   return true;
 }
 
+async function completeLockfile(context: Context): Promise<void> {
+  const result = await context.deps.ui.task(
+    "Completing package-lock.json",
+    () =>
+      runQuiet(context, "npm", [
+        "install",
+        "--package-lock-only",
+        "--ignore-scripts",
+        "--no-audit",
+        "--no-fund",
+      ]),
+  );
+  if (result.code !== 0) {
+    context.deps.ui.warn(
+      `Could not complete package-lock.json, so npm ci will fail until you run npm install:\n${tail(result)}`,
+    );
+  }
+}
+
 function migrateFailure(ownDatabase: boolean): string {
   return ownDatabase
     ? "prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?)"
@@ -489,6 +508,8 @@ async function setUp(
   if (args.install) {
     outcome.installed = await install(context);
     failed ||= !outcome.installed;
+  } else {
+    await completeLockfile(context);
   }
   if (
     outcome.installed &&
