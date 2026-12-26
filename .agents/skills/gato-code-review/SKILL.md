@@ -63,6 +63,16 @@ A document number (`numbering`, ADR-116):
 - One key per model and field. An import, or a change of `reset` or `yearStartsIn`, calls `raiseSequence`. No `isolationLevel` on the transaction.
 - A `day` from input is validated. A form that shows `previewNextNumber` says that the number can change.
 
+A record with a status (`workflows`, ADR-118):
+
+- A write to the status field outside the engine (`update`, `updateMany`, raw SQL) is a finding: it skips the permission, the rules and the history. Allowed: the first status in `create`, an import followed by `startWorkflow`, a migration.
+- `refuse` has no side effects: no query, no write, no call, no log. The page calls it too. The date of the last change comes only from a field named `updatedAt`.
+- A delete command calls `deleteStatusHistory` in the same transaction, after it deletes the record. Without it the reasons stay. Before it, a change made at the same time can leave its row behind.
+- A command that calls `runTransition` with `emitEvent` returns the result of `emitEvent` from the callback. With `async (tx, change) => { await emitEvent(…); }` the code compiles, but `afterCommit` is lost and normal subscribers do not run. (`emit` of the command needs no such care, and `runSystemTransition` does not compile without the result.) The event is emitted with this `tx`.
+- `permission: null` lets everyone with access to the module make the change: ask for a reason. The command that enqueues a job with `runSystemTransition` checks the permission itself.
+- A command with `applyTransition` calls `auditTransition` after the commit.
+- `availableTransitions` gets the whole record on the server. Only the fields that the page shows go to the client. A page that hides some records checks the record before `StatusHistory`.
+
 ## 3. Service mode
 
 - A command on organization data has the signature `(input: unknown, confirmation?: unknown)` and, right after `getOrgContext()`/`requireModuleAccess()`, calls `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`) before the first Prisma access.

@@ -93,6 +93,30 @@ jobs:
           MODULES: ${{ matrix.combo.modules }}
         run: bash packages/create-gato-app/scripts/smoke-pack.sh "$GITHUB_WORKSPACE" --modules "$MODULES"
 
+  released-gatojs:
+    name: New packages with the released GatoJS
+    runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies (root and workspaces)
+        run: npm ci
+
+      - name: Create a project from the newest release with the packed packages
+        run: bash scripts/gato/ci/create-from-release.sh "$GITHUB_WORKSPACE"
+
   node-range:
     name: create-gato-app refuses an unsupported Node
     runs-on: ubuntu-latest

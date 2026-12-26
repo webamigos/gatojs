@@ -1,6 +1,6 @@
 {
   "stability": "experimental",
-  "description": "Requests fixture module used by the assemble job as a contract test of the numbering module",
+  "description": "Requests fixture module used by the assemble job as a contract test of the workflows and numbering modules",
   "nav": {
     "requests.list": {
       "stability": "experimental",
@@ -11,18 +11,57 @@
     "requests.set-number": {
       "stability": "experimental",
       "description": "Enter the number of a request by hand"
+    },
+    "requests.submit": {
+      "stability": "experimental",
+      "description": "Submit a draft request"
+    },
+    "requests.approve": {
+      "stability": "experimental",
+      "description": "Approve a submitted request of another person"
+    },
+    "requests.cancel": {
+      "stability": "experimental",
+      "description": "Cancel a request with a reason"
+    },
+    "requests.delete": {
+      "stability": "experimental",
+      "description": "Delete a request with its history"
     }
   },
   "events": {
     "requests.created": {
       "stability": "experimental",
       "description": "A request was saved with its number"
+    },
+    "requests.deleted": {
+      "stability": "experimental",
+      "description": "A request was deleted with its history"
+    },
+    "requests.request-transitioned": {
+      "stability": "stable",
+      "description": "The status of a request changed",
+      "webhook": true
     }
   },
   "commands": {
     "requests.create": {
       "stability": "experimental",
       "description": "Create a request with the next number or with a number entered by hand"
+    },
+    "requests.transition": {
+      "stability": "experimental",
+      "description": "Change the status of a request"
+    },
+    "requests.delete": {
+      "stability": "experimental",
+      "description": "Delete a request with its history"
+    }
+  },
+  "jobs": {
+    "requests.auto-submit": {
+      "stability": "experimental",
+      "description": "Submits one draft request of an organization"
     }
   }
 }

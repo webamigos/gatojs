@@ -80,10 +80,46 @@ export async function seedRequest(input: {
   organizationId: string;
   number: string;
   title?: string;
+  status?: string;
+  createdById?: string;
   createdAt?: Date;
-}): Promise<void> {
-  await withoutTenantScope("test seed", () =>
-    prisma.request.create({ data: { title: "Seeded", ...input } }),
+}): Promise<string> {
+  const { id } = await withoutTenantScope("test seed", () =>
+    prisma.request.create({
+      data: { title: "Seeded", ...input },
+      select: { id: true },
+    }),
+  );
+  return id;
+}
+
+export async function statusOf(requestId: string): Promise<string | null> {
+  const row = await withoutTenantScope("test assertion", () =>
+    prisma.request.findUnique({
+      where: { id: requestId },
+      select: { status: true },
+    }),
+  );
+  return row?.status ?? null;
+}
+
+export function historyOf(requestId: string) {
+  return withoutTenantScope("test assertion", () =>
+    prisma.statusChange.findMany({
+      where: { recordId: requestId },
+      select: {
+        organizationId: true,
+        workflow: true,
+        transition: true,
+        fromStatus: true,
+        toStatus: true,
+        reason: true,
+        source: true,
+        actorUserId: true,
+        serviceMode: true,
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
   );
 }
 

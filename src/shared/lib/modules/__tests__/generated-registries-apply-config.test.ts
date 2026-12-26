@@ -28,6 +28,7 @@ const hasOptionalModules = [
 ].every(isInstalled);
 const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
+const workflowsWhenInstalled = isInstalled("workflows") ? ["workflows"] : [];
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -55,6 +56,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "storage",
         "uploads",
         ...webhooksWhenInstalled,
+        ...workflowsWhenInstalled,
       ]);
     });
 
@@ -77,6 +79,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "storage",
         "uploads",
         ...webhooksWhenInstalled,
+        ...workflowsWhenInstalled,
       ]);
     });
 
@@ -95,6 +98,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         ...numberingWhenInstalled,
         "uploads",
         ...webhooksWhenInstalled,
+        ...workflowsWhenInstalled,
       ];
       expect(moduleMessages.pl.map((loader) => loader.key)).toEqual(expected);
       expect(moduleMessages.en.map((loader) => loader.key)).toEqual(expected);

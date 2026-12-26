@@ -75,7 +75,8 @@ apply_invoices() {
 }
 
 apply_requests() {
-  cp -R "$FIXTURES_DIR/requests-module/prisma" "$FIXTURES_DIR/requests-module/src" .
+  cp -R "$FIXTURES_DIR/requests-module/prisma" "$FIXTURES_DIR/requests-module/src" \
+    "$FIXTURES_DIR/requests-module/webhook-schemas.project.json" .
   register_from_manifest_file requests "$FIXTURES_DIR/requests-module/manifest.json"
 }
 

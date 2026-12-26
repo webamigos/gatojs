@@ -5,6 +5,7 @@ import {
   nextNumber,
   withUniqueNumber,
 } from "@/features/numbering/api";
+import { startWorkflow } from "@/features/workflows/api";
 import { can } from "@/shared/lib/auth/permissions";
 import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
@@ -14,6 +15,7 @@ import type { OperationResult } from "@/shared/types/common";
 import { createRequestSchema } from "../../contracts/request.schemas";
 import type { CreatedRequest } from "../../contracts/request.types";
 import { requestNumbers } from "../../request-numbers";
+import { requestWorkflow } from "../../request-workflow";
 
 const createRequest = defineCommand({
   key: "requests.create",
@@ -46,6 +48,7 @@ const createRequest = defineCommand({
           },
           select: { id: true, number: true },
         });
+        await startWorkflow(tx, requestWorkflow, context, created.id);
         await emit("requests.created", { requestId: created.id }, { tx });
         return created;
       }),

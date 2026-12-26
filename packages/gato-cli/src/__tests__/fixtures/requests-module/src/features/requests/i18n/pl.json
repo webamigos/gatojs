@@ -10,7 +10,24 @@
   "create": "Dodaj wniosek",
   "created-success": "Zapisano wniosek {number}",
   "permission-set-number": "Ręczne wpisywanie numerów wniosków",
+  "field-status": "Status",
+  "col-actions": "Akcje",
+  "history": "Historia",
+  "permission-submit": "Składanie wniosków",
+  "permission-approve": "Zatwierdzanie wniosków",
+  "permission-cancel": "Anulowanie wniosków",
+  "permission-delete": "Usuwanie wniosków",
+  "status-draft": "Szkic",
+  "status-submitted": "Złożony",
+  "status-approved": "Zatwierdzony",
+  "status-cancelled": "Anulowany",
+  "transition-submit": "Złóż",
+  "transition-approve": "Zatwierdź",
+  "transition-cancel": "Anuluj wniosek",
   "errors": {
-    "create-failed": "Nie udało się zapisać wniosku"
+    "create-failed": "Nie udało się zapisać wniosku",
+    "own-request": "Nie możesz zatwierdzić własnego wniosku",
+    "transition-failed": "Nie udało się zmienić statusu",
+    "delete-failed": "Nie udało się usunąć wniosku"
   }
 }

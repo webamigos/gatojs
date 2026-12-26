@@ -19,5 +19,6 @@ import numberingModule from "@/features/numbering/module";
 import storageModule from "@/features/storage/module";
 import uploadsModule from "@/features/uploads/module";
 import webhooksModule from "@/features/webhooks/module";
+import workflowsModule from "@/features/workflows/module";
 
-export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule], gatoConfig);
+export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, encryptionModule, jobsModule, legalModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule, workflowsModule], gatoConfig);

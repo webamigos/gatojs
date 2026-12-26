@@ -24,7 +24,7 @@ describe("the versions of the user events release", () => {
     ["core", "0.100.0"],
     ["audit-logs", "0.14.1"],
     ["api-keys", "0.10.4"],
-    ["uploads", "0.14.1"],
+    ["uploads", "0.14.2"],
     ["storage", "0.4.0"],
     ["jobs", "0.15.11"],
   ])(

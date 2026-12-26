@@ -43,6 +43,11 @@
 - **Kolejność:** gdy zmieniają się oba, najpierw `gato-cli` (tag, publikacja, zatwierdzenie na npmjs.com), dopiero potem
   `create-gato-app`. Workflow odmawia publikacji `create-gato-app`, dopóki przypięta wersja `gato-cli` nie jest dostępna
   w rejestrze.
+- **Wydanie GatoJS czeka na oba pakiety** ([ADR-119](../docs/adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md)):
+  merge → tagi → zatwierdzenia na npmjs.com → GatoJS wydaje się samo. Dopóki npm nie ma wersji `gato-cli`
+  i `create-gato-app` z `main`, `release.yml` nie wydaje niczego, także pilnych poprawek; ostrzeżenie „Release held”
+  w runie podaje brakujące tagi. Sprawdza ponownie co 15 minut, a od razu po „Run workflow”. Wyjście z blokady:
+  zatwierdź pakiet albo cofnij zmianę jego wersji.
 - **Staged publishing** (konto Patryka): publikacja czeka na zatwierdzenie na npmjs.com, a do tego czasu rejestr serwuje
   tylko zaślepkę `0.0.0-stage`. Runbook wydania:
   1. Push tagu → job `publish` publikuje wersję (staged).
@@ -117,7 +122,7 @@
 - Fixture modułu projektu (`packages/gato-cli/src/__tests__/fixtures/project-module/`) jest używane przez `assemble`; zmiana kontraktu `projectModules` wymaga jego aktualizacji.
 - Fixture `invoices` (`packages/gato-cli/src/__tests__/fixtures/invoices-module/`, manifest w `manifest.json`) to test kontraktu punktów rozszerzeń: `assemble` dla kombinacji `uploads` i `all` kopiuje go do projektu, uruchamia `generate`, migrację, `doctor --files` (bez zmienionych plików Gato), testy jednostkowe i integracyjne fixture'u oraz `build`. Zmiana albo usunięcie klucza `stable`, którego używa (`dashboard.sections`, `uploads.delete`, `organizations.member-removed`, `dashboard.home`), wymaga aktualizacji fixture'u w tym samym PR.
 - Fixture `people` (`packages/gato-cli/src/__tests__/fixtures/people-module/`) adds one `users.table.columns` column and one `users.table.row-actions` action; `scripts/gato/ci/assemble-fixtures.sh` copies it into a generated project and runs its test there. Update it when either slot, its props or the props of `UsersManager` change.
-- Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `gato/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy każdym pushu na `main`: `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `gato/gato.json`, uruchamia `state sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
+- Wydanie robi semantic-release (`.github/workflows/release.yml`, paczka `gato/release/`, [ADR-54](../docs/adrs/54-kit-releases-are-cut-by-semantic-release.md)) z Conventional Commits przy pushu na `main`, gdy npm ma już wersje obu pakietów (sprawdza `gato/release/npm-ready.mjs`, [ADR-119](../docs/adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md)): `feat` → minor, `fix`/`perf` → patch, breaking poniżej 1.0 → minor, `[no release]` w temacie → bez wydania. Zapisuje wersję w `gato/gato.json`, uruchamia `state sync`, commituje `chore(release): <wersja> [skip ci]` i ustawia tag `v<wersja>` na tym commicie.
 - Po wydaniu `release.yml` wywołuje `.github/workflows/docker-publish.yml` (`workflow_call`) z wydaną wersją i publikuje obraz `ghcr.io/webamigos/gatojs` (`X.Y.Z`, `X.Y`, `latest`); sam tag `v<wersja>` niczego nie uruchamia, bo wskazuje commit `[skip ci]` ([ADR-67](../docs/adrs/67-projects-publish-their-own-multi-arch-image.md)).
 - `version` w `gato/gato.json` (i `gatoVersion` w `.gato/state.json`) zmienia tylko wydanie; nie edytuj ich ręcznie. `version` zmienionych modułów w `gato/modules/*.json` podbijasz ręcznie, potem `npx gato state sync`.
 - Paczka `gato/release/`: `npm ci --prefix gato/release`, testy `npm test --prefix gato/release` (job `release-scripts` w `gatojs.yml`). Nie dodawaj semantic-release do root `package.json`: trafiłby do projektów.

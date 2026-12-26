@@ -34,6 +34,10 @@ export default async function globalSetup(): Promise<void> {
       : ["prisma", "db", "push", "--force-reset"],
     env,
   );
+  const fixtureSchema = process.env.E2E_PRISMA_SCHEMA;
+  if (fixtureSchema) {
+    run(["prisma", "db", "push", "--schema", fixtureSchema], env);
+  }
   purgeJobQueues(env);
   run(
     [

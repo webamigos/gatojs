@@ -506,6 +506,13 @@ describe("shipped module manifests", () => {
           { model: "Organization", field: "webhookAttempts WebhookAttempt[]" },
         ],
       ],
+      [
+        "workflows",
+        [
+          { model: "Organization", field: "statusChanges StatusChange[]" },
+          { model: "User", field: "statusChanges StatusChange[]" },
+        ],
+      ],
     ]);
   });
 });

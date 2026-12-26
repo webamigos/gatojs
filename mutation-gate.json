@@ -41,6 +41,7 @@
     "src/features/webhooks/contracts/webhook.schemas.ts",
     "src/features/webhooks/contracts/same-events.ts",
     "src/features/numbering/",
+    "src/features/workflows/",
     "src/features/mcp/services/",
     "src/features/mcp/auth.ts",
     "src/features/mcp/env.ts",

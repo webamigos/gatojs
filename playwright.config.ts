@@ -90,6 +90,7 @@ export default defineConfig({
                   "**/gato/social-sign-in.spec.ts",
                   "**/gato/magic-link.spec.ts",
                   "**/gato/two-factor.spec.ts",
+                  "**/gato/requests.spec.ts",
                 ]
               : []),
           ],

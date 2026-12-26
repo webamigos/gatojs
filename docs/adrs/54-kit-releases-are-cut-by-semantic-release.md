@@ -1,6 +1,6 @@
 # ADR-54: Kit releases are cut by semantic-release from Conventional Commits on `main`
 
-**Status:** Accepted (supersedes the "a human sets the tag" part of [ADR-46](46-the-kit-is-released-by-a-v-version-tag-and-a-project-fetches-it-only-in-its-own-version.md))
+**Status:** Accepted (supersedes the "a human sets the tag" part of [ADR-46](46-the-kit-is-released-by-a-v-version-tag-and-a-project-fetches-it-only-in-its-own-version.md); amended 2026-12-26 by [ADR-119](119-a-gatojs-release-waits-until-its-packages-are-on-npm.md): a push to `main` releases only when npm has the `gato-cli` and `create-gato-app` versions of the checkout; a held release is checked again every 15 minutes)
 **Date:** 2026-11-22
 **Decided by:** Patryk
 

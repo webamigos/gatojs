@@ -22,52 +22,57 @@ const tsxLoader = pathToFileURL(
 
 const FAKE_DOCKER = "#!/usr/bin/env node\n";
 
+// WHY: a child can be stopped in the middle of a write. The rename makes its
+// record either complete or absent.
+const RECORD = `
+const record = (file, value) => {
+  const { renameSync, writeFileSync } = process.getBuiltinModule("node:fs");
+  const temporary = file + "." + process.pid + ".tmp";
+  writeFileSync(temporary, JSON.stringify(value));
+  renameSync(temporary, file);
+};
+`;
+
 const FAKE_RUNNER = `#!/usr/bin/env node
-const fs = require("node:fs");
+${RECORD}
 const [task, detail] = process.argv.slice(2);
 const names = { next: "app", run: "worker" };
 if (names[task] !== undefined && (task === "next" || detail === "worker:dev")) {
   const { PORT, REPORTS_SERVICE_URL } = process.env;
-  fs.writeFileSync(
-    names[task] + ".json",
-    JSON.stringify({
-      pid: process.pid,
-      args: process.argv.slice(2),
-      port: PORT ?? "unset",
-      url: REPORTS_SERVICE_URL ?? "unset",
-    }),
-  );
+  record(names[task] + ".json", {
+    pid: process.pid,
+    args: process.argv.slice(2),
+    port: PORT ?? "unset",
+    url: REPORTS_SERVICE_URL ?? "unset",
+  });
   setInterval(() => {}, 1000);
 }
 `;
 
 const SERVICE = `
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
+${RECORD}
 if (process.argv[2] === "stubborn") process.on("SIGTERM", () => {});
 spawn(process.execPath, ["listen.mjs", ...process.argv.slice(2)], { stdio: "inherit" });
 const { PORT, REPORTS_PORT, BETTER_AUTH_SECRET, FROM_SHELL } = process.env;
-writeFileSync(
-  "../../reports.json",
-  JSON.stringify({
-    pid: process.pid,
-    port: PORT ?? "unset",
-    reportsPort: REPORTS_PORT ?? "unset",
-    appSecret: BETTER_AUTH_SECRET ?? "unset",
-    fromShell: FROM_SHELL ?? "unset",
-  }),
-);
+record("../../reports.json", {
+  pid: process.pid,
+  port: PORT ?? "unset",
+  reportsPort: REPORTS_PORT ?? "unset",
+  appSecret: BETTER_AUTH_SECRET ?? "unset",
+  fromShell: FROM_SHELL ?? "unset",
+});
 setInterval(() => {}, 1000);
 `;
 
 const LISTENER = `
-import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
+${RECORD}
 if (process.argv[2] === "stubborn") process.on("SIGTERM", () => {});
 const port = Number(process.env.REPORTS_PORT ?? process.env.PORT);
 createServer((request, response) => response.end("ok")).listen(port, "127.0.0.1", () => {
   console.log("listening");
-  writeFileSync("../../listener.json", JSON.stringify({ pid: process.pid, port }));
+  record("../../listener.json", { pid: process.pid, port });
 });
 `;
 
@@ -267,8 +272,8 @@ export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}
     try {
       writeFileSync(
         join(sibling, "serve.mjs"),
-        `import { writeFileSync } from "node:fs";
-writeFileSync(${JSON.stringify(join(root, "reports.json"))}, JSON.stringify({ pid: process.pid, cwd: process.cwd() }));
+        `${RECORD}
+record(${JSON.stringify(join(root, "reports.json"))}, { pid: process.pid, cwd: process.cwd() });
 setInterval(() => {}, 1000);
 `,
       );
@@ -558,10 +563,10 @@ if (isDiff) {
       write(
         "bin/docker",
         `#!/usr/bin/env node
-const fs = require("node:fs");
+${RECORD}
 const args = process.argv.slice(2);
 if (args[0] === "ps") {
-  fs.writeFileSync("ps.json", JSON.stringify(args));
+  record("ps.json", args);
   process.stdout.write(${JSON.stringify(psOutput)});
   process.exitCode = ${psExit};
 }

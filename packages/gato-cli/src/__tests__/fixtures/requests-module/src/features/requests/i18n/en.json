@@ -10,7 +10,24 @@
   "create": "Add request",
   "created-success": "Request {number} saved",
   "permission-set-number": "Enter request numbers by hand",
+  "field-status": "Status",
+  "col-actions": "Actions",
+  "history": "History",
+  "permission-submit": "Submit requests",
+  "permission-approve": "Approve requests",
+  "permission-cancel": "Cancel requests",
+  "permission-delete": "Delete requests",
+  "status-draft": "Draft",
+  "status-submitted": "Submitted",
+  "status-approved": "Approved",
+  "status-cancelled": "Cancelled",
+  "transition-submit": "Submit",
+  "transition-approve": "Approve",
+  "transition-cancel": "Cancel request",
   "errors": {
-    "create-failed": "The request could not be saved"
+    "create-failed": "The request could not be saved",
+    "own-request": "You cannot approve your own request",
+    "transition-failed": "The status could not be changed",
+    "delete-failed": "The request could not be deleted"
   }
 }

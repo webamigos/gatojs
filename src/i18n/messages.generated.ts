@@ -14,6 +14,7 @@ import type mcpPl from "@/features/mcp/i18n/pl.json";
 import type numberingPl from "@/features/numbering/i18n/pl.json";
 import type uploadsPl from "@/features/uploads/i18n/pl.json";
 import type webhooksPl from "@/features/webhooks/i18n/pl.json";
+import type workflowsPl from "@/features/workflows/i18n/pl.json";
 import type coreEn from "@/app/messages/en.json";
 import type accountEn from "@/features/account/i18n/en.json";
 import type authEn from "@/features/auth/i18n/en.json";
@@ -29,6 +30,7 @@ import type mcpEn from "@/features/mcp/i18n/en.json";
 import type numberingEn from "@/features/numbering/i18n/en.json";
 import type uploadsEn from "@/features/uploads/i18n/en.json";
 import type webhooksEn from "@/features/webhooks/i18n/en.json";
+import type workflowsEn from "@/features/workflows/i18n/en.json";
 
 export type GatoMessages = {
   pl: typeof corePl & {
@@ -46,6 +48,7 @@ export type GatoMessages = {
     numbering: typeof numberingPl;
     uploads: typeof uploadsPl;
     webhooks: typeof webhooksPl;
+    workflows: typeof workflowsPl;
   };
   en: typeof coreEn & {
     account: typeof accountEn;
@@ -62,6 +65,7 @@ export type GatoMessages = {
     numbering: typeof numberingEn;
     uploads: typeof uploadsEn;
     webhooks: typeof webhooksEn;
+    workflows: typeof workflowsEn;
   };
 };
 export type MessageLocale = keyof GatoMessages;

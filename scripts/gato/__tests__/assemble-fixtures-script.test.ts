@@ -86,7 +86,59 @@ describe("assemble-fixtures.sh requests", () => {
       existsSync(path.join(project, "src/features/requests/module.ts")),
     ).toBe(true);
     expect(projectModules()).toMatchObject({
-      requests: { manifest: { name: "requests", requires: ["numbering"] } },
+      requests: {
+        manifest: { name: "requests", requires: ["workflows", "numbering"] },
+      },
+    });
+  });
+
+  it("copies the workflow, the job and the page of one request", () => {
+    expect(assemble("requests").status).toBe(0);
+    for (const file of [
+      "src/features/requests/request-workflow.ts",
+      "src/features/requests/jobs.ts",
+      "src/features/requests/services/commands/transition-request-command.ts",
+      "src/features/requests/services/commands/delete-request-command.ts",
+      "src/app/[locale]/(app)/requests/[id]/page.tsx",
+    ]) {
+      expect({
+        file,
+        copied: existsSync(path.join(project, file)),
+      }).toEqual({ file, copied: true });
+    }
+  });
+
+  it("records the payload of the webhook event, without a reason", () => {
+    expect(assemble("requests").status).toBe(0);
+    expect(
+      JSON.parse(
+        readFileSync(
+          path.join(project, "webhook-schemas.project.json"),
+          "utf8",
+        ),
+      ),
+    ).toEqual({
+      "requests.request-transitioned": {
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        type: "object",
+        properties: {
+          workflow: { type: "string" },
+          recordId: { type: "string" },
+          statusChangeId: { type: "string" },
+          transition: { type: "string" },
+          from: { type: "string" },
+          to: { type: "string" },
+        },
+        required: [
+          "workflow",
+          "recordId",
+          "statusChangeId",
+          "transition",
+          "from",
+          "to",
+        ],
+        additionalProperties: false,
+      },
     });
   });
 
