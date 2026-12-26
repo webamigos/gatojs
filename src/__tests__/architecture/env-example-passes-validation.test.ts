@@ -145,27 +145,34 @@ describe("checkEnvExample", () => {
     ]);
   });
 
-  it("declares the mail provider variables blank in the core part, next to SMTP_URL", () => {
-    const coreSection = parseDotenv(
-      realEnvExample.split("# gato:modules:start")[0],
+  it("accepts the defaults a project sets for itself", () => {
+    const settings = {
+      MULTI_ORG: "true",
+      AUTH_PUBLIC_SIGNUP: "true",
+      ADMIN_IMPERSONATION: "true",
+      IMPERSONATION_SESSION_SECONDS: "600",
+      LOG_LEVEL: "debug",
+      MAIL_PROVIDER: "console",
+      SMTP_URL: "",
+    };
+    const others = Object.keys(settings).reduce(
+      withoutVariable,
+      realEnvExample,
     );
-    expect({
-      SMTP_URL: coreSection.SMTP_URL,
-      MAIL_PROVIDER: coreSection.MAIL_PROVIDER,
-      SMTP_HOST: coreSection.SMTP_HOST,
-      SMTP_PORT: coreSection.SMTP_PORT,
-      SMTP_USER: coreSection.SMTP_USER,
-      SMTP_PASS: coreSection.SMTP_PASS,
-      SMTP_SECURE: coreSection.SMTP_SECURE,
-    }).toStrictEqual({
-      SMTP_URL: "smtp://localhost:1025",
-      MAIL_PROVIDER: "",
-      SMTP_HOST: "",
-      SMTP_PORT: "",
-      SMTP_USER: "",
-      SMTP_PASS: "",
-      SMTP_SECURE: "",
-    });
+    const own = Object.entries(settings).map(
+      ([name, value]) => `${name}=${value}`,
+    );
+    writeEnvExample([others, ...own, ""].join("\n"));
+    expect(checkEnvExample(root)).toEqual([]);
+  });
+
+  it("names MULTI_ORG when a project sets it to yes", () => {
+    writeEnvExample(
+      `${withoutVariable(realEnvExample, "MULTI_ORG")}\nMULTI_ORG=yes\n`,
+    );
+    expect(checkEnvExample(root)).toEqual([
+      expect.stringMatching(/^\.env\.example: MULTI_ORG: \S/),
+    ]);
   });
 
   it.skipIf(!isModuleInstalled("api-keys"))(

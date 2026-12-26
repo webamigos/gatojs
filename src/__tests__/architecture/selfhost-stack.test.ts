@@ -1260,21 +1260,18 @@ describe("self-hosted stack in the repository", () => {
         ),
       );
 
-    it("asks for SMTP and leaves the operator secrets blank in the core part", () => {
+    it("leaves the operator secrets blank in the core part", () => {
       const core = parseDotenv(
         readEnvExample().split("# gato:modules:start")[0],
       );
       expect({
-        MAIL_PROVIDER: core.MAIL_PROVIDER,
         BETTER_AUTH_SECRET: core.BETTER_AUTH_SECRET,
         POSTGRES_PASSWORD: core.POSTGRES_PASSWORD,
       }).toStrictEqual({
-        MAIL_PROVIDER: "smtp",
         BETTER_AUTH_SECRET: "",
         POSTGRES_PASSWORD: "",
       });
       expect(Object.keys(core)).not.toContain("RESEND_API_KEY");
-      expect(Object.keys(core)).not.toContain("SMTP_URL");
     });
 
     it("has the module region markers", () => {

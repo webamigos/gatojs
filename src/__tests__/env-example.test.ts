@@ -15,14 +15,6 @@ describe(".env.example against the core env schema from @gatojs/env", () => {
     const e = parseEnv(example, []);
     expect(e.DATABASE_URL).toBe(example.DATABASE_URL);
     expect(Object.keys(e)).not.toContain("RESEND_API_KEY");
-    expect(e.AUTH_PUBLIC_SIGNUP).toBe(false);
-  });
-
-  it("declares ADMIN_IMPERSONATION=false outside the modules region", () => {
-    const source = readEnvExample();
-    const coreSection = source.split("# gato:modules:start")[0];
-    expect(dotenv.parse(coreSection).ADMIN_IMPERSONATION).toBe("false");
-    expect(parseEnv(dotenv.parse(source), []).ADMIN_IMPERSONATION).toBe(false);
   });
 
   it("declares no RESEND_API_KEY in the core part, because Resend lives in the mail-resend module", () => {

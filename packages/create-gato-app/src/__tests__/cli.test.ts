@@ -1466,6 +1466,114 @@ describe("run: locales passed to gato create", () => {
   });
 });
 
+describe("run: languages without a translation", () => {
+  function languageNotes(h: Harness): string[] {
+    const printed: string[] = [];
+    h.deps.ui = {
+      ...h.deps.ui,
+      info: (message) => {
+        printed.push(message);
+      },
+    };
+    return printed;
+  }
+
+  function aboutLanguages(printed: string[]): string[] {
+    return printed.filter((line) => /language|English|locale/i.test(line));
+  }
+
+  it("--yes --locales en,de says once that de starts in English", async () => {
+    const h = await harness();
+    const printed = languageNotes(h);
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-install",
+          "--locales",
+          "en,de",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(aboutLanguages(printed)).toEqual([
+      "These languages start as English copies: de. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.",
+    ]);
+  });
+
+  it.each([[["--locales", "en"]], [["--locales", "pl,en"]], [[]]])(
+    "--yes %j says nothing about languages",
+    async (flags) => {
+      const h = await harness();
+      const printed = languageNotes(h);
+      await expect(
+        run(
+          ["my-app", "--source", h.kitDir, "--yes", "--skip-install", ...flags],
+          h.deps,
+        ),
+      ).resolves.toBe(0);
+      expect(aboutLanguages(printed)).toEqual([]);
+      expect(output(h)).not.toContain("English copies");
+    },
+  );
+
+  it("names the typed language after the last question, not the shipped ones", async () => {
+    const promptsAtNote: number[] = [];
+    const h = await harness({
+      script: [
+        { method: "multiselect", answer: [] },
+        { method: "multiselect", answer: ["en", "pl"] },
+        { method: "text", answer: "cs" },
+        { method: "select", answer: "en" },
+        { method: "text", answer: "Sklep" },
+        { method: "text", answer: "" },
+        { method: "select", answer: "console" },
+        { method: "confirm", answer: false },
+      ],
+    });
+    h.deps.ui = {
+      ...h.deps.ui,
+      info: (message) => {
+        if (message.includes("English copies")) {
+          promptsAtNote.push(h.prompts.length);
+          h.uiLines.push(message);
+        }
+      },
+    };
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(h.uiLines).toContain(
+      "These languages start as English copies: cs. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.",
+    );
+    expect(promptsAtNote).toEqual([8]);
+  });
+
+  it("says nothing when the checkout does not tell which languages it ships", async () => {
+    const h = await harness();
+    const printed = languageNotes(h);
+    await rm(join(h.kitDir, "src", "app", "messages"), { recursive: true });
+    await expect(
+      run(
+        [
+          "my-app",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-install",
+          "--locales",
+          "de",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(aboutLanguages(printed)).toEqual([]);
+  });
+});
+
 describe("run: offered languages", () => {
   it("offers only the .json message files of the checkout, in code point order", async () => {
     const offered: string[][] = [];
