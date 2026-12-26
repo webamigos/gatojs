@@ -185,6 +185,71 @@ A number such as `REQ/12/01/2027` comes from the `numbering` module (`npx gato a
 5. **UI:** `previewNextNumber` reserves nothing, so say that the number can change until the record is saved. Sort the list by `createdAt`, not by the number.
 6. **Tests:** two organizations both get number 1; 20 saves at once give 1 to 20; a failed save leaves the counter alone; a typed number without the permission, and one that is taken.
 
+## A record with a status
+
+Statuses with rules (who may approve, from which status, with what reason) and a history come from the `workflows` module (`npx gato add workflows`, then a migration). Why it works this way: ADR-118.
+
+1. **Requires:** `requires: ["workflows"]` in `module.ts` and in the manifest. Declare a permission for each kind of transition.
+2. **Model:** a text field or an enum, `status String @default("draft")`, and `@@index([organizationId, status])`. Ids are `uuid`.
+3. **Definition**, in `src/features/<x>/<x>-workflow.ts`:
+
+   ```ts
+   import { defineWorkflow } from "@/features/workflows/define-workflow";
+
+   export const requestWorkflow = defineWorkflow({
+     key: "requests.request",
+     model: "Request",
+     field: "status",
+     initial: "draft",
+     statuses: {
+       draft: { labelKey: "status-draft", badge: "secondary" },
+       approved: { labelKey: "status-approved", badge: "success" },
+     },
+     transitions: {
+       approve: {
+         from: ["draft"],
+         to: "approved",
+         permission: "requests.approve",
+         labelKey: "transition-approve",
+         refuse: (request, { userId }) =>
+           userId !== null && request.createdById === userId
+             ? "requests.own-request"
+             : null,
+       },
+     },
+   });
+   ```
+
+   - The part of `key` before the dot is the key of your module. A mistake there gives a 404 in `StatusHistory`.
+   - `refuse` returns an error code of your module or `null`. It has no side effects: the page calls it too. It sees the current record with the old status. When it needs the date of the last change, name that field `updatedAt`: another `@updatedAt` field shows the time of this change.
+   - More options: `reason: "required"` or `"optional"`, `destructive`, `blockedWhenImpersonating`, and `onTransition(tx, change, { organizationId, actorUserId })` for writes that must succeed together with the status.
+
+4. **Event:** `"requests.request-transitioned": statusTransitionEvent` in `events.ts`, from `@/features/workflows/contracts/transition.schemas`. It has no reason, because a reason can hold personal data.
+5. **Commands**, with functions from `@/features/workflows/api`:
+   - Create: after the insert, `await startWorkflow(tx, requestWorkflow, context, id)` with the same `tx`. Do the same for an import.
+   - Change the status: `input: transitionInputSchema`, no `permission` on the command, and return the result of the engine:
+
+     ```ts
+     run: (input, context, emit) =>
+       runTransition(requestWorkflow, context, input, (tx, change) =>
+         emit("requests.request-transitioned", change, { tx }),
+       ),
+     ```
+
+   - Change more than the status at once: `applyTransition(tx, …)` in your own transaction, `emit` with this `tx`, and `auditTransition(requestWorkflow, context, change)` after the commit.
+   - Delete: in one transaction delete the record first, then call `deleteStatusHistory(tx, requestWorkflow, context, id)`.
+   - Never write the status with Prisma: it skips the rules and the history.
+
+6. **Job:** `runSystemTransition(requestWorkflow, ctx, input, (tx, change) => emitEvent(ctx, "requests.request-transitioned", change, { tx }))`. The callback must return the result of `emitEvent`. A `runTransition` callback that uses `emitEvent` returns it too: there the types do not check it, and without it normal subscribers do not run. No permission is checked, so the command that enqueues the job checks it. A refusal is a thrown `DomainError`: catch it, because a job can run twice.
+7. **UI**, from `@/features/workflows/server` and `@/features/workflows/components/`:
+   - On the server, for each row: `statusView(views, row.status)` with `views` from `getStatusViews(requestWorkflow)`, and `availableTransitions(requestWorkflow, context, row)` with the whole record. Pass the results and only the fields that the page shows to the client.
+   - `StatusBadge`, `TransitionActions` (`recordLabel` with the number or the name of the record) and `StatusHistory`.
+   - When a change can take the row off a list (a status filter), give `rowMayLeave` from `useRowFocus(ids)` to `RowMayLeaveProvider` (`@/shared/hooks/use-row-focus`) around the table, and the focus moves to the next row.
+   - Everyone with access to the module can read the history and its reasons. When some records are hidden from some members, check the record first.
+8. **Tests:** a person without the permission, `refuse`, two changes at once, a record of another organization, the delete command, and `missingWorkflowMessages(requestWorkflow, messages)` from `@/features/workflows/testing` gives `[]` for every locale.
+
+A new label needs only a new text. A new name of a status needs a migration of the record table and of `from_status` and `to_status` in `status_changes`. To retire a status that records still have, set `retired: true`.
+
 ## Extending the user
 
 `User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:
