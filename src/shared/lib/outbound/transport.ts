@@ -1,7 +1,7 @@
 import type { LookupAddress } from "node:dns";
 import http from "node:http";
 import https from "node:https";
-import type { LookupFunction } from "node:net";
+import type { LookupFunction, TcpSocketConnectOpts } from "node:net";
 import { withoutIpv6Brackets } from "./check-url";
 import { orAbort } from "./or-abort";
 import type { LookupAll } from "./resolve-host";
@@ -46,6 +46,7 @@ export interface OutboundIo {
 }
 
 const SWITCHING_PROTOCOLS = 101;
+const MIN_ADDRESS_ATTEMPT_MS = 10;
 const TLS_ERROR_CODE = /CERT|TLS|SSL|EPROTO|UNABLE_TO|INVALID_CA/;
 
 function connectionErrorCode(error: NodeJS.ErrnoException): SafeFetchErrorCode {
@@ -107,26 +108,48 @@ function contentLengthOf(body: string | undefined): Record<string, string> {
     : { "Content-Length": String(Buffer.byteLength(body)) };
 }
 
+// WHY: Node passes this option on to the socket, but the types of https.request leave it out.
+type ConnectionOptions = https.RequestOptions &
+  Pick<TcpSocketConnectOpts, "autoSelectFamilyAttemptTimeout">;
+
+function attemptTimeoutPerAddress(
+  addresses: CheckedAddresses,
+  connectTimeoutMs: number,
+): number {
+  return Math.max(
+    MIN_ADDRESS_ATTEMPT_MS,
+    Math.floor(connectTimeoutMs / addresses.length),
+  );
+}
+
 function openRequest(
   addresses: CheckedAddresses,
   { url, method, headers, body }: OutboundRequest,
+  connectTimeoutMs: number,
   signal: AbortSignal,
   injectedRequest: OutboundIo["request"],
 ): http.ClientRequest {
   const transport = url.protocol === "http:" ? http : https;
   const request = injectedRequest ?? transport.request;
 
+  const options: ConnectionOptions = {
+    method,
+    headers: { ...headers, ...contentLengthOf(body) },
+    signal,
+    lookup: lookupPinnedTo(addresses),
+    // WHY: by default Node gives every address but the last only 250 ms to connect.
+    autoSelectFamilyAttemptTimeout: attemptTimeoutPerAddress(
+      addresses,
+      connectTimeoutMs,
+    ),
+    // WHY: a pooled socket of the global agent would skip the pinned addresses.
+    agent: new transport.Agent(),
+    // WHY: NODE_TLS_REJECT_UNAUTHORIZED=0 set for another integration must not reach these requests.
+    rejectUnauthorized: true,
+  };
+
   try {
-    return request(url, {
-      method,
-      headers: { ...headers, ...contentLengthOf(body) },
-      signal,
-      lookup: lookupPinnedTo(addresses),
-      // WHY: a pooled socket of the global agent would skip the pinned addresses.
-      agent: new transport.Agent(),
-      // WHY: NODE_TLS_REJECT_UNAUTHORIZED=0 set for another integration must not reach these requests.
-      rejectUnauthorized: true,
-    });
+    return request(url, options);
   } catch (cause) {
     throw new SafeFetchError("connect", cause);
   }
@@ -140,7 +163,13 @@ function sendTo(
   injectedRequest: OutboundIo["request"],
 ): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
-    const outgoing = openRequest(addresses, request, signal, injectedRequest);
+    const outgoing = openRequest(
+      addresses,
+      request,
+      connectTimeoutMs,
+      signal,
+      injectedRequest,
+    );
 
     const fail = (code: SafeFetchErrorCode, cause?: unknown) => {
       clearTimeout(connectTimer);
