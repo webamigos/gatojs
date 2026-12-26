@@ -26,6 +26,19 @@ const INVOICES_INTEGRATION =
 const UNIT_CONFIG = "vitest.config.ts";
 const INTEGRATION_CONFIG = "vitest.integration.config.ts";
 
+const DIRECTORIES_OF_THE_CONFIGS = ["scripts/lib", "src/test"];
+
+// WHY: the integration config asks both servers for their limits when it loads. Nothing listens on
+// port 1, so the answer is an immediate refusal and no server of this machine is contacted.
+const CLOSED_SERVERS = {
+  INTEGRATION_DATABASE_URL:
+    "postgresql://postgres:postgres@127.0.0.1:1/fixture_test",
+  INTEGRATION_REDIS_URL: "redis://127.0.0.1:1",
+};
+
+const VITEST_COULD_NOT_LOAD =
+  /failed to load config|Startup Error|Failed Suites|Cannot find (module|package)/;
+
 const GATO_FILES = [
   ARCHITECTURE,
   USERS_LIST,
@@ -75,14 +88,12 @@ function copyTestRunner() {
       fs.copyFileSync(path.join(repoRoot, name), path.join(project, name));
     }
   }
-  fs.cpSync(
-    path.join(repoRoot, "scripts/lib"),
-    path.join(project, "scripts/lib"),
-    {
+  for (const directory of DIRECTORIES_OF_THE_CONFIGS) {
+    fs.cpSync(path.join(repoRoot, directory), path.join(project, directory), {
       recursive: true,
       filter: (source) => path.basename(source) !== "__tests__",
-    },
-  );
+    });
+  }
   const script = path.join(repoRoot, "scripts/run-tests.ts");
   if (fs.existsSync(script)) {
     fs.copyFileSync(script, path.join(project, "scripts/run-tests.ts"));
@@ -187,7 +198,9 @@ function start(
   fs.rmSync(startedFile, { force: true });
   const inherited = Object.entries(process.env).filter(
     ([name]) =>
-      !/^(VITEST|STRYKER|GATO_|NODE_ENV$|TEST$|FORCE_COLOR$)/.test(name),
+      !/^(VITEST|STRYKER|GATO_|INTEGRATION_|NODE_ENV$|TEST$|FORCE_COLOR$)/.test(
+        name,
+      ),
   );
   const { status, stdout, stderr } = spawnSync(
     path.join(project, "node_modules/.bin", executable),
@@ -201,17 +214,22 @@ function start(
         VITEST_MAX_WORKERS: "2",
         RAN_FILE: ranFile,
         STARTED_FILE: startedFile,
+        ...CLOSED_SERVERS,
         ...env,
       } as unknown as NodeJS.ProcessEnv,
     },
   );
+  const output = stdout + stderr;
+  if (VITEST_COULD_NOT_LOAD.test(output)) {
+    throw new Error(`Vitest could not load the fixture project:\n${output}`);
+  }
   const ran = fs.existsSync(ranFile)
     ? fs.readFileSync(ranFile, "utf8").split("\n").filter(Boolean).sort()
     : [];
   return {
     status,
     ran,
-    output: stdout + stderr,
+    output,
     startedIntegration: fs.existsSync(startedFile),
   };
 }
@@ -436,8 +454,8 @@ describe(
       const config = path.join(project, INTEGRATION_CONFIG);
       const shipped = fs.readFileSync(config, "utf8");
       const changed = shipped.replace(
-        "include: INTEGRATION_TEST_DIRECTORIES.map(",
-        'include: [...INTEGRATION_TEST_DIRECTORIES, "tests"].map(',
+        "const TESTS = INTEGRATION_TEST_DIRECTORIES.map(",
+        'const TESTS = [...INTEGRATION_TEST_DIRECTORIES, "tests"].map(',
       );
       expect(changed).not.toBe(shipped);
       fs.writeFileSync(config, changed);
