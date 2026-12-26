@@ -935,6 +935,87 @@ describe("update: regiony i podpowiedzi", () => {
   });
 });
 
+describe("update: the advice to create a migration", () => {
+  const MIGRATE = "npx prisma migrate dev --name gatojs-0.2.0";
+  const WORKFLOWS_SCHEMA = "prisma/schema/workflows.prisma";
+
+  const addWorkflows = async (kitDir: string) => {
+    await writeKitModule(kitDir, {
+      name: "workflows",
+      version: "0.1.0",
+      files: {
+        "src/features/workflows/module.ts":
+          'export default { key: "workflows" };\n',
+      },
+    });
+    await put(
+      kitDir,
+      WORKFLOWS_SCHEMA,
+      "model StatusChange {\n  id String @id\n}\n",
+    );
+    await editJson(kitDir, "gato/modules/workflows.json", (json) => {
+      json.files = ["src/features/workflows/**", WORKFLOWS_SCHEMA];
+      json.schemaRelations = [
+        { model: "User", field: "statusChanges StatusChange[]" },
+        { model: "Organization", field: "statusChanges StatusChange[]" },
+      ];
+    });
+    // WHY: the fixture gives the schema files of core to core one by one, as the real manifest does.
+    await editJson(kitDir, "gato/modules/core.json", (json) => {
+      json.files = (json.files as string[]).flatMap((glob) =>
+        glob === "prisma/schema/**"
+          ? ["prisma/schema/auth.prisma", "prisma/schema/organizations.prisma"]
+          : [glob],
+      );
+    });
+    for (const file of ["auth", "organizations"]) {
+      const path = `prisma/schema/${file}.prisma`;
+      const before = await read(kitDir, path);
+      const after = before.replace(
+        "  // gato:relations:end",
+        "  statusChanges StatusChange[]\n  // gato:relations:end",
+      );
+      expect(after).not.toBe(before);
+      await writeFile(join(kitDir, path), after);
+    }
+  };
+
+  it("is not given when the target only adds a module that the project does not have", async () => {
+    const setup = await prepare({ modules: ["demo"], kit: addWorkflows });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(lines()).toEqual([
+      "Updating GatoJS 0.1.0 → 0.2.0",
+      "  no file changes",
+    ]);
+    expect(existsSync(join(setup.dir, WORKFLOWS_SCHEMA))).toBe(false);
+    expect(await read(setup.dir, "prisma/schema/auth.prisma")).not.toContain(
+      "statusChanges",
+    );
+  });
+
+  it("is given when an installed module now requires that module", async () => {
+    const setup = await prepare({
+      modules: ["demo"],
+      kit: async (kitDir) => {
+        await addWorkflows(kitDir);
+        await editJson(kitDir, "gato/modules/demo.json", (json) => {
+          json.requires = ["workflows"];
+        });
+      },
+    });
+
+    expect(await run(setup)).toEqual({ exitCode: 0 });
+
+    expect(lines()).toContain("Installing module workflows (required by demo)");
+    expect(lines().filter((line) => line === MIGRATE)).toEqual([MIGRATE]);
+    expect(await read(setup.dir, "prisma/schema/auth.prisma")).toContain(
+      "statusChanges StatusChange[]",
+    );
+  });
+});
+
 describe("update --dry-run", () => {
   it("brudne drzewo z konfliktem: nagłówek planu, linie pozycji, kod 0, projekt bajt w bajt bez zmian", async () => {
     const setup = await prepare({
