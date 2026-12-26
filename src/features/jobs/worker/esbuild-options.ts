@@ -20,7 +20,6 @@ export const WORKER_STUBS: Readonly<Record<string, string>> = {
   "@/i18n/routing": "src/features/jobs/worker/stubs/i18n-routing.ts",
 };
 
-const SOURCE_ALIAS = "@/";
 const ESM_REQUIRE_BANNER =
   'import { createRequire as __createRequire } from "node:module"; const require = __createRequire(import.meta.url);';
 
@@ -31,17 +30,12 @@ function workerResolvePlugin(root: string): Plugin {
       build.onResolve(
         { filter: /^(@\/|server-only$|next\/|next-intl\/)/ },
         (args) => {
+          // WHY: esbuild resolves the other `@/` paths from tsconfig.json; a path a plugin returns
+          // is compiled without the compiler options of that file (jsx, class fields).
           const stub = WORKER_STUBS[args.path];
-          if (stub !== undefined) {
-            return { path: path.join(root, stub) };
-          }
-          if (!args.path.startsWith(SOURCE_ALIAS)) {
-            return undefined;
-          }
-          return build.resolve(
-            path.join(root, "src", args.path.slice(SOURCE_ALIAS.length)),
-            { kind: args.kind, resolveDir: args.resolveDir },
-          );
+          return stub === undefined
+            ? undefined
+            : { path: path.join(root, stub) };
         },
       );
     },
@@ -60,6 +54,7 @@ export function workerBuildOptions(input: {
     platform: "node",
     format: "esm",
     target: "node22",
+    jsx: "automatic",
     metafile: true,
     external: [...WORKER_EXTERNALS],
     banner: { js: ESM_REQUIRE_BANNER },

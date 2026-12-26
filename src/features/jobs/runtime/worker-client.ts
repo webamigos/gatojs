@@ -1,3 +1,4 @@
+import { resolveTargetEnv } from "@gatojs/env";
 import type { Logger } from "@gatojs/observability";
 import { Queue, type Job, type Worker } from "bullmq";
 import type { Redis } from "ioredis";
@@ -70,6 +71,13 @@ export function workerTimingOptions(
   };
 }
 
+// WHY: an error message can hold personal data, so only the developer's own terminal gets it.
+function errorAttributes(error: Error): { error: string; err?: Error } {
+  return resolveTargetEnv(process.env) === "local"
+    ? { error: error.name, err: error }
+    : { error: error.name };
+}
+
 function logFailedAttempt(
   log: Logger,
   job: string,
@@ -77,7 +85,7 @@ function logFailedAttempt(
   error: Error,
 ): void {
   if (failed === undefined) {
-    log.warn("job attempt failed", { job, error: error.name });
+    log.warn("job attempt failed", { job, ...errorAttributes(error) });
     return;
   }
   const final = isFinalFailure(failed);
@@ -88,7 +96,7 @@ function logFailedAttempt(
     attempt: failed.attemptsMade,
     final,
     organizationId: envelope.success ? envelope.data.organizationId : null,
-    error: error.name,
+    ...errorAttributes(error),
   };
   if (final) {
     log.error("job attempt failed", attributes);

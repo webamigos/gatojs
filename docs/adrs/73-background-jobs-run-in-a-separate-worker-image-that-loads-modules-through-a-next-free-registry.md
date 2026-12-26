@@ -38,6 +38,10 @@ emitted an event would pull the whole app into the worker.
   `next/headers`, `next/navigation`, `next-intl/*` and `@/i18n/routing` load but throw `WorkerUnavailableError("<name>
 is not available in the worker")` when called. `handleCommandError` rethrows that error like a Next redirect, so a
   job that reaches a session-based command fails with the stub's message.
+- **One set of compiler options** (added 2026-12-27). The resolve plugin of the bundle returns only stubs; esbuild resolves
+  the other `@/` paths from `tsconfig.json`. A path that a plugin returns is compiled without the options of that file: mail
+  templates were compiled to `React.createElement` and failed with `React is not defined`, and class fields behaved
+  differently than in the app. `jsx: "automatic"` is also set in the build options.
 - **Envelope and origins.** What BullMQ stores is never the raw payload but a v1 envelope: `organizationId`,
   `actorUserId`, `serviceMode`, `cause`, the W3C `trace` context, `failedReportedAt` and the `payload`. The payload
   schema is a strip-mode `z.object()` with no `organizationId`, `actorUserId`, `serviceMode` or `cause` key and no key
