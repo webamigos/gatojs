@@ -276,7 +276,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/ap
 
 ## T3. The project owns `.env.example`; two messages in the CLI
 
-**Branch:** `feat/project-env-defaults` · Depends on: question 1 · Status: todo
+**Branch:** `feat/project-env-defaults` · Depends on: question 1 · Status: done
 
 Items 5, 12, 13 and the `.env.example` part of 6.
 
@@ -289,7 +289,7 @@ Seams:
 - `packages/gato-cli/src/scaffold/kinds/command.ts`: one more line in `nextSteps`.
 - `packages/create-gato-app/src/locale-code.ts`: `untranslatedLocalesNote(locales: readonly string[], shipped: readonly string[]): string | null`; `wizard.ts` prints it with `ui.info` after the questions.
 - `.gato/bin/gato.mjs`: built with `npm run build --prefix packages/gato-cli`.
-- Tests that pin a value of GatoJS's own `.env.example` move to `scripts/gato/__tests__/`, which projects do not get: the four `src/__tests__/env-example-*.test.ts` files, `src/__tests__/architecture/env-examples-document-redis-url.test.ts`, the two assertions on `AUTH_PUBLIC_SIGNUP` and `ADMIN_IMPERSONATION` in `env-example.test.ts`, and "declares the mail provider variables blank" in `env-example-passes-validation.test.ts`. Remove the moved files from `gato/modules/core.json`. The tests that `.env.example` is valid and has `TARGET_ENV=local` stay in projects.
+- Tests that pin a value of GatoJS's own `.env.example` move to `scripts/gato/__tests__/`, which projects do not get: the five `src/__tests__/env-example-*.test.ts` files (call log retention, impersonation seconds, logging, mail message bytes, social providers) and `src/__tests__/architecture/env-examples-document-redis-url.test.ts`. The single checks move to `env-example-shipped-values.test.ts` there: `AUTH_PUBLIC_SIGNUP` and `ADMIN_IMPERSONATION` from `env-example.test.ts`, the mail variables from `env-example-passes-validation.test.ts`, `PORT` from `scripts/__tests__/dev-script-config.test.ts`, and the checks of shipped values from the other tests that projects get. Remove the five files from `gato/modules/core.json` (the sixth is covered by a glob). The tests that `.env.example` is valid and has `TARGET_ENV=local` stay in projects.
 - `docs/adrs/31-…`: an amendment with the two new managed files. `.agents/skills/gato-extend/SKILL.md`: one row, "defaults of environment variables for everybody who clones the project" -> `.env.example`.
 
 ### Behaviors
@@ -318,6 +318,13 @@ Seams:
 - The note lists shipped languages, or appears for an empty list -> 13.
 
 Verify by hand: create a project from the checkout (`--source`), set `MULTI_ORG=true` in `.env.example`, run `npm run verify`. Then update the `saas` example to the new version: its two `ejected` entries can go.
+
+### Defaults of a module's variables (checked 2026-12-26)
+
+- `gato generate`, `add`, `remove` and `update` rewrite the lines between `gato:modules:start` and `gato:modules:end`, so an edit there is lost.
+- A second line with the same name below `gato:modules:end` works. The last value wins in `dotenv` (Prisma, scripts), `@next/env`, `node --env-file`, `docker compose` and a shell. A line above the region loses to the region. `add`, `generate` and `update` keep the line, and `gato doctor --files` stays clean.
+- No general test forbids a repeated name. In a project with `uploads` and `jobs`, the shipped tests that mention `.env.example` passed with `S3_BUCKET`, `JOBS_CONCURRENCY` and `STORAGE_LOCAL_PATH` repeated.
+- **Known limit:** `src/features/jobs/__tests__/first-run-defaults.test.ts` requires exactly one line `JOBS_DB_POOL_MAX=20` in `.env.example` and in `.env.selfhost.example`, so a project with `jobs` cannot change this one default. The check of the shipped value belongs in `scripts/gato/__tests__/`; it needs a patch of `jobs`.
 
 Gates: `npm run verify`; `npm run verify --prefix packages/gato-cli`; `npm run test:mutation:task --prefix packages/gato-cli -- src/commands/update.ts,src/scaffold/kinds/command.ts`; the same for `packages/create-gato-app` with `src/locale-code.ts`; the `gato-code-review` skill; `npx tsx scripts/gato/verify-assembled.ts`.
 

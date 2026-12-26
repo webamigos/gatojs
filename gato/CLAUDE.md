@@ -82,6 +82,9 @@
 - Plik, który projekt dostaje raz i potem zmienia jak własny (`README.md`, `src/theme.css`), to wpis w `seedFiles`
   w `gato/gato.json` (hash `"seed"`: `gato update`, `doctor --files` i hook `protect-gato-files.mjs` go pomijają), nigdy wyjątek
   w ochronie plików. Plik nadal potrzebuje właściciela w `files` modułu.
+- Projects edit `.env.example` and `.env.selfhost.example` (`managedFiles`, [ADR-31](../docs/adrs/31-file-hashes-ignore-region-content-and-generated-files-have-no-owner.md)). Do not add a new variable
+  directly next to `MULTI_ORG` or `AUTH_PUBLIC_SIGNUP`, which projects change most often: `gato update` reports a change on a neighbouring
+  line as a merge conflict. A test that pins a shipped value goes to `scripts/gato/__tests__/`, never to a test that projects get.
 - Moduł GatoJS nie zmienia plików rdzenia w swoich commitach. Zmianę rdzenia, której moduł wymaga (szew w `src/shared/`,
   `src/test/integration/setup-env.ts`, `e2e/env.ts`, `mutation-gate.json`, `stryker.integration.config.json`), rób
   osobnym commitem z podbiciem `version` w `gato/modules/core.json`; projekt dostaje ją z rdzeniem także bez modułu.
