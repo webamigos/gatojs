@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Copy, KeyRound, Loader2, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { clientModules } from "@/modules.client.generated";
 import { PageHeader } from "@/shared/components/page-header";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { OperationResult } from "@/shared/types/common";
 import type { ApiKeyRow } from "../contracts/api-key.types";
@@ -77,13 +78,14 @@ export function ApiKeysManager({
   usage: ApiKeyUsageById | null;
   impersonating: boolean;
 }) {
-  const router = useRouter();
+  const { refresh } = useRouter();
   const t = useTranslations("api-keys");
   const tu = useTranslations("users");
   const root = useTranslations();
   const locale = useLocale();
   const timeZone = useTimezone();
   const { run, dialog } = useServiceModeAction();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [formOpen, setFormOpen] = useState(false);
   const [columnVisibility, setColumnVisibility] = useColumnVisibility();
   const [name, setName] = useState("");
@@ -94,31 +96,37 @@ export function ApiKeysManager({
   const [secret, setSecret] = useState<string | null>(null);
   const [now] = useState(() => new Date());
 
-  function scopeLabel(scope: string): string {
-    const found = findApiScopeLabel(scope, registry);
-    return found ? root(`${found.namespace}.${found.labelKey}`) : scope;
-  }
+  const scopeLabel = useCallback(
+    (scope: string): string => {
+      const found = findApiScopeLabel(scope, registry);
+      return found ? root(`${found.namespace}.${found.labelKey}`) : scope;
+    },
+    [root],
+  );
 
-  async function execute<T>(
-    action: () => Promise<OperationResult<T> | null>,
-    onSuccess: (data: T | undefined) => void,
-  ) {
-    setBusy(true);
-    try {
-      const result = await action();
-      if (result === null) {
-        return;
+  const execute = useCallback(
+    async <T,>(
+      action: () => Promise<OperationResult<T> | null>,
+      onSuccess: (data: T | undefined) => void,
+    ) => {
+      setBusy(true);
+      try {
+        const result = await action();
+        if (result === null) {
+          return;
+        }
+        if (result.success) {
+          onSuccess(result.data);
+          refresh();
+        } else {
+          toast.error(result.error);
+        }
+      } finally {
+        setBusy(false);
       }
-      if (result.success) {
-        onSuccess(result.data);
-        router.refresh();
-      } else {
-        toast.error(result.error);
-      }
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+    [refresh],
+  );
 
   function handleCreate() {
     return execute(
@@ -133,25 +141,41 @@ export function ApiKeysManager({
     );
   }
 
-  function handleRevoke(key: ApiKeyRow) {
-    if (!window.confirm(t("revoke-confirm", { name: key.name }))) {
-      return;
-    }
-    return execute(
-      () => run(revokeApiKeyCommand, { id: key.id }),
-      () => toast.success(t("revoked-success")),
-    );
-  }
+  const handleRevoke = useCallback(
+    async (key: ApiKeyRow) => {
+      const confirmed = await confirm({
+        title: t("revoke-confirm", { name: key.name }),
+        action: t("revoke"),
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      return execute(
+        () => run(revokeApiKeyCommand, { id: key.id }),
+        () => toast.success(t("revoked-success")),
+      );
+    },
+    [confirm, execute, run, t],
+  );
 
-  function handleDelete(key: ApiKeyRow) {
-    if (!window.confirm(t("delete-confirm", { name: key.name }))) {
-      return;
-    }
-    return execute(
-      () => run(deleteApiKeyCommand, { id: key.id }),
-      () => toast.success(t("deleted-success")),
-    );
-  }
+  const handleDelete = useCallback(
+    async (key: ApiKeyRow) => {
+      const confirmed = await confirm({
+        title: t("delete-confirm", { name: key.name }),
+        action: t("delete"),
+        destructive: true,
+      });
+      if (!confirmed) {
+        return;
+      }
+      return execute(
+        () => run(deleteApiKeyCommand, { id: key.id }),
+        () => toast.success(t("deleted-success")),
+      );
+    },
+    [confirm, execute, run, t],
+  );
 
   function toggleScope(scope: string, checked: boolean) {
     setScopes((current) =>
@@ -168,17 +192,32 @@ export function ApiKeysManager({
     }
   }
 
-  const columns = buildApiKeyColumns({
-    t,
-    scopeLabel,
-    locale,
-    timeZone,
-    now,
-    usage,
-    pending: busy || impersonating,
-    onRevoke: handleRevoke,
-    onDelete: handleDelete,
-  });
+  const pending = busy || impersonating;
+  const columns = useMemo(
+    () =>
+      buildApiKeyColumns({
+        t,
+        scopeLabel,
+        locale,
+        timeZone,
+        now,
+        usage,
+        pending,
+        onRevoke: handleRevoke,
+        onDelete: handleDelete,
+      }),
+    [
+      t,
+      scopeLabel,
+      locale,
+      timeZone,
+      now,
+      usage,
+      pending,
+      handleRevoke,
+      handleDelete,
+    ],
+  );
 
   const canSubmit = name.trim().length > 0 && scopes.length > 0 && !busy;
 
@@ -332,6 +371,7 @@ export function ApiKeysManager({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
       {dialog}
     </div>
   );

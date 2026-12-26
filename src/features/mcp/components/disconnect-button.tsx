@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useRouter } from "@/i18n/routing";
 import { BusyButton } from "@/shared/components/busy-button";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
 import { disconnectCommand } from "../services/commands/disconnect-command";
 
 interface DisconnectButtonProps {
@@ -22,15 +23,18 @@ export function DisconnectButton({
   const t = useTranslations();
   const router = useRouter();
   const { run, dialog } = useServiceModeAction();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
 
   async function disconnect(): Promise<void> {
     if (
       running.current ||
-      !window.confirm(
-        t("mcp.connections-disconnect-confirm", { name: appName }),
-      )
+      !(await confirm({
+        title: t("mcp.connections-disconnect-confirm", { name: appName }),
+        action: t("mcp.connections-disconnect"),
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -69,6 +73,7 @@ export function DisconnectButton({
       >
         {t("mcp.connections-disconnect")}
       </BusyButton>
+      {confirmDialog}
       {dialog}
     </>
   );
