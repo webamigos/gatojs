@@ -3,6 +3,9 @@ import { takeFreePort } from "./ports";
 
 const DEFAULT_WORKER_PORT = 3100;
 const MAX_PORT = 65535;
+const PROVIDER_CLIENT_ID = /^AUTH_[A-Z0-9_]+_CLIENT_ID$/;
+const PROVIDER_NOTE =
+  "Sign-in through an outside provider (such as Google or GitHub) works only on the address registered there, so it can fail this time.";
 
 type Env = Record<string, string | undefined>;
 
@@ -19,6 +22,12 @@ export type AppPortsPlan = {
 
 function isSet(value: string | undefined): value is string {
   return value !== undefined && value !== "";
+}
+
+function hasOutsideProvider(env: Env): boolean {
+  return Object.entries(env).some(
+    ([name, value]) => PROVIDER_CLIENT_ID.test(name) && isSet(value?.trim()),
+  );
 }
 
 function mayMove(env: Env, shellEnv: Env): boolean {
@@ -85,6 +94,9 @@ export async function planAppPorts({
     notes.push(
       `Port ${app.wanted} is busy: the app uses ${app.port} this time. APP_URL in .env is not changed.`,
     );
+    if (hasOutsideProvider(env)) {
+      notes.push(PROVIDER_NOTE);
+    }
   }
   const appUrl = isSet(env.APP_URL)
     ? urlOnPort(env.APP_URL, app.port)
