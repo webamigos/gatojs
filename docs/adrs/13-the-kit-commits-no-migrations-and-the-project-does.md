@@ -19,7 +19,7 @@ None recorded.
 ## Consequences
 
 - The root `.gitignore` does not ignore `prisma/migrations/`, so in a project migrations reach the repository with no extra steps. Without committed migrations `prisma migrate deploy` has nothing to apply and the production database gets no schema.
-- Tests work without committed migrations: the schema is created by `src/test/integration/global-setup.ts` (`prisma db push`) and `e2e/global-setup.ts`, and `.github/workflows/e2e.yml` creates a migration during the run.
+- Tests work without committed migrations: the schema is created by `src/test/integration/global-setup.ts` (`prisma db push`) and `e2e/global-setup.ts`, and `.github/workflows/e2e.yml` creates a migration during the run. Before the push, the integration setup creates the Postgres extensions that the `CREATE EXTENSION` statements in `prisma/migrations` name, because `db push` does not run migrations.
 - `wa update` does not ship data migrations either; it only suggests `npx prisma migrate dev --name kit-<version>` ([ADR-47](47-update-moves-the-whole-project-to-one-kit-version-with-a-three-way-merge-and-conflicts-in-files.md)). `docs/self-hosting.md` states the same for the self-hosted stack: GatoJS ships no migrations, and `migrate` applies the project's own.
 
 ## Enforcement
