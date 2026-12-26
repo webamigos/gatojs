@@ -31,8 +31,7 @@ const DIRECTORIES_OF_THE_CONFIGS = ["scripts/lib", "src/test"];
 // WHY: the integration config asks both servers for their limits when it loads. Nothing listens on
 // port 1, so the answer is an immediate refusal and no server of this machine is contacted.
 const CLOSED_SERVERS = {
-  INTEGRATION_DATABASE_URL:
-    "postgresql://postgres:postgres@127.0.0.1:1/fixture_test",
+  INTEGRATION_DATABASE_URL: "postgresql://127.0.0.1:1/fixture_test",
   INTEGRATION_REDIS_URL: "redis://127.0.0.1:1",
 };
 
