@@ -28,11 +28,11 @@ describe("the versions of the custom organization roles release", () => {
     expect(moduleVersions().core.version).toBe("0.99.0");
   });
 
-  it("has gato-cli at 0.44.0", () => {
+  it("has gato-cli at 0.46.0", () => {
     expect(json("packages/gato-cli/package.json").version).toBe("0.46.0");
   });
 
-  it("has create-gato-app at 0.6.21 pinning gato-cli 0.44.0", () => {
+  it("has create-gato-app at 0.6.23 pinning gato-cli 0.46.0", () => {
     const creator = json("packages/create-gato-app/package.json");
     expect(creator.version).toBe("0.6.23");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
