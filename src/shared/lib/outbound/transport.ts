@@ -52,11 +52,13 @@ function connectionErrorCode(error: NodeJS.ErrnoException): SafeFetchErrorCode {
   return TLS_ERROR_CODE.test(String(error.code)) ? "tls" : "connect";
 }
 
-async function resolveCheckedAddress(
+type CheckedAddresses = readonly [LookupAddress, ...LookupAddress[]];
+
+async function resolveCheckedAddresses(
   url: URL,
   policy: AddressPolicy,
   signal: AbortSignal,
-): Promise<LookupAddress> {
+): Promise<CheckedAddresses> {
   const addresses = await policy
     .lookup(withoutIpv6Brackets(url.hostname), {
       all: true,
@@ -68,19 +70,20 @@ async function resolveCheckedAddress(
   if (addresses.some(({ address }) => policy.isBlocked(address, url))) {
     throw new SafeFetchError("blocked-address");
   }
-  const [first] = addresses;
+  const [first, ...others] = addresses;
   if (first === undefined) {
     throw new SafeFetchError("dns");
   }
-  return first;
+  return [first, ...others];
 }
 
-function lookupPinnedTo(pinned: LookupAddress): LookupFunction {
+function lookupPinnedTo(pinned: CheckedAddresses): LookupFunction {
   return (_hostname, options, callback) => {
     if (options.all) {
-      callback(null, [pinned]);
+      callback(null, [...pinned]);
     } else {
-      callback(null, pinned.address, pinned.family);
+      const [first] = pinned;
+      callback(null, first.address, first.family);
     }
   };
 }
@@ -105,7 +108,7 @@ function contentLengthOf(body: string | undefined): Record<string, string> {
 }
 
 function openRequest(
-  address: LookupAddress,
+  addresses: CheckedAddresses,
   { url, method, headers, body }: OutboundRequest,
   signal: AbortSignal,
   injectedRequest: OutboundIo["request"],
@@ -118,8 +121,8 @@ function openRequest(
       method,
       headers: { ...headers, ...contentLengthOf(body) },
       signal,
-      lookup: lookupPinnedTo(address),
-      // WHY: a pooled socket of the global agent would skip the pinned address.
+      lookup: lookupPinnedTo(addresses),
+      // WHY: a pooled socket of the global agent would skip the pinned addresses.
       agent: new transport.Agent(),
       // WHY: NODE_TLS_REJECT_UNAUTHORIZED=0 set for another integration must not reach these requests.
       rejectUnauthorized: true,
@@ -130,14 +133,14 @@ function openRequest(
 }
 
 function sendTo(
-  address: LookupAddress,
+  addresses: CheckedAddresses,
   request: OutboundRequest,
   connectTimeoutMs: number,
   signal: AbortSignal,
   injectedRequest: OutboundIo["request"],
 ): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
-    const outgoing = openRequest(address, request, signal, injectedRequest);
+    const outgoing = openRequest(addresses, request, signal, injectedRequest);
 
     const fail = (code: SafeFetchErrorCode, cause?: unknown) => {
       clearTimeout(connectTimer);
@@ -225,10 +228,14 @@ export async function openOutbound(
 
   try {
     const response = await orAbort(signal, async () => {
-      const address = await resolveCheckedAddress(request.url, policy, signal);
+      const addresses = await resolveCheckedAddresses(
+        request.url,
+        policy,
+        signal,
+      );
       signal.throwIfAborted();
       return sendTo(
-        address,
+        addresses,
         request,
         limits.connectTimeoutMs,
         signal,

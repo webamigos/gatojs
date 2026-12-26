@@ -1,5 +1,6 @@
 import { addOAuthServerContext, APIError } from "better-auth/api";
 import type { SignupFieldEntry } from "@/shared/lib/modules/signup-fields";
+import { invitationLinkFromNext } from "./invitation-link-from-next";
 import {
   invitationLinkValueOf,
   readInvitationLinkValue,
@@ -19,10 +20,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function invitationHintOf(body: Record<string, unknown>): string | null {
   const additionalData = body.additionalData;
-  if (!isRecord(additionalData)) {
-    return null;
-  }
-  const invitation = readInvitationLinkValue(additionalData.invitationId);
+  const named = isRecord(additionalData)
+    ? readInvitationLinkValue(additionalData.invitationId)
+    : null;
+  const invitation = named ?? invitationLinkFromNext(body.callbackURL);
   return invitation === null ? null : invitationLinkValueOf(invitation);
 }
 

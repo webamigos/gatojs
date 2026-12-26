@@ -28,6 +28,9 @@ export function isForbiddenMimeType(mimeType: string): boolean {
   );
 }
 
+// WHY: Upload.size is a 32-bit integer column, so a bigger file is stored but cannot be recorded.
+const MAX_RECORDABLE_BYTES = 2_147_483_647;
+
 const NAMESPACE_PATTERN = /^[a-z][a-z0-9-]{0,62}$/;
 
 function declaredMimeTypes(purpose: ModuleUploadPurpose): string[] {
@@ -36,6 +39,22 @@ function declaredMimeTypes(purpose: ModuleUploadPurpose): string[] {
     ...purpose.mimeTypes,
     ...textFormats.map((format) => format.mimeType),
   ];
+}
+
+function assertRecordableMaxBytes({
+  key,
+  maxBytes,
+}: ModuleUploadPurpose): void {
+  if (!Number.isInteger(maxBytes) || maxBytes < 1) {
+    throw new Error(
+      `Upload purpose ${key} has an invalid maxBytes: ${maxBytes}`,
+    );
+  }
+  if (maxBytes > MAX_RECORDABLE_BYTES) {
+    throw new Error(
+      `Upload purpose ${key} allows ${maxBytes} bytes, the limit is ${MAX_RECORDABLE_BYTES}`,
+    );
+  }
 }
 
 function collectPurposes(): ModuleUploadPurpose[] {
@@ -53,6 +72,7 @@ function collectPurposes(): ModuleUploadPurpose[] {
           `Upload purpose ${purpose.key} declares forbidden type ${forbidden}`,
         );
       }
+      assertRecordableMaxBytes(purpose);
       seenKeys.add(purpose.key);
       purposes.push(purpose);
     }
