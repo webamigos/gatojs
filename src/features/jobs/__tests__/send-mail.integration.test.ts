@@ -274,7 +274,7 @@ describe.skipIf(!redisUrl)(
     });
 
     afterEach(async () => {
-      await Promise.all(workers.map((worker) => worker.close(true)));
+      await Promise.all(workers.map((worker) => worker.close()));
       await queue.obliterate({ force: true });
       await queue.close();
       await producer.quit();

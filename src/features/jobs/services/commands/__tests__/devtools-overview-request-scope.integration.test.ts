@@ -117,7 +117,7 @@ describe.skipIf(!redisUrl)("devtoolsJobsOverview in the request scope", () => {
   });
 
   afterEach(async () => {
-    await worker.close(true);
+    await worker.close();
     await queue.close();
     const keys = await client.keys(`${prefix}:*`);
     if (keys.length > 0) {
