@@ -1549,7 +1549,7 @@ describe("run: languages without a translation", () => {
     expect(h.uiLines).toContain(
       "These languages start as English copies: cs. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.",
     );
-    expect(promptsAtNote).toEqual([8]);
+    expect(promptsAtNote).toEqual([h.prompts.length]);
   });
 
   it("says nothing when the checkout does not tell which languages it ships", async () => {
