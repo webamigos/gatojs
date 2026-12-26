@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import {
-  fullSchema,
+  safeParseEnv,
   uniqueIssues,
   type EnvCheckOptions,
   type EnvIssue,
@@ -31,8 +31,8 @@ export function checkBuildEnv(
   moduleSchemas: readonly z.ZodType[],
   options: EnvCheckOptions = {},
 ): BuildEnvFindings {
-  const issues =
-    fullSchema(moduleSchemas, options).safeParse(source).error?.issues ?? [];
+  const result = safeParseEnv(source, moduleSchemas, options);
+  const issues = result.success ? [] : result.issues;
   return {
     invalid: uniqueIssues(
       issues.filter((issue) => !comesFromUnsetVariable(issue, source)),
