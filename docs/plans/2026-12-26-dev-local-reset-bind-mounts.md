@@ -16,14 +16,14 @@ Integration branch: none.
 - **Keep the bind mounts.** Named volumes would make `down -v` enough, but every existing project would lose sight of its database after an update.
 - **A fixed list of folders:** `postgres`, `redis`, `minio`, `uploads` in `<root>/volumes`. Anything else in `volumes`, and a `STORAGE_LOCAL_PATH` elsewhere, stays.
 - **Empty the folders, do not remove them.** The owner and mode survive, so the app can still write to `volumes/uploads` when root owns `volumes`.
-- **Refuse a symbolic link** at `volumes` or at one of the folders, before the question and before Compose. A link inside a folder is removed as a link; its target stays.
+- **Refuse a symbolic link** at `volumes` or at one of the folders, before the question and before Compose, and check again after `down -v`, because the question can stay open for a long time. A link inside a folder is removed as a link; its target stays.
 - **The host first, a container second.** On `EACCES` or `EPERM` the data is deleted by `find` as root in a one-off `db` container that also mounts `<root>/volumes` at `/local-data`. The paths in it never come from the mounts of the `db` service, which a project may have moved.
 
 ## T1. Reset empties the project's local data folders
 
 **Branch:** `claude/nice-tesla-g1bvoa` · Depends on: none · Status: in progress
 
-Versions: none (the release workflow bumps them).
+Versions: core 0.99.5 -> 0.99.6 (`gato/modules/core.json`, then `gato state sync`), with the version literals in the release tests.
 
 Seams:
 
@@ -52,6 +52,7 @@ Seams:
 13. As 11, but the last `down` exits 1 -> exit 1; the data is reported as deleted.
 14. `--down` with data -> data kept, Compose called once with `["-p", "gato-project-local", "down"]`.
 15. Another host error (`EIO`) -> its message as the error, exit 1, no `run`.
+16. `volumes/postgres` is a regular folder at the question and a link to an outside folder once `down -v` has run -> the message of 2 as the error, exit 1, the outside data and the data in `volumes/redis` kept, no other Compose call.
 
 ### Mutations to kill
 
@@ -59,6 +60,7 @@ Seams:
 - A name dropped from or added to the list -> 1.
 - The check of `volumes`, or of a folder, dropped; `lstat` replaced by `stat` -> 2, 10.
 - The check moved after the question or after Compose -> 10.
+- The second check dropped -> 16.
 - The folder removed instead of emptied -> 3.
 - A link followed while deleting -> 4.
 - `EPERM` or `EACCES` not handled; every error treated as denied -> 5, 15.

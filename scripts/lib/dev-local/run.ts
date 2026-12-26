@@ -1,10 +1,11 @@
 import dotenv from "dotenv";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { confirmReset, parseArgs } from "./args";
 import { composeProjectName } from "./compose-project";
 import { planDevProcesses } from "./dev-processes-plan";
 import { prepareEnv, writeComposeProjectName } from "./env-file";
+import { emptyFolders, localDataFolders } from "./local-data";
 import { composePorts, pickPorts } from "./ports";
 import { devProcessProblems } from "./processes";
 import { schemaCommand } from "./schema";
@@ -47,6 +48,8 @@ export type DevLocalDeps = {
 
 const DOCKER_NOT_RUNNING =
   "Docker is not running: start Docker and run the command again.";
+
+const CONTAINER_DATA_PATH = "/local-data";
 
 const COMPOSE_FAILURE =
   "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.";
@@ -167,11 +170,51 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
   return deps.start([...children, ...planned.children]);
 }
 
+// WHY: the project's own `volumes` is mounted, not the data path of the `db`
+// service: a project may have moved that mount outside the project.
+function emptyFoldersInContainer(
+  deps: DevLocalDeps,
+  project: string,
+  folders: string[],
+): Promise<number> {
+  return deps.compose([
+    ...["-p", project, "run", "--rm", "--no-deps", "-T"],
+    ...["--user", "0:0", "--entrypoint", "find"],
+    ...["-v", `${join(deps.root, "volumes")}:${CONTAINER_DATA_PATH}`, "db"],
+    ...folders.map((folder) => `${CONTAINER_DATA_PATH}/${basename(folder)}`),
+    ...["-mindepth", "1", "-delete"],
+  ]);
+}
+
+async function deleteLocalData(
+  deps: DevLocalDeps,
+  project: string,
+  folders: string[],
+): Promise<number> {
+  const names = folders.join(", ");
+  const deleted = `Deleted the local data in ${names}.`;
+  if ((await emptyFolders(deps.root, folders)) === "emptied") {
+    deps.log(deleted);
+    return 0;
+  }
+  const deleteCode = await emptyFoldersInContainer(deps, project, folders);
+  const downCode = await deps.compose(["-p", project, "down"]);
+  if (deleteCode !== 0) {
+    deps.error(
+      `Deleting the local data failed (see the output above). Delete the contents of ${names} yourself.`,
+    );
+    return 1;
+  }
+  deps.log(deleted);
+  return downCode;
+}
+
 async function reset(
   deps: DevLocalDeps,
   project: string,
   yes: boolean,
 ): Promise<number> {
+  const folders = localDataFolders(deps.root);
   if (!yes) {
     const answer = await deps.ask(
       `Delete the local database and uploads volumes of ${project}? [y/N]`,
@@ -180,7 +223,11 @@ async function reset(
       return 1;
     }
   }
-  return deps.compose(["-p", project, "down", "-v"]);
+  const downCode = await deps.compose(["-p", project, "down", "-v"]);
+  if (downCode !== 0 || folders.length === 0) {
+    return downCode;
+  }
+  return deleteLocalData(deps, project, folders);
 }
 
 export async function runDevLocal(
