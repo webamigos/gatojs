@@ -499,3 +499,157 @@ describe("upload purpose registry validation", () => {
     expect("objectKey" in uploadPurposesModule).toBe(false);
   });
 });
+
+describe("the size limit of an upload purpose", () => {
+  const notes = (maxBytes: number) => ({
+    key: "notes",
+    mimeTypes: ["image/png"],
+    maxBytes,
+    visibility: "organization",
+  });
+
+  beforeEach(() => {
+    mockLogger.error.mockClear();
+  });
+
+  it.each([1, 2_147_483_647])(
+    "accepts %d bytes and returns the purpose unchanged",
+    (maxBytes) => {
+      setModules([{ ...notes(maxBytes), resizeImage: { maxWidth: 1200 } }]);
+      const unchanged = {
+        key: "notes",
+        mimeTypes: ["image/png"],
+        maxBytes,
+        visibility: "organization",
+        resizeImage: { maxWidth: 1200 },
+      };
+
+      expect(() => validateUploadPurposes()).not.toThrow();
+      expect(listUploadPurposes()).toEqual([unchanged]);
+      expect(resolveUploadPurpose("notes")).toEqual(unchanged);
+      expect(maxUploadBytes()).toBe(maxBytes);
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    },
+  );
+
+  describe.each([
+    [
+      2_147_483_648,
+      "Upload purpose notes allows 2147483648 bytes, the limit is 2147483647",
+    ],
+    [
+      2_147_483_647.5,
+      "Upload purpose notes allows 2147483647.5 bytes, the limit is 2147483647",
+    ],
+    [
+      Number.POSITIVE_INFINITY,
+      "Upload purpose notes allows Infinity bytes, the limit is 2147483647",
+    ],
+  ])("%d bytes, above the limit", (maxBytes, message) => {
+    beforeEach(() => {
+      setModules([editorImage], [notes(maxBytes)]);
+    });
+
+    it("is found by validateUploadPurposes", () => {
+      expect(() => validateUploadPurposes()).toThrow(new Error(message));
+    });
+
+    it("is lowered to the limit at runtime, next to an unchanged purpose", () => {
+      const lowered = {
+        key: "notes",
+        mimeTypes: ["image/png"],
+        maxBytes: 2_147_483_647,
+        visibility: "organization",
+      };
+
+      expect(listUploadPurposes()).toEqual([
+        {
+          key: "editor-image",
+          mimeTypes: ["image/jpeg", "image/png", "image/webp"],
+          maxBytes: 5_242_880,
+          visibility: "public",
+          resizeImage: { maxWidth: 1200 },
+        },
+        lowered,
+      ]);
+      expect(resolveUploadPurpose("notes")).toEqual(lowered);
+      expect(maxUploadBytes()).toBe(2_147_483_647);
+    });
+
+    it("is still found by validateUploadPurposes after a runtime read", () => {
+      listUploadPurposes();
+
+      expect(() => validateUploadPurposes()).toThrow(new Error(message));
+    });
+  });
+
+  describe.each([
+    [0, "Upload purpose notes has an invalid maxBytes: 0"],
+    [-1, "Upload purpose notes has an invalid maxBytes: -1"],
+    [1.5, "Upload purpose notes has an invalid maxBytes: 1.5"],
+    [Number.NaN, "Upload purpose notes has an invalid maxBytes: NaN"],
+    [
+      Number.NEGATIVE_INFINITY,
+      "Upload purpose notes has an invalid maxBytes: -Infinity",
+    ],
+  ])("%d bytes, not a size", (maxBytes, message) => {
+    beforeEach(() => {
+      setModules([notes(maxBytes)], [editorImage]);
+    });
+
+    it("is found by validateUploadPurposes", () => {
+      expect(() => validateUploadPurposes()).toThrow(new Error(message));
+    });
+
+    it("leaves the purpose out at runtime and logs one error naming it", () => {
+      expect(listUploadPurposes().map((entry) => entry.key)).toEqual([
+        "editor-image",
+      ]);
+      expect(mockLogger.error.mock.calls).toEqual([
+        ["Upload purpose skipped: invalid maxBytes", { purposeKey: "notes" }],
+      ]);
+    });
+
+    it("does not stop the uploads of a valid purpose", () => {
+      expect(resolveUploadPurpose("notes")).toBeNull();
+      expect(resolveUploadPurpose("editor-image")).toEqual({
+        key: "editor-image",
+        mimeTypes: ["image/jpeg", "image/png", "image/webp"],
+        maxBytes: 5_242_880,
+        visibility: "public",
+        resizeImage: { maxWidth: 1200 },
+      });
+      expect(maxUploadBytes()).toBe(5_242_880);
+    });
+  });
+
+  it.each([0, 2_147_483_648])(
+    "a forbidden type still stops the app when the limit is %d bytes",
+    (maxBytes) => {
+      setModules([{ ...notes(maxBytes), mimeTypes: ["text/html"] }]);
+
+      expect(() => listUploadPurposes()).toThrow(
+        "Upload purpose notes declares forbidden type text/html",
+      );
+    },
+  );
+
+  test.prop([fc.integer({ min: 1, max: 2_147_483_647 })])(
+    "accepts every whole number of bytes the database can record",
+    (maxBytes) => {
+      setModules([notes(maxBytes)]);
+
+      expect(() => validateUploadPurposes()).not.toThrow();
+      expect(maxUploadBytes()).toBe(maxBytes);
+    },
+  );
+
+  test.prop([fc.integer({ min: 2_147_483_648, max: Number.MAX_SAFE_INTEGER })])(
+    "never offers more bytes than the database can record",
+    (maxBytes) => {
+      setModules([notes(maxBytes)]);
+
+      expect(maxUploadBytes()).toBe(2_147_483_647);
+    },
+  );
+});
