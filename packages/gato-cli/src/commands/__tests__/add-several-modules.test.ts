@@ -177,23 +177,22 @@ describe("add with several modules", () => {
   );
 
   it.each([[["alpha"]], [["alpha", "zeta"]], [["zeta", "alpha"]]])(
-    "adds a dependency first also when its name sorts later, for %j",
+    "adds a required module once and reports the names in order, for %j",
     async (modules) => {
       const dir = await createProject("app", []);
 
-      expect(await addTo(dir, modules)).toEqual({ added: ["zeta", "alpha"] });
+      expect(await addTo(dir, modules)).toEqual({ added: ["alpha", "zeta"] });
     },
   );
 
   it.each([[["alpha", "reports"]], [["reports", "alpha"]]])(
-    "adds a dependency shared by two modules once and before both, for %j",
+    "adds a dependency shared by two modules once, for %j",
     async (modules) => {
       const dir = await createProject("app", []);
 
-      const { added } = await addTo(dir, modules);
-
-      expect(added[0]).toBe("zeta");
-      expect([...added].sort()).toEqual(["alpha", "reports", "zeta"]);
+      expect(await addTo(dir, modules)).toEqual({
+        added: ["alpha", "reports", "zeta"],
+      });
       expect(await installedModules(dir)).toEqual([
         "alpha",
         "core",
@@ -211,7 +210,7 @@ describe("add with several modules", () => {
 
     const { added } = await addTo(dir, ["pong", "ping"]);
 
-    expect([...added].sort()).toEqual(["ping", "pong"]);
+    expect(added).toEqual(["ping", "pong"]);
   });
 
   it("leaves an installed dependency alone and adds the rest", async () => {
@@ -220,7 +219,7 @@ describe("add with several modules", () => {
 
     const { added } = await addTo(dir, ["needs-demo", "beta"]);
 
-    expect([...added].sort()).toEqual(["beta", "needs-demo"]);
+    expect(added).toEqual(["beta", "needs-demo"]);
     expect(
       await readFile(join(dir, "src/features/demo/module.ts"), "utf8"),
     ).toBe("export default 42;\n");
@@ -266,7 +265,7 @@ describe("add with several modules: work done once", () => {
       tmpRoot,
     });
 
-    expect([...added].sort()).toEqual(["beta", "zeta"]);
+    expect(added).toEqual(["beta", "zeta"]);
     expect(
       runner.mock.calls.filter(([, args]) => args.includes("clone")),
     ).toHaveLength(1);
@@ -296,6 +295,33 @@ describe("add with several modules: one bad name stops everything", () => {
       "Unknown module: ../x. Available: alpha, beta, demo, needs-demo, reports, zeta",
     );
   });
+
+  it.each([[["constructor"]], [["beta", "constructor"]]])(
+    "a name that every object has, in %j, is unknown",
+    async (modules) => {
+      await expectRefused(
+        await createProject("app", []),
+        modules,
+        "Unknown module: constructor. Available: alpha, beta, demo, needs-demo, reports, zeta",
+      );
+    },
+  );
+
+  it.each([[["demo", "nope"]], [["nope", "demo"]]])(
+    "an installed and an unknown module in %j",
+    async (modules) => {
+      const dir = await createProject("app", ["demo"]);
+      const before = await snapshotDir(dir, IGNORE);
+
+      await expect(addTo(dir, modules, true)).rejects.toThrow(
+        /^(?:Module demo is already installed|Unknown module: nope\. Available: alpha, beta, demo, needs-demo, reports, zeta)$/,
+      );
+
+      expect(await snapshotDir(dir, IGNORE)).toEqual(before);
+      expect(runner).not.toHaveBeenCalled();
+      expect(lines).toEqual([]);
+    },
+  );
 
   it.each([
     [["beta", "demo"], "Module demo is already installed"],
@@ -424,7 +450,7 @@ describe("add with several modules: hints", () => {
 
     await addTo(dir, ["beta", "alpha"]);
 
-    expect(linesStartingWith("Existing organizations").sort()).toEqual([
+    expect(linesStartingWith("Existing organizations")).toEqual([
       "Existing organizations did not run beta's setup: npm run setup:organizations -- --module beta",
       "Existing organizations did not run zeta's setup: npm run setup:organizations -- --module zeta",
     ]);
