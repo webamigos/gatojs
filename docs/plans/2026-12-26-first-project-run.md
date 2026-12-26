@@ -205,7 +205,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/sc
 
 Items 4, 17 and the Prisma part of 16.
 
-Versions: `core` patch (0.99.9 after T1).
+Versions: `core` 0.101.0, in one pull request with T3.
 
 Rules:
 
@@ -280,7 +280,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/ap
 
 Items 5, 12, 13 and the `.env.example` part of 6.
 
-Versions: `core` minor (0.100.0 after T2); `gato-cli` 0.47.0 -> 0.47.1; `create-gato-app` 0.6.25 -> 0.6.26 with the new `gato-cli` pin; `jobs` 0.15.11 -> 0.15.12 (a moved test). A patch of `gato-cli` stays inside `^0.47.0`, so existing projects need no new range. `gatoFormat` stays 27: `managedFiles` is an existing key. After the merge a maintainer publishes both packages, first `gato-cli` (`gato/CLAUDE.md`, "Publikacja na npm").
+Versions: `core` 0.101.0, in one pull request with T2; `gato-cli` 0.47.0 -> 0.47.1; `create-gato-app` 0.6.25 -> 0.6.26 with the new `gato-cli` pin; `jobs` 0.15.11 -> 0.15.12 (a moved test). A patch of `gato-cli` stays inside `^0.47.0`, so existing projects need no new range. `gatoFormat` stays 27: `managedFiles` is an existing key. After the merge a maintainer publishes both packages, first `gato-cli` (`gato/CLAUDE.md`, "Publikacja na npm").
 
 Seams:
 
@@ -507,8 +507,8 @@ Counted from 0.99.7 (`core`, taken by #685, which is still open), 0.47.0 (`gato-
 | Task | `core`  | `gato-cli` | `create-gato-app` | Other            |
 | ---- | ------- | ---------- | ----------------- | ---------------- |
 | T1   | 0.99.8  | -          | -                 | -                |
-| T2   | 0.99.9  | -          | -                 | -                |
-| T3   | 0.100.0 | 0.47.1     | 0.6.26            | `jobs` 0.15.12   |
+| T2   | 0.101.0 | -          | -                 | -                |
+| T3   | 0.101.0 | 0.47.1     | 0.6.26            | `jobs` 0.15.12   |
 | T4   | 0.99.8  | -          | -                 | `uploads` 0.14.2 |
 | T5   | 0.100.0 | -          | -                 | -                |
 | T6   | -       | -          | -                 | `gatojs-docs`    |

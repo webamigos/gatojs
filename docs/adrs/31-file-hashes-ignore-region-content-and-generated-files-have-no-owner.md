@@ -17,7 +17,7 @@
 
 ## Amendment: the project owns the env examples
 
-Recorded on 2026-12-26 (core 0.100.0, decided by the owner). `managedFiles` in `gato/gato.json` also has `.env.example` and `.env.selfhost.example`, so a project sets its own defaults there without an eject.
+Recorded on 2026-12-26 (core 0.101.0, decided by the owner). `managedFiles` in `gato/gato.json` also has `.env.example` and `.env.selfhost.example`, so a project sets its own defaults there without an eject.
 
 - `gato doctor --files` and the `protect-gato-files` hook ignore changes in both files. `gato update` still merges new variables into them, and reports a conflict when the project and GatoJS changed the same or neighbouring lines.
 - The part between `gato:modules:start` and `gato:modules:end` still belongs to `gato generate`, which overwrites it. A project's default for a module's variable goes below `gato:modules:end`: the last value of a repeated name wins.
