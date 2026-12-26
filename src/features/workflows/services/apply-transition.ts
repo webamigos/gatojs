@@ -11,7 +11,7 @@ import type {
 import { isJob, type TransitionActor } from "./actor";
 import { refusal } from "./refusal";
 import { addStatusChange } from "./status-history";
-import { moveStatus, readRecord } from "./status-model";
+import { moveStatus, readRecord, recordKey } from "./status-model";
 
 function declaredTransition(
   { transitions }: Workflow,
@@ -56,7 +56,7 @@ async function moveRecord(
   actor: TransitionActor,
   { recordId, from }: TransitionInput,
 ): Promise<void> {
-  const key = { id: recordId, organizationId: actor.organizationId };
+  const key = recordKey(actor, recordId);
   const moved = await moveStatus(tx, workflow, key, { from, to });
   const record = await readRecord(tx, workflow, key);
   if (!moved) {
@@ -87,13 +87,12 @@ export async function applyTransition(
   }
   await moveRecord(tx, workflow, transition, actor, input);
   const { to } = transition;
-  const statusChangeId = await addStatusChange(tx, workflow, actor, {
-    recordId,
-    transition: name,
-    fromStatus: from,
-    toStatus: to,
-    reason,
-  });
+  const { id: statusChangeId, actorUserId } = await addStatusChange(
+    tx,
+    workflow,
+    actor,
+    { recordId, transition: name, fromStatus: from, toStatus: to, reason },
+  );
   const change = {
     workflow: workflow.key,
     recordId,
@@ -102,6 +101,9 @@ export async function applyTransition(
     from,
     to,
   };
-  await transition.onTransition?.(tx, change);
+  await transition.onTransition?.(tx, change, {
+    organizationId: actor.organizationId,
+    actorUserId,
+  });
   return change;
 }

@@ -1,4 +1,5 @@
 export { applyTransition } from "./services/apply-transition";
+export { auditTransition } from "./services/audit-transition";
 export { deleteStatusHistory } from "./services/delete-status-history";
 export { runSystemTransition } from "./services/run-system-transition";
 export { runTransition } from "./services/run-transition";

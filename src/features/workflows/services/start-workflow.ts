@@ -1,7 +1,7 @@
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
 import type { TransitionActor } from "./actor";
 import { addStatusChange } from "./status-history";
-import { readRecord } from "./status-model";
+import { readRecord, recordKey } from "./status-model";
 
 export async function startWorkflow(
   tx: WorkflowTransaction,
@@ -9,11 +9,7 @@ export async function startWorkflow(
   actor: TransitionActor,
   recordId: string,
 ): Promise<void> {
-  const { organizationId } = actor;
-  const record = await readRecord(tx, workflow, {
-    id: recordId,
-    organizationId,
-  });
+  const record = await readRecord(tx, workflow, recordKey(actor, recordId));
   const status = String(record[workflow.field]);
   if (!Object.hasOwn(workflow.statuses, status)) {
     throw new Error(

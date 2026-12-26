@@ -1,24 +1,22 @@
+import type { EmitResult } from "@/shared/lib/events/event-bus";
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
-import type { OperationResult } from "@/shared/types/common";
+import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import type {
   StatusTransition,
   TransitionInput,
 } from "../contracts/transition.schemas";
 import type { Workflow } from "../define-workflow";
-import { commitTransition, type AnnounceTransition } from "./commit-transition";
+import { commitTransition, type Announce } from "./commit-transition";
 
 export async function runSystemTransition(
   workflow: Workflow,
   ctx: OrganizationJobContext,
   input: TransitionInput,
-  announce: AnnounceTransition,
-): Promise<OperationResult<StatusTransition>> {
-  const { organizationId, actorUserId, serviceMode } = ctx;
-  return commitTransition(
-    workflow,
-    ctx,
-    { organizationId, actorUserId, serviceMode, channel: "SYSTEM" },
-    input,
-    announce,
-  );
+  announce: Announce<EmitResult>,
+): Promise<StatusTransition> {
+  // WHY: no permission is checked here, so a request must not get in with a made-up context.
+  if (!isInJobScope()) {
+    throw new Error("runSystemTransition works only inside a job");
+  }
+  return commitTransition(workflow, ctx, input, announce);
 }

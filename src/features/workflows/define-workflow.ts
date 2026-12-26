@@ -6,18 +6,23 @@ import type { StatusTransition } from "./contracts/transition.schemas";
 type RecordOf<Model extends Prisma.ModelName> =
   Prisma.TypeMap["model"][Model]["payload"]["scalars"];
 
+// WHY: roles have their own rules, and a transition must not rewrite the history.
+type CandidateModel = Exclude<Prisma.ModelName, "Member" | "StatusChange">;
+
+type ReservedField<Model extends WorkflowModel> =
+  "id" | "organizationId" | (Model extends "Invitation" ? "role" : never);
+
 export type WorkflowModel = {
-  [Model in Prisma.ModelName]: RecordOf<Model> extends {
+  [Model in CandidateModel]: RecordOf<Model> extends {
     id: string;
     organizationId: string;
   }
     ? Model
     : never;
-}[Prisma.ModelName];
+}[CandidateModel];
 
 type WorkflowField<Model extends WorkflowModel> = {
-  [Field in keyof RecordOf<Model> & string]: Field extends
-    "id" | "organizationId"
+  [Field in keyof RecordOf<Model> & string]: Field extends ReservedField<Model>
     ? never
     : [RecordOf<Model>[Field]] extends [string]
       ? Field
@@ -29,9 +34,10 @@ type StatusOf<
   Field extends WorkflowField<Model>,
 > = RecordOf<Model>[Field] & string;
 
+// WHY: only the root client has $disconnect, and there a refusal would not undo the new status.
 export type WorkflowTransaction = Parameters<
   Parameters<typeof prisma.$transaction>[0]
->[0];
+>[0] & { $disconnect?: never };
 
 export type WorkflowBadge =
   | "secondary"
@@ -67,6 +73,7 @@ export interface WorkflowTransition<
   onTransition?(
     tx: WorkflowTransaction,
     change: StatusTransition,
+    actor: { organizationId: string; actorUserId: string | null },
   ): Promise<void>;
 }
 

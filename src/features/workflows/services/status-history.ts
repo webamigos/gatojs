@@ -1,24 +1,6 @@
 import type { StatusChange } from "@/generated/prisma/client";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
-import { isJob, type TransitionActor } from "./actor";
-
-function actorColumns(actor: TransitionActor) {
-  const { organizationId, serviceMode } = actor;
-  return isJob(actor)
-    ? {
-        organizationId,
-        serviceMode,
-        source: "system",
-        actorUserId: actor.actorUserId,
-      }
-    : {
-        organizationId,
-        serviceMode,
-        source: "user",
-        actorUserId: actor.userId,
-        impersonatedBy: actor.impersonatedBy,
-      };
-}
+import { existingUserId, isJob, type TransitionActor } from "./actor";
 
 export async function addStatusChange(
   tx: WorkflowTransaction,
@@ -26,10 +8,20 @@ export async function addStatusChange(
   actor: TransitionActor,
   change: Pick<StatusChange, "recordId" | "toStatus"> &
     Partial<Pick<StatusChange, "transition" | "fromStatus" | "reason">>,
-): Promise<string> {
-  const { id } = await tx.statusChange.create({
-    data: { ...change, ...actorColumns(actor), workflow: key },
-    select: { id: true },
+): Promise<Pick<StatusChange, "id" | "actorUserId">> {
+  const { organizationId, serviceMode } = actor;
+  const origin = isJob(actor)
+    ? { source: "system" }
+    : { source: "user", impersonatedBy: actor.impersonatedBy };
+  return tx.statusChange.create({
+    data: {
+      ...change,
+      ...origin,
+      organizationId,
+      serviceMode,
+      workflow: key,
+      actorUserId: await existingUserId(tx, actor),
+    },
+    select: { id: true, actorUserId: true },
   });
-  return id;
 }
