@@ -279,6 +279,19 @@ export async function doctorJobs(options: {
   return { exitCode: 0 };
 }
 
+export async function doctorJobsHint(options: {
+  projectDir: string;
+  cli: string;
+  log: (line: string) => void;
+}): Promise<void> {
+  const { modules } = await readState(options.projectDir);
+  if (modules.jobs !== undefined) {
+    options.log(
+      `Run ${options.cli} doctor --jobs to check the worker and Redis.`,
+    );
+  }
+}
+
 async function readProjectFile(
   projectDir: string,
   path: string,

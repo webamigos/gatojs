@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { env } from "@/env";
 import { OrganizationTimezoneForm } from "@/features/organizations/components/organization-timezone-form";
-import { timezoneOptions } from "@/features/organizations/contracts/timezone-options";
+import { cachedTimezoneOptions } from "@/features/organizations/contracts/timezone-options";
 import { getOrganizationSettingsQuery } from "@/features/organizations/services/queries/organization-settings-query";
 import { PageHeader } from "@/shared/components/page-header";
 import { Slot } from "@/shared/components/slot";
@@ -33,7 +33,7 @@ export default async function OrganizationSettingsPage({
       <OrganizationTimezoneForm
         timezone={settings.timezone}
         appTimezone={settings.appTimezone}
-        options={timezoneOptions(new Date())}
+        options={cachedTimezoneOptions(new Date())}
       />
       <Slot
         id="organizations.settings.sections"

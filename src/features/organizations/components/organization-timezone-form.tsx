@@ -28,7 +28,7 @@ import { updateOrganizationTimezoneCommand } from "../services/commands/update-t
 interface OrganizationTimezoneFormProps {
   timezone: string | null;
   appTimezone: string;
-  options: TimezoneOption[];
+  options: readonly TimezoneOption[];
 }
 
 export function OrganizationTimezoneForm({

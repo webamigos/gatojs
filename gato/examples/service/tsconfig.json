@@ -1,0 +1,17 @@
+{
+  "extends": "../../../tsconfig.test.json",
+  "compilerOptions": {
+    "incremental": false,
+    "types": ["node"],
+    "paths": {
+      "@/i18n/locales.generated": ["../../../src/test/test-locales.ts"],
+      "@/*": ["../../../src/*"]
+    }
+  },
+  "include": [
+    "../../../next-env.d.ts",
+    "client-tests/**/*.ts",
+    "vitest.config.mts"
+  ],
+  "exclude": ["node_modules"]
+}

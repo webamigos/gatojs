@@ -213,9 +213,6 @@ export function parseDoctorArgs(argv: string[]): DoctorArgs {
     agents: { type: "boolean", default: false },
   });
   assertMaxPositionals(positionals, 0);
-  if (!values.files && !values.jobs && !values.agents) {
-    throw new Error("Run npx gato doctor with --files, --jobs or --agents");
-  }
   return { files: values.files, jobs: values.jobs, agents: values.agents };
 }
 
