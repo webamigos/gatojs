@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { confirmReset, parseArgs } from "../args";
-import { schemaCommand } from "../schema";
 import { urlLines } from "../urls";
 
 describe("parseArgs", () => {
@@ -53,16 +52,6 @@ describe("confirmReset", () => {
     expect(confirmReset("")).toBe(false);
     expect(confirmReset("n")).toBe(false);
     expect(confirmReset("yes please")).toBe(false);
-  });
-});
-
-describe("schemaCommand", () => {
-  it("deploys migrations when a migration exists", () => {
-    expect(schemaCommand(["init"])).toEqual(["prisma", "migrate", "deploy"]);
-  });
-
-  it("pushes the schema when there are no migrations", () => {
-    expect(schemaCommand([])).toEqual(["prisma", "db", "push"]);
   });
 });
 

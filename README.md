@@ -30,6 +30,7 @@ A new project's languages: `npm create gato-app` takes `--locales <codes>` and `
 Working in the GatoJS repository itself? Run `npm ci` first; `npx gato <command>` then works there too.
 
 One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app). It can also start your own service, see [Start another service with `dev:local`](#start-another-service-with-devlocal).
+In a project without migrations it also creates the first one in `prisma/migrations`: commit this folder.
 `npm run dev:local -- --down` stops its containers and keeps the data. `npm run dev:local -- --reset` also deletes the data after a question: it empties `postgres`, `redis`, `minio` and `uploads` in `volumes/`. Files in another `STORAGE_LOCAL_PATH` stay. It stops without deleting when `volumes` or one of these folders is a symbolic link, or when another running container uses them. `--reset --yes` skips the question.
 
 1. `cp .env.example .env` — set `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`).
@@ -44,7 +45,7 @@ One command instead of the steps above: `npm run dev:local` (its own Compose pro
    They run in 4 processes, each with its own copy of the test database (`<name>_test` gives `<name>_1_test`, `<name>_2_test`, …) and its own Redis database.
    The copies are dropped and created again at the start of every run. `INTEGRATION_WORKERS` (1 to 16, also from the shell) changes the number of processes;
    the run falls back to one, and prints why, when PostgreSQL has too few free connections (20 for each process) or Redis too few databases.
-3. `npx prisma migrate dev --name init` — creates the first migration and the database schema. The project ships without migrations: commit the `prisma/migrations` directory,
+3. `npx prisma migrate dev` — applies the migrations in `prisma/migrations` to the database. When the folder has none yet, add `--name init` to create the first one, and commit the folder,
    because `npx prisma migrate deploy` (Railway, the `migrate` service in self-hosting) only applies existing migrations and reports "No pending migrations" without them.
 4. `npm run admin:create -- --email <email>` — creates the administrator and the first organization.
    Without `--password` the password is generated and printed once. Options: `--password`, `--name`, `--org-name`, `--yes`,

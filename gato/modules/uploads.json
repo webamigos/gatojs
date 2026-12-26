@@ -1,7 +1,7 @@
 {
   "name": "uploads",
-  "version": "0.14.1",
-  "description": "Organization files on disk or in S3 storage",
+  "version": "0.14.2",
+  "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
   "requiresCore": ">=0.93.0",
   "requires": ["storage"],
   "files": [

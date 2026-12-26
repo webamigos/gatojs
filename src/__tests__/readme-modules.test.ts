@@ -43,6 +43,31 @@ describe("seed README", () => {
     expect(readme).toContain("No pending migrations");
   });
 
+  it("does not say that a project has no migrations", () => {
+    expect(readme).not.toContain("The project ships without migrations");
+  });
+
+  it("applies the migrations in step 3 and creates the first one only when there is none", () => {
+    const lines = readme.split("\n");
+    const start = lines.findIndex((line) => line.startsWith("3. "));
+    const end = lines.findIndex((line) => line.startsWith("4. "));
+    const step = lines.slice(start, end).join(" ");
+
+    expect(step).toMatch(/^3\. `npx prisma migrate dev` /);
+    expect(step).toContain("applies the migrations in `prisma/migrations`");
+    expect(step).toContain("none yet");
+    expect(step).toContain("`--name init`");
+    expect(step).toContain("commit the");
+  });
+
+  it("keeps the first migration in the two command blocks for a new project", () => {
+    expect(
+      readme
+        .split("\n")
+        .filter((line) => line === "npx prisma migrate dev --name init"),
+    ).toHaveLength(2);
+  });
+
   it("keeps the project name placeholder in the title", () => {
     expect(readme.split("\n")[0]).toBe("# Gato Project");
     expect(readme).toContain("gato_project_e2e");

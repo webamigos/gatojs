@@ -31,7 +31,10 @@ import { clearProjectEnv } from "@/test/project-env";
 
 vi.mock("@/gato.config", async (importOriginal) => {
   const { withProjectModulesDisabled } = await import("@/test/project-modules");
-  return withProjectModulesDisabled(await importOriginal());
+  const { default: config } = withProjectModulesDisabled(
+    await importOriginal(),
+  );
+  return { default: { ...config, auth: undefined } };
 });
 
 vi.mock("next/headers", () => ({

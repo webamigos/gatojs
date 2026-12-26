@@ -1,9 +1,12 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
 import dotenv from "dotenv";
+import { requireDatabaseUrl } from "./lib/missing-env-file";
+import { printScriptError } from "./lib/print-script-error";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
 
 async function main(): Promise<number> {
+  requireDatabaseUrl(process.env);
   const { setupOrganizationsCommand } =
     await import("./lib/setup-organizations");
   const { missingOrganizationSetups, runMissingOrganizationSetups } =
@@ -25,7 +28,7 @@ async function main(): Promise<number> {
 main().then(
   (code) => process.exit(code),
   (error: unknown) => {
-    console.error(error instanceof Error ? error.message : error);
+    printScriptError(error);
     process.exit(1);
   },
 );

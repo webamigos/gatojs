@@ -27,7 +27,7 @@ export const extensionPoints = {
     { key: "numbering", module: "numbering", stability: "experimental", description: "Document numbers in a set format, with a counter per organization, key and period" },
     { key: "organizations", module: "organizations", stability: "stable", description: "Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id" },
     { key: "storage", module: "storage", stability: "experimental", description: "Object storage for other modules: local disk or S3" },
-    { key: "uploads", module: "uploads", stability: "stable", description: "Organization files on disk or in S3 storage" },
+    { key: "uploads", module: "uploads", stability: "stable", description: "Files for your features: an upload component and API, on disk or in S3 (no page of its own)" },
     { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request" },
     { key: "webhooks", module: "webhooks", stability: "experimental", description: "Outbound webhooks: organization endpoints with signing secrets for selected events" },
   ],

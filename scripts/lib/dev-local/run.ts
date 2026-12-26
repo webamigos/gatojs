@@ -8,7 +8,7 @@ import { prepareEnv, writeComposeProjectName } from "./env-file";
 import { emptyFolders, localDataFolders } from "./local-data";
 import { composePorts, pickPorts } from "./ports";
 import { devProcessProblems } from "./processes";
-import { schemaCommand } from "./schema";
+import { schemaPlan } from "./schema";
 import {
   hasWorker,
   installedModules,
@@ -39,6 +39,7 @@ export type DevLocalDeps = {
   dockerRunning: () => Promise<boolean>;
   containersUsing: (path: string) => Promise<string[]>;
   compose: (args: string[], env?: Record<string, string>) => Promise<number>;
+  databaseIsEmpty: () => Promise<boolean>;
   schema: (args: string[]) => Promise<number>;
   loadConfig: () => Promise<GatoConfig>;
   start: (children: Child[]) => Promise<number>;
@@ -58,6 +59,10 @@ const EMPTY_FOLDERS_SCRIPT = `if grep " ${CONTAINER_ROOT}/volumes/" /proc/self/m
 
 const COMPOSE_FAILURE =
   "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.";
+
+const SCHEMA_FAILURE = "Applying the database schema failed";
+
+const DEPLOY_FAILURE = `${SCHEMA_FAILURE}. If Prisma printed P3005, this database was made without migrations. To keep the data, mark each migration whose tables already exist: npx prisma migrate resolve --applied <name>. To start again with an empty database: npm run dev:local -- --reset.`;
 
 function readEnvFile(root: string): Record<string, string> {
   const source = [".env", ".env.example"]
@@ -97,6 +102,23 @@ async function loadDevProcesses(
   return config.dev?.processes ?? [];
 }
 
+async function applySchema(deps: DevLocalDeps): Promise<boolean> {
+  const migrations = listMigrations(deps.root);
+  const { command, note } = await schemaPlan({
+    migrations,
+    isGatoRepository: existsSync(join(deps.root, "gato/gato.json")),
+    databaseIsEmpty: deps.databaseIsEmpty,
+  });
+  if ((await deps.schema(command)) !== 0) {
+    deps.error(migrations.length > 0 ? DEPLOY_FAILURE : SCHEMA_FAILURE);
+    return false;
+  }
+  if (note !== null) {
+    deps.log(note);
+  }
+  return true;
+}
+
 async function up(deps: DevLocalDeps, project: string): Promise<number> {
   const processes = await loadDevProcesses(deps);
   if (!(await deps.dockerRunning())) {
@@ -130,11 +152,7 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
     return 1;
   }
 
-  const schemaCode = await deps.schema(
-    schemaCommand(listMigrations(deps.root)),
-  );
-  if (schemaCode !== 0) {
-    deps.error("Applying the database schema failed");
+  if (!(await applySchema(deps))) {
     return 1;
   }
 
