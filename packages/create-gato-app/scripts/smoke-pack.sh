@@ -127,6 +127,8 @@ mail_app="$work_dir/mail-app"
 assert_env "$mail_app" MAIL_PROVIDER '^console$'
 assert_env "$mail_app" SMTP_URL '^$'
 [ "$(grep -c '^SMTP_URL=' "$mail_app/.env")" = "1" ] || fail "$mail_app/.env has more than one SMTP_URL line"
+(cd "$mail_app" && npm ci --dry-run --ignore-scripts --no-audit --no-fund) >"$work_dir/ci.log" 2>&1 ||
+  fail "npm ci rejects the lockfile of a --skip-install project:"$'\n'"$(cat "$work_dir/ci.log")"
 
 # Checks a project's .env with checkEnv from @gatojs/env and the env schemas of the project's modules.
 check_project_env() {
@@ -161,7 +163,14 @@ registry_app="$work_dir/registry-app"
   fail "a project without --cli-source should depend on gato-cli ^$gato_version"
 kit_only_lock_entries=$(node -e '
   const lock = require(process.argv[1]);
-  const repositoryOnly = Object.keys(lock.packages).filter((key) => /(^|\/)(gato-cli|create-gato-app)$/.test(key) || /^packages\/(gato-cli|create-gato-app)\//.test(key));
+  const toolWorkspace = /^(\.\/)?packages\/(gato-cli|create-gato-app)(\/|$)/;
+  const repositoryOnly = Object.entries(lock.packages)
+    .filter(([key, entry]) =>
+      toolWorkspace.test(key) ||
+      toolWorkspace.test(entry.resolved ?? "") ||
+      /(^|\/)create-gato-app$/.test(key) ||
+      (entry.link === true && /(^|\/)gato-cli$/.test(key)))
+    .map(([key]) => key);
   if (lock.name !== "registry-app") repositoryOnly.push(`name ${lock.name}`);
   console.log(repositoryOnly.join(" "));
 ' "$registry_app/package-lock.json")
