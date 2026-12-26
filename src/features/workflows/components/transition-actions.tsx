@@ -1,0 +1,211 @@
+"use client";
+
+import { useRef, useState, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import { useRouter } from "@/i18n/routing";
+import { buttonVariants } from "@/components/ui/button-variants";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import {
+  rowControlProps,
+  useFocusAfterBusy,
+  useRowMayLeave,
+} from "@/shared/hooks/use-row-focus";
+import type { OperationResult } from "@/shared/types/common";
+import type { TransitionView } from "../contracts/status-view.types";
+import type {
+  StatusTransition,
+  TransitionInput,
+} from "../contracts/transition.schemas";
+import { TransitionReasonDialog } from "./transition-reason-dialog";
+
+interface TransitionActionsProps {
+  action: (
+    input: TransitionInput,
+    confirmation?: unknown,
+  ) => Promise<OperationResult<StatusTransition>>;
+  recordId: string;
+  recordLabel?: string;
+  status: string;
+  transitions: readonly TransitionView[];
+  onChanged?: () => void;
+}
+
+interface AskedTransition {
+  opening: number;
+  recordId: string;
+  recordLabel?: string;
+  transition: TransitionView;
+  from: string;
+}
+
+const REFUSALS_WITHOUT_RETRY: ReadonlySet<string | undefined> = new Set([
+  "workflows.status-changed",
+  "workflows.transition-not-allowed",
+  "workflows.record-not-found",
+  "core.denied",
+  "core.impersonation-blocked",
+]);
+
+function needsDialog({ reason, destructive }: TransitionView): boolean {
+  return reason !== null || destructive;
+}
+
+export function TransitionActions({
+  action,
+  recordId,
+  recordLabel,
+  status,
+  transitions,
+  onChanged,
+}: TransitionActionsProps) {
+  const t = useTranslations("workflows");
+  const te = useTranslations("errors");
+  const router = useRouter();
+  const rowMayLeave = useRowMayLeave();
+  const { run, dialog: serviceModeDialog } = useServiceModeAction();
+  const running = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const [asked, setAsked] = useState<AskedTransition | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const menuOff = busy || refreshing;
+  const menuOrItsPlace = useFocusAfterBusy(menuOff && !dialogOpen);
+  const hasMenu = transitions.length > 0;
+  const [hadMenu, setHadMenu] = useState(hasMenu);
+
+  if (hasMenu && !hadMenu) {
+    setHadMenu(true);
+  }
+
+  if (!hasMenu && !hadMenu) {
+    return null;
+  }
+
+  async function send(
+    input: TransitionInput,
+  ): Promise<OperationResult<StatusTransition> | null> {
+    try {
+      return await run(action, input);
+    } catch {
+      toast.error(te("connection"));
+      return null;
+    }
+  }
+
+  function showResult(
+    changedId: string,
+    result: OperationResult<StatusTransition>,
+  ): void {
+    if (result.success || REFUSALS_WITHOUT_RETRY.has(result.code)) {
+      setDialogOpen(false);
+    }
+    if (result.success) {
+      toast.success(t("toast-changed"));
+      onChanged?.();
+    } else {
+      toast.error(result.error ?? te("generic"));
+    }
+    rowMayLeave(changedId, "menu");
+    startRefresh(() => router.refresh());
+  }
+
+  async function change(input: TransitionInput): Promise<void> {
+    if (running.current) {
+      return;
+    }
+    running.current = true;
+    setBusy(true);
+    try {
+      const result = await send(input);
+      if (result !== null) {
+        showResult(input.recordId, result);
+      }
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }
+
+  function choose(transition: TransitionView): void {
+    if (needsDialog(transition)) {
+      setAsked({
+        opening: (asked?.opening ?? 0) + 1,
+        recordId,
+        recordLabel,
+        transition,
+        from: status,
+      });
+      setDialogOpen(true);
+    } else {
+      void change({ recordId, transition: transition.name, from: status });
+    }
+  }
+
+  return (
+    <>
+      {hasMenu ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            {...rowControlProps("menu", recordId)}
+            ref={menuOrItsPlace}
+            aria-label={
+              recordLabel && t("change-status-of", { record: recordLabel })
+            }
+            disabled={menuOff}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("change-status")}
+            <ChevronDown aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-56">
+            {transitions.map((transition) => (
+              <DropdownMenuItem
+                key={transition.name}
+                variant={transition.destructive ? "destructive" : "default"}
+                onClick={() => choose(transition)}
+              >
+                <span className="min-w-0 wrap-anywhere">
+                  {transition.label}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <span ref={menuOrItsPlace} tabIndex={-1} className="sr-only">
+          {recordLabel
+            ? t("no-more-changes-of", { record: recordLabel })
+            : t("no-more-changes")}
+        </span>
+      )}
+      {asked !== null && (
+        <TransitionReasonDialog
+          key={asked.opening}
+          transition={asked.transition}
+          recordLabel={asked.recordLabel}
+          open={dialogOpen}
+          busy={busy}
+          menuButton={menuOrItsPlace}
+          onClose={() => setDialogOpen(false)}
+          onConfirm={(reason) =>
+            change({
+              recordId: asked.recordId,
+              transition: asked.transition.name,
+              from: asked.from,
+              ...(reason !== "" && { reason }),
+            })
+          }
+        />
+      )}
+      {serviceModeDialog}
+    </>
+  );
+}

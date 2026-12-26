@@ -1,6 +1,6 @@
 # Business records: status workflows, document numbering, company and person identifiers, archive, document generation
 
-Status: 1.0 scope (sections 1 and 2) accepted 2026-12-22 and planned 2026-12-24, the rest is a draft (no code). Date: 2026-12-16, against `main` at `e5f966a7` (GatoJS 0.114.0, core 0.71.0).
+Status: 1.0 scope (sections 1 and 2) accepted 2026-12-22, planned 2026-12-24 and built as the modules `workflows` and `numbering`; the rest is a draft (no code). Date: 2026-12-16, against `main` at `e5f966a7` (GatoJS 0.114.0, core 0.71.0).
 Context: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md), sections 3.8, 5.6 and 8.
 Plan for sections 1 and 2: [`docs/plans/2026-12-24-status-workflows-and-numbering.md`](../plans/2026-12-24-status-workflows-and-numbering.md). **Where the two differ, the plan is right:** the owner accepted its changes on 2026-12-24 (typed objects and a command of the project instead of a registry and one shared command).
 Earlier overview: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md), "Business records".
@@ -41,6 +41,8 @@ Reusable GatoJS building blocks for apps built around business documents, in pri
 
 ### 1. Status workflows
 
+Built as the module `workflows`. The code differs from the sketch below: see the [plan](../plans/2026-12-24-status-workflows-and-numbering.md) (D1 to D18, W1 to W6) and [ADR-118](../adrs/118-a-status-change-is-an-update-with-a-condition-on-the-old-status-made-by-one-engine-through-the-projects-own-command.md).
+
 ```ts
 export default defineWorkflows({
   "requests.request": {
@@ -80,6 +82,8 @@ export default defineWorkflows({
 - `EXTENSION_POINTS.md` lists workflows, so a project can add a status or a transition without ejecting.
 
 ### 2. Document numbering
+
+Built as the module `numbering`. The code differs from the sketch below: see the [plan](../plans/2026-12-24-status-workflows-and-numbering.md) (D19 to D29, N1 to N3) and [ADR-116](../adrs/116-a-document-number-comes-from-a-counter-row-in-the-callers-transaction-and-the-database-decides-about-uniqueness.md).
 
 ```ts
 defineNumbering({

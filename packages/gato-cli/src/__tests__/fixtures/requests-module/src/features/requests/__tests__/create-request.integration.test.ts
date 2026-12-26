@@ -24,6 +24,7 @@ import { createRequestCommand } from "../services/commands/create-request-comman
 import {
   countersOf,
   createWorld,
+  historyOf,
   savedNumbers,
   seedRequest,
   signInAs,
@@ -100,6 +101,26 @@ describe("requests.create with the next number", () => {
         number: "REQ/1/01/2027",
         title: "Desk",
         status: "draft",
+      },
+    ]);
+  });
+
+  it("starts the history of the request with the person who created it", async () => {
+    await signInAs(world.basia, world.orgA);
+
+    const { data } = await createRequestCommand({ title: "Desk" });
+
+    expect(await historyOf(data?.id ?? "")).toEqual([
+      {
+        organizationId: world.orgA,
+        workflow: "requests.request",
+        transition: null,
+        fromStatus: null,
+        toStatus: "draft",
+        reason: null,
+        source: "user",
+        actorUserId: world.basia.id,
+        serviceMode: false,
       },
     ]);
   });

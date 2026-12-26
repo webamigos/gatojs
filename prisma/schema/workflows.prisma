@@ -1,0 +1,22 @@
+model StatusChange {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  workflow       String
+  recordId       String   @map("record_id") @db.Uuid
+  transition     String?
+  fromStatus     String?  @map("from_status")
+  toStatus       String   @map("to_status")
+  reason         String?
+  source         String   @default("user")
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  serviceMode    Boolean  @default(false) @map("service_mode")
+  impersonatedBy String?  @map("impersonated_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, workflow, recordId, createdAt])
+  @@index([actorUserId])
+  @@map("status_changes")
+}

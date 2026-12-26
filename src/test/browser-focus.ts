@@ -20,9 +20,12 @@ export function focusLikeABrowser(): () => void {
       return;
     }
     const isDisabled = focused.hasAttribute("disabled");
-    focused.removeAttribute("disabled");
-    act(() => focused.blur());
-    focused.toggleAttribute("disabled", isDisabled);
+    // WHY: act renders when its callback ends, and that render may enable the control again.
+    act(() => {
+      focused.removeAttribute("disabled");
+      focused.blur();
+      focused.toggleAttribute("disabled", isDisabled);
+    });
   });
   observer.observe(document.documentElement, {
     subtree: true,

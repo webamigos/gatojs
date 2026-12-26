@@ -1,0 +1,51 @@
+import { createTranslator } from "next-intl";
+
+type TestLocale = "en" | "pl";
+
+type TranslationsArgument =
+  string | { namespace?: string; locale?: string } | undefined;
+
+const MESSAGES = {
+  en: {
+    requests: {
+      "status-draft": "Draft",
+      "status-submitted": "Submitted",
+      "status-approved": "Approved",
+      "status-cancelled": "Cancelled",
+      "transition-submit": "Submit",
+      "transition-approve": "Approve",
+      "transition-cancel": "Cancel",
+      payment: { waiting: "Waiting", paid: "Paid", pay: "Pay" },
+    },
+  },
+  pl: {
+    requests: {
+      "status-draft": "Szkic",
+      "status-submitted": "Złożony",
+      "status-approved": "Zatwierdzony",
+      "status-cancelled": "Anulowany",
+      "transition-submit": "Złóż",
+      "transition-approve": "Zatwierdź",
+      "transition-cancel": "Anuluj",
+      payment: { waiting: "Oczekuje", paid: "Opłacony", pay: "Opłać" },
+    },
+  },
+};
+
+export const requestLocale = { value: "en" as TestLocale };
+
+export const serverIntl = {
+  getLocale: async () => requestLocale.value,
+  getMessages: async () => MESSAGES[requestLocale.value],
+  getTranslations: async (argument: TranslationsArgument) =>
+    createTranslator({
+      locale: requestLocale.value,
+      messages: MESSAGES[requestLocale.value] as unknown as Record<
+        string,
+        never
+      >,
+      namespace: (typeof argument === "string"
+        ? argument
+        : argument?.namespace) as never,
+    }),
+};

@@ -1,6 +1,5 @@
 # AGENTS.md
 
-Instructions for agents working in this repository.
 `CLAUDE.md` holds the hard rules and imports this file; keep the two consistent.
 Read `AGENTS.project.md` first when it exists: project rules there win over generic advice, never over the hard rules.
 
@@ -20,7 +19,7 @@ correctness → maintainability → readability → consistency → performance 
 
 ## Task Router
 
-Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
+Skills live in `.agents/skills/` (see "Agent tools").
 
 | Task | Where to look |
 | --- | --- |
@@ -39,6 +38,7 @@ Task → where to look. Skills live in `.agents/skills/` (see "Agent tools").
 | Mail | `src/shared/lib/mail/` (`sendEmail`, `defineEmail`, `src/features/<x>/emails/`, `@/shared/lib/mail/testing`); a new provider is a transport: `mail-transport.ts` (`defineMailTransport`, `MAIL_PROVIDER=<id>`), see skill `gato-extend`; modules `mail-resend`, `mail-ses`; https://docs.gatojs.com/guides/email |
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
 | API keys (`api-keys` module), an endpoint for a key | `apiKeyRoute`; skill `gato-new-module`, section "An endpoint for an API key"; https://docs.gatojs.com/modules/api-keys |
+| Business record with a status or a number (`workflows`, `numbering` modules) | skill `gato-new-module`, sections "A record with a status", "A document number"; change a status only through the module; https://docs.gatojs.com/modules/workflows, https://docs.gatojs.com/modules/numbering |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
 | Background jobs, schedules, queued subscribers, the worker, `/admin/jobs` (`jobs` module) | `jobs.ts` in `src/features/<x>/` (`defineJobs`, `defineSchedules`) and `enqueueJob` from `src/shared/lib/jobs/`; skill `gato-extend`; https://docs.gatojs.com/modules/jobs. **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker** (the worker build and an architecture test name the offending file); a job has no session, so no `getOrgContext()` in a handler |
 | Outbound webhooks (`webhooks` module), calling an address a user supplied | module code in src/features/webhooks/; core: `src/shared/lib/outbound/` (`safeFetch`, never `fetch`), `src/shared/lib/signing/`; publish an event: skill `gato-extend`; https://docs.gatojs.com/modules/webhooks |
@@ -70,8 +70,8 @@ npm run test:e2e             # build + Playwright (needs docker compose up -d)
 npm run test:integration     # on Postgres (all: test:integration:all)
 npm run test:mutation        # Stryker on logic (incremental)
 npm run test:mutation:integration   # Stryker under the integration tests (needs the database)
-npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over all Stryker reports
-npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript, --no-gate); runs the gate on its own reports
+npm run test:mutation:gate   # critical-file gate (mutation-gate.json)
+npm run test:mutation:task -- src/a.ts,src/b.ts   # mutations only in the task's changed lines (--all-lines, --split <n>, --checkers typescript, --no-gate)
 npm run task:mode            # prints the task mode: light or strict
 npm run task:guard -- --base <tests-commit>   # exits 1 when a test file changed since the tests commit
 npm run admin:create -- --email <email>   # first admin + first organization
@@ -88,7 +88,7 @@ npx prisma migrate dev --name <name>     # new migration
 ## Agent tools
 
 - Project skills live in `.agents/skills/<name>/SKILL.md`, the one copy every agent reads (Codex and Cursor read
-  `.agents/skills` natively). Add your own skills there too.
+  `.agents/skills`). Add your own skills there too.
 - Claude Code reads only `.claude/skills/`, so `npx gato generate`, `npx gato skills link` and `postinstall`
   create `.claude/skills/<name>` as a link to `.agents/skills/<name>`.
   The links are git-ignored. A real directory there is never overwritten: the command warns.
@@ -134,9 +134,8 @@ npx prisma migrate dev --name <name>     # new migration
   - or return `runCommand(command, input, confirmation)` for a `defineCommand` command (`src/shared/lib/commands/`):
     it runs the guards, the confirmation and other modules' `before` hooks in a fixed order;
   - in service mode (`serviceMode: true`) without the confirmation `{ serviceModeConfirmed: true, organizationId }`
-    of the active organization, the command returns the error "Potwierdź zmianę w trybie serwisowym" ("confirm the change
-    in service mode"); outside service mode only a missing confirmation or a confirmation of the active organization
-    passes (a stale tab after switching organizations gets an error);
+    of the active organization, the command returns `core.service-mode-confirmation-required`;
+    outside service mode only a missing confirmation or a confirmation of the active organization passes (a stale tab after switching organizations gets an error);
   - the UI calls the command through `useServiceModeAction().run(command, input)`
     (`src/shared/components/service-mode/use-service-mode-action.tsx`) and renders the returned `dialog`;
     after "Cancel", `run` returns `null`. A write outside a server action (`fetch` to a route handler) takes the
@@ -192,7 +191,7 @@ src/app/[locale]/(auth|app)
 - Validate every external input with Zod; schemas live in `contracts/`.
 - Server actions: validation → authorization → service call; they return `OperationResult<T>`
   and handle errors through `handleCommandError()`.
-- Look for an existing implementation first (DRY). Don't introduce new patterns without a need.
+- Look for an existing implementation first. Don't introduce new patterns without a need.
 - No nested ternaries (`no-nested-ternary`), no silent `catch {}`, no `any`.
 - Set an error class's `name` as a string: a field `name = "KeyLimitError"` or `this.name = "KeyLimitError"` as a separate
   constructor statement (not inside an `if` or a function). ESLint rejects `this.constructor.name`, `new.target.name` and
@@ -279,7 +278,7 @@ src/app/[locale]/(auth|app)
 ### Tests that try to break the code
 
 A test written by the code's author, after the code, reproduces the author's assumptions and passes trivially
-(rationale and sources: https://docs.gatojs.com/guides/ai-agents).
+(why: https://docs.gatojs.com/guides/ai-agents).
 
 - **Task mode.** `npm run task:mode` prints `light` or `strict`. The GatoJS repository (it has `gato/gato.json`) is always
   strict. A project is light unless `AGENTS.project.md` has the line `Task mode: strict`. A project that edited the shipped
@@ -303,7 +302,7 @@ A test written by the code's author, after the code, reproduces the author's ass
   5. the orchestrator removes the phase file;
   6. `test-reviewer` runs its checklist; strict mode adds the mutation steps below;
   7. gates: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
-  The superpowers plugin is optional: nothing in GatoJS depends on it.
+  The superpowers plugin is optional.
 - **The expected value is a literal** or a value from the spec. Never compute it with production code,
   a copy of its algorithm, a loop or a helper.
 - **Boundaries get negative tests:** invalid input, no session, another organization, too low a role,
@@ -315,9 +314,8 @@ A test written by the code's author, after the code, reproduces the author's ass
 
 **Strict mode only** (the GatoJS repository, or a project with `Task mode: strict`):
 
-- **Plan:** every task also has a "Mutations to kill" section (e.g. "removing the `organizationId` filter",
-  "the `member` role gets access"). In light mode a plan may name it for the project's own security code;
-  the reviewer then runs Stryker on those files only.
+- **Plan:** every task also has a "Mutations to kill" section (e.g. "removing the `organizationId` filter"). In light mode
+  a plan may name it for the project's own security code; the reviewer then runs Stryker on those files only.
 - **The test reviewer** (`.claude/agents/test-reviewer.md`) runs
   `npm run test:mutation:task -- <task files>`. Every surviving mutant in changed lines is a gap
   (back to the tester), an equivalent mutant (with a justification) or message/log text. Security

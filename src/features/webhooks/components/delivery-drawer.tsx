@@ -23,7 +23,7 @@ import { DeliveryStatusBadge } from "./status-badges";
 import { canResend, useResend } from "./use-resend";
 
 const DRAWER =
-  "top-0 right-0 left-auto flex h-dvh translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-md";
+  "top-0 right-0 left-auto flex h-dvh max-h-none translate-x-0 translate-y-0 flex-col rounded-none sm:max-w-md";
 
 function LoadingAttempts() {
   const tc = useTranslations("common");

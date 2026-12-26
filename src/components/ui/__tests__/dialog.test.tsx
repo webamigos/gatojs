@@ -61,6 +61,35 @@ describe("DialogContent close button", () => {
   });
 });
 
+describe("DialogContent that is higher than the screen", () => {
+  function openWith(className?: string): HTMLElement {
+    inLocale(
+      "en",
+      <Dialog open>
+        <DialogContent className={className}>
+          <DialogTitle>Title</DialogTitle>
+        </DialogContent>
+      </Dialog>,
+    );
+    return screen.getByRole("dialog", { name: "Title" });
+  }
+
+  it("ends before the edge of the screen and scrolls", () => {
+    expect(openWith()).toHaveClass(
+      "max-h-[calc(100dvh-2rem)]",
+      "overflow-y-auto",
+    );
+  });
+
+  it("follows the height and the overflow of the caller", () => {
+    const dialog = openWith("max-h-40 overflow-y-hidden");
+
+    expect(dialog).toHaveClass("max-h-40", "overflow-y-hidden");
+    expect(dialog).not.toHaveClass("max-h-[calc(100dvh-2rem)]");
+    expect(dialog).not.toHaveClass("overflow-y-auto");
+  });
+});
+
 describe("DialogFooter close button", () => {
   it("says Close in en", () => {
     inLocale(

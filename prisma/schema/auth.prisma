@@ -34,6 +34,7 @@ model User {
   uploads Upload[]
   createdWebhookEndpoints WebhookEndpoint[]
   createdWebhookDeliveries WebhookDelivery[]
+  statusChanges StatusChange[]
   // gato:relations:end
 
   @@map("users")

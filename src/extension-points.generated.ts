@@ -30,6 +30,7 @@ export const extensionPoints = {
     { key: "uploads", module: "uploads", stability: "stable", description: "Organization files on disk or in S3 storage" },
     { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request" },
     { key: "webhooks", module: "webhooks", stability: "experimental", description: "Outbound webhooks: organization endpoints with signing secrets for selected events" },
+    { key: "workflows", module: "workflows", stability: "experimental", description: "Statuses and transitions of a record, described in code, with a history of every change" },
   ],
   navItems: [
     { key: "account.home", module: "account", stability: "stable", description: "Account link in the sidebar" },
@@ -219,7 +220,7 @@ export const extensionPoints = {
   ],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
-export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "storage" | "uploads" | "users" | "webhooks";
+export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "storage" | "uploads" | "users" | "webhooks" | "workflows";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list" | "webhooks.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";

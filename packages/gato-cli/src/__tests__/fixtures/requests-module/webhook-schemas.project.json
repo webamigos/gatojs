@@ -1,0 +1,23 @@
+{
+  "requests.request-transitioned": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "workflow": { "type": "string" },
+      "recordId": { "type": "string" },
+      "statusChangeId": { "type": "string" },
+      "transition": { "type": "string" },
+      "from": { "type": "string" },
+      "to": { "type": "string" }
+    },
+    "required": [
+      "workflow",
+      "recordId",
+      "statusChangeId",
+      "transition",
+      "from",
+      "to"
+    ],
+    "additionalProperties": false
+  }
+}

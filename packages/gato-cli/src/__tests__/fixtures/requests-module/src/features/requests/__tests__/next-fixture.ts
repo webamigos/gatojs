@@ -1,11 +1,14 @@
+import { createElement, type ComponentProps } from "react";
 import { createTranslator } from "next-intl";
 import coreMessages from "@/app/messages/en.json";
 import numberingMessages from "@/features/numbering/i18n/en.json";
+import workflowsMessages from "@/features/workflows/i18n/en.json";
 import requestsMessages from "../i18n/en.json";
 
-const messages = {
+export const messages = {
   ...coreMessages,
   numbering: numberingMessages,
+  workflows: workflowsMessages,
   requests: requestsMessages,
 };
 
@@ -26,4 +29,15 @@ export const routingThatRedirects = {
       digest: `NEXT_REDIRECT;replace;${href};307;`,
     });
   },
+};
+
+export const routingForPages = {
+  ...routingThatRedirects,
+  Link: (props: ComponentProps<"a">) => createElement("a", props),
+  usePathname: () => "/requests",
+  useRouter: () => ({
+    push: () => undefined,
+    replace: () => undefined,
+    refresh: () => undefined,
+  }),
 };

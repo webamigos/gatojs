@@ -4,6 +4,7 @@ import { RequestsTable } from "@/features/requests/components/requests-table";
 import { readRequestListFilters } from "@/features/requests/contracts/request-list.schemas";
 import { previewRequestNumber } from "@/features/requests/services/preview-request-number";
 import { listRequestsQuery } from "@/features/requests/services/queries/list-requests-query";
+import { requestRows } from "@/features/requests/services/request-rows";
 import { PageHeader } from "@/shared/components/page-header";
 import { can } from "@/shared/lib/auth/permissions";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
@@ -29,11 +30,16 @@ export default async function RequestsPage({
     canSetNumber ? previewRequestNumber(context) : null,
   ]);
 
+  const items = await requestRows(context, result.items);
+
   return (
     <div className="space-y-6">
       <PageHeader title={t("title")} />
       <CreateRequestForm nextNumber={nextNumber} canSetNumber={canSetNumber} />
-      <RequestsTable result={result} filters={readRequestListFilters(input)} />
+      <RequestsTable
+        result={{ ...result, items }}
+        filters={readRequestListFilters(input)}
+      />
     </div>
   );
 }

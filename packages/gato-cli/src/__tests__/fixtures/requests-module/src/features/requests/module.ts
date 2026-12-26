@@ -2,7 +2,7 @@ import { defineModule } from "@/shared/lib/modules/define-module";
 
 export default defineModule({
   key: "requests",
-  requires: ["numbering"],
+  requires: ["workflows", "numbering"],
   nav: [
     {
       id: "requests.list",
@@ -19,6 +19,22 @@ export default defineModule({
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-set-number",
     },
+    "requests.submit": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit",
+    },
+    "requests.approve": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-approve",
+    },
+    "requests.cancel": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-cancel",
+    },
+    "requests.delete": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-delete",
+    },
   },
-  commands: ["requests.create"],
+  commands: ["requests.create", "requests.transition", "requests.delete"],
 });
