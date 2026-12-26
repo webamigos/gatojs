@@ -44,6 +44,7 @@
     "low": 70,
     "break": null
   },
+  "dryRunTimeoutMinutes": 45,
   "timeoutMS": 30000,
   "tempDirName": ".stryker-tmp"
 }
