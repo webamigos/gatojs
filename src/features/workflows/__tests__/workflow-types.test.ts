@@ -83,6 +83,18 @@ const numberField = {
 
 const dateField = { ...accepted, field: "createdAt" } as const;
 
+const idField = { ...accepted, field: "id" } as const;
+
+const organizationField = { ...accepted, field: "organizationId" } as const;
+
+const requiredColumn = {
+  ...accepted,
+  model: "StatusChange",
+  field: "source",
+} as const;
+
+const nullableColumn = { ...requiredColumn, field: "reason" } as const;
+
 const unknownField = { ...accepted, field: "nope" } as const;
 
 describe("what defineWorkflow accepts at compile time", () => {
@@ -157,6 +169,25 @@ describe("what defineWorkflow accepts at compile time", () => {
     expectTypeOf(() =>
       // @ts-expect-error Invitation has no field nope
       defineWorkflow(unknownField),
+    ).toBeFunction();
+  });
+
+  it("refuses the id and the organization of the record as the status", () => {
+    expectTypeOf(() =>
+      // @ts-expect-error a transition would give the record another id
+      defineWorkflow(idField),
+    ).toBeFunction();
+    expectTypeOf(() =>
+      // @ts-expect-error a transition would move the record to another organization
+      defineWorkflow(organizationField),
+    ).toBeFunction();
+  });
+
+  it("refuses a column that can be empty, and accepts a required one of the same model", () => {
+    expectTypeOf(() => defineWorkflow(requiredColumn)).toBeFunction();
+    expectTypeOf(() =>
+      // @ts-expect-error reason can be null, so a record could have no status
+      defineWorkflow(nullableColumn),
     ).toBeFunction();
   });
 
