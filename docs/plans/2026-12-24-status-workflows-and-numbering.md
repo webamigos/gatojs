@@ -92,6 +92,7 @@ model Request {
   status         String   @default("draft")
   createdById    String?  @map("created_by_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdBy    User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -216,6 +217,7 @@ const transitionRequest = defineCommand({
   input: transitionInputSchema,
   failureCode: "requests.transition-failed",
   deniedCode: "core.denied",
+  invalidInputCode: () => "core.invalid-input",
   events: ["requests.request-transitioned"],
   run: (input, context, emit) =>
     runTransition(requestWorkflow, context, input, (tx, change) =>

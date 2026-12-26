@@ -17,6 +17,7 @@ const transitionRequest = defineCommand({
   input: transitionInputSchema,
   failureCode: "requests.transition-failed",
   deniedCode: "core.denied",
+  invalidInputCode: () => "core.invalid-input",
   events: ["requests.request-transitioned"],
   run: (input, context, emit) =>
     runTransition(requestWorkflow, context, input, (tx, change) =>

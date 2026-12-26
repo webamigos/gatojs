@@ -17,6 +17,7 @@ const deleteRequest = defineCommand({
   input: deleteRequestSchema,
   failureCode: "requests.delete-failed",
   deniedCode: "core.denied",
+  invalidInputCode: () => "core.invalid-input",
   events: ["requests.deleted"],
   run: async ({ id }, context, emit): Promise<OperationResult<void>> => {
     await prisma.$transaction(async (tx) => {
