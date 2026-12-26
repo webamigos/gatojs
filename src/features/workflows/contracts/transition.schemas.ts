@@ -1,16 +1,27 @@
 import { z } from "zod";
 import { idSchema } from "@/shared/lib/ids";
 
+export const REASON_MAX_LENGTH = 1_000;
+
 const MAX_NAME_LENGTH = 64;
-const MAX_REASON_LENGTH = 1_000;
 
 const nameSchema = z.string().max(MAX_NAME_LENGTH);
+
+export const reasonSchema = z
+  .string()
+  .trim()
+  .max(REASON_MAX_LENGTH, "workflows.reason-too-long");
+
+export const requiredReasonSchema = reasonSchema.min(
+  1,
+  "workflows.reason-required",
+);
 
 export const transitionInputSchema = z.object({
   recordId: idSchema,
   transition: nameSchema,
   from: nameSchema,
-  reason: z.string().trim().max(MAX_REASON_LENGTH).optional(),
+  reason: reasonSchema.optional(),
 });
 
 export type TransitionInput = z.infer<typeof transitionInputSchema>;

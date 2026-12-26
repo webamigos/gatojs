@@ -3,13 +3,15 @@
     "record-not-found": "The record was not found",
     "status-changed": "The status has changed in the meantime. Check it and try again",
     "transition-not-allowed": "This change is not possible in the current status",
-    "reason-required": "Enter a reason"
+    "reason-required": "Enter a reason",
+    "reason-too-long": "The reason can have at most 1,000 characters"
   },
   "change-status": "Change status",
   "toast-changed": "Status changed",
   "reason-label": "Reason",
   "history-empty": "No history yet",
   "history-created": "Created",
+  "history-changed-to": "changed to",
   "history-limited": "The last 100 changes are shown",
   "actor-system": "System",
   "actor-deleted": "Deleted account",

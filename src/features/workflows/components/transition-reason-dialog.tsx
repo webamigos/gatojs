@@ -1,0 +1,141 @@
+"use client";
+
+import { useId, type RefObject } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FormError, FormField, FormLabel } from "@/components/ui/form";
+import { Textarea } from "@/components/ui/textarea";
+import { BusyButton } from "@/shared/components/busy-button";
+import {
+  REASON_MAX_LENGTH,
+  reasonSchema,
+  requiredReasonSchema,
+} from "../contracts/transition.schemas";
+import type { TransitionView } from "../contracts/status-view.types";
+
+const optionalReasonForm = z.object({ reason: reasonSchema });
+const requiredReasonForm = z.object({ reason: requiredReasonSchema });
+
+interface TransitionReasonDialogProps {
+  transition: TransitionView;
+  open: boolean;
+  busy: boolean;
+  menuButton: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}
+
+export function TransitionReasonDialog({
+  transition,
+  open,
+  busy,
+  menuButton,
+  onClose,
+  onConfirm,
+}: TransitionReasonDialogProps) {
+  const t = useTranslations("workflows");
+  const tc = useTranslations("common");
+  const fieldId = useId();
+  const errorId = useId();
+  const {
+    register,
+    handleSubmit,
+    control,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(
+      transition.reason === "required"
+        ? requiredReasonForm
+        : optionalReasonForm,
+    ),
+    defaultValues: { reason: "" },
+  });
+  const reasonLength = useWatch({ control, name: "reason" }).length;
+  const reasonError = errors.reason;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !busy) {
+          onClose();
+        }
+      }}
+    >
+      <DialogContent finalFocus={menuButton}>
+        <form
+          noValidate
+          className="min-w-0"
+          onSubmit={handleSubmit(({ reason }) => onConfirm(reason))}
+        >
+          <DialogHeader>
+            <DialogTitle className="pr-8 leading-snug wrap-anywhere">
+              {transition.label}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4">
+            {transition.reason !== null && (
+              <FormField>
+                <FormLabel
+                  htmlFor={fieldId}
+                  required={transition.reason === "required"}
+                >
+                  {t("reason-label")}
+                </FormLabel>
+                <Textarea
+                  id={fieldId}
+                  className="max-h-60 wrap-anywhere"
+                  aria-required={transition.reason === "required"}
+                  aria-invalid={reasonError !== undefined}
+                  aria-describedby={reasonError && errorId}
+                  {...register("reason")}
+                />
+                <div className="flex justify-between gap-2">
+                  <FormError id={errorId}>
+                    {reasonError &&
+                      t(
+                        reasonError.type === "too_big"
+                          ? "errors.reason-too-long"
+                          : "errors.reason-required",
+                      )}
+                  </FormError>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {reasonLength}/{REASON_MAX_LENGTH}
+                  </span>
+                </div>
+              </FormField>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              disabled={busy}
+            >
+              {tc("cancel")}
+            </Button>
+            <BusyButton
+              type="submit"
+              variant={transition.destructive ? "destructive" : "default"}
+              busy={busy}
+              className="h-auto min-h-8 min-w-0 shrink py-1 whitespace-normal wrap-anywhere"
+            >
+              {transition.label}
+            </BusyButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
