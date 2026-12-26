@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { EventEmitter } from "node:events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface Command {
@@ -10,15 +13,28 @@ interface Command {
 
 type Callback = (error: Error | null, stdout: string, stderr: string) => void;
 
-const { events, commands, openDatabases, clients, pushResult, purge } =
-  vi.hoisted(() => ({
-    events: [] as string[],
-    commands: [] as Command[],
-    openDatabases: [] as string[],
-    clients: { connect: 0, end: 0, openAtCopy: [] as string[][] },
-    pushResult: { value: { status: 0, stdout: "in sync", stderr: "" } },
-    purge: { exitCode: 0, running: 0, mostRunning: 0 },
-  }));
+const {
+  events,
+  commands,
+  openDatabases,
+  clients,
+  extensions,
+  pushResult,
+  purge,
+} = vi.hoisted(() => ({
+  events: [] as string[],
+  commands: [] as Command[],
+  openDatabases: [] as string[],
+  clients: {
+    connect: 0,
+    end: 0,
+    connectedTo: [] as string[],
+    openAtCopy: [] as string[][],
+  },
+  extensions: { createdIn: [] as string[], fail: false },
+  pushResult: { value: { status: 0, stdout: "in sync", stderr: "" } },
+  purge: { exitCode: 0, running: 0, mostRunning: 0 },
+}));
 
 vi.mock("pg", () => ({
   Client: class {
@@ -28,10 +44,17 @@ vi.mock("pg", () => ({
     }
     async connect() {
       clients.connect += 1;
+      clients.connectedTo.push(this.database);
       openDatabases.push(this.database);
     }
     async query(text: string) {
       events.push(text);
+      if (/EXTENSION/.test(text)) {
+        extensions.createdIn.push(this.database);
+        if (extensions.fail) {
+          throw new Error("extension is not available");
+        }
+      }
       if (/ TEMPLATE /.test(text)) {
         clients.openAtCopy.push([...openDatabases]);
       }
@@ -126,6 +149,9 @@ import globalSetup from "../global-setup";
 const SHOP_TEST = "postgresql://localhost:5432/shop_test";
 const PUSH = "npx prisma db push";
 const DROP_FIRST = 'DROP DATABASE IF EXISTS "shop_1_test" WITH (FORCE)';
+const DATABASE_EXISTS = "SELECT 1 FROM pg_database WHERE datname = $1";
+const CREATE_TRGM = 'CREATE EXTENSION IF NOT EXISTS "pg_trgm"';
+const CREATE_CITEXT = 'CREATE EXTENSION IF NOT EXISTS "citext"';
 const COPY_FIRST = 'CREATE DATABASE "shop_1_test" TEMPLATE "shop_test"';
 
 interface Run {
@@ -161,7 +187,9 @@ beforeEach(() => {
   openDatabases.length = 0;
   clients.connect = 0;
   clients.end = 0;
+  clients.connectedTo = [];
   clients.openAtCopy = [];
+  Object.assign(extensions, { createdIn: [], fail: false });
   pushResult.value = { status: 0, stdout: "in sync", stderr: "" };
   Object.assign(purge, { exitCode: 0, running: 0, mostRunning: 0 });
   vi.stubEnv("INTEGRATION_WORKERS", undefined);
@@ -353,4 +381,85 @@ describe("integration globalSetup", () => {
     expect(clients.connect).toBe(0);
     expect(commands).toEqual([]);
   });
+});
+
+describe("integration globalSetup in a repository of its own", () => {
+  const startedIn = process.cwd();
+  let repository: string;
+
+  function addMigration(name: string, sql: string) {
+    const directory = path.join(repository, "prisma", "migrations", name);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(path.join(directory, "migration.sql"), sql);
+  }
+
+  beforeEach(() => {
+    repository = mkdtempSync(path.join(tmpdir(), "gato-global-setup-"));
+    process.chdir(repository);
+  });
+
+  afterEach(() => {
+    process.chdir(startedIn);
+    rmSync(repository, { recursive: true, force: true });
+  });
+
+  it("creates the extensions of the migrations after the database and before the push and the copies", async () => {
+    addMigration("001_names", "CREATE EXTENSION citext;");
+    addMigration("002_search", "CREATE EXTENSION IF NOT EXISTS pg_trgm;");
+
+    await setUp();
+
+    expect(events.filter((event) => !event.includes("jobs:purge"))).toEqual([
+      DATABASE_EXISTS,
+      CREATE_CITEXT,
+      CREATE_TRGM,
+      PUSH,
+      DROP_FIRST,
+      COPY_FIRST,
+    ]);
+  });
+
+  it("creates them in the test database and closes that connection before the copy", async () => {
+    addMigration("001_search", "CREATE EXTENSION IF NOT EXISTS pg_trgm;");
+
+    await setUp();
+
+    expect(extensions.createdIn).toEqual(["shop_test"]);
+    expect(clients.openAtCopy).toEqual([["postgres"]]);
+    expect(clients.end).toBe(clients.connect);
+  });
+
+  it("neither pushes nor copies when an extension cannot be created", async () => {
+    addMigration("001_search", "CREATE EXTENSION IF NOT EXISTS pg_trgm;");
+    extensions.fail = true;
+
+    await expect(setUp()).rejects.toThrow(/pg_trgm/);
+
+    expect(commands).toEqual([]);
+    expect(events).not.toContain(COPY_FIRST);
+    expect(clients.connect).toBe(2);
+    expect(clients.end).toBe(2);
+  });
+
+  it.each([
+    ["has no migrations directory", undefined],
+    ["has migrations without extensions", "CREATE TABLE a (id text);"],
+  ])(
+    "never connects to the test database when the repository %s",
+    async (_repository, sql) => {
+      if (sql !== undefined) {
+        addMigration("001_init", sql);
+      }
+
+      await setUp();
+
+      expect(clients.connectedTo).toEqual(["postgres", "postgres"]);
+      expect(events.filter((event) => !event.includes("jobs:purge"))).toEqual([
+        DATABASE_EXISTS,
+        PUSH,
+        DROP_FIRST,
+        COPY_FIRST,
+      ]);
+    },
+  );
 });

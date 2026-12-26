@@ -65,7 +65,7 @@ describe("add: obcy plik w katalogu utworzonym przez add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: false,
         runner,

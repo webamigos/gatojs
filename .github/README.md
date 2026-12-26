@@ -112,7 +112,7 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 In a project, after `npm install`:
 
 ```bash
-npx gato add uploads
+npx gato add uploads jobs   # one or more modules
 ```
 
 ## 📸 Screenshots

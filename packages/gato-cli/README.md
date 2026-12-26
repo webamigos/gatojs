@@ -35,7 +35,7 @@ of that name:
 
 ```
 gato create <dir> [options]   assemble a new project from a GatoJS checkout (--source is required)
-gato add <module>             copy a GatoJS module into the project, add its npm deps, regenerate
+gato add <module...>          copy one or more GatoJS modules into the project, add their npm deps, regenerate
 gato remove <module>          remove a module's files and unused deps, regenerate
 gato list                     installed modules, modules available in GatoJS, project modules
 gato update <version>         move core and GatoJS modules to tag v<version>, merging local changes
@@ -85,7 +85,7 @@ Run them in the project root (the directory with `.gato/state.json`):
 
 ```bash
 gato list
-gato add uploads
+gato add uploads webhooks
 gato remove uploads --force
 gato generate
 ```

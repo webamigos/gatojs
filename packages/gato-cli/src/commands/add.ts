@@ -25,6 +25,7 @@ import { readSourceConfig, type SourceConfig } from "../source/config.js";
 import type { ProjectNames } from "../assemble/project-names.js";
 import { readSourceManifests } from "../source/config.js";
 import { resolveSource } from "../source/fetch.js";
+import type { GatoState } from "../manifest/schema.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import type { Runner } from "../process/runner.js";
 import { readProjectEnv } from "../update/project-env.js";
@@ -32,7 +33,7 @@ import { missingRequiredVariables } from "../update/report.js";
 
 export type AddOptions = {
   projectDir: string;
-  module: string;
+  modules: string[];
   kitDir: string;
   install: boolean;
   runner: Runner;
@@ -170,21 +171,36 @@ async function englishSources(input: {
   return sources;
 }
 
-export async function add(options: AddOptions): Promise<{ added: string[] }> {
-  const { projectDir, module, kitDir, runner, log } = options;
-  const state = await readState(projectDir);
-  if (module in state.modules) {
-    throw new Error(`Module ${module} is already installed`);
-  }
-  if (module in state.projectModules) {
+function assertNotInProject(requested: string[], state: GatoState): void {
+  const installed = requested.filter((name) =>
+    Object.hasOwn(state.modules, name),
+  );
+  if (installed.length > 0) {
     throw new Error(
-      `Module ${module} is a project module; rename it or remove its projectModules entry`,
+      installed.length === 1
+        ? `Module ${installed[0]} is already installed`
+        : `Modules ${installed.join(", ")} are already installed`,
     );
   }
+  const projectModule = requested.find((name) =>
+    Object.hasOwn(state.projectModules, name),
+  );
+  if (projectModule !== undefined) {
+    throw new Error(
+      `Module ${projectModule} is a project module; rename it or remove its projectModules entry`,
+    );
+  }
+}
+
+export async function add(options: AddOptions): Promise<{ added: string[] }> {
+  const { projectDir, kitDir, runner, log } = options;
+  const requested = [...new Set(options.modules)];
+  const state = await readState(projectDir);
+  assertNotInProject(requested, state);
   const config = await readSourceConfig(kitDir);
   const manifests = await readSourceManifests(kitDir);
-  const toAdd = resolveModules([module], manifests).filter(
-    (manifest) => !(manifest.name in state.modules),
+  const toAdd = resolveModules(requested, manifests).filter(
+    (manifest) => !Object.hasOwn(state.modules, manifest.name),
   );
   const coreVersion = (
     state.modules.core ?? toAdd.find((manifest) => manifest.name === "core")
@@ -291,10 +307,13 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
     try {
       await runner("npm", ["install"], projectDir);
     } catch {
-      throw new Error("Module added, but npm install failed. Run: npm install");
+      const subject = requested.length === 1 ? "Module" : "Modules";
+      throw new Error(
+        `${subject} added, but npm install failed. Run: npm install`,
+      );
     }
   }
-  log(`npx prisma migrate dev --name add-${module}`);
+  log(`npx prisma migrate dev --name add-${requested.join("-")}`);
   const missingVariables = missingRequiredVariables({
     projectEnv: await readProjectEnv(projectDir),
     manifests: toAdd,
@@ -317,7 +336,7 @@ export async function add(options: AddOptions): Promise<{ added: string[] }> {
 
 export async function addFromSource(options: {
   projectDir: string;
-  module: string;
+  modules: string[];
   kitFlag: string | null;
   envSource: string | undefined;
   install: boolean;
@@ -338,7 +357,7 @@ export async function addFromSource(options: {
     });
     return await add({
       projectDir: options.projectDir,
-      module: options.module,
+      modules: options.modules,
       kitDir,
       install: options.install,
       runner: options.runner,

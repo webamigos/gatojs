@@ -60,7 +60,7 @@ describe("add", () => {
     const viaAdd = await createProject("my-app", []);
     await add({
       projectDir: viaAdd,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -76,7 +76,7 @@ describe("add", () => {
     const viaAdd = await createProject("my-app", []);
     await add({
       projectDir: viaAdd,
-      module: "needs-demo",
+      modules: ["needs-demo"],
       kitDir,
       install: false,
       runner,
@@ -92,7 +92,7 @@ describe("add", () => {
     const dir = await createProject("my-app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -110,7 +110,7 @@ describe("add", () => {
     const dir = await createProject("app", []);
     const result = await add({
       projectDir: dir,
-      module: "needs-demo",
+      modules: ["needs-demo"],
       kitDir,
       install: false,
       runner,
@@ -128,7 +128,7 @@ describe("add", () => {
     );
     const result = await add({
       projectDir: dir,
-      module: "needs-demo",
+      modules: ["needs-demo"],
       kitDir,
       install: false,
       runner,
@@ -144,7 +144,7 @@ describe("add", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -154,7 +154,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: true,
         runner,
@@ -170,7 +170,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "core",
+        modules: ["core"],
         kitDir,
         install: false,
         runner,
@@ -210,7 +210,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: true,
         runner,
@@ -234,7 +234,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: false,
         runner,
@@ -263,7 +263,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: false,
         runner,
@@ -274,7 +274,7 @@ describe("add", () => {
     );
     const error = await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -300,7 +300,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "needs-demo",
+        modules: ["needs-demo"],
         kitDir,
         install: false,
         runner,
@@ -324,7 +324,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: true,
         runner,
@@ -351,7 +351,7 @@ describe("add", () => {
       await expect(
         add({
           projectDir: dir,
-          module: "demo",
+          modules: ["demo"],
           kitDir,
           install: true,
           runner,
@@ -386,7 +386,7 @@ describe("add", () => {
       await expect(
         add({
           projectDir: dir,
-          module: "demo",
+          modules: ["demo"],
           kitDir,
           install: false,
           runner,
@@ -414,7 +414,7 @@ describe("add", () => {
         await expect(
           add({
             projectDir: dir,
-            module: "demo",
+            modules: ["demo"],
             kitDir,
             install: false,
             runner,
@@ -442,7 +442,7 @@ describe("add", () => {
     await writeFile(packagePath, `${JSON.stringify(manifest, null, 2)}\n`);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -458,7 +458,7 @@ describe("add", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -473,7 +473,7 @@ describe("add", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: true,
       runner,
@@ -490,7 +490,7 @@ describe("add", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -505,7 +505,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: true,
         runner,
@@ -524,7 +524,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "nie-ma-takiego",
+        modules: ["nie-ma-takiego"],
         kitDir,
         install: false,
         runner,
@@ -539,7 +539,7 @@ describe("add", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir,
         install: false,
         runner,
@@ -564,7 +564,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
     const dir = await createProject("my-app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -605,7 +605,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "alpha",
+        modules: ["alpha"],
         kitDir: kitCopy,
         install: false,
         runner,
@@ -647,7 +647,7 @@ describe("add na zmodyfikowanej kopii kitu", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "alpha",
+        modules: ["alpha"],
         kitDir: kitCopy,
         install: false,
         runner,
@@ -679,7 +679,7 @@ describe("addFromSource", () => {
     const dir = await createProject("app", []);
     const result = await addFromSource({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitFlag: kitDir,
       envSource: undefined,
       install: false,
@@ -696,7 +696,7 @@ describe("addFromSource", () => {
     await expect(
       addFromSource({
         projectDir: dir,
-        module: "core",
+        modules: ["core"],
         kitFlag: kitDir,
         envSource: undefined,
         install: false,
@@ -713,7 +713,7 @@ describe("addFromSource", () => {
     const cloning = cloneFromKit();
     const result = await addFromSource({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitFlag: "https://example.com/org/wa-kit.git",
       envSource: undefined,
       install: false,
@@ -746,7 +746,7 @@ describe("addFromSource", () => {
     const prefix = basename(tmpRoot);
     await addFromSource({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitFlag: "https://example.com/org/wa-kit.git",
       envSource: undefined,
       install: false,
@@ -767,7 +767,7 @@ describe("addFromSource", () => {
     await expect(
       addFromSource({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitFlag: "git@github.com:webamigos/wa-kit.git",
         envSource: undefined,
         install: false,
@@ -783,7 +783,7 @@ describe("addFromSource", () => {
     const dir = await createProject("app", []);
     const result = await addFromSource({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitFlag: null,
       envSource: kitDir,
       install: false,
@@ -803,7 +803,7 @@ describe("addFromSource", () => {
     await expect(
       addFromSource({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitFlag: kitDir,
         envSource: undefined,
         install: false,
@@ -874,7 +874,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     await setProjectDependencies(dir, { dependencies: { zod: "^3" } });
     await add({
       projectDir: dir,
-      module: "zodder",
+      modules: ["zodder"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -897,7 +897,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     await setProjectDependencies(dir, { dependencies: { zod: "^3" } });
     await add({
       projectDir: dir,
-      module: "zodder",
+      modules: ["zodder"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -921,7 +921,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     await setProjectDependencies(dir, { dependencies: { zod: "^4" } });
     await add({
       projectDir: dir,
-      module: "zodder",
+      modules: ["zodder"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -934,7 +934,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -952,7 +952,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     });
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -973,7 +973,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "tooling",
+      modules: ["tooling"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -996,7 +996,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     });
     await add({
       projectDir: dir,
-      module: "multi",
+      modules: ["multi"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -1023,7 +1023,7 @@ describe("add: ostrzeżenie o innej wersji zależności", () => {
     const dir = await createProject("app", []);
     const result = await add({
       projectDir: dir,
-      module: "extra",
+      modules: ["extra"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -1063,7 +1063,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
     const featuresBefore = await readdir(join(dir, "src/features"));
     const error = await add({
       projectDir: dir,
-      module,
+      modules: [module],
       kitDir: kitCopy,
       install: true,
       runner,
@@ -1153,7 +1153,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
       try {
         await add({
           projectDir: dir,
-          module: "demo",
+          modules: ["demo"],
           kitDir,
           install: true,
           runner,
@@ -1190,7 +1190,7 @@ describe("add: sprzątanie po błędzie I/O", () => {
       try {
         await add({
           projectDir: dir,
-          module: "demo",
+          modules: ["demo"],
           kitDir,
           install: true,
           runner,
@@ -1224,7 +1224,7 @@ describe("add: plik w miejscu katalogu modułu", () => {
     const stateBefore = await readFile(join(dir, ".gato/state.json"), "utf8");
     const error = await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: true,
       runner,
@@ -1270,7 +1270,7 @@ describe("add: ejected files", () => {
     await ejectLoginFile(dir);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -1285,7 +1285,7 @@ describe("add: ejected files", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -1328,7 +1328,7 @@ describe("add: organization setup hint", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -1345,7 +1345,7 @@ describe("add: organization setup hint", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir: kitCopy,
       install: true,
       runner,
@@ -1362,7 +1362,7 @@ describe("add: organization setup hint", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "demo",
+      modules: ["demo"],
       kitDir,
       install: false,
       runner,
@@ -1376,7 +1376,7 @@ describe("add: organization setup hint", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "needs-demo",
+      modules: ["needs-demo"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -1391,7 +1391,7 @@ describe("add: organization setup hint", () => {
     const dir = await createProject("app", []);
     await add({
       projectDir: dir,
-      module: "needs-demo",
+      modules: ["needs-demo"],
       kitDir: kitCopy,
       install: false,
       runner,
@@ -1409,7 +1409,7 @@ describe("add: organization setup hint", () => {
     );
     await add({
       projectDir: dir,
-      module: "needs-demo",
+      modules: ["needs-demo"],
       kitDir,
       install: false,
       runner,
@@ -1425,7 +1425,7 @@ describe("add: organization setup hint", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir: kitCopy,
         install: true,
         runner,
@@ -1441,7 +1441,7 @@ describe("add: organization setup hint", () => {
     await expect(
       add({
         projectDir: dir,
-        module: "demo",
+        modules: ["demo"],
         kitDir: kitCopy,
         install: false,
         runner,

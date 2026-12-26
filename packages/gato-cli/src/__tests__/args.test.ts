@@ -1,3 +1,4 @@
+import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
 import {
   parseAddArgs,
@@ -166,7 +167,7 @@ describe("parseCreateArgs --cli-source", () => {
 describe("parseAddArgs", () => {
   it("sam moduł dostaje wartości domyślne", () => {
     expect(parseAddArgs(["demo"])).toEqual({
-      module: "demo",
+      modules: ["demo"],
       kit: null,
       install: true,
     });
@@ -174,7 +175,7 @@ describe("parseAddArgs", () => {
 
   it("czyta --no-install i --source", () => {
     expect(parseAddArgs(["demo", "--no-install", "--source", "x"])).toEqual({
-      module: "demo",
+      modules: ["demo"],
       kit: "x",
       install: false,
     });
@@ -182,6 +183,50 @@ describe("parseAddArgs", () => {
 
   it("brak modułu zgłasza Specify the module name", () => {
     expect(() => parseAddArgs([])).toThrow("Specify the module name");
+  });
+
+  it("keeps several names in the given order", () => {
+    expect(parseAddArgs(["uploads", "webhooks", "--no-install"])).toEqual({
+      modules: ["uploads", "webhooks"],
+      kit: null,
+      install: false,
+    });
+    expect(parseAddArgs(["webhooks", "uploads", "jobs"]).modules).toEqual([
+      "webhooks",
+      "uploads",
+      "jobs",
+    ]);
+  });
+
+  it("reads options placed before and between the names", () => {
+    expect(
+      parseAddArgs(["--no-install", "uploads", "--source", "x", "webhooks"]),
+    ).toEqual({ modules: ["uploads", "webhooks"], kit: "x", install: false });
+  });
+
+  it("options without a name report Specify the module name", () => {
+    expect(() => parseAddArgs(["--no-install", "--source", "x"])).toThrow(
+      "Specify the module name",
+    );
+  });
+
+  it("an unknown option after the second name is an error", () => {
+    expect(() => parseAddArgs(["uploads", "webhooks", "--force"])).toThrow(
+      "Unknown option: --force",
+    );
+  });
+
+  test.prop([
+    fc.uniqueArray(fc.stringMatching(/^[a-z][a-z0-9-]{0,12}$/), {
+      minLength: 1,
+      maxLength: 6,
+    }),
+  ])("any list of different names comes back unchanged", (names) => {
+    expect(parseAddArgs(names)).toEqual({
+      modules: names,
+      kit: null,
+      install: true,
+    });
   });
 });
 
@@ -322,12 +367,6 @@ describe("parseListArgs", () => {
 });
 
 describe("nadmiarowe argumenty pozycyjne", () => {
-  it("parseAddArgs zgłasza pierwszy nadmiarowy argument", () => {
-    expect(() => parseAddArgs(["auth", "extra"])).toThrow(
-      "Unexpected argument: extra",
-    );
-  });
-
   it("parseRemoveArgs zgłasza pierwszy nadmiarowy argument", () => {
     expect(() => parseRemoveArgs(["auth", "extra"])).toThrow(
       "Unexpected argument: extra",
@@ -346,10 +385,7 @@ describe("nadmiarowe argumenty pozycyjne", () => {
     );
   });
 
-  it("parseAddArgs i parseRemoveArgs przy dwóch nadmiarowych zgłaszają pierwszy z nich", () => {
-    expect(() => parseAddArgs(["auth", "b", "c"])).toThrow(
-      "Unexpected argument: b",
-    );
+  it("parseRemoveArgs przy dwóch nadmiarowych zgłasza pierwszy z nich", () => {
     expect(() => parseRemoveArgs(["auth", "b", "c"])).toThrow(
       "Unexpected argument: b",
     );
