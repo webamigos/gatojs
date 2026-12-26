@@ -1,3 +1,4 @@
+import { keepUntilTestEnds } from "@/test/keep-until-test-ends";
 import { getCollector } from "../instance";
 import type { EntryInput } from "./collector-helpers";
 
@@ -40,11 +41,13 @@ export function devtoolsRequest(
     headers.set("last-event-id", options.lastEventId);
   }
   const base = options.baseUrl ?? "http://localhost:3000";
-  return new Request(`${base}/api/gato/devtools/${path}`, {
-    method: options.method ?? "GET",
-    headers,
-    signal: options.signal,
-  });
+  return keepUntilTestEnds(
+    new Request(`${base}/api/gato/devtools/${path}`, {
+      method: options.method ?? "GET",
+      headers,
+      signal: options.signal,
+    }),
+  );
 }
 
 export function stubDevelopment(

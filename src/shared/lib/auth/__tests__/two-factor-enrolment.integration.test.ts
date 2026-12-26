@@ -313,7 +313,7 @@ async function waitForBlockedOrAnswered(
   await vi.waitFor(
     async () => {
       const { rows } = await client.query(
-        "SELECT count(*)::int AS waiting FROM pg_locks WHERE relation = 'two_factors'::regclass AND NOT granted",
+        "SELECT count(*)::int AS waiting FROM pg_locks WHERE relation = 'two_factors'::regclass AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) AND NOT granted",
       );
       expect(rows[0].waiting + answered()).toBe(2);
     },

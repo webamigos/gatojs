@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import dotenv from "dotenv";
+import "./src/test/wait-for-limit";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
 
