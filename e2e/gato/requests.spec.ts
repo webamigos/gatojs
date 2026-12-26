@@ -1,0 +1,374 @@
+import { randomUUID } from "node:crypto";
+import {
+  expect,
+  test,
+  type Browser,
+  type Locator,
+  type Page,
+} from "@playwright/test";
+import { Client } from "pg";
+import { E2E_ADMIN, E2E_DATABASE_URL } from "../env";
+import { signInThroughApi } from "../helpers";
+
+const REQUESTS = "/en/requests";
+const SUFFIX = randomUUID().slice(0, 8);
+const STATUS_CHANGED =
+  "The status has changed in the meantime. Check it and try again";
+
+interface Person {
+  name: string;
+  email: string;
+}
+
+const ANNA: Person = {
+  name: "Anna Owner",
+  email: `anna-${SUFFIX}@test.pl`,
+};
+const BASIA: Person = {
+  name: "Basia Member",
+  email: `basia-${SUFFIX}@test.pl`,
+};
+const SUPPORT: Person = {
+  name: "Sven Service",
+  email: `sven-${SUFFIX}@test.pl`,
+};
+
+type Cookies = Parameters<ReturnType<Page["context"]>["addCookies"]>[0];
+
+const cookiesOf = new Map<Person, Cookies>();
+
+async function withDb<T>(run: (db: Client) => Promise<T>): Promise<T> {
+  const db = new Client({ connectionString: E2E_DATABASE_URL });
+  await db.connect();
+  try {
+    return await run(db);
+  } finally {
+    await db.end();
+  }
+}
+
+// WHY: the password of the admin is copied, so that no person needs an invitation mail.
+async function addPerson(
+  { name, email }: Person,
+  role: "user" | "superadmin",
+): Promise<string> {
+  const id = randomUUID();
+  await withDb(async (db) => {
+    await db.query(
+      `insert into users (id, name, email, role, email_verified, updated_at)
+       values ($1, $2, $3, $4, true, now())`,
+      [id, name, email, role],
+    );
+    const { rowCount } = await db.query(
+      `insert into accounts (id, account_id, provider_id, user_id, password, updated_at)
+       select gen_random_uuid(), $1::text, 'credential', $1::uuid, a.password, now()
+         from accounts a join users u on u.id = a.user_id
+        where u.email = $2 and a.provider_id = 'credential'`,
+      [id, E2E_ADMIN.email],
+    );
+    expect(rowCount).toBe(1);
+  });
+  return id;
+}
+
+async function addMember(
+  person: Person,
+  role: "owner" | "member",
+): Promise<void> {
+  const userId = await addPerson(person, "user");
+  await withDb(async (db) => {
+    const { rowCount } = await db.query(
+      `insert into members (id, organization_id, user_id, role)
+       select gen_random_uuid(), id, $1, $2 from organizations
+        order by created_at limit 1`,
+      [userId, role],
+    );
+    expect(rowCount).toBe(1);
+  });
+}
+
+async function removeEverything(): Promise<void> {
+  await withDb(async (db) => {
+    await db.query(
+      `delete from status_changes where workflow = 'requests.request'`,
+    );
+    await db.query(`delete from requests`);
+    await db.query(`delete from users where email = any($1)`, [
+      [ANNA.email, BASIA.email, SUPPORT.email],
+    ]);
+  });
+}
+
+async function currentMonth(): Promise<string> {
+  const { rows } = await withDb((db) =>
+    db.query<{ month: string }>(
+      `select to_char(now() at time zone coalesce(timezone, 'UTC'), 'MM/YYYY') as month
+         from organizations order by created_at limit 1`,
+    ),
+  );
+  return rows[0].month;
+}
+
+async function openAs(browser: Browser, person: Person): Promise<Page> {
+  const context = await browser.newContext();
+  await context.addCookies(cookiesOf.get(person) ?? []);
+  const page = await context.newPage();
+  await page.goto(REQUESTS);
+  return page;
+}
+
+function rowOf(page: Page, title: string): Locator {
+  return page
+    .getByRole("table", { name: "Requests" })
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: title, exact: true }) });
+}
+
+function status(scope: Locator, label: string): Locator {
+  return scope.getByText(label, { exact: true });
+}
+
+function changeStatus(scope: Locator): Locator {
+  return scope.getByRole("button", { name: "Change status", exact: true });
+}
+
+async function createRequest(page: Page, title: string): Promise<void> {
+  await expect(async () => {
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
+    await expect(
+      page.getByRole("button", { name: "Add request", exact: true }),
+    ).toBeEnabled({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Add request", exact: true }).click();
+  await expect(status(rowOf(page, title), "Draft")).toBeVisible();
+}
+
+// WHY: a click before the page is hydrated opens nothing, so the click is repeated.
+async function openMenu(page: Page, title: string): Promise<Locator> {
+  const menu = page.getByRole("menu");
+  await expect(async () => {
+    if (!(await menu.isVisible())) {
+      await changeStatus(rowOf(page, title)).click({ timeout: 1_000 });
+    }
+    await expect(menu).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return menu;
+}
+
+async function choose(
+  page: Page,
+  title: string,
+  transition: string,
+): Promise<void> {
+  const menu = await openMenu(page, title);
+  await menu.getByRole("menuitem", { name: transition, exact: true }).click();
+}
+
+async function submittedByBasia(
+  browser: Browser,
+  title: string,
+): Promise<void> {
+  const page = await openAs(browser, BASIA);
+  await createRequest(page, title);
+  await choose(page, title, "Submit");
+  await expect(status(rowOf(page, title), "Submitted")).toBeVisible();
+  await page.context().close();
+}
+
+async function openHistory(page: Page, title: string): Promise<Locator> {
+  await rowOf(page, title)
+    .getByRole("link", { name: /^REQ\// })
+    .click();
+  await expect(page).toHaveURL(/\/en\/requests\/[0-9a-f-]{36}$/);
+  return page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ has: page.locator("time") });
+}
+
+test.describe("requests with a workflow on the overlay build", () => {
+  test.describe.configure({ mode: "serial", timeout: 120_000 });
+  test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.31" } });
+
+  test.beforeAll(async ({ browser, baseURL }) => {
+    test.setTimeout(120_000);
+    await addMember(ANNA, "owner");
+    await addMember(BASIA, "member");
+    await addPerson(SUPPORT, "superadmin");
+    for (const person of [ANNA, BASIA, SUPPORT]) {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await signInThroughApi(page, baseURL!, person.email, E2E_ADMIN.password);
+      cookiesOf.set(person, await context.cookies());
+      await context.close();
+    }
+  });
+
+  test.afterAll(async () => {
+    await removeEverything();
+  });
+
+  test("a new request of Anna has a number of this month and the status Draft", async ({
+    browser,
+  }) => {
+    const month = await currentMonth();
+    const page = await openAs(browser, ANNA);
+
+    await createRequest(page, "Desk");
+
+    const number = rowOf(page, "Desk").getByRole("link", { name: /^REQ\// });
+    await expect(number).toHaveText(new RegExp(`^REQ/\\d+/${month}$`));
+    await page.context().close();
+  });
+
+  test("Basia submits it, and neither Basia nor Anna, who wrote it, is offered Approve", async ({
+    browser,
+  }) => {
+    const basia = await openAs(browser, BASIA);
+    await choose(basia, "Desk", "Submit");
+    await expect(status(rowOf(basia, "Desk"), "Submitted")).toBeVisible();
+
+    const menuOfBasia = await openMenu(basia, "Desk");
+    await expect(menuOfBasia.getByRole("menuitem")).toHaveText([
+      "Cancel request",
+    ]);
+
+    const anna = await openAs(browser, ANNA);
+    const menuOfAnna = await openMenu(anna, "Desk");
+    await expect(menuOfAnna.getByRole("menuitem")).toHaveText([
+      "Cancel request",
+    ]);
+    await basia.context().close();
+    await anna.context().close();
+  });
+
+  test("Anna approves a request of Basia, and the history has three rows", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Chair");
+    const page = await openAs(browser, ANNA);
+
+    await choose(page, "Chair", "Approve");
+    await expect(status(rowOf(page, "Chair"), "Approved")).toBeVisible();
+
+    const history = await openHistory(page, "Chair");
+    await expect(history).toHaveCount(3);
+    await expect(history.nth(0)).toContainText("Approved");
+    await expect(history.nth(0)).toContainText("Anna Owner");
+    await expect(history.nth(1)).toContainText("Submitted");
+    await expect(history.nth(1)).toContainText("Basia Member");
+    await expect(history.nth(2)).toContainText("Created");
+    await expect(history.nth(2)).toContainText("Basia Member");
+    await page.context().close();
+  });
+
+  test("a second tab that still shows the old status cannot cancel an approved request", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Lamp");
+    const first = await openAs(browser, ANNA);
+    const second = await first.context().newPage();
+    await second.goto(REQUESTS);
+    await expect(status(rowOf(second, "Lamp"), "Submitted")).toBeVisible();
+
+    await choose(first, "Lamp", "Approve");
+    await expect(status(rowOf(first, "Lamp"), "Approved")).toBeVisible();
+
+    await choose(second, "Lamp", "Cancel request");
+    const dialog = second.getByRole("dialog", { name: "Cancel request" });
+    await dialog.getByRole("textbox", { name: /^Reason/ }).fill("Duplicate");
+    await dialog
+      .getByRole("button", { name: "Cancel request", exact: true })
+      .click();
+
+    await expect(
+      second.getByText(STATUS_CHANGED, { exact: true }),
+    ).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(status(rowOf(second, "Lamp"), "Approved")).toBeVisible();
+    await first.context().close();
+  });
+
+  test("Anna cannot cancel without a reason, and the reason is in the history", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Shelf");
+    const page = await openAs(browser, ANNA);
+    await choose(page, "Shelf", "Cancel request");
+    const dialog = page.getByRole("dialog", { name: "Cancel request" });
+    const reason = dialog.getByRole("textbox", { name: /^Reason/ });
+    const confirm = dialog.getByRole("button", {
+      name: "Cancel request",
+      exact: true,
+    });
+
+    await confirm.click();
+    await expect(
+      dialog.getByText("Enter a reason", { exact: true }),
+    ).toBeVisible();
+    await expect(reason).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog).toBeVisible();
+
+    await reason.fill("Ordered twice");
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    await expect(status(rowOf(page, "Shelf"), "Cancelled")).toBeVisible();
+    await expect(changeStatus(rowOf(page, "Shelf"))).toHaveCount(0);
+
+    const history = await openHistory(page, "Shelf");
+    await expect(history).toHaveCount(3);
+    await expect(history.nth(0)).toContainText("Cancelled");
+    await expect(history.nth(0)).toContainText("Ordered twice");
+    await page.context().close();
+  });
+
+  test("closing the reason dialog changes nothing and gives the focus back to Change status", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Table");
+    const page = await openAs(browser, ANNA);
+    const dialog = page.getByRole("dialog", { name: "Cancel request" });
+
+    await choose(page, "Table", "Cancel request");
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(changeStatus(rowOf(page, "Table"))).toBeFocused();
+
+    await choose(page, "Table", "Cancel request");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(changeStatus(rowOf(page, "Table"))).toBeFocused();
+    await expect(status(rowOf(page, "Table"), "Submitted")).toBeVisible();
+    await page.context().close();
+  });
+
+  test("a superadmin without a membership confirms service mode first, and the history says Support", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Clock");
+    const page = await openAs(browser, SUPPORT);
+    const serviceMode = page.getByRole("alertdialog", { name: "Service mode" });
+
+    await choose(page, "Clock", "Approve");
+    await serviceMode
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await expect(serviceMode).toBeHidden();
+    await page.reload();
+    await expect(status(rowOf(page, "Clock"), "Submitted")).toBeVisible();
+
+    await choose(page, "Clock", "Approve");
+    await serviceMode
+      .getByRole("button", { name: "Change", exact: true })
+      .click();
+    await expect(status(rowOf(page, "Clock"), "Approved")).toBeVisible();
+
+    const history = await openHistory(page, "Clock");
+    await expect(history).toHaveCount(3);
+    await expect(history.nth(0)).toContainText("Approved");
+    await expect(history.nth(0)).toContainText("Support");
+    await expect(history.nth(0)).not.toContainText("Sven Service");
+    await page.context().close();
+  });
+});

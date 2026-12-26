@@ -105,11 +105,14 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     );
   });
 
-  it("runs the requests fixture for the numbering and all combos, and only for those", () => {
-    expect(comboNamesWithFixture("requests")).toEqual(["numbering", "all"]);
-    expect(combo("numbering", "assemble-fixtures")).toEqual({
-      name: "numbering",
-      modules: "numbering",
+  it("runs the requests fixture for the workflows+numbering and all combos, and only for those", () => {
+    expect(comboNamesWithFixture("requests")).toEqual([
+      "workflows+numbering",
+      "all",
+    ]);
+    expect(combo("workflows+numbering", "assemble-fixtures")).toEqual({
+      name: "workflows+numbering",
+      modules: "workflows,numbering",
       fixtures: "requests",
     });
   });
@@ -195,7 +198,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     expect(combo("storage", "assemble-fixtures")?.fixtures).toBe("reports");
   });
 
-  it.each(["core", "storage", "jobs+audit-logs+uploads", "numbering", "all"])(
+  it.each(["core", "storage", "jobs+audit-logs+uploads", "all"])(
     "gives the assemble-fixtures combo %s the same modules as the assemble combo",
     (name) => {
       const fixtureCombo = combo(name, "assemble-fixtures");
@@ -214,7 +217,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       "core",
       "storage",
       "jobs+audit-logs+uploads",
-      "numbering",
+      "workflows+numbering",
       "all",
     ]);
   });
@@ -305,12 +308,12 @@ describe.skipIf(!existsSync(fixtureManifestPath))(
 );
 
 describe.skipIf(!existsSync(workflowPath))("requests fixture manifest", () => {
-  it("requires only numbering, owns its files and adds its relations", () => {
+  it("requires workflows and numbering, owns its files and adds its relations", () => {
     expect(
       JSON.parse(readFileSync(requestsManifestPath, "utf8")),
     ).toMatchObject({
       name: "requests",
-      requires: ["numbering"],
+      requires: ["workflows", "numbering"],
       files: [
         "prisma/schema/requests.prisma",
         "src/features/requests/**",

@@ -38,6 +38,7 @@ beforeEach(async () => {
     organizationId: world.orgA,
     number: "REQ/9/01/2027",
     title: "Lamp",
+    status: "submitted",
     createdAt: new Date("2027-01-09T10:00:00Z"),
   });
   await seedRequest({
@@ -69,23 +70,27 @@ describe("listRequestsQuery", () => {
       totalPages: 1,
       currentPage: 1,
     });
-    expect(page.items).toEqual([
+    expect(page.items).toHaveLength(3);
+    expect(page.items).toMatchObject([
       {
         id: expect.any(String),
         number: "REQ/10/01/2027",
         title: "Desk",
+        status: "draft",
         createdAt: new Date("2027-01-10T10:00:00Z"),
       },
       {
         id: expect.any(String),
         number: "REQ/9/01/2027",
         title: "Lamp",
+        status: "submitted",
         createdAt: new Date("2027-01-09T10:00:00Z"),
       },
       {
         id: expect.any(String),
         number: "REQ/2/01/2027",
         title: "Desk",
+        status: "draft",
         createdAt: new Date("2027-01-02T10:00:00Z"),
       },
     ]);

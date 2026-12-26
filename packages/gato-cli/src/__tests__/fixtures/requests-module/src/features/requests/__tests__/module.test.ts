@@ -2,19 +2,24 @@ import { describe, expect, it } from "vitest";
 import requestsModule from "../module";
 
 describe("the requests module", () => {
-  it("needs numbering and declares its command", () => {
+  it("needs workflows and numbering and declares its commands", () => {
     expect(requestsModule).toMatchObject({
       key: "requests",
-      requires: ["numbering"],
+      requires: ["workflows", "numbering"],
       roles: ["owner", "admin", "member"],
       routePrefixes: ["/requests"],
-      commands: ["requests.create"],
+      commands: ["requests.create", "requests.transition", "requests.delete"],
     });
   });
 
-  it("lets owners and admins set a number by default, not members", () => {
+  it.each([
+    ["requests.set-number", ["owner", "admin"]],
+    ["requests.submit", ["owner", "admin", "member"]],
+    ["requests.approve", ["owner", "admin"]],
+    ["requests.cancel", ["owner", "admin", "member"]],
+  ])("gives %s to %j by default", (permission, defaultRoles) => {
     expect(requestsModule.permissions).toMatchObject({
-      "requests.set-number": { defaultRoles: ["owner", "admin"] },
+      [permission]: { defaultRoles },
     });
   });
 });

@@ -112,3 +112,58 @@ describe("e2e globalSetup: job queues", () => {
     ]);
   });
 });
+
+describe("e2e globalSetup: the schema of the fixture build", () => {
+  it("pushes the schema in E2E_PRISMA_SCHEMA right after the reset, to the same database", async () => {
+    vi.stubEnv("E2E_PRISMA_SCHEMA", ".e2e-build/prisma/schema");
+    appEnvOverride.values = { DATABASE_URL: E2E_DATABASE };
+
+    await globalSetup();
+
+    const [reset, push, purge] = commandsRun();
+    expect(reset?.slice(0, 2)).toEqual(["npx", "prisma"]);
+    expect(push).toEqual([
+      "npx",
+      "prisma",
+      "db",
+      "push",
+      "--schema",
+      ".e2e-build/prisma/schema",
+    ]);
+    expect(purge?.slice(0, 4)).toEqual([
+      "npm",
+      "run",
+      "--if-present",
+      "jobs:purge",
+    ]);
+    expect(commandsRun()).toHaveLength(4);
+    const [, , options] = vi.mocked(execFileSync).mock.calls[1] ?? [];
+    expect(options).toMatchObject({
+      env: { TARGET_ENV: "e2e", DATABASE_URL: E2E_DATABASE },
+    });
+  });
+
+  it.each([undefined, ""])(
+    "pushes no other schema when E2E_PRISMA_SCHEMA is %j",
+    async (schema) => {
+      vi.stubEnv("E2E_PRISMA_SCHEMA", schema);
+      appEnvOverride.values = { DATABASE_URL: E2E_DATABASE };
+
+      await globalSetup();
+
+      expect(commandsRun()).toHaveLength(3);
+      expect(commandsRun().flat()).not.toContain("--schema");
+    },
+  );
+
+  it("pushes nothing to a database that is not for e2e", async () => {
+    vi.stubEnv("E2E_PRISMA_SCHEMA", ".e2e-build/prisma/schema");
+    appEnvOverride.values = {
+      DATABASE_URL: "postgresql://u:p@localhost:5432/app",
+      TARGET_ENV: "e2e",
+    };
+
+    await expect(globalSetup()).rejects.toThrow(/_e2e/);
+    expect(commandsRun()).toEqual([]);
+  });
+});
