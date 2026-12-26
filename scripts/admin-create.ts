@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { createInterface } from "node:readline/promises";
 import dotenv from "dotenv";
 import type { AdminCreateOptions } from "./lib/admin-create";
+import { printScriptError } from "./lib/print-script-error";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
 
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { adminCreate } = await import("./lib/admin-create");
+  const { adminCreate, AdminCreateError } = await import("./lib/admin-create");
   const { prisma } = await import("@/shared/lib/prisma");
   const { env } = await import("@/env");
   const { defaultLocale } = await import("@/i18n/config");
@@ -75,18 +76,19 @@ async function main(): Promise<void> {
       });
       console.log(`Sign in at ${signInUrl}`);
     }
+  } catch (error) {
+    if (error instanceof AdminCreateError && error.generatedPassword) {
+      console.error(
+        `The user was created. Generated password (shown once): ${error.generatedPassword}`,
+      );
+    }
+    throw error;
   } finally {
     await prisma.$disconnect();
   }
 }
 
-main().catch(async (error: unknown) => {
-  const { AdminCreateError } = await import("./lib/admin-create");
-  if (error instanceof AdminCreateError && error.generatedPassword) {
-    console.error(
-      `The user was created. Generated password (shown once): ${error.generatedPassword}`,
-    );
-  }
-  console.error(error instanceof Error ? error.message : error);
+main().catch((error: unknown) => {
+  printScriptError(error);
   process.exit(1);
 });

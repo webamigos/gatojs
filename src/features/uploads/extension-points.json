@@ -1,6 +1,6 @@
 {
   "stability": "stable",
-  "description": "Organization files on disk or in S3 storage",
+  "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
   "events": {
     "uploads.created": {
       "stability": "experimental",

@@ -305,18 +305,18 @@ Gates: `npm run verify`; `npm run verify --prefix packages/gato-cli`; `npm run t
 
 ## T4. Hints, texts and tests that fit every project
 
-**Branch:** `fix/first-run-hints` · Depends on: none · Status: todo
+**Branch:** `fix/first-run-hints` · Depends on: none · Status: done
 
 Items 9, 14, 15, 7, the Vite part of 16 and the `emailVerification` part of 6.
 
-Versions: `core` patch (0.100.1 after T3); `uploads` 0.14.1 -> 0.14.2.
+Versions: `core` 0.99.9; `uploads` 0.14.1 -> 0.14.2.
 
 Seams:
 
 - `scripts/lib/missing-env-file.ts` (new): `missingEnvFileHint(root: string, env: Record<string, string | undefined>): string | null`.
 - `scripts/dev-database-hint.ts`: prints the hint when there is no `DATABASE_URL`. This runs before `npm run dev`. `main` takes the project folder as `root: string` next to `env`, `probe` and `error`.
-- `scripts/admin-create.ts`, `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: print the hint after the error, in the existing `catch` of `main`. The `catch` of `admin-create.ts` imports `./lib/admin-create` again, which throws the same error a second time and ends in a stack trace: it must print the message without that import.
-- `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: stop when `DATABASE_URL` is unset or blank, before they load Prisma. These three do not read `env` first, and without a connection string the PostgreSQL client takes `PGHOST` and `PGPORT` or `localhost:5432`, so `admin:remove --yes` could change a database that the project never named. `admin-create.ts` stops earlier, on its environment check.
+- `scripts/admin-create.ts`, `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: print the hint after the error, in the existing `catch` of `main` (`scripts/lib/print-script-error.ts`). The `catch` of `admin-create.ts` imports `./lib/admin-create` again, which throws the same error a second time and ends in a stack trace: it must print the message without that import.
+- `admin-remove.ts`, `admin-reset-two-factor.ts`, `setup-organizations.ts`: stop when `DATABASE_URL` is unset or blank, before they load Prisma. The check is `requireDatabaseUrl(env)` in `scripts/lib/missing-env-file.ts`. These three do not read `env` first, and without a connection string the PostgreSQL client takes `PGHOST` and `PGPORT` or `localhost:5432`, so `admin:remove --yes` could change a database that the project never named. `admin-create.ts` stops earlier, on its environment check.
 - `scripts/run-tests.ts`: starts Vitest with `VITE_CONFIG_NATIVE_IGNORE_WARNING=true`, unless the shell already sets it.
 - `src/__tests__/architecture/dotenv-quiet.test.ts`: `git ls-files -z --cached --others --exclude-standard`; the scan of the project is skipped outside a git repository.
 - `src/__tests__/instrumentation.test.ts`: the mock of `@/gato.config` leaves out `auth`. `instrumentation-auth-startup-checks.test.ts` already tests the warnings of `auth` with its own values.
@@ -441,7 +441,7 @@ Counted from 0.99.7 (`core`, taken by #685, which is still open), 0.47.0 (`gato-
 | T1   | 0.99.8  | -          | -                 | -                |
 | T2   | 0.99.9  | -          | -                 | -                |
 | T3   | 0.100.0 | 0.47.1     | 0.6.26            | -                |
-| T4   | 0.100.1 | -          | -                 | `uploads` 0.14.2 |
+| T4   | 0.99.9  | -          | -                 | `uploads` 0.14.2 |
 | T5   | 0.101.0 | -          | -                 | -                |
 | T6   | -       | -          | -                 | `gatojs-docs`    |
 

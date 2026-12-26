@@ -1,6 +1,8 @@
 /* eslint-disable no-console -- a command-line script: the console is its output */
 import { createInterface } from "node:readline/promises";
 import dotenv from "dotenv";
+import { requireDatabaseUrl } from "./lib/missing-env-file";
+import { printScriptError } from "./lib/print-script-error";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
 
@@ -18,6 +20,7 @@ async function confirm(question: string): Promise<boolean> {
 }
 
 async function main(): Promise<void> {
+  requireDatabaseUrl(process.env);
   const { adminRemove, parseAdminRemoveArgs } =
     await import("./lib/admin-remove");
   const { prisma } = await import("@/shared/lib/prisma");
@@ -31,6 +34,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : error);
+  printScriptError(error);
   process.exit(1);
 });

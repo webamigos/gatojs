@@ -24,7 +24,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `numbering` | numbering | experimental | Document numbers in a set format, with a counter per organization, key and period |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
-| `uploads` | uploads | stable | Organization files on disk or in S3 storage |
+| `uploads` | uploads | stable | Files for your features: an upload component and API, on disk or in S3 (no page of its own) |
 | `users` | users | stable | Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request |
 | `webhooks` | webhooks | experimental | Outbound webhooks: organization endpoints with signing secrets for selected events |
 

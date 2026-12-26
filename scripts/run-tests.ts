@@ -144,4 +144,7 @@ async function main([suite, ...args]: string[]): Promise<number> {
   return runWithout(leftOut, suite, args);
 }
 
+// WHY: Vite prints its configLoader warning once per Vitest project; an empty value in the shell brings it back.
+process.env.VITE_CONFIG_NATIVE_IGNORE_WARNING ??= "true";
+
 main(process.argv.slice(2)).then((code) => process.exit(code));
