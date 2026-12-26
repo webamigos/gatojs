@@ -218,6 +218,97 @@ describe("the focus when no transition is left", () => {
   });
 });
 
+function renderPages(first: TransitionView[]) {
+  const action = vi.fn<(input: unknown) => Promise<Answer>>(
+    async () => SUCCESS,
+  );
+  const page = (transitions: TransitionView[], recordId: string) =>
+    inEnglish(
+      <section aria-label="Request">
+        <TransitionActions
+          action={action}
+          recordId={recordId}
+          status="submitted"
+          transitions={transitions}
+        />
+      </section>,
+    );
+  const { rerender } = render(page(first, RECORD_ID));
+  return {
+    action,
+    show: (transitions: TransitionView[], recordId = RECORD_ID) =>
+      rerender(page(transitions, recordId)),
+    user: userEvent.setup(),
+  };
+}
+
+describe("a menu that was not there from the start", () => {
+  it("leaves the focus in its place after the last change", async () => {
+    const { Pages, arrive } = slowPages<Page>(router);
+    const page = (isOffered: boolean) =>
+      inEnglish(
+        <Pages first={SUBMITTED}>
+          {({ status, transitions }) => (
+            <section aria-label="Request">
+              <TransitionActions
+                action={async () => SUCCESS}
+                recordId={RECORD_ID}
+                status={status}
+                transitions={isOffered ? transitions : []}
+              />
+            </section>
+          )}
+        </Pages>,
+      );
+    const { rerender } = render(page(false));
+    const user = userEvent.setup();
+    expect(
+      screen.getByRole("region", { name: "Request" }),
+    ).toBeEmptyDOMElement();
+    rerender(page(true));
+
+    await choose(user, "Approve");
+    await untilRefreshStarted();
+    await arrive(CLOSED);
+
+    expectNoMenu();
+    await expectFocusToSettleOn(placeOfTheMenu);
+  });
+});
+
+describe("an open dialog when a refresh leaves no transition", () => {
+  it("keeps its text and changes the record it was opened for", async () => {
+    const { user, action, show } = renderPages([CANCEL]);
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+
+    show([], "01a27925-0900-7000-8000-000000000002");
+
+    expect(
+      screen.queryByRole("button", { name: "Change status", hidden: true }),
+    ).toBeNull();
+    expect(screen.getByRole("textbox", { name: /^Reason/ })).toHaveValue(
+      "Duplicate",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(action.mock.calls).toStrictEqual([
+      [
+        {
+          recordId: "01a27925-0900-7000-8000-000000000001",
+          transition: "cancel",
+          from: "submitted",
+          reason: "Duplicate",
+        },
+      ],
+    ]);
+  });
+});
+
 const FIRST_ID = "01a27925-0900-7000-8000-000000000011";
 const LEAVING_ID = "01a27925-0900-7000-8000-000000000012";
 const NEXT_ID = "01a27925-0900-7000-8000-000000000013";
