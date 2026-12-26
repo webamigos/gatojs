@@ -317,7 +317,7 @@ Gates: `npm run verify`; `npm run verify --prefix packages/gato-cli`; `npm run t
 
 Items 9, 14, 15, 7, the Vite part of 16 and the `emailVerification` part of 6.
 
-Versions: `core` 0.99.9; `uploads` 0.14.1 -> 0.14.2.
+Versions: `core` 0.99.8, in one pull request with T1; `uploads` 0.14.1 -> 0.14.2.
 
 Seams:
 
@@ -449,7 +449,7 @@ Counted from 0.99.7 (`core`, taken by #685, which is still open), 0.47.0 (`gato-
 | T1   | 0.99.8  | -          | -                 | -                |
 | T2   | 0.99.9  | -          | -                 | -                |
 | T3   | 0.100.0 | 0.47.1     | 0.6.26            | -                |
-| T4   | 0.99.9  | -          | -                 | `uploads` 0.14.2 |
+| T4   | 0.99.8  | -          | -                 | `uploads` 0.14.2 |
 | T5   | 0.101.0 | -          | -                 | -                |
 | T6   | -       | -          | -                 | `gatojs-docs`    |
 
