@@ -17,10 +17,12 @@ import type { StatusTransition } from "../../contracts/transition.schemas";
 import {
   answerServiceMode,
   choose,
+  isOff,
   menuButton,
   openDialog,
   ORGANIZATION_ID,
   RECORD_ID,
+  refusal,
   renderActions,
   SUCCESS,
 } from "./transition-actions-fixture";
@@ -370,6 +372,91 @@ describe("a transition with a reason in service mode", () => {
         { serviceModeConfirmed: true, organizationId: ORGANIZATION_ID },
       ],
     ]);
+  });
+});
+
+describe("a dialog whose page shows another record in the meantime", () => {
+  it("changes the record it was opened for", async () => {
+    const { user, action, showRecord } = renderActions();
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+
+    showRecord("01a27925-0900-7000-8000-000000000002");
+    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action.mock.calls[0]?.[0]).toStrictEqual({
+      recordId: "01a27925-0900-7000-8000-000000000001",
+      transition: "cancel",
+      from: "submitted",
+      reason: "Duplicate",
+    });
+  });
+});
+
+describe("a refusal after a reason was entered", () => {
+  it.each([
+    "workflows.status-changed",
+    "workflows.transition-not-allowed",
+    "workflows.record-not-found",
+    "core.denied",
+    "core.impersonation-blocked",
+  ])("closes the dialog for %s, where a retry cannot help", async (code) => {
+    const { user, action, onChanged } = renderActions();
+    action.mockResolvedValue(refusal(code, "Refused by the server"));
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+
+    await untilClosed();
+    expect(toast.error.mock.calls).toEqual([["Refused by the server"]]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(onChanged).not.toHaveBeenCalled();
+    await expectFocusToSettleOn(() => menuButton());
+  });
+
+  it.each([
+    "workflows.reason-required",
+    "core.service-mode-confirmation-required",
+    "requests.transition-failed",
+    undefined,
+  ])("keeps the dialog and its text for the code %s", async (code) => {
+    const { user, action, onChanged } = renderActions();
+    action.mockResolvedValueOnce(refusal(code, "Refused by the server"));
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(toast.error.mock.calls).toEqual([["Refused by the server"]]);
+    expect(onChanged).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        isOff(screen.getByRole("button", { name: "Cancel request" })),
+      ).toBe(false),
+    );
+    expect(screen.getByRole("textbox", { name: /^Reason/ })).toHaveValue(
+      "Duplicate",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Cancel request" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...CANCEL_INPUT, reason: "Duplicate" }],
+      [{ ...CANCEL_INPUT, reason: "Duplicate" }],
+    ]);
+    expect(toast.success.mock.calls).toEqual([["Status changed"]]);
   });
 });
 

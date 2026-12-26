@@ -46,6 +46,7 @@ import {
   APPROVE,
   CANCEL,
   choose,
+  isOff,
   menuButton,
   ORGANIZATION_ID,
   RECORD_ID,
@@ -63,10 +64,6 @@ beforeEach(() => {
 afterEach(() => {
   stopFocusing();
 });
-
-function isOff(element: HTMLElement): boolean {
-  return element.matches(":disabled, [aria-disabled='true']");
-}
 
 describe("the menu of transitions", () => {
   it("is not there without transitions", () => {

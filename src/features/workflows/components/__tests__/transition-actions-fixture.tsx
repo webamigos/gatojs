@@ -63,16 +63,18 @@ export function renderActions({
   transitions = [APPROVE, CANCEL, RETURN, DISCARD],
   status = "submitted",
   listens = true,
+  recordLabel,
 }: {
   locale?: WorkflowLocale;
   serviceMode?: boolean;
   transitions?: TransitionView[];
   status?: string;
   listens?: boolean;
+  recordLabel?: string;
 } = {}) {
   const action = vi.fn<Action>(async () => SUCCESS);
   const onChanged = vi.fn();
-  const page = (shownStatus: string) => (
+  const page = (shownStatus: string, shownRecord = RECORD_ID) => (
     <TestIntlProvider locale={locale} messages={workflowMessages[locale]}>
       <ServiceModeProvider
         active={serviceMode}
@@ -81,7 +83,8 @@ export function renderActions({
       >
         <TransitionActions
           action={action}
-          recordId={RECORD_ID}
+          recordId={shownRecord}
+          recordLabel={recordLabel}
           status={shownStatus}
           transitions={transitions}
           onChanged={listens ? onChanged : undefined}
@@ -95,8 +98,20 @@ export function renderActions({
     onChanged,
     container,
     showStatus: (next: string) => rerender(page(next)),
+    showRecord: (next: string) => rerender(page(status, next)),
     user: userEvent.setup(),
   };
+}
+
+export function refusal(
+  code: string | undefined,
+  error: string,
+): OperationResult<StatusTransition> {
+  return { success: false, code, error };
+}
+
+export function isOff(element: HTMLElement): boolean {
+  return element.matches(":disabled, [aria-disabled='true']");
 }
 
 type User = ReturnType<typeof userEvent.setup>;

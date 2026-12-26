@@ -22,6 +22,10 @@ function typesOnly(_check: () => unknown): void {
   expectTypeOf(_check).toBeFunction();
 }
 
+type Views = Awaited<ReturnType<typeof getStatusViews>>;
+
+declare const views: Views;
+declare const show: typeof statusView;
 declare const list: typeof availableTransitions;
 declare const workflow: Request;
 declare const person: OrgContext;
@@ -60,10 +64,17 @@ describe("the read API at compile time", () => {
   it("gives the views of the statuses of any workflow", () => {
     expectTypeOf<Request>().toExtend<Parameters<typeof getStatusViews>[0]>();
     expectTypeOf<ReturnType<typeof getStatusViews>>().toEqualTypeOf<
-      Promise<Record<string, StatusView>>
+      Promise<Partial<Record<string, StatusView>>>
     >();
+    expectTypeOf<Views>().toExtend<Parameters<typeof statusView>[0]>();
     expectTypeOf<Parameters<typeof statusView>[1]>().toEqualTypeOf<string>();
     expectTypeOf<ReturnType<typeof statusView>>().toEqualTypeOf<StatusView>();
+  });
+
+  it("does not let a page read the view of a status without a check", () => {
+    // @ts-expect-error a status that was renamed in the definition has no view
+    typesOnly(() => views[record.status].label);
+    typesOnly(() => show(views, record.status).label);
   });
 
   it("gives rows of the history that keep the kinds of the actor apart", () => {
