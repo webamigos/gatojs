@@ -55,6 +55,10 @@ vi.mock("@/i18n/routing", () => ({
     </a>
   ),
 }));
+vi.mock(
+  "@/features/organizations/services/queries/get-joined-invitation-query",
+  () => ({ hasJoinedByInvitation: vi.fn(async () => false) }),
+);
 vi.mock("@/features/organizations/components/accept-invitation-button", () => ({
   AcceptInvitationButton: ({ invitationId }: { invitationId: string }) => (
     <button type="button" data-invitation-id={invitationId}>

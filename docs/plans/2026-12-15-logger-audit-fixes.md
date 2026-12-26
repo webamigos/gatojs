@@ -191,7 +191,7 @@ Seams:
 - `scripts/lib/admin-create.ts`: `AdminCreateOptions` gains `interactive: boolean`. `ensureUser`, when it would create a user with no password and `interactive` is `false`, throws `new AdminCreateError(NO_TERMINAL_PASSWORD_MESSAGE, null)` before `auth.api.createUser`; `export const NO_TERMINAL_PASSWORD_MESSAGE = "No terminal to show a generated password: pass --password or set ADMIN_PASSWORD"`.
 - `scripts/admin-create.ts`: passes `interactive: process.stdout.isTTY === true`.
 - `src/features/users/components/user-table-slot-columns.tsx`: `isUsableColumn` is `isColumnContribution` (no `console.error`, no `eslint-disable`).
-- New core test `src/features/users/__tests__/column-contributions.test.ts`: every contribution to `users.table.columns` in `clientModuleSlots` (`@/modules.client.generated`) passes `isColumnContribution`, and the failure message names the contribution id. Generic over whatever modules are installed, so it holds in generated projects.
+- New core test `src/features/users/__tests__/column-contributions.project.test.ts`: every contribution to `users.table.columns` in `clientModuleSlots` (`@/modules.client.generated`) passes `isColumnContribution`, and the failure message names the contribution id. Generic over whatever modules are installed, so it holds in generated projects.
 - Docs: `AGENTS.md:200` -> "(without `--password` the password is generated and printed once, only to a terminal; without one pass `--password` or `ADMIN_PASSWORD`)"; `docs/self-hosting.md:161` the same sentence.
 
 ### Behaviors
@@ -218,7 +218,7 @@ Seams:
 - `interactive` check removed or inverted -> 5, 6; check placed after `createUser` -> 5 (`createUser` not called); check applied to a provided password -> 7; applied to an existing user -> 8.
 - `console.error` kept -> 10.
 
-Files the test-writer touches: `src/features/jobs/runtime/__tests__/worker-client.test.ts`, `scripts/lib/__tests__/admin-create.test.ts` (mocks `@/shared/config/project` as today), `scripts/lib/__tests__/admin-create-cli.test.ts` (new), `src/features/users/components/__tests__/user-table-slot-columns.test.tsx`, `src/features/users/__tests__/column-contributions.test.ts` (new, owned by core `src/features/users/**`).
+Files the test-writer touches: `src/features/jobs/runtime/__tests__/worker-client.test.ts`, `scripts/lib/__tests__/admin-create.test.ts` (mocks `@/shared/config/project` as today), `scripts/lib/__tests__/admin-create-cli.test.ts` (new), `src/features/users/components/__tests__/user-table-slot-columns.test.tsx`, `src/features/users/__tests__/column-contributions.project.test.ts` (new, owned by core `src/features/users/**`).
 
 Gates: `npm run verify`; `npm run worker:build`; `npm run test:integration`; `npm run test:e2e` once at the end (globalSetup runs `admin:create`); `npm run test:mutation:task -- src/features/jobs/runtime/worker-client.ts,scripts/lib/admin-create.ts,src/features/users/components/user-table-slot-columns.tsx`; `npm run test:mutation:gate`; `npm run gato -- doctor --files` (new test files owned); the `gato-code-review` skill.
 

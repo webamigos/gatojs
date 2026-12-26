@@ -42,6 +42,10 @@ vi.mock("@/server-registry.generated", () => ({
     return state.config;
   },
 }));
+vi.mock(
+  "@/features/organizations/services/queries/get-joined-invitation-query",
+  () => ({ hasJoinedByInvitation: vi.fn(async () => false) }),
+);
 vi.mock("@/features/organizations/components/accept-invitation-button", () => ({
   AcceptInvitationButton: () => null,
 }));

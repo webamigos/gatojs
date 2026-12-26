@@ -18,6 +18,26 @@ describe("legalConfigSchema", () => {
     });
   });
 
+  it("fills the defaults for fields set to undefined and drops unknown fields", () => {
+    const result = legalConfigSchema.safeParse({
+      cookieCategories: [],
+      consentVersion: 1,
+      termsVersion: undefined,
+      consentCookieName: undefined,
+      consentMaxAgeDays: undefined,
+      cookieDomain: "example.com",
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toEqual({
+      cookieCategories: [],
+      consentVersion: 1,
+      termsVersion: 1,
+      consentCookieName: "cookie_consent",
+      consentMaxAgeDays: 180,
+    });
+  });
+
   it("keeps the given categories, name and lifetime", () => {
     const result = legalConfigSchema.safeParse({
       cookieCategories: ["analytics", "marketing"],
@@ -63,6 +83,15 @@ describe("legalConfigSchema", () => {
     ["a fractional lifetime", { consentMaxAgeDays: 1.5 }],
     ["a negative lifetime", { consentMaxAgeDays: -1 }],
     ["consent version 0", { consentVersion: 0 }],
+    [
+      "a consent version above the safe integers",
+      { consentVersion: 9007199254740992 },
+    ],
+    ["an infinite consent version", { consentVersion: Infinity }],
+    ["a consent version given as text", { consentVersion: "1" }],
+    ["a lifetime given as text", { consentMaxAgeDays: "30" }],
+    ["a lifetime of 395.5 days", { consentMaxAgeDays: 395.5 }],
+    ["a name with a trailing line break", { consentCookieName: "a\n" }],
     ["a fractional consent version", { consentVersion: 1.5 }],
     ["an unknown category", { cookieCategories: ["tracking"] }],
     ["a duplicate category", { cookieCategories: ["analytics", "analytics"] }],
@@ -75,6 +104,37 @@ describe("legalConfigSchema", () => {
       }).success,
     ).toBe(false);
   });
+});
+
+describe("legalConfigSchema cookie category issues", () => {
+  it.each([
+    [
+      "an unknown category",
+      ["analytics", "tracking"],
+      "unknown cookie category: tracking",
+    ],
+    [
+      "a duplicate category",
+      ["analytics", "analytics"],
+      "duplicate cookie category: analytics",
+    ],
+  ])(
+    "reports %s as a custom issue on its position",
+    (_label, cookieCategories, message) => {
+      const result = legalConfigSchema.safeParse({
+        cookieCategories,
+        consentVersion: 1,
+      });
+
+      expect(
+        result.error?.issues.map(({ code, path, message }) => ({
+          code,
+          path,
+          message,
+        })),
+      ).toEqual([{ code: "custom", path: ["cookieCategories", 1], message }]);
+    },
+  );
 });
 
 describe("legalConfigSchema reserved cookie names", () => {

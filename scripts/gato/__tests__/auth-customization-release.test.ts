@@ -15,13 +15,13 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the auth customization release", () => {
-  it("has core at 0.93.0", () => {
+  it("has core at 0.99.2", () => {
     expect(json("gato/modules/core.json").version).toBe("0.99.2");
   });
 
-  it("has legal at 0.3.2 requiring core 0.91.2 or newer", () => {
+  it("has legal at 0.3.3 requiring core 0.91.2 or newer", () => {
     const legal = json("gato/modules/legal.json");
-    expect(legal.version).toBe("0.3.2");
+    expect(legal.version).toBe("0.3.3");
     expect(legal.requiresCore).toBe(">=0.91.2");
   });
 
@@ -29,15 +29,15 @@ describe("the versions of the auth customization release", () => {
     expect(json("packages/env/package.json").version).toBe("0.11.1");
   });
 
-  it("has gato-cli at 0.43.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.45.0");
+  it("has gato-cli at 0.46.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.46.0");
   });
 
-  it("has create-gato-app at 0.6.20 pinning gato-cli 0.43.1", () => {
+  it("has create-gato-app at 0.6.23 pinning gato-cli 0.46.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.22");
+    expect(creator.version).toBe("0.6.23");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.45.0",
+      "0.46.0",
     );
   });
 
@@ -46,16 +46,16 @@ describe("the versions of the auth customization release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(27);
   });
 
-  it("records core 0.93.0 and legal 0.3.2 in the repository's state", () => {
+  it("records core 0.99.2 and legal 0.3.3 in the repository's state", () => {
     const modules = moduleVersions();
     expect(modules.core.version).toBe("0.99.2");
-    expect(modules.legal.version).toBe("0.3.2");
+    expect(modules.legal.version).toBe("0.3.3");
   });
 
   it("leaves the unrelated modules on their versions", () => {
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.4");
-    expect(json("gato/modules/uploads.json").version).toBe("0.14.0");
+    expect(json("gato/modules/uploads.json").version).toBe("0.14.1");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.14.1");
-    expect(json("gato/modules/jobs.json").version).toBe("0.15.10");
+    expect(json("gato/modules/jobs.json").version).toBe("0.15.11");
   });
 });

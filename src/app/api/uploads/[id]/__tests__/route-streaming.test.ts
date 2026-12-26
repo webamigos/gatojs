@@ -62,6 +62,7 @@ import {
   createInMemoryStorage,
   useInMemoryStorage as installStorage,
 } from "@/features/storage/testing";
+import { keepUntilTestEnds } from "@/test/keep-until-test-ends";
 import { GET } from "../route";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -113,10 +114,13 @@ function objectThatStopsAfterThreeBytes(): ReadableStream<Uint8Array> {
   );
 }
 
-function get(id = UPLOAD_ID, signal?: AbortSignal): Promise<Response> {
-  return GET(new Request(`http://localhost/api/uploads/${id}`, { signal }), {
-    params: Promise.resolve({ id }),
-  });
+async function get(id = UPLOAD_ID, signal?: AbortSignal): Promise<Response> {
+  const request = keepUntilTestEnds(
+    new Request(`http://localhost/api/uploads/${id}`, { signal }),
+  );
+  return keepUntilTestEnds(
+    await GET(request, { params: Promise.resolve({ id }) }),
+  );
 }
 
 function openStorageSlowly(

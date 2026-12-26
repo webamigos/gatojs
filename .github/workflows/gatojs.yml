@@ -335,7 +335,14 @@ jobs:
 
       - name: Verify project
         working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          GATO_ALL_TESTS: "true"
         run: npm run verify
+
+      - name: The default npm test of a project
+        if: matrix.combo.name == 'core'
+        working-directory: ${{ runner.temp }}/matrix-app
+        run: npm test
 
       - name: The browser build has fewer than 200 JavaScript files
         working-directory: ${{ runner.temp }}/matrix-app
@@ -384,6 +391,7 @@ jobs:
           INTEGRATION_REDIS_URL: redis://localhost:6379/15
           INTEGRATION_S3_ENDPOINT: http://localhost:9000
           INTEGRATION_S3_BUCKET: matrix-app-uploads
+          GATO_ALL_TESTS: "true"
         run: npm run test:integration
 
       - name: Docker image builds
@@ -700,6 +708,8 @@ jobs:
 
       - name: Verify project
         working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          GATO_ALL_TESTS: "true"
         run: npm run verify
 
       - name: Start Mailpit for e2e

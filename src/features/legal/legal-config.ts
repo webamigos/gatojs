@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import {
   COOKIE_CATEGORIES,
   DEFAULT_CONSENT_COOKIE_NAME,
@@ -38,7 +38,7 @@ const FAIL_CLOSED_CONFIG: ResolvedLegalConfig = {
   consentMaxAgeDays: DEFAULT_CONSENT_MAX_AGE_DAYS,
 };
 
-function describeProblems(error: z.ZodError): string {
+function describeProblems(error: z.core.$ZodError): string {
   return error.issues
     .map((issue) => {
       const field = issue.path.length === 0 ? "(root)" : issue.path.join(".");

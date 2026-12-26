@@ -63,7 +63,7 @@ The optional module `webhooks` (`src/features/webhooks/`, needs `jobs` and `encr
 `checkOutboundUrl` checks an address when it is saved, without any network access. `safeFetch` checks it again on every send, in the worker.
 
 - **Address:** `https:` (`http:` only when `TARGET_ENV` is `local` or `test`), at most 2,048 characters, no user info, no fragment, a public IP address or a name with a dot that is not local (`.localhost`, `.local`, `.internal`, `.home.arpa`). The port is 443 or 1024 and above, without 8080; `http:` may also use 80 and 8080.
-- **DNS:** every send resolves the name again and is refused when any answer is a blocked address. The connection goes to the address that was checked, so a DNS answer that changes in between has no effect. The names are resolved over DNS directly; with `allowPrivateNetworks` the resolver of the operating system is used, so `/etc/hosts` and local search rules count too.
+- **DNS:** every send resolves the name again and is refused when any answer is a blocked address. The connection goes only to the addresses that were checked (Node tries at most four of them in turn), so a DNS answer that changes in between has no effect. The names are resolved over DNS directly; with `allowPrivateNetworks` the resolver of the operating system is used, so `/etc/hosts` and local search rules count too.
 - **Blocked:** everything that is not public, plus the metadata and platform addresses of cloud providers. The list is in `src/shared/lib/outbound/blocked-address.ts`.
 - **Limits:** 5 seconds to connect, 15 seconds in total, 64 KB of response. The log keeps the first 1,024 characters of the response and removes a signature that the receiver sent back. The certificate is always checked, also with `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 - **Operator policy:** `security.outbound` in `src/gato.config.ts`. `allowedHosts` limits the hosts (`example.com`, or `*.example.com` for its subdomains). An empty list refuses new addresses and every send. `allowPrivateNetworks: true` opens private ranges for an intranet, but never loopback, link-local or metadata addresses, and the worker logs a warning at startup.
@@ -116,7 +116,7 @@ The optional module `webhooks` (`src/features/webhooks/`, needs `jobs` and `encr
 
 - Tests of the module: `src/features/webhooks/`, in the `__tests__` directories (unit tests, and integration tests on Postgres and Redis with two organizations). The scenarios of the delivery pipeline run on both.
 - Tests of the core parts: `src/shared/lib/outbound/__tests__/`, `src/shared/lib/signing/__tests__/` and `src/shared/lib/tenant-scope/__tests__/organization-lock*.test.ts`.
-- The event list and the payloads: `src/shared/lib/events/__tests__/webhook-events-registry.test.ts`, `src/shared/lib/events/__tests__/webhook-schemas-contract.test.ts` and `scripts/gato/__tests__/webhook-schemas-release-baseline.test.ts`.
+- The event list and the payloads: `src/shared/lib/events/__tests__/webhook-events-registry.test.ts`, `src/shared/lib/events/__tests__/webhook-events-registry.project.test.ts`, `src/shared/lib/events/__tests__/webhook-schemas-contract.project.test.ts` and `scripts/gato/__tests__/webhook-schemas-release-baseline.test.ts`.
 - `src/features/webhooks/services/` and `src/features/webhooks/contracts/webhook.schemas.ts` are on the critical list of `mutation-gate.json`.
 - Convention only: that new code uses `safeFetch` for a user-supplied address. The `gato-security-review` skill asks for it.
 

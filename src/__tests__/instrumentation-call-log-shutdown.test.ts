@@ -21,6 +21,11 @@ const { createMany, deleteMany, events, installed } = vi.hoisted(() => ({
   installed: [] as { steps: readonly ShutdownFlushStep[]; timeoutMs: number }[],
 }));
 
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled(await importOriginal());
+});
+
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { apiCallLog: { createMany, deleteMany } },
   authPrisma: {},
@@ -43,6 +48,7 @@ import { recordCall } from "@/shared/lib/call-log";
 import type { CallRow } from "@/shared/lib/call-log/call-record";
 import { recordOf } from "@/shared/lib/call-log/__tests__/call-log.fixture";
 import { logger } from "@/shared/lib/logger";
+import { clearProjectEnv } from "@/test/project-env";
 
 function stubValidEnv() {
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
@@ -84,6 +90,10 @@ function recordSixRows() {
     recordCall(recordOf({ outcome: "rate_limited", refusal: true })),
   );
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 beforeAll(async () => {
   await import("@gatojs/env");

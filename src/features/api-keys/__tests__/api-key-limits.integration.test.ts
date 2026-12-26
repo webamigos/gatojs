@@ -13,6 +13,30 @@ import {
   vi,
 } from "vitest";
 
+type SharedLimiter = typeof import("@/shared/lib/rate-limit/shared-limiter");
+type LimiterOptions = Parameters<SharedLimiter["createSharedLimiter"]>[0];
+
+const PATIENT_WAIT_MS = 15_000;
+
+const { redisWait } = vi.hoisted(() => ({
+  redisWait: { ms: undefined as number | undefined },
+}));
+
+// WHY: after 100 ms without an answer of Redis the app counts in its own memory. On a busy
+// machine that hides whether the count is shared, so the cases that need Redis wait longer.
+vi.mock(
+  "@/shared/lib/rate-limit/shared-limiter",
+  async (importOriginal: () => Promise<SharedLimiter>) => {
+    const { createSharedLimiter } = await importOriginal();
+    return {
+      createSharedLimiter: (options: LimiterOptions) =>
+        createSharedLimiter({
+          ...options,
+          waitMs: redisWait.ms ?? options.waitMs,
+        }),
+    };
+  },
+);
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Limits test", slug: "api-key-limits-test" },
 }));
@@ -70,8 +94,14 @@ async function startProcess(name: string): Promise<AppCopy> {
   }
 }
 
-async function connect(copy: AppCopy): Promise<void> {
-  await (await copy.getRedisClient())?.ping();
+async function connectPatiently(copy: AppCopy): Promise<void> {
+  redisWait.ms = PATIENT_WAIT_MS;
+  const client = await copy.getRedisClient();
+  if (client === null) {
+    throw new Error("a copy of the app has no Redis");
+  }
+  client.options.commandTimeout = PATIENT_WAIT_MS;
+  await client.ping();
 }
 
 function requestOf(key: string): Request {
@@ -150,6 +180,7 @@ afterEach(async () => {
     await copy.prisma.$disconnect();
   }
   copies = [];
+  redisWait.ms = undefined;
   vi.unstubAllEnvs();
   await removeCounters();
 });
@@ -164,8 +195,8 @@ describe.skipIf(!REDIS_URL)("the limit of a key over two processes", () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "10");
     const first = await startProcess("shared-redis-first");
     const second = await startProcess("shared-redis-second");
-    await connect(first);
-    await connect(second);
+    await connectPatiently(first);
+    await connectPatiently(second);
 
     const results = await Promise.all([
       ...callFrom(first, 20),
@@ -219,7 +250,7 @@ describe.skipIf(!REDIS_URL)("GET /api/v1/organization over the limit", () => {
   it("answers 429 for the key of A and still 200 for the key of B", async () => {
     vi.stubEnv("API_RATE_LIMIT_PER_MINUTE", "3");
     const app = await startProcess("two-keys");
-    await connect(app);
+    await connectPatiently(app);
     for (let index = 0; index < 3; index += 1) {
       expect((await app.GET(requestOf(KEY_A))).status).toBe(200);
     }

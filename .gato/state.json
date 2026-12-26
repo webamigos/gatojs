@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.141.1",
+  "gatoVersion": "0.143.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 27,
   "project": {
@@ -384,13 +384,13 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.10",
+      "version": "0.15.11",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.10",
+        "version": "0.15.11",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
-        "requiresCore": ">=0.94.0",
+        "requiresCore": ">=0.99.0",
         "files": [
           "prisma/schema/jobs.prisma",
           "src/features/jobs/**",
@@ -497,10 +497,10 @@
       "files": {}
     },
     "legal": {
-      "version": "0.3.2",
+      "version": "0.3.3",
       "manifest": {
         "name": "legal",
-        "version": "0.3.2",
+        "version": "0.3.3",
         "description": "Public terms and privacy pages and an opt-in cookie consent banner",
         "requires": [],
         "requiresCore": ">=0.91.2",
@@ -597,13 +597,13 @@
       "files": {}
     },
     "mcp": {
-      "version": "0.1.1",
+      "version": "0.1.2",
       "manifest": {
         "name": "mcp",
-        "version": "0.1.1",
+        "version": "0.1.2",
         "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
         "requires": [],
-        "requiresCore": ">=0.93.1",
+        "requiresCore": ">=0.99.0",
         "files": [
           "prisma/schema/mcp.prisma",
           "src/app/[locale]/(auth)/oauth/**",
@@ -787,10 +787,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.14.0",
+      "version": "0.14.1",
       "manifest": {
         "name": "uploads",
-        "version": "0.14.0",
+        "version": "0.14.1",
         "description": "Organization files on disk or in S3 storage",
         "requires": [
           "storage"
@@ -827,16 +827,16 @@
       "files": {}
     },
     "webhooks": {
-      "version": "0.1.5",
+      "version": "0.1.6",
       "manifest": {
         "name": "webhooks",
-        "version": "0.1.5",
+        "version": "0.1.6",
         "description": "Outbound webhooks: organization endpoints with sealed signing secrets that receive selected events",
         "requires": [
           "jobs",
           "encryption"
         ],
-        "requiresCore": ">=0.83.0",
+        "requiresCore": ">=0.99.0",
         "files": [
           "prisma/schema/webhooks.prisma",
           "src/features/webhooks/**",

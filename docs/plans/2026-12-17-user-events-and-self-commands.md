@@ -239,7 +239,7 @@ Seams:
 - `src/shared/lib/devtools/kinds.ts`: `rejected` gains `"scope-mismatch"`; devtools messages in `src/features/devtools/client/messages/{pl,en}.json`.
 - `src/shared/lib/events/core-events.ts`: declares, with `userEvent(...)`: `account.profile-updated` `{ userId: z.string(), fields: z.array(z.string()).min(1) }`; `account.password-changed` `{ userId: z.string(), method: z.enum(["change", "reset"]), otherSessionsRevoked: z.boolean() }`; `users.role-changed` `{ userId: z.string(), previousRole: z.enum(["user", "admin", "superadmin"]), role: z.enum(["user", "admin", "superadmin"]) }` (decision 2). The five existing `users.*` events are not touched here (T3).
 - `src/features/account/extension-points.json`: `events` `account.profile-updated`, `account.password-changed` (stable, descriptions say "user-scoped: organizationId is null"); `src/features/users/extension-points.json`: `events` `users.role-changed`.
-- `src/shared/lib/events/__tests__/queued-scope-registry.test.ts` (test-writer): applies `queuedScopeProblems` to the real `coreEvents`, `moduleEvents`, `moduleSubscribers`, `moduleJobs` and expects `[]`.
+- `src/shared/lib/events/__tests__/queued-scope-registry.project.test.ts` (test-writer): applies `queuedScopeProblems` to the real `coreEvents`, `moduleEvents`, `moduleSubscribers`, `moduleJobs` and expects `[]`.
 
 ### Behaviors
 
@@ -720,7 +720,7 @@ Seams:
 
 1. `gato update` from the previous release on a fixture project -> the schema gains `AccountAuditLog` and the two `User` relations; `npm run verify` in the fixture is green.
 2. The previous `gato-cli` on the new `gatoFormat` -> exits with the existing `update gato-cli` message.
-3. A fixture project with a queued subscriber of `users.banned` pointing at an `organization` job -> its `npm test` fails at `queued-scope-registry.test.ts` with the T1 behavior 6 line.
+3. A fixture project with a queued subscriber of `users.banned` pointing at an `organization` job -> its `npm test` fails at `queued-scope-registry.project.test.ts` with the T1 behavior 6 line.
 
 ### Mutations to kill
 

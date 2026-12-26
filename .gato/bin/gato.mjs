@@ -25693,6 +25693,32 @@ function legacyTargetMessage(version2) {
   return `GatoJS ${version2} uses the .wa/ layout; update to ${FIRST_GATO_VERSION} or later`;
 }
 
+// src/update/duplicate-scripts.ts
+var CONFLICT_BLOCK = /^<{7}[\s\S]*?^>{7}.*$/gm;
+var TOKEN = /"(?:[^"\\]|\\.)*"|[{}[\]:,]|[^\s"{}[\]:,]+/g;
+function duplicateScripts(packageJson) {
+  const tokens = packageJson.replace(CONFLICT_BLOCK, "").match(TOKEN) ?? [];
+  const open2 = [];
+  const names = [];
+  let key = "";
+  for (const [index, token] of tokens.entries()) {
+    if (token === "{" || token === "[") {
+      open2.push(key);
+      key = "";
+    } else if (token === "}" || token === "]") {
+      open2.pop();
+    } else if (tokens[index + 1] === ":") {
+      key = token.slice(1, -1);
+      if (open2.length === 2 && open2[1] === "scripts") {
+        names.push(key);
+      }
+    }
+  }
+  return [
+    ...new Set(names.filter((name, index) => names.indexOf(name) !== index))
+  ];
+}
+
 // src/update/new-modules.ts
 function newRequiredModules(input2) {
   const byName = new Map(
@@ -25940,6 +25966,7 @@ var PERMISSION_BITS2 = 511;
 var MANAGED2 = "managed";
 var FIRST_GATO_FORMAT3 = 13;
 var GATO_DIR = ".gato";
+var ALL_TESTS_HINT = "Run npm run test:all once: it also runs the tests of GatoJS";
 var UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 function checkVersions(current, target) {
   const order = compareVersions(target, current);
@@ -26154,6 +26181,18 @@ function onlyPackageJson(snapshot) {
     files: new Map(file2 === void 0 ? [] : [[PACKAGE_JSON4, file2]])
   };
 }
+function scriptsToChoose(plan) {
+  const content = plan.files.find(({ path: path2 }) => path2 === PACKAGE_JSON4)?.content;
+  return content ? duplicateScripts(content.toString("utf8")) : [];
+}
+function withConflictInPackageJson(plan) {
+  return {
+    ...plan,
+    files: plan.files.map(
+      (file2) => file2.path === PACKAGE_JSON4 ? { ...file2, action: "conflict" } : file2
+    )
+  };
+}
 async function planKeepingCli(input2) {
   const plan = await planUpdate(input2);
   const conflicted = plan.files.some(
@@ -26170,7 +26209,7 @@ async function planKeepingCli(input2) {
     target: onlyPackageJson(input2.target),
     readProject: async () => Buffer.from(withoutCli)
   });
-  if (retry.files.some(({ action }) => action === "conflict")) {
+  if (retry.files.some(({ action }) => action === "conflict") || scriptsToChoose(retry).length > 0) {
     return plan;
   }
   const merged = retry.files.map((file2) => ({
@@ -26262,6 +26301,14 @@ function migrationUndo(created, backupCurrent) {
   );
   return line === null ? [] : [line];
 }
+async function allTestsHints(projectDir2) {
+  const packageJson = await readIfExists7(join21(projectDir2, PACKAGE_JSON4));
+  if (packageJson === null) {
+    return [];
+  }
+  const { scripts } = JSON.parse(packageJson.toString("utf8"));
+  return scripts?.["test:all"] === void 0 ? [] : [ALL_TESTS_HINT];
+}
 async function planFillUnlessConflict(projectDir2, state, plan) {
   if (plan.files.some((file2) => file2.action === "conflict")) {
     return new Array();
@@ -26329,13 +26376,15 @@ async function update(options) {
     ...Object.values(state.modules).map((entry2) => entry2.files)
   );
   const readProject = async (path2) => overlay.files.get(path2) ?? readIfExists7(await insideProject(projectDir2, path2));
-  const mergedPlan = await planKeepingCli({
+  const cliPlan = await planKeepingCli({
     base,
     target,
     recordedHashes: recordedHashes2,
     readProject
   });
-  const addedCli = await packageJsonWithAddedCli(
+  const repeatedScripts = scriptsToChoose(cliPlan);
+  const mergedPlan = repeatedScripts.length > 0 ? withConflictInPackageJson(cliPlan) : cliPlan;
+  const addedCli = repeatedScripts.length > 0 ? null : await packageJsonWithAddedCli(
     mergedPlan,
     options.cliVersion,
     readProject
@@ -26353,12 +26402,17 @@ async function update(options) {
   const migrationSteps = [...project.steps, ...overlay.steps];
   const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
   const migrating = migrationSteps.length > cliSteps;
-  const report = planReport({
-    plan,
-    from: state.kitVersion,
-    to: version2,
-    dryRun: options.dryRun
-  });
+  const report = [
+    ...planReport({
+      plan,
+      from: state.kitVersion,
+      to: version2,
+      dryRun: options.dryRun
+    }),
+    ...repeatedScripts.map(
+      (name) => `${PACKAGE_JSON4} has two "${name}" scripts: keep one`
+    )
+  ];
   const installing2 = installingLines(added, target.manifests);
   const hasConflict = plan.files.some((file2) => file2.action === "conflict");
   const undecided2 = new Set(
@@ -26468,6 +26522,7 @@ async function update(options) {
   } else {
     installLine.forEach((line) => log(line));
   }
+  (await allTestsHints(projectDir2)).forEach((line) => log(line));
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
@@ -31970,7 +32025,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.45.0"
+  version: "0.46.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

@@ -1,6 +1,15 @@
 // @vitest-environment node
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { register } from "@/instrumentation";
+import { clearProjectEnv } from "@/test/project-env";
 
 const { authConfig, fakeTransports, signupFields, projectAuthPlugins } =
   vi.hoisted(() => ({
@@ -9,6 +18,11 @@ const { authConfig, fakeTransports, signupFields, projectAuthPlugins } =
     signupFields: { current: undefined as unknown[] | undefined },
     projectAuthPlugins: { current: [] as { id: string }[] },
   }));
+
+vi.mock("@/gato.config", async (importOriginal) => {
+  const { withProjectModulesDisabled } = await import("@/test/project-modules");
+  return withProjectModulesDisabled(await importOriginal());
+});
 
 vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
@@ -101,6 +115,10 @@ function spyOnStartupOutput() {
 function printed(spy: { mock: { calls: unknown[][] } }): string {
   return spy.mock.calls.map((call) => String(call[0])).join("\n");
 }
+
+beforeEach(() => {
+  clearProjectEnv();
+});
 
 describe("register: auth startup checks", () => {
   beforeAll(async () => {

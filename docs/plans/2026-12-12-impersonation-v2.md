@@ -202,7 +202,7 @@ Seams:
 13. An action done by the impersonated session (for example `users.invite` flagged later, or any `trackAudit(auditActor(context))`) shows `impersonatedBy: "u-super"` in the row and the view renders "as Target Name, by Super Name" / "jako Target Name, przez Super Name".
 14. Audit view for a page with rows of org-a only resolves impersonator names from those rows' ids (the `findMany` receives only `["u-super"]`).
 15. Banner no longer calls any server command before `authClient.admin.stopImpersonating()`; a failed stop shows `Could not stop impersonation` (existing key).
-16. `impersonation-commands.ts` no longer exists and `users.impersonation-log-failed` is absent from `USERS_ERROR_CODES` and both `users` i18n files (`error-code-coverage.test.ts` stays green).
+16. `impersonation-commands.ts` no longer exists and `users.impersonation-log-failed` is absent from `USERS_ERROR_CODES` and both `users` i18n files (`error-code-coverage.project.test.ts` stays green).
 
 ### Mutations to kill
 

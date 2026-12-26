@@ -82,7 +82,7 @@ This ADR supersedes ADR-71.
 ## Enforcement
 
 - `createEventBus` and `src/shared/lib/events/__tests__/event-bus-user-scope.test.ts`: payload rules, envelope, scope mismatch.
-- `src/shared/lib/events/__tests__/queued-scope-registry.test.ts` and the job registry (`src/shared/lib/jobs/registry.ts`): a queued subscriber of a user event names a `system` job.
+- `src/shared/lib/events/__tests__/queued-scope-registry.project.test.ts` and the job registry (`src/shared/lib/jobs/registry.ts`): a queued subscriber of a user event names a `system` job.
 - `defineCommand`, `runCommand` and the tests `define-command-self.test.ts`, `run-command-self.test.ts` and `self-command-types.test.ts` in `src/shared/lib/commands/__tests__/`.
 - `src/__tests__/server-entrypoints-guard.test.ts`: `getSelfContext` is a session guard, and no self command reaches the organization context.
 - `src/shared/lib/auth/__tests__/`: `account-events-edge.test.ts` and `account-events.integration.test.ts` (emitters), `profile-update-closed.integration.test.ts` (closed path), `profile-limits.integration.test.ts` (limits).

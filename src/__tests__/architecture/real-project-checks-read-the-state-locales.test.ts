@@ -9,7 +9,8 @@ const REAL_PROJECT_CHECKS = [
   "src/__tests__/architecture/i18n-keys-exist-in-every-locale.test.ts",
   "src/__tests__/architecture/email-message-keys-exist.test.ts",
   "src/__tests__/architecture/message-overrides-exist.test.ts",
-  "src/shared/lib/modules/__tests__/registry-consistency.test.ts",
+  "src/shared/lib/commands/__tests__/error-code-coverage.project.test.ts",
+  "src/shared/lib/modules/__tests__/registry-consistency.project.test.ts",
 ];
 
 const LOCALE_MODULE_IMPORT =

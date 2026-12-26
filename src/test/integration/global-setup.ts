@@ -1,31 +1,55 @@
 import { Client } from "pg";
+import type { TestProject } from "vitest/node";
 import { assertTestDatabase, integrationDatabaseUrl } from "./database-url";
+import { purgeJobQueues } from "./purge-job-queues";
 import { pushSchema } from "./push-schema";
+import { prepareWorkerDatabases } from "./worker-databases";
+import { readRunSize } from "./workers";
 
-async function ensureDatabaseExists(
+async function withMaintenanceClient(
   databaseUrl: string,
-  name: string,
+  work: (client: Client) => Promise<void>,
 ): Promise<void> {
   const adminUrl = new URL(databaseUrl);
   adminUrl.pathname = "/postgres";
   const client = new Client({ connectionString: adminUrl.toString() });
   await client.connect();
   try {
-    const existing = await client.query(
-      "SELECT 1 FROM pg_database WHERE datname = $1",
-      [name],
-    );
-    if (existing.rowCount === 0) {
-      await client.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
-    }
+    await work(client);
   } finally {
     await client.end();
   }
 }
 
-export default async function globalSetup(): Promise<void> {
+async function ensureDatabaseExists(
+  client: Client,
+  name: string,
+): Promise<void> {
+  const existing = await client.query(
+    "SELECT 1 FROM pg_database WHERE datname = $1",
+    [name],
+  );
+  if (existing.rowCount === 0) {
+    await client.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
+  }
+}
+
+export default async function globalSetup(project: TestProject): Promise<void> {
+  const size = readRunSize(project.config.env);
   const databaseUrl = integrationDatabaseUrl();
   const name = assertTestDatabase(databaseUrl);
-  await ensureDatabaseExists(databaseUrl, name);
+  await withMaintenanceClient(databaseUrl, (client) =>
+    ensureDatabaseExists(client, name),
+  );
   pushSchema(databaseUrl);
+  await withMaintenanceClient(databaseUrl, (client) =>
+    prepareWorkerDatabases({
+      databaseUrl,
+      workers: size.workers,
+      query: async (sql) => {
+        await client.query(sql);
+      },
+    }),
+  );
+  await purgeJobQueues(size);
 }

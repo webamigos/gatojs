@@ -4,7 +4,8 @@
   "private": true,
   "description": "Typed, validated environment for GatoJS projects",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./social-providers": "./src/social-provider-ids.ts"
   },
   "dependencies": {
     "zod": "^4.3.6"

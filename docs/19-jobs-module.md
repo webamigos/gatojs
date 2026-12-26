@@ -274,7 +274,8 @@ quietly (no retry, no `jobs.failed`).
 
 ## Tests
 
-`npm test` covers the core seam and the module with no Redis (memory runtime, fake clients). `npm run test:integration`
+`npm run test:all` covers the core seam and the module with no Redis (memory runtime, fake clients); in a project `npm test`
+leaves these tests out while the GatoJS code is unchanged. `npm run test:integration:all`
 runs the outbox, relay, consumer, schedules, heartbeat and admin queries against real Postgres and Redis.
 `INTEGRATION_REDIS_URL` turns on the tests that need Redis; without it they are skipped. The e2e
 suite starts the worker next to the app servers. `npm run verify:modules` (part of `npm run verify`) builds the worker

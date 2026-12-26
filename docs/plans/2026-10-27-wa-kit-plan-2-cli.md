@@ -291,7 +291,7 @@ it("{{projectSlug}} w przykładzie env podmieniony slugiem projektu", async () =
 
 **Files:**
 - Modify: `kit/cli/src/manifest/schema.ts`, `kit/cli/src/manifest/kit-state.ts`, `kit/cli/src/generate/index.ts`
-- Create: `src/test/core-modules.ts`, `src/shared/lib/modules/__tests__/registry-consistency.test.ts`
+- Create: `src/test/core-modules.ts`, `src/shared/lib/modules/__tests__/registry-consistency.project.test.ts`
 - Modify (testy rdzenia, pisze je `test-writer`): `src/shared/lib/auth/__tests__/access-matrix.test.ts`, `src/shared/lib/modules/__tests__/nav.test.ts`, `src/shared/components/__tests__/app-sidebar.test.tsx`
 - Modify (dokumentacja): `AGENTS.md` („Moduły i pliki generowane”: akapit o `projectModules`), `docs/09-nowy-modul.md` i `docs/09b-implementacja-i-bramki.md` (krok „dopisz wpis do `projectModules`” zamiast edycji testów rdzenia), `docs/znane-ograniczenia.md` (usunąć albo zaktualizować sekcję z kotwicą `modul-projektu`), `docs/superpowers/notes/2026-10-27-docs-discrepancies.md` (R3 i R56: status „rozwiązane w planie 2, Task 5”)
 - Test: `kit/cli/src/manifest/__tests__/kit-state.test.ts`, `kit/cli/src/generate/__tests__/generate.test.ts`
@@ -330,7 +330,7 @@ it("{{projectSlug}} w przykładzie env podmieniony slugiem projektu", async () =
 - Produces (rdzeń):
   - `src/test/core-modules.ts`: `CORE_MODULE_KEYS = ["account", "auth", "dashboard", "organizations", "users"] as const` i `coreClientModules` (rejestr `clientModules` przefiltrowany do tych kluczy).
   - Testy rdzenia porównujące rejestr z literałem używają `coreClientModules`: `access-matrix.test.ts` i `nav.test.ts` przekazują je do `getNavEntries(context, coreClientModules)`; `app-sidebar.test.tsx` mockuje `@/modules.client.generated` przez `importOriginal` i zostawia tylko moduły rdzenia (rejestr to dane, nie reguła bezpieczeństwa).
-  - `registry-consistency.test.ts` sprawdza cały rejestr (rdzeń, moduły kitu i projektu): opis w „Zachowania”.
+  - `registry-consistency.project.test.ts` sprawdza cały rejestr (rdzeń, moduły kitu i projektu): opis w „Zachowania”.
 - Używają: Task 8 (`wa add`) i Task 9 (`wa remove`, `wa list`) czytają `projectModules`.
 
 **Zachowania:**
@@ -344,7 +344,7 @@ it("{{projectSlug}} w przykładzie env podmieniony slugiem projektu", async () =
 - Błędy `readKitState` (literały z „Interfaces”): klucz `notes` z `name: "inne"`; `demo` w `modules` i w `projectModules`; moduł projektu `notes` z `requires: ["uploads"]` bez `uploads`; `notes` z `files: ["lib/notes/**"]`. Moduł projektu wymagający modułu kitu (`requires: ["demo"]`) albo innego modułu projektu jest poprawny.
 - `kitSync` na `.wa/kit.json` z wpisem `notes` w `projectModules` → wpis zostaje bez zmian.
 - Testy rdzenia w kicie: `coreClientModules` ma dokładnie klucze `account, auth, dashboard, organizations, users`; macierz i listy nawigacji bez zmian wartości.
-- `registry-consistency.test.ts` dla każdego modułu z `clientModules`:
+- `registry-consistency.project.test.ts` dla każdego modułu z `clientModules`:
   - klucze modułów są unikalne;
   - `href` pozycji menu są unikalne w całym rejestrze i zaczynają się od `/`;
   - dla każdego języka z `locales` i każdej pozycji menu: w `moduleMessages[locale]` jest loader z kluczem modułu, a wczytany JSON ma pod `labelKey` (i `multiOrgLabelKey`, jeśli jest) niepusty napis; ścieżka z kropkami schodzi w głąb obiektu;
@@ -353,7 +353,7 @@ it("{{projectSlug}} w przykładzie env podmieniony slugiem projektu", async () =
 
 **Mutacje do zabicia:** `generate` ignorujące `projectModules` (rejestr i regiony); moduły projektu przed modułami kitu; brak któregokolwiek z czterech sprawdzeń w `readKitState`; `kitSync` kasujące `projectModules`; sprawdzenie `requires` uwzględniające tylko `modules` (moduł projektu wymagający innego modułu projektu odrzucony); `writeKitState` bez sortowania `projectModules`.
 
-- [ ] **Step 1:** `test-writer` pisze testy CLI z „Zachowania”, tworzy `src/test/core-modules.ts` (pomocnik testów, implementer go nie zmienia), przepina testy rdzenia na `coreClientModules` i pisze `registry-consistency.test.ts`. Run: `npm test --prefix kit/cli` → nowe testy CLI FAIL; `npx vitest run src/shared/lib/modules src/shared/lib/auth src/shared/components` → PASS (testy rdzenia nie zależą od implementacji CLI). Commit testów.
+- [ ] **Step 1:** `test-writer` pisze testy CLI z „Zachowania”, tworzy `src/test/core-modules.ts` (pomocnik testów, implementer go nie zmienia), przepina testy rdzenia na `coreClientModules` i pisze `registry-consistency.project.test.ts`. Run: `npm test --prefix kit/cli` → nowe testy CLI FAIL; `npx vitest run src/shared/lib/modules src/shared/lib/auth src/shared/components` → PASS (testy rdzenia nie zależą od implementacji CLI). Commit testów.
 - [ ] **Step 2:** Implementacja CLI (implementer, faza `implement`), potem `npm run build --prefix kit/cli && npm run wa -- generate` (kit: `projectModules: {}`, rejestr bez zmian).
 - [ ] **Step 3:** Run: `npm run verify --prefix kit/cli && npm run verify` → PASS.
 - [ ] **Step 4:** Dokumentacja (`AGENTS.md`, `docs/09-nowy-modul.md`, `docs/09b-implementacja-i-bramki.md`, `docs/znane-ograniczenia.md`, notatka rozbieżności). Tutorial dopisuje wpis do `projectModules` i nie edytuje testów rdzenia.

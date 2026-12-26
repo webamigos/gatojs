@@ -26,6 +26,10 @@ const UNGUARDED_ALLOWED = new Map([
     "called by the session.create.before hook with the userId of the session being created",
   ],
   [
+    "src/features/organizations/services/queries/get-joined-invitation-query.ts#hasJoinedByInvitation",
+    "called only by the accept-invitation page with the id and the email of the user of its session",
+  ],
+  [
     "src/features/organizations/services/queries/member-list-where.ts#memberListWhere",
     "pure function with no I/O; the caller passes the organizationId of its own context",
   ],

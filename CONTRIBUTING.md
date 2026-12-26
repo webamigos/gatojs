@@ -28,6 +28,7 @@ The getting-started guide is https://docs.gatojs.com/quickstart.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) with a lowercase subject (`feat(core): …`, `fix(uploads): …`). Husky runs lint-staged and commitlint.
 - Run `npm run verify` before you open the pull request. For changes in `packages/gato-cli`, also `npm run verify --prefix packages/gato-cli`; for `packages/create-gato-app`, `npm run verify --prefix packages/create-gato-app`.
 - Add tests for every behaviour you change. A bug fix comes with a test that fails without the fix. Expected values are literals or come from a spec, never from the code under test.
+- A project runs only a part of the GatoJS tests. Name a test `<name>.project.test.ts` (or `.project.integration.test.ts`) when its result depends on what a project writes, such as its modules, jobs or configuration: then it always runs there.
 - Data access, auth, organizations and roles are covered by a mutation gate (`npm run test:mutation:task -- <files>`, `npm run test:mutation:gate`). Surviving mutants need a test or a justified `allowed` entry, which a maintainer approves. To tighten the gate in small steps, run `npx tsx scripts/gato/ratchet.ts` (skill `.agents/skills/gato-ratchet/SKILL.md`).
 - Changes to GatoJS files bump the owning module's `version` in `gato/modules/<module>.json`, followed by `npx gato state sync`.
 

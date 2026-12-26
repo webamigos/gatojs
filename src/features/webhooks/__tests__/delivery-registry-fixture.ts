@@ -1,5 +1,6 @@
 import type { CoreEnv } from "@gatojs/env";
 import type { AnyDomainEvent } from "@/shared/lib/events/define-events";
+import { clearProjectEnv } from "@/test/project-env";
 import { SUBSCRIBER_JOB } from "./queue-probe-fixture";
 import { webhooksProbeRegistry } from "./webhooks-registry-fixture";
 
@@ -12,6 +13,7 @@ const UNIT_ENV = {
 };
 
 export function setUnitEnv(): void {
+  clearProjectEnv();
   Object.assign(process.env, UNIT_ENV);
 }
 

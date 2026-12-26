@@ -126,7 +126,10 @@ describe("magicLinkVerifyUrl", () => {
         "/en/dashboard",
       );
       const callbackURL = parsed.searchParams.get("callbackURL") ?? "";
-      expect(callbackURL.startsWith("/en")).toBe(true);
+      expect(callbackURL).toMatch(/^\/(en|pl)\//);
+      if (!/^\/pl(?![^/?#])/i.test(next)) {
+        expect(callbackURL).toMatch(/^\/en\//);
+      }
       expect(callbackURL.startsWith("//")).toBe(false);
       expect(new URL(callbackURL, ORIGIN).origin).toBe(ORIGIN);
     },
@@ -207,6 +210,9 @@ describe("magicLinkVerifyUrl with a locale in the next path", () => {
     ["en", "/pl/invoices?page=2", "/pl/invoices?page=2"],
     ["en", "/en", "/en/dashboard"],
     ["en", "/pl", "/pl/dashboard"],
+    ["en", "/pL", "/pl/dashboard"],
+    ["en", "/PL/settings", "/pl/settings"],
+    ["pl", "/EN/settings", "/en/settings"],
     ["en", "/english-course", "/en/english-course"],
     ["en", "/enough", "/en/enough"],
     ["en", "/plan", "/en/plan"],

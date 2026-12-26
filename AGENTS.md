@@ -65,9 +65,9 @@ npm run verify               # gate: lint → typecheck → test → build → h
 npm run dev                  # dev server (port 3000)
 npm run dev:local            # full local stack in its own Compose project on free ports
 npm run build                # production build (output: standalone)
-npm test                     # Vitest (src/**, scripts/**)
+npm test                     # Vitest; projects skip unchanged GatoJS (all: test:all)
 npm run test:e2e             # build + Playwright (needs docker compose up -d)
-npm run test:integration     # Vitest on real Postgres (INTEGRATION_DATABASE_URL, *_test database)
+npm run test:integration     # on Postgres (all: test:integration:all)
 npm run test:mutation        # Stryker on logic (incremental)
 npm run test:mutation:integration   # Stryker under the integration tests (needs the database)
 npm run test:mutation:gate   # critical-file gate (mutation-gate.json) over all Stryker reports

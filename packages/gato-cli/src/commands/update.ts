@@ -55,6 +55,7 @@ import {
 } from "../manifest/state.js";
 import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
+import { duplicateScripts } from "../update/duplicate-scripts.js";
 import { installingLines, newRequiredModules } from "../update/new-modules.js";
 import { planUpdate } from "../update/plan.js";
 import type { PlannedFile, PlanInput, UpdatePlan } from "../update/plan.js";
@@ -90,6 +91,8 @@ const PERMISSION_BITS = 0o777;
 const MANAGED = "managed";
 const FIRST_GATO_FORMAT = 13;
 const GATO_DIR = ".gato";
+const ALL_TESTS_HINT =
+  "Run npm run test:all once: it also runs the tests of GatoJS";
 const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 
 export function checkVersions(
@@ -361,6 +364,20 @@ function onlyPackageJson(snapshot: SourceSnapshot): SourceSnapshot {
   };
 }
 
+function scriptsToChoose(plan: UpdatePlan): string[] {
+  const content = plan.files.find(({ path }) => path === PACKAGE_JSON)?.content;
+  return content ? duplicateScripts(content.toString("utf8")) : [];
+}
+
+function withConflictInPackageJson(plan: UpdatePlan): UpdatePlan {
+  return {
+    ...plan,
+    files: plan.files.map((file) =>
+      file.path === PACKAGE_JSON ? { ...file, action: "conflict" } : file,
+    ),
+  };
+}
+
 // WHY: git reports a conflict when the target changes a line next to the project's gato-cli entry,
 // so a conflicted package.json is merged once more without the entry, which then returns.
 async function planKeepingCli(input: PlanInput): Promise<UpdatePlan> {
@@ -380,7 +397,10 @@ async function planKeepingCli(input: PlanInput): Promise<UpdatePlan> {
     target: onlyPackageJson(input.target),
     readProject: async () => Buffer.from(withoutCli),
   });
-  if (retry.files.some(({ action }) => action === "conflict")) {
+  if (
+    retry.files.some(({ action }) => action === "conflict") ||
+    scriptsToChoose(retry).length > 0
+  ) {
     return plan;
   }
   const merged = retry.files.map((file): PlannedFile => ({
@@ -512,6 +532,17 @@ function migrationUndo(
   return line === null ? [] : [line];
 }
 
+async function allTestsHints(projectDir: string): Promise<string[]> {
+  const packageJson = await readIfExists(join(projectDir, PACKAGE_JSON));
+  if (packageJson === null) {
+    return [];
+  }
+  const { scripts } = JSON.parse(packageJson.toString("utf8")) as {
+    scripts?: Record<string, string>;
+  };
+  return scripts?.["test:all"] === undefined ? [] : [ALL_TESTS_HINT];
+}
+
 async function planFillUnlessConflict(
   projectDir: string,
   state: GatoState,
@@ -592,17 +623,24 @@ export async function update(
   const readProject = async (path: string) =>
     overlay.files.get(path) ??
     readIfExists(await insideProject(projectDir, path));
-  const mergedPlan = await planKeepingCli({
+  const cliPlan = await planKeepingCli({
     base,
     target,
     recordedHashes,
     readProject,
   });
-  const addedCli = await packageJsonWithAddedCli(
-    mergedPlan,
-    options.cliVersion,
-    readProject,
-  );
+  const repeatedScripts = scriptsToChoose(cliPlan);
+  const mergedPlan =
+    repeatedScripts.length > 0 ? withConflictInPackageJson(cliPlan) : cliPlan;
+  // WHY: adding the entry rewrites the JSON, which would drop one of two equal scripts.
+  const addedCli =
+    repeatedScripts.length > 0
+      ? null
+      : await packageJsonWithAddedCli(
+          mergedPlan,
+          options.cliVersion,
+          readProject,
+        );
   if (addedCli !== null) {
     overlay.files.set(PACKAGE_JSON, addedCli);
     overlay.steps.push(`migrate: add gato-cli to ${PACKAGE_JSON}`);
@@ -616,12 +654,17 @@ export async function update(
   const migrationSteps = [...project.steps, ...overlay.steps];
   const cliSteps = overlay.cliDependencyRange === null ? 0 : 1;
   const migrating = migrationSteps.length > cliSteps;
-  const report = planReport({
-    plan,
-    from: state.kitVersion,
-    to: version,
-    dryRun: options.dryRun,
-  });
+  const report = [
+    ...planReport({
+      plan,
+      from: state.kitVersion,
+      to: version,
+      dryRun: options.dryRun,
+    }),
+    ...repeatedScripts.map(
+      (name) => `${PACKAGE_JSON} has two "${name}" scripts: keep one`,
+    ),
+  ];
   const installing = installingLines(added, target.manifests);
   const hasConflict = plan.files.some((file) => file.action === "conflict");
   const undecided = new Set(
@@ -743,6 +786,7 @@ export async function update(
   } else {
     installLine.forEach((line) => log(line));
   }
+  (await allTestsHints(projectDir)).forEach((line) => log(line));
   return { exitCode: undecided.size > 0 ? 1 : 0 };
 }
 
