@@ -26,6 +26,29 @@ function runToExit(
   });
 }
 
+function containersUsing(path: string): Promise<string[]> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "docker",
+      ["ps", "--filter", `volume=${path}`, "--format", "{{.Names}}"],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    const fail = () => reject(new Error("docker ps failed"));
+    let output = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      output += chunk;
+    });
+    child.once("error", fail);
+    child.once("close", (code) => {
+      if (code !== 0) {
+        fail();
+        return;
+      }
+      resolve(output.split(/\r?\n/).filter((name) => name !== ""));
+    });
+  });
+}
+
 async function loadConfig(): Promise<GatoConfig> {
   const file = join(process.cwd(), "src/gato.config.ts");
   if (!existsSync(file)) {
@@ -62,6 +85,7 @@ runDevLocal(process.argv.slice(2), {
       child.once("error", () => resolve(false));
       child.once("exit", (code) => resolve(code === 0));
     }),
+  containersUsing,
   compose: (args, env) => runToExit("docker", ["compose", ...args], env),
   schema: (args) => runToExit("npx", args),
   loadConfig,

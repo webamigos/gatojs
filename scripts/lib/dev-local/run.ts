@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { confirmReset, parseArgs } from "./args";
 import { composeProjectName } from "./compose-project";
 import { planDevProcesses } from "./dev-processes-plan";
@@ -37,6 +37,7 @@ export type DevLocalDeps = {
   env: Record<string, string | undefined>;
   isFree: (port: number) => Promise<boolean>;
   dockerRunning: () => Promise<boolean>;
+  containersUsing: (path: string) => Promise<string[]>;
   compose: (args: string[], env?: Record<string, string>) => Promise<number>;
   schema: (args: string[]) => Promise<number>;
   loadConfig: () => Promise<GatoConfig>;
@@ -49,7 +50,11 @@ export type DevLocalDeps = {
 const DOCKER_NOT_RUNNING =
   "Docker is not running: start Docker and run the command again.";
 
-const CONTAINER_DATA_PATH = "/local-data";
+const CONTAINER_ROOT = "/project";
+
+// WHY: `find` would also delete the files of a folder mounted inside the data,
+// and those can live outside the project.
+const EMPTY_FOLDERS_SCRIPT = `if grep " ${CONTAINER_ROOT}/volumes/" /proc/self/mountinfo; then echo "Another folder is mounted inside the local data: unmount it first." >&2; exit 1; fi; find "$@" -mindepth 1 -delete`;
 
 const COMPOSE_FAILURE =
   "docker compose up failed (see its output above). If a port is busy, change DB_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or REDIS_PORT in .env.";
@@ -170,8 +175,23 @@ async function up(deps: DevLocalDeps, project: string): Promise<number> {
   return deps.start([...children, ...planned.children]);
 }
 
-// WHY: the project's own `volumes` is mounted, not the data path of the `db`
-// service: a project may have moved that mount outside the project.
+async function refuseFoldersInUse(
+  deps: DevLocalDeps,
+  folders: string[],
+): Promise<void> {
+  for (const folder of folders) {
+    const names = await deps.containersUsing(join(deps.root, folder));
+    if (names.length > 0) {
+      throw new Error(
+        `${folder} is used by a running container (${names.join(", ")}). Stop it and run the command again.`,
+      );
+    }
+  }
+}
+
+// WHY: the paths do not come from the mounts of `db`, which a project may have
+// moved. The whole project is mounted, so a link that replaces `volumes`
+// resolves inside the container and never reaches the host.
 function emptyFoldersInContainer(
   deps: DevLocalDeps,
   project: string,
@@ -179,10 +199,10 @@ function emptyFoldersInContainer(
 ): Promise<number> {
   return deps.compose([
     ...["-p", project, "run", "--rm", "--no-deps", "-T"],
-    ...["--user", "0:0", "--entrypoint", "find"],
-    ...["-v", `${join(deps.root, "volumes")}:${CONTAINER_DATA_PATH}`, "db"],
-    ...folders.map((folder) => `${CONTAINER_DATA_PATH}/${basename(folder)}`),
-    ...["-mindepth", "1", "-delete"],
+    ...["--user", "0:0", "--entrypoint", "sh"],
+    ...["-v", `${deps.root}:${CONTAINER_ROOT}`, "db"],
+    ...["-c", EMPTY_FOLDERS_SCRIPT, "sh"],
+    ...folders.map((folder) => `${CONTAINER_ROOT}/${folder}`),
   ]);
 }
 
@@ -219,7 +239,7 @@ async function reset(
   localDataFolders(deps.root);
   if (!yes) {
     const answer = await deps.ask(
-      `Delete the local database and uploads volumes of ${project}? [y/N]`,
+      `Delete the local data of ${project} (postgres, redis, minio and uploads in volumes)? [y/N]`,
     );
     if (!confirmReset(answer)) {
       return 1;
@@ -230,6 +250,7 @@ async function reset(
     return downCode;
   }
   const folders = localDataFolders(deps.root);
+  await refuseFoldersInUse(deps, folders);
   return folders.length === 0 ? 0 : deleteLocalData(deps, project, folders);
 }
 
