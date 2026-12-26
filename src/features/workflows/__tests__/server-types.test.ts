@@ -1,0 +1,78 @@
+import { describe, expectTypeOf, it } from "vitest";
+import type { Invitation } from "@/generated/prisma/client";
+import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type { OrganizationJobContext } from "@/shared/lib/jobs";
+import type {
+  StatusHistoryRow,
+  StatusView,
+  TransitionView,
+} from "../contracts/status-view.types";
+import type { WorkflowBadge } from "../define-workflow";
+import type {
+  availableTransitions,
+  getStatusHistoryQuery,
+  getStatusViews,
+  statusView,
+} from "../server";
+import type { requestWorkflow } from "./request-workflow-fixture";
+
+type Request = typeof requestWorkflow;
+
+function typesOnly(_check: () => unknown): void {
+  expectTypeOf(_check).toBeFunction();
+}
+
+declare const list: typeof availableTransitions;
+declare const workflow: Request;
+declare const person: OrgContext;
+declare const job: OrganizationJobContext;
+declare const record: Invitation;
+declare const partialRecord: Pick<
+  Invitation,
+  "id" | "organizationId" | "status"
+>;
+
+describe("the read API at compile time", () => {
+  it("describes a transition and a status as plain data", () => {
+    expectTypeOf<TransitionView>().toEqualTypeOf<{
+      name: string;
+      label: string;
+      reason: "required" | "optional" | null;
+      destructive: boolean;
+    }>();
+    expectTypeOf<StatusView>().toEqualTypeOf<{
+      label: string;
+      badge: WorkflowBadge;
+    }>();
+  });
+
+  it("lists transitions for a person and a whole record", () => {
+    typesOnly(() => list(workflow, person, record));
+    // @ts-expect-error a job has no session, so there is nothing to show
+    typesOnly(() => list(workflow, job, record));
+    // @ts-expect-error refuse would read a field that the page did not load
+    typesOnly(() => list(workflow, person, partialRecord));
+    expectTypeOf<ReturnType<typeof availableTransitions>>().toEqualTypeOf<
+      Promise<TransitionView[]>
+    >();
+  });
+
+  it("gives the views of the statuses of any workflow", () => {
+    expectTypeOf<Request>().toExtend<Parameters<typeof getStatusViews>[0]>();
+    expectTypeOf<ReturnType<typeof getStatusViews>>().toEqualTypeOf<
+      Promise<Record<string, StatusView>>
+    >();
+    expectTypeOf<Parameters<typeof statusView>[1]>().toEqualTypeOf<string>();
+    expectTypeOf<ReturnType<typeof statusView>>().toEqualTypeOf<StatusView>();
+  });
+
+  it("gives rows of the history that keep the kinds of the actor apart", () => {
+    type Actor = StatusHistoryRow["actor"];
+    expectTypeOf<ReturnType<typeof getStatusHistoryQuery>>().toEqualTypeOf<
+      Promise<{ rows: StatusHistoryRow[]; limited: boolean }>
+    >();
+    expectTypeOf<{ kind: "user"; name: string }>().toExtend<Actor>();
+    expectTypeOf<{ kind: "deleted" }>().toExtend<Actor>();
+    expectTypeOf<{ kind: "system" }>().toExtend<Actor>();
+  });
+});
