@@ -247,6 +247,13 @@ describe("emptyFolders", () => {
     },
   );
 
+  it("reports emptied when an entry disappears before it is removed", async () => {
+    vi.mocked(readdir).mockResolvedValueOnce(["gone"] as never);
+    await expect(emptyFolders(root, ["volumes/postgres"])).resolves.toBe(
+      "emptied",
+    );
+  });
+
   it("rejects with the original error when reading fails for another reason", async () => {
     const error = failure("EIO");
     vi.mocked(readdir).mockRejectedValue(error);

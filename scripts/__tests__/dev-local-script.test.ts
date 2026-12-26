@@ -122,10 +122,10 @@ export default defineGatoConfig({ dev: { processes: [${JSON.stringify(process_)}
     ...extra,
   });
 
-  const run = (env: Record<string, string> = {}) => {
+  const run = (env: Record<string, string> = {}, args: string[] = []) => {
     const child = spawn(
       process.execPath,
-      ["--import", tsxLoader, join(repoRoot, "scripts/dev-local.ts")],
+      ["--import", tsxLoader, join(repoRoot, "scripts/dev-local.ts"), ...args],
       {
         cwd: root,
         detached: true,
@@ -317,5 +317,79 @@ setInterval(() => {}, 1000);
     const [code] = await closed;
     expect(code).toBe(130);
     await expectGone([app.pid, worker.pid]);
+  });
+
+  describe("--reset --yes", () => {
+    const writeDocker = (psOutput: string, psExit = 0) =>
+      write(
+        "bin/docker",
+        `#!/usr/bin/env node
+const fs = require("node:fs");
+const args = process.argv.slice(2);
+if (args[0] === "ps") {
+  fs.writeFileSync("ps.json", JSON.stringify(args));
+  process.stdout.write(${JSON.stringify(psOutput)});
+  process.exitCode = ${psExit};
+}
+`,
+        0o755,
+      );
+
+    const dataFile = () => join(root, "volumes/postgres/PG_VERSION");
+
+    beforeEach(() => {
+      write("volumes/postgres/PG_VERSION", "16");
+    });
+
+    it("keeps the data that a container of another project uses and names the container", async () => {
+      writeDocker("other-db-1\n");
+      const { closed, output } = run({}, ["--reset", "--yes"]);
+      const [code] = await closed;
+
+      expect(existsSync(dataFile())).toBe(true);
+      expect(output()).toContain(
+        "volumes/postgres is used by a running container (other-db-1)",
+      );
+      expect(code).toBe(1);
+      expect(JSON.parse(readFileSync(join(root, "ps.json"), "utf8"))).toEqual([
+        "ps",
+        "--filter",
+        `volume=${root}/volumes/postgres`,
+        "--format",
+        "{{.Names}}",
+      ]);
+    });
+
+    it("names each container when docker prints several lines", async () => {
+      writeDocker("other-db-1\nthird-db\n");
+      const { closed, output } = run({}, ["--reset", "--yes"]);
+      const [code] = await closed;
+
+      expect(existsSync(dataFile())).toBe(true);
+      expect(output()).toContain(
+        "volumes/postgres is used by a running container (other-db-1, third-db)",
+      );
+      expect(code).toBe(1);
+    });
+
+    it("keeps the data when docker ps fails", async () => {
+      writeDocker("", 1);
+      const { closed, output } = run({}, ["--reset", "--yes"]);
+      const [code] = await closed;
+
+      expect(existsSync(dataFile())).toBe(true);
+      expect(output()).toContain("docker ps failed");
+      expect(code).toBe(1);
+    });
+
+    it("deletes the data when no container uses it", async () => {
+      writeDocker("");
+      const { closed } = run({}, ["--reset", "--yes"]);
+      const [code] = await closed;
+
+      expect(code).toBe(0);
+      expect(existsSync(dataFile())).toBe(false);
+      expect(existsSync(join(root, "volumes/postgres"))).toBe(true);
+    });
   });
 });

@@ -61,6 +61,7 @@ Seams:
 18. `<script>` of 11 is, on one line: `if grep " /project/volumes/" /proc/self/mountinfo; then echo "Another folder is mounted inside the local data: unmount it first." >&2; exit 1; fi; find "$@" -mindepth 1 -delete`.
 19. The question of `--reset` is `Delete the local data of gato-project-local (postgres, redis, minio and uploads in volumes)? [y/N]`.
 20. `scripts/dev-local.ts --reset --yes` with a fake `docker` on `PATH` that prints `other-db-1` for `ps` -> exit 1, output has `volumes/postgres is used by a running container (other-db-1)`, data kept, and the arguments of `ps` are `["ps", "--filter", "volume=<root>/volumes/postgres", "--format", "{{.Names}}"]`; `ps` exits 1 -> exit 1, data kept, output has `docker ps failed`; `ps` prints nothing -> exit 0, data deleted.
+21. `emptyFolders` when an entry that `readdir` returned is already gone -> `"emptied"`.
 
 ### Mutations to kill
 

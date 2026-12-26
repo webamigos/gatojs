@@ -75,6 +75,7 @@ const makeDeps = (
   env: {} as Record<string, string | undefined>,
   isFree: vi.fn(async () => true),
   dockerRunning: vi.fn(async () => true),
+  containersUsing: vi.fn<(path: string) => Promise<string[]>>(async () => []),
   compose: vi.fn<
     (args: string[], env?: Record<string, string>) => Promise<number>
   >(async (args) => composeExit(args)),
@@ -257,15 +258,15 @@ describe("runDevLocal --reset when the host may not delete the data", () => {
     "--user",
     "0:0",
     "--entrypoint",
-    "find",
+    "sh",
     "-v",
-    `${root}/volumes:/local-data`,
+    `${root}:/project`,
     "db",
-    "/local-data/postgres",
-    "/local-data/uploads",
-    "-mindepth",
-    "1",
-    "-delete",
+    "-c",
+    'if grep " /project/volumes/" /proc/self/mountinfo; then echo "Another folder is mounted inside the local data: unmount it first." >&2; exit 1; fi; find "$@" -mindepth 1 -delete',
+    "sh",
+    "/project/volumes/postgres",
+    "/project/volumes/uploads",
   ];
 
   beforeEach(() => {
@@ -339,6 +340,82 @@ describe("runDevLocal --reset when the host may not delete the data", () => {
 
     expect(code).toBe(1);
     expect(deps.error.mock.calls).toEqual([["EIO: operation failed"]]);
+    expect(composeCalls(deps)).toEqual([downWithVolumes]);
+    expect(deps.log).not.toHaveBeenCalled();
+  });
+});
+
+describe("runDevLocal --reset while a container uses the data", () => {
+  beforeEach(() => {
+    addData("volumes/postgres");
+    addData("volumes/redis");
+  });
+
+  const usedAfterDown = (folder: string, names: string[]) => {
+    const deps = makeDeps();
+    deps.containersUsing.mockImplementation(async (path) =>
+      deps.compose.mock.calls.length > 0 && path === `${root}/${folder}`
+        ? names
+        : [],
+    );
+    return deps;
+  };
+
+  it("keeps all data when a container still uses the second folder after Compose is down", async () => {
+    const deps = usedAfterDown("volumes/redis", ["gatojs-redis-1"]);
+
+    const code = await runDevLocal(["--reset", "--yes"], deps);
+
+    expect(hasData("volumes/postgres")).toBe(true);
+    expect(hasData("volumes/redis")).toBe(true);
+    expect(deps.error.mock.calls).toEqual([
+      [
+        "volumes/redis is used by a running container (gatojs-redis-1). Stop it and run the command again.",
+      ],
+    ]);
+    expect(code).toBe(1);
+    expect(composeCalls(deps)).toEqual([downWithVolumes]);
+    expect(deps.log).not.toHaveBeenCalled();
+  });
+
+  it("names every container that uses the folder", async () => {
+    const deps = usedAfterDown("volumes/postgres", ["other-db-1", "third-db"]);
+
+    const code = await runDevLocal(["--reset", "--yes"], deps);
+
+    expect(hasData("volumes/postgres")).toBe(true);
+    expect(deps.error.mock.calls).toEqual([
+      [
+        "volumes/postgres is used by a running container (other-db-1, third-db). Stop it and run the command again.",
+      ],
+    ]);
+    expect(code).toBe(1);
+  });
+
+  it("deletes the data when only the project's own containers used it before Compose went down", async () => {
+    const deps = makeDeps();
+    deps.containersUsing.mockImplementation(async () =>
+      deps.compose.mock.calls.length === 0 ? ["gato-project-local-db-1"] : [],
+    );
+
+    const code = await runDevLocal(["--reset", "--yes"], deps);
+
+    expect(deps.error).not.toHaveBeenCalled();
+    expect(contents("volumes/postgres")).toEqual([]);
+    expect(contents("volumes/redis")).toEqual([]);
+    expect(code).toBe(0);
+  });
+
+  it("keeps the data when the running containers cannot be listed", async () => {
+    const deps = makeDeps();
+    deps.containersUsing.mockRejectedValue(new Error("docker ps failed"));
+
+    const code = await runDevLocal(["--reset", "--yes"], deps);
+
+    expect(hasData("volumes/postgres")).toBe(true);
+    expect(hasData("volumes/redis")).toBe(true);
+    expect(deps.error.mock.calls).toEqual([["docker ps failed"]]);
+    expect(code).toBe(1);
     expect(composeCalls(deps)).toEqual([downWithVolumes]);
     expect(deps.log).not.toHaveBeenCalled();
   });
