@@ -15,16 +15,16 @@ const coreFiles = (): string[] =>
   json("gato/modules/core.json").files as string[];
 
 describe("the core root files release", () => {
-  it("has core at 0.99.3", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.99.3");
+  it("has core at 0.99.5", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.99.5");
   });
 
-  it("records core 0.99.3 in the repository's state", () => {
+  it("records core 0.99.5 in the repository's state", () => {
     const modules = json(".gato/state.json").modules as Record<
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.99.3");
+    expect(modules.core.version).toBe("0.99.5");
   });
 
   it("does not ship the CodeRabbit config to projects", () => {
