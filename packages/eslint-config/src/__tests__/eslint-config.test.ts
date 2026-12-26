@@ -220,6 +220,41 @@ describe.each(["base", "next", "node"] as const)("%s config rules", (name) => {
     SLOW,
   );
 
+  it.each([
+    "window.confirm",
+    "window.alert",
+    "window.prompt",
+    "globalThis.confirm",
+    "confirm",
+    "alert",
+    "prompt",
+  ])(
+    "reports a call of the browser dialog %s as an error",
+    async (dialog) => {
+      const code = `export function ask() {\n  return ${dialog}("Sure?");\n}\n`;
+      expect(await reportsOf(name, "no-alert", code, "src/a.tsx")).toEqual([
+        { line: 2, severity: 2 },
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    "allows a confirm that comes from a hook",
+    async () => {
+      const code = [
+        'import { useConfirmDialog } from "./use-confirm-dialog";',
+        "export function useAsk() {",
+        "  const { confirm } = useConfirmDialog();",
+        '  return () => confirm({ title: "Sure?", action: "Yes" });',
+        "}",
+        "",
+      ].join("\n");
+      expect(await reportsOf(name, "no-alert", code, "src/a.tsx")).toEqual([]);
+    },
+    SLOW,
+  );
+
   it(
     "reports a value import used only as a type in a .ts file as a consistent-type-imports error",
     async () => {

@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { answerQuestion } from "@/test/confirm-dialog";
 import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
@@ -177,7 +178,6 @@ describe("OrganizationMembers server error codes", () => {
 
   it("translates IMPERSONATION_BLOCKED on remove in pl", async () => {
     const user = userEvent.setup({ delay: null });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mockRemoveMember.mockResolvedValue({
       data: null,
       error: {
@@ -188,6 +188,7 @@ describe("OrganizationMembers server error codes", () => {
     renderMembers(PL);
 
     await user.click(screen.getByText(PL.remove));
+    await answerQuestion("Usunąć Anna Nowak z organizacji?", "Usuń");
 
     await waitFor(() =>
       expect(mockToastError).toHaveBeenCalledWith(
@@ -198,7 +199,6 @@ describe("OrganizationMembers server error codes", () => {
 
   it("shows the generic error for an unknown code on remove and never the raw text", async () => {
     const user = userEvent.setup({ delay: null });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mockRemoveMember.mockResolvedValue({
       data: null,
       error: { code: "SOMETHING_NEW", message: "Raw server text" },
@@ -206,6 +206,7 @@ describe("OrganizationMembers server error codes", () => {
     renderMembers(EN);
 
     await user.click(screen.getByText(EN.remove));
+    await answerQuestion("Remove Anna Nowak from the organization?", "Remove");
 
     await waitFor(() =>
       expect(mockToastError).toHaveBeenCalledWith(

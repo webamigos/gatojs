@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { answerQuestion, findQuestion } from "@/test/confirm-dialog";
 import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import organizationsPl from "../../i18n/pl.json";
@@ -192,16 +193,32 @@ describe("OrganizationMembers", () => {
   it("usuwa członka po potwierdzeniu", async () => {
     const user = userEvent.setup({ delay: null });
     mockRemoveMember.mockResolvedValue({ data: {}, error: null });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderMembers();
 
     await user.click(screen.getByText("Usuń"));
+    const dialog = await findQuestion("Usunąć Anna Nowak z organizacji?");
+    expect(within(dialog).getByRole("button", { name: "Usuń" })).toHaveClass(
+      "bg-destructive",
+    );
+    expect(mockRemoveMember).not.toHaveBeenCalled();
+    await answerQuestion("Usunąć Anna Nowak z organizacji?", "Usuń");
 
     await waitFor(() => {
-      expect(mockRemoveMember).toHaveBeenCalledWith({
-        memberIdOrEmail: "m-2",
-      });
+      expect(mockRemoveMember.mock.calls).toEqual([
+        [{ memberIdOrEmail: "m-2" }],
+      ]);
     });
+  });
+
+  it("removes nobody after Anuluj", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderMembers();
+
+    await user.click(screen.getByText("Usuń"));
+    await answerQuestion("Usunąć Anna Nowak z organizacji?", "Anuluj");
+
+    expect(mockRemoveMember).not.toHaveBeenCalled();
+    expect(mockRefresh).not.toHaveBeenCalled();
   });
 
   it("anuluje oczekujące zaproszenie", async () => {

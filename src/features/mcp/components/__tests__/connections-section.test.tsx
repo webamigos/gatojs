@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -7,16 +8,11 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type MockInstance,
-} from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
+import { expectFocusToSettleOn } from "@/test/browser-focus";
+import { answerQuestion, findQuestion } from "@/test/confirm-dialog";
 import { TestIntlProvider } from "@/test/intl";
 import { MESSAGES, type TestLocale } from "../../__tests__/server-intl-fixture";
 
@@ -99,6 +95,8 @@ const QUESTION = {
   en: "Disconnect Claude? It will lose access to this organization's data. To use it again, connect it from the app.",
   pl: "Odłączyć Claude? Aplikacja straci dostęp do danych tej organizacji. Aby znów jej używać, połącz ją ponownie z poziomu aplikacji.",
 };
+const QUESTION_WITHOUT_A_NAME =
+  "Disconnect App without a name? It will lose access to this organization's data. To use it again, connect it from the app.";
 const FAILURE = "This AI app is not connected any more.";
 
 async function openSection({
@@ -146,14 +144,11 @@ function detailOf(label: string): string | null | undefined {
   return term?.nextElementSibling?.textContent;
 }
 
-let confirm: MockInstance<typeof window.confirm>;
-
 beforeEach(() => {
   delete config.auth;
   state.connections = [CLAUDE, NOT_USED];
   toasts.length = 0;
   successes.length = 0;
-  confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   disconnect.mockResolvedValue({ success: true });
 });
 
@@ -277,86 +272,157 @@ describe("the button Disconnect", () => {
     const user = await openSection();
 
     await user.click(disconnectButtons()[1] as HTMLElement);
+    await answerQuestion(QUESTION_WITHOUT_A_NAME, "Disconnect");
 
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(disconnect.mock.calls).toEqual([[{ clientId: "client-2" }]]);
     expect(toasts).toEqual([]);
   });
 
-  it("sends one request when it is clicked twice", async () => {
+  it("opens one question and sends one request when both are clicked twice", async () => {
     const answer = Promise.withResolvers<{ success: boolean }>();
     disconnect.mockReturnValue(answer.promise);
     const user = await openSection();
 
     await user.dblClick(disconnectButtons()[0] as HTMLElement);
+    const question = await findQuestion(QUESTION.en);
+    expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+    await user.dblClick(
+      within(question).getByRole("button", { name: "Disconnect" }),
+    );
+    await waitFor(() => expect(disconnect).toHaveBeenCalledTimes(1));
     answer.resolve({ success: true });
 
     await waitFor(() => expect(refresh).toHaveBeenCalled());
     expect(disconnect).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("asks nothing more while its request is running", async () => {
+    disconnect.mockReturnValue(new Promise(() => {}));
+    const user = await openSection();
+    const [pressed] = disconnectButtons();
+    await user.click(pressed as HTMLElement);
+    await answerQuestion(QUESTION.en, "Disconnect");
+    await waitFor(() =>
+      expect(pressed).toHaveAttribute("aria-disabled", "true"),
+    );
+
+    await user.click(pressed as HTMLElement);
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ["en", "Disconnect Claude"],
-    ["pl", "Odłącz: Claude"],
+    ["en", "Disconnect Claude", "Cancel", "Disconnect"],
+    ["pl", "Odłącz: Claude", "Anuluj", "Odłącz"],
   ] as const)(
     "asks in %s first, and a no changes nothing",
-    async (locale, name) => {
-      confirm.mockReturnValue(false);
+    async (locale, name, cancel, action) => {
       const user = await openSection({ locale });
 
       await user.click(screen.getByRole("button", { name }));
 
-      expect(confirm.mock.calls).toEqual([[QUESTION[locale]]]);
+      const question = await findQuestion(QUESTION[locale]);
+      expect(
+        within(question).getByRole("button", { name: action }),
+      ).toHaveClass("bg-destructive");
+      expect(disconnect).not.toHaveBeenCalled();
+      await answerQuestion(QUESTION[locale], cancel);
       expect(disconnect).not.toHaveBeenCalled();
       expect(refresh).not.toHaveBeenCalled();
       expect([...toasts, ...successes]).toEqual([]);
     },
   );
 
+  it("is not busy while the question is open", async () => {
+    const user = await openSection();
+    const [pressed] = disconnectButtons();
+
+    await user.click(pressed as HTMLElement);
+    await findQuestion(QUESTION.en);
+
+    expect(pressed).toBeEnabled();
+    expect(pressed).not.toHaveAttribute("aria-disabled", "true");
+    expect(pressed?.querySelector("svg")).toBeNull();
+  });
+
   it("can be pressed again after a no", async () => {
-    confirm.mockReturnValueOnce(false);
     const user = await openSection();
 
     await user.click(disconnectButtons()[0] as HTMLElement);
+    await answerQuestion(QUESTION.en, "Cancel");
     await user.click(disconnectButtons()[0] as HTMLElement);
+    await answerQuestion(QUESTION.en, "Disconnect");
 
     await waitFor(() =>
       expect(disconnect.mock.calls).toEqual([[{ clientId: "client-1" }]]),
     );
-    expect(confirm).toHaveBeenCalledTimes(2);
   });
 
   it("asks about an app without a name in words", async () => {
     const user = await openSection();
 
     await user.click(disconnectButtons()[1] as HTMLElement);
+    await answerQuestion(QUESTION_WITHOUT_A_NAME, "Disconnect");
 
-    expect(confirm.mock.calls).toEqual([
-      [
-        "Disconnect App without a name? It will lose access to this organization's data. To use it again, connect it from the app.",
-      ],
-    ]);
     await waitFor(() =>
       expect(successes).toEqual(["App without a name disconnected"]),
     );
   });
 
   it.each([
-    ["en", "Disconnect Claude", "Claude disconnected", "Connected AI apps"],
-    ["pl", "Odłącz: Claude", "Odłączono: Claude", "Połączone aplikacje AI"],
+    [
+      "en",
+      "Disconnect Claude",
+      "Disconnect",
+      "Claude disconnected",
+      "Connected AI apps",
+    ],
+    [
+      "pl",
+      "Odłącz: Claude",
+      "Odłącz",
+      "Odłączono: Claude",
+      "Połączone aplikacje AI",
+    ],
   ] as const)(
     "says in %s that the app is disconnected and moves the focus to the title",
-    async (locale, name, message, title) => {
+    async (locale, name, action, message, title) => {
       const user = await openSection({ locale });
 
       await user.click(screen.getByRole("button", { name }));
+      await answerQuestion(QUESTION[locale], action);
 
       await waitFor(() => expect(successes).toEqual([message]));
-      await waitFor(() => expect(screen.getByText(title)).toHaveFocus());
+      await expectFocusToSettleOn(() => screen.getByText(title));
       expect(toasts).toEqual([]);
     },
   );
+
+  it("moves the focus to the title when the answer comes after the question has closed", async () => {
+    const answer = Promise.withResolvers<{ success: boolean }>();
+    disconnect.mockReturnValue(answer.promise);
+    const user = await openSection();
+    await user.click(disconnectButtons()[0] as HTMLElement);
+    await answerQuestion(QUESTION.en, "Disconnect");
+    await expectFocusToSettleOn(() => disconnectButtons()[0] as HTMLElement);
+
+    await act(async () => answer.resolve({ success: true }));
+
+    await expectFocusToSettleOn(() => screen.getByText("Connected AI apps"));
+  });
+
+  it("a no leaves the focus on the button", async () => {
+    const user = await openSection();
+    const [pressed] = disconnectButtons();
+
+    await user.click(pressed as HTMLElement);
+    await answerQuestion(QUESTION.en, "Cancel");
+
+    await expectFocusToSettleOn(() => pressed as HTMLElement);
+  });
 
   it.each([
     [
@@ -382,10 +448,11 @@ describe("the button Disconnect", () => {
       const [pressed] = disconnectButtons();
 
       await user.click(pressed as HTMLElement);
+      await answerQuestion(QUESTION.en, "Disconnect");
 
       await waitFor(() => expect(toasts).toEqual([message]));
       expect(successes).toEqual([]);
-      expect(pressed).toHaveFocus();
+      await expectFocusToSettleOn(() => pressed as HTMLElement);
     },
   );
 
@@ -398,6 +465,7 @@ describe("the button Disconnect", () => {
     const user = await openSection();
 
     await user.click(disconnectButtons()[0] as HTMLElement);
+    await answerQuestion(QUESTION.en, "Disconnect");
 
     await waitFor(() =>
       expect([...toasts, document.body.textContent].join("\n")).toContain(
@@ -407,27 +475,27 @@ describe("the button Disconnect", () => {
   });
 
   it("asks its own question in service mode too, and a no opens no second one", async () => {
-    confirm.mockReturnValue(false);
     const user = await openSection({ serviceMode: true });
 
     await user.click(disconnectButtons()[0] as HTMLElement);
+    await answerQuestion(QUESTION.en, "Cancel");
 
-    expect(confirm.mock.calls).toEqual([[QUESTION.en]]);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(disconnect).not.toHaveBeenCalled();
   });
 
-  it("asks in service mode, and Cancel changes nothing", async () => {
+  it("asks in service mode after its own question, and Cancel changes nothing", async () => {
     const user = await openSection({ serviceMode: true });
     await user.click(disconnectButtons()[0] as HTMLElement);
-    const dialog = await screen.findByRole("alertdialog");
+    await findQuestion(QUESTION.en);
+    expect(screen.queryByText("Service mode")).not.toBeInTheDocument();
+
+    await answerQuestion(QUESTION.en, "Disconnect");
+    await findQuestion("Service mode");
     expect(disconnect).not.toHaveBeenCalled();
+    await answerQuestion("Service mode", "Cancel");
 
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(disconnect).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
     expect([...toasts, ...successes]).toEqual([]);
@@ -436,9 +504,8 @@ describe("the button Disconnect", () => {
   it("sends the confirmation of the organization in service mode", async () => {
     const user = await openSection({ serviceMode: true });
     await user.click(disconnectButtons()[0] as HTMLElement);
-    const dialog = await screen.findByRole("alertdialog");
-
-    await user.click(within(dialog).getByRole("button", { name: "Change" }));
+    await answerQuestion(QUESTION.en, "Disconnect");
+    await answerQuestion("Service mode", "Change");
 
     await waitFor(() =>
       expect(disconnect.mock.calls).toEqual([
@@ -448,12 +515,7 @@ describe("the button Disconnect", () => {
         ],
       ]),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-    );
-    await waitFor(() =>
-      expect(screen.getByText("Connected AI apps")).toHaveFocus(),
-    );
+    await expectFocusToSettleOn(() => screen.getByText("Connected AI apps"));
     expect(successes).toEqual(["Claude disconnected"]);
   });
 });
