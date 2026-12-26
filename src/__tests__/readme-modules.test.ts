@@ -60,6 +60,14 @@ describe("seed README", () => {
     expect(step).toContain("commit the");
   });
 
+  it("keeps the first migration in the two command blocks for a new project", () => {
+    expect(
+      readme
+        .split("\n")
+        .filter((line) => line === "npx prisma migrate dev --name init"),
+    ).toHaveLength(2);
+  });
+
   it("keeps the project name placeholder in the title", () => {
     expect(readme.split("\n")[0]).toBe("# Gato Project");
     expect(readme).toContain("gato_project_e2e");

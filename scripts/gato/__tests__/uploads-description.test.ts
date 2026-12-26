@@ -61,6 +61,16 @@ describe("the description of uploads says that it has no page", () => {
     ).toBe(`${DESCRIPTION} (requires: storage)`);
   });
 
+  it.each([
+    [
+      "EXTENSION_POINTS.md",
+      `| \`uploads\` | uploads | stable | ${DESCRIPTION} |`,
+    ],
+    ["gato/README.md", `| ${DESCRIPTION}: the \`Upload\` model`],
+  ])("in the module table of %s", (file, row) => {
+    expect(fs.readFileSync(path.join(repoRoot, file), "utf8")).toContain(row);
+  });
+
   it("in the state of this repository", () => {
     expect(state.modules.uploads.manifest.description).toBe(DESCRIPTION);
   });
