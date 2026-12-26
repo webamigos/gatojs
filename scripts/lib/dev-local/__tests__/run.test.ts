@@ -28,6 +28,7 @@ const makeDeps = (root: string, overrides = {}) => ({
   env: {} as Record<string, string | undefined>,
   isFree: vi.fn(async () => true),
   dockerRunning: vi.fn(async () => true),
+  containersUsing: vi.fn<(path: string) => Promise<string[]>>(async () => []),
   compose: vi.fn<
     (args: string[], env?: Record<string, string>) => Promise<number>
   >(async () => 0),
@@ -152,7 +153,7 @@ describe("runDevLocal", () => {
     const deps = makeDeps(root, { ask: vi.fn(async () => "yes please") });
     const code = await runDevLocal(["--reset"], deps);
     expect(deps.ask).toHaveBeenCalledWith(
-      "Delete the local database and uploads volumes of gato-project-local? [y/N]",
+      "Delete the local data of gato-project-local (postgres, redis, minio and uploads in volumes)? [y/N]",
     );
     expect(code).toBe(1);
     expect(deps.compose).not.toHaveBeenCalled();
@@ -479,7 +480,7 @@ describe("runDevLocal with the project's Compose project", () => {
     const deps = makeDeps(rootWithEnv(reusedEnv), { slug: "acme" });
     await runDevLocal(["--reset"], deps);
     expect(deps.ask).toHaveBeenCalledWith(
-      "Delete the local database and uploads volumes of acme-x1y2z3? [y/N]",
+      "Delete the local data of acme-x1y2z3 (postgres, redis, minio and uploads in volumes)? [y/N]",
     );
   });
 
