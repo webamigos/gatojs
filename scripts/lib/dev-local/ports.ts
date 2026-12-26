@@ -51,6 +51,23 @@ function existingPort(key: PortKey, value: string | undefined) {
   return port;
 }
 
+export async function takeFreePort(
+  name: string,
+  base: number,
+  used: Set<number>,
+  isFree: (port: number) => Promise<boolean>,
+): Promise<number> {
+  let port = base;
+  while (port <= MAX_PORT && (used.has(port) || !(await isFree(port)))) {
+    port += 1;
+  }
+  if (port > MAX_PORT) {
+    throw new Error(`No free port found for ${name} from ${base}`);
+  }
+  used.add(port);
+  return port;
+}
+
 export async function pickPorts(
   env: Record<string, string | undefined>,
   services: string[],
@@ -70,15 +87,7 @@ export async function pickPorts(
     if (ports[key] !== undefined) {
       continue;
     }
-    let port = base;
-    while (port <= MAX_PORT && (used.has(port) || !(await isFree(port)))) {
-      port += 1;
-    }
-    if (port > MAX_PORT) {
-      throw new Error(`No free port found for ${key} from ${base}`);
-    }
-    ports[key] = port;
-    used.add(port);
+    ports[key] = await takeFreePort(key, base, used, isFree);
   }
   return ports;
 }

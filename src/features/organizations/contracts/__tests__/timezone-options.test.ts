@@ -1,6 +1,10 @@
 import { fc, test } from "@fast-check/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { timezoneOptions, utcOffsetLabel } from "../timezone-options";
+import {
+  cachedTimezoneOptions,
+  timezoneOptions,
+  utcOffsetLabel,
+} from "../timezone-options";
 
 const WINTER = new Date("2026-01-15T12:00:00Z");
 const SUMMER = new Date("2026-07-15T12:00:00Z");
@@ -138,4 +142,95 @@ describe("timezoneOptions", () => {
       }
     },
   );
+});
+
+function offsetOf(zone: string, now: string): string | undefined {
+  return cachedTimezoneOptions(new Date(now)).find(
+    ({ value }) => value === zone,
+  )?.offset;
+}
+
+describe("cachedTimezoneOptions", () => {
+  it("lists the zones the runtime supports, starting with UTC", () => {
+    const options = cachedTimezoneOptions(WINTER);
+
+    expect(options[0]).toEqual({
+      value: "UTC",
+      offset: "UTC+00:00",
+      label: "(UTC+00:00) UTC",
+    });
+    expect(options).toContainEqual({
+      value: "Europe/Warsaw",
+      offset: "UTC+01:00",
+      label: "(UTC+01:00) Europe/Warsaw",
+    });
+    expect(options.length).toBeGreaterThan(300);
+  });
+
+  it.each([
+    ["first", "2026-05-04T10:00:00.000Z", "2026-05-04T10:29:59.999Z"],
+    ["second", "2026-05-04T10:30:00.000Z", "2026-05-04T10:59:59.999Z"],
+  ])(
+    "gives the same array from start to end of the %s half hour",
+    (_half, start, end) => {
+      expect(cachedTimezoneOptions(new Date(end))).toBe(
+        cachedTimezoneOptions(new Date(start)),
+      );
+    },
+  );
+
+  it("follows the change to summer time at a full hour", () => {
+    expect(offsetOf("Europe/Warsaw", "2026-03-29T00:59:59Z")).toBe("UTC+01:00");
+    expect(offsetOf("Europe/Warsaw", "2026-03-29T01:00:00Z")).toBe("UTC+02:00");
+  });
+
+  it.each([
+    [
+      "Australia/Adelaide",
+      "2026-04-04T16:29:59Z",
+      "UTC+10:30",
+      "2026-04-04T16:30:00Z",
+      "UTC+09:30",
+    ],
+    [
+      "Australia/Lord_Howe",
+      "2026-10-03T15:29:59Z",
+      "UTC+10:30",
+      "2026-10-03T15:30:00Z",
+      "UTC+11:00",
+    ],
+  ])(
+    "follows the change of %s in the middle of a UTC hour",
+    (zone, before, offsetBefore, after, offsetAfter) => {
+      expect(offsetOf(zone, before)).toBe(offsetBefore);
+      expect(offsetOf(zone, after)).toBe(offsetAfter);
+    },
+  );
+
+  it("is right for an earlier moment asked after a later one", () => {
+    expect(offsetOf("Europe/Warsaw", "2026-03-29T01:00:00Z")).toBe("UTC+02:00");
+    expect(offsetOf("Europe/Warsaw", "2026-03-29T00:59:59Z")).toBe("UTC+01:00");
+    expect(offsetOf("Europe/Warsaw", "2026-03-29T01:00:00Z")).toBe("UTC+02:00");
+  });
+
+  it("does not repeat the list of the same half hour of another day", () => {
+    expect(offsetOf("Europe/Warsaw", "2026-03-28T12:00:00Z")).toBe("UTC+01:00");
+    expect(offsetOf("Europe/Warsaw", "2026-03-29T12:00:00Z")).toBe("UTC+02:00");
+  });
+
+  it("a caller that writes to the list does not change what the next one gets", () => {
+    const now = new Date("2026-06-01T08:00:00Z");
+    const options = cachedTimezoneOptions(now);
+
+    Reflect.set(options, 0, { value: "X", offset: "X", label: "X" });
+    Reflect.set(options, "length", 1);
+
+    const next = cachedTimezoneOptions(now);
+    expect(next[0]).toEqual({
+      value: "UTC",
+      offset: "UTC+00:00",
+      label: "(UTC+00:00) UTC",
+    });
+    expect(next.length).toBeGreaterThan(300);
+  });
 });

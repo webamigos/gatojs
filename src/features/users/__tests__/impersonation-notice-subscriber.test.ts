@@ -177,7 +177,7 @@ beforeEach(async () => {
   };
   tables.organization["org-acme"] = {
     id: "org-acme",
-    name: "Acme",
+    name: "Initech Tools",
     slug: "acme",
     timezone: "Europe/Warsaw",
   };
@@ -212,7 +212,7 @@ afterEach(() => {
 });
 
 describe("users impersonation notice subscriber: what is sent", () => {
-  it("superadmin impersonates u-target in Acme: one Polish mail with the support-team subject", async () => {
+  it("superadmin impersonates u-target in an organization: one Polish mail with the support-team subject", async () => {
     await subscriber.run(startedEvent());
     expect(capture.sent).toHaveLength(1);
     const sent = capture.sent[0];
@@ -221,7 +221,7 @@ describe("users impersonation notice subscriber: what is sent", () => {
     expect(sent.locale).toBe("pl");
     expect(sent.subject).toBe("Ktoś z zespołu wsparcia otworzył Twoje konto");
     expect(sent.delivery).toBe("console");
-    expect(sent.html).toContain("Acme");
+    expect(sent.html).toContain("Initech Tools");
   });
 
   it("the target locale is the app default: en when the default is en", async () => {
@@ -277,7 +277,7 @@ describe("users impersonation notice subscriber: what is sent", () => {
     };
     await subscriber.run(startedEvent({ organizationId: "org-globex" }));
     expect(capture.sent[0].html).toContain("Globex");
-    expect(capture.sent[0].html).not.toContain("Acme");
+    expect(capture.sent[0].html).not.toContain("Initech Tools");
   });
 });
 

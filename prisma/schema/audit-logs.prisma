@@ -29,6 +29,7 @@ model AuditLog {
   @@index([organizationId, userId, createdAt])
   @@index([organizationId, impersonatedBy])
   @@index([organizationId, correlationId])
+  @@index([userId])
   @@map("audit_logs")
 }
 

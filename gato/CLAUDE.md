@@ -111,6 +111,9 @@
   zostawia stos, `--image`/`--tools-image` używają gotowych obrazów. CI: `.github/workflows/egress-check.yml` na PR-ach,
   które zmieniają `Dockerfile`, `docker-compose.selfhost.yml`, `.env.selfhost.example`, mailer, `src/features/uploads/**`,
   `packages/env/**`, `package-lock.json` albo sam check, oraz ręcznie (`workflow_dispatch`); dwie nogi: `local` i `s3`.
+- Przykład usługi `gato/examples/service/` (Python, FastAPI): pliki, które przewodnik „external backend” każe skopiować.
+  Testy: `npm run test:python --prefix gato/examples/service` i `npm run test:client --prefix gato/examples/service`
+  (potrzebne `uv`; job `service-example` w `gatojs.yml`). Po zmianie plików zaktualizuj przewodnik w `gatojs-docs`.
 - Fixture modułu projektu (`packages/gato-cli/src/__tests__/fixtures/project-module/`) jest używane przez `assemble`; zmiana kontraktu `projectModules` wymaga jego aktualizacji.
 - Fixture `invoices` (`packages/gato-cli/src/__tests__/fixtures/invoices-module/`, manifest w `manifest.json`) to test kontraktu punktów rozszerzeń: `assemble` dla kombinacji `uploads` i `all` kopiuje go do projektu, uruchamia `generate`, migrację, `doctor --files` (bez zmienionych plików Gato), testy jednostkowe i integracyjne fixture'u oraz `build`. Zmiana albo usunięcie klucza `stable`, którego używa (`dashboard.sections`, `uploads.delete`, `organizations.member-removed`, `dashboard.home`), wymaga aktualizacji fixture'u w tym samym PR.
 - Fixture `people` (`packages/gato-cli/src/__tests__/fixtures/people-module/`) adds one `users.table.columns` column and one `users.table.row-actions` action; `scripts/gato/ci/assemble-fixtures.sh` copies it into a generated project and runs its test there. Update it when either slot, its props or the props of `UsersManager` change.

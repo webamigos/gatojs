@@ -33,6 +33,7 @@ const CODE_BY_PROBLEM: Readonly<Record<SafeFetchErrorCode, ExternalErrorCode>> =
     "response-too-large": "core.external-bad-response",
   };
 
+const INTERNAL_ERROR = "internal";
 const ERROR_BODY = z.object({ error: z.object({ code: z.string() }) });
 
 export function isRefusedIdentity(status: number | null): boolean {
@@ -54,11 +55,15 @@ function codeForStatus(status: number): ExternalErrorCode {
     : "core.external-bad-response";
 }
 
-function errorCodeIn(body: Buffer): string | undefined {
-  const json = parseJson(body);
-  return json.ok
-    ? ERROR_BODY.safeParse(json.value).data?.error.code
-    : undefined;
+export function errorCodeIn(json: unknown): string | undefined {
+  return ERROR_BODY.safeParse(json).data?.error.code;
+}
+
+function moduleCode(
+  code: string,
+  known: Readonly<Record<string, string>>,
+): string | undefined {
+  return Object.hasOwn(known, code) ? known[code] : undefined;
 }
 
 function knownCode(
@@ -71,10 +76,9 @@ function knownCode(
     return undefined;
   }
 
-  const code = errorCodeIn(body);
-  return code !== undefined && Object.hasOwn(known, code)
-    ? known[code]
-    : undefined;
+  const json = parseJson(body);
+  const code = json.ok ? errorCodeIn(json.value) : undefined;
+  return code === undefined ? undefined : moduleCode(code, known);
 }
 
 export function transportProblem(
@@ -94,6 +98,26 @@ export function errorForStatus(
   return new ServiceCallError({
     service,
     code: knownCode(status, body, known) ?? code,
+    retryable: RETRYABLE[code],
+    status,
+  });
+}
+
+export function errorForStreamedCode(
+  service: string,
+  status: number,
+  streamedCode: string,
+  known: Readonly<Record<string, string>>,
+): ServiceCallError {
+  const ownCode = moduleCode(streamedCode, known);
+  const code: ExternalErrorCode =
+    ownCode === undefined && streamedCode === INTERNAL_ERROR
+      ? "core.external-unavailable"
+      : "core.external-rejected";
+
+  return new ServiceCallError({
+    service,
+    code: ownCode ?? code,
     retryable: RETRYABLE[code],
     status,
   });

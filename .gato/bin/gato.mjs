@@ -20358,9 +20358,6 @@ function parseDoctorArgs(argv) {
     agents: { type: "boolean", default: false }
   });
   assertMaxPositionals(positionals, 0);
-  if (!values.files && !values.jobs && !values.agents) {
-    throw new Error("Run npx gato doctor with --files, --jobs or --agents");
-  }
   return { files: values.files, jobs: values.jobs, agents: values.agents };
 }
 function parseLocalesArgs(argv) {
@@ -24883,6 +24880,14 @@ async function doctorJobs(options) {
   reported.forEach((line) => options.log(line));
   return { exitCode: 0 };
 }
+async function doctorJobsHint(options) {
+  const { modules } = await readState(options.projectDir);
+  if (modules.jobs !== void 0) {
+    options.log(
+      `Run ${options.cli} doctor --jobs to check the worker and Redis.`
+    );
+  }
+}
 async function readProjectFile(projectDir2, path2) {
   return readIfExists6(await insideProject(projectDir2, path2));
 }
@@ -29012,7 +29017,7 @@ function usage() {
     `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
-    `  ${GATO_COMMAND} doctor --files | --jobs | --agents`,
+    `  ${GATO_COMMAND} doctor [--files | --jobs | --agents]`,
     `  ${GATO_COMMAND} eject <file> --reason "<why>"`,
     `  ${GATO_COMMAND} eject --undo <file> [--source <path|url>]`,
     `  ${GATO_COMMAND} state sync`,
@@ -32020,7 +32025,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.44.0"
+  version: "0.46.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
@@ -32154,8 +32159,9 @@ async function main(argv) {
   }
   if (command === "doctor") {
     const doctorArgs = parseDoctorArgs(argv.slice(1));
+    const withoutFlag = !Object.values(doctorArgs).includes(true);
     let exitCode = 0;
-    if (doctorArgs.files) {
+    if (doctorArgs.files || withoutFlag) {
       ({ exitCode } = await doctorFiles({
         projectDir,
         cli: GATO_COMMAND,
@@ -32165,7 +32171,7 @@ async function main(argv) {
     if (doctorArgs.jobs) {
       await doctorJobs({ projectDir, log: printLine });
     }
-    if (doctorArgs.agents) {
+    if (doctorArgs.agents || withoutFlag) {
       const agents = await doctorAgents({
         projectDir,
         log: printLine
@@ -32173,6 +32179,9 @@ async function main(argv) {
       exitCode = Math.max(exitCode, agents.exitCode);
     }
     await checkLocalCli();
+    if (withoutFlag) {
+      await doctorJobsHint({ projectDir, cli: GATO_COMMAND, log: printLine });
+    }
     return exitCode;
   }
   if (command === "eject") {

@@ -38,6 +38,7 @@ const makeDeps = (root: string, overrides = {}) => ({
   ask: vi.fn<(question: string) => Promise<string>>(async () => "n"),
   log: vi.fn(),
   error: vi.fn(),
+  loadConfig: async () => ({}),
   ...overrides,
 });
 

@@ -113,6 +113,35 @@ jobs:
       - name: Test release scripts
         run: npm test --prefix gato/release
 
+  # The Python files that projects copy into their service, against the TypeScript client.
+  service-example:
+    name: Service example (Python + TypeScript client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install dependencies (root and workspaces)
+        run: npm ci
+
+      - name: Test the Python files
+        run: npm run test:python --prefix gato/examples/service
+
+      - name: Test the TypeScript client against the example
+        run: npm run test:client --prefix gato/examples/service
+
   cli-package:
     name: CLI package (pack + run gato)
     runs-on: ubuntu-latest

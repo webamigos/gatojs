@@ -1,0 +1,240 @@
+[
+  {
+    "name": "empty body",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000101",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,aGXq+GfK60nRztY8giDPDCbY7oI3iTYmid8syfNnqiY=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nGET\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "non-ASCII text in the body",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "POST",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000102",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,LC7dImZS55CfkFHdg7EkTAn7wVQeQYkALhDlNXhkvGQ=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": "{\"title\":\"Zażółć\"}"
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nPOST\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\n41ad6e6d3038347d140cb6f53f6d0950b1a40dca236f3ad0ee5dc442e9cb1bb5"
+  },
+  {
+    "name": "encoded slash in the path",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/files/2026%2Fsales.csv",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000103",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,5Ao9HyHz7T7Jy+tu/G0uNdi7EgBe2Woh3d3AqhtQmIo=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nGET\n/v1/files/2026%2Fsales.csv\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "query with a repeated name",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/reports?tag=b&tag=a",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000104",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,k281T5dxpYIMHohkFYpgRMhe/5hld7LmtBHx4WEZTTg=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nGET\n/v1/reports?tag=b&tag=a\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "with an idempotency key",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "POST",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000105",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,UYSpIu7AaHvsUHchnIu9ZWXLquCJgfam/106X5SU2h4=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0",
+        "idempotency-key": "create-report-1"
+      },
+      "body": "{\"title\":\"Sales\"}"
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nPOST\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\ncreate-report-1\n4f10ef0bcd0d4b76d9482570dc202df4cbd469c00180c4ce42a96f56cca473d0"
+  },
+  {
+    "name": "without an idempotency key",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "POST",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000106",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,d8yPxiOtaKOVmxxI7+9Za/Lrjc8f40MDmLiTA3fEsUQ=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": "{\"title\":\"Sales\"}"
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nPOST\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\n4f10ef0bcd0d4b76d9482570dc202df4cbd469c00180c4ce42a96f56cca473d0"
+  },
+  {
+    "name": "second secret during rotation",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "previousSecret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtcHJldmlvdXM=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000107",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,7HH6kl60ffi/k2r+dDLKKWcRT8PmBJ3dnylgTtT04j0= v1,dn+Nt1OfMh4Lz5BHafjQZoa4otCn4BdyJuXEWub/+Mc=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nGET\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "system call of a job",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "POST",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000108",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,Vdry5QDkc/5NiUpYJ7uIzuUynHzUOsVOWjRxzEtHS/E=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InN5c3RlbSJ9LCJzZXJ2aWNlTW9kZSI6ZmFsc2V9",
+        "idempotency-key": "nightly-report-1"
+      },
+      "body": "{\"title\":\"Sales\"}"
+    },
+    "expected": "accepted",
+    "signedText": "gato-service-v1\nPOST\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InN5c3RlbSJ9LCJzZXJ2aWNlTW9kZSI6ZmFsc2V9\nnightly-report-1\n4f10ef0bcd0d4b76d9482570dc202df4cbd469c00180c4ce42a96f56cca473d0"
+  },
+  {
+    "name": "changed body",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "POST",
+      "target": "/v1/payments",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000109",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,B5l+sopcaeTmPhax+PICEU35L6U/Fkjz+baLan7jtzk=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0",
+        "idempotency-key": "payment-1"
+      },
+      "body": "{\"amount\":900}"
+    },
+    "expected": "refused",
+    "signedText": "gato-service-v1\nPOST\n/v1/payments\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\npayment-1\n4d4bbe59c6aad22442cde199a6a8a5f034405fcd78fb5a81c24ef249de1c45f1"
+  },
+  {
+    "name": "changed method",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "DELETE",
+      "target": "/v1/reports/7",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000110",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,LnIM60o97v0QZEqxw1EznrprRRCOLKZBXZK99gpv5oU=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "refused",
+    "signedText": "gato-service-v1\nGET\n/v1/reports/7\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "signed for another service",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000111",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,Axr2/waZFLBDmVWnY54rE9S9M4m3tipdKu8EjHr92zA=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoiYmlsbGluZyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "refused",
+    "signedText": "gato-service-v1\nGET\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoiYmlsbGluZyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "timestamp 301 seconds old",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000112",
+        "webhook-timestamp": "1797929699",
+        "webhook-signature": "v1,7N0a9hKoevmghC6tJDNtmlD7eDpuxccO7Hz8okHwxOk=",
+        "gato-context": "eyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "refused",
+    "signedText": "gato-service-v1\nGET\n/v1/reports\neyJ2IjoxLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "name": "unknown context version",
+    "secret": "whsec_ZGV2LW9ubHktc2VydmljZS1zZWNyZXQtY2hhbmdlbWU=",
+    "now": 1797930000,
+    "request": {
+      "method": "GET",
+      "target": "/v1/reports",
+      "headers": {
+        "webhook-id": "0190a000-0000-7000-8000-000000000113",
+        "webhook-timestamp": "1797930000",
+        "webhook-signature": "v1,j8HOQ4xek76zLHyzAYyyhdDMl2YV2PyBI9gDwM6KX2c=",
+        "gato-context": "eyJ2IjoyLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0"
+      },
+      "body": ""
+    },
+    "expected": "refused",
+    "signedText": "gato-service-v1\nGET\n/v1/reports\neyJ2IjoyLCJzZXJ2aWNlIjoicmVwb3J0cyIsIm9yZ2FuaXphdGlvbklkIjoiMDE5MGEwMDAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYWN0b3IiOnsidHlwZSI6InVzZXIiLCJ1c2VySWQiOiIwMTkwYTAwMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifSwic2VydmljZU1vZGUiOmZhbHNlLCJpbXBlcnNvbmF0ZWRCeSI6bnVsbH0\n\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+]

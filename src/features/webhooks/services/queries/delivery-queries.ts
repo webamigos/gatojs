@@ -17,6 +17,8 @@ import { isAddressError, publicDeliveryError } from "../delivery-error";
 import { TEST_MESSAGE_TYPE } from "../message";
 
 const PAGE_SIZE = 50;
+// WHY: a Date drops the microseconds that PostgreSQL stores.
+const DATE_PRECISION_MS = 1;
 const EMPTY_PAGE: WebhookDeliveryPage = { items: [], nextCursor: null };
 
 const DELIVERY_FIELDS = {
@@ -76,11 +78,15 @@ async function findInList(
   id: string,
   organizationId: string,
   endpointId: string,
-): Promise<{ id: string } | null> {
+): Promise<{ id: string; createdAt: Date } | null> {
   return prisma.webhookDelivery.findFirst({
     where: { id, organizationId, endpointId },
-    select: { id: true },
+    select: { id: true, createdAt: true },
   });
+}
+
+function upperBound(createdAt: Date): Date {
+  return new Date(createdAt.getTime() + DATE_PRECISION_MS);
 }
 
 export async function listWebhookDeliveries(input: {
@@ -99,10 +105,14 @@ export async function listWebhookDeliveries(input: {
     return EMPTY_PAGE;
   }
   const found = await prisma.webhookDelivery.findMany({
-    where: { organizationId, endpointId },
+    where: {
+      organizationId,
+      endpointId,
+      ...(lastSeen && { createdAt: { lte: upperBound(lastSeen.createdAt) } }),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: PAGE_SIZE + 1,
-    ...(lastSeen && { cursor: lastSeen, skip: 1 }),
+    ...(lastSeen && { cursor: { id: lastSeen.id }, skip: 1 }),
     select: DELIVERY_FIELDS,
   });
   const items = found.slice(0, PAGE_SIZE).map(toRow);
