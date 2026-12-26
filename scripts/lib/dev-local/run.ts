@@ -214,7 +214,9 @@ async function reset(
   project: string,
   yes: boolean,
 ): Promise<number> {
-  const folders = localDataFolders(deps.root);
+  // WHY: called twice: here a link is refused before anything happens, and after
+  // Compose is down it is refused again, as a folder may have changed meanwhile.
+  localDataFolders(deps.root);
   if (!yes) {
     const answer = await deps.ask(
       `Delete the local database and uploads volumes of ${project}? [y/N]`,
@@ -224,10 +226,11 @@ async function reset(
     }
   }
   const downCode = await deps.compose(["-p", project, "down", "-v"]);
-  if (downCode !== 0 || folders.length === 0) {
+  if (downCode !== 0) {
     return downCode;
   }
-  return deleteLocalData(deps, project, folders);
+  const folders = localDataFolders(deps.root);
+  return folders.length === 0 ? 0 : deleteLocalData(deps, project, folders);
 }
 
 export async function runDevLocal(
