@@ -62,11 +62,13 @@ export function renderActions({
   serviceMode = false,
   transitions = [APPROVE, CANCEL, RETURN, DISCARD],
   status = "submitted",
+  listens = true,
 }: {
   locale?: WorkflowLocale;
   serviceMode?: boolean;
   transitions?: TransitionView[];
   status?: string;
+  listens?: boolean;
 } = {}) {
   const action = vi.fn<Action>(async () => SUCCESS);
   const onChanged = vi.fn();
@@ -82,7 +84,7 @@ export function renderActions({
           recordId={RECORD_ID}
           status={shownStatus}
           transitions={transitions}
-          onChanged={onChanged}
+          onChanged={listens ? onChanged : undefined}
         />
       </ServiceModeProvider>
     </TestIntlProvider>

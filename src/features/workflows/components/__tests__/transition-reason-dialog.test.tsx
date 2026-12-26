@@ -152,6 +152,72 @@ describe("a transition with a required reason", () => {
   });
 });
 
+describe("two activations of the confirm button before the page can react", () => {
+  it("run the transition once", async () => {
+    const { user, action } = renderActions();
+    const answer = Promise.withResolvers<OperationResult<StatusTransition>>();
+    action.mockReturnValue(answer.promise);
+    const dialog = await openDialog(user, "Discard");
+    const confirm = dialog.getByRole("button", { name: "Discard" });
+
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+    await waitFor(() => expect(action).toHaveBeenCalled());
+    await act(async () => answer.resolve(SUCCESS));
+
+    await untilClosed();
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the field of a reason", () => {
+  it("is marked as required when the reason is required", async () => {
+    const { user } = renderActions();
+
+    const dialog = await openDialog(user, "Cancel request");
+
+    expect(dialog.getByRole("textbox", { name: /^Reason/ })).toBeRequired();
+    expect(dialog.getByText("Reason")).toHaveTextContent(/^Reason\s*\*$/);
+  });
+
+  it("is not marked when the reason is optional", async () => {
+    const { user } = renderActions();
+
+    const dialog = await openDialog(user, "Return to author");
+
+    expect(dialog.getByRole("textbox", { name: /^Reason/ })).not.toBeRequired();
+    expect(dialog.getByText("Reason")).toHaveTextContent(/^Reason$/);
+  });
+});
+
+describe("the confirm button", () => {
+  it.each(["Cancel request", "Discard"])(
+    "is destructive for the destructive transition %s",
+    async (label) => {
+      const { user } = renderActions();
+
+      const dialog = await openDialog(user, label);
+
+      const confirm = dialog.getByRole("button", { name: label });
+      expect(confirm).toHaveClass("bg-destructive");
+      expect(confirm).not.toHaveClass("bg-primary");
+    },
+  );
+
+  it("is a normal one for another transition", async () => {
+    const { user } = renderActions();
+
+    const dialog = await openDialog(user, "Return to author");
+
+    const confirm = dialog.getByRole("button", { name: "Return to author" });
+    expect(confirm).toHaveClass("bg-primary");
+    expect(confirm).not.toHaveClass("bg-destructive");
+  });
+});
+
 describe("a transition with an optional reason", () => {
   it("is sent without a reason key when the field is empty", async () => {
     const { user, action } = renderActions();
@@ -230,6 +296,51 @@ describe("a dialog that is closed", () => {
       expect(second.getByRole("textbox", { name: /^Reason/ })).toHaveValue("");
     },
   );
+});
+
+describe("a dialog that is opened again and again", () => {
+  it("is empty each time for the same transition", async () => {
+    const { user } = renderActions();
+    const first = await openDialog(user, "Cancel request");
+    await user.type(first.getByRole("textbox", { name: /^Reason/ }), "First");
+    await user.keyboard("{Escape}");
+    await untilClosed();
+
+    const second = await openDialog(user, "Cancel request");
+    const secondField = second.getByRole("textbox", { name: /^Reason/ });
+    expect(secondField).toHaveValue("");
+    await user.type(secondField, "Second");
+    await user.keyboard("{Escape}");
+    await untilClosed();
+
+    const third = await openDialog(user, "Cancel request");
+    expect(third.getByRole("textbox", { name: /^Reason/ })).toHaveValue("");
+  });
+});
+
+describe("a dialog whose transition is running", () => {
+  it("stays open after Escape and keeps the text for another try", async () => {
+    const { user, action } = renderActions();
+    const answer = Promise.withResolvers<OperationResult<StatusTransition>>();
+    action.mockReturnValue(answer.promise);
+    const dialog = await openDialog(user, "Cancel request");
+    await user.type(
+      dialog.getByRole("textbox", { name: /^Reason/ }),
+      "Duplicate",
+    );
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+
+    await user.keyboard("{Escape}");
+    await act(async () => answer.reject(new TypeError("Failed to fetch")));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(await screen.findByRole("textbox", { name: /^Reason/ })).toHaveValue(
+      "Duplicate",
+    );
+    await user.keyboard("{Escape}");
+    await untilClosed();
+  });
 });
 
 describe("a transition with a reason in service mode", () => {

@@ -416,14 +416,15 @@ describe("the isolation of a history", () => {
     expect(rows.map(({ reason }) => reason)).toEqual(["own"]);
   });
 
-  it.each([undefined, null, "", "nope"])(
-    "gives nothing away for the record id %j",
+  it.each([undefined, null, "", "nope", `${RECORD_ID}0`])(
+    "is empty for the record id %j",
     async (recordId) => {
-      const [answer] = await Promise.allSettled([
-        getStatusHistoryQuery(requestWorkflow, recordId as unknown as string),
-      ]);
-
-      expect(JSON.stringify(answer)).not.toMatch(/"own"|"other record"/);
+      expect(
+        await getStatusHistoryQuery(
+          requestWorkflow,
+          recordId as unknown as string,
+        ),
+      ).toStrictEqual({ rows: [], limited: false });
     },
   );
 });
@@ -440,6 +441,21 @@ describe("the access to a history", () => {
       digest: "NEXT_HTTP_ERROR_FALLBACK;404",
     });
   });
+
+  it.each([undefined, "", "nope"])(
+    "is checked before the record id %j",
+    async (recordId) => {
+      const read = () =>
+        getStatusHistoryQuery(requestWorkflow, recordId as unknown as string);
+      signIn(world.basia, world);
+      await expect(read()).rejects.toMatchObject({
+        digest: "NEXT_HTTP_ERROR_FALLBACK;404",
+      });
+
+      probe.session = null;
+      await expect(read()).rejects.toThrow("NEXT_REDIRECT /sign-in");
+    },
+  );
 
   it("sends a visitor without a session to the sign-in page", async () => {
     probe.session = null;

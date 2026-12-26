@@ -15,6 +15,8 @@ vi.mock("next-intl/server", () => {
 });
 
 import {
+  reasonSchema,
+  requiredReasonSchema,
   statusTransitionEvent,
   transitionInputSchema,
   type StatusTransition,
@@ -124,6 +126,35 @@ describe("transitionInputSchema", () => {
       expect(transitionInputSchema.parse(once)).toEqual(once);
     },
   );
+});
+
+function messagesOf(schema: z.ZodType, value: unknown): string[] {
+  return (schema.safeParse(value).error?.issues ?? []).map(
+    ({ message }) => message,
+  );
+}
+
+describe("the message of a refused reason", () => {
+  it("is the code of a reason that is too long", () => {
+    const reason = "x".repeat(1001);
+
+    expect(messagesOf(reasonSchema, reason)).toEqual([
+      "workflows.reason-too-long",
+    ]);
+    expect(messagesOf(requiredReasonSchema, reason)).toEqual([
+      "workflows.reason-too-long",
+    ]);
+    expect(messagesOf(transitionInputSchema, { ...input, reason })).toEqual([
+      "workflows.reason-too-long",
+    ]);
+  });
+
+  it.each(["", "   "])("is the code of a missing reason for %j", (reason) => {
+    expect(messagesOf(requiredReasonSchema, reason)).toEqual([
+      "workflows.reason-required",
+    ]);
+    expect(messagesOf(reasonSchema, reason)).toEqual([]);
+  });
 });
 
 describe("statusTransitionEvent", () => {

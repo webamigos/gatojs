@@ -122,6 +122,12 @@ function rowsOf(container: HTMLElement): HTMLElement[] {
   });
 }
 
+function emptyElementsOf(row: HTMLElement): Element[] {
+  return [...row.querySelectorAll(":empty")].filter(
+    (element) => element instanceof HTMLElement,
+  );
+}
+
 beforeEach(() => {
   state.locale = "en";
   state.timezone = "America/New_York";
@@ -151,6 +157,48 @@ describe("a row of the history", () => {
 
     expect(row.querySelector("time")).toHaveTextContent(/^5\.01\.2027, 16:00$/);
     expect(row).toHaveTextContent(/Złożony.*Anulowany/);
+  });
+
+  it.each([
+    ["en", "changed to", /Submitted\s*changed to Cancelled/],
+    ["pl", "zmieniono na", /Złożony\s*zmieniono na Anulowany/],
+  ] as const)(
+    "tells a screen reader in %s that the status %s another one",
+    async (locale, words, sentence) => {
+      state.locale = locale;
+
+      const row = await renderRow();
+
+      expect(row).toHaveTextContent(sentence);
+      expect(
+        within(row).getByText(words).closest("[aria-hidden='true']"),
+      ).toBeNull();
+    },
+  );
+
+  it("separates the words of a new record from its status", async () => {
+    const row = await renderRow({
+      transition: null,
+      fromStatus: null,
+      toStatus: "submitted",
+    });
+
+    expect(row).toHaveTextContent(/Created Submitted/);
+    expect(row).not.toHaveTextContent("changed to");
+  });
+
+  it("has no empty element without a reason", async () => {
+    const row = await renderRow({ reason: null });
+
+    expect(row).toHaveTextContent("Anna");
+    expect(emptyElementsOf(row)).toEqual([]);
+  });
+
+  it("has no empty element without a name", async () => {
+    const row = await renderRow({ actor: { kind: "support" }, support: true });
+
+    expect(row).toHaveTextContent("Duplicate");
+    expect(emptyElementsOf(row)).toEqual([]);
   });
 
   it("shows the badges of the statuses", async () => {

@@ -1,4 +1,12 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   afterEach,
   beforeEach,
@@ -25,12 +33,14 @@ vi.mock("@/shared/lib/prisma", () => {
   throw new Error("the menu reached the database");
 });
 
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
+import { useRowFocus } from "@/shared/hooks/use-row-focus";
 import type { OperationResult } from "@/shared/types/common";
 import { expectFocusToSettleOn, focusLikeABrowser } from "@/test/browser-focus";
+import { TestIntlProvider } from "@/test/intl";
 import type { transitionRequestCommand } from "../../__tests__/requests-command-fixture";
 import type { StatusTransition } from "../../contracts/transition.schemas";
-import type { TransitionActions } from "../transition-actions";
+import { TransitionActions } from "../transition-actions";
 import {
   answerServiceMode,
   APPROVE,
@@ -42,6 +52,7 @@ import {
   renderActions,
   SUCCESS,
 } from "./transition-actions-fixture";
+import { workflowMessages } from "./workflow-messages";
 
 let stopFocusing: () => void;
 
@@ -74,6 +85,24 @@ describe("the menu of transitions", () => {
     ).toEqual(["Approve", "Cancel request", "Return to author", "Discard"]);
   });
 
+  it("marks only the destructive transitions", async () => {
+    const { user } = renderActions();
+
+    await user.click(menuButton());
+
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => [
+        item.textContent,
+        item.dataset.variant,
+      ]),
+    ).toEqual([
+      ["Approve", "default"],
+      ["Cancel request", "destructive"],
+      ["Return to author", "default"],
+      ["Discard", "destructive"],
+    ]);
+  });
+
   it("takes the command of a project", () => {
     type Props = ComponentProps<typeof TransitionActions>;
     expectTypeOf<typeof transitionRequestCommand>().toExtend<Props["action"]>();
@@ -101,6 +130,17 @@ describe("a transition without a dialog", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     },
   );
+
+  it("needs nobody who listens to the change", async () => {
+    const { user, action } = renderActions({ listens: false });
+
+    await choose(user, "Approve");
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(toast.success.mock.calls).toEqual([["Status changed"]]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 
   it("sends the new status after the page was refreshed", async () => {
     const { user, action, showStatus } = renderActions();
@@ -189,6 +229,78 @@ describe("a transition that is running", () => {
     await waitFor(() => expect(isOff(menuButton())).toBe(false));
     expect(action).toHaveBeenCalledTimes(1);
     await expectFocusToSettleOn(() => menuButton());
+  });
+});
+
+describe("two activations before the page can react", () => {
+  it("run the transition once", async () => {
+    const { user, action } = renderActions();
+    const answer = Promise.withResolvers<OperationResult<StatusTransition>>();
+    action.mockReturnValue(answer.promise);
+    await user.click(menuButton());
+    const item = await screen.findByRole("menuitem", { name: "Approve" });
+
+    await act(async () => {
+      item.click();
+      item.click();
+    });
+    await act(async () => answer.resolve(SUCCESS));
+
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+const FIRST_ID = "01a27925-0900-7000-8000-000000000011";
+const LEAVING_ID = "01a27925-0900-7000-8000-000000000012";
+const NEXT_ID = "01a27925-0900-7000-8000-000000000013";
+
+function WaitingRequests() {
+  const [ids, setIds] = useState([FIRST_ID, LEAVING_ID, NEXT_ID]);
+  const { regionRef, rowMayLeave } = useRowFocus(ids);
+  return (
+    <div ref={regionRef} tabIndex={-1}>
+      {ids.map((id) => (
+        <section key={id} aria-label={id}>
+          <TransitionActions
+            action={async () => SUCCESS}
+            recordId={id}
+            status="submitted"
+            transitions={[APPROVE]}
+            onChanged={() => {
+              rowMayLeave(id, "menu");
+              setIds((shown) => shown.filter((other) => other !== id));
+            }}
+          />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function menuOf(id: string): HTMLElement {
+  return within(screen.getByRole("region", { name: id })).getByRole("button", {
+    name: "Change status",
+  });
+}
+
+describe("the menu in a list that loses the changed record", () => {
+  it("gets the focus of the record that left", async () => {
+    const user = userEvent.setup();
+    render(
+      <TestIntlProvider locale="en" messages={workflowMessages.en}>
+        <WaitingRequests />
+      </TestIntlProvider>,
+    );
+
+    await user.click(menuOf(LEAVING_ID));
+    await user.click(await screen.findByRole("menuitem", { name: "Approve" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: LEAVING_ID })).toBeNull(),
+    );
+    await expectFocusToSettleOn(() => menuOf(NEXT_ID));
   });
 });
 
