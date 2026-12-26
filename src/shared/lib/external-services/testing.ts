@@ -31,6 +31,11 @@ export type ServiceAnswer =
       text?: string;
       headers?: Record<string, string>;
     }
+  | {
+      status: number;
+      lines: readonly (string | object)[];
+      headers?: Record<string, string>;
+    }
   | { failure: SafeFetchErrorCode };
 
 export interface RecordedServiceCall {
@@ -98,6 +103,19 @@ function recordedCall(
   };
 }
 
+function bodyText(
+  answer: Exclude<ServiceAnswer, { failure: SafeFetchErrorCode }>,
+): string | undefined {
+  if ("lines" in answer) {
+    return answer.lines
+      .map((line) => (typeof line === "string" ? line : JSON.stringify(line)))
+      .map((line) => `${line}\n`)
+      .join("");
+  }
+
+  return answer.text ?? JSON.stringify(answer.json);
+}
+
 function outboundAnswer(
   answer: ServiceAnswer,
 ): OutboundAnswer | SafeFetchError {
@@ -105,8 +123,8 @@ function outboundAnswer(
     return new SafeFetchError(answer.failure);
   }
 
-  const { status, headers, json } = answer;
-  const text: string | undefined = answer.text ?? JSON.stringify(json);
+  const { status, headers } = answer;
+  const text = bodyText(answer);
 
   return {
     status,

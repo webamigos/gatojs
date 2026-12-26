@@ -24,6 +24,18 @@ interface WriteRequest<R extends z.ZodType | null> extends CommonRequest<R> {
   idempotencyKey: string | null;
 }
 
+export interface StreamRequest<
+  R extends z.ZodType | null,
+> extends WriteRequest<R> {
+  idempotencyKey: string;
+}
+
+export interface StreamOptions<E extends z.ZodType> {
+  event: E;
+  onEvent: (event: z.output<E>) => unknown;
+  idleTimeoutMs?: number;
+}
+
 export type ServiceRequest<R extends z.ZodType | null> =
   ReadRequest<R> | WriteRequest<R>;
 

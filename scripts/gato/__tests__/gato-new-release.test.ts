@@ -17,14 +17,14 @@ describe("the versions of the gato new release", () => {
   });
 
   it("has gato-cli at 0.43.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.43.1");
+    expect(json("packages/gato-cli/package.json").version).toBe("0.45.0");
   });
 
   it("has create-gato-app at 0.6.20 pinning gato-cli 0.43.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.20");
+    expect(creator.version).toBe("0.6.22");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.43.1",
+      "0.45.0",
     );
   });
 
@@ -42,7 +42,7 @@ describe("the versions of the gato new release", () => {
   });
 
   it("leaves the unrelated modules on their versions", () => {
-    expect(json("gato/modules/jobs.json").version).toBe("0.15.9");
+    expect(json("gato/modules/jobs.json").version).toBe("0.15.10");
     expect(json("gato/modules/legal.json").version).toBe("0.3.3");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
   });

@@ -43,6 +43,28 @@ function logFailedCall(outcome: ServiceCallOutcome): void {
   });
 }
 
+export interface StreamLogFields {
+  service: string;
+  path: string;
+  requestId: string;
+}
+
+export function logSkippedEvent(fields: StreamLogFields): void {
+  logger.warn("[SERVICE] Event does not fit its schema, skipped", {
+    ...fields,
+  });
+}
+
+export function logFailedEventHandler(
+  fields: StreamLogFields,
+  error: unknown,
+): void {
+  logger.error("[SERVICE] onEvent failed, the stream goes on", {
+    ...fields,
+    error,
+  });
+}
+
 export function reportServiceCall(outcome: ServiceCallOutcome): void {
   devtoolsProbe.record(
     "devtools.service-call",

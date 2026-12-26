@@ -537,18 +537,6 @@ describe("parseDoctorArgs", () => {
     });
   });
 
-  it("without a flag reports that --files, --jobs or --agents is required", () => {
-    expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Run npx gato doctor with --files, --jobs or --agents",
-    );
-  });
-
-  it("without --files gives a message without an internal spec reference", () => {
-    const message = messageOf(() => parseDoctorArgs([]));
-    expect(message).not.toContain("spec");
-    expect(message).not.toContain("§");
-  });
-
   it("rejects an extra positional argument", () => {
     expect(messageOf(() => parseDoctorArgs(["--files", "x"]))).toBe(
       "Unexpected argument: x",

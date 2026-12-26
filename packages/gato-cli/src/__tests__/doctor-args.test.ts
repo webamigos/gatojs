@@ -44,9 +44,13 @@ describe("parseDoctorArgs with --jobs", () => {
     });
   });
 
-  it("without a flag throws the message naming --files, --jobs or --agents", () => {
-    expect(messageOf(() => parseDoctorArgs([]))).toBe(
-      "Run npx gato doctor with --files, --jobs or --agents",
+  it("without a flag is accepted and leaves the jobs check out", () => {
+    expect(parseDoctorArgs([])).toMatchObject({ jobs: false });
+  });
+
+  it("rejects a positional argument without a flag", () => {
+    expect(messageOf(() => parseDoctorArgs(["files"]))).toBe(
+      "Unexpected argument: files",
     );
   });
 
@@ -70,9 +74,9 @@ describe("parseDoctorArgs with --jobs", () => {
 });
 
 describe("usage for doctor", () => {
-  it("usage lists doctor --files | --jobs | --agents", () => {
+  it("usage lists the flags of doctor as optional", () => {
     expect(usage().split("\n")).toContain(
-      "  npx gato doctor --files | --jobs | --agents",
+      "  npx gato doctor [--files | --jobs | --agents]",
     );
   });
 });
