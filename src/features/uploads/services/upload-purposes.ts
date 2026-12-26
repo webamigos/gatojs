@@ -41,18 +41,22 @@ function declaredMimeTypes(purpose: ModuleUploadPurpose): string[] {
   ];
 }
 
+function isFileSize(maxBytes: number): boolean {
+  return Number.isInteger(maxBytes) && maxBytes > 0;
+}
+
 function assertRecordableMaxBytes({
   key,
   maxBytes,
 }: ModuleUploadPurpose): void {
-  if (!Number.isInteger(maxBytes) || maxBytes < 1) {
-    throw new Error(
-      `Upload purpose ${key} has an invalid maxBytes: ${maxBytes}`,
-    );
-  }
   if (maxBytes > MAX_RECORDABLE_BYTES) {
     throw new Error(
       `Upload purpose ${key} allows ${maxBytes} bytes, the limit is ${MAX_RECORDABLE_BYTES}`,
+    );
+  }
+  if (!isFileSize(maxBytes)) {
+    throw new Error(
+      `Upload purpose ${key} has an invalid maxBytes: ${maxBytes}`,
     );
   }
 }
@@ -72,7 +76,6 @@ function collectPurposes(): ModuleUploadPurpose[] {
           `Upload purpose ${purpose.key} declares forbidden type ${forbidden}`,
         );
       }
-      assertRecordableMaxBytes(purpose);
       seenKeys.add(purpose.key);
       purposes.push(purpose);
     }
@@ -101,6 +104,7 @@ export function validateUploadPurposes(): void {
   for (const purpose of collectPurposes()) {
     assertNoModuleKeyCollision(purpose.key);
     assertNamespaceShape(purpose.key);
+    assertRecordableMaxBytes(purpose);
   }
 }
 
@@ -108,12 +112,17 @@ export function listUploadPurposes(): ModuleUploadPurpose[] {
   const valid: ModuleUploadPurpose[] = [];
   for (const purpose of collectPurposes()) {
     assertNoModuleKeyCollision(purpose.key);
-    if (NAMESPACE_PATTERN.test(purpose.key)) {
-      valid.push(purpose);
-    } else {
+    const maxBytes = Math.min(purpose.maxBytes, MAX_RECORDABLE_BYTES);
+    if (!NAMESPACE_PATTERN.test(purpose.key)) {
       logger.error("Upload purpose skipped: not a valid storage namespace", {
         purposeKey: purpose.key,
       });
+    } else if (!isFileSize(maxBytes)) {
+      logger.error("Upload purpose skipped: invalid maxBytes", {
+        purposeKey: purpose.key,
+      });
+    } else {
+      valid.push({ ...purpose, maxBytes });
     }
   }
   return valid;
@@ -124,5 +133,8 @@ export function resolveUploadPurpose(key: string): ModuleUploadPurpose | null {
 }
 
 export function maxUploadBytes(): number {
-  return Math.max(...listUploadPurposes().map((purpose) => purpose.maxBytes));
+  return Math.max(
+    0,
+    ...listUploadPurposes().map((purpose) => purpose.maxBytes),
+  );
 }
