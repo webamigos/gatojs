@@ -53,7 +53,7 @@ async function projectWithoutCore(): Promise<string> {
 function addDemo(projectDir: string) {
   return add({
     projectDir,
-    module: "demo",
+    modules: ["demo"],
     kitDir,
     install: false,
     runner,

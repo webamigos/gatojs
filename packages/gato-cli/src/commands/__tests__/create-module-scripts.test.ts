@@ -124,7 +124,7 @@ describe("create: scripts of modules that are not installed", () => {
     await create(opts());
     await add({
       projectDir: join(tmp, "acme-shop"),
-      module: "demo",
+      modules: ["demo"],
       kitDir: source,
       install: false,
       runner: vi.fn<Runner>(async () => {}),

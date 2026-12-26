@@ -71,7 +71,7 @@ async function project(
 function addAuditLogs(setup: { dir: string; kitDir: string }) {
   return add({
     projectDir: setup.dir,
-    module: "audit-logs",
+    modules: ["audit-logs"],
     kitDir: setup.kitDir,
     install: false,
     runner,
