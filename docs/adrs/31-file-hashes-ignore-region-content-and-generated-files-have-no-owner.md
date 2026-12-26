@@ -22,7 +22,7 @@ Recorded on 2026-12-26 (core 0.100.0, decided by the owner). `managedFiles` in `
 - `gato doctor --files` and the `protect-gato-files` hook ignore changes in both files. `gato update` still merges new variables into them, and reports a conflict when the project and GatoJS changed the same or neighbouring lines.
 - The part between `gato:modules:start` and `gato:modules:end` still belongs to `gato generate`, which overwrites it. A project's default for a module's variable goes below `gato:modules:end`: the last value of a repeated name wins.
 - `gato update` removes the `ejected` entries of files that are managed in the target version, also when the update ends in a conflict, and prints one line per file.
-- Tests of the values that GatoJS ships are in `scripts/gato/__tests__/`, which projects do not get. The tests a project gets check only that `.env.example` is valid.
+- Tests of the values that GatoJS ships are in `scripts/gato/__tests__/`, which projects do not get. The tests a project gets check that the files are valid for its installed modules and mail transports, and that `.env.example` has `TARGET_ENV=local`.
 
 This replaces the mention of `.env.example` under "Consequences". Tests: `packages/gato-cli/src/commands/__tests__/update-managed-env-example.test.ts` and `scripts/gato/__tests__/project-owns-env-example.test.ts`. Plan: [a smoother first run](../plans/2026-12-26-first-project-run.md), T3.
 

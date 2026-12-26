@@ -2,7 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { checkEnv } from "@gatojs/env";
 import { parse } from "yaml";
-import { moduleEnvSchemas } from "@/server-registry.generated";
+import {
+  mailTransportDescriptors,
+  moduleEnvSchemas,
+} from "@/server-registry.generated";
 import { parseDotenv } from "./dotenv";
 import { readRepoFile } from "./repo-files";
 
@@ -286,7 +289,9 @@ export function checkSelfhostEnvExample(root: string): string[] {
     parseDotenv(readRepoFile(root, ENV_EXAMPLE_FILE)),
     generatedVariables(root),
   );
-  const result = checkEnv(source, moduleEnvSchemas);
+  const result = checkEnv(source, moduleEnvSchemas, {
+    mailTransports: mailTransportDescriptors,
+  });
   if (result.ok) {
     return [];
   }

@@ -280,7 +280,7 @@ Gates: `npm run verify`; `npm run test:mutation:task -- scripts/lib/dev-local/ap
 
 Items 5, 12, 13 and the `.env.example` part of 6.
 
-Versions: `core` minor (0.100.0 after T2); `gato-cli` 0.47.0 -> 0.47.1; `create-gato-app` 0.6.25 -> 0.6.26 with the new `gato-cli` pin. A patch of `gato-cli` stays inside `^0.47.0`, so existing projects need no new range. `gatoFormat` stays 27: `managedFiles` is an existing key. After the merge a maintainer publishes both packages, first `gato-cli` (`gato/CLAUDE.md`, "Publikacja na npm").
+Versions: `core` minor (0.100.0 after T2); `gato-cli` 0.47.0 -> 0.47.1; `create-gato-app` 0.6.25 -> 0.6.26 with the new `gato-cli` pin; `jobs` 0.15.11 -> 0.15.12 (a moved test). A patch of `gato-cli` stays inside `^0.47.0`, so existing projects need no new range. `gatoFormat` stays 27: `managedFiles` is an existing key. After the merge a maintainer publishes both packages, first `gato-cli` (`gato/CLAUDE.md`, "Publikacja na npm").
 
 Seams:
 
@@ -289,6 +289,7 @@ Seams:
 - `packages/gato-cli/src/scaffold/kinds/command.ts`: one more line in `nextSteps`.
 - `packages/create-gato-app/src/locale-code.ts`: `untranslatedLocalesNote(locales: readonly string[], shipped: readonly string[]): string | null`; `wizard.ts` prints it with `ui.info` after the questions.
 - `.gato/bin/gato.mjs`: built with `npm run build --prefix packages/gato-cli`.
+- `scripts/lib/architecture/env-example.ts` and `selfhost.ts`: pass `mailTransportDescriptors` to `checkEnv`.
 - Tests that pin a value of GatoJS's own `.env.example` move to `scripts/gato/__tests__/`, which projects do not get: the five `src/__tests__/env-example-*.test.ts` files (call log retention, impersonation seconds, logging, mail message bytes, social providers) and `src/__tests__/architecture/env-examples-document-redis-url.test.ts`. The single checks move to `env-example-shipped-values.test.ts` there: `AUTH_PUBLIC_SIGNUP` and `ADMIN_IMPERSONATION` from `env-example.test.ts`, the mail variables from `env-example-passes-validation.test.ts`, `PORT` from `scripts/__tests__/dev-script-config.test.ts`, and the checks of shipped values from the other tests that projects get. Remove the five files from `gato/modules/core.json` (the sixth is covered by a glob). The tests that `.env.example` is valid and has `TARGET_ENV=local` stay in projects.
 - `docs/adrs/31-…`: an amendment with the two new managed files. `.agents/skills/gato-extend/SKILL.md`: one row, "defaults of environment variables for everybody who clones the project" -> `.env.example`.
 
@@ -507,7 +508,7 @@ Counted from 0.99.7 (`core`, taken by #685, which is still open), 0.47.0 (`gato-
 | ---- | ------- | ---------- | ----------------- | ---------------- |
 | T1   | 0.99.8  | -          | -                 | -                |
 | T2   | 0.99.9  | -          | -                 | -                |
-| T3   | 0.100.0 | 0.47.1     | 0.6.26            | -                |
+| T3   | 0.100.0 | 0.47.1     | 0.6.26            | `jobs` 0.15.12   |
 | T4   | 0.99.8  | -          | -                 | `uploads` 0.14.2 |
 | T5   | 0.100.0 | -          | -                 | -                |
 | T6   | -       | -          | -                 | `gatojs-docs`    |

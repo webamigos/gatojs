@@ -1,5 +1,8 @@
 import { checkEnv } from "@gatojs/env";
-import { moduleEnvSchemas } from "@/server-registry.generated";
+import {
+  mailTransportDescriptors,
+  moduleEnvSchemas,
+} from "@/server-registry.generated";
 import { parseDotenv } from "./dotenv";
 import { readRepoFile } from "./repo-files";
 
@@ -10,7 +13,9 @@ export function checkEnvExample(root: string): string[] {
     ...parseDotenv(readRepoFile(root, ENV_EXAMPLE_FILE)),
     NODE_ENV: "development",
   };
-  const result = checkEnv(source, moduleEnvSchemas);
+  const result = checkEnv(source, moduleEnvSchemas, {
+    mailTransports: mailTransportDescriptors,
+  });
   if (result.ok) {
     return [];
   }
