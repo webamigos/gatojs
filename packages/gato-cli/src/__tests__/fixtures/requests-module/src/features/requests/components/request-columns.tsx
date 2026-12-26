@@ -24,12 +24,13 @@ function StatusCell({ row }: { row: Row<RequestRow> }) {
 }
 
 function ActionsCell({ row }: { row: Row<RequestRow> }) {
-  const { id, status, transitions } = row.original;
+  const { id, number, status, transitions } = row.original;
   return (
     <div className="flex justify-end">
       <TransitionActions
         action={transitionRequestCommand}
         recordId={id}
+        recordLabel={number}
         status={status}
         transitions={transitions}
       />

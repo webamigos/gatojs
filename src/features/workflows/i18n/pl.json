@@ -7,6 +7,7 @@
     "reason-too-long": "Powód może mieć najwyżej 1000 znaków"
   },
   "change-status": "Zmień status",
+  "change-status-of": "Zmień status: {record}",
   "toast-changed": "Status zmieniony",
   "reason-label": "Powód",
   "history-empty": "Brak historii",

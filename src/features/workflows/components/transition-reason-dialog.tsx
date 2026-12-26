@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -28,6 +29,7 @@ const requiredReasonForm = z.object({ reason: requiredReasonSchema });
 
 interface TransitionReasonDialogProps {
   transition: TransitionView;
+  recordLabel?: string;
   open: boolean;
   busy: boolean;
   menuButton: RefObject<HTMLButtonElement | null>;
@@ -37,6 +39,7 @@ interface TransitionReasonDialogProps {
 
 export function TransitionReasonDialog({
   transition,
+  recordLabel,
   open,
   busy,
   menuButton,
@@ -82,6 +85,11 @@ export function TransitionReasonDialog({
             <DialogTitle className="pr-8 leading-snug wrap-anywhere">
               {transition.label}
             </DialogTitle>
+            {recordLabel && (
+              <DialogDescription className="wrap-anywhere">
+                {recordLabel}
+              </DialogDescription>
+            )}
           </DialogHeader>
           <div className="py-4">
             {transition.reason !== null && (

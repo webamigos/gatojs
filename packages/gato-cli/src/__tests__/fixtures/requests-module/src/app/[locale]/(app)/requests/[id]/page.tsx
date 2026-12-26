@@ -54,6 +54,7 @@ export default async function RequestPage({ params }: RequestPageProps) {
               <TransitionActions
                 action={transitionRequestCommand}
                 recordId={request.id}
+                recordLabel={request.number}
                 status={request.status}
                 transitions={transitions}
               />

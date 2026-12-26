@@ -5,7 +5,7 @@ import type { StatusView } from "../contracts/status-view.types";
 import type { Workflow } from "../define-workflow";
 import { workflowLabels } from "./workflow-labels";
 
-type StatusViews = Readonly<Record<string, StatusView>>;
+type StatusViews = Readonly<Partial<Record<string, StatusView>>>;
 
 const MAX_LOGGED_STATUSES = 1_000;
 
@@ -27,7 +27,7 @@ function logUnknownStatus(workflow: string | null, status: string): void {
 
 export async function getStatusViews(
   workflow: Workflow,
-): Promise<Record<string, StatusView>> {
+): Promise<Partial<Record<string, StatusView>>> {
   const label = await workflowLabels(workflow);
   const views = Object.fromEntries(
     Object.entries(workflow.statuses).map(([status, { labelKey, badge }]) => [
@@ -40,8 +40,9 @@ export async function getStatusViews(
 }
 
 export function statusView(views: StatusViews, status: string): StatusView {
-  if (Object.hasOwn(views, status)) {
-    return views[status];
+  const view = Object.hasOwn(views, status) ? views[status] : undefined;
+  if (view !== undefined) {
+    return view;
   }
   // WHY: a copy of the views is not in the map, and an old status must not break the page.
   logUnknownStatus(workflowKeys.get(views) ?? null, status);

@@ -224,6 +224,7 @@ export async function transitionRequestCommand(
 <TransitionActions
   action={transitionRequestCommand}
   recordId={request.id}
+  recordLabel={request.number}
   status={request.status}
   transitions={await availableTransitions(requestWorkflow, context, request)}
 />
@@ -372,6 +373,7 @@ Texts of the two modules. The labels of a project's statuses and transitions are
 | `workflows.errors.transition-not-allowed` | Tej zmiany nie można wykonać w obecnym statusie                  | This change is not possible in the current status              |
 | `workflows.errors.reason-required`        | Podaj powód                                                      | Enter a reason                                                 |
 | `workflows.change-status`                 | Zmień status                                                     | Change status                                                  |
+| `workflows.change-status-of`              | Zmień status: {record}                                           | Change status: {record}                                        |
 | `workflows.toast-changed`                 | Status zmieniony                                                 | Status changed                                                 |
 | `workflows.reason-label`                  | Powód                                                            | Reason                                                         |
 | `workflows.history-empty`                 | Brak historii                                                    | No history yet                                                 |
@@ -734,8 +736,8 @@ Statuses and transitions of the example. `requests.approve` is for `owner` and `
 
 **Seams**
 
-- `availableTransitions(workflow, context, record): Promise<TransitionView[]>`, `TransitionView` is `{ name, label, reason: "required" | "optional" | null, destructive }`, in the order of the definition.
-- `getStatusViews(workflow): Promise<Record<string, StatusView>>`, `StatusView` is `{ label, badge }`. Plain data, so a page can pass it to a client table.
+- `availableTransitions(workflow, context, record): Promise<TransitionView[]>`, `TransitionView` is `{ name, label, reason: "required" | "optional" | null, destructive }`, in the order of the definition. It needs the whole record, because `refuse` can read any field; pass only the fields that the page shows to the client.
+- `getStatusViews(workflow): Promise<Partial<Record<string, StatusView>>>`, `StatusView` is `{ label, badge }`. A status can be missing, so `views[row.status].label` does not compile. For a table, call `statusView(views, row.status)` for each row on the server and pass only the result to the client.
 - `statusView(views, status): StatusView`, also for an unknown status.
 - `getStatusHistoryQuery(workflow, recordId): Promise<{ rows: StatusHistoryRow[]; limited: boolean }>`. Calls `requireModuleAccess(workflow.module)`, filters by `organizationId`, `workflow` and `recordId`, newest first, 100 rows.
 
@@ -773,22 +775,26 @@ The query knows the module, not the row rules of the project. If a project hides
 **Files** (all new, in `src/features/workflows/components/`)
 
 - `status-badge.tsx`: `<StatusBadge view={StatusView} />`. Works on the server and in a client table.
-- `transition-actions.tsx`: client component, `{ action, recordId, status, transitions, onChanged? }`. A menu "Change status" with one item per transition.
+- `transition-actions.tsx`: client component, `{ action, recordId, recordLabel?, status, transitions, onChanged? }`. A menu "Change status" with one item per transition. With `recordLabel` (`REQ/1/01/2027`) the button is named "Change status: REQ/1/01/2027" and the label is the description of the dialog.
 - `transition-reason-dialog.tsx`: opens for `reason: "required"` or `"optional"`, and for `destructive` as a confirmation. Take the form from `src/features/users/components/suspend-user-dialog.tsx`.
 - `status-history.tsx`: server component, `{ workflow, recordId }`.
 
-**How it works.** The menu calls the action through `useServiceModeAction().run` and sends the `status` it shows as `from`. Success: a toast, `onChanged`, `router.refresh()`. Failure: a toast with `result.error` and also `router.refresh()`, so the page shows the real status. In a list, the project passes `onChanged` and uses `useRowFocus` from ADR-114.
+**How it works.** The menu calls the action through `useServiceModeAction().run` and sends the `status` it shows as `from`. Success: a toast, `onChanged`, `router.refresh()`. Failure: a toast with `result.error` and also `router.refresh()`, so the page shows the real status. The menu stays disabled until the refresh ends.
+
+The dialog remembers the record, its label and its status from the moment it opened. It closes after a success and after a refusal where a retry cannot help: `workflows.status-changed`, `workflows.transition-not-allowed`, `workflows.record-not-found`, `core.denied`, `core.impersonation-blocked`. After any other refusal it stays open with its text.
+
+Before each refresh the menu calls `useRowMayLeave()(recordId, "menu")`. A list uses `useRowFocus` from ADR-114 and puts its `rowMayLeave` in `RowMayLeaveProvider`; it does not need `onChanged` for the focus. When no transition is left after a change or a refusal, an element with `tabIndex={-1}` in the place of the menu takes the focus, unless the focus is elsewhere.
 
 ### Behaviors
 
-1. No transitions → the menu is not rendered.
+1. No transitions from the start → nothing is rendered.
 2. Click on "Approve" → the action gets `{ recordId, transition: "approve", from: "submitted" }`.
 3. "Cancel" with a required reason → the dialog opens and the action is not called. Empty reason → "Enter a reason", the field has `aria-invalid`. `Duplicate` → the action gets `reason: "Duplicate"`.
 4. Optional reason left empty → the action gets no `reason` key.
 5. Service mode → first the service mode dialog; "Cancel" there → the action is not called, and the text of the reason stays.
 6. The answer `The status has changed in the meantime. Check it and try again` → a toast with this text, and one refresh.
 7. The connection fails → a toast with the existing `errors.connection` text; the menu can be used again.
-8. A double click → one call. The menu is disabled while a call runs.
+8. A double click → one call. The menu is disabled while a call runs and until the refresh ends.
 9. Keyboard: Enter opens the menu, arrows move, Escape closes; after the dialog closes, the focus is on the menu button.
 10. History row in `en` for a cancel by Anna in `America/New_York`, `2027-01-05T15:00:00Z` → the time `1/5/27, 10:00 AM`, `Submitted` → `Cancelled`, `Anna`, `Duplicate`. The first row of a record → `Created`.
 11. Deleted account → `Deleted account`; job → `System`; support → the badge `Support`. In `pl`: `Usunięte konto`, `System`, `Wsparcie`.
@@ -853,7 +859,7 @@ The query knows the module, not the row rules of the project. If a project hides
 - `.agents/skills/gato-new-module/SKILL.md`: a section "A record with a status". `.agents/skills/gato-code-review/SKILL.md`: a direct write to a workflow status is a finding; `refuse` has no side effects; a delete command removes the history.
 - `AGENTS.md`: one Task Router row, together with numbering if the byte limit is close. No prettier.
 - [The spec](../specs/2026-12-16-business-records.md): sections 1 and 2 point to this plan and to the ADR.
-- Repository `gatojs-docs`: a page `modules/workflows`: the example, permissions, `refuse` and `onTransition`, jobs, events and webhooks, UI, deleting records, and the SQL for a new status name:
+- Repository `gatojs-docs`: a page `modules/workflows`: the example, permissions, `refuse` and `onTransition`, jobs, events and webhooks, UI (`statusView` for each row on the server; `availableTransitions` with the whole record, only selected fields to the client; `recordLabel`), deleting records, and the SQL for a new status name:
 
   ```sql
   UPDATE requests SET status = 'accepted' WHERE status = 'approved';
