@@ -1,6 +1,6 @@
 # ADR-118: A status change is an update with a condition on the old status, made by one engine through the project's own command
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-26
 **Decided by:** an agent with the owner (plan D1 to D18, accepted 2026-12-24)
 

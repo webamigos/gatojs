@@ -2,7 +2,7 @@
 
 Source request: the owner, 2026-12-26. Merging to `main` releases GatoJS at once, but `gato-cli` and `create-gato-app` reach npm later, after a tag pushed by hand and an approval on npm. In between, `npx gato update` fails with `ETARGET`. The approval on npm must stay. No spec. Base: `main` at `82439c6`. Task mode: strict.
 
-Integration branch: none. Status: proposed, waits for the owner's decision.
+Integration branch: none. Status: accepted by the owner on 2026-12-26; T1, T2 and T3 done, on one branch and in one pull request.
 
 ## Recommendation
 
@@ -56,7 +56,7 @@ It is not a single case. Times are UTC, from the release commits and the npm reg
 
 ## Decisions for the owner
 
-1. **Do urgent fixes wait too?** The plan says yes and has no override: an override would release exactly the broken combination. The way out is to approve the package, or to revert the CLI change.
+1. **Do urgent fixes wait too?** Decided 2026-12-26: yes. The plan says so and has no override: an override would release exactly the broken combination. The way out is to approve the package, or to revert the CLI change.
 2. **Should the tag be pushed automatically?** Not in this plan. A forgotten tag now holds the release instead of breaking updates, and the run prints the commands. It can be a later step.
 
 ## Process per task
@@ -70,6 +70,8 @@ No task has i18n messages: the texts are for maintainers, in English, in workflo
 
 ## Waves
 
+The three tasks share one branch, one commit each; the order below is the order of the commits.
+
 | Wave | Tasks  | Notes                                                                    |
 | ---- | ------ | ------------------------------------------------------------------------ |
 | 1    | T1, T2 | Independent, no shared files                                             |
@@ -77,7 +79,7 @@ No task has i18n messages: the texts are for maintainers, in English, in workflo
 
 ## T1. CI: the new packages work with the released GatoJS
 
-**Branch:** `ci/new-packages-with-released-gatojs` · Depends on: none · Status: todo
+**Branch:** `ci/release-waits-for-npm` · Depends on: none · Status: done
 
 Versions: none.
 
@@ -107,13 +109,17 @@ Seams:
 - Ignoring the exit code of `create-gato-app` -> 8.
 - Removing `fetch-depth: 0` -> 9.
 
+### Tests added beyond the behaviors
+
+A newer release that is not reachable from `HEAD` is ignored. The project asks for another `gato-cli` range -> exit code 1. A package that cannot be packed -> exit code 1, no project. `create-gato-app` gets exactly `--source`, `--yes`, `--skip-install`, `--no-git` and one directory. Only the two tarballs are installed. The workflow installs the dependencies first and does not ignore a failure of the script.
+
 Gates: `npm run verify`; the new CI job green on the pull request; actionlint; the `gato-code-review` skill.
 
 ## T2. A script that asks npm for both packages
 
-**Branch:** `ci/npm-ready-script` · Depends on: none · Status: todo
+**Branch:** `ci/release-waits-for-npm` · Depends on: none · Status: done
 
-Versions: none. `gato/**` does not reach projects. Nothing calls the script yet.
+Versions: none. `gato/**` does not reach projects. T3 calls the script.
 
 Seams:
 
@@ -159,11 +165,15 @@ The checkout has `gato-cli` 0.48.0 and `create-gato-app` 0.6.25, `GITHUB_SHA` is
 - Treating every failed answer as "missing" or as "ready" -> 10, 11, 12.
 - Swapping the order of the packages -> 1, 3.
 
+### Tests added beyond the behaviors
+
+The address and the `Accept` header of both requests. `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` are appended to. A 503 fails the run even when the body holds the version, and a 503 for `create-gato-app` even when `gato-cli` is missing. A connection lost in the middle of the answer fails the run. `null` and `{"versions":null}` are unexpected answers. A missing version is found before any request. The timeout ends after 10 seconds and not earlier. Run directly, the file exits with 0 or 1.
+
 Gates: `npm test --prefix gato/release`; `npm run verify`; the `gato-code-review` skill.
 
 ## T3. `release.yml` waits for npm
 
-**Branch:** `ci/release-waits-for-npm` · Depends on: T1, T2 · Status: todo
+**Branch:** `ci/release-waits-for-npm` · Depends on: T1, T2 · Status: done; the checks on GitHub after the merge are open
 
 Versions: none. The pull request title is `ci: …`, so the merge itself releases nothing.
 
@@ -172,9 +182,10 @@ Seams:
 - `.github/workflows/release.yml`:
   - a step `npm_ready`, `node gato/release/npm-ready.mjs`, after "Test release scripts";
   - `if: steps.npm_ready.outputs.ready == 'true'` on the step "Release";
+  - `if: github.repository == 'webamigos/gatojs'` on the job, so that the schedule does nothing in a fork;
   - `schedule` with `7,22,37,52 * * * *`, next to `push` and `workflow_dispatch`. GitHub can start scheduled runs late; "Run workflow" does the same check at once.
 - `scripts/gato/__tests__/release-workflow.test.ts` (new): reads the workflow with `yaml`.
-- `docs/adrs/118-a-gatojs-release-waits-until-its-packages-are-on-npm.md` (new; take the next free number), a pointer to it in ADR-54, and a line in `gato/CLAUDE.md`: the order is merge, tags, approvals, then GatoJS releases itself.
+- `docs/adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md` (new; 118 is taken by an open pull request), a pointer to it in ADR-54, and a line in `gato/CLAUDE.md`: the order is merge, tags, approvals, then GatoJS releases itself.
 
 `publish-packages.yml`, the npm settings and the required checks do not change.
 
@@ -204,6 +215,10 @@ The next pull request that bumps `gato-cli` is the real test. Record the links i
 - Moving the check after the release -> 2.
 - `continue-on-error: true` on the check -> 4.
 - Removing `schedule` -> 1.
+
+### Tests added beyond the behaviors
+
+The check runs exactly `node gato/release/npm-ready.mjs`, after the tests of the release scripts. Only one step of the workflow releases.
 
 Gates: `npm run verify`; actionlint; the `gato-security-review` skill, because the workflow holds the deploy key; the `gato-code-review` skill.
 

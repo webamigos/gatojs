@@ -57,7 +57,7 @@ update() {
   commit_project "chore: update to gatojs $next"
 }
 
-# The update asks for the gato-cli version of $SOURCE, which npm gets only after the release:
+# The update asks for the gato-cli version of $SOURCE, which npm may not have yet:
 # install that CLI from a local package, without the scripts npm would run for a file: dependency.
 use_cli_of_source() {
   local package="$RUNNER_TEMP/gato-cli"
