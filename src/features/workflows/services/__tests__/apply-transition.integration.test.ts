@@ -284,6 +284,25 @@ describe("onTransition", () => {
     ).toEqual({ email: "changed@example.com" });
   });
 
+  it("gets the organization and the person who made the change", async () => {
+    const actors: unknown[] = [];
+
+    await apply(approve(), {
+      workflow: withApprove({
+        onTransition: async (_tx, _change, actor) => {
+          actors.push(actor);
+        },
+      }),
+      context: contextOf(world.anna, world.orgA, {
+        impersonatedBy: world.support,
+      }),
+    });
+
+    expect(actors).toEqual([
+      { organizationId: world.orgA, actorUserId: world.anna },
+    ]);
+  });
+
   it("undoes the status, the history and its own write when it throws", async () => {
     const workflow = withApprove({
       onTransition: async (tx) => {

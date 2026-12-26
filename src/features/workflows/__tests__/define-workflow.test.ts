@@ -290,8 +290,8 @@ describe("two definitions with one key", () => {
   const TWICE = "workflow requests.request: two definitions use this key";
 
   it.each([
-    ["model", { model: "Member" }],
-    ["field", { field: "role" }],
+    ["model", { model: "OrganizationModuleSetup" }],
+    ["field", { field: "email" }],
   ])("are refused when the %s differs", (_, changes) => {
     expect(definitionError()).toBe("accepted");
     expect(definitionError(changes)).toBe(TWICE);
@@ -306,20 +306,20 @@ describe("two definitions with one key", () => {
     vi.stubEnv("NODE_ENV", "development");
 
     expect(definitionError()).toBe("accepted");
-    expect(definitionError({ field: "role" })).toBe("accepted");
+    expect(definitionError({ field: "email" })).toBe("accepted");
   });
 
   it("are refused in production", () => {
     vi.stubEnv("NODE_ENV", "production");
 
     expect(definitionError()).toBe("accepted");
-    expect(definitionError({ field: "role" })).toBe(TWICE);
+    expect(definitionError({ field: "email" })).toBe(TWICE);
   });
 
   it("do not count a definition that was refused", () => {
     expect(
       definitionError({
-        field: "role",
+        field: "email",
         transitions: { "": transition(["draft"], "approved") },
       }),
     ).toBe(NAMES_MESSAGE);
@@ -327,9 +327,14 @@ describe("two definitions with one key", () => {
   });
 });
 
+it("accepts two workflows on the same field, for two paths of one record type", () => {
+  expect(definitionError({ key: "requests.request" })).toBe("accepted");
+  expect(definitionError({ key: "requests.credit-note" })).toBe("accepted");
+});
+
 it("accepts two workflows on two fields of one model", () => {
   expect(definitionError({ key: "requests.request" })).toBe("accepted");
-  expect(definitionError({ key: "requests.payment", field: "role" })).toBe(
+  expect(definitionError({ key: "requests.payment", field: "email" })).toBe(
     "accepted",
   );
 });

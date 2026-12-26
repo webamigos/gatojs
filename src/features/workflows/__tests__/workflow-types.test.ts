@@ -89,11 +89,25 @@ const organizationField = { ...accepted, field: "organizationId" } as const;
 
 const requiredColumn = {
   ...accepted,
-  model: "StatusChange",
-  field: "source",
+  model: "ApiCallLog",
+  field: "outcome",
 } as const;
 
 const nullableColumn = { ...requiredColumn, field: "reason" } as const;
+
+const roleOfInvitation = { ...accepted, field: "role" } as const;
+
+const roleOfMember = {
+  ...accepted,
+  model: "Member",
+  field: "role",
+} as const;
+
+const historyOfWorkflows = {
+  ...accepted,
+  model: "StatusChange",
+  field: "toStatus",
+} as const;
 
 const unknownField = { ...accepted, field: "nope" } as const;
 
@@ -157,6 +171,26 @@ describe("what defineWorkflow accepts at compile time", () => {
     expectTypeOf<"User">().not.toExtend<WorkflowModel>();
   });
 
+  it("refuses the role of a member and of an invitation, which would bypass the role rules", () => {
+    expectTypeOf(() =>
+      // @ts-expect-error a transition would change the role of a member
+      defineWorkflow(roleOfMember),
+    ).toBeFunction();
+    expectTypeOf(() =>
+      // @ts-expect-error a transition would change the invited role
+      defineWorkflow(roleOfInvitation),
+    ).toBeFunction();
+    expectTypeOf<"Member">().not.toExtend<WorkflowModel>();
+  });
+
+  it("refuses the history of the workflows", () => {
+    expectTypeOf(() =>
+      // @ts-expect-error a transition would rewrite the history
+      defineWorkflow(historyOfWorkflows),
+    ).toBeFunction();
+    expectTypeOf<"StatusChange">().not.toExtend<WorkflowModel>();
+  });
+
   it("refuses a field that is a number, a date or missing", () => {
     expectTypeOf(() =>
       // @ts-expect-error the status of ApiCallLog is a number
@@ -210,16 +244,18 @@ describe("what defineWorkflow accepts at compile time", () => {
     ).toBeFunction();
   });
 
-  it("gives onTransition a transaction and the change", () => {
+  it("gives onTransition a transaction, the change and who made it", () => {
     expectTypeOf(() =>
       defineWorkflow({
         ...accepted,
         transitions: {
           submit: {
             ...submit,
-            onTransition: async (tx, change) => {
+            onTransition: async (tx, change, actor) => {
               expectTypeOf(change.recordId).toEqualTypeOf<string>();
               expectTypeOf(change.statusChangeId).toEqualTypeOf<string>();
+              expectTypeOf(actor.organizationId).toEqualTypeOf<string>();
+              expectTypeOf(actor.actorUserId).toEqualTypeOf<string | null>();
               await tx.invitation.count();
             },
           },

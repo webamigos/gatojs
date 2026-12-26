@@ -53,7 +53,10 @@ const basia: OrgContext = {
 };
 
 const job = {
-  ...createTestJobContext({ organizationId: ORGANIZATION_ID }),
+  ...createTestJobContext({
+    organizationId: ORGANIZATION_ID,
+    actorUserId: "01a27925-0900-7000-8000-0000000000b1",
+  }),
   organizationId: ORGANIZATION_ID,
 };
 

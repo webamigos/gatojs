@@ -5,6 +5,7 @@ import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import type { OperationResult } from "@/shared/types/common";
 import type {
   applyTransition,
+  auditTransition,
   deleteStatusHistory,
   runSystemTransition,
   runTransition,
@@ -35,17 +36,30 @@ describe("the server API at compile time", () => {
     expectTypeOf<OrganizationJobContext>().toExtend<Context>();
     expectTypeOf<OrgContext>().not.toExtend<Context>();
     expectTypeOf<ReturnType<typeof runSystemTransition>>().toEqualTypeOf<
-      Promise<OperationResult<StatusTransition>>
+      Promise<StatusTransition>
     >();
   });
 
-  it("announces with emit of a command and with emitEvent", () => {
+  it("announces a transition with emit of a command and with emitEvent", () => {
     type Announce = Parameters<typeof runTransition>[3];
-    type AnnounceInJob = Parameters<typeof runSystemTransition>[3];
     expectTypeOf<Announced<void>>().toExtend<Announce>();
     expectTypeOf<Announced<EmitResult>>().toExtend<Announce>();
-    expectTypeOf<Announced<void>>().toExtend<AnnounceInJob>();
-    expectTypeOf<Announced<EmitResult>>().toExtend<AnnounceInJob>();
+  });
+
+  it("announces a system transition only with the result of emitEvent", () => {
+    type Announce = Parameters<typeof runSystemTransition>[3];
+    expectTypeOf<Announced<EmitResult>>().toExtend<Announce>();
+    expectTypeOf<Announced<void>>().not.toExtend<Announce>();
+  });
+
+  it("audits a change of a person or a job", () => {
+    expectTypeOf<AnyActor>().toExtend<Parameters<typeof auditTransition>[1]>();
+    expectTypeOf<
+      Parameters<typeof auditTransition>[2]
+    >().toEqualTypeOf<StatusTransition>();
+    expectTypeOf<ReturnType<typeof auditTransition>>().toEqualTypeOf<
+      Promise<void>
+    >();
   });
 
   it("takes a person or a job inside a transaction of the project", () => {

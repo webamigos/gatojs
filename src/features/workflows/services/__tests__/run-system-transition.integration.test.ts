@@ -17,21 +17,24 @@ import type {
   OriginOf,
 } from "@/shared/lib/events/define-events";
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
+import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
 import { prisma } from "@/shared/lib/prisma";
 import { requestWorkflow } from "../../__tests__/request-workflow-fixture";
 import { probe } from "../../__tests__/requests-module-fixture";
 import {
   createRequest,
+  contextOf,
   createWorld,
   historyOf,
   inJobOf,
+  inRequestOf,
   jobContextOf,
   statusOf,
   withApprove,
   type RequestRow,
   type World,
 } from "../../__tests__/transition-world-fixture";
-import { runSystemTransition } from "../../api";
+import { runSystemTransition, startWorkflow } from "../../api";
 import type { TransitionInput } from "../../contracts/transition.schemas";
 
 let world: World;
@@ -105,7 +108,7 @@ describe("runSystemTransition", () => {
       from: "submitted",
       to: "approved",
     };
-    expect(result).toEqual({ success: true, data: change });
+    expect(result).toEqual(change);
     expect(probe.events).toMatchObject([
       { organizationId: world.orgA, payload: change },
     ]);
@@ -206,5 +209,103 @@ describe("runSystemTransition", () => {
     expect(await historyOf(world.orgA)).toEqual([]);
     expect(probe.audits).toEqual([]);
     expect(probe.events).toEqual([]);
+  });
+});
+
+describe("a job that a user started", () => {
+  const seenActors: unknown[] = [];
+  const watched = withApprove({
+    onTransition: async (_tx, _change, actor) => {
+      seenActors.push(actor);
+    },
+  });
+
+  beforeEach(async () => {
+    seenActors.length = 0;
+    submitted = await createRequest(world.orgA, world.anna, "submitted");
+  });
+
+  it("stores no user when the account was deleted after the job was enqueued", async () => {
+    const ctx = jobContextOf(world.orgA, { actorUserId: world.basia });
+    await prisma.user.delete({ where: { id: world.basia } });
+
+    await run(approve(), ctx, watched);
+
+    expect(await statusOf(submitted)).toBe("approved");
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { recordId: submitted.id, source: "system", actorUserId: null },
+    ]);
+    expect(probe.audits).toMatchObject([
+      { entityId: submitted.id, actorUserId: null, channel: "SYSTEM" },
+    ]);
+    expect(seenActors).toEqual([
+      { organizationId: world.orgA, actorUserId: null },
+    ]);
+  });
+
+  it("stores the user while the account exists", async () => {
+    await run(
+      approve(),
+      jobContextOf(world.orgA, { actorUserId: world.basia }),
+      watched,
+    );
+
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { source: "system", actorUserId: world.basia },
+    ]);
+    expect(probe.audits).toMatchObject([{ actorUserId: world.basia }]);
+    expect(seenActors).toEqual([
+      { organizationId: world.orgA, actorUserId: world.basia },
+    ]);
+  });
+
+  it("starts a workflow without the user whose account was deleted", async () => {
+    const ctx = jobContextOf(world.orgA, { actorUserId: world.basia });
+    await prisma.user.delete({ where: { id: world.basia } });
+
+    await inJobOf(ctx, () =>
+      prisma.$transaction((tx) =>
+        startWorkflow(tx, requestWorkflow, ctx, submitted.id),
+      ),
+    );
+
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { toStatus: "submitted", source: "system", actorUserId: null },
+    ]);
+  });
+});
+
+describe("a job context outside a job", () => {
+  it.each([
+    [
+      "in a request",
+      (fn: () => Promise<unknown>) =>
+        inRequestOf(contextOf(world.basia, world.orgA), fn),
+    ],
+    [
+      "in the organization of a job, but not in the job",
+      (fn: () => Promise<unknown>) => runInOrganizationScope(world.orgA, fn),
+    ],
+    ["in no scope", (fn: () => Promise<unknown>) => fn()],
+  ])("is refused %s and changes nothing", async (_where, runIn) => {
+    const announce = vi.fn(async () => ({
+      afterCommit: async () => undefined,
+    }));
+
+    await expect(
+      runIn(() =>
+        runSystemTransition(
+          requestWorkflow,
+          jobContextOf(world.orgA, { actorUserId: world.basia }),
+          approve(),
+          announce,
+        ),
+      ),
+    ).rejects.toThrow(/runSystemTransition.*job/);
+
+    expect(await statusOf(submitted)).toBe("submitted");
+    expect(await historyOf(world.orgA)).toEqual([]);
+    expect(probe.audits).toEqual([]);
+    expect(announce).not.toHaveBeenCalled();
   });
 });
