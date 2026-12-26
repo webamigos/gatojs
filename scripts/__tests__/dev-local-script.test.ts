@@ -541,6 +541,16 @@ if (isDiff) {
         expect(code).toBe(1);
       },
     );
+
+    it("stops with only the short error when npx cannot be started", async () => {
+      rmSync(join(root, "bin/npx"));
+      write("bin/docker", "#!/bin/sh\nexit 0\n", 0o755);
+      const { closed, output } = run({ PATH: join(root, "bin") });
+      const [code] = await closed;
+
+      expect(output()).toBe("Cannot read the database\n");
+      expect(code).toBe(1);
+    });
   });
 
   describe("--reset --yes", () => {

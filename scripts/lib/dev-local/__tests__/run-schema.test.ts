@@ -69,9 +69,6 @@ describe("runDevLocal applying the schema", () => {
   const isEmpty = async () => true;
   const hasTables = async () => false;
 
-  const logged = (deps: ReturnType<typeof makeDeps>) =>
-    deps.log.mock.calls.map(([message]) => message).join("\n");
-
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "dev-local-schema-"));
     events = [];
@@ -126,7 +123,10 @@ describe("runDevLocal applying the schema", () => {
       "prisma migrate deploy",
       "start",
     ]);
-    expect(logged(deps)).not.toContain("prisma/migrations");
+    expect(deps.log.mock.calls).toEqual([
+      ["App: http://localhost:3000"],
+      ["Mailpit: http://localhost:8025"],
+    ]);
   });
 
   it("pushes in the GatoJS repository without checking the database and without a note", async () => {
@@ -139,7 +139,10 @@ describe("runDevLocal applying the schema", () => {
       "prisma db push",
       "start",
     ]);
-    expect(logged(deps)).not.toContain("prisma/migrations");
+    expect(deps.log.mock.calls).toEqual([
+      ["App: http://localhost:3000"],
+      ["Mailpit: http://localhost:8025"],
+    ]);
   });
 
   it("treats a project with its own gato folder but no gato/gato.json as a project", async () => {
