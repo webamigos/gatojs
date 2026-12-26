@@ -6,13 +6,16 @@ vi.mock("@/gato.config", () => ({
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { prisma } from "@/shared/lib/prisma";
+import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
 import { requestWorkflow } from "../../__tests__/request-workflow-fixture";
 import {
   contextOf,
   createRequest,
   createWorld,
   historyOf,
+  inJobOf,
   inRequestOf,
+  jobContextOf,
   statusOf,
   withApprove,
   type RequestRow,
@@ -163,6 +166,46 @@ describe("applyTransition", () => {
         impersonatedBy: world.support,
       },
     ]);
+  });
+});
+
+describe("applyTransition with the context of a job", () => {
+  function applyAsJob() {
+    const ctx = jobContextOf(world.orgA, { actorUserId: world.basia });
+    return prisma.$transaction((tx) =>
+      applyTransition(tx, requestWorkflow, ctx, approve()),
+    );
+  }
+
+  it("works inside a job", async () => {
+    const change = await inJobOf({ organizationId: world.orgA }, applyAsJob);
+
+    const history = await historyOf(world.orgA);
+    expect(history).toMatchObject([
+      { source: "system", actorUserId: world.basia, toStatus: "approved" },
+    ]);
+    expect(change).toStrictEqual({
+      workflow: "requests.sample",
+      recordId: submitted.id,
+      statusChangeId: history[0]?.id,
+      transition: "approve",
+      from: "submitted",
+      to: "approved",
+    });
+  });
+
+  it.each([
+    ["in a request", (fn: () => Promise<unknown>) => inRequestOf(anna, fn)],
+    [
+      "in the organization of a job, but not in the job",
+      (fn: () => Promise<unknown>) => runInOrganizationScope(world.orgA, fn),
+    ],
+    ["in no scope", (fn: () => Promise<unknown>) => fn()],
+  ])("is refused %s and changes nothing", async (_where, runIn) => {
+    await expect(runIn(applyAsJob)).rejects.toThrow(
+      /applyTransition.*only inside a job/,
+    );
+    await expectNothingChanged();
   });
 });
 

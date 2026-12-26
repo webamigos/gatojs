@@ -20,6 +20,7 @@ vi.mock("@/gato.config", () => ({
 }));
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { requestWorkflow } from "../../__tests__/request-workflow-fixture";
 import { applyTransition } from "../../api";
@@ -88,7 +89,16 @@ const guardedWorkflow = defineWorkflow({
   },
 });
 
-async function attempt(
+function attempt(
+  workflow: Workflow,
+  actor: Parameters<typeof applyTransition>[2],
+  input: Omit<TransitionInput, "recordId">,
+) {
+  const start = () => attemptHere(workflow, actor, input);
+  return actor === job ? runInJobScope(start) : start();
+}
+
+async function attemptHere(
   workflow: Workflow,
   actor: Parameters<typeof applyTransition>[2],
   input: Omit<TransitionInput, "recordId">,
@@ -223,6 +233,21 @@ describe("a transition that is refused before the first query", () => {
     expect(await attempt(requestWorkflow, job, { transition, from })).toEqual(
       refusal("workflows.transition-not-allowed"),
     );
+  });
+});
+
+describe("the context of a job outside a job", () => {
+  it("is refused before the first query", async () => {
+    const { refused, touched } = await attemptHere(requestWorkflow, job, {
+      transition: "approve",
+      from: "submitted",
+    });
+
+    expect(refused).toMatchObject({
+      name: "Error",
+      message: expect.stringMatching(/applyTransition.*only inside a job/),
+    });
+    expect(touched).toEqual([]);
   });
 });
 
