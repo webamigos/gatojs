@@ -129,7 +129,7 @@ function status(scope: Locator, label: string): Locator {
 }
 
 function changeStatus(scope: Locator): Locator {
-  return scope.getByRole("button", { name: "Change status", exact: true });
+  return scope.getByRole("button", { name: /^Change status/ });
 }
 
 async function createRequest(page: Page, title: string): Promise<void> {

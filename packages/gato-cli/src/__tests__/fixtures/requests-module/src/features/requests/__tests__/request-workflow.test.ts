@@ -51,6 +51,34 @@ describe("the workflow of requests", () => {
   });
 });
 
+const AUTHOR_ID = "0190a000-0000-7000-8000-00000000000a";
+const OTHER_ID = "0190a000-0000-7000-8000-00000000000b";
+
+describe("the approval of an own request", () => {
+  it.each([
+    ["refused to the author", AUTHOR_ID, AUTHOR_ID, "requests.own-request"],
+    ["allowed to another person", AUTHOR_ID, OTHER_ID, null],
+    ["allowed to the system", AUTHOR_ID, null, null],
+    ["allowed to a person when the author is unknown", null, OTHER_ID, null],
+    ["allowed to the system when the author is unknown", null, null, null],
+  ])("is %s", (_what, createdById, userId, refusal) => {
+    expect(
+      requestWorkflow.transitions.approve.refuse?.(
+        {
+          id: "0190a000-0000-7000-8000-000000000001",
+          organizationId: "0190a000-0000-7000-8000-0000000000aa",
+          number: "REQ/1/01/2027",
+          title: "Desk",
+          status: "submitted",
+          createdById,
+          createdAt: new Date("2027-01-05T10:00:00.000Z"),
+        },
+        { userId },
+      ),
+    ).toBe(refusal);
+  });
+});
+
 describe("the texts of the workflow", () => {
   it.each([
     ["pl", pl],

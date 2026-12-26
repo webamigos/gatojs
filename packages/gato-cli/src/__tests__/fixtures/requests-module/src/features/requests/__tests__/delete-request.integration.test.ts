@@ -177,6 +177,25 @@ describe("requests.delete", () => {
     expect(received).toEqual([]);
   });
 
+  it("does not let a member delete, not even an own request", async () => {
+    const own = await submittedRequest(
+      world.basia,
+      world.orgA,
+      "REQ/3/01/2027",
+    );
+    received.length = 0;
+
+    for (const id of [request, own]) {
+      expect(await deleteRequestCommand({ id })).toEqual({
+        success: false,
+        code: "core.denied",
+        error: "You do not have permission",
+      });
+      await expectKept(id);
+    }
+    expect(received).toEqual([]);
+  });
+
   it("gives the same answer for a request that does not exist", async () => {
     expect(await deleteRequestCommand({ id: UNKNOWN_ID })).toEqual(NOT_FOUND);
   });

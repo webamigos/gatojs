@@ -47,8 +47,8 @@ async function rowOf(title: string): Promise<Shown> {
   return within(list.getByRole("row", { name: new RegExp(title) }));
 }
 
-function changeStatus(scope: Shown): HTMLElement | null {
-  return scope.queryByRole("button", { name: "Change status" });
+function changeStatus(scope: Shown, number: string): HTMLElement | null {
+  return scope.queryByRole("button", { name: `Change status: ${number}` });
 }
 
 beforeEach(async () => {
@@ -79,7 +79,7 @@ describe("the list of requests", () => {
     const desk = await rowOf("Desk");
 
     expect(desk.getByText("Draft")).toBeDefined();
-    expect(changeStatus(desk)).not.toBeNull();
+    expect(changeStatus(desk, "REQ/1/01/2027")).not.toBeNull();
   });
 
   it("links the number to the page of the request", async () => {
@@ -103,7 +103,7 @@ describe("the list of requests", () => {
     const lamp = await rowOf("Lamp");
 
     expect(lamp.getByText("in-review")).toBeDefined();
-    expect(changeStatus(lamp)).toBeNull();
+    expect(lamp.queryByRole("button", { name: /^Change status/ })).toBeNull();
     expect((await rowOf("Desk")).getByText("Draft")).toBeDefined();
   });
 });
@@ -127,7 +127,7 @@ describe("the page of a request", () => {
 
     expect(page.getAllByText(/REQ\/3\/01\/2027/)).not.toEqual([]);
     expect(page.getAllByText(/Chair/)).not.toEqual([]);
-    expect(changeStatus(page)).not.toBeNull();
+    expect(changeStatus(page, "REQ/3/01/2027")).not.toBeNull();
     const change = within(page.getByRole("listitem"));
     expect(change.getByText("Draft")).toBeDefined();
     expect(change.getByText("Submitted")).toBeDefined();
