@@ -1,7 +1,7 @@
 import { defineWorkflow } from "../define-workflow";
 
 export const requestWorkflow = defineWorkflow({
-  key: "requests.request",
+  key: "requests.sample",
   model: "Invitation",
   field: "status",
   initial: "draft",

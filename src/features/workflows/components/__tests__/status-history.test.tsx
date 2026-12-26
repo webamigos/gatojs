@@ -79,7 +79,7 @@ const cancelled: StatusHistoryRow = {
 
 function store(history: Partial<History>): void {
   state.read = async (key, recordId) =>
-    key === "requests.request" && recordId === RECORD_ID
+    key === "requests.sample" && recordId === RECORD_ID
       ? { rows: [], limited: false, ...history }
       : Promise.reject(new Error(`asked for ${key} ${recordId}`));
 }

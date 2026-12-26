@@ -90,7 +90,7 @@ describe("the workflows module", () => {
       guardTenantQuery({
         model: "StatusChange",
         operation: "findMany",
-        args: { where: { workflow: "requests.request" } },
+        args: { where: { workflow: "requests.sample" } },
         query,
       }),
     ).rejects.toBeInstanceOf(TenantScopeError);

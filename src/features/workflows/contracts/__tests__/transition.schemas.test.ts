@@ -27,7 +27,7 @@ const RECORD_ID = "01a27925-0900-7000-8000-000000000001";
 const input = { recordId: RECORD_ID, transition: "cancel", from: "submitted" };
 
 const change = {
-  workflow: "requests.request",
+  workflow: "requests.sample",
   recordId: RECORD_ID,
   statusChangeId: "01a27925-0900-7000-8000-000000000002",
   transition: "cancel",
@@ -171,7 +171,7 @@ describe("statusTransitionEvent", () => {
 
   it("gives back a change as it is", () => {
     expect(statusTransitionEvent.parse(change)).toEqual({
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: "01a27925-0900-7000-8000-000000000001",
       statusChangeId: "01a27925-0900-7000-8000-000000000002",
       transition: "cancel",

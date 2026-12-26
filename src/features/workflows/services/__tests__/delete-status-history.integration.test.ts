@@ -43,11 +43,11 @@ async function keptRows(organizationId: string): Promise<string[]> {
 
 beforeEach(async () => {
   world = await createWorld();
-  await add(world.orgA, "requests.request", RECORD_ID, "deleted-1");
-  await add(world.orgA, "requests.request", RECORD_ID, "deleted-2");
-  await add(world.orgA, "requests.request", OTHER_RECORD_ID, "other-record");
+  await add(world.orgA, "requests.sample", RECORD_ID, "deleted-1");
+  await add(world.orgA, "requests.sample", RECORD_ID, "deleted-2");
+  await add(world.orgA, "requests.sample", OTHER_RECORD_ID, "other-record");
   await add(world.orgA, "requests.payment", RECORD_ID, "other-workflow");
-  await add(world.orgB, "requests.request", RECORD_ID, "other-organization");
+  await add(world.orgB, "requests.sample", RECORD_ID, "other-organization");
 });
 
 afterAll(async () => {

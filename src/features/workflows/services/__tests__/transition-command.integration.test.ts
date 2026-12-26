@@ -107,7 +107,7 @@ describe("a project command that runs a transition", () => {
     expect(history).toEqual([
       {
         id: expect.any(String),
-        workflow: "requests.request",
+        workflow: "requests.sample",
         recordId: draft.id,
         transition: "submit",
         fromStatus: "draft",
@@ -120,7 +120,7 @@ describe("a project command that runs a transition", () => {
       },
     ]);
     const change = {
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: draft.id,
       statusChangeId: history[0]?.id,
       transition: "submit",
@@ -175,7 +175,7 @@ describe("a project command that runs a transition", () => {
     expect(row?.reason).toBe("Duplicate");
     expect(probe.events.map(({ payload }) => payload)).toEqual([
       {
-        workflow: "requests.request",
+        workflow: "requests.sample",
         recordId: draft.id,
         statusChangeId: row?.id,
         transition: "cancel",

@@ -52,7 +52,7 @@ beforeEach(async () => {
   await prisma.statusChange.create({
     data: {
       organizationId: world.orgA,
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: RECORD_ID,
       toStatus: "draft",
     },

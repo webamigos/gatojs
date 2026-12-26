@@ -18,7 +18,7 @@ const submit = {
 } as const;
 
 const accepted = {
-  key: "requests.request",
+  key: "requests.sample",
   model: "Invitation",
   field: "status",
   initial: "draft",

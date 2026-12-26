@@ -81,7 +81,7 @@ describe("runTransition", () => {
 
     const [row] = await historyOf(world.orgA);
     const change = {
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: draft.id,
       statusChangeId: row?.id,
       transition: "submit",
@@ -204,7 +204,7 @@ describe("the audit row of a transition", () => {
         serviceMode: false,
         impersonatedBy: null,
         action: "workflow.status_changed",
-        entityType: "requests.request",
+        entityType: "requests.sample",
         entityId: draft.id,
         oldData: { status: "draft" },
         newData: { status: "submitted", transition: "submit" },
@@ -246,7 +246,7 @@ describe("the audit row of a transition", () => {
         serviceMode: true,
         impersonatedBy: world.support,
         action: "workflow.status_changed",
-        entityType: "requests.request",
+        entityType: "requests.sample",
         entityId: draft.id,
         oldData: { status: "draft" },
         newData: { status: "cancelled", transition: "cancel" },

@@ -102,7 +102,7 @@ describe("statusView", () => {
       { label: "old", badge: "outline" },
     ]);
     expect(unknownStatusLogs()).toEqual([
-      expect.objectContaining({ workflow: "requests.request", status: "old" }),
+      expect.objectContaining({ workflow: "requests.sample", status: "old" }),
     ]);
   });
 
@@ -136,7 +136,7 @@ describe("statusView", () => {
 
     expect(unknownStatusLogs()).toEqual([
       expect.objectContaining({
-        workflow: "requests.request",
+        workflow: "requests.sample",
         status: "archived",
       }),
       expect.objectContaining({
@@ -156,7 +156,7 @@ describe("statusView", () => {
         badge: "outline",
       });
       expect(unknownStatusLogs()).toEqual([
-        expect.objectContaining({ workflow: "requests.request", status }),
+        expect.objectContaining({ workflow: "requests.sample", status }),
       ]);
     },
   );

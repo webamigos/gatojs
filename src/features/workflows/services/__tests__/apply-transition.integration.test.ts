@@ -74,7 +74,7 @@ describe("applyTransition", () => {
     expect(history).toEqual([
       {
         id: expect.any(String),
-        workflow: "requests.request",
+        workflow: "requests.sample",
         recordId: submitted.id,
         transition: "approve",
         fromStatus: "submitted",
@@ -87,7 +87,7 @@ describe("applyTransition", () => {
       },
     ]);
     expect(change).toEqual({
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: submitted.id,
       statusChangeId: history[0]?.id,
       transition: "approve",
@@ -112,7 +112,7 @@ describe("applyTransition", () => {
       { toStatus: "cancelled", reason: "Duplicate" },
     ]);
     expect(change).toEqual({
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: submitted.id,
       statusChangeId: expect.any(String),
       transition: "cancel",

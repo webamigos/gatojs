@@ -88,7 +88,7 @@ describe("runSystemTransition", () => {
     expect(history).toEqual([
       {
         id: expect.any(String),
-        workflow: "requests.request",
+        workflow: "requests.sample",
         recordId: submitted.id,
         transition: "approve",
         fromStatus: "submitted",
@@ -101,7 +101,7 @@ describe("runSystemTransition", () => {
       },
     ]);
     const change = {
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: submitted.id,
       statusChangeId: history[0]?.id,
       transition: "approve",
@@ -132,7 +132,7 @@ describe("runSystemTransition", () => {
       serviceMode: true,
       channel: "SYSTEM",
       action: "workflow.status_changed",
-      entityType: "requests.request",
+      entityType: "requests.sample",
       entityId: submitted.id,
       oldData: { status: "submitted" },
       newData: { status: "approved", transition: "approve" },

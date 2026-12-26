@@ -30,7 +30,7 @@ interface LooseWorkflow extends LooseDefinition {
 }
 
 const NAMES_MESSAGE =
-  "workflow requests.request: use letters, digits, - and _ in names, up to 64 characters";
+  "workflow requests.sample: use letters, digits, - and _ in names, up to 64 characters";
 
 let defineLoosely: (definition: LooseDefinition) => LooseWorkflow;
 
@@ -53,7 +53,7 @@ function transition(from: string[], to: string): LooseTransition {
 
 function definition(changes: Partial<LooseDefinition> = {}): LooseDefinition {
   return {
-    key: "requests.request",
+    key: "requests.sample",
     model: "Invitation",
     field: "status",
     initial: "draft",
@@ -80,7 +80,7 @@ describe("defineWorkflow", () => {
     const { requestWorkflow } = await import("./request-workflow-fixture");
 
     expect(requestWorkflow).toMatchObject({
-      key: "requests.request",
+      key: "requests.sample",
       module: "requests",
       model: "Invitation",
       field: "status",
@@ -139,9 +139,9 @@ describe("defineWorkflow", () => {
     "request",
     "requests.",
     ".request",
-    "requests.request.line",
-    "requests.request!",
-    "my requests.request",
+    "requests.sample.line",
+    "requests.sample!",
+    "my requests.sample",
     "",
   ])("refuses the key %j", (key) => {
     expect(definitionError({ key })).toBe(
@@ -158,7 +158,7 @@ describe("defineWorkflow", () => {
         transitions: { approve: transition(from, "submitted") },
       }),
     ).toBe(
-      "workflow requests.request: transition approve must change the status",
+      "workflow requests.sample: transition approve must change the status",
     );
   });
 
@@ -171,7 +171,7 @@ describe("defineWorkflow", () => {
         },
       }),
     ).toBe(
-      "workflow requests.request: transition approve needs at least one status in from",
+      "workflow requests.sample: transition approve needs at least one status in from",
     );
   });
 
@@ -197,7 +197,7 @@ describe("a retired status", () => {
         statuses: { old: retired, draft: status },
         transitions: { reopen: transition(["old"], "draft") },
       }),
-    ).toBe("workflow requests.request: retired status old cannot be initial");
+    ).toBe("workflow requests.sample: retired status old cannot be initial");
   });
 
   it("cannot be the target of a transition", () => {
@@ -207,7 +207,7 @@ describe("a retired status", () => {
         transitions: { reopen: transition(["draft"], "old") },
       }),
     ).toBe(
-      "workflow requests.request: transition reopen cannot lead to retired status old",
+      "workflow requests.sample: transition reopen cannot lead to retired status old",
     );
   });
 
@@ -287,7 +287,7 @@ describe("the names of statuses and transitions", () => {
 });
 
 describe("two definitions with one key", () => {
-  const TWICE = "workflow requests.request: two definitions use this key";
+  const TWICE = "workflow requests.sample: two definitions use this key";
 
   it.each([
     ["model", { model: "OrganizationModuleSetup" }],
@@ -328,12 +328,12 @@ describe("two definitions with one key", () => {
 });
 
 it("accepts two workflows on the same field, for two paths of one record type", () => {
-  expect(definitionError({ key: "requests.request" })).toBe("accepted");
+  expect(definitionError({ key: "requests.sample" })).toBe("accepted");
   expect(definitionError({ key: "requests.credit-note" })).toBe("accepted");
 });
 
 it("accepts two workflows on two fields of one model", () => {
-  expect(definitionError({ key: "requests.request" })).toBe("accepted");
+  expect(definitionError({ key: "requests.sample" })).toBe("accepted");
   expect(definitionError({ key: "requests.payment", field: "email" })).toBe(
     "accepted",
   );

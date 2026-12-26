@@ -51,7 +51,7 @@ describe("startWorkflow", () => {
     expect(await historyOf(world.orgA)).toEqual([
       {
         id: expect.any(String),
-        workflow: "requests.request",
+        workflow: "requests.sample",
         recordId: draft.id,
         transition: null,
         fromStatus: null,

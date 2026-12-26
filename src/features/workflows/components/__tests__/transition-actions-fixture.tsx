@@ -48,7 +48,7 @@ type Action = (
 export const SUCCESS: OperationResult<StatusTransition> = {
   success: true,
   data: {
-    workflow: "requests.request",
+    workflow: "requests.sample",
     recordId: RECORD_ID,
     statusChangeId: "01a27925-0900-7000-8000-0000000000c1",
     transition: "approve",

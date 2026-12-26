@@ -33,7 +33,7 @@ beforeEach(async () => {
     data: requests.map(({ id, organizationId }) => ({
       organizationId,
       recordId: id,
-      workflow: "requests.request",
+      workflow: "requests.sample",
       toStatus: "submitted",
     })),
   });

@@ -76,7 +76,7 @@ function add(
   return prisma.statusChange.create({
     data: {
       organizationId: world.orgA,
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: RECORD_ID,
       toStatus: "submitted",
       actorUserId: world.anna,
@@ -90,7 +90,7 @@ async function addMany(count: number): Promise<void> {
   await prisma.statusChange.createMany({
     data: Array.from({ length: count }, (_, index) => ({
       organizationId: world.orgA,
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: RECORD_ID,
       toStatus: "submitted",
       reason: `change ${index + 1}`,

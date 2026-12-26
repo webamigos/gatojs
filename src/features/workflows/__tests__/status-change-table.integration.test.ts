@@ -43,7 +43,7 @@ async function submitted(
   const { id } = await prisma.statusChange.create({
     data: {
       organizationId,
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: RECORD_ID,
       transition: "submit",
       fromStatus: "draft",
@@ -68,7 +68,7 @@ describe("the status_changes table", () => {
     const row = await prisma.statusChange.create({
       data: {
         organizationId: orgA,
-        workflow: "requests.request",
+        workflow: "requests.sample",
         recordId: RECORD_ID,
         toStatus: "draft",
       },
@@ -77,7 +77,7 @@ describe("the status_changes table", () => {
     expect(row).toEqual({
       id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-/),
       organizationId: orgA,
-      workflow: "requests.request",
+      workflow: "requests.sample",
       recordId: "01a27925-0900-7000-8000-000000000001",
       transition: null,
       fromStatus: null,
