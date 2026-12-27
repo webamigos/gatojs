@@ -24,7 +24,10 @@ export type QueryHint =
 const SQL_TOKEN =
   /("(?:[^"]|"")*")|('(?:[^']|'')*'|\$\d+|\b\d+(?:\.\d+)?\b)|(\s+)|([^"'\s$\d])/g;
 
-export function normalizeSqlShape(sql: string): string {
+const MAX_CACHED_SHAPES = 500;
+const shapeBySql = new Map<string, string>();
+
+function sqlShape(sql: string): string {
   return sql
     .replace(
       SQL_TOKEN,
@@ -47,6 +50,20 @@ export function normalizeSqlShape(sql: string): string {
       },
     )
     .trim();
+}
+
+export function normalizeSqlShape(sql: string): string {
+  const cached = shapeBySql.get(sql);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const shape = sqlShape(sql);
+  shapeBySql.set(sql, shape);
+  if (shapeBySql.size > MAX_CACHED_SHAPES) {
+    const [oldest] = shapeBySql.keys();
+    shapeBySql.delete(oldest);
+  }
+  return shape;
 }
 
 function repeatedShapeHints(entries: QueryEntry[]): QueryHint[] {

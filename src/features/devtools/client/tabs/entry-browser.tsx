@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,7 @@ import { EmptyState } from "./empty-state";
 import { JsonTree } from "./json-tree";
 import { selectedRowRef } from "./scroll-selected-row";
 import { ViewBadge } from "./view-badge";
+import { WindowedRows } from "./windowed-rows";
 
 export type EntryRowDescription = {
   title: string;
@@ -125,16 +126,23 @@ export function EntryBrowser({
   renderDetails,
 }: EntryBrowserProps) {
   const t = useTranslations("entries");
-  const entries = useEntries(kind).filter((entry) => isDataRecord(entry.data));
+  const received = useEntries(kind);
+  const entries = useMemo(
+    () => received.filter((entry) => isDataRecord(entry.data)),
+    [received],
+  );
   const detailsId = useId();
   const [text, setText] = useState("");
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
+  const visible = useMemo(
+    () => filterEntries(entries, { text, page: null }).reverse(),
+    [entries, text],
+  );
 
   if (entries.length === 0) {
     return <EmptyState title={emptyTitle} hint={emptyHint} />;
   }
 
-  const visible = filterEntries(entries, { text, page: null }).reverse();
   const selected = visible.find((entry) => entry.seq === selectedSeq);
 
   return (
@@ -148,25 +156,31 @@ export function EntryBrowser({
           placeholder={t("filter")}
           className="h-8 text-xs md:text-xs"
         />
-        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto">
-          {visible.length === 0 ? (
-            <p className="p-2 text-xs text-muted-foreground">{t("noMatch")}</p>
-          ) : (
-            visible.map((entry) => (
-              <EntryRow
-                key={entry.seq}
-                description={
-                  isTruncatedData(entry.data)
-                    ? describeTruncated(entry.data.preview)
-                    : describeRow(entry)
-                }
-                selected={entry.seq === selectedSeq}
-                detailsId={detailsId}
-                onSelect={() => setSelectedSeq(entry.seq)}
-              />
-            ))
-          )}
-        </div>
+        {visible.length === 0 ? (
+          <p className="p-2 text-xs text-muted-foreground">{t("noMatch")}</p>
+        ) : (
+          <WindowedRows
+            rows={visible}
+            chosenSeq={selectedSeq}
+            onMove={setSelectedSeq}
+            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto"
+          >
+            {(entry) => (
+              <li key={entry.seq}>
+                <EntryRow
+                  description={
+                    isTruncatedData(entry.data)
+                      ? describeTruncated(entry.data.preview)
+                      : describeRow(entry)
+                  }
+                  selected={entry.seq === selectedSeq}
+                  detailsId={detailsId}
+                  onSelect={() => setSelectedSeq(entry.seq)}
+                />
+              </li>
+            )}
+          </WindowedRows>
+        )}
       </div>
       <div
         key={selectedSeq ?? "none"}
