@@ -13,14 +13,13 @@ import { resetDatabase } from "@/test/integration/database";
 const mailCapture = captureMail();
 
 function signUp(signupFields: Record<string, unknown>) {
-  return auth.api.signUpEmail({
-    body: {
-      name: "Ada",
-      email: "ada@partner.example",
-      password: "password-123456",
-      signupFields,
-    },
-  });
+  const body = {
+    name: "Ada",
+    email: "ada@partner.example",
+    password: "password-123456",
+    signupFields,
+  };
+  return auth.api.signUpEmail({ body });
 }
 
 beforeEach(async () => {
