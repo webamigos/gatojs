@@ -10,6 +10,7 @@ export const envSchema = z
     STORAGE_LOCAL_PATH: optionalText,
     RAILWAY_ENVIRONMENT_ID: optionalText,
     RAILWAY_VOLUME_MOUNT_PATH: optionalText,
+    VERCEL: optionalText,
     S3_ENDPOINT: optionalText,
     S3_REGION: optionalText,
     S3_ACCESS_KEY_ID: optionalText,
