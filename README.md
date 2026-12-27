@@ -31,6 +31,7 @@ Working in the GatoJS repository itself? Run `npm ci` first; `npx gato <command>
 
 One command instead of the steps above: `npm run dev:local` (its own Compose project, free ports, database schema and the app). It can also start your own service, see [Start another service with `dev:local`](#start-another-service-with-devlocal).
 In a project without migrations it also creates the first one in `prisma/migrations`: commit this folder.
+When the port of the app (3000) or of the jobs worker (3100) is busy, it takes the next free one for this run and sets `APP_URL` to match, without changing `.env`. A busy port that you chose with `PORT` in the shell, or that a tunnel or proxy in `APP_URL` points to, stops it with an error.
 `npm run dev:local -- --down` stops its containers and keeps the data. `npm run dev:local -- --reset` also deletes the data after a question: it empties `postgres`, `redis`, `minio` and `uploads` in `volumes/`. Files in another `STORAGE_LOCAL_PATH` stay. It stops without deleting when `volumes` or one of these folders is a symbolic link, or when another running container uses them. `--reset --yes` skips the question.
 
 1. `cp .env.example .env` — set `BETTER_AUTH_SECRET` (at least 32 characters, e.g. `openssl rand -base64 32`).

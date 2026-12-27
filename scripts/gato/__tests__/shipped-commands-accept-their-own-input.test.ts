@@ -1,0 +1,242 @@
+// @vitest-environment node
+import { fc, test } from "@fast-check/vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { modules } from "@/modules.data.generated";
+import type * as DefineCommandModule from "@/shared/lib/commands/define-command";
+import type { CommandSchema } from "@/shared/lib/commands/define-command";
+import type { ModuleDef } from "@/shared/lib/modules/define-module";
+
+const { inputs } = vi.hoisted(() => ({
+  inputs: new Map<string, unknown>(),
+}));
+
+vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/shared/lib/auth", () => ({ auth: { api: {} } }));
+vi.mock("@/env", () => ({ env: { TARGET_ENV: "production" } }));
+vi.mock("@/shared/lib/commands/define-command", async (importOriginal) => {
+  const original = await importOriginal<typeof DefineCommandModule>();
+  return {
+    ...original,
+    defineCommand: (definition: { key: string; input: unknown }) => {
+      inputs.set(definition.key, definition.input);
+      return original.defineCommand(definition as never);
+    },
+  };
+});
+
+const UPPER_ID = "0190A000-0000-7000-8000-00000000000A";
+const ID = "0190a000-0000-7000-8000-00000000000a";
+
+const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
+  "account.update-name": {
+    input: { name: " Ada Lovelace " },
+    output: { name: "Ada Lovelace" },
+  },
+  "api-keys.create": {
+    input: {
+      name: " ERP ",
+      scopes: ["organization:read"],
+      expiresInDays: null,
+      expiresOn: "2027-01-04",
+    },
+    output: {
+      name: "ERP",
+      scopes: ["organization:read"],
+      expiresInDays: null,
+      expiresOn: "2027-01-04",
+    },
+  },
+  "api-keys.revoke": { input: { id: ID }, output: { id: ID } },
+  "api-keys.delete": { input: { id: ID }, output: { id: ID } },
+  "jobs.retry": {
+    input: { job: "mail.send", jobId: "42" },
+    output: { job: "mail.send", jobId: "42" },
+  },
+  "jobs.run-now": {
+    input: { scheduleId: "nightly" },
+    output: { scheduleId: "nightly" },
+  },
+  "mcp.disconnect": {
+    input: { clientId: "client-1" },
+    output: { clientId: "client-1" },
+  },
+  "organizations.update-timezone": {
+    input: { timezone: "Europe/Warsaw" },
+    output: { timezone: "Europe/Warsaw" },
+  },
+  "organizations.resend-invitation": {
+    input: { invitationId: UPPER_ID },
+    output: { invitationId: ID },
+  },
+  "uploads.delete": { input: { id: ID }, output: { id: ID } },
+  "users.invite": {
+    input: { name: " Ada ", email: " Ada@Example.com " },
+    output: { name: "Ada", email: "ada@example.com", role: "member" },
+  },
+  "users.ban": {
+    input: { userId: UPPER_ID, reason: " spam " },
+    output: { userId: ID, reason: "spam", duration: "indefinite" },
+  },
+  "users.unban": { input: { userId: UPPER_ID }, output: { userId: ID } },
+  "users.set-role": {
+    input: { userId: UPPER_ID, role: "admin" },
+    output: { userId: ID, role: "admin" },
+  },
+  "users.send-password-reset": {
+    input: { userId: UPPER_ID },
+    output: { userId: ID },
+  },
+  "users.revoke-sessions": {
+    input: { userId: UPPER_ID },
+    output: { userId: ID },
+  },
+  "users.remove": { input: { userId: UPPER_ID }, output: { userId: ID } },
+  "users.start-impersonation": {
+    input: { userId: UPPER_ID, reason: " ticket 7 " },
+    output: { userId: ID, reason: "ticket 7" },
+  },
+  "users.set-organization-role": {
+    input: { userId: UPPER_ID, role: "member" },
+    output: { userId: ID, role: "member" },
+  },
+  "users.reset-two-factor": {
+    input: { userId: UPPER_ID },
+    output: { userId: ID },
+  },
+  "webhooks.create-endpoint": {
+    input: {
+      url: " https://HOOKS.example.com. ",
+      description: " ERP ",
+      events: ["organizations.member-added"],
+    },
+    output: {
+      url: "https://hooks.example.com/",
+      description: "ERP",
+      events: ["organizations.member-added"],
+    },
+  },
+  "webhooks.update-endpoint": {
+    input: { id: UPPER_ID, url: "https://hooks.example.com:443/a b" },
+    output: { id: ID, url: "https://hooks.example.com/a%20b" },
+  },
+  "webhooks.set-endpoint-enabled": {
+    input: { id: UPPER_ID, enabled: false },
+    output: { id: ID, enabled: false },
+  },
+  "webhooks.rotate-secret": { input: { id: UPPER_ID }, output: { id: ID } },
+  "webhooks.delete-endpoint": { input: { id: UPPER_ID }, output: { id: ID } },
+  "webhooks.resend-delivery": {
+    input: { deliveryId: UPPER_ID },
+    output: { deliveryId: ID },
+  },
+  "webhooks.send-test": { input: { id: UPPER_ID }, output: { id: ID } },
+};
+
+function inputOf(key: string): CommandSchema {
+  return inputs.get(key) as CommandSchema;
+}
+
+function acceptedTwice(key: string, input: Record<string, unknown>) {
+  const first = inputOf(key).safeParse(input);
+  fc.pre(first.success);
+  return { first: first.data, second: inputOf(key).safeParse(first.data).data };
+}
+
+const padding = fc.constantFrom("", " ", "\t", "\u00a0 ", "\ufeff", "\u3000");
+const text = fc
+  .tuple(
+    padding,
+    fc.string({ unit: "grapheme", minLength: 1, maxLength: 40 }),
+    padding,
+  )
+  .map((parts) => parts.join(""));
+const address = fc
+  .tuple(
+    padding,
+    fc.constantFrom("https://", "HTTPS://", "https:\\\\", "https:/"),
+    fc.constantFrom(
+      "Hooks.Example.com",
+      "hooks.example.com.",
+      "hooks%2Eexample.com",
+      "\u017c\u00f3\u0142w.example.com",
+      "hooks\u3002example\uff0ecom",
+      "134744072",
+      "[2001:4860:4860:0:0:0:0:8888]",
+    ),
+    fc.constantFrom("", ":443", ":08443"),
+    fc.constantFrom("", "/", "/a/../b/%2e%2E/", "?", "/\\"),
+    fc.string({ unit: "grapheme", maxLength: 20 }),
+  )
+  .map((parts) => parts.join(""));
+
+beforeAll(async () => {
+  await Promise.all(
+    Object.values(
+      import.meta.glob([
+        "/src/features/*/services/commands/*.ts",
+        "!/src/features/*/services/commands/*.test.ts",
+      ]),
+    ).map((load) => load()),
+  );
+}, 60_000);
+
+describe("the input of every command GatoJS ships", () => {
+  it("has a sample here for each declared command", () => {
+    const declared = (modules as readonly ModuleDef[]).flatMap(
+      ({ commands }) => commands ?? [],
+    );
+
+    expect(Object.keys(SHIPPED).sort()).toEqual([...declared].sort());
+    expect([...inputs.keys()].sort()).toEqual([...declared].sort());
+  });
+
+  it.each(Object.entries(SHIPPED))(
+    "%s accepts its own output unchanged",
+    (key, { input, output }) => {
+      expect(inputOf(key).parse(input)).toStrictEqual(output);
+      expect(inputOf(key).parse(output)).toStrictEqual(output);
+    },
+  );
+});
+
+describe("the normalizing fields of the shipped commands", () => {
+  test.prop([text])("a name is the same after a second parse", (name) => {
+    const { first, second } = acceptedTwice("account.update-name", { name });
+
+    expect(second).toStrictEqual(first);
+  });
+
+  test.prop([fc.emailAddress(), padding, fc.boolean()])(
+    "an email is the same after a second parse",
+    (email, space, upper) => {
+      const { first, second } = acceptedTwice("users.invite", {
+        name: "Ada",
+        email: `${space}${upper ? email.toUpperCase() : email}${space}`,
+      });
+
+      expect(second).toStrictEqual(first);
+    },
+  );
+
+  test.prop([text])("a reason is the same after a second parse", (reason) => {
+    const { first, second } = acceptedTwice("users.ban", {
+      userId: ID,
+      reason,
+    });
+
+    expect(second).toStrictEqual(first);
+  });
+
+  test.prop([address, text], { numRuns: 1000 })(
+    "a webhook address and description are the same after a second parse",
+    (url, description) => {
+      const { first, second } = acceptedTwice("webhooks.update-endpoint", {
+        id: ID,
+        url,
+        description,
+      });
+
+      expect(second).toStrictEqual(first);
+    },
+  );
+});

@@ -165,6 +165,12 @@ function problemOf(result: object | null): string | null {
   return result !== null && "problem" in result ? String(result.problem) : null;
 }
 
+function customEventAdvice({ feature }: CommandRequest): string[] {
+  return [
+    `If the command writes data, declare an event in src/features/${feature}/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.`,
+  ];
+}
+
 async function localeChanges(
   facts: ProjectFacts,
   featureDir: string,
@@ -319,7 +325,7 @@ export const commandKind: ScaffoldKind = {
       toTranslate: locales.toTranslate,
       nextSteps: [
         ...(event === null
-          ? []
+          ? customEventAdvice(request)
           : [
               `Add the fields a subscriber needs to ${event.name} in ${event.path}`,
             ]),

@@ -422,6 +422,9 @@ describe("gato new command: delete, update and custom", () => {
     expect(await read(`${COMMANDS_DIR}/archive-notes-command.ts`, dir)).toBe(
       ARCHIVE_NOTES_COMMAND,
     );
+    expect(outcome.stdout).toContain(
+      "If the command writes data, declare an event in src/features/notes/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.",
+    );
   });
 
   it("allows a custom command in a feature with several models and no --model", async () => {

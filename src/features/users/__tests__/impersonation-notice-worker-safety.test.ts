@@ -42,10 +42,6 @@ describe("the impersonation notice stays on the worker graph", () => {
     );
   });
 
-  it(".env.example documents IMPERSONATION_NOTIFY with the default false", () => {
-    expect(read(".env.example")).toMatch(/^IMPERSONATION_NOTIFY=false$/m);
-  });
-
   it("the real tree has no worker graph violation", () => {
     expect(findWorkerGraphViolations(root)).toEqual([]);
   });

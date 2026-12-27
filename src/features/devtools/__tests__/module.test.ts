@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import dotenv from "dotenv";
 import { describe, expect, it } from "vitest";
 import { moduleByKey } from "@/shared/lib/auth/permissions";
 
@@ -40,27 +39,5 @@ describe("devtools extension points file", () => {
         },
       },
     });
-  });
-});
-
-describe(".env.example devtools variables", () => {
-  const source = readText(".env.example");
-  const coreSection = source.split("# gato:modules:start")[0];
-
-  it("declares GATO_DEVTOOLS blank and GATO_DEVTOOLS_SQL_PARAMS=false in the core part", () => {
-    const parsed = dotenv.parse(coreSection);
-    expect(parsed.GATO_DEVTOOLS).toBe("");
-    expect(parsed.GATO_DEVTOOLS_SQL_PARAMS).toBe("false");
-  });
-
-  it("places them after TARGET_ENV", () => {
-    const targetEnvAt = coreSection.indexOf("\nTARGET_ENV=");
-    expect(targetEnvAt).toBeGreaterThan(-1);
-    expect(coreSection.indexOf("\nGATO_DEVTOOLS=")).toBeGreaterThan(
-      targetEnvAt,
-    );
-    expect(coreSection.indexOf("\nGATO_DEVTOOLS_SQL_PARAMS=")).toBeGreaterThan(
-      coreSection.indexOf("\nGATO_DEVTOOLS="),
-    );
   });
 });

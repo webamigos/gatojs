@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.99.9",
+  "version": "0.101.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
@@ -70,11 +70,6 @@
     "src/__tests__/color-scheme-css.test.ts",
     "src/__tests__/docker-publish-worker.test.ts",
     "src/__tests__/env-example.test.ts",
-    "src/__tests__/env-example-impersonation-seconds.test.ts",
-    "src/__tests__/env-example-mail-max-message-bytes.test.ts",
-    "src/__tests__/env-example-call-log-retention-days.test.ts",
-    "src/__tests__/env-example-logging.test.ts",
-    "src/__tests__/env-example-social-providers.test.ts",
     "src/__tests__/instrumentation-social-providers.test.ts",
     "src/__tests__/instrumentation-auth-startup-checks.test.ts",
     "src/__tests__/eslint-error-name.test.ts",

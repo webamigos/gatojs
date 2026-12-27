@@ -15,13 +15,13 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the mail transports release", () => {
-  it("has core at 0.99.9", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.99.9");
+  it("has core at 0.101.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.101.0");
   });
 
-  it("has jobs at 0.15.11 requiring core 0.99.0 or newer", () => {
+  it("has jobs at 0.15.12 requiring core 0.99.0 or newer", () => {
     const jobs = json("gato/modules/jobs.json");
-    expect(jobs.version).toBe("0.15.11");
+    expect(jobs.version).toBe("0.15.12");
     expect(jobs.requiresCore).toBe(">=0.99.0");
   });
 
@@ -41,15 +41,15 @@ describe("the versions of the mail transports release", () => {
     expect(json("packages/env/package.json").version).toBe("0.11.1");
   });
 
-  it("has gato-cli at 0.47.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.47.0");
+  it("has gato-cli at 0.47.1", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.47.1");
   });
 
-  it("has create-gato-app at 0.6.25 pinning gato-cli 0.47.0", () => {
+  it("has create-gato-app at 0.6.26 pinning gato-cli 0.47.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.25");
+    expect(creator.version).toBe("0.6.26");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.47.0",
+      "0.47.1",
     );
   });
 
@@ -60,8 +60,8 @@ describe("the versions of the mail transports release", () => {
 
   it("records the new module versions in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.99.9");
-    expect(modules.jobs.version).toBe("0.15.11");
+    expect(modules.core.version).toBe("0.101.0");
+    expect(modules.jobs.version).toBe("0.15.12");
   });
 
   it("leaves the unrelated modules on their versions", () => {

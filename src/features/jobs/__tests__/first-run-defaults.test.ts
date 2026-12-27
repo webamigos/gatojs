@@ -11,10 +11,6 @@ const hasGatoManifest = existsSync(
   path.join(repoRoot, "gato/modules/jobs.json"),
 );
 
-function lines(file: string): string[] {
-  return readFileSync(path.join(repoRoot, file), "utf8").split("\n");
-}
-
 describe("JOBS_DB_POOL_MAX in readJobsEnv", () => {
   it("defaults to 20 when unset", () => {
     expect(readJobsEnv({ REDIS_URL }).JOBS_DB_POOL_MAX).toBe(20);
@@ -37,30 +33,6 @@ describe("JOBS_DB_POOL_MAX in readJobsEnv", () => {
       POSITIVE_INTEGER_MESSAGE,
     );
   });
-});
-
-describe("env example files", () => {
-  it.skipIf(!existsSync(path.join(repoRoot, ".env.example")))(
-    ".env.example sets JOBS_DB_POOL_MAX=20",
-    () => {
-      const entries = lines(".env.example").filter((line) =>
-        line.startsWith("JOBS_DB_POOL_MAX="),
-      );
-
-      expect(entries).toStrictEqual(["JOBS_DB_POOL_MAX=20"]);
-    },
-  );
-
-  it.skipIf(!existsSync(path.join(repoRoot, ".env.selfhost.example")))(
-    ".env.selfhost.example sets JOBS_DB_POOL_MAX=20",
-    () => {
-      const entries = lines(".env.selfhost.example").filter((line) =>
-        line.startsWith("JOBS_DB_POOL_MAX="),
-      );
-
-      expect(entries).toStrictEqual(["JOBS_DB_POOL_MAX=20"]);
-    },
-  );
 });
 
 describe.skipIf(!hasGatoManifest)("worker:start script", () => {

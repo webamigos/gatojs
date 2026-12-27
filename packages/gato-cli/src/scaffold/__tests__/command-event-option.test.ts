@@ -340,11 +340,54 @@ describe("gato new command: the report and the catalogue of a custom command", (
     });
   });
 
-  it("without an event lists only the verify step", async () => {
-    const outcome = await run("remind-client", ["--kind", "custom", "--json"]);
+  it("without an event tells how to declare one before the verify step", async () => {
+    const outcome = await run("approve", ["--kind", "custom", "--json"]);
 
     expect(outcome.exitCode).toBe(0);
-    expect(JSON.parse(outcome.stdout).nextSteps).toEqual(["npm run verify"]);
+    expect(JSON.parse(outcome.stdout).nextSteps).toEqual([
+      "If the command writes data, declare an event in src/features/invoices/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.",
+      "npm run verify",
+    ]);
+  });
+
+  it("prints the advice under Next steps", async () => {
+    const outcome = await run("approve", ["--kind", "custom"]);
+
+    expect(outcome.exitCode).toBe(0);
+    const advice =
+      "If the command writes data, declare an event in src/features/invoices/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.";
+    expect(outcome.stdout.split(advice)).toHaveLength(2);
+    expect(outcome.stdout.indexOf(advice)).toBeGreaterThan(
+      outcome.stdout.indexOf("Next steps:"),
+    );
+  });
+
+  it("with an event does not give the advice", async () => {
+    const outcome = await run("approve", [
+      "--kind",
+      "custom",
+      "--event",
+      "invoices.approved",
+      "--json",
+    ]);
+
+    expect(outcome.exitCode).toBe(0);
+    expect(JSON.parse(outcome.stdout).nextSteps).toEqual([
+      "Add the fields a subscriber needs to invoices.approved in src/features/invoices/events.ts",
+      "npm run verify",
+    ]);
+  });
+
+  it.each([
+    ["create", "create-invoice"],
+    ["update", "update-invoice"],
+    ["delete", "delete-invoice"],
+  ])("a command of kind %s does not get the advice", async (kind, name) => {
+    const outcome = await run(name, ["--kind", kind, "--model", "Invoice"]);
+
+    expect(outcome.exitCode).toBe(0);
+    expect(outcome.stdout).toContain("npm run verify");
+    expect(outcome.stdout).not.toContain("If the command writes data");
   });
 });
 

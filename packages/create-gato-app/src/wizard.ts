@@ -28,6 +28,7 @@ import {
   type Outcome,
   type OwnDatabase,
 } from "./next-steps.js";
+import { untranslatedLocalesNote } from "./locale-code.js";
 import {
   collectAnswers,
   DEFAULT_REDIS_URL,
@@ -454,14 +455,19 @@ async function setUp(
 ): Promise<number> {
   const { deps, projectDir } = context;
   const dockerAvailable = await checkDockerBeforeQuestions(deps, args);
+  const shippedLocales = await readShippedLocales(kitDir);
   const answers = await collectAnswers({
     args,
     slug: basename(projectDir),
     modules: await readSourceModules(kitDir),
-    shippedLocales: await readShippedLocales(kitDir),
+    shippedLocales,
     prompter: deps.prompter,
     dockerAvailable,
   });
+  const localesNote = untranslatedLocalesNote(answers.locales, shippedLocales);
+  if (localesNote !== null) {
+    deps.ui.info(localesNote);
+  }
   await assemble(context, args, kitDir, answers);
   const envText = await writeWizardEnv(context, answers);
   const version = await gatoVersionOf(projectDir);

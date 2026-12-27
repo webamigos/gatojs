@@ -130,7 +130,7 @@ runDevLocal(process.argv.slice(2), {
   containersUsing,
   compose: (args, env) => runToExit("docker", ["compose", ...args], env),
   databaseIsEmpty,
-  schema: (args) => runToExit("npx", args),
+  schema: (args) => runToExit("npx", args, { PRISMA_HIDE_UPDATE_MESSAGE: "1" }),
   loadConfig,
   start: (children) => startChildren(children, { log, error }),
   ask,

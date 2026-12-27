@@ -39,7 +39,7 @@ function withoutPortFlag(args: string[]): string[] {
   ];
 }
 
-function localAppUrl(appUrl: string | undefined): URL | null {
+export function localAppUrl(appUrl: string | undefined): URL | null {
   if (appUrl === undefined) {
     return null;
   }

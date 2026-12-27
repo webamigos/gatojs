@@ -6,7 +6,10 @@ import { checkEnv } from "@gatojs/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViteUserConfigExport } from "vitest/config";
 import { parse } from "yaml";
-import { moduleEnvSchemas } from "@/server-registry.generated";
+import {
+  mailTransportDescriptors,
+  moduleEnvSchemas,
+} from "@/server-registry.generated";
 import { parseDotenv } from "../../../scripts/lib/architecture/dotenv";
 import { checkEnvExample } from "../../../scripts/lib/architecture/env-example";
 import vitestConfig from "../../../vitest.config";
@@ -99,6 +102,7 @@ describe(".env.example and TARGET_ENV", () => {
     const result = checkEnv(
       { ...parseDotenv(readRepoText(".env.example")), NODE_ENV: "test" },
       moduleEnvSchemas,
+      { mailTransports: mailTransportDescriptors },
     );
 
     expect(result).toMatchObject({ ok: true, env: { TARGET_ENV: "local" } });

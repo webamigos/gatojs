@@ -49,6 +49,16 @@ export function defaultLocaleProblem(
     : `default locale "${defaultLocale}" is not in locales: ${locales.join(", ")}`;
 }
 
+export function untranslatedLocalesNote(
+  locales: readonly string[],
+  shipped: readonly string[],
+): string | null {
+  const untranslated = locales.filter((locale) => !shipped.includes(locale));
+  return shipped.length === 0 || untranslated.length === 0
+    ? null
+    : `These languages start as English copies: ${untranslated.join(", ")}. Translate src/app/messages/<code>.json and src/features/*/i18n/<code>.json.`;
+}
+
 export function listOf(value: string): string[] {
   return value
     .split(",")

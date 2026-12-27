@@ -15,6 +15,17 @@
 - Files in `managedFiles` in `kit/kit.json` (`package.json`, `package-lock.json`) get a `managed` marker in `files` instead of a hash.
 - Files in `generatedFiles` in `kit/kit.json` (the generated files, [ADR-04](04-generated-files-are-committed-and-byte-equal-to-the-generator-output.md)) belong to no manifest and have no hash: `wa create` generates them instead of copying.
 
+## Amendment: the project owns the env examples
+
+Recorded on 2026-12-26 (core 0.101.0, decided by the owner). `managedFiles` in `gato/gato.json` also has `.env.example` and `.env.selfhost.example`, so a project sets its own defaults there without an eject.
+
+- `gato doctor --files` and the `protect-gato-files` hook ignore changes in both files. `gato update` still merges new variables into them, and reports a conflict when the project and GatoJS changed the same or neighbouring lines.
+- The part between `gato:modules:start` and `gato:modules:end` still belongs to `gato generate`, which overwrites it. A project's default for a module's variable goes below `gato:modules:end`: the last value of a repeated name wins.
+- `gato update` removes the `ejected` entries of files that are managed in the target version, also when the update ends in a conflict, and prints one line per file.
+- Tests of the values that GatoJS ships are in `scripts/gato/__tests__/`, which projects do not get. The tests a project gets check that the files are valid for its installed modules and mail transports, and that `.env.example` has `TARGET_ENV=local`.
+
+This replaces the mention of `.env.example` under "Consequences". Tests: `packages/gato-cli/src/commands/__tests__/update-managed-env-example.test.ts` and `scripts/gato/__tests__/project-owns-env-example.test.ts`. Plan: [a smoother first run](../plans/2026-12-26-first-project-run.md), T3.
+
 ## Rejected alternatives
 
 None recorded. Merging changes in managed files during a GatoJS update was left for later by plan 2; `wa update` does it ([ADR-47](47-update-moves-the-whole-project-to-one-kit-version-with-a-three-way-merge-and-conflicts-in-files.md)), comparing files with the same hash.

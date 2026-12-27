@@ -1,5 +1,5 @@
 {
-  "version": "0.145.0",
+  "version": "0.146.0",
   "repo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 27,
   "gatoOnly": [
@@ -79,7 +79,12 @@
     "src/extension-points.generated.ts",
     "EXTENSION_POINTS.md"
   ],
-  "managedFiles": ["package.json", "package-lock.json"],
+  "managedFiles": [
+    "package.json",
+    "package-lock.json",
+    ".env.example",
+    ".env.selfhost.example"
+  ],
   "seedFiles": [
     "README.md",
     "src/theme.css",

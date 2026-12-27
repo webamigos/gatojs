@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.145.0",
+  "gatoVersion": "0.146.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 27,
   "project": {
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.99.9",
+      "version": "0.101.0",
       "manifest": {
         "name": "core",
-        "version": "0.99.9",
+        "version": "0.101.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -180,11 +180,6 @@
           "src/__tests__/color-scheme-css.test.ts",
           "src/__tests__/docker-publish-worker.test.ts",
           "src/__tests__/env-example.test.ts",
-          "src/__tests__/env-example-impersonation-seconds.test.ts",
-          "src/__tests__/env-example-mail-max-message-bytes.test.ts",
-          "src/__tests__/env-example-call-log-retention-days.test.ts",
-          "src/__tests__/env-example-logging.test.ts",
-          "src/__tests__/env-example-social-providers.test.ts",
           "src/__tests__/instrumentation-social-providers.test.ts",
           "src/__tests__/instrumentation-auth-startup-checks.test.ts",
           "src/__tests__/eslint-error-name.test.ts",
@@ -384,10 +379,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.11",
+      "version": "0.15.12",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.11",
+        "version": "0.15.12",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.99.0",

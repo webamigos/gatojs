@@ -80,3 +80,21 @@ New core library `src/shared/lib/commands/` (in `mutation-gate.json` `critical`)
 - **Exceptions** name one command and a reason. GatoJS keeps them in `COMMANDS_WITHOUT_EVENTS` (`src/test/command-events.ts`), and a human approves each entry. A project keeps them in `command-events.project.json`: `{ "commandsWithoutEvents": { "<command key>": "<reason>" } }`. There is no wildcard, and an entry that is no longer needed fails the test.
 - **Event names** say what happened: `<feature>.<subject>-<past participle>` in kebab case (`organizations.member-added`), or `<feature>.<past participle>` when the subject is the feature's own entity (`api-keys.created`). `gato new command` writes the event, its schema and the emit; `--event` sets another name.
 - **An event is not a public contract by itself.** It is an extension point for code in the same project. Only an event with `"webhook": true` promises its payload to receivers outside ([ADR-61](61-domain-events-run-subscribers-after-success.md#amendment-event-identity-and-webhook-events)).
+
+## Amendment (an input schema must accept its own output, 2026-12-26)
+
+The input is still parsed again after the `before` hooks. Before the hooks, `runCommand` now also checks that the schema gives the same value for its own output (`isDeepStrictEqual`). Until now only a refused second parse failed, so `z.coerce.number().transform((n) => n * 100)` turned `"5"` into `50000` in silence.
+
+| `NODE_ENV`       | Enabled hooks | A failed check                                                                               |
+| ---------------- | ------------- | -------------------------------------------------------------------------------------------- |
+| not `production` | any           | The command fails before the first hook                                                      |
+| `production`     | none          | `run` gets the value of the first parse, with one `logger.warn` per command key in a process |
+| `production`     | at least one  | The command fails before the first hook, because the parse after the hooks cannot be skipped |
+
+- The error is a `CommandError`: `input schema of <key> does not accept its own output: move the .transform() into run`. A second parse that is refused, that throws or that gives another value fails the check. The message `before hooks returned invalid input for <key>` stays only for what a hook returned. Neither the error nor the warning holds an input value.
+- Without enabled hooks `run` always gets the value of the first parse. With enabled hooks the input is always parsed again after the last hook, also when no hook returned a value, because a hook can change the input in place. The organization check runs in every case, on the value that `run` gets.
+- Production without hooks does not fail, because the difference can depend on the data: trimming a text and then cutting it works for most texts and must not fail for some users only.
+- Rejected: skipping the second parse when a command has no hooks. It hides the problem until the first hook arrives, and then the data changes in silence.
+- Known limits: a value made inside a `.transform()` on each parse (an id, a date) counts as a change; a `.transform()` that changes a `z.date()` value in place, or a value that happens to stay the same (`0 * 100`), is not seen. On Node 22 `isDeepStrictEqual` says that two separate invalid dates differ, wherever they are (a field, a list, a Map key or value, a Set member), so a `.transform()` that makes an invalid `Date` on each parse fails the check; `z.date()` and `z.coerce.date()` refuse an invalid date before that, `NaN` is equal everywhere, and Node 24 says the dates are equal.
+- The switch is `NODE_ENV`, not `TARGET_ENV`: a built server on staging acts like production ([ADR-78](78-target-env-names-where-the-app-runs-and-node-env-only-says-how-it-was-built.md)).
+- Code: `src/shared/lib/commands/repeatable-input.ts` and `run-command.ts`. Enforcement: `src/shared/lib/commands/__tests__/run-command-input-twice.test.ts`, and `scripts/gato/__tests__/shipped-commands-accept-their-own-input.test.ts` for the commands GatoJS ships.
