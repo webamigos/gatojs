@@ -207,44 +207,62 @@ describe("the list of keys sorted by calls", () => {
 });
 
 describe("the Activity link of a key", () => {
+  async function openMenu(name: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name }));
+    await screen.findByRole("menu");
+  }
+
   it.each([
-    ["en", "Activity: CRM integration", "Activity"],
-    ["pl", "Aktywność: CRM integration", "Aktywność"],
+    ["en", "Key actions: CRM integration", "Activity"],
+    ["pl", "Akcje klucza: CRM integration", "Aktywność"],
   ] as const)(
-    "has a name with the key and a short text in %s",
-    (locale, name, text) => {
+    "is in the menu that is named with the key in %s",
+    async (locale, menu, text) => {
       renderKeys({ keys: [key({ name: "CRM integration" })], locale });
 
-      const link = screen.getByRole("link", { name });
+      await openMenu(menu);
+
+      const link = screen.getByRole("menuitem", { name: text });
       expect(link.textContent).toBe(text);
     },
   );
 
-  it("opens the page of its own key", () => {
+  it.each([
+    ["CRM", "/api-keys/0190a000-0000-7000-8000-0000000000c1"],
+    ["Warehouse", "/api-keys/0190a000-0000-7000-8000-0000000000c2"],
+  ])("opens the page of its own key %s", async (name, href) => {
     renderKeys();
 
-    expect(
-      rowOf("CRM").getByRole("link", { name: "Activity: CRM" }),
-    ).toHaveAttribute("href", "/api-keys/0190a000-0000-7000-8000-0000000000c1");
-    expect(
-      rowOf("Warehouse").getByRole("link", { name: "Activity: Warehouse" }),
-    ).toHaveAttribute("href", "/api-keys/0190a000-0000-7000-8000-0000000000c2");
+    await openMenu(`Key actions: ${name}`);
+
+    expect(screen.getByRole("menuitem", { name: "Activity" })).toHaveAttribute(
+      "href",
+      href,
+    );
   });
 
   it.each([
     ["revoked", { revokedAt: new Date("2027-01-02T00:00:00.000Z") }],
     ["expired", { expiresAt: new Date("2020-01-02T00:00:00.000Z") }],
-  ])("is there for a key that is %s", (_name, state) => {
+  ])("is there for a key that is %s", async (_name, state) => {
     renderKeys({ keys: [key(state)] });
 
-    expect(screen.getByRole("link", { name: "Activity: CRM" })).toBeVisible();
+    await openMenu("Key actions: CRM");
+
+    expect(screen.getByRole("menuitem", { name: "Activity" })).toBeVisible();
   });
 
-  it("works while Revoke does not, during impersonation", () => {
+  it("works while Revoke does not, during impersonation", async () => {
     renderKeys({ keys: [key({})], impersonating: true });
 
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeDisabled();
-    const link = screen.getByRole("link", { name: "Activity: CRM" });
+    await openMenu("Key actions: CRM");
+
+    expect(screen.getByRole("menuitem", { name: "Revoke" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    const link = screen.getByRole("menuitem", { name: "Activity" });
     expect(link).toHaveAttribute(
       "href",
       "/api-keys/0190a000-0000-7000-8000-0000000000c1",
