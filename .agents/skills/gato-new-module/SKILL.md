@@ -60,6 +60,7 @@ Then the hand-written steps, which the commands do not replace:
    - a command in `services/commands/` with `"use server"`, signature `(input: unknown, confirmation?: unknown)`, `assertServiceModeConfirmed(context, confirmation)` before Prisma, result `OperationResult<T>`;
    - or a command through `defineCommand` from `src/shared/lib/commands/define-command.ts`, when other modules must be able to stop it with a `before` hook: the export `(input, confirmation?)` returns `runCommand(command, input, confirmation)` directly, and the command key (`<x>.<name>`) goes into `commands` in `module.ts` (https://docs.gatojs.com/guides/command-hooks#hookable-commands-in-your-own-module, ADR-62);
    - a component calls the command through `useServiceModeAction().run` (a self command is called directly, see "Extending the user");
+   - ask before a destructive action: `useConfirmDialog` from `src/shared/components/use-confirm-dialog.tsx`, never `window.confirm`;
    - a page in `src/app/[locale]/(app)/<x>/` protected by `requireModuleAccess(key)`.
 
 ## 3. Send an email

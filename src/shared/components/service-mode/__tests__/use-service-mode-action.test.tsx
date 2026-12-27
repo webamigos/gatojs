@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import { useState } from "react";
@@ -225,6 +232,82 @@ describe("useServiceModeAction", () => {
     await user.click(screen.getByRole("button", { name: "Uruchom" }));
     await findConfirmationDialog("Tryb serwisowy");
     expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  describe("a click that belongs to a double click", () => {
+    const CONFIRMED_CALL = [
+      INPUT,
+      { serviceModeConfirmed: true, organizationId: "org-7" },
+    ];
+
+    async function openDialog() {
+      const user = userEvent.setup();
+      renderRunner({ active: true });
+      await user.click(screen.getByRole("button", { name: "Uruchom" }));
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Tryb serwisowy",
+      });
+      return {
+        user,
+        dialog,
+        change: within(dialog).getByRole("button", { name: "Zmień" }),
+        cancel: within(dialog).getByRole("button", { name: "Anuluj" }),
+      };
+    }
+
+    it.each([2, 3])(
+      "does not confirm when it is click number %i, and the next single click does",
+      async (detail) => {
+        const { user, dialog, change } = await openDialog();
+
+        fireEvent.click(change, { detail });
+        await act(
+          () => new Promise<void>((resolve) => setTimeout(resolve, 50)),
+        );
+
+        expect(screen.getByRole("alertdialog")).toBe(dialog);
+        expect(action).not.toHaveBeenCalled();
+        expect(screen.getByTestId("outcome")).toHaveTextContent("brak");
+
+        await user.click(change);
+
+        await waitFor(() =>
+          expect(action.mock.calls).toEqual([CONFIRMED_CALL]),
+        );
+        await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      },
+    );
+
+    it("leaves Cancel usable after an ignored click", async () => {
+      const { user, dialog, change, cancel } = await openDialog();
+      fireEvent.click(change, { detail: 2 });
+
+      await user.click(cancel);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("outcome")).toHaveTextContent("null"),
+      );
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    it("confirms with a click that has detail 1", async () => {
+      const { change } = await openDialog();
+
+      fireEvent.click(change, { detail: 1 });
+
+      await waitFor(() => expect(action.mock.calls).toEqual([CONFIRMED_CALL]));
+    });
+
+    it.each(["{Enter}", " "])("confirms with the key '%s'", async (key) => {
+      const { user, change, cancel } = await openDialog();
+      await waitFor(() => expect(cancel).toHaveFocus());
+      act(() => change.focus());
+
+      await user.keyboard(key);
+
+      await waitFor(() => expect(action.mock.calls).toEqual([CONFIRMED_CALL]));
+    });
   });
 
   it("po angielsku okno ma teksty „Service mode”, „Cancel” i „Change”", async () => {

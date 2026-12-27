@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { expectFocusToSettleOn } from "@/test/browser-focus";
+import { answerQuestion, findQuestion } from "@/test/confirm-dialog";
 import { TestIntlProvider } from "@/test/intl";
 import coreMessages from "@/app/messages/pl.json";
 import coreMessagesEn from "@/app/messages/en.json";
@@ -82,6 +84,11 @@ const messages = {
   },
 };
 
+const REVOKE_QUESTION =
+  "Unieważnić klucz „Integracja CRM”? Aplikacje używające go stracą dostęp.";
+const DELETE_QUESTION =
+  "Usunąć klucz „Integracja CRM”? Tej operacji nie można cofnąć.";
+
 const SECRET = "wak_live_TAJNYKLUCZ1234567890abcdef";
 
 function makeKey(overrides: Partial<ApiKeyRow> = {}): ApiKeyRow {
@@ -152,7 +159,6 @@ describe("ApiKeysManager", () => {
     });
     mockRevoke.mockResolvedValue({ success: true });
     mockDelete.mockResolvedValue({ success: true });
-    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   describe("nagłówek strony", () => {
@@ -528,6 +534,7 @@ describe("ApiKeysManager", () => {
           name: "Unieważnij",
         }),
       );
+      await answerQuestion(REVOKE_QUESTION, "Unieważnij");
       const confirmation = await findServiceModeDialog();
       await user.click(confirmation.getByRole("button", { name: "Anuluj" }));
 
@@ -545,6 +552,7 @@ describe("ApiKeysManager", () => {
       await user.click(
         within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
       );
+      await answerQuestion(DELETE_QUESTION, "Usuń");
       const confirmation = await findServiceModeDialog();
       expect(mockDelete).not.toHaveBeenCalled();
       await user.click(confirmation.getByRole("button", { name: "Zmień" }));
@@ -566,6 +574,7 @@ describe("ApiKeysManager", () => {
         name: "Unieważnij",
       }),
     );
+    await answerQuestion(REVOKE_QUESTION, "Unieważnij");
 
     await waitFor(() =>
       expect(mockRevoke).toHaveBeenCalledWith({
@@ -587,6 +596,7 @@ describe("ApiKeysManager", () => {
         name: "Unieważnij",
       }),
     );
+    await answerQuestion(REVOKE_QUESTION, "Unieważnij");
 
     await waitFor(() =>
       expect(mockToastError).toHaveBeenCalledWith("Nie znaleziono klucza"),
@@ -600,6 +610,7 @@ describe("ApiKeysManager", () => {
     await user.click(
       within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
     );
+    await answerQuestion(DELETE_QUESTION, "Usuń");
 
     await waitFor(() =>
       expect(mockDelete).toHaveBeenCalledWith({
@@ -619,6 +630,7 @@ describe("ApiKeysManager", () => {
     await user.click(
       within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
     );
+    await answerQuestion(DELETE_QUESTION, "Usuń");
 
     await waitFor(() =>
       expect(mockToastError).toHaveBeenCalledWith(
@@ -631,91 +643,136 @@ describe("ApiKeysManager", () => {
   describe("potwierdzenie przed unieważnieniem i usunięciem", () => {
     const KEY_ID = "6f1c1e0e-5b7a-4a52-9a43-0d6a3a0f1111";
 
-    it("Unieważnij pyta o potwierdzenie z nazwą klucza", async () => {
-      const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const REVOKE = {
+      command: mockRevoke,
+      button: "Unieważnij",
+      question: REVOKE_QUESTION,
+      success: "Klucz unieważniony",
+    };
+    const DELETE = {
+      command: mockDelete,
+      button: "Usuń",
+      question: DELETE_QUESTION,
+      success: "Klucz usunięty",
+    };
+
+    function rowButton(name: string): HTMLElement {
+      return within(rowOf("Integracja CRM")).getByRole("button", {
+        name,
+        hidden: true,
+      });
+    }
+
+    it.each([REVOKE, DELETE])(
+      "$button asks with the name of the key and runs nothing before the answer",
+      async ({ command, button, question }) => {
+        const user = userEvent.setup();
+        renderManager([makeKey()]);
+
+        await user.click(rowButton(button));
+
+        const dialog = within(await findQuestion(question));
+        expect(
+          dialog.getAllByRole("button").map(({ textContent }) => textContent),
+        ).toEqual(["Anuluj", button]);
+        expect(dialog.getByRole("button", { name: button })).toHaveClass(
+          "bg-destructive",
+        );
+        expect(rowButton(button)).toBeEnabled();
+        expect(command).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      {
+        button: "Revoke",
+        question:
+          "Revoke key “Integracja CRM”? Applications using it will lose access.",
+      },
+      {
+        button: "Delete",
+        question: "Delete key “Integracja CRM”? This cannot be undone.",
+      },
+    ])("$button asks in English", async ({ button, question }) => {
       const user = userEvent.setup();
-      renderManager([makeKey()]);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", {
-          name: "Unieważnij",
-        }),
+      render(
+        <TestIntlProvider
+          locale="en"
+          messages={{ ...coreMessagesEn, "api-keys": apiKeysEn }}
+        >
+          <ApiKeysManager keys={[makeKey()]} usage={{}} impersonating={false} />
+        </TestIntlProvider>,
       );
 
-      expect(confirm).toHaveBeenCalledWith(
-        "Unieważnić klucz „Integracja CRM”? Aplikacje używające go stracą dostęp.",
-      );
+      await user.click(rowButton(button));
+
+      const dialog = within(await findQuestion(question));
+      expect(
+        dialog.getAllByRole("button").map(({ textContent }) => textContent),
+      ).toEqual(["Cancel", button]);
     });
 
-    it("odmowa potwierdzenia unieważnienia → komenda niewołana, bez toasta i odświeżenia", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(false);
-      const user = userEvent.setup();
-      renderManager([makeKey()], true);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", {
-          name: "Unieważnij",
-        }),
-      );
+    it.each([REVOKE, DELETE])(
+      "a no to $button runs no command, opens no service mode dialog and gives the focus back",
+      async ({ command, button, question }) => {
+        const user = userEvent.setup();
+        renderManager([makeKey()], true);
 
-      expect(screen.queryByText("Tryb serwisowy")).not.toBeInTheDocument();
-      expect(mockRevoke).not.toHaveBeenCalled();
-      expect(mockToastError).not.toHaveBeenCalled();
-      expect(mockRefresh).not.toHaveBeenCalled();
-    });
+        await user.click(rowButton(button));
+        await answerQuestion(question, "Anuluj");
 
-    it("zgoda na unieważnienie → komenda z id", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
-      const user = userEvent.setup();
-      renderManager([makeKey()]);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", {
-          name: "Unieważnij",
-        }),
-      );
+        await expectFocusToSettleOn(() => rowButton(button));
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+        expect(command).not.toHaveBeenCalled();
+        expect(mockToastSuccess).not.toHaveBeenCalled();
+        expect(mockToastError).not.toHaveBeenCalled();
+        expect(mockRefresh).not.toHaveBeenCalled();
+      },
+    );
 
-      await waitFor(() =>
-        expect(mockRevoke).toHaveBeenCalledWith({ id: KEY_ID }),
-      );
-    });
+    it.each([REVOKE, DELETE])(
+      "a yes to $button runs its command once with the id",
+      async ({ command, button, question, success }) => {
+        const user = userEvent.setup();
+        renderManager([makeKey()]);
 
-    it("Usuń pyta o potwierdzenie z nazwą klucza", async () => {
-      const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-      const user = userEvent.setup();
-      renderManager([makeKey()]);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
-      );
+        await user.click(rowButton(button));
+        await answerQuestion(question, button);
 
-      expect(confirm).toHaveBeenCalledWith(
-        "Usunąć klucz „Integracja CRM”? Tej operacji nie można cofnąć.",
-      );
-    });
+        await waitFor(() =>
+          expect(mockToastSuccess.mock.calls).toEqual([[success]]),
+        );
+        expect(command.mock.calls).toEqual([[{ id: KEY_ID }]]);
+        expect(
+          mockRevoke.mock.calls.length + mockDelete.mock.calls.length,
+        ).toBe(1);
+      },
+    );
 
-    it("odmowa potwierdzenia usunięcia → komenda niewołana, bez toasta i odświeżenia", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(false);
-      const user = userEvent.setup();
-      renderManager([makeKey()], true);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
-      );
+    it.each([REVOKE, DELETE])(
+      "in service mode a yes to $button is followed by the service mode dialog, which confirms the organization",
+      async ({ command, button, question }) => {
+        const user = userEvent.setup();
+        renderManager([makeKey()], true);
 
-      expect(screen.queryByText("Tryb serwisowy")).not.toBeInTheDocument();
-      expect(mockDelete).not.toHaveBeenCalled();
-      expect(mockToastError).not.toHaveBeenCalled();
-      expect(mockRefresh).not.toHaveBeenCalled();
-    });
+        await user.click(rowButton(button));
+        await findQuestion(question);
+        expect(screen.queryByText("Tryb serwisowy")).not.toBeInTheDocument();
+        await answerQuestion(question, button);
+        await findQuestion("Tryb serwisowy");
+        expect(command).not.toHaveBeenCalled();
+        await answerQuestion("Tryb serwisowy", "Zmień");
 
-    it("zgoda na usunięcie → komenda z id", async () => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
-      const user = userEvent.setup();
-      renderManager([makeKey()]);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
-      );
-
-      await waitFor(() =>
-        expect(mockDelete).toHaveBeenCalledWith({ id: KEY_ID }),
-      );
-    });
+        await waitFor(() =>
+          expect(command.mock.calls).toEqual([
+            [
+              { id: KEY_ID },
+              { serviceModeConfirmed: true, organizationId: "org-7" },
+            ],
+          ]),
+        );
+      },
+    );
   });
 
   describe("format daty ostatniego użycia zależy od języka", () => {

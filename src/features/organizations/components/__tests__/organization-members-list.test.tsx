@@ -18,6 +18,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
+import { answerQuestion, findQuestion } from "@/test/confirm-dialog";
 import { TestIntlProvider } from "@/test/intl";
 import { expectFocusToSettleOn, focusLikeABrowser } from "@/test/browser-focus";
 import { showOn, type ScreenWidth } from "@/test/screen-width";
@@ -219,6 +220,17 @@ function removeButtonOf(email: string): HTMLElement {
     name: /^Remove/,
     hidden: true,
   });
+}
+
+const REMOVE_ANN = "Remove Ann from the organization?";
+
+function answerRemovalOf(email: string, button = "Remove") {
+  const questions: Record<string, string> = {
+    "ann@acme.test": REMOVE_ANN,
+    "bob@acme.test": "Remove Bob from the organization?",
+    "cid@acme.test": "Remove Cid from the organization?",
+  };
+  return act(() => answerQuestion(questions[email], button));
 }
 
 async function makeAdmin(email: string) {
@@ -735,15 +747,20 @@ describe("OrganizationMembers: a row action keeps the address", () => {
 
   it("Remove on page 3 asks first, removes this member and goes nowhere", async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     mockRemoveMember.mockResolvedValue({ data: {}, error: null });
     currentSearch.value = "page=3";
     render(list({ items: [ANN], filters: { page: 3 } }));
 
     await user.click(removeButtonOf("ann@acme.test"));
+    const dialog = await findQuestion(REMOVE_ANN);
+    expect(within(dialog).getByRole("button", { name: "Remove" })).toHaveClass(
+      "bg-destructive",
+    );
+    expect(removeButtonOf("ann@acme.test")).toBeEnabled();
+    expect(mockRemoveMember).not.toHaveBeenCalled();
+    await answerRemovalOf("ann@acme.test");
 
     await waitFor(() => expect(stableRouter.refresh).toHaveBeenCalledTimes(1));
-    expect(confirm.mock.calls).toEqual([["Remove Ann from the organization?"]]);
     expect(mockRemoveMember.mock.calls).toEqual([
       [{ memberIdOrEmail: "m-ann" }],
     ]);
@@ -753,10 +770,10 @@ describe("OrganizationMembers: a row action keeps the address", () => {
 
   it("Remove without a confirmation removes nobody", async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     render(list({ items: [ANN] }));
 
     await user.click(removeButtonOf("ann@acme.test"));
+    await answerRemovalOf("ann@acme.test", "Cancel");
 
     expect(mockRemoveMember).not.toHaveBeenCalled();
     expect(stableRouter.refresh).not.toHaveBeenCalled();
@@ -871,12 +888,9 @@ describe("OrganizationMembers: Remove while the list is refreshing", () => {
 
   async function removeAndWaitForTheRefresh(email: string) {
     await clickRemoveOf(email);
+    await answerRemovalOf(email);
     await waitFor(() => expect(stableRouter.refresh).toHaveBeenCalledTimes(1));
   }
-
-  beforeEach(() => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-  });
 
   it("stays disabled after a successful removal, so a second click removes nobody", async () => {
     mockRemoveMember.mockResolvedValue(REMOVED);
@@ -890,7 +904,7 @@ describe("OrganizationMembers: Remove while the list is refreshing", () => {
     expect(mockRemoveMember.mock.calls).toEqual([
       [{ memberIdOrEmail: "m-ann" }],
     ]);
-    expect(window.confirm).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("is enabled in the row of a changed role before the refreshed list arrives", async () => {
@@ -939,6 +953,7 @@ describe("OrganizationMembers: Remove while the list is refreshing", () => {
     await removeAndWaitForTheRefresh("ann@acme.test");
 
     await clickRemoveOf("bob@acme.test");
+    await answerRemovalOf("bob@acme.test");
 
     await waitFor(() => expect(mockRemoveMember).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(removeButtonOf("bob@acme.test")).toBeEnabled());
@@ -955,6 +970,7 @@ describe("OrganizationMembers: Remove while the list is refreshing", () => {
       openSlowList([ANN, BOB]);
 
       await clickRemoveOf("ann@acme.test");
+      await answerRemovalOf("ann@acme.test");
 
       await waitFor(() => expect(mockRemoveMember).toHaveBeenCalledTimes(1));
       await waitFor(() =>
@@ -965,12 +981,13 @@ describe("OrganizationMembers: Remove while the list is refreshing", () => {
   );
 
   it("stays enabled when the question is answered with Cancel", async () => {
-    vi.mocked(window.confirm).mockReturnValue(false);
     openSlowList([ANN, BOB]);
 
     await clickRemoveOf("ann@acme.test");
+    await answerRemovalOf("ann@acme.test", "Cancel");
 
     expect(removeButtonOf("ann@acme.test")).toBeEnabled();
+    expect(mockRemoveMember).not.toHaveBeenCalled();
   });
 });
 
@@ -1441,10 +1458,11 @@ describe("OrganizationMembers: the focus after a row action", () => {
     return answer;
   }
 
-  async function pressRemoveOf(email: string) {
+  async function pressRemoveOf(email: string, answer = "Remove") {
     const user = userEvent.setup();
     act(() => removeButtonOf(email).focus());
     await user.keyboard("{Enter}");
+    await answerRemovalOf(email, answer);
   }
 
   function focusedPartWithTable(): Element {
@@ -1522,7 +1540,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   });
 
   it("a removal whose row is still in the refreshed list gives the focus back to its button", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mockRemoveMember.mockResolvedValue({ data: {}, error: null });
     const { rerender } = render(list());
 
@@ -1554,7 +1571,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   ])(
     "removing %s moves the focus to Remove of %s",
     async (_place, _target, items, removed, target) => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
       mockRemoveMember.mockResolvedValue({ data: {}, error: null });
       const { rerender } = render(list({ items }));
 
@@ -1578,7 +1594,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   ])(
     "removing Ann with %s moves the focus to the named table area",
     async (_label, before: Shown, after: Shown) => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
       mockRemoveMember.mockResolvedValue({ data: {}, error: null });
       const { rerender } = render(list(before));
 
@@ -1598,7 +1613,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   );
 
   it("the focus that comes back to a button does not scroll the page", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const answer = answerLater(mockRemoveMember);
     render(list());
     await pressRemoveOf("ann@acme.test");
@@ -1613,10 +1627,9 @@ describe("OrganizationMembers: the focus after a row action", () => {
   });
 
   it("a cancelled removal leaves the focus on its button", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     render(list());
 
-    await pressRemoveOf("ann@acme.test");
+    await pressRemoveOf("ann@acme.test", "Cancel");
 
     await expectFocusToSettleOn(() => removeButtonOf("ann@acme.test"));
   });
@@ -1627,7 +1640,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   ])(
     "a removal that is %s gives the focus back to its button",
     async (_label, result) => {
-      vi.spyOn(window, "confirm").mockReturnValue(true);
       mockRemoveMember.mockImplementation(result);
       render(list());
 
@@ -1639,7 +1651,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   );
 
   it("a removal that ends after the person went to the search leaves the focus there", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const answer = answerLater(mockRemoveMember);
     const { rerender } = render(list());
     await pressRemoveOf("ann@acme.test");
@@ -1653,7 +1664,6 @@ describe("OrganizationMembers: the focus after a row action", () => {
   });
 
   it("a page that arrives long after a removal does not move the focus again", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     mockRemoveMember.mockResolvedValue({ data: {}, error: null });
     const { rerender } = render(list());
     await pressRemoveOf("ann@acme.test");

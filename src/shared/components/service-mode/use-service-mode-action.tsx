@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { ServiceModeConfirmation } from "@/shared/lib/auth/service-mode";
+import { belongsToDoubleClick } from "@/shared/utils/double-click";
 import { useServiceMode } from "./service-mode-provider";
 
 type ServiceModeAction<TInput, TResult> = (
@@ -95,7 +96,13 @@ export function useServiceModeAction(): ServiceModeActionRunner {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t("dialog-cancel")}</AlertDialogCancel>
-          <AlertDialogAction onClick={() => settle(true)}>
+          <AlertDialogAction
+            onClick={(event) => {
+              if (!belongsToDoubleClick(event)) {
+                settle(true);
+              }
+            }}
+          >
             {t("dialog-confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>

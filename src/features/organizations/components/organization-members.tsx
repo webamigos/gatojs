@@ -14,6 +14,7 @@ import { useRouter } from "@/i18n/routing";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import { BusyButton } from "@/shared/components/busy-button";
 import { PageHeader } from "@/shared/components/page-header";
+import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
 import type { AuthErrorLike } from "@/shared/lib/auth/error-messages";
 import { useAuthErrorMessage } from "@/shared/hooks/use-auth-error-message";
 import {
@@ -83,6 +84,7 @@ export function OrganizationMembers({
   const router = useRouter();
   const labelOf = useRoleLabel();
   const { run, dialog } = useServiceModeAction();
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const canManage = inviteRoles.length > 0;
 
   const [inviteEmail, setInviteEmail] = useState("");
@@ -203,8 +205,13 @@ export function OrganizationMembers({
     }
   }
 
-  function onRemoveMember(member: OrganizationMemberRow) {
-    if (!window.confirm(t("remove-confirm", { name: member.name }))) {
+  async function onRemoveMember(member: OrganizationMemberRow) {
+    const confirmed = await confirm({
+      title: t("remove-confirm", { name: member.name }),
+      action: t("remove"),
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     return runMutation(
@@ -374,6 +381,7 @@ export function OrganizationMembers({
         onChangeRole={onChangeRole}
         onRemove={onRemoveMember}
       />
+      {confirmDialog}
       {dialog}
     </div>
   );

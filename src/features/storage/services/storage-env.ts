@@ -66,6 +66,12 @@ function resolveLocalEnv(source: EnvSource, cwd: string): StorageEnvResult {
   const explicit = trimmedOrUndefined(source.STORAGE_LOCAL_PATH);
   const volume = trimmedOrUndefined(source.RAILWAY_VOLUME_MOUNT_PATH);
   if (source.NODE_ENV === "production") {
+    if (trimmedOrUndefined(source.VERCEL) !== undefined) {
+      return invalid(
+        "STORAGE_PROVIDER",
+        "on Vercel the filesystem is not persistent: set STORAGE_PROVIDER=s3",
+      );
+    }
     const onRailway =
       trimmedOrUndefined(source.RAILWAY_ENVIRONMENT_ID) !== undefined;
     if (onRailway && !volume) {

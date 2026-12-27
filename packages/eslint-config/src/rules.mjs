@@ -41,6 +41,7 @@ const typescriptFiles = ["**/*.{ts,tsx,mts,cts}"];
 export const rules = {
   curly: ["error", "all"],
   eqeqeq: ["error", "always", { null: "ignore" }],
+  "no-alert": "error",
   "no-console": "error",
   "no-nested-ternary": "error",
 };
