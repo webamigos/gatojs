@@ -123,6 +123,26 @@ describe("prisma, the client of the app, with an archivable model", () => {
     expect(sent).toStrictEqual([]);
   });
 
+  it("refuses a delete of a record that is not archivable when its condition is silent about archived rows", async () => {
+    sent.length = 0;
+
+    await expect(
+      app.deal.deleteMany!({
+        where: {
+          organizationId: "org-a",
+          customer: { contacts: { none: {} } },
+        },
+      }),
+    ).rejects.toMatchObject({
+      name: "ArchiveFilterError",
+      model: "Deal",
+      operation: "deleteMany",
+      message:
+        "Deal.deleteMany does not say what to do with archived rows. Add archivedAt to its where: null, archivedOnly or anyArchiveState.",
+    });
+    expect(sent).toStrictEqual([]);
+  });
+
   it("sends a filled query that stays in the organization of the request", async () => {
     expect(
       await inRequestOfA(() =>
