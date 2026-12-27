@@ -8,7 +8,12 @@ describe("the requests module", () => {
       requires: ["workflows", "numbering"],
       roles: ["owner", "admin", "member"],
       routePrefixes: ["/requests"],
-      commands: ["requests.create", "requests.transition", "requests.delete"],
+      commands: [
+        "requests.create",
+        "requests.update",
+        "requests.transition",
+        "requests.delete",
+      ],
     });
   });
 

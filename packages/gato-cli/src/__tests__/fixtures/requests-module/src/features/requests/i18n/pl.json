@@ -9,6 +9,8 @@
   "number-hint": "Zostaw puste, aby użyć następnego numeru: {number}. Może się on zmienić, zanim zapiszesz.",
   "create": "Dodaj wniosek",
   "created-success": "Zapisano wniosek {number}",
+  "save": "Zapisz",
+  "updated-success": "Zapisano zmiany",
   "permission-set-number": "Ręczne wpisywanie numerów wniosków",
   "field-status": "Status",
   "col-actions": "Akcje",
@@ -26,6 +28,7 @@
   "transition-cancel": "Anuluj wniosek",
   "errors": {
     "create-failed": "Nie udało się zapisać wniosku",
+    "update-failed": "Nie udało się zapisać zmian",
     "own-request": "Nie możesz zatwierdzić własnego wniosku",
     "transition-failed": "Nie udało się zmienić statusu",
     "delete-failed": "Nie udało się usunąć wniosku"

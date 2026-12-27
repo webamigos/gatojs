@@ -34,6 +34,10 @@
       "stability": "experimental",
       "description": "A request was saved with its number"
     },
+    "requests.updated": {
+      "stability": "experimental",
+      "description": "The title of a request was changed"
+    },
     "requests.deleted": {
       "stability": "experimental",
       "description": "A request was deleted with its history"
@@ -48,6 +52,10 @@
     "requests.create": {
       "stability": "experimental",
       "description": "Create a request with the next number or with a number entered by hand"
+    },
+    "requests.update": {
+      "stability": "experimental",
+      "description": "Change the title of a request that nobody changed in the meantime"
     },
     "requests.transition": {
       "stability": "experimental",
