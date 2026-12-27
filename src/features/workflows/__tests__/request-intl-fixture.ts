@@ -1,4 +1,6 @@
 import { createTranslator } from "next-intl";
+import workflowsEn from "../i18n/en.json";
+import workflowsPl from "../i18n/pl.json";
 
 type TestLocale = "en" | "pl";
 
@@ -17,6 +19,17 @@ const MESSAGES = {
       "transition-cancel": "Cancel",
       payment: { waiting: "Waiting", paid: "Paid", pay: "Pay" },
     },
+    invoices: {
+      "status-draft": "Draft",
+      "status-submitted": "Submitted",
+      "status-approved": "Approved",
+      "status-rejected": "Rejected",
+      "transition-submit": "Submit",
+      "transition-approve": "Approve",
+      "transition-reject": "Reject",
+      "transition-withdraw": "Withdraw",
+    },
+    workflows: workflowsEn,
   },
   pl: {
     requests: {
@@ -29,6 +42,17 @@ const MESSAGES = {
       "transition-cancel": "Anuluj",
       payment: { waiting: "Oczekuje", paid: "Opłacony", pay: "Opłać" },
     },
+    invoices: {
+      "status-draft": "Szkic",
+      "status-submitted": "Złożona",
+      "status-approved": "Zatwierdzona",
+      "status-rejected": "Odrzucona",
+      "transition-submit": "Złóż",
+      "transition-approve": "Zatwierdź",
+      "transition-reject": "Odrzuć",
+      "transition-withdraw": "Wycofaj",
+    },
+    workflows: workflowsPl,
   },
 };
 

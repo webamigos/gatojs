@@ -103,6 +103,8 @@ export function renderActions({
     container,
     showStatus: (next: string) => rerender(page(next)),
     showNoTransitions: () => rerender(page(status, RECORD_ID, [])),
+    showTransitions: (next: TransitionView[]) =>
+      rerender(page(status, RECORD_ID, next)),
     showRecord: (next: string) => rerender(page(status, next)),
     user: userEvent.setup(),
   };

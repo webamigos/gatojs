@@ -66,6 +66,10 @@ describe("the workflows module", () => {
       "support-badge": "Wsparcie",
       "action-status-changed": "Zmiana statusu",
       "action-approval-recorded": "Zapisano zatwierdzenie",
+      "approval-progress": "{given} z {needed}",
+      "toast-approval-saved":
+        "Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby",
+      "history-approval": "Zatwierdzenie: {transition}",
     });
   });
 
@@ -94,6 +98,9 @@ describe("the workflows module", () => {
       "support-badge": "Support",
       "action-status-changed": "Status changed",
       "action-approval-recorded": "Approval recorded",
+      "approval-progress": "{given} of {needed}",
+      "toast-approval-saved": "Approval saved. Others still have to approve",
+      "history-approval": "Approval given: {transition}",
     });
   });
 

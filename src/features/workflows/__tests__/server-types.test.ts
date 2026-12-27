@@ -9,9 +9,12 @@ import type {
 } from "../contracts/status-view.types";
 import type { WorkflowBadge } from "../define-workflow";
 import type {
+  approvalProgress,
+  Approvals,
   availableTransitions,
   getStatusHistoryQuery,
   getStatusViews,
+  loadApprovals,
   statusView,
 } from "../server";
 import type { requestWorkflow } from "./request-workflow-fixture";
@@ -27,6 +30,9 @@ type Views = Awaited<ReturnType<typeof getStatusViews>>;
 declare const views: Views;
 declare const show: typeof statusView;
 declare const list: typeof availableTransitions;
+declare const load: typeof loadApprovals;
+declare const progress: typeof approvalProgress;
+declare const approvals: Approvals;
 declare const workflow: Request;
 declare const person: OrgContext;
 declare const job: OrganizationJobContext;
@@ -43,6 +49,7 @@ describe("the read API at compile time", () => {
       label: string;
       reason: "required" | "optional" | null;
       destructive: boolean;
+      approval?: { given: number; needed: number; round: string };
     }>();
     expectTypeOf<StatusView>().toEqualTypeOf<{
       label: string;
@@ -58,6 +65,27 @@ describe("the read API at compile time", () => {
     typesOnly(() => list(workflow, person, partialRecord));
     expectTypeOf<ReturnType<typeof availableTransitions>>().toEqualTypeOf<
       Promise<TransitionView[]>
+    >();
+  });
+
+  it("loads the approvals of a list once and takes them for each record", () => {
+    typesOnly(() => load(workflow, person, [record]));
+    typesOnly(() => list(workflow, person, record, approvals));
+    typesOnly(() => progress(workflow, person, record));
+    typesOnly(() => progress(workflow, person, record, approvals));
+    // @ts-expect-error a job has no session, so there is nothing to show
+    typesOnly(() => load(workflow, job, [record]));
+    // @ts-expect-error a job has no session, so there is nothing to show
+    typesOnly(() => progress(workflow, job, record));
+    // @ts-expect-error the round needs every field that an approval covers
+    typesOnly(() => load(workflow, person, [partialRecord]));
+    // @ts-expect-error the round needs every field that an approval covers
+    typesOnly(() => progress(workflow, person, partialRecord));
+    expectTypeOf<ReturnType<typeof loadApprovals>>().toEqualTypeOf<
+      Promise<Approvals>
+    >();
+    expectTypeOf<ReturnType<typeof approvalProgress>>().toEqualTypeOf<
+      Promise<{ given: number; needed: number; label: string } | null>
     >();
   });
 
