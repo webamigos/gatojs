@@ -60,16 +60,27 @@ The order follows the rule "refuse before anything is written":
    (no mail is sent). Every answer except the local mailpit empties `SMTP_URL`, so only one SMTP source is set.
    An own database writes `DATABASE_URL` (and `REDIS_URL` when it was asked); with `--yes`, an own database and
    `jobs` the wizard warns that the worker needs Redis and leaves `REDIS_URL` at its default.
-8. **Starts Docker** (unless `--skip-docker`, `--skip-install`, an own database or "no" to setup; with an own
-   database only the app port is probed): probes every port
-   `docker-compose.yml` publishes for the services it starts (plus the `s3` profile for a local MinIO). A busy port
-   moves to the next free port: the wizard writes its `*_PORT` variable and every `.env` value on
-   `localhost:<port>` or `127.0.0.1:<port>` (`DATABASE_URL`, `SMTP_URL`, `S3_ENDPOINT`) to `.env`, prints one line
-   per moved port (`Port 5432 was taken: the database uses 5434 (saved in .env).`), then runs
-   `docker compose up -d --wait`. The project README says that `npm run test:integration` and `npm run test:e2e`
-   read the moved ports from `.env`. A busy port that cannot move (a literal port, a
-   `*_PORT` variable set in the shell environment, which Compose prefers over `.env`, or no free port in the next
-   100) stops this step with the variables to set in `.env` (and the URLs that use them).
+8. **Settles the ports, then starts Docker** (no start with `--skip-docker`, `--skip-install`, an own database, a
+   Docker that is not running or "no" to setup). It checks the app port and every port `docker-compose.yml` publishes for
+   the services it starts (plus the `s3` profile for a local MinIO), also when Docker starts later. With an own
+   database only the app port counts.
+   - **Ports you choose:** set `DB_PORT`, `REDIS_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT` or `PORT` in the shell, e.g.
+     `DB_PORT=5470 PORT=3010 npx create-gato-app@latest my-app`. The wizard saves each one that differs from `.env`,
+     together with every `.env` value on `localhost:<old port>` or `127.0.0.1:<old port>` (`DATABASE_URL`, `REDIS_URL`,
+     `SMTP_URL`, `S3_ENDPOINT`, `APP_URL`), and prints `Saved in .env from your shell: PORT=3010, DB_PORT=5470.`.
+     A value that is not a port (1-65535) is not saved; the wizard warns and tells you to unset it.
+   - **Busy ports:** a busy port you did not choose moves to the next free one in the same way, with one line per moved
+     port (`Port 5432 was taken: the database uses 5434 (saved in .env).`). A port you chose for one service also counts
+     as busy for the others.
+   - **Ports that cannot move** (a literal port, a busy port set in the shell, which Compose prefers over
+     `.env`, or no free port in the next 100): when the wizard is to start Docker, this step stops with the variables to
+     set in `.env` (and the URLs that use them). When Docker starts later, a Compose port is only a warning, and
+     the other ports are still saved or moved. The app port is an error in both cases. A busy port you chose is never
+     saved; your other chosen ports are.
+
+   Then it runs `docker compose up -d --wait`. The project README says that `npm run test:integration` and
+   `npm run test:e2e` read the moved ports from `.env`.
+
 9. **`git init`, `npm install`, `prisma migrate dev --name init`, `admin:create`** (migrate runs after Docker, or
    straight away against an own database; a failed migrate there says
    `prisma migrate dev failed (is PostgreSQL running at DATABASE_URL in .env?)`; admin:create runs when an email was given; the
@@ -78,11 +89,13 @@ The order follows the rule "refuse before anything is written":
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
 10. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
    and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
-   password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
-   Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With an own database that was not
-   migrated the next steps say `Start your PostgreSQL (DATABASE_URL in .env), then:`; with `--skip-docker` and no own
-   database they say `Point DATABASE_URL in .env to your PostgreSQL, then:` instead of `docker compose up -d`, and the last line says
-   `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
+    password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
+    Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With an own database that was not
+    migrated the next steps say `Start your PostgreSQL (DATABASE_URL in .env), then:`; with `--skip-docker` and no own
+    database they begin with `docker compose up -d` and name the way without it
+    (`DATABASE_URL` of your own PostgreSQL, with `jobs` also `REDIS_URL`). A project with `jobs` also gets
+    `The jobs worker, in a second terminal: npm run worker:dev`. Without a migrated database the last line says
+    `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
 
 Exit code 1 means a step the run wanted did not finish (a busy port that cannot move, Docker not running, a failed install or
 migration); the project stays in place and the next steps say how to continue. Ctrl+C exits with 130. Before the
@@ -98,34 +111,34 @@ exits with 0. There is no `node_modules`, Docker, migration or first commit: the
 
 ## Flags
 
-| Flag                             | Meaning                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------- |
-| `--modules a,b`                  | GatoJS modules besides the core (`--modules none` or `--modules ""` = core only; list: https://docs.gatojs.com/modules/overview). |
-| `--locales pl\|pl,en`            | App locales (`pl` is required).                                                   |
-| `--title <text>`                 | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks). |
-| `--admin-email <email>`          | First admin's email.                                                              |
-| `--storage local\|s3`            | File storage when `uploads` is chosen.                                            |
-| `--s3-endpoint <url>`            | S3 endpoint (default `http://localhost:9000`, local MinIO).                       |
-| `--s3-access-key-id <id>`        | S3 access key id (needed with `--yes` and a non-local endpoint).                  |
-| `--s3-secret-access-key <key>`   | S3 secret access key (same).                                                      |
-| `--mail-provider <smtp\|resend\|console>` | How the app sends mail (default `smtp` with the local mailpit).          |
-| `--smtp-host <host>`             | SMTP relay host (default `127.0.0.1`, local mailpit); needs `--mail-provider smtp`. |
-| `--smtp-port <port>`             | SMTP relay port, 1-65535 (default 587).                                           |
-| `--smtp-user <user>`             | SMTP user; none means no authentication.                                          |
-| `--smtp-pass <pass>`             | SMTP password (needed with `--yes` and `--smtp-user`).                            |
-| `--resend-api-key <key>`         | Resend API key (needed with `--yes` and `--mail-provider resend`).                |
-| `--database docker\|own`         | PostgreSQL, mailpit and Redis in Docker (default), or your own PostgreSQL without Docker (mail defaults to `console`; `--mail-provider smtp` then needs `--smtp-host` with `--yes`). |
-| `--database-url <url>`           | Your PostgreSQL URL (`postgres://` or `postgresql://` with a host and a database name); implies `--database own`. Default: `postgresql://postgres:postgres@localhost:5432/<project_name>`. |
-| `--yes`                          | Ask nothing; defaults for everything not given (setup included).                  |
-| `--setup`                        | Set up the database without asking (with `--database own`: migrate and create the admin, no Docker). |
-| `--skip-docker`                  | Do not start Docker (and so no migration or admin, unless `--database own`).      |
-| `--skip-install`, `--no-install` | Write the files and a complete `package-lock.json`, install nothing; an unsupported Node only warns. |
-| `--no-git`                       | No `git init` and no first commit.                                                |
-| `--gato-version <x.y.z>`         | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the latest release, else the highest tag. |
-| `--source <path>`                | Use a local GatoJS checkout instead of downloading one (development, CI).         |
-| `--cli-source <tgz>`             | The project's `gato-cli` from a packed tarball (`file:`), for CI.                 |
-| `--help`, `-h`                   | Print usage.                                                                      |
-| `--version`, `-v`                | Print the `create-gato-app` version.                                              |
+| Flag                                      | Meaning                                                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--modules a,b`                           | GatoJS modules besides the core (`--modules none` or `--modules ""` = core only; list: https://docs.gatojs.com/modules/overview).                                                          |
+| `--locales pl\|pl,en`                     | App locales (`pl` is required).                                                                                                                                                            |
+| `--title <text>`                          | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks).                                                                                                          |
+| `--admin-email <email>`                   | First admin's email.                                                                                                                                                                       |
+| `--storage local\|s3`                     | File storage when `uploads` is chosen.                                                                                                                                                     |
+| `--s3-endpoint <url>`                     | S3 endpoint (default `http://localhost:9000`, local MinIO).                                                                                                                                |
+| `--s3-access-key-id <id>`                 | S3 access key id (needed with `--yes` and a non-local endpoint).                                                                                                                           |
+| `--s3-secret-access-key <key>`            | S3 secret access key (same).                                                                                                                                                               |
+| `--mail-provider <smtp\|resend\|console>` | How the app sends mail (default `smtp` with the local mailpit).                                                                                                                            |
+| `--smtp-host <host>`                      | SMTP relay host (default `127.0.0.1`, local mailpit); needs `--mail-provider smtp`.                                                                                                        |
+| `--smtp-port <port>`                      | SMTP relay port, 1-65535 (default 587).                                                                                                                                                    |
+| `--smtp-user <user>`                      | SMTP user; none means no authentication.                                                                                                                                                   |
+| `--smtp-pass <pass>`                      | SMTP password (needed with `--yes` and `--smtp-user`).                                                                                                                                     |
+| `--resend-api-key <key>`                  | Resend API key (needed with `--yes` and `--mail-provider resend`).                                                                                                                         |
+| `--database docker\|own`                  | PostgreSQL, mailpit and Redis in Docker (default), or your own PostgreSQL without Docker (mail defaults to `console`; `--mail-provider smtp` then needs `--smtp-host` with `--yes`).       |
+| `--database-url <url>`                    | Your PostgreSQL URL (`postgres://` or `postgresql://` with a host and a database name); implies `--database own`. Default: `postgresql://postgres:postgres@localhost:5432/<project_name>`. |
+| `--yes`                                   | Ask nothing; defaults for everything not given (setup included).                                                                                                                           |
+| `--setup`                                 | Set up the database without asking (with `--database own`: migrate and create the admin, no Docker).                                                                                       |
+| `--skip-docker`                           | You start Docker later: no migration or admin now (unless `--database own`).                                                                                                               |
+| `--skip-install`, `--no-install`          | Write the files and a complete `package-lock.json`, install nothing; an unsupported Node only warns.                                                                                       |
+| `--no-git`                                | No `git init` and no first commit.                                                                                                                                                         |
+| `--gato-version <x.y.z>`                  | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the latest release, else the highest tag.                                                                                       |
+| `--source <path>`                         | Use a local GatoJS checkout instead of downloading one (development, CI).                                                                                                                  |
+| `--cli-source <tgz>`                      | The project's `gato-cli` from a packed tarball (`file:`), for CI.                                                                                                                          |
+| `--help`, `-h`                            | Print usage.                                                                                                                                                                               |
+| `--version`, `-v`                         | Print the `create-gato-app` version.                                                                                                                                                       |
 
 Examples:
 
@@ -185,9 +198,9 @@ SMOKE_INSTALL=1 bash packages/create-gato-app/scripts/smoke-pack.sh "$PWD"
 The smoke script packs `gato-cli` and `create-gato-app`, installs both tarballs into an empty prefix, creates projects
 from this checkout (with and without `--cli-source <gato-cli tarball>`), and checks versions, the `gato-cli` tarball's
 file list, the exact pin, generated secrets, `COMPOSE_PROJECT_NAME`, the storage answers and the mail answer in
-`.env`. It also checks that `npm ci` accepts the lockfile of a `--skip-install` project (`npm ci --dry-run`). With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
+`.env`, and that ports set in the shell are saved in `.env` with their URLs. It also checks that `npm ci` accepts the lockfile of a `--skip-install` project (`npm ci --dry-run`). With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
 `checkEnv` from `@gatojs/env` inside the project.
-`SMOKE_INSTALL=1` also lets the wizard install a project with `--skip-docker` (one commit, clean tree), checks that the
+`SMOKE_INSTALL=1` also lets the wizard install a project with `--skip-docker` (one commit, clean tree, next steps that start Docker), checks that the
 projects' `gato` is the packed one, and runs the wizard against a busy `DB_PORT` set in the shell environment. CI runs the same script in `.github/workflows/packages.yml`.
 
 ## Publishing
