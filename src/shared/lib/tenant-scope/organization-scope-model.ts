@@ -9,6 +9,7 @@ export interface ScopeField extends Partial<RelationFacts> {
   kind: string;
   type: string;
   relationName?: string;
+  isOptional?: boolean;
   opposite?: RelationFacts;
 }
 

@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { archiveExtension } from "@/shared/lib/archive/archive-extension";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
 import { prismaFingerprint } from "@/shared/lib/prisma-fingerprint";
@@ -30,7 +31,10 @@ function createPrismaClients() {
   });
   const base = createBaseClient(adapter);
   return {
-    prisma: base.$extends(tenantScopeExtension).$extends(userProfileExtension),
+    prisma: base
+      .$extends(archiveExtension)
+      .$extends(tenantScopeExtension)
+      .$extends(userProfileExtension),
     authPrisma: base
       .$extends(authTenantScopeExtension)
       .$extends(userProfileExtension),
