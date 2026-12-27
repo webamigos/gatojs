@@ -280,7 +280,7 @@ Seams:
 
 - `server.ts`: `loadApprovals(workflow, context, records): Promise<Approvals>`; `availableTransitions(workflow, context, record, approvals?)`; `approvalProgress(workflow, context, record, approvals?): Promise<{ given: number; needed: number; label: string } | null>`.
 - `contracts/status-view.types.ts`: `TransitionView.approval?: { given: number; needed: number; round: string }`; `StatusHistoryRow` stays.
-- `components/transition-actions.tsx`, `status-badge.tsx` (`note?: string`), `status-history.tsx`.
+- `components/transition-actions.tsx`, `status-badge.tsx` (`note?: string`), `status-history.tsx`. `onChanged` of `TransitionActions` gets the change, `(change: { from: string; to: string }) => void`; a handler without an argument still fits.
 
 The covered values reach the browser only as the round, a hash. Somebody who can guess an amount could confirm it with the hash, but only people who may approve the record get it.
 
@@ -296,12 +296,20 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 8. The history of BIG, newest first: "Submitted → Approved" by FIN, "Approval given: Approve" by HEAD, "Draft → Submitted", "Created". A removed transition shows its raw name.
 9. 50 invoices with `loadApprovals` → one query of approvals. Without approvals in the workflow → no query.
 10. A record of another organization → `[]` and `null`.
+11. `approvals` that were loaded without this record → `availableTransitions` and `approvalProgress` throw `workflow invoices.invoice: the approvals of record <id> were not loaded`, in every status. A record that was loaded and has no approvals does not throw, also when its status needs none. The id in the text is in lower case.
+12. HEAD approves BIG → `onChanged` gets `{ from: "submitted", to: "submitted" }`. The last approval → `{ from: "submitted", to: "approved" }`.
+13. A record passed with an id in upper case → the same menu, round and progress as in lower case, also when its approvals were loaded in the other form.
+14. Two transitions with `approvals` from one status → `approvalProgress` shows the first one in the order of the definition.
+15. `needs` returns `[]` → `availableTransitions`, `approvalProgress` and `loadApprovals` throw `workflow invoices.invoice: approve needs at least one approval`, as the engine does.
+16. The page refreshes behind an open dialog → the command gets the round that the person saw.
 
 ### Mutations to kill
 
 - The person's own approval not checked; `given` counts rows instead of filled places.
 - `round` not sent; a wrong toast for `from === to`.
 - `organizationId` removed from the query in `loadApprovals`.
+- Approvals of other records shown as none; a loaded record without approvals refused.
+- `onChanged` without the change; the id used as it came; the last transition with `approvals` instead of the first.
 
 ## T4. Fixture, browser test, ADR, release of phase 1
 
@@ -522,7 +530,7 @@ Work:
 - Skills `gato-new-module` (start with `npx gato new workflow`) and `gato-code-review` (a decision without a mark; a deadline without an index on `since`).
 - ADR (next free number): "Workflows are registered per feature for the waiting list, the digest and the deadlines". It says which part of D2 of the first plan it changes.
 - [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md): the non-goal about timers points here.
-- Repository `gatojs-docs`, page `modules/workflows`: approvals (never while impersonating), `covers` with the author field and why, and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (read the status, call `restartWaiting` with it as `from`, which locks the row, then edit in the same transaction; `workflows.status-changed` must reach the caller, so that the edit rolls back), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers", "New waiting for another reason" and the four limits of the approval engine below ("Known limits after this plan": order of locks, `since` column, isolation level, deleted record) come in.
+- Repository `gatojs-docs`, page `modules/workflows`: approvals (never while impersonating), `covers` with the author field and why, and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (read the status, call `restartWaiting` with it as `from`, which locks the row, then edit in the same transaction; `workflows.status-changed` must reach the caller, so that the edit rolls back), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), `approvalProgress` shows the first transition with `approvals` in the order of the definition, `onChanged` also runs after an approval that is not the last, so a list that removes the row there checks `from !== to` first, "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers", "New waiting for another reason" and the four limits of the approval engine below ("Known limits after this plan": order of locks, `since` column, isolation level, deleted record) come in.
 - The same page: fields on a transition (the table of field kinds, a project form, what is kept and who reads it, fields together with approvals, callers without a screen), `check` next to `refuse`, and imported history. The part "throw in `onTransition` when the rule needs other tables" now shows `check`.
 - `gato-code-review`: `keep` with free text needs a reason; `check` only reads.
 - Screenshots of `/waiting`, the menu, a dialog with fields and the history with the `gato-ui-screenshots` skill, in English.
