@@ -168,6 +168,7 @@ async function choose(
 ): Promise<void> {
   const menu = await openMenu(page, title);
   await menu.getByRole("menuitem", { name: transition, exact: true }).click();
+  await expect(menu).toBeHidden();
 }
 
 async function submittedByBasia(
