@@ -252,17 +252,24 @@ describe("installGatoRegistries", () => {
   it("gives a test of GatoJS the components, messages and legal settings GatoJS ships", async () => {
     installFor(GATO_TEST);
 
-    // WHY: a project has these two files only when it needs them, and a plain import of a missing file
-    // fails before Vitest looks for its mock; importMock finds the mock either way.
-    for (const file of ["@/gato.components", "@/gato.messages"]) {
-      const { default: overrides } = await vi.importMock<{ default: unknown }>(
-        file,
-      );
-      expect(overrides).toEqual({});
+    // WHY: a project can lack each of these files, and a plain import of a missing file fails in
+    // TypeScript and in Vitest; importMock finds the mock either way.
+    for (const [file, exports] of [
+      ["@/gato.components", { default: {} }],
+      ["@/gato.messages", { default: {} }],
+      [
+        "@/features/legal/legal.config",
+        {
+          legalConfig: {
+            cookieCategories: [],
+            consentVersion: 1,
+            termsVersion: 1,
+          },
+        },
+      ],
+    ] as const) {
+      expect({ ...(await vi.importMock<object>(file)) }).toEqual(exports);
     }
-    expect((await import("@/features/legal/legal.config")).legalConfig).toEqual(
-      { cookieCategories: [], consentVersion: 1, termsVersion: 1 },
-    );
   });
 
   it("puts the hook under the key that the generated registries read", () => {
