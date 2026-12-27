@@ -39,6 +39,19 @@
   "connections-disconnect-app": "Disconnect {name}",
   "connections-disconnect-confirm": "Disconnect {name}? It will lose access to this organization's data. To use it again, connect it from the app.",
   "connections-disconnected": "{name} disconnected",
+  "devtools-empty": "No tool calls recorded yet",
+  "devtools-tool": "Tool",
+  "devtools-outcome": "Outcome",
+  "devtools-duration": "Time",
+  "devtools-client": "App",
+  "devtools-scope": "Scope",
+  "devtools-organization": "Organization",
+  "devtools-outcomes": {
+    "ok": "ok",
+    "error": "error",
+    "unknown-tool": "unknown tool",
+    "refused": "refused"
+  },
   "errors": {
     "connect-not-allowed": "You cannot connect AI apps in this organization.",
     "connect-expired": "This link has expired or is not valid. Start again from your AI app.",

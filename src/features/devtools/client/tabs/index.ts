@@ -1,6 +1,9 @@
 import type { ComponentType } from "react";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
-import { failedCommandCount } from "../../contracts/views/error-counts";
+import {
+  failedCommandCount,
+  failedRequestCount,
+} from "../../contracts/views/error-counts";
 import { CommandsTab } from "./commands";
 import { ContextTabRoute } from "./context";
 import { DatabaseTab } from "./database";
@@ -38,7 +41,7 @@ const TABS_BY_ID: Partial<Record<CoreTabId, Omit<TabDefinition, "id">>> = {
   context: { component: ContextTabRoute },
   permissions: { component: PermissionsTab },
   database: { component: DatabaseTab },
-  requests: { component: RequestsTab },
+  requests: { component: RequestsTab, errorCount: failedRequestCount },
   logs: { component: LogsTab },
   modules: { component: ModulesTab },
   slots: { component: SlotsTab },

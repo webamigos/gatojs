@@ -10,6 +10,7 @@ describe("jobs devtools tab definition", () => {
         id: "jobs.queues",
         priority: 50,
         label: "Jobs",
+        labelKey: "jobs.nav",
         kinds: ["jobs.enqueue"],
         component: expect.any(Function),
       },

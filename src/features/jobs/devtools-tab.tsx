@@ -21,7 +21,7 @@ type EnqueueData = {
   job: string;
   organizationId: string | null;
   via: "outbox" | "direct";
-  jobKey: string | null;
+  deduplicationId: string | null;
 };
 
 type CountsLoad =
@@ -103,7 +103,7 @@ function EnqueueTable({ entries }: Pick<DevtoolsTabProps, "entries">) {
               </TableCell>
               <TableCell className="text-xs">{t(`via-${data.via}`)}</TableCell>
               <TableCell className="text-xs">
-                {data.jobKey ?? t("none")}
+                {data.deduplicationId ?? t("none")}
               </TableCell>
             </TableRow>
           );
@@ -163,6 +163,9 @@ export default function DevtoolsJobsTab({ entries }: DevtoolsTabProps) {
           {t("devtools-enqueues")}
         </h3>
         <EnqueueTable entries={entries} />
+        <p className="text-xs text-muted-foreground">
+          {t("devtools-worker-elsewhere")}
+        </p>
       </section>
       <section className="flex flex-col gap-1.5">
         <h3 className="text-xs font-medium text-muted-foreground">

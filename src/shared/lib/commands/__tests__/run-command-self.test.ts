@@ -1079,7 +1079,7 @@ describe("runCommand on a self command: the dev console trace", () => {
       expect(records).toHaveLength(1);
       expect(records[0]).toMatchObject({
         access: "self",
-        confirmationPassed: false,
+        confirmed: false,
         success: true,
       });
     },
