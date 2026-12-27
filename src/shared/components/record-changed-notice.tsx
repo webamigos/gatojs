@@ -29,7 +29,6 @@ export function RecordChangedNotice({
           type="button"
           variant="outline"
           size="sm"
-          className="text-foreground"
           onClick={() => onReload()}
         >
           {t("record-changed.reload")}

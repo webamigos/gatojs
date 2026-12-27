@@ -83,6 +83,7 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
+    setCode(undefined);
     try {
       await save();
     } catch {
