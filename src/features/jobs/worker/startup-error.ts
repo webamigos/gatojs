@@ -10,7 +10,8 @@ function isPortInUse(error: unknown): error is PortInUseError {
   return (
     error instanceof Error &&
     "port" in error &&
-    (error as NodeJS.ErrnoException).code === "EADDRINUSE"
+    (error as NodeJS.ErrnoException).code === "EADDRINUSE" &&
+    (error as NodeJS.ErrnoException).syscall === "listen"
   );
 }
 
