@@ -97,6 +97,16 @@ describe("isGatoTest", () => {
   });
 });
 
+describe("isGatoTest without a readable state", () => {
+  it("is false when the state file is missing or is not JSON", () => {
+    const file = write(GATO_TEST, CONTENT);
+
+    expect(isGatoTest(file, directory)).toBe(false);
+    write(".gato/state.json", "not json");
+    expect(isGatoTest(file, directory)).toBe(false);
+  });
+});
+
 describe("installGatoRegistries", () => {
   function installFor(file: string): void {
     writeState({

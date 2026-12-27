@@ -26,6 +26,23 @@ type GatoState = {
 const CHECKS_THE_PROJECT =
   /^src\/__tests__\/architecture\/|\.project\.(?:test\.tsx?|integration\.test\.ts)$/;
 
+// WHY: a project whose state file is missing or broken still runs its tests, with its own registries.
+function readState(directory: string): GatoState {
+  try {
+    return JSON.parse(
+      readFileSync(path.join(directory, ".gato/state.json"), "utf8"),
+    ) as GatoState;
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error as NodeJS.ErrnoException).code === "ENOENT"
+    ) {
+      return {};
+    }
+    throw error;
+  }
+}
+
 export function isGatoTest(
   testPath: string,
   directory: string = process.cwd(),
@@ -34,9 +51,7 @@ export function isGatoTest(
   if (CHECKS_THE_PROJECT.test(file)) {
     return false;
   }
-  const { modules = {}, ejected = {} } = JSON.parse(
-    readFileSync(path.join(directory, ".gato/state.json"), "utf8"),
-  ) as GatoState;
+  const { modules = {}, ejected = {} } = readState(directory);
   const hash = Object.values(modules)
     .map(({ files }) => files?.[file])
     .find((recorded) => recorded !== undefined);
