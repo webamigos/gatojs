@@ -168,6 +168,120 @@ describe("a related model with a field named data", () => {
   });
 });
 
+const DATE_FIELD: ScopeField = {
+  name: "data",
+  kind: "scalar",
+  type: "DateTime",
+  isOptional: true,
+};
+const JSON_FIELD: ScopeField = { name: "data", kind: "scalar", type: "Json" };
+
+function withCustomerFields(...fields: ScopeField[]) {
+  return createArchiveFilter({
+    ...ARCHIVE_DATA_MODEL,
+    Customer: { fields: [...ARCHIVE_DATA_MODEL.Customer!.fields, ...fields] },
+  });
+}
+
+function updateThroughDeal(update: unknown): unknown {
+  return { data: { customer: { update } } };
+}
+
+describe("data in an update of a single relation is the wrapper", () => {
+  it.each<[string, ScopeField[], object]>([
+    ["when the model has no field data", [], {}],
+    ["when the field data is a date", [DATE_FIELD], {}],
+    ["when the field data is a text", [{ ...DATE_FIELD, type: "String" }], {}],
+    [
+      "when the field data is an enum",
+      [{ ...DATE_FIELD, kind: "enum", type: "Color" }],
+      {},
+    ],
+    [
+      "when the field data is JSON and where stands beside it",
+      [JSON_FIELD],
+      { where: {} },
+    ],
+  ])("%s", (_label, fields, beside) => {
+    const filter = withCustomerFields(...fields);
+
+    expect(() =>
+      filter.apply(
+        "Deal",
+        "update",
+        updateThroughDeal({
+          ...beside,
+          data: { contacts: { deleteMany: {} } },
+        }),
+      ),
+    ).toThrow("Contact.deleteMany does not say what to do with archived rows.");
+    expect(
+      filter.apply(
+        "Deal",
+        "update",
+        updateThroughDeal({
+          ...beside,
+          data: { contacts: { updateMany: { where: {}, data: {} } } },
+        }),
+      ),
+    ).toStrictEqual(
+      updateThroughDeal({
+        ...beside,
+        data: {
+          contacts: { updateMany: { where: { archivedAt: null }, data: {} } },
+        },
+      }),
+    );
+  });
+
+  it("but not when the date field data is written with set or a date", () => {
+    const filter = withCustomerFields(DATE_FIELD);
+
+    expect(
+      filter.apply("Deal", "update", updateThroughDeal({ data: { set: T } })),
+    ).toStrictEqual(updateThroughDeal({ data: { set: T } }));
+    expect(
+      at(
+        filter.apply("Deal", "update", updateThroughDeal({ data: T })),
+        "data",
+        "customer",
+        "update",
+        "data",
+      ),
+    ).toBe(T);
+  });
+
+  it("but not when the model has fields named data and where", () => {
+    const json = { contacts: { deleteMany: {} } };
+    const result = withCustomerFields(JSON_FIELD, {
+      name: "where",
+      kind: "scalar",
+      type: "String",
+    }).apply("Deal", "update", updateThroughDeal({ where: "x", data: json }));
+
+    expect(at(result, "data", "customer", "update", "data")).toBe(json);
+  });
+
+  it("but not when the field data is a relation, which gets its own filter", () => {
+    expect(
+      withCustomerFields({
+        name: "data",
+        kind: "object",
+        type: "Contact",
+        isList: true,
+      }).apply(
+        "Deal",
+        "update",
+        updateThroughDeal({ data: { updateMany: { where: {}, data: {} } } }),
+      ),
+    ).toStrictEqual(
+      updateThroughDeal({
+        data: { updateMany: { where: { archivedAt: null }, data: {} } },
+      }),
+    );
+  });
+});
+
 describe("a plain object of another kind is still a part of the query", () => {
   it.each([
     [
@@ -193,6 +307,10 @@ const EMPTY_MENTIONS: [string, unknown][] = [
   ["not: undefined", { not: undefined }],
   ["in: undefined", { in: undefined }],
   ["two undefined operators", { gte: undefined, lt: undefined }],
+  ["not: {}", { not: {} }],
+  ["not: { lt: undefined }", { not: { lt: undefined } }],
+  ["not: { not: { lt: undefined } }", { not: { not: { lt: undefined } } }],
+  ["not: {} and lt: undefined", { not: {}, lt: undefined }],
 ];
 
 describe("archivedAt with only undefined operators is not a mention", () => {
@@ -264,6 +382,10 @@ describe("archivedAt with only undefined operators is not a mention", () => {
   it.each([
     ["a defined operator beside it", { gte: T, lt: undefined }],
     ["not: null beside it", { not: null, in: undefined }],
+    ["not with a defined operator", { not: { gte: T, lt: undefined } }],
+    ["not: { not: null }", { not: { not: null } }],
+    ["not with a date", { not: T }],
+    ["a defined operator beside not: {}", { not: {}, lt: T }],
     ["no operator at all, which is anyArchiveState", {}],
     ["a date", T],
     ["null", null],
