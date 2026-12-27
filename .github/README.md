@@ -18,6 +18,7 @@ Website: **[gatojs.com](https://gatojs.com)** · For AI assistants and agents: [
 [How agents work](#-how-agents-work-in-gatojs) ·
 [What's in the core](#-whats-in-the-core) ·
 [Modules](#-modules) ·
+[Screenshots](#-screenshots) ·
 [Roadmap](#-roadmap) ·
 [Contributing](../CONTRIBUTING.md) ·
 [Security](../SECURITY.md)
@@ -29,7 +30,14 @@ cd acme-crm && npm run dev
 
 Needs Node.js 22.12+ (or 24) and Docker. Full documentation: **[docs.gatojs.com](https://docs.gatojs.com)**.
 
-> **Work in progress.** GatoJS is the open-source release of the kit Web Amigos builds client apps on (working name `wa-kit`). Breaking changes can land before 1.0.
+> **Work in progress.** GatoJS is the open-source release of the kit Web Amigos builds client apps on. Breaking changes can land before 1.0.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/images/readme/requests-dark.webp">
+  <img src="../docs/images/readme/requests-light.webp" width="100%" alt="The Requests page of a GatoJS app: numbered requests with the statuses Draft, Submitted, Approved and Cancelled, and an open Change status menu with Approve and Cancel request">
+</picture>
+
+<sub>An example feature built on GatoJS: requests with automatic numbers, statuses and approvals, using the `workflows` and `numbering` modules. More in [Screenshots](#-screenshots).</sub>
 
 Built and maintained by **[Web Amigos](https://webamigos.pl/en?utm_source=github&utm_medium=readme&utm_campaign=gatojs)**.
 
@@ -120,6 +128,54 @@ npx gato add uploads jobs   # one or more modules
 ```
 
 ## 📸 Screenshots
+
+The app, with example data:
+
+<table>
+  <tr>
+    <td colspan="2">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../docs/images/readme/organization-switcher-dark.webp">
+        <img src="../docs/images/readme/organization-switcher-light.webp" width="100%" alt="The organization switcher open over the requests of Globex, with Acme, Globex, Initech and Create organization in the list">
+      </picture>
+      <br><sub><b>Organizations.</b> One account, several organizations. Globex has its own requests and its own numbers, and never sees those of Acme.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../docs/images/readme/members-dark.webp">
+        <img src="../docs/images/readme/members-light.webp" width="100%" alt="The Members page: an invitation form, one pending invitation and seven members with the roles Owner, Admin, Approver and Member">
+      </picture>
+      <br><sub><b>Members and roles.</b> Invitations, built-in roles and your own, such as Approver.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../docs/images/readme/request-history-dark.webp">
+        <img src="../docs/images/readme/request-history-light.webp" width="100%" alt="A cancelled request with its history: created, submitted, approved and cancelled, each with the date and the person, and the reason for the cancellation">
+      </picture>
+      <br><sub><b>Status history.</b> Who changed a status, when and why.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../docs/images/readme/audit-log-dark.webp">
+        <img src="../docs/images/readme/audit-log-light.webp" width="100%" alt="The Audit log page: filters above a list of changes with the date, action, entity and person; one entry has a Service mode badge">
+      </picture>
+      <br><sub><b>Audit log.</b> Changes in the organization, including what your support team did.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="../docs/images/readme/service-mode-dark.webp">
+        <img src="../docs/images/readme/service-mode-light.webp" width="100%" alt="The Users page under a Service mode: Acme banner, with global roles, organization roles and account actions">
+      </picture>
+      <br><sub><b>Service mode.</b> Your support team works in a client's organization under a visible banner, and confirms every change.</sub>
+    </td>
+  </tr>
+</table>
+
+### The dev console
 
 The dev console shows what a request did while you build. A failed `users.invite` command with its steps and error code:
 
