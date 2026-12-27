@@ -9,7 +9,13 @@ type UserRow = {
   role: string;
   emailVerified: boolean;
 };
-type OrgRow = { id: string; name: string; slug: string; createdAt: Date };
+type OrgRow = {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: Date;
+  timezone?: string | null;
+};
 type MemberRow = { organizationId: string; userId: string; role: string };
 
 const { db, mockPrisma, mockAuth } = vi.hoisted(() => {
@@ -71,6 +77,7 @@ const { db, mockPrisma, mockAuth } = vi.hoisted(() => {
           data: {
             name: string;
             slug: string;
+            timezone?: string | null;
             members: { create: { userId: string; role: string } };
           };
         }) => {
@@ -79,6 +86,7 @@ const { db, mockPrisma, mockAuth } = vi.hoisted(() => {
             name: data.name,
             slug: data.slug,
             createdAt: new Date(),
+            timezone: data.timezone ?? null,
           };
           db.orgs.push(org);
           db.members.push({
@@ -342,6 +350,65 @@ describe("adminCreate", () => {
     });
     expect(db.orgs[0].slug).toBe("zazolc-gesla-jazn");
   });
+});
+
+describe("adminCreate and the timezone of the organization", () => {
+  beforeEach(() => {
+    db.users.length = 0;
+    db.orgs.length = 0;
+    db.members.length = 0;
+    db.seq = 0;
+  });
+
+  it("saves the given timezone in the organization it creates and returns it", async () => {
+    const r = await adminCreate({
+      email: "a@x.pl",
+      timezone: "Europe/Warsaw",
+      ...yes,
+    });
+
+    expect(r).toMatchObject({
+      createdOrganization: true,
+      timezone: "Europe/Warsaw",
+    });
+    expect(db.orgs.map(({ timezone }) => timezone)).toEqual(["Europe/Warsaw"]);
+  });
+
+  it.each([undefined, null])(
+    "saves no timezone and returns null when it gets %s",
+    async (timezone) => {
+      const r = await adminCreate({ email: "a@x.pl", timezone, ...yes });
+
+      expect(r.timezone).toBeNull();
+      expect(db.orgs.map((org) => org.timezone)).toEqual([null]);
+    },
+  );
+
+  it.each([null, "Asia/Tokyo"])(
+    "keeps the timezone %s of an existing organization and returns null",
+    async (timezone) => {
+      db.orgs.push({
+        id: "org-old",
+        name: "Old",
+        slug: "old",
+        createdAt: new Date(0),
+        timezone,
+      });
+
+      const r = await adminCreate({
+        email: "a@x.pl",
+        timezone: "Europe/Warsaw",
+        ...yes,
+      });
+
+      expect(r).toMatchObject({
+        organizationId: "org-old",
+        createdOrganization: false,
+        timezone: null,
+      });
+      expect(db.orgs.map((org) => org.timezone)).toEqual([timezone]);
+    },
+  );
 });
 
 describe("adminCreate partial failure and slug fallback", () => {

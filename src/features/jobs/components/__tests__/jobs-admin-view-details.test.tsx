@@ -5,15 +5,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../i18n/en.json";
 import type { JobsOverview } from "../../contracts/jobs-admin.types";
 
-const { mockRetryJobCommand, mockRunNowCommand, mockRun, router } = vi.hoisted(
-  () => ({
+const { mockRetryJobCommand, mockRunNowCommand, mockRun, mockToast, router } =
+  vi.hoisted(() => ({
+    mockToast: { success: vi.fn(), error: vi.fn() },
     mockRetryJobCommand: vi.fn(),
     mockRunNowCommand: vi.fn(),
     mockRun: vi.fn(),
     router: { refresh: vi.fn() },
-  }),
-);
+  }));
 
+vi.mock("sonner", () => ({ toast: mockToast }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../services/commands/retry-job-command", () => ({
   retryJobCommand: (...args: unknown[]) => mockRetryJobCommand(...args),
@@ -135,10 +136,27 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+function expectToasts({
+  success = [],
+  error = [],
+}: {
+  success?: string[];
+  error?: string[];
+}): void {
+  expect(mockToast.success.mock.calls).toEqual(success.map((text) => [text]));
+  expect(mockToast.error.mock.calls).toEqual(error.map((text) => [text]));
+  expect(screen.queryByRole("status")).toBeNull();
+  for (const text of [...success, ...error]) {
+    expect(screen.queryByText(text)).toBeNull();
+  }
+}
+
 beforeEach(() => {
   mockRetryJobCommand.mockReset();
   mockRunNowCommand.mockReset();
   mockRun.mockReset();
+  mockToast.success.mockReset();
+  mockToast.error.mockReset();
   mockRun.mockImplementation((command: (input: unknown) => unknown, input) =>
     command(input),
   );
@@ -189,6 +207,7 @@ describe("JobsAdminView sections", () => {
       "Job",
       "Cron",
       "Organizations due in the next hour",
+      "",
     ]);
     expect(headersOf(tables[3]!)).toEqual([
       "Job",
@@ -245,7 +264,10 @@ describe("JobsAdminView sections", () => {
     renderView(overviewWith());
 
     expect(
-      cellsOf(screen.getByRole("row", { name: /^jobs\.org-daily / })),
+      cellsOf(screen.getByRole("row", { name: /^jobs\.org-daily / })).slice(
+        0,
+        4,
+      ),
     ).toEqual(["jobs.org-daily", "jobs.org-report", "0 9 * * *", "4"]);
   });
 
@@ -355,6 +377,45 @@ describe("JobsAdminView sections", () => {
   });
 });
 
+describe("JobsAdminView action column of the schedules", () => {
+  it.each([
+    ["app-wide", /^jobs\.on /, 1],
+    ["disabled app-wide", /^jobs\.off /, 1],
+    ["organization", /^jobs\.org-daily /, 2],
+  ])(
+    "keeps the last cell of the %s schedule at the right edge, over the cells that scroll",
+    (_label, rowName, tableIndex) => {
+      renderView(overviewWith());
+
+      const cells = within(
+        screen.getByRole("row", { name: rowName }),
+      ).getAllByRole("cell");
+      const headers = within(
+        screen.getAllByRole("table")[tableIndex]!,
+      ).getAllByRole("columnheader");
+
+      expect(cells.at(-1)).toHaveClass(
+        "sticky",
+        "right-0",
+        "z-10",
+        "bg-card",
+        "[tr:hover>&]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]",
+      );
+      expect(headers.at(-1)).toHaveClass(
+        "sticky",
+        "right-0",
+        "z-10",
+        "bg-muted",
+      );
+      expect(
+        [...cells.slice(0, -1), ...headers.slice(0, -1)].filter((cell) =>
+          cell.classList.contains("sticky"),
+        ),
+      ).toEqual([]);
+    },
+  );
+});
+
 describe("JobsAdminView polling", () => {
   it("refreshes the router on the polling cadence", () => {
     vi.useFakeTimers();
@@ -379,60 +440,56 @@ describe("JobsAdminView actions", () => {
   it("shows no message before any action", () => {
     renderView(overviewWith());
 
-    expect(screen.queryByRole("status")).toBeNull();
+    expectToasts({});
   });
 
-  it("shows the retried message and refreshes exactly once after a successful retry", async () => {
+  it("shows the retried message in a toast and refreshes exactly once after a successful retry", async () => {
     mockRetryJobCommand.mockResolvedValue({ success: true, data: {} });
     renderView(overviewWith());
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "Job queued for retry",
-      ),
-    );
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expectToasts({ success: ["Job queued for retry"] });
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the triggered message after a successful run now", async () => {
+  it("shows the triggered message in a toast after a successful run now", async () => {
     mockRunNowCommand.mockResolvedValue({ success: true, data: {} });
     renderView(overviewWith());
 
     await userEvent.click(screen.getByRole("button", { name: "Run now" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent("Schedule enqueued"),
-    );
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expectToasts({ success: ["Schedule enqueued"] });
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the error text of a failed result and refreshes once", async () => {
-    mockRetryJobCommand.mockResolvedValue({
-      success: false,
-      error: "The job is no longer failed",
-    });
-    renderView(overviewWith());
+  it.each([
+    ["Retry", "The job is no longer failed", () => mockRetryJobCommand],
+    ["Run now", "The schedule is disabled", () => mockRunNowCommand],
+  ])(
+    "shows the refusal of %s in an error toast and refreshes once",
+    async (buttonName, error, command) => {
+      command().mockResolvedValue({ success: false, error });
+      renderView(overviewWith());
 
-    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await userEvent.click(screen.getByRole("button", { name: buttonName }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "The job is no longer failed",
-      ),
-    );
-    expect(router.refresh).toHaveBeenCalledTimes(1);
-  });
+      await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+      expectToasts({ error: [error] });
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    },
+  );
 
-  it("shows an empty message when a failed result carries no error text", async () => {
+  it("says that the action failed when a refusal carries no text", async () => {
     mockRetryJobCommand.mockResolvedValue({ success: false });
     renderView(overviewWith());
 
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
-    await waitFor(() => expect(screen.getByRole("status")).toBeInTheDocument());
-    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expectToasts({ error: ["The action failed. Try again."] });
   });
 
   it("disables both action buttons while a command is pending and re-enables them afterwards", async () => {
@@ -462,11 +519,11 @@ describe("JobsAdminView actions", () => {
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() => expect(mockRun).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(router.refresh).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled(),
     );
+    expectToasts({});
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("passes the retry command and its input through the service mode action", async () => {
@@ -496,17 +553,14 @@ describe("JobsAdminView rejected actions", () => {
 
       await userEvent.click(button);
 
-      await waitFor(() =>
-        expect(screen.getByRole("status")).toHaveTextContent(
-          "The action failed. Try again.",
-        ),
-      );
-      expect(router.refresh).not.toHaveBeenCalled();
+      await waitFor(() => expect(command()).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(button).toBeEnabled());
+      expectToasts({ error: ["The action failed. Try again."] });
+      expect(router.refresh).not.toHaveBeenCalled();
     },
   );
 
-  it("replaces the failure message when a later action succeeds", async () => {
+  it("shows one toast for each of two actions, the failed and the successful one", async () => {
     mockRetryJobCommand
       .mockRejectedValueOnce(new Error("network down"))
       .mockResolvedValueOnce({ success: true, data: {} });
@@ -514,20 +568,15 @@ describe("JobsAdminView rejected actions", () => {
     const retry = screen.getByRole("button", { name: "Retry" });
 
     await userEvent.click(retry);
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "The action failed. Try again.",
-      ),
-    );
+    await waitFor(() => expect(mockRetryJobCommand).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(retry).toBeEnabled());
     await userEvent.click(retry);
 
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(
-        "Job queued for retry",
-      ),
-    );
-    expect(screen.queryByText("The action failed. Try again.")).toBeNull();
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+    expectToasts({
+      success: ["Job queued for retry"],
+      error: ["The action failed. Try again."],
+    });
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });

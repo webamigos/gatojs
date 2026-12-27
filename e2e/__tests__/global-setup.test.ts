@@ -167,3 +167,22 @@ describe("e2e globalSetup: the schema of the fixture build", () => {
     expect(commandsRun()).toEqual([]);
   });
 });
+
+describe("e2e globalSetup: the first administrator", () => {
+  it("creates it in UTC, whatever the timezone of the computer is", async () => {
+    vi.stubEnv("TZ", "Europe/Warsaw");
+    appEnvOverride.values = { DATABASE_URL: E2E_DATABASE };
+
+    await globalSetup();
+
+    const adminCreate = vi
+      .mocked(execFileSync)
+      .mock.calls.filter(([, args]) =>
+        args?.includes("scripts/admin-create.ts"),
+      );
+    expect(adminCreate).toHaveLength(1);
+    expect(adminCreate[0]?.[2]).toMatchObject({
+      env: { TZ: "UTC", TARGET_ENV: "e2e", DATABASE_URL: E2E_DATABASE },
+    });
+  });
+});
