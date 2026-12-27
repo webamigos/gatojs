@@ -56,7 +56,10 @@ vi.mock("@/shared/lib/prisma", () => {
 vi.mock("@/shared/lib/jobs/enqueue-job", () => ({ enqueueJob }));
 vi.mock("@/shared/lib/logger", () => ({ logger }));
 
-import { useInMemoryStorage } from "@/features/storage/testing";
+import {
+  createInMemoryStorage,
+  useInMemoryStorage,
+} from "@/features/storage/testing";
 import { JobFailure } from "@/shared/lib/jobs";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { dispatchOrphanCleanup } from "../dispatch-orphan-cleanup";
@@ -207,6 +210,30 @@ describe("dispatchOrphanCleanup purge of deleted organizations", () => {
 
     await dispatch();
 
+    expect(fake.keys()).toEqual([]);
+  });
+
+  it("purges a file that is listed only behind an empty page", async () => {
+    const storage = createInMemoryStorage();
+    const listAll = storage.list.bind(storage);
+    let listings = 0;
+    storage.list = async (prefix, options) => {
+      listings += 1;
+      if (listings > 5) {
+        throw new Error("the test stopped an endless loop");
+      }
+      return options?.cursor === "second"
+        ? listAll(prefix)
+        : { items: [], cursor: "second" };
+    };
+    fake.close();
+    fake.open(useInMemoryStorage(storage));
+    addOrganization(ALIVE);
+    seedObject(GONE);
+
+    await dispatch();
+
+    expect(fake.deletedKeys).toEqual([`orgs/${GONE}/a.txt`]);
     expect(fake.keys()).toEqual([]);
   });
 
