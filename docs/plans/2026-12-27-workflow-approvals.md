@@ -74,7 +74,7 @@ Invoice BIG has the amount 12,000, invoice SMALL has 500. "Round" is the fingerp
 
 ## Data model
 
-One migration of the module, written in T1:
+One schema change of the module, made in T1. The repository commits no migration ([ADR 13](../adrs/13-the-kit-commits-no-migrations-and-the-project-does.md)); each project creates its own:
 
 ```prisma
 model StatusChange {
@@ -162,16 +162,17 @@ The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Ma
 
 **Branch** `feat/workflow-since` · Depends on: none · Status: todo · M · D1, D13, D15, D19
 
-Versions: `workflows` minor.
+Versions: `workflows` 0.2.0.
 
 Seams:
 
-- `prisma/schema/workflows.prisma`; `gato/modules/workflows.json`: relations `workflowMailSettings WorkflowMailSetting[]` for `Organization` and `User`.
+- `prisma/schema/workflows.prisma` (one schema change, no committed migration, ADR 13); `gato/modules/workflows.json`: relations `workflowMailSettings WorkflowMailSetting[]` for `Organization` and `User`.
 - `src/features/workflows/define-workflow.ts`, all additions optional:
   - `WorkflowDefinition.since?: SinceField<Model>`: a required `DateTime` field, not `createdAt` or `updatedAt`.
+  - `Workflow.since?: string`: `defineWorkflow` returns it, and the engine reads it.
   - `WorkflowStatus.remindAfterDays?: number`.
   - `WorkflowTransition.decision?: true`, `afterDays?: number`, `approvals?: WorkflowApprovals<Model>`.
-  - `WorkflowApprovals<Model> { covers: readonly CoveredField<Model>[]; needs(record: RecordOf<Model>): readonly PermissionKey[] }`. `CoveredField` excludes `id`, `organizationId`, `updatedAt`. The status and `since` fields are refused by the definition check.
+  - `WorkflowApprovals<Model> { covers: readonly CoveredField<Model>[]; needs(record: RecordOf<Model>): readonly PermissionKey[] }`. `CoveredField` excludes `id`, `organizationId`, `updatedAt`. It must be distributive, `Model extends WorkflowModel ? Exclude<…> : never`; with a plain `Exclude` no `Workflow<"Invoice">` fits the parameter type `Workflow`. The status and `since` fields are refused by the definition check.
 - `src/features/workflows/services/status-model.ts`: `moveStatus` also writes `since` when the definition has it.
 - `src/features/workflows/services/restart-waiting.ts` (new), exported from `api.ts`: `restartWaiting(tx, workflow, actor, recordId): Promise<void>`.
 
@@ -181,13 +182,13 @@ Seams:
 2. With `since: "statusSince"`, submit at `2027-03-01T10:00:00.000Z` → `statusSince` is `2027-03-01T10:00:00.000Z` and the status is `submitted`, in one `updateMany`.
 3. `approvals`, `decision`, `remindAfterDays` or `afterDays` without `since` → throws `workflow invoices.invoice: transition approve needs since`, or `… status submitted needs since`.
 4. `afterDays: 0`, `1.5` or `-1` → throws `workflow invoices.invoice: afterDays of expire must be a whole number of at least 1`. The same rule and text for `remindAfterDays` of a status.
-5. `afterDays` with `approvals`, or with `reason: "required"` → throws `workflow invoices.invoice: transition expire is automatic and cannot need approvals or a reason`.
+5. `afterDays` with `approvals`, or with `reason: "required"` → throws `workflow invoices.invoice: transition expire is automatic and cannot need approvals or a reason`. `afterDays` with `decision` → throws `workflow invoices.invoice: transition expire is automatic and cannot be a decision`.
 6. `covers: ["status"]` or `["statusSince"]` → throws `workflow invoices.invoice: approve cannot cover status` (or `statusSince`).
 7. `remindAfterDays` on `approved`, from which no transition has `decision` or `approvals` → throws `workflow invoices.invoice: nobody decides in status approved, so remindAfterDays has no effect`.
 8. Types: `since: "updatedAt"`, `since: "number"`, `covers: ["amonut"]`, `needs: () => ["invoices.unknown"]` and `approvals` without `covers` do not compile. All existing type tests pass unchanged.
 9. `restartWaiting` on a submitted invoice of ACME → `statusSince` is now, the status is the same, and there is no history row. For an invoice of another organization → `workflows.record-not-found`, nothing changed. Without `since` in the definition → throws `workflow requests.request: restartWaiting needs since`.
-10. All existing tests of `src/features/workflows` pass without a change.
-11. After the migration an old history row has `kept_values` and `imported_author` empty and `approval_for` `[]`.
+10. All existing tests of `src/features/workflows` keep their expectations about behavior. Only three places learn the new schema: `historyOf` in `transition-world-fixture.ts` leaves out the four columns, "fills in a first row" in `status-change-table.integration.test.ts` expects them empty, and `scripts/gato/__tests__/workflows-module.test.ts` has the new schema, relations and version.
+11. After the schema change an old history row has `kept_values` and `imported_author` empty and `approval_for` `[]`.
 
 ### Mutations to kill
 
@@ -289,6 +290,8 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 **Branch** `test/workflow-approvals-fixture` · Depends on: T3 · Status: todo · M
 
 Versions: none.
+
+Release note for people who work on GatoJS or on a project with `workflows`: drop the existing integration test database once. `prisma db push` stops with a data-loss warning, because `status_changes` gets a unique index.
 
 Seams: `packages/gato-cli/src/__tests__/fixtures/requests-module/` gets `amount`, `statusSince`, two permissions and `approvals` on `approve`; two custom roles in the test app; `e2e/gato/requests.spec.ts`; `docs/adrs/` (next free number): "Approvals are rows of the status history and count for one round". ADR-118 gets a link and a changed sentence about what a row means. `gato-code-review`: `covers: []` needs a reason; an edit of child rows calls `restartWaiting`.
 
