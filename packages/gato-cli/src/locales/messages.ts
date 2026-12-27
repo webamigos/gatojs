@@ -4,25 +4,46 @@ export function isTree(value: unknown): value is MessageTree {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function treeOrEmpty(value: unknown): MessageTree {
+  return isTree(value) ? value : {};
+}
+
+function isOldCopy(value: unknown, before: unknown, now: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    typeof now === "string" &&
+    value === before &&
+    before !== now
+  );
+}
+
 function fillTree(
   source: MessageTree,
   target: MessageTree,
+  previousSource: MessageTree,
   prefix: string,
-  filled: string[],
+  found: { filled: string[]; stale: string[] },
 ): MessageTree {
   const entries: [string, unknown][] = Object.entries(source).map(
     ([key, sourceValue]) => {
       const path = `${prefix}${key}`;
       if (!Object.hasOwn(target, key)) {
         if (isTree(sourceValue)) {
-          return [key, fillTree(sourceValue, {}, `${path}.`, filled)];
+          return [key, fillTree(sourceValue, {}, {}, `${path}.`, found)];
         }
-        filled.push(path);
+        found.filled.push(path);
         return [key, sourceValue];
       }
       const targetValue = target[key];
       if (isTree(sourceValue) && isTree(targetValue)) {
-        return [key, fillTree(sourceValue, targetValue, `${path}.`, filled)];
+        const previous = treeOrEmpty(previousSource[key]);
+        return [
+          key,
+          fillTree(sourceValue, targetValue, previous, `${path}.`, found),
+        ];
+      }
+      if (isOldCopy(targetValue, previousSource[key], sourceValue)) {
+        found.stale.push(path);
       }
       return [key, targetValue];
     },
@@ -36,13 +57,15 @@ function fillTree(
 export function fillMessages(
   source: unknown,
   target: unknown,
-): { messages: Record<string, unknown>; filled: string[] } {
-  const filled: string[] = [];
+  previousSource?: unknown,
+): { messages: Record<string, unknown>; filled: string[]; stale: string[] } {
+  const found = { filled: new Array<string>(), stale: new Array<string>() };
   const messages = fillTree(
-    isTree(source) ? source : {},
-    isTree(target) ? target : {},
+    treeOrEmpty(source),
+    treeOrEmpty(target),
+    treeOrEmpty(previousSource),
     "",
-    filled,
+    found,
   );
-  return { messages, filled };
+  return { messages, ...found };
 }
