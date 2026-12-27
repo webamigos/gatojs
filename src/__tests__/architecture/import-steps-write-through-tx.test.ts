@@ -93,6 +93,35 @@ describe("findImportStepViolations", () => {
     ]);
   });
 
+  it.each([
+    [
+      "by its name",
+      'import { defineImport } from "@/shared/lib/import/define-import";',
+      "defineImport",
+    ],
+    [
+      "under another name",
+      'import { defineImport as imported } from "@/shared/lib/import/define-import";',
+      "imported",
+    ],
+  ])(
+    "finds a step written inside defineImport, imported %s, next to the client",
+    (_name, define, call) => {
+      write(
+        FILE,
+        lines(
+          define,
+          PRISMA,
+          `export const all = ${call}({ key: "old-app", steps: [{ name: "requests", row, write }] });`,
+        ),
+      );
+
+      expect(findImportStepViolations(root)).toEqual([
+        expect.stringContaining(FILE),
+      ]);
+    },
+  );
+
   it("looks in scripts too and names every file", () => {
     write("scripts/import-old-app.ts", lines(DEFINE, PRISMA, STEP));
     write(FILE, lines(DEFINE, PRISMA, STEP));
@@ -106,6 +135,32 @@ describe("findImportStepViolations", () => {
   it.each([
     ["a step file that uses only its transaction", FILE, [DEFINE, STEP]],
     ["a file with the client and no step", FILE, [PRISMA]],
+    [
+      "an import with a step inside it and no client",
+      FILE,
+      [
+        'import { defineImport } from "@/shared/lib/import/define-import";',
+        'export const all = defineImport({ key: "old-app", steps: [{ name: "requests", row, write }] });',
+      ],
+    ],
+    [
+      "a file with the client and a function of the same name from another module",
+      FILE,
+      [
+        'import { defineImportStep } from "@/features/requests/services/wizard";',
+        PRISMA,
+        STEP,
+      ],
+    ],
+    [
+      "a file with the client that takes something else from the module of the steps",
+      FILE,
+      [
+        'import { rowResults } from "@/shared/lib/import/define-import";',
+        PRISMA,
+        "export const results = rowResults;",
+      ],
+    ],
     [
       "a file that only mentions a step in a text",
       FILE,

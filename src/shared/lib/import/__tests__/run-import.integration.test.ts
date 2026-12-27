@@ -271,6 +271,49 @@ describe("a dry run and a real run", () => {
     expect(report).toMatchObject({ created: 1, failure: null });
   });
 
+  it("ends a row of a real run that takes longer than timeoutMs", async () => {
+    const definition = savedThen(async (ctx, tx) => {
+      await pause(900);
+      await tx.organizationModuleSetup.count({
+        where: { organizationId: ctx.organizationId },
+      });
+    });
+
+    const report = await runImport(definition, {
+      ...intoA({ setups: [THREE_ROWS[0]] }),
+      dryRun: false,
+      timeoutMs: 300,
+    });
+
+    expect(report).toMatchObject({
+      created: 0,
+      failure: { step: "setups", row: 1, sourceId: "17" },
+    });
+    expect(await setupsOf(ORG_A)).toEqual([]);
+  });
+
+  it("throws an error of the transaction itself in a dry run", async () => {
+    const lost = new Error("the connection is gone");
+    vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(lost);
+
+    await expect(
+      runImport(setupsImport, intoA({ setups: THREE_ROWS })),
+    ).rejects.toBe(lost);
+  });
+
+  it("rolls a dry run back with an error that says so", async () => {
+    const transaction = vi.spyOn(prisma, "$transaction");
+
+    await runImport(setupsImport, intoA({ setups: THREE_ROWS }));
+
+    expect(transaction.mock.settledResults).toMatchObject([
+      {
+        type: "rejected",
+        value: { name: "DryRunEnd", message: "the dry run is rolled back" },
+      },
+    ]);
+  });
+
   it("ends a dry run that takes longer than timeoutMs", async () => {
     const definition = savedThen(async (ctx, tx) => {
       await pause(900);
@@ -378,7 +421,7 @@ describe("a database error in the second of three rows", () => {
         step: "setups",
         row: 2,
         sourceId: "18",
-        error: "PrismaClientKnownRequestError",
+        error: "PrismaClientKnownRequestError P2002",
       },
     });
     expect(write).toHaveBeenCalledTimes(2);
@@ -474,6 +517,247 @@ describe("a database error in the second of three rows", () => {
   });
 });
 
+describe("a database error that the step swallows", () => {
+  const SAME_TITLE_IN_ROW_3 = [
+    THREE_ROWS[0],
+    THREE_ROWS[1],
+    { ...THREE_ROWS[2], title: "first" },
+  ];
+  const RUNS = [
+    ["a dry run", true, []],
+    ["a real run", false, ["first"]],
+  ] as const;
+
+  function swallowing(result: "created" | "skipped" = "created") {
+    return stepThat(async (tx, row, ctx) => {
+      await auditOf(`before ${row.title}`);
+      try {
+        await setupsStep.write(tx, row, ctx);
+      } catch {
+        await auditOf(`swallowed ${row.title}`);
+        return result;
+      }
+      return "created";
+    });
+  }
+
+  it.each([
+    ["a dry run", true, []],
+    ["a real run", false, ["first", "second"]],
+  ] as const)(
+    "fails the last row in %s and keeps only the rows before it",
+    async (_name, dryRun, saved) => {
+      const report = await runImport(swallowing(), {
+        ...intoA({ setups: SAME_TITLE_IN_ROW_3 }),
+        dryRun,
+      });
+
+      expect(report).toMatchObject({
+        created: 2,
+        skipped: 0,
+        failure: {
+          step: "setups",
+          row: 3,
+          sourceId: "19",
+          error: expect.stringMatching(/\S/),
+        },
+      });
+      expect(await setupTitlesOf(ORG_A)).toEqual(saved);
+    },
+  );
+
+  it.each(RUNS)(
+    "names its own row and not the next one in %s",
+    async (_name, dryRun, saved) => {
+      const report = await runImport(swallowing(), {
+        ...intoA({ setups: SAME_TITLE_IN_ROW_2 }),
+        dryRun,
+      });
+
+      expect(report).toMatchObject({
+        created: 1,
+        skipped: 0,
+        failure: {
+          step: "setups",
+          row: 2,
+          sourceId: "18",
+          error: expect.stringMatching(/\S/),
+        },
+      });
+      expect(await setupTitlesOf(ORG_A)).toEqual(saved);
+    },
+  );
+
+  it.each([
+    ["created", true],
+    ["created", false],
+    ["skipped", true],
+    ["skipped", false],
+  ] as const)(
+    "fails the only row when the step answers %s (dry run: %s)",
+    async (result, dryRun) => {
+      await prisma.organizationModuleSetup.create({
+        data: {
+          organizationId: ORG_A,
+          moduleKey: "first",
+          moduleVersion: "0.9.0",
+          finishedAt: new Date("2023-01-01T00:00:00.000Z"),
+        },
+      });
+
+      const report = await runImport(swallowing(result), {
+        ...intoA({ setups: [THREE_ROWS[0]] }),
+        dryRun,
+      });
+
+      expect(report).toMatchObject({
+        created: 0,
+        skipped: 0,
+        failure: {
+          step: "setups",
+          row: 1,
+          sourceId: "17",
+          error: expect.stringMatching(/\S/),
+        },
+      });
+      expect(audited).toEqual([]);
+      expect(await setupsOf(ORG_A)).toMatchObject([
+        { finishedAt: new Date("2023-01-01T00:00:00.000Z") },
+      ]);
+    },
+  );
+
+  it("leaves no audit entry of its row, only those of the saved rows", async () => {
+    await runImport(swallowing(), {
+      ...intoA({ setups: SAME_TITLE_IN_ROW_2 }),
+      dryRun: false,
+    });
+
+    expect(audited.map(({ action }) => action)).toEqual(["before first"]);
+  });
+
+  it.each([true, false])(
+    "saves nothing that the step wrote before the error (dry run: %s)",
+    async (dryRun) => {
+      const definition = savedThen(async (ctx, tx) => {
+        await tx.organizationModuleSetup
+          .create({
+            data: {
+              organizationId: ctx.organizationId,
+              moduleKey: "first",
+              moduleVersion: "1.0.0",
+              finishedAt: new Date("2024-03-01T08:00:00.000Z"),
+            },
+          })
+          .catch(() => undefined);
+      });
+
+      const report = await runImport(definition, {
+        ...intoA({ setups: [THREE_ROWS[0]] }),
+        dryRun,
+      });
+
+      expect(report).toMatchObject({
+        created: 0,
+        failure: { step: "setups", row: 1, sourceId: "17" },
+      });
+      expect(await setupsOf(ORG_A)).toEqual([]);
+    },
+  );
+
+  it.each([true, false])(
+    "does not matter when the transaction still works (dry run: %s)",
+    async (dryRun) => {
+      const definition = savedThen(async (ctx, tx) => {
+        await tx.organizationModuleSetup
+          .findFirstOrThrow({
+            where: { organizationId: ctx.organizationId, moduleKey: "none" },
+          })
+          .catch(() => undefined);
+      });
+
+      await expect(
+        runImport(definition, { ...intoA({ setups: THREE_ROWS }), dryRun }),
+      ).resolves.toMatchObject({ created: 3, failure: null });
+    },
+  );
+});
+
+describe("the code of a database error", () => {
+  it.each([true, false])(
+    "is shown for a relation to nothing (dry run: %s)",
+    async (dryRun) => {
+      const definition = savedThen((ctx, tx) =>
+        tx.invitation.create({
+          data: {
+            organizationId: ctx.organizationId,
+            inviterId: "0190a000-0000-7000-8000-00000000ffff",
+            email: "customer@example.com",
+            role: "member",
+            status: "pending",
+            expiresAt: new Date("2027-01-01T00:00:00.000Z"),
+          },
+        }),
+      );
+
+      const report = await runImport(definition, {
+        ...intoA({ setups: [THREE_ROWS[0]] }),
+        dryRun,
+      });
+
+      expect(report.failure).toEqual({
+        step: "setups",
+        row: 1,
+        sourceId: "17",
+        error: "PrismaClientKnownRequestError P2003",
+      });
+    },
+  );
+
+  it("is shown for a duplicate in a dry run", async () => {
+    const report = await runImport(
+      setupsImport,
+      intoA({ setups: SAME_TITLE_IN_ROW_2 }),
+    );
+
+    expect(report.failure).toEqual({
+      step: "setups",
+      row: 2,
+      sourceId: "18",
+      error: "PrismaClientKnownRequestError P2002",
+    });
+  });
+});
+
+describe("two rows of one step with the same id", () => {
+  it.each([true, false])(
+    "are a problem of the later row, found before anything is written (dry run: %s)",
+    async (dryRun) => {
+      const write = vi.fn(setupsStep.write);
+
+      const report = await runImport(stepThat(write), {
+        ...intoA({
+          setups: [
+            THREE_ROWS[0],
+            THREE_ROWS[1],
+            { ...THREE_ROWS[2], id: "17" },
+          ],
+        }),
+        dryRun,
+      });
+
+      expect(report).toMatchObject({
+        created: 0,
+        skipped: 0,
+        problems: [{ step: "setups", row: 3, field: "id" }],
+        failure: null,
+      });
+      expect(write).not.toHaveBeenCalled();
+      expect(await setupsOf(ORG_A)).toEqual([]);
+    },
+  );
+});
+
 describe("the values of the rows", () => {
   const SECRET = "Confidential 4711";
   const SECRET_ROW = { ...THREE_ROWS[0], title: SECRET };
@@ -512,6 +796,16 @@ describe("the values of the rows", () => {
       () =>
         stepThat(async (_tx, row) => {
           throw Object.assign(new Error("boom"), { code: row.title });
+        }),
+    ],
+    [
+      "an error that only has the name of a Prisma error and the value in its code",
+      () =>
+        stepThat(async (_tx, row) => {
+          throw Object.assign(new Error("boom"), {
+            name: "PrismaClientKnownRequestError",
+            code: row.title,
+          });
         }),
     ],
     [
@@ -1043,6 +1337,8 @@ describe("who may run an import", () => {
     await expect(attempt({ actorUserId })).rejects.toMatchObject({
       name: "ImportRefusedError",
       reason: "actor-not-allowed",
+      message:
+        "The person who runs an import must be an active owner or administrator of the organization",
     });
     expect(write).not.toHaveBeenCalled();
     expect(await setupsOf(ORG_A)).toEqual([]);
@@ -1070,18 +1366,22 @@ describe("who may run an import", () => {
     ).rejects.toMatchObject({ reason: "actor-not-allowed" });
   });
 
-  it.each([UNKNOWN_ID, "no-such-organization"])(
-    "refuses the unknown organization %s",
-    async (organizationId) => {
-      await expect(
-        attempt({ organizationId, actorUserId: world.anna }),
-      ).rejects.toMatchObject({
-        name: "ImportRefusedError",
-        reason: "unknown-organization",
-      });
-      expect(write).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    [
+      "0190a000-0000-7000-8000-00000000ffff",
+      "There is no organization 0190a000-0000-7000-8000-00000000ffff",
+    ],
+    ["no-such-organization", "There is no organization no-such-organization"],
+  ])("refuses the unknown organization %s", async (organizationId, message) => {
+    await expect(
+      attempt({ organizationId, actorUserId: world.anna }),
+    ).rejects.toMatchObject({
+      name: "ImportRefusedError",
+      reason: "unknown-organization",
+      message,
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
 });
 
 describe("work outside the import", () => {

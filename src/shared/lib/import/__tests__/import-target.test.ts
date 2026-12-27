@@ -106,6 +106,58 @@ describe("databaseTarget", () => {
   });
 });
 
+describe("an address that cannot be read", () => {
+  const PASSWORD_WITH_SLASH = ["12", "SECRET"].join("/");
+  const withSlash = (scheme: string) =>
+    [scheme, "//", "u", ":", PASSWORD_WITH_SLASH, "@", "h.example.com"].join(
+      "",
+    );
+
+  it.each([
+    [
+      "of another kind of database",
+      `mysql://${USER}:${PASSWORD}@db.example.com:3306/app`,
+    ],
+    ["of a web page", "https://db.example.com/app"],
+    ["without a database", addressOf("db.example.com:5432")],
+    ["with an empty database", addressOf("db.example.com:5432/")],
+    ["that is only a text", "the old database"],
+    ["that is empty", ""],
+    ["that the driver rejects", addressOf("db.example.com:5432/app%ff")],
+    [
+      "with a slash in the password, which moves the rest into the path",
+      `${withSlash("postgresql:")}:5432/app`,
+    ],
+    [
+      "with a slash in the password and the short scheme",
+      `${withSlash("postgres:")}/app?schema=public`,
+    ],
+  ])("is refused %s, with a message without its content", (_name, url) => {
+    const refusals = [
+      () => databaseTarget(url),
+      () => assertImportTarget(url, undefined),
+      () => assertImportTarget(url, "db.example.com:5432/app"),
+    ].map((run) => {
+      try {
+        return run();
+      } catch (error) {
+        return error;
+      }
+    });
+
+    const refusal = {
+      name: "ImportRefusedError",
+      reason: "target-unreadable",
+      message:
+        "DATABASE_URL must look like postgresql://<user>:<password>@<host>:<port>/<database>",
+    };
+    expect(refusals).toMatchObject([refusal, refusal, refusal]);
+    const shown = inspect(refusals, { showHidden: true, depth: null });
+    expect(shown).not.toContain("SECRET");
+    expect(shown).not.toContain(PASSWORD);
+  });
+});
+
 describe("assertImportTarget", () => {
   const CONNECTED = addressOf("localhost:5432/app_test?schema=public");
 
@@ -154,6 +206,16 @@ describe("assertImportTarget", () => {
       reason: "target-missing",
     });
     expect(refusal.message).toContain("localhost:5432/app_test");
+  });
+
+  it.each([
+    ["the whole connection address", CONNECTED],
+    ["an address with a user", `${USER}:${PASSWORD}@localhost:5432/app_test`],
+    ["an address with parameters", "localhost:5432/app_test?schema=public"],
+  ])("does not repeat %s that was given as the target", (_name, target) => {
+    expect(refusalOf(CONNECTED, target).message).toBe(
+      "--target is an address with a user or parameters, but DATABASE_URL is localhost:5432/app_test",
+    );
   });
 
   it.each([

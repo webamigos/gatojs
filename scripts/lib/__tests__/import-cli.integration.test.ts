@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import {
   defineImport,
@@ -30,10 +31,15 @@ import { resetDatabase } from "@/test/integration/database";
 import { rowsOfOrganization } from "@/test/integration/organization-rows";
 import { importCommand } from "../import-cli";
 
-const TARGET = "db.example.com:5432/app";
-const USER = "app_owner";
-const PASSWORD = "s3cr3t-pw";
-const DATABASE_URL = `postgresql://${USER}:${PASSWORD}@${TARGET}?schema=public`;
+const {
+  host,
+  pathname,
+  username: USER,
+  password: PASSWORD,
+} = new URL(process.env.DATABASE_URL ?? "");
+const TARGET = `${host}${pathname}`;
+const DATABASE = pathname.slice(1);
+const CREDENTIALS = `${USER}:${PASSWORD}`;
 
 let world: ImportWorld;
 let rowsOfB: Awaited<ReturnType<typeof rowsOfOrganization>>;
@@ -44,14 +50,10 @@ const readRows = vi.fn();
 
 function run(
   argv: string[],
-  options: {
-    definition?: typeof setupsImport;
-    databaseUrl?: string | undefined;
-  } = {},
+  options: { definition?: ReturnType<typeof defineImport> } = {},
 ): Promise<number> {
   return importCommand(argv, {
     definition: setupsImport,
-    databaseUrl: DATABASE_URL,
     readRows,
     log: (line: string) => {
       output.push(line);
@@ -97,8 +99,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
   fs.rmSync(directory, { recursive: true, force: true });
   expect(await rowsOfOrganization(ORG_B)).toEqual(rowsOfB);
-  expect(output.join("\n")).not.toContain(USER);
-  expect(output.join("\n")).not.toContain(PASSWORD);
+  expect(output.join("\n")).not.toContain(CREDENTIALS);
 });
 
 afterAll(async () => {
@@ -158,7 +159,32 @@ describe("the import command", () => {
     await expect(run([...who(), ...APPLY])).resolves.toBe(1);
 
     expect(output).toContainEqual(expect.stringMatching(/setups.*\b18\b/));
+    expect(output).toContain(
+      "setups, row 2, source id 18: PrismaClientKnownRequestError P2002",
+    );
     expect(await setupTitlesOf(ORG_A)).toEqual(["first"]);
+  });
+
+  it("names a row that is not an object and a failed row without an id", async () => {
+    const notesImport = defineImport({
+      key: "old-app",
+      steps: [
+        defineImportStep({
+          name: "notes",
+          row: z.object({ text: z.string() }),
+          write: async () => {
+            throw new Error("boom");
+          },
+        }),
+      ],
+    });
+    readRows.mockResolvedValueOnce({ notes: [null] });
+    await expect(run(who(), { definition: notesImport })).resolves.toBe(1);
+    readRows.mockResolvedValueOnce({ notes: [{ text: "a note" }] });
+    await expect(run(who(), { definition: notesImport })).resolves.toBe(1);
+
+    expect(output).toContain("notes, row 1: (the row)");
+    expect(output).toContain("notes, row 1, source id (none): Error");
   });
 
   it.each([
@@ -170,8 +196,8 @@ describe("the import command", () => {
     ],
     [
       "--apply with the same database on another server",
-      ["--apply", "--target", "localhost:5432/app"],
-      [TARGET, "localhost:5432/app"],
+      ["--apply", "--target", `db.example.com:5432/${DATABASE}`],
+      [TARGET, `db.example.com:5432/${DATABASE}`],
     ],
   ])(
     "refuses %s before it reads the source",
@@ -197,15 +223,6 @@ describe("the import command", () => {
     expect(readRows).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, ""])(
-    "refuses to run when the address of the database is %j",
-    async (databaseUrl) => {
-      await expect(run(who(), { databaseUrl })).resolves.toBe(1);
-
-      expect(readRows).not.toHaveBeenCalled();
-    },
-  );
-
   it("refuses a wrong --target also without --apply, before it reads the source", async () => {
     await expect(
       run([...who(), "--target", "localhost:5432/app"]),
@@ -223,16 +240,29 @@ describe("the import command", () => {
     expect(await setupTitlesOf(ORG_A)).toEqual([]);
   });
 
-  it("refuses --apply when PGPORT is set and the address has no port", async () => {
-    vi.stubEnv("PGPORT", "6432");
+  it("prints and writes to the database of the client after DATABASE_URL changes", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://other.example.com:5432/other");
+
+    await expect(run([...who(), ...APPLY])).resolves.toBe(0);
+
+    const [connected] = await prisma.$queryRaw<{ name: string }[]>`
+      SELECT current_database()::text AS name`;
+    expect(connected).toEqual({ name: DATABASE });
+    expect(output[0]).toBe(`Database: ${TARGET}`);
+    expect(output.join("\n")).not.toContain("other.example.com");
+    expect(await setupTitlesOf(ORG_A)).toEqual(["first", "second", "third"]);
+  });
+
+  it("refuses the address that DATABASE_URL got after the client was created", async () => {
+    vi.stubEnv("DATABASE_URL", "postgresql://other.example.com:5432/other");
 
     await expect(
-      run([...who(), ...APPLY], {
-        databaseUrl: DATABASE_URL.replace(":5432/", "/"),
-      }),
+      run([...who(), "--apply", "--target", "other.example.com:5432/other"]),
     ).resolves.toBe(1);
 
-    expect(output).toContainEqual(expect.stringMatching(/\bport\b/));
+    expect(output).toEqual([
+      `--target is other.example.com:5432/other, but DATABASE_URL is ${TARGET}`,
+    ]);
     expect(readRows).not.toHaveBeenCalled();
     expect(await setupTitlesOf(ORG_A)).toEqual([]);
   });
