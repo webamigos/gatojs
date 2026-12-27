@@ -64,6 +64,8 @@ export const devtoolsTabs = [
 ```
 
 `labelKey` is optional: the full path of a message of the app that translates the label. Without it, or without the message, `label` is shown.
+The console's own message keys win over those of the app, so a tab of a module called `events`, `logs`, `commands`, `requests`,
+`modules` or `settings` (any top-level key of `src/features/devtools/client/messages/en.json`) always shows `label`.
 
 The component is a client component (`"use client"`) that receives `{ entries, snapshot }`, filtered to the tab's `kinds`:
 
