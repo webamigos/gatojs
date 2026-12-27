@@ -14,7 +14,7 @@ export type WorkflowRecord = Parameters<
 >[0] &
   RecordFields;
 
-interface RecordKey {
+export interface RecordKey {
   id: string;
   organizationId: string;
 }
@@ -44,12 +44,13 @@ function delegateOf(
   return tx[name as keyof WorkflowTransaction] as unknown as StatusDelegate;
 }
 
-// WHY: Prisma drops an undefined condition, so a missing id would match every record.
+// WHY: Prisma drops an undefined condition, so a missing id would match every record. Lower
+// case, because the lock of the approvals compares text, not a UUID.
 export function findRecordKey(
   { organizationId }: Pick<TransitionActor, "organizationId">,
   id: string,
 ): RecordKey | null {
-  return isId(id) ? { id, organizationId } : null;
+  return isId(id) ? { id: id.toLowerCase(), organizationId } : null;
 }
 
 export function recordKey(actor: TransitionActor, id: string): RecordKey {
@@ -116,9 +117,10 @@ export async function restartSince(
   tx: WorkflowTransaction,
   column: WorkflowColumn,
   { id, organizationId }: RecordKey,
+  from: string,
 ): Promise<boolean> {
   const { count } = await delegateOf(tx, column).updateMany({
-    where: { id, organizationId },
+    where: { id, organizationId, [column.field]: from },
     data: waitingFromNow(column),
   });
   return count === 1;

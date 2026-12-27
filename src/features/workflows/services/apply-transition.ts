@@ -18,6 +18,7 @@ import {
   readRecord,
   recordKey,
   type RecordFields,
+  type RecordKey,
 } from "./status-model";
 import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
 
@@ -71,10 +72,10 @@ async function moveRecord(
   workflow: Workflow,
   transition: WorkflowTransition,
   actor: TransitionActor,
+  key: RecordKey,
   input: TransitionInput,
 ): Promise<void> {
-  const { recordId, from } = input;
-  const key = recordKey(actor, recordId);
+  const { from } = input;
   // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of
   // this change, and it requires the since read here, so a restart of the waiting stops it.
   const needsRecordBefore =
@@ -111,19 +112,20 @@ export async function applyTransitionWithActor(
   input: TransitionInput,
 ): Promise<AppliedTransition> {
   assertJobContextInJob(actor);
-  const { recordId, transition: name, from } = input;
+  const { transition: name, from } = input;
   const transition = declaredTransition(workflow, name);
   assertNotRefused(actorRefusal(transition, actor));
   const reason = acceptedReason(transition, input.reason);
   if (!startsFrom(transition, from)) {
     throw refusal("workflows.transition-not-allowed");
   }
+  const key = recordKey(actor, input.recordId);
   const { approval, changesStatus } =
     transition.approvals === undefined
       ? ordinaryChange
-      : await acceptApproval(tx, workflow, actor, input);
+      : await acceptApproval(tx, workflow, actor, key, input);
   if (changesStatus) {
-    await moveRecord(tx, workflow, transition, actor, input);
+    await moveRecord(tx, workflow, transition, actor, key, input);
   }
   const to = changesStatus ? transition.to : from;
   const { id: statusChangeId, actorUserId } = await addStatusChange(
@@ -131,7 +133,7 @@ export async function applyTransitionWithActor(
     workflow,
     actor,
     {
-      recordId,
+      recordId: key.id,
       transition: name,
       fromStatus: from,
       toStatus: to,
@@ -141,7 +143,7 @@ export async function applyTransitionWithActor(
   );
   const change = {
     workflow: workflow.key,
-    recordId,
+    recordId: key.id,
     statusChangeId,
     transition: name,
     from,

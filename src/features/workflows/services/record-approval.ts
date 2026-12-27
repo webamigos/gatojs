@@ -1,5 +1,4 @@
 import type { StatusChange } from "@/generated/prisma/client";
-import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { can } from "@/shared/lib/auth/permissions";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import type { TransitionInput } from "../contracts/transition.schemas";
@@ -8,7 +7,11 @@ import { isJob, type TransitionActor } from "./actor";
 import { approvalRound, assertSameRound } from "./approval-round";
 import { filledPlaces } from "./filled-places";
 import { assertNotRefused, refusal } from "./refusal";
-import { readRecord, recordKey, type WorkflowRecord } from "./status-model";
+import {
+  readRecord,
+  type RecordKey,
+  type WorkflowRecord,
+} from "./status-model";
 import { recordRefusal } from "./transition-rules";
 
 type Approval = Pick<StatusChange, "actorUserId" | "approvalFor">;
@@ -21,10 +24,9 @@ export interface AcceptedApproval {
 async function readLockedRecord(
   tx: WorkflowTransaction,
   workflow: Workflow,
-  actor: OrgContext,
-  { recordId, from }: TransitionInput,
+  key: RecordKey,
+  { from }: TransitionInput,
 ): Promise<WorkflowRecord> {
-  const key = recordKey(actor, recordId);
   // WHY: without the lock two last approvals miss each other, and the status never changes.
   await lockForOrganization(
     tx,
@@ -75,13 +77,14 @@ export async function acceptApproval(
   tx: WorkflowTransaction,
   workflow: Workflow,
   actor: TransitionActor,
+  key: RecordKey,
   input: TransitionInput,
 ): Promise<AcceptedApproval> {
   if (isJob(actor)) {
     throw refusal("workflows.transition-not-allowed");
   }
   const { transition: name } = input;
-  const record = await readLockedRecord(tx, workflow, actor, input);
+  const record = await readLockedRecord(tx, workflow, key, input);
   assertNotRefused(recordRefusal(workflow.transitions[name], record, actor));
   const current = approvalRound(workflow, name, record);
   assertSameRound(current, input);
