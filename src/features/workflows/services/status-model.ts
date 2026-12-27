@@ -21,11 +21,11 @@ interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
   updateMany(args: {
     where: RecordKey;
-    data: Readonly<Record<string, string>>;
+    data: Readonly<Record<string, string | Date>>;
   }): Promise<{ count: number }>;
 }
 
-type WorkflowColumn = Pick<Workflow, "model" | "field">;
+type WorkflowColumn = Pick<Workflow, "model" | "field" | "since">;
 
 function delegateOf(
   tx: WorkflowTransaction,
@@ -65,6 +65,12 @@ export async function readRecord(
   return record;
 }
 
+function waitingFromNow({
+  since,
+}: WorkflowColumn): Readonly<Record<string, Date>> {
+  return since === undefined ? {} : { [since]: new Date() };
+}
+
 export async function moveStatus(
   tx: WorkflowTransaction,
   column: WorkflowColumn,
@@ -73,7 +79,19 @@ export async function moveStatus(
 ): Promise<boolean> {
   const { count } = await delegateOf(tx, column).updateMany({
     where: { id, organizationId, [column.field]: from },
-    data: { [column.field]: to },
+    data: { [column.field]: to, ...waitingFromNow(column) },
+  });
+  return count === 1;
+}
+
+export async function restartSince(
+  tx: WorkflowTransaction,
+  column: WorkflowColumn,
+  { id, organizationId }: RecordKey,
+): Promise<boolean> {
+  const { count } = await delegateOf(tx, column).updateMany({
+    where: { id, organizationId },
+    data: waitingFromNow(column),
   });
   return count === 1;
 }

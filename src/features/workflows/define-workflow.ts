@@ -29,6 +29,23 @@ type WorkflowField<Model extends WorkflowModel> = {
       : never;
 }[keyof RecordOf<Model> & string];
 
+type SinceField<Model extends WorkflowModel> = {
+  [Field in keyof RecordOf<Model> & string]: Field extends
+    "createdAt" | "updatedAt"
+    ? never
+    : [RecordOf<Model>[Field]] extends [Date]
+      ? Field
+      : never;
+}[keyof RecordOf<Model> & string];
+
+// WHY: without the distribution no workflow of one model fits the parameter type Workflow.
+type CoveredField<Model extends WorkflowModel> = Model extends WorkflowModel
+  ? Exclude<
+      keyof RecordOf<Model> & string,
+      "id" | "organizationId" | "updatedAt"
+    >
+  : never;
+
 type StatusOf<
   Model extends WorkflowModel,
   Field extends WorkflowField<Model>,
@@ -53,6 +70,14 @@ export interface WorkflowStatus {
   readonly labelKey: string;
   readonly badge: WorkflowBadge;
   readonly retired?: true;
+  readonly remindAfterDays?: number;
+}
+
+export interface WorkflowApprovals<
+  Model extends WorkflowModel = WorkflowModel,
+> {
+  readonly covers: readonly CoveredField<Model>[];
+  needs(record: RecordOf<Model>): readonly PermissionKey[];
 }
 
 export interface WorkflowTransition<
@@ -66,6 +91,9 @@ export interface WorkflowTransition<
   readonly reason?: "required" | "optional";
   readonly destructive?: true;
   readonly blockedWhenImpersonating?: true;
+  readonly decision?: true;
+  readonly afterDays?: number;
+  readonly approvals?: WorkflowApprovals<Model>;
   refuse?(
     record: RecordOf<Model>,
     actor: { userId: string | null },
@@ -86,6 +114,7 @@ export interface WorkflowDefinition<
   readonly key: string;
   readonly model: Model;
   readonly field: Field;
+  readonly since?: SinceField<Model>;
   readonly initial: NoInfer<Status>;
   readonly statuses: Readonly<Record<Status, WorkflowStatus>>;
   readonly transitions: Readonly<
@@ -102,6 +131,7 @@ export interface Workflow<
   readonly module: string;
   readonly model: Model;
   readonly field: string;
+  readonly since?: string;
   readonly initial: Status;
   readonly statuses: Readonly<Record<Status, WorkflowStatus>>;
   readonly transitions: Readonly<
@@ -114,9 +144,33 @@ const NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const fieldsByKey = new Map<string, string>();
 
-function transitionProblem(
+type DefinitionParts = Pick<
+  Workflow,
+  "key" | "field" | "since" | "initial" | "statuses" | "transitions"
+>;
+
+function firstProblem<Part>(
+  parts: Readonly<Record<string, Part>>,
+  problemOf: (name: string, part: Part) => string | undefined,
+): string | undefined {
+  return Object.entries(parts)
+    .map(([name, part]) => problemOf(name, part))
+    .find((problem) => problem !== undefined);
+}
+
+function daysProblem(
+  setting: "afterDays" | "remindAfterDays",
   name: string,
-  { from, to }: Pick<WorkflowTransition, "from" | "to">,
+  days: number | undefined,
+): string | undefined {
+  return days === undefined || (Number.isInteger(days) && days >= 1)
+    ? undefined
+    : `${setting} of ${name} must be a whole number of at least 1`;
+}
+
+function directionProblem(
+  name: string,
+  { from, to }: WorkflowTransition,
   statuses: Workflow["statuses"],
 ): string | undefined {
   if (from.length === 0) {
@@ -131,13 +185,77 @@ function transitionProblem(
   return undefined;
 }
 
-function definitionProblem({
-  key,
-  initial,
-  statuses,
-  transitions,
-}: Pick<Workflow, "key" | "initial" | "statuses" | "transitions">):
-  string | undefined {
+function isDecided({ decision, approvals }: WorkflowTransition): boolean {
+  return decision === true || approvals !== undefined;
+}
+
+function automaticProblem(
+  name: string,
+  { afterDays, approvals, reason, decision }: WorkflowTransition,
+): string | undefined {
+  if (afterDays === undefined) {
+    return undefined;
+  }
+  if (approvals !== undefined || reason === "required") {
+    return `transition ${name} is automatic and cannot need approvals or a reason`;
+  }
+  return decision
+    ? `transition ${name} is automatic and cannot be a decision`
+    : undefined;
+}
+
+function coverageProblem(
+  name: string,
+  { approvals }: WorkflowTransition,
+  { field, since }: DefinitionParts,
+): string | undefined {
+  const covered = approvals?.covers.find(
+    (coveredField) => coveredField === field || coveredField === since,
+  );
+  return covered === undefined ? undefined : `${name} cannot cover ${covered}`;
+}
+
+function transitionProblem(
+  name: string,
+  transition: WorkflowTransition,
+  definition: DefinitionParts,
+): string | undefined {
+  const waits = isDecided(transition) || transition.afterDays !== undefined;
+  if (waits && definition.since === undefined) {
+    return `transition ${name} needs since`;
+  }
+  return (
+    directionProblem(name, transition, definition.statuses) ??
+    daysProblem("afterDays", name, transition.afterDays) ??
+    automaticProblem(name, transition) ??
+    coverageProblem(name, transition, definition)
+  );
+}
+
+function statusProblem(
+  name: string,
+  { remindAfterDays }: WorkflowStatus,
+  { since, transitions }: DefinitionParts,
+): string | undefined {
+  if (remindAfterDays === undefined) {
+    return undefined;
+  }
+  if (since === undefined) {
+    return `status ${name} needs since`;
+  }
+  const somebodyDecides = Object.values(transitions).some(
+    (transition) => transition.from.includes(name) && isDecided(transition),
+  );
+  return (
+    daysProblem("remindAfterDays", name, remindAfterDays) ??
+    (somebodyDecides
+      ? undefined
+      : `nobody decides in status ${name}, so remindAfterDays has no effect`)
+  );
+}
+
+function definitionProblem(definition: DefinitionParts): string | undefined {
+  const { key, initial, statuses, transitions } = definition;
   if (!KEY_PATTERN.test(key)) {
     return "the key must look like <module>.<name>";
   }
@@ -148,9 +266,14 @@ function definitionProblem({
   if (statuses[initial].retired) {
     return `retired status ${initial} cannot be initial`;
   }
-  return Object.entries(transitions)
-    .map(([name, transition]) => transitionProblem(name, transition, statuses))
-    .find((problem) => problem !== undefined);
+  return (
+    firstProblem(transitions, (name, transition) =>
+      transitionProblem(name, transition, definition),
+    ) ??
+    firstProblem(statuses, (name, status) =>
+      statusProblem(name, status, definition),
+    )
+  );
 }
 
 function conflictProblem(key: string, field: string): string | undefined {
@@ -173,6 +296,7 @@ export function defineWorkflow<
   key,
   model,
   field,
+  since,
   initial,
   statuses,
   transitions,
@@ -183,7 +307,7 @@ export function defineWorkflow<
 > {
   const modelField = `${model}.${field}`;
   const problem =
-    definitionProblem({ key, initial, statuses, transitions }) ??
+    definitionProblem({ key, field, since, initial, statuses, transitions }) ??
     conflictProblem(key, modelField);
   if (problem !== undefined) {
     throw new Error(`workflow ${key}: ${problem}`);
@@ -194,6 +318,7 @@ export function defineWorkflow<
     module: key.slice(0, key.indexOf(".")),
     model,
     field,
+    since,
     initial,
     statuses,
     transitions,

@@ -60,12 +60,15 @@ function acceptedReason(
   return rule === undefined ? null : reason;
 }
 
-function lastChange(
+function datesBefore(
   record: WorkflowRecord | undefined,
+  { since }: Workflow,
 ): Readonly<Record<string, unknown>> {
-  return record !== undefined && "updatedAt" in record
-    ? { updatedAt: record.updatedAt }
-    : {};
+  return Object.fromEntries(
+    Object.entries(record ?? {}).filter(
+      ([field]) => field === "updatedAt" || field === since,
+    ),
+  );
 }
 
 async function moveRecord(
@@ -76,7 +79,7 @@ async function moveRecord(
   { recordId, from }: TransitionInput,
 ): Promise<void> {
   const key = recordKey(actor, recordId);
-  // WHY: the update below sets an @updatedAt field, so refuse would see the time of this change.
+  // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of this change.
   const before = transition.refuse && (await readRecord(tx, workflow, key));
   const moved = await moveStatus(tx, workflow, key, {
     from,
@@ -90,7 +93,7 @@ async function moveRecord(
   assertNotRefused(
     recordRefusal(
       transition,
-      { ...record, ...lastChange(before), [workflow.field]: from },
+      { ...record, ...datesBefore(before, workflow), [workflow.field]: from },
       actor,
     ),
   );
