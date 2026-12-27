@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslations } from "next-intl";
 import {
   AlertDialog,
@@ -12,6 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { belongsToDoubleClick } from "@/shared/utils/double-click";
 
 export interface ConfirmQuestion {
   title: string;
@@ -43,7 +50,8 @@ export function useConfirmDialog(): ConfirmDialog {
     settled?.resolve(settled.answer ?? false);
   }, []);
 
-  useEffect(() => {
+  // WHY: a child may ask in its own effect on mount, which runs before the effects of this hook.
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -54,7 +62,7 @@ export function useConfirmDialog(): ConfirmDialog {
   // WHY: the caller goes on only after the dialog has closed and given the focus back: it may
   // remove the button that asked, and a click during the closing misses a dialog it opens next.
   useEffect(() => {
-    if (question === null) {
+    if (question === null && pending.current?.answer != null) {
       settle();
     }
   }, [question, settle]);
@@ -111,7 +119,11 @@ export function useConfirmDialog(): ConfirmDialog {
             <AlertDialogCancel>{t("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant={question.destructive ? "destructive" : "default"}
-              onClick={() => answer(true)}
+              onClick={(event) => {
+                if (!belongsToDoubleClick(event)) {
+                  answer(true);
+                }
+              }}
             >
               {question.action}
             </AlertDialogAction>
