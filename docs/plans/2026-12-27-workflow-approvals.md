@@ -27,10 +27,10 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 
 | Task | What | Depends on | Size | Status |
 | --- | --- | --- | --- | --- |
-| T1 | Schema, new parts of the definition, `since` | none | M | todo |
-| T2 | The approval engine | T1 | L | todo |
-| T3 | Reads and screens: menu, badge note, history | T2 | M | todo |
-| T4 | Fixture with approvals, browser test, ADR, release | T3 | M | todo |
+| T1 | Schema, new parts of the definition, `since` | none | M | done |
+| T2 | The approval engine | T1 | L | done |
+| T3 | Reads and screens: menu, badge note, history | T2 | M | done |
+| T4 | Fixture with approvals, browser test, ADR, release | T3 | M | in progress |
 | T5 | File kind `workflows.ts` and the registration | T1 | M | todo |
 | T6 | "Waiting for me": query and page | T3, T5 | M | todo |
 | T7 | Digest with reminders, personal switch | T6 | L | todo |
@@ -162,7 +162,7 @@ The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Ma
 
 ## T1. Schema, definition and `since`
 
-**Branch** `feat/workflow-since` · Depends on: none · Status: todo · M · D1, D13, D15, D19
+**Branch** `feat/workflow-since` · Depends on: none · Status: done · M · D1, D13, D15, D19
 
 Versions: `workflows` 0.2.0.
 
@@ -205,7 +205,7 @@ Seams:
 
 ## T2. The approval engine
 
-**Branch** `feat/workflow-approvals` · Depends on: T1 · Status: todo · L · D1 to D7
+**Branch** `feat/workflow-approvals` · Depends on: T1 · Status: done · L · D1 to D7
 
 Versions: `workflows` patch.
 
@@ -274,7 +274,7 @@ The order inside the transaction: permission and impersonation, `lockForOrganiza
 
 ## T3. Reads and screens
 
-**Branch** `feat/workflow-approvals-ui` · Depends on: T2 · Status: todo · M · D3, D7
+**Branch** `feat/workflow-approvals-ui` · Depends on: T2 · Status: done · M · D3, D7
 
 Versions: `workflows` patch.
 
@@ -320,7 +320,7 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 
 ## T4. Fixture, browser test, ADR, release of phase 1
 
-**Branch** `test/workflow-approvals-fixture` · Depends on: T3 · Status: todo · M
+**Branch** `test/workflow-approvals-fixture` · Depends on: T3 · Status: in progress · M
 
 Versions: none.
 
@@ -328,7 +328,9 @@ Release note of this first release, for people who work on GatoJS or on a projec
 
 Seams: `packages/gato-cli/src/__tests__/fixtures/requests-module/` gets `amount`, `statusSince`, two permissions and `approvals` on `approve`; two custom roles in the test app; `e2e/gato/requests.spec.ts`; `docs/adrs/` (next free number): "Approvals are rows of the status history and count for one round". ADR-118 gets a link and a changed sentence about what a row means. `gato-code-review`: `covers: []` needs a reason; an edit of child rows calls `restartWaiting`.
 
-A form next to `TransitionActions` keeps the values that it loaded, and a refresh brings a new round. Without a guard somebody approves an amount that they did not see. So the form of the fixture shows a notice when the version of the record differs from the loaded one, or shows the covered values read-only from the server.
+A form next to `TransitionActions` keeps the values that it loaded, and a refresh brings a new round. Without a guard somebody approves an amount that they did not see. So the form of the fixture shows a notice when the loaded values differ from the current ones. A different version alone is not a reason: a change of the status, for example the last approval, also changes it. With equal values the form takes the new version without a notice and keeps what the person typed.
+
+The amount is locked after the approval: the update has the condition in its `where`, so an approval made at the same moment cannot be missed.
 
 The documentation says this, and says that a list must pass the loaded approvals as the fourth argument of `availableTransitions` and `approvalProgress`. Otherwise every row makes its own queries.
 

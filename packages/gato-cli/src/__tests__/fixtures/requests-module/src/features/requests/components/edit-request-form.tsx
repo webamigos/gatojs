@@ -17,13 +17,14 @@ import { BusyButton } from "@/shared/components/busy-button";
 import { RecordChangedNotice } from "@/shared/components/record-changed-notice";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import {
+  AMOUNT_MAX,
   TITLE_MAX_LENGTH,
   type UpdateRequestInput,
 } from "../contracts/request.schemas";
 import { updateRequestCommand } from "../services/commands/update-request-command";
 
 interface EditRequestFormProps {
-  request: UpdateRequestInput;
+  request: Required<UpdateRequestInput>;
 }
 
 export function EditRequestForm({ request }: EditRequestFormProps) {
@@ -32,24 +33,33 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
   const router = useRouter();
   const { run, dialog } = useServiceModeAction();
   const titleId = useId();
+  const amountId = useId();
   const titleField = useRef<HTMLInputElement>(null);
   const [loaded, setLoaded] = useState(request);
   const [title, setTitle] = useState(request.title);
+  const [amount, setAmount] = useState(String(request.amount));
   const [code, setCode] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const [waitsForCurrent, setWaitsForCurrent] = useState(false);
   const [reloads, setReloads] = useState(0);
   const busy = saving || refreshing;
+  const sameValues =
+    request.title === loaded.title && request.amount === loaded.amount;
+  const changedElsewhere = !saving && !waitsForCurrent && !sameValues;
+  const shownCode = changedElsewhere ? "core.record-changed" : code;
 
-  // WHY: a refresh of the page can bring a newer version at any time. Taking it unasked would
-  // let this form overwrite a change that the person has not seen.
+  // WHY: a refresh can bring a newer version at any time. With other values it is taken only when
+  // asked: taking it silently would let this form overwrite a change that the person has not seen.
   if (waitsForCurrent && !refreshing) {
     setWaitsForCurrent(false);
     setLoaded(request);
     setTitle(request.title);
+    setAmount(String(request.amount));
     setCode(undefined);
-    setReloads(code === undefined ? reloads : reloads + 1);
+    setReloads(shownCode === undefined ? reloads : reloads + 1);
+  } else if (sameValues && request.version !== loaded.version) {
+    setLoaded(request);
   }
 
   useEffect(() => {
@@ -65,7 +75,12 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
 
   async function save() {
     const { id, version } = loaded;
-    const result = await run(updateRequestCommand, { id, title, version });
+    const result = await run(updateRequestCommand, {
+      id,
+      title,
+      amount: Number(amount),
+      version,
+    });
     if (result === null) {
       return;
     }
@@ -96,7 +111,7 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
   return (
     <>
       <form onSubmit={submit} className="max-w-lg space-y-4">
-        <RecordChangedNotice code={code} onReload={loadCurrent} />
+        <RecordChangedNotice code={shownCode} onReload={loadCurrent} />
         <div className="space-y-2">
           <Label htmlFor={titleId}>{t("field-title")}</Label>
           <Input
@@ -105,6 +120,20 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={TITLE_MAX_LENGTH}
+            readOnly={busy}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={amountId}>{t("field-amount")}</Label>
+          <Input
+            id={amountId}
+            type="number"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            min={0}
+            max={AMOUNT_MAX}
+            step={1}
             readOnly={busy}
             required
           />

@@ -3,7 +3,9 @@ model Request {
   organizationId String   @map("organization_id") @db.Uuid
   number         String
   title          String
+  amount         Int      @default(0)
   status         String   @default("draft")
+  statusSince    DateTime @default(now()) @map("status_since") @db.Timestamptz
   createdById    String?  @map("created_by_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz

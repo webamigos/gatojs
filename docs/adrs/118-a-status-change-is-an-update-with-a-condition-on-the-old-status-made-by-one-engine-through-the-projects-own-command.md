@@ -10,7 +10,7 @@ Requests, orders and contracts have a status, and only some people may move them
 
 ## Decision
 
-The optional module `workflows` owns one table, `status_changes`: a row for each change of a status. A project describes its statuses and transitions in code with `defineWorkflow`, keeps the status in its own model and writes its own command. There is no registry and no shared command, so each kind of record has its own command, hooks, events and webhooks.
+The optional module `workflows` owns one table, `status_changes`: a row for each change of a status, and for each approval that did not change the status yet ([ADR-122](122-approvals-are-rows-of-the-status-history-and-count-for-one-round.md)). A project describes its statuses and transitions in code with `defineWorkflow`, keeps the status in its own model and writes its own command. There is no registry and no shared command, so each kind of record has its own command, hooks, events and webhooks.
 
 - **The old status is a condition of the update.** The caller sends the status it saw. The engine updates `where` the id, the organization and this status match, and with `since` also the date it read. The first of two changes wins, the second gets `workflows.status-changed`. There is no retry.
 - **One engine checks everything.** `applyTransition` checks the permission before the first query, then impersonation, the reason and the old status. Each transition names a permission, or `null` for everyone who can open the module.
@@ -64,4 +64,4 @@ Known limits:
 ## Sources
 
 - Plan: `docs/plans/2026-12-24-status-workflows-and-numbering.md`, D1 to D18, W1 to W6.
-- Related: [ADR-61](61-domain-events-run-subscribers-after-success.md), [ADR-62](62-gato-commands-run-through-define-command-with-before-hooks-only.md), [ADR-116](116-a-document-number-comes-from-a-counter-row-in-the-callers-transaction-and-the-database-decides-about-uniqueness.md).
+- Related: [ADR-61](61-domain-events-run-subscribers-after-success.md), [ADR-62](62-gato-commands-run-through-define-command-with-before-hooks-only.md), [ADR-116](116-a-document-number-comes-from-a-counter-row-in-the-callers-transaction-and-the-database-decides-about-uniqueness.md), [ADR-122](122-approvals-are-rows-of-the-status-history-and-count-for-one-round.md).

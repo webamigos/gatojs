@@ -1,4 +1,4 @@
-import type { useTranslations } from "next-intl";
+import { useLocale, type useTranslations } from "next-intl";
 import type { ColumnDef, Row } from "@/components/ui/data-table";
 import { StatusBadge } from "@/features/workflows/components/status-badge";
 import { TransitionActions } from "@/features/workflows/components/transition-actions";
@@ -32,7 +32,17 @@ function TitleCell({ row }: { row: Row<RequestRow> }) {
 }
 
 function StatusCell({ row }: { row: Row<RequestRow> }) {
-  return <StatusBadge view={row.original.statusView} />;
+  const { statusView, approvalNote } = row.original;
+  return <StatusBadge view={statusView} note={approvalNote} />;
+}
+
+function AmountCell({ row }: { row: Row<RequestRow> }) {
+  const locale = useLocale();
+  return (
+    <span className="tabular-nums">
+      {row.original.amount.toLocaleString(locale)}
+    </span>
+  );
 }
 
 function ActionsCell({ row }: { row: Row<RequestRow> }) {
@@ -75,6 +85,12 @@ export function buildRequestColumns(
       header: t("field-title"),
       sortDescFirst: false,
       cell: TitleCell,
+    },
+    {
+      accessorKey: "amount",
+      header: t("field-amount"),
+      enableSorting: false,
+      cell: AmountCell,
     },
     {
       accessorKey: "createdAt",

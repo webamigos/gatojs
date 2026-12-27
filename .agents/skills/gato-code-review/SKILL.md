@@ -71,6 +71,7 @@ A record with a status (`workflows`, ADR-118):
 - A command that calls `runTransition` with `emitEvent` returns the result of `emitEvent` from the callback. With `async (tx, change) => { await emitEvent(…); }` the code compiles, but `afterCommit` is lost and normal subscribers do not run. (`emit` of the command needs no such care, and `runSystemTransition` does not compile without the result.) The event is emitted with this `tx`.
 - `permission: null` lets everyone with access to the module make the change: ask for a reason. The command that enqueues a job with `runSystemTransition` checks the permission itself.
 - A command with `applyTransition` calls `auditTransition` after the commit.
+- Approvals (ADR-122): `covers: []` needs a reason, and a field that people approve but that is not in `covers` is a finding. An edit of child rows, for example the lines of an invoice, calls `restartWaiting` in its transaction.
 - `availableTransitions` gets the whole record on the server. Only the fields that the page shows go to the client. A page that hides some records checks the record before `StatusHistory`.
 
 ## 3. Service mode

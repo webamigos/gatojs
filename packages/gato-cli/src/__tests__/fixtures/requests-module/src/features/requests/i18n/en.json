@@ -4,6 +4,7 @@
   "empty": "No requests yet",
   "search": "Search by number or title",
   "field-title": "Title",
+  "field-amount": "Amount",
   "field-number": "Number",
   "field-created": "Created",
   "number-hint": "Leave it empty to use the next number: {number}. It can change until you save.",
@@ -17,6 +18,8 @@
   "history": "History",
   "permission-submit": "Submit requests",
   "permission-approve": "Approve requests",
+  "permission-approve-department": "Approve requests for the department",
+  "permission-approve-finance": "Approve requests for finance",
   "permission-cancel": "Cancel requests",
   "permission-delete": "Delete requests",
   "status-draft": "Draft",
@@ -30,6 +33,7 @@
     "create-failed": "The request could not be saved",
     "update-failed": "The changes could not be saved",
     "own-request": "You cannot approve your own request",
+    "amount-locked": "The amount cannot change after approval",
     "transition-failed": "The status could not be changed",
     "delete-failed": "The request could not be deleted"
   }

@@ -7,9 +7,11 @@ export interface RequestRow {
   id: string;
   number: string;
   title: string;
+  amount: number;
   createdAt: Date;
   status: string;
   statusView: StatusView;
+  approvalNote?: string;
   transitions: TransitionView[];
 }
 
