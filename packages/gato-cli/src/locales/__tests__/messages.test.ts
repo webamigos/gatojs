@@ -6,17 +6,22 @@ type Tree = { [key: string]: string | Tree };
 
 const KEYS = ["a", "b", "c", "d"] as const;
 
-const treeArbitrary: fc.Arbitrary<Tree> = fc.letrec<{ tree: Tree }>((tie) => ({
-  tree: fc.dictionary(
-    fc.constantFrom(...KEYS),
-    fc.oneof(
-      { depthSize: "small", withCrossShrink: true },
-      fc.string(),
-      tie("tree"),
+function treesOf(text: fc.Arbitrary<string>): fc.Arbitrary<Tree> {
+  return fc.letrec<{ tree: Tree }>((tie) => ({
+    tree: fc.dictionary(
+      fc.constantFrom(...KEYS),
+      fc.oneof(
+        { depthSize: "small", withCrossShrink: true },
+        text,
+        tie("tree"),
+      ),
+      { maxKeys: 4 },
     ),
-    { maxKeys: 4 },
-  ),
-})).tree;
+  })).tree;
+}
+
+const treeArbitrary = treesOf(fc.string());
+const fewTextsArbitrary = treesOf(fc.constantFrom("Sign in", "Log in"));
 
 function leaves(tree: Tree, prefix: string[] = []): [string[], string][] {
   return Object.entries(tree).flatMap(([key, value]) =>
@@ -49,13 +54,18 @@ describe("fillMessages", () => {
   it("adds a key missing in the target and keeps the nested translated value", () => {
     expect(
       fillMessages({ a: "A", b: { c: "C" } }, { b: { c: "Cde" } }),
-    ).toEqual({ messages: { a: "A", b: { c: "Cde" } }, filled: ["a"] });
+    ).toEqual({
+      messages: { a: "A", b: { c: "Cde" } },
+      filled: ["a"],
+      stale: [],
+    });
   });
 
   it("keeps an existing target value and a target-only key, filling nothing", () => {
     expect(fillMessages({ a: "A" }, { a: "Ade", z: "Z" })).toEqual({
       messages: { a: "Ade", z: "Z" },
       filled: [],
+      stale: [],
     });
   });
 
@@ -63,6 +73,7 @@ describe("fillMessages", () => {
     expect(fillMessages({ a: { b: "B" } }, { a: "flat" })).toEqual({
       messages: { a: "flat" },
       filled: [],
+      stale: [],
     });
   });
 
@@ -78,6 +89,7 @@ describe("fillMessages", () => {
     expect(fillMessages({ a: "A", b: "B" }, {})).toEqual({
       messages: { a: "A", b: "B" },
       filled: ["a", "b"],
+      stale: [],
     });
   });
 
@@ -85,6 +97,7 @@ describe("fillMessages", () => {
     expect(fillMessages({}, { a: "Ade" })).toEqual({
       messages: { a: "Ade" },
       filled: [],
+      stale: [],
     });
   });
 
@@ -97,13 +110,18 @@ describe("fillMessages", () => {
   it("fills a nested key missing inside an existing namespace and reports its dotted path", () => {
     expect(
       fillMessages({ b: { c: "C", d: "D" } }, { b: { c: "Cde" } }),
-    ).toEqual({ messages: { b: { c: "Cde", d: "D" } }, filled: ["b.d"] });
+    ).toEqual({
+      messages: { b: { c: "Cde", d: "D" } },
+      filled: ["b.d"],
+      stale: [],
+    });
   });
 
   it("reports every leaf of a missing namespace by its dotted path", () => {
     expect(fillMessages({ b: { c: "C", d: "D" } }, {})).toEqual({
       messages: { b: { c: "C", d: "D" } },
       filled: ["b.c", "b.d"],
+      stale: [],
     });
   });
 
@@ -111,6 +129,7 @@ describe("fillMessages", () => {
     expect(fillMessages({ a: null, b: "B" }, { b: "Bde" })).toEqual({
       messages: { a: null, b: "Bde" },
       filled: ["a"],
+      stale: [],
     });
   });
 
@@ -118,8 +137,165 @@ describe("fillMessages", () => {
     expect(fillMessages({ a: { b: "B" } }, { a: null })).toEqual({
       messages: { a: null },
       filled: [],
+      stale: [],
     });
   });
+
+  describe("with the English of before the update", () => {
+    const BEFORE = { title: "Sign in", hint: "Your account" };
+    const AFTER = { title: "Log in", hint: "Your account", new: "New" };
+
+    it("fills the new key, keeps the old English copy and names it", () => {
+      expect(
+        fillMessages(AFTER, { title: "Sign in", hint: "Ihr Konto" }, BEFORE),
+      ).toEqual({
+        messages: { title: "Sign in", hint: "Ihr Konto", new: "New" },
+        filled: ["new"],
+        stale: ["title"],
+      });
+    });
+
+    it.each(["Anmelden", "sign in", "Sign in ", " Sign in", "Log in", ""])(
+      "keeps %j, which is not exactly the old English, and does not name it",
+      (title) => {
+        expect(
+          fillMessages(AFTER, { title, hint: "Ihr Konto" }, BEFORE),
+        ).toEqual({
+          messages: { title, hint: "Ihr Konto", new: "New" },
+          filled: ["new"],
+          stale: [],
+        });
+      },
+    );
+
+    it("does not name a copy of an English text that did not change", () => {
+      expect(
+        fillMessages(
+          AFTER,
+          { title: "Anmelden", hint: "Your account", new: "Neu" },
+          BEFORE,
+        ),
+      ).toEqual({
+        messages: { title: "Anmelden", hint: "Your account", new: "Neu" },
+        filled: [],
+        stale: [],
+      });
+    });
+
+    it("names a nested old copy by its dotted path, and only that one", () => {
+      expect(
+        fillMessages(
+          { form: { title: "Log in", save: "Save" }, title: "Log in" },
+          { form: { title: "Sign in", save: "Save" }, title: "Anmelden" },
+          { form: { title: "Sign in", save: "Save" }, title: "Sign in" },
+        ),
+      ).toEqual({
+        messages: {
+          form: { title: "Sign in", save: "Save" },
+          title: "Anmelden",
+        },
+        filled: [],
+        stale: ["form.title"],
+      });
+    });
+
+    it("names several old copies in the order of the English file", () => {
+      expect(
+        fillMessages(
+          { title: "Log in", form: { title: "Log in now" } },
+          { title: "Sign in", form: { title: "Sign in now" } },
+          { title: "Sign in", form: { title: "Sign in now" } },
+        ).stale,
+      ).toEqual(["title", "form.title"]);
+    });
+
+    it("keeps and does not name a copy when the English text became an object", () => {
+      expect(
+        fillMessages(
+          { title: { short: "Log in" } },
+          { title: "Sign in" },
+          { title: "Sign in" },
+        ),
+      ).toEqual({ messages: { title: "Sign in" }, filled: [], stale: [] });
+    });
+
+    it("keeps and does not name an object when the English object became a text", () => {
+      expect(
+        fillMessages(
+          { title: "Log in" },
+          { title: { short: "Sign in" } },
+          { title: { short: "Sign in" } },
+        ),
+      ).toEqual({
+        messages: { title: { short: "Sign in" } },
+        filled: [],
+        stale: [],
+      });
+    });
+
+    it("does not name a copy when the new English is not a text", () => {
+      expect(
+        fillMessages({ title: null }, { title: "Sign in" }, BEFORE),
+      ).toEqual({ messages: { title: "Sign in" }, filled: [], stale: [] });
+    });
+
+    it("does not name a value that was not a text in the old English", () => {
+      expect(
+        fillMessages({ title: "Log in" }, { title: null }, { title: null }),
+      ).toEqual({ messages: { title: null }, filled: [], stale: [] });
+    });
+
+    it("keeps an old copy of a key that English no longer has, without naming it", () => {
+      expect(
+        fillMessages(
+          { hint: "Your account" },
+          { hint: "Ihr Konto", old: "Old" },
+          { hint: "Your account", old: "Old" },
+        ),
+      ).toEqual({
+        messages: { hint: "Ihr Konto", old: "Old" },
+        filled: [],
+        stale: [],
+      });
+    });
+
+    it("names nothing for a text that is new in English", () => {
+      expect(
+        fillMessages(AFTER, { title: "Anmelden", hint: "x", new: "New" }, {}),
+      ).toEqual({
+        messages: { title: "Anmelden", hint: "x", new: "New" },
+        filled: [],
+        stale: [],
+      });
+    });
+
+    it.each([[undefined], [null], [[]], ["Sign in"]])(
+      "names nothing when the old English is %j",
+      (before) => {
+        expect(
+          fillMessages(AFTER, { title: "Sign in", hint: "Ihr Konto" }, before),
+        ).toEqual({
+          messages: { title: "Sign in", hint: "Ihr Konto", new: "New" },
+          filled: ["new"],
+          stale: [],
+        });
+      },
+    );
+  });
+
+  test.prop([fewTextsArbitrary, fewTextsArbitrary, fewTextsArbitrary])(
+    "with any old English every target leaf keeps its value, and the result is the one without it",
+    (source, target, before) => {
+      const { messages, filled } = fillMessages(source, target, before);
+      for (const [path, value] of leaves(target)) {
+        expect(at(messages, path)).toBe(value);
+      }
+      expect({ messages, filled }).toEqual({
+        messages: fillMessages(source, target).messages,
+        filled: fillMessages(source, target).filled,
+      });
+    },
+  );
 
   test.prop([treeArbitrary, treeArbitrary])(
     "every source leaf path is present or under a leaf in the result, and every target leaf keeps its value",

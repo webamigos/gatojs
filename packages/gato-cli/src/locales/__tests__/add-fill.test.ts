@@ -93,9 +93,11 @@ describe("gato add fills project-supplied locales from English", () => {
   }
 }
 `);
-    expect(lines()).toContain("created src/features/audit-logs/i18n/de.json");
+    expect(lines()).toContain(
+      "created src/features/audit-logs/i18n/de.json: translate the whole file",
+    );
     expect(fillLines()).toEqual([
-      "created src/features/audit-logs/i18n/de.json",
+      "created src/features/audit-logs/i18n/de.json: translate the whole file",
     ]);
   });
 
@@ -148,8 +150,8 @@ describe("gato add fills project-supplied locales from English", () => {
     expect(fillLines()).toHaveLength(2);
     expect(fillLines()).toEqual(
       expect.arrayContaining([
-        "filled 1 key in src/app/messages/de.json",
-        "created src/features/audit-logs/i18n/de.json",
+        "filled 1 key in src/app/messages/de.json: common.cancel",
+        "created src/features/audit-logs/i18n/de.json: translate the whole file",
       ]),
     );
   });
