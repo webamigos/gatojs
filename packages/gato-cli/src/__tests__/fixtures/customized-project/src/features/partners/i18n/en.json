@@ -1,0 +1,13 @@
+{
+  "nav": "Partners",
+  "title": "Partners",
+  "welcome": "Welcome, partner",
+  "sign-up-note": "Partners sign up here",
+  "company-label": "Company",
+  "scope-read": "Read partners",
+  "permission-manage": "Manage partners",
+  "action-partner-joined": "Partner joined",
+  "errors": {
+    "too-many-invitations": "Too many open invitations"
+  }
+}
