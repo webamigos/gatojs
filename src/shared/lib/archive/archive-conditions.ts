@@ -1,13 +1,12 @@
 import {
   entriesOf,
-  isRecord,
   listOf,
   readField,
 } from "@/shared/lib/tenant-scope/organization-scope-model";
 import type { ScopeField } from "@/shared/lib/tenant-scope/tenant-scope";
 import { ARCHIVED_AT_FIELD, type ArchiveModels } from "./archive-models";
 import { archivedOnly } from "./archive-state";
-import { rewriteEach, rewriteEntries } from "./rewrite-entries";
+import { isPlainRecord, rewriteEach, rewriteEntries } from "./rewrite-entries";
 
 const COMBINATORS: readonly string[] = ["AND", "OR", "NOT"];
 const SINGLE_RELATION_OPERATORS: readonly string[] = ["is", "isNot"];
@@ -16,10 +15,27 @@ const EVERY_OPERATOR = "every";
 const ACTIVE = { [ARCHIVED_AT_FIELD]: null };
 const ARCHIVED = { [ARCHIVED_AT_FIELD]: archivedOnly };
 
+function hasDefinedOperator(filter: Record<string, unknown>): boolean {
+  return Object.values(filter).some((operand) =>
+    isPlainRecord(operand)
+      ? hasDefinedOperator(operand)
+      : operand !== undefined,
+  );
+}
+
+// WHY: Prisma drops an undefined operator, so a filter of only those says nothing about archived
+// rows; the literal {} is anyArchiveState.
+function saysArchiveState(filter: unknown): boolean {
+  if (!isPlainRecord(filter)) {
+    return filter !== undefined;
+  }
+  return Object.keys(filter).length === 0 || hasDefinedOperator(filter);
+}
+
 export function mentionsArchivedAt(where: unknown): boolean {
   return entriesOf(where).some(([key, value]) =>
     key === ARCHIVED_AT_FIELD
-      ? value !== undefined
+      ? saysArchiveState(value)
       : COMBINATORS.includes(key) && listOf(value).some(mentionsArchivedAt),
   );
 }
@@ -48,7 +64,7 @@ export function fillActiveOnly(
   where: unknown = {},
 ): unknown {
   const filled = fillRelationConditions(models, model, where);
-  return !isRecord(filled) || mentionsArchivedAt(where)
+  return !isPlainRecord(filled) || mentionsArchivedAt(where)
     ? filled
     : { ...filled, ...ACTIVE };
 }
@@ -61,7 +77,7 @@ function fillEvery(
   condition: Record<string, unknown>,
 ): unknown {
   const filled = fillRelationConditions(models, model, condition);
-  if (!isRecord(filled) || mentionsArchivedAt(condition)) {
+  if (!isPlainRecord(filled) || mentionsArchivedAt(condition)) {
     return filled;
   }
   const { OR: alternatives, ...rest } = filled;
@@ -95,7 +111,7 @@ function fillListOperator(
   operator: string,
   condition: unknown,
 ): unknown {
-  if (!isRecord(condition)) {
+  if (!isPlainRecord(condition)) {
     return condition;
   }
   if (!models.isArchivableList(relation)) {

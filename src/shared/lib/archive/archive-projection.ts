@@ -1,11 +1,7 @@
-import {
-  isRecord,
-  readField,
-} from "@/shared/lib/tenant-scope/organization-scope-model";
 import type { ScopeField } from "@/shared/lib/tenant-scope/tenant-scope";
 import { fillActiveOnly, fillRelationConditions } from "./archive-conditions";
 import type { ArchiveModels } from "./archive-models";
-import { rewriteEntries } from "./rewrite-entries";
+import { isPlainRecord, rewriteEntries } from "./rewrite-entries";
 
 const PROJECTION_KEYS: readonly string[] = ["include", "select"];
 const COUNT_KEY = "_count";
@@ -15,7 +11,7 @@ export function withActiveOnly(
   model: string,
   args: unknown,
 ): unknown {
-  return isRecord(args)
+  return isPlainRecord(args)
     ? { ...args, where: fillActiveOnly(models, model, args.where) }
     : args;
 }
@@ -81,12 +77,11 @@ function fillCount(
   model: string,
   value: unknown,
 ): unknown {
-  const selection = readField(value, "select");
-  if (isRecord(value) && isRecord(selection)) {
-    return { ...value, select: fillSelection(models, model, selection) };
+  if (value !== true) {
+    return fillProjection(models, model, value);
   }
   const lists = models.listRelations(model);
-  if (value !== true || !lists.some(models.isArchivableList)) {
+  if (!lists.some(models.isArchivableList)) {
     return value;
   }
   const everyList = Object.fromEntries(lists.map(({ name }) => [name, true]));

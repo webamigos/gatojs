@@ -1,12 +1,16 @@
-import { readField } from "@/shared/lib/tenant-scope/organization-scope-model";
+import {
+  entriesOf,
+  readField,
+} from "@/shared/lib/tenant-scope/organization-scope-model";
 import type { ScopeField } from "@/shared/lib/tenant-scope/tenant-scope";
 import { findSilentRelations, mentionsArchivedAt } from "./archive-conditions";
 import { ArchiveFilterError } from "./archive-filter-error";
 import type { ArchiveModels } from "./archive-models";
 import { withActiveOnly, withFilledConditions } from "./archive-projection";
-import { rewriteEach, rewriteEntries } from "./rewrite-entries";
+import { isPlainRecord, rewriteEach, rewriteEntries } from "./rewrite-entries";
 
 const WRITTEN_ROW_KEYS: readonly string[] = ["data", "create", "update"];
+const UPDATE_WRAPPER_KEYS: readonly string[] = ["where", "data"];
 
 export interface ArchiveTarget {
   model: string;
@@ -91,18 +95,31 @@ function fillNestedCreate(
   return fillRow(models, model, row);
 }
 
-// WHY: a to-one nested update takes either { where?, data } or the data itself; filling both
-// shapes leaves no gap, and the keys "where"/"data" are not relations of a model.
+// WHY: Prisma reads a to-one nested update as { where?, data } when nothing else stands beside
+// data, also for a model with a field named data; otherwise the entry is the written row itself.
+// An entry of a list is always { where, data }.
+function isUpdateWrapper(entry: unknown): boolean {
+  return (
+    isPlainRecord(readField(entry, "data")) &&
+    entriesOf(entry).every(
+      ([key, value]) =>
+        value === undefined || UPDATE_WRAPPER_KEYS.includes(key),
+    )
+  );
+}
+
 function fillNestedUpdate(
   models: ArchiveModels,
   { model, hidesArchived }: ArchiveTarget,
   entry: unknown,
 ): unknown {
-  const withWhere = hidesArchived ? withActiveOnly : withFilledConditions;
+  if (hidesArchived) {
+    return fillWrittenRows(models, model, withActiveOnly(models, model, entry));
+  }
   const row = fillRow(models, model, entry);
-  return rewriteEntries(withWhere(models, model, row), (key, value) =>
-    key === "data" ? fillRow(models, model, value) : value,
-  );
+  return isUpdateWrapper(row)
+    ? fillWrittenRows(models, model, withFilledConditions(models, model, row))
+    : row;
 }
 
 function fillNestedUpsert(
