@@ -23,6 +23,7 @@ interface LooseTransition {
 interface LooseStatus {
   labelKey: string;
   badge: string;
+  retired?: true;
   remindAfterDays?: number;
 }
 
@@ -296,5 +297,88 @@ describe("a reminder", () => {
     expect(
       definitionError(withReminder("submitted", 3, { ...decided, expire })),
     ).toBe("accepted");
+  });
+});
+
+describe("a definition with several problems", () => {
+  const nowhere = { from: [] };
+  const coversStatus = { approvals: { ...approvals, covers: ["status"] } };
+
+  it("names a missing since before the direction of the transition", () => {
+    expect(
+      definitionError({
+        since: undefined,
+        ...withExpire({ ...nowhere, afterDays: 0 }),
+      }),
+    ).toBe("workflow invoices.invoice: transition expire needs since");
+  });
+
+  it.each([
+    [
+      "the direction before the days",
+      { ...nowhere, afterDays: 0 },
+      "transition expire needs at least one status in from",
+    ],
+    [
+      "the days before the approvals of an automatic transition",
+      { afterDays: 0, approvals },
+      "afterDays of expire must be a whole number of at least 1",
+    ],
+    [
+      "the approvals of an automatic transition before the covered fields",
+      { afterDays: 30, ...coversStatus },
+      "transition expire is automatic and cannot need approvals or a reason",
+    ],
+    [
+      "the approvals of an automatic transition before the decision",
+      { afterDays: 30, approvals, decision: true as const },
+      "transition expire is automatic and cannot need approvals or a reason",
+    ],
+    [
+      "the first forbidden field that is covered",
+      { approvals: { ...approvals, covers: ["statusSince", "status"] } },
+      "expire cannot cover statusSince",
+    ],
+  ])("names %s", (_what, changes, problem) => {
+    expect(definitionError(withExpire(changes))).toBe(
+      `workflow invoices.invoice: ${problem}`,
+    );
+  });
+
+  it("names a transition before a status", () => {
+    expect(
+      definitionError(
+        withReminder("submitted", 0, {
+          ...decided,
+          expire: { ...expire, afterDays: 0 },
+        }),
+      ),
+    ).toBe(
+      "workflow invoices.invoice: afterDays of expire must be a whole number of at least 1",
+    );
+  });
+
+  it("names a missing since of a status before its days", () => {
+    expect(
+      definitionError({
+        since: undefined,
+        ...withReminder("submitted", 0, { submit, approve }),
+      }),
+    ).toBe("workflow invoices.invoice: status submitted needs since");
+  });
+
+  it("names the days of a reminder before the missing decision", () => {
+    expect(definitionError(withReminder("approved", 0, decided))).toBe(
+      "workflow invoices.invoice: remindAfterDays of approved must be a whole number of at least 1",
+    );
+  });
+
+  it("names a retired initial status before the transitions", () => {
+    expect(
+      definitionError({
+        statuses: { ...statuses, draft: { ...status, retired: true } },
+        ...withExpire({ afterDays: 0 }),
+      }),
+    ).toBe("workflow invoices.invoice: retired status draft cannot be initial");
   });
 });

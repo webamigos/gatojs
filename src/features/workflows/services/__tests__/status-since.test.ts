@@ -6,7 +6,11 @@ import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { requestWorkflow } from "../../__tests__/request-workflow-fixture";
 import { setupWorkflow } from "../../__tests__/setup-workflow-fixture";
 import { applyTransition, restartWaiting } from "../../api";
-import type { Workflow, WorkflowTransaction } from "../../define-workflow";
+import {
+  defineWorkflow,
+  type Workflow,
+  type WorkflowTransaction,
+} from "../../define-workflow";
 
 const RECORD_ID = "01a27925-0900-7000-8000-000000000001";
 
@@ -103,6 +107,104 @@ describe("the update of the status", () => {
   });
 });
 
+describe("the dates that refuse gets", () => {
+  const row = {
+    id: RECORD_ID,
+    organizationId: "01a27925-0900-7000-8000-00000000000a",
+    moduleKey: "before",
+    moduleVersion: "submitted",
+    finishedAt: new Date("2027-01-05T08:00:00.000Z"),
+    updatedAt: new Date("2027-01-06T08:00:00.000Z"),
+  };
+
+  function tableOf(stored: Record<string, unknown>): WorkflowTransaction {
+    return {
+      ...transaction,
+      organizationModuleSetup: {
+        findFirst: async () => ({ ...stored }),
+        updateMany: async ({ data }: { data: object }) => {
+          Object.assign(stored, data, {
+            moduleKey: "after",
+            updatedAt: new Date(),
+          });
+          return { count: 1 };
+        },
+      },
+    } as unknown as WorkflowTransaction;
+  }
+
+  it("are from before the change, and the rest is the locked record", async () => {
+    const stored = { ...row };
+    const seen: unknown[] = [];
+    const workflow = defineWorkflow({
+      key: "requests.checked-setup",
+      model: "OrganizationModuleSetup",
+      field: "moduleVersion",
+      since: "finishedAt",
+      initial: "submitted",
+      statuses: {
+        submitted: { labelKey: "status-submitted", badge: "info" },
+        approved: { labelKey: "status-approved", badge: "success" },
+      },
+      transitions: {
+        approve: {
+          from: ["submitted"],
+          to: "approved",
+          permission: null,
+          labelKey: "transition-approve",
+          refuse: (record) => {
+            seen.push(record);
+            return null;
+          },
+        },
+      },
+    });
+
+    await applyTransition(tableOf(stored), workflow, anna, {
+      recordId: RECORD_ID,
+      transition: "approve",
+      from: "submitted",
+    });
+
+    expect(seen).toStrictEqual([
+      {
+        id: "01a27925-0900-7000-8000-000000000001",
+        organizationId: "01a27925-0900-7000-8000-00000000000a",
+        moduleKey: "after",
+        moduleVersion: "submitted",
+        finishedAt: new Date("2027-01-05T08:00:00.000Z"),
+        updatedAt: new Date("2027-01-06T08:00:00.000Z"),
+      },
+    ]);
+    expect(stored).toMatchObject({
+      moduleVersion: "approved",
+      finishedAt: new Date("2027-03-01T10:00:00.000Z"),
+    });
+  });
+});
+
+describe("the update of restartWaiting", () => {
+  it("writes only the date, also for a member, because the command checks the permission", async () => {
+    const basia: OrgContext = {
+      ...anna,
+      orgRole: "member",
+      memberRole: "member",
+    };
+
+    await restartWaiting(transaction, setupWorkflow, basia, RECORD_ID);
+
+    expect(written).toStrictEqual([
+      {
+        where: {
+          id: "01a27925-0900-7000-8000-000000000001",
+          organizationId: "01a27925-0900-7000-8000-00000000000a",
+        },
+        data: { finishedAt: new Date("2027-03-01T10:00:00.000Z") },
+      },
+    ]);
+  });
+});
+
 describe("restartWaiting before any query", () => {
   it.each([
     ["missing", undefined as unknown as string],
@@ -118,10 +220,13 @@ describe("restartWaiting before any query", () => {
     });
   });
 
-  it("throws for a workflow without since", async () => {
+  it.each([
+    ["a good record id", RECORD_ID],
+    ["a bad record id", "42"],
+  ])("throws for a workflow without since and %s", async (_id, recordId) => {
     await expect(
       (async () =>
-        restartWaiting(closedDatabase, requestWorkflow, anna, RECORD_ID))(),
+        restartWaiting(closedDatabase, requestWorkflow, anna, recordId))(),
     ).rejects.toThrow("workflow requests.sample: restartWaiting needs since");
   });
 });

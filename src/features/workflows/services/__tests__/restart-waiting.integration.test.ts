@@ -181,6 +181,44 @@ describe("a transition of a workflow with since", () => {
     ]);
   });
 
+  it("asks refuse about the old date and keeps it after a refusal", async () => {
+    const draft = await createSetup(world.orgA, "c", "draft");
+    const seen: Date[] = [];
+    const anna = contextOf(world.anna, world.orgA);
+    const { transitions } = setupWorkflow;
+    const refusing: typeof setupWorkflow = {
+      ...setupWorkflow,
+      transitions: {
+        submit: {
+          ...transitions.submit,
+          refuse: ({ finishedAt }) => {
+            seen.push(finishedAt);
+            return "requests.too-old";
+          },
+        },
+      },
+    };
+
+    await expect(
+      inRequestOf(anna, () =>
+        prisma.$transaction((tx) =>
+          applyTransition(tx, refusing, anna, {
+            recordId: draft,
+            transition: "submit",
+            from: "draft",
+          }),
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "requests.too-old" });
+
+    expect(seen).toEqual([LONG_AGO]);
+    expect(await setupsOf(world.orgA)).toEqual([
+      { id: ours, moduleVersion: "submitted", finishedAt: LONG_AGO },
+      { id: neighbour, moduleVersion: "submitted", finishedAt: LONG_AGO },
+      { id: draft, moduleVersion: "draft", finishedAt: LONG_AGO },
+    ]);
+  });
+
   it("does not touch the date when the status has already changed", async () => {
     await expect(submit(ours)).rejects.toMatchObject({
       code: "workflows.status-changed",
