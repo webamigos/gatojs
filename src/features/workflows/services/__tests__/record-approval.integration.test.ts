@@ -684,6 +684,21 @@ describe("an approval that must not happen", () => {
     expect(announced).toEqual([]);
   });
 
+  it("throws the error of needs, and changes nothing", async () => {
+    const broken = withInvoiceNeeds(() => {
+      throw new Error("the rule is broken");
+    });
+    const input = await approvalOf(big);
+
+    expect(await outcomeOf(world.ola, input, broken)).toBe(
+      "Error: the rule is broken",
+    );
+
+    expect(await statusOf(big)).toBe("submitted");
+    expect(await rowsOf(big)).toEqual([]);
+    expect(announced).toEqual([]);
+  });
+
   it.each(["nobody", "ola"] as const)(
     "is refused in a job started by %s, also for one approval",
     async (person) => {

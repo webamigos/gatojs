@@ -244,6 +244,91 @@ describe("an approval", () => {
   });
 });
 
+describe("the place of the menu after an approval", () => {
+  it.each([
+    [
+      "en",
+      "Change status",
+      "Approve (0 of 2)",
+      "Nothing more to do here right now",
+    ],
+    [
+      "pl",
+      "Zmień status",
+      "Approve (0 z 2)",
+      "Nie masz tu teraz nic więcej do zrobienia",
+    ],
+  ] as const)(
+    "has the focus and does not say in %s that the status cannot change",
+    async (locale, menu, item, text) => {
+      const { user, action, showNoTransitions } = renderActions({
+        locale,
+        transitions: [FIRST],
+      });
+      action.mockResolvedValue(RECORDED);
+      refresh.mockImplementationOnce(showNoTransitions);
+
+      await choose(user, item, menu);
+
+      await expectFocusToSettleOn(() => screen.getByText(text));
+      expect(document.activeElement?.textContent).toBe(text);
+      expect(screen.queryByRole("button")).toBeNull();
+    },
+  );
+});
+
+describe("the dialog of an approval", () => {
+  it.each([
+    ["en", "Change status", "Approve", "Approve (1 of 2)"],
+    ["pl", "Zmień status", "Zatwierdź", "Zatwierdź (1 z 2)"],
+  ] as const)(
+    "has the progress in its title in %s and a short button",
+    async (locale, menu, label, title) => {
+      const { user } = renderActions({
+        locale,
+        transitions: [{ ...WITH_REASON, label }],
+      });
+
+      await choose(user, title, menu);
+
+      const dialog = await screen.findByRole("dialog", { name: title });
+      expect(within(dialog).getByRole("heading").textContent).toBe(title);
+      expect(
+        within(dialog).getByRole("button", { name: label }).textContent,
+      ).toBe(label);
+    },
+  );
+
+  it("keeps the progress that the person chose when the page changes behind it", async () => {
+    const { user, showTransitions } = renderActions({
+      transitions: [WITH_REASON],
+    });
+    await openApproval(user);
+
+    showTransitions([
+      { ...WITH_REASON, approval: { given: 2, needed: 3, round: NEXT_ROUND } },
+    ]);
+
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Approve (1 of 2)");
+  });
+
+  it.each([
+    ["one approval is enough", { ...SINGLE, reason: "optional" }],
+    ["the transition has no approvals", { ...APPROVE, reason: "optional" }],
+  ] satisfies [string, TransitionView][])(
+    "has only the label in its title when %s",
+    async (_case, transition) => {
+      const { user } = renderActions({ transitions: [transition] });
+
+      await choose(user, "Approve");
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveAccessibleName("Approve");
+      expect(within(dialog).getByRole("heading").textContent).toBe("Approve");
+    },
+  );
+});
+
 describe("an approval with a dialog", () => {
   it("sends the round together with the reason", async () => {
     const { user, action } = renderActions({ transitions: [WITH_REASON] });

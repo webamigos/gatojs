@@ -1,5 +1,13 @@
-import { Client } from "pg";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { Client, Pool } from "pg";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 vi.mock("@/gato.config", async () => {
   const { invoiceConfig } =
@@ -29,11 +37,15 @@ vi.mock("@/i18n/routing", () => ({
 import type { Invitation } from "@/generated/prisma/client";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { prisma } from "@/shared/lib/prisma";
+import { captureLogs, type LogCapture } from "@/test/logs";
 import {
   DECIDE,
+  DEPARTMENT,
+  FINANCE,
   invoiceWorkflow,
   withInvoiceApprove,
   withInvoiceNeeds,
+  type InvoiceWorkflow,
 } from "../../__tests__/invoice-workflow-fixture";
 import {
   announced,
@@ -161,6 +173,7 @@ describe("the menu of an invoice that needs two people", () => {
     expect(await menuOf(world.fin, big)).toStrictEqual([
       {
         name: "approve",
+        to: "approved",
         label: "Approve",
         reason: null,
         destructive: false,
@@ -168,12 +181,14 @@ describe("the menu of an invoice that needs two people", () => {
       },
       {
         name: "reject",
+        to: "rejected",
         label: "Reject",
         reason: "required",
         destructive: true,
       },
       {
         name: "withdraw",
+        to: "draft",
         label: "Withdraw",
         reason: null,
         destructive: false,
@@ -695,22 +710,291 @@ describe("a definition at its limits", () => {
       label: "1 of 2",
     });
   });
+});
 
-  it("throws when the rule asks for nobody", async () => {
-    const workflow = withInvoiceNeeds(() => []);
-    const message =
-      "workflow invoices.invoice: approve needs at least one approval";
-    const record = await load(big);
+describe("a record whose rule for approvals is broken", () => {
+  let logs: LogCapture;
+  let bad: RequestRow;
 
-    await expect(menuOf(world.fin, big, workflow)).rejects.toThrow(message);
-    await expect(progressFor(world.fin, big, workflow)).rejects.toThrow(
-      message,
-    );
-    await expect(
-      inRequestOf(world.fin, () =>
-        loadApprovals(workflow, world.fin, [record]),
+  beforeEach(async () => {
+    bad = await createInvoice(world.anna, "777");
+    await approve(world.head, big);
+    logs = captureLogs();
+  });
+
+  afterEach(() => {
+    logs.restore();
+  });
+
+  function loggedValues(): unknown[][] {
+    return logs.records
+      .filter(({ level }) => level === "error")
+      .map(({ attributes }) => Object.values(attributes ?? {}));
+  }
+
+  const brokenRules: [string, InvoiceWorkflow][] = [
+    [
+      "throws",
+      withInvoiceNeeds(({ role, email }) => {
+        if (role === "777") {
+          throw new Error(`no rule for ${role} of ${email}`);
+        }
+        return [DEPARTMENT, FINANCE];
+      }),
+    ],
+    [
+      "asks for nobody",
+      withInvoiceNeeds(({ role }) =>
+        role === "777" ? [] : [DEPARTMENT, FINANCE],
       ),
-    ).rejects.toThrow(message);
+    ],
+  ];
+
+  it.each(brokenRules)(
+    "loses only its approval in a list when the rule %s",
+    async (_rule, workflow) => {
+      const records = [await load(bad), await load(big)] as const;
+      const { fin } = world;
+
+      const shown = await inRequestOf(fin, async () => {
+        const approvals = await loadApprovals(workflow, fin, records);
+        const views = [];
+        for (const record of records) {
+          const menu = await availableTransitions(
+            workflow,
+            fin,
+            record,
+            approvals,
+          );
+          views.push([
+            menu.map(({ name }) => name),
+            await approvalProgress(workflow, fin, record, approvals),
+          ]);
+        }
+        return views;
+      });
+
+      expect(shown).toEqual([
+        [["reject", "withdraw"], null],
+        [
+          ["approve", "reject", "withdraw"],
+          { given: 1, needed: 2, label: "1 of 2" },
+        ],
+      ]);
+      expect(loggedValues()).toEqual([
+        expect.arrayContaining(["invoices.invoice", "approve", bad.id]),
+      ]);
+    },
+  );
+
+  it.each(brokenRules)(
+    "is logged without its values when the rule %s",
+    async (_rule, workflow) => {
+      const record = await load(bad);
+      const { fin } = world;
+
+      await inRequestOf(fin, () => loadApprovals(workflow, fin, [record]));
+
+      expect(loggedValues()).toHaveLength(1);
+      const written = JSON.stringify(logs.records);
+      expect(written).not.toContain("supplier@example.com");
+      expect(written).not.toContain("no rule for");
+      expect(written).not.toMatch(/\b777\b/);
+    },
+  );
+
+  it.each(brokenRules)(
+    "has a menu and no progress without a list too when the rule %s",
+    async (_rule, workflow) => {
+      expect(await namesOf(world.fin, bad, workflow)).toEqual([
+        "reject",
+        "withdraw",
+      ]);
+      expect(loggedValues()).toEqual([
+        expect.arrayContaining(["invoices.invoice", "approve", bad.id]),
+      ]);
+
+      expect(await progressFor(world.fin, bad, workflow)).toBeNull();
+      expect(loggedValues()).toHaveLength(2);
+    },
+  );
+
+  it("is logged once for each broken record and transition of a load", async () => {
+    const second = await createInvoice(world.anna, "777");
+    const workflow = withInvoiceNeeds(() => []);
+    const { transitions } = workflow;
+    const both = {
+      ...workflow,
+      transitions: {
+        ...transitions,
+        reject: {
+          ...transitions.reject,
+          approvals: { covers: [], needs: () => [] },
+        },
+      },
+    };
+    const records = [await load(bad), await load(second)] as const;
+    const { fin } = world;
+
+    await inRequestOf(fin, () => loadApprovals(both, fin, records));
+
+    const logged = loggedValues();
+    expect(logged).toHaveLength(4);
+    expect(logged).toEqual(
+      expect.arrayContaining([
+        expect.arrayContaining(["invoices.invoice", "approve", bad.id]),
+        expect.arrayContaining(["invoices.invoice", "reject", bad.id]),
+        expect.arrayContaining(["invoices.invoice", "approve", second.id]),
+        expect.arrayContaining(["invoices.invoice", "reject", second.id]),
+      ]),
+    );
+  });
+
+  it("keeps another transition with approvals", async () => {
+    const workflow = withInvoiceNeeds(() => []);
+    const { transitions } = workflow;
+    const other = {
+      ...workflow,
+      transitions: {
+        ...transitions,
+        reject: {
+          ...transitions.reject,
+          approvals: { covers: [], needs: () => [DECIDE, DECIDE] },
+        },
+      },
+    };
+
+    const menu = await menuOf(world.fin, bad, other);
+
+    expect(menu.map(({ name, approval }) => [name, approval])).toStrictEqual([
+      ["reject", { given: 0, needed: 2, round: ROUND }],
+      ["withdraw", undefined],
+    ]);
+  });
+
+  it("is not logged in a status without approvals or in another organization", async () => {
+    const workflow = withInvoiceNeeds(() => []);
+    const draft = await createInvoice(world.anna, "777", "draft");
+    const foreign = await createInvoice(world.neighbour, "777");
+    const records = [await load(draft), await load(foreign)] as const;
+    const { fin } = world;
+
+    await inRequestOf(fin, () => loadApprovals(workflow, fin, records));
+
+    expect(logs.records).toEqual([]);
+  });
+});
+
+describe("a record that was read again after its approvals were loaded", () => {
+  const LOAD_AGAIN = /load the approvals again/i;
+
+  it.each([
+    ["another amount", "submitted", { role: "13000" }],
+    ["another number of people", "submitted", { role: "500" }],
+    [
+      "another submission",
+      "submitted",
+      { createdAt: new Date("2027-03-02T10:00:00.000Z") },
+    ],
+    ["a status that needs approvals now", "draft", { status: "submitted" }],
+  ])("with %s is a mistake", async (_change, status, change) => {
+    const invoice = await createInvoice(world.anna, "12000", status);
+    const before = await load(invoice);
+    await changeInvoice(invoice, change);
+    const after = await load(invoice);
+    const { head } = world;
+
+    await inRequestOf(head, async () => {
+      const approvals = await loadApprovals(invoiceWorkflow, head, [before]);
+      for (const view of [availableTransitions, approvalProgress]) {
+        const error: unknown = await view(
+          invoiceWorkflow,
+          head,
+          after,
+          approvals,
+        ).then(
+          () => "no error",
+          (thrown: unknown) => thrown,
+        );
+        expect(error).toMatchObject({
+          message: expect.stringMatching(LOAD_AGAIN),
+        });
+        expect(error).toMatchObject({
+          message: expect.stringContaining("workflow invoices.invoice"),
+        });
+        expect(error).toMatchObject({
+          message: expect.stringContaining(invoice.id),
+        });
+      }
+    });
+  });
+
+  it("with a change that no approval covers is the same record", async () => {
+    await approve(world.head, big);
+    const before = await load(big);
+    await changeInvoice(big, {
+      expiresAt: new Date("2027-05-01T10:00:00.000Z"),
+    });
+    const after = await load(big);
+    const { fin } = world;
+
+    await inRequestOf(fin, async () => {
+      const approvals = await loadApprovals(invoiceWorkflow, fin, [before]);
+      expect(
+        await approvalProgress(invoiceWorkflow, fin, after, approvals),
+      ).toStrictEqual({ given: 1, needed: 2, label: "1 of 2" });
+    });
+  });
+});
+
+describe("approvals that were loaded for another workflow", () => {
+  it.each(["submitted", "draft"])(
+    "are a mistake for the same %s record",
+    async (status) => {
+      const invoice = await createInvoice(world.anna, "12000", status);
+      const record = await load(invoice);
+      const other = { ...invoiceWorkflow, key: "invoices.other" };
+      const message = `workflow invoices.invoice: the approvals of record ${invoice.id} were not loaded`;
+      const { fin } = world;
+
+      await inRequestOf(fin, async () => {
+        const approvals = await loadApprovals(other, fin, [record]);
+        await expect(
+          availableTransitions(invoiceWorkflow, fin, record, approvals),
+        ).rejects.toThrow(message);
+        await expect(
+          approvalProgress(invoiceWorkflow, fin, record, approvals),
+        ).rejects.toThrow(message);
+      });
+    },
+  );
+});
+
+describe("the query for approvals", () => {
+  it("reads only the approvals of the loaded rounds", async () => {
+    const other = await createInvoice(world.anna, "12000");
+    await approve(world.head, other);
+    await approve(world.head, big);
+    await changeInvoice(big, { role: "13000" });
+    await approve(world.head2, big);
+    const record = await load(big);
+    const { fin } = world;
+    const query = vi.spyOn(Pool.prototype, "query");
+
+    try {
+      await inRequestOf(fin, () =>
+        loadApprovals(invoiceWorkflow, fin, [record]),
+      );
+      const answers = (await Promise.all(
+        query.mock.results.map(({ value }) => value as unknown),
+      )) as { rows: unknown[] }[];
+
+      expect(answers).toHaveLength(1);
+      expect(answers[0]?.rows).toHaveLength(1);
+      expect(JSON.stringify(answers[0]?.rows)).toContain(world.head2.userId);
+    } finally {
+      query.mockRestore();
+    }
   });
 });
 

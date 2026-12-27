@@ -46,6 +46,7 @@ describe("the read API at compile time", () => {
   it("describes a transition and a status as plain data", () => {
     expectTypeOf<TransitionView>().toEqualTypeOf<{
       name: string;
+      to: string;
       label: string;
       reason: "required" | "optional" | null;
       destructive: boolean;
