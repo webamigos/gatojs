@@ -13,6 +13,7 @@ import { connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -528,9 +529,11 @@ if (tool === "prisma" && detail !== "diff") {
         expect(output()).toContain(
           "Created the first migration in prisma/migrations. Commit this folder: other people and the deployment need it.\n",
         );
-        expect(output()).not.toContain("003");
-        expect(output()).not.toContain("does not exist");
-        expect(output()).not.toContain("Cannot read the database");
+        const plainOutput = stripVTControlCharacters(output());
+        expect(plainOutput).not.toContain("Error:");
+        expect(plainOutput).not.toContain("P1003");
+        expect(plainOutput).not.toContain("does not exist");
+        expect(plainOutput).not.toContain("Cannot read the database");
       },
     );
 

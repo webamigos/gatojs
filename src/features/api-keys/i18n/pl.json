@@ -42,6 +42,7 @@
   "description": "Klucze dostępu do API organizacji. Sekret widać tylko raz, przy tworzeniu klucza.",
   "column-calls": "Wywołania (24 h)",
   "limited": "Ograniczony",
+  "action-menu": "Akcje klucza: {name}",
   "activity": "Aktywność",
   "activity-title": "Aktywność: {name}",
   "deleted-key": "Usunięty klucz",

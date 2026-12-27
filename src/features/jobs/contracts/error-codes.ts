@@ -3,6 +3,7 @@ export const JOBS_ERROR_CODES = [
   "jobs.job-not-found",
   "jobs.job-not-failed",
   "jobs.schedule-disabled",
+  "jobs.organization-switched",
   "jobs.run-now-failed",
   "jobs.run-now-denied",
   "jobs.retry-failed",

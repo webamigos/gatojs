@@ -17,7 +17,10 @@ timezone anywhere: audit log, API key and user dates were formatted with the vie
   `additionalFields` entry with `input: false`, so `/organization/create` and `/organization/update` cannot set it).
   `null` means "the app default". The effective timezone is `resolveTimezone(organization.timezone, gatoConfig.timezone)`
   (`src/shared/lib/timezone/`): the organization's, else the top-level `timezone` of `src/gato.config.ts`, else `"UTC"`.
-  A changed app default moves every organization that never chose one. `OrgContext` carries the effective `timezone`.
+  A changed app default moves every organization that never chose one.
+  `admin:create` gives the first organization the timezone of the computer that runs it, unless `src/gato.config.ts` sets
+  one or the computer is in UTC. So a `timezone` added to the config later does not move that organization.
+  `OrgContext` carries the effective `timezone`.
 - **The app default is project configuration.** `timezone` is a top-level key of `src/gato.config.ts` (ADR-60), an IANA
   name or `"UTC"`, validated at import. It is top level, not under `jobs`, because date display uses it too and the core
   cannot depend on a `jobs` key.

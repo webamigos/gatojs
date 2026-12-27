@@ -19,6 +19,10 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/generated/prisma/client", () => ({
+  Prisma: {
+    ModelName: { Item: "Item" },
+    ItemScalarFieldEnum: { id: "id" },
+  },
   PrismaClient: mocks.PrismaClient,
 }));
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));

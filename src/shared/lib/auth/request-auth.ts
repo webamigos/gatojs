@@ -17,7 +17,6 @@ const requestAuthState = cache((): RequestAuthState => ({ key: Symbol() }));
 registerRequestOrganizationReader(() => requestAuthState().organizationId);
 
 async function readSessionOnce(
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the generation is the cache key
   _generation: symbol,
 ): Promise<AuthoritativeSession> {
   const requestHeaders = await headers();

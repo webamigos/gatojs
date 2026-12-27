@@ -1,13 +1,17 @@
-import { PrismaClient } from "@/generated/prisma/client";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
+import { logger } from "@/shared/lib/logger";
+import { prismaFingerprint } from "@/shared/lib/prisma-fingerprint";
 import {
   authTenantScopeExtension,
   tenantScopeExtension,
 } from "@/shared/lib/tenant-scope/tenant-scope-extension";
 import { userProfileExtension } from "@/shared/lib/auth/user-profile-prisma-extension";
 
-const globalForPrisma = globalThis as unknown as Partial<PrismaClients>;
+const globalForPrisma = globalThis as unknown as Partial<
+  PrismaClients & { prismaFingerprint: string }
+>;
 
 function parsePoolMax(): number {
   const n = Number.parseInt(String(process.env.DATABASE_POOL_MAX), 10);
@@ -67,7 +71,32 @@ function cachedPrismaClients(): PrismaClients | undefined {
   return prisma && authPrisma ? { prisma, authPrisma } : undefined;
 }
 
-const clients = cachedPrismaClients() ?? createPrismaClients();
+function closeInBackground({ prisma }: PrismaClients): void {
+  prisma.$disconnect().catch((error: unknown) => {
+    logger.warn("Could not close the previous database client", { error });
+  });
+}
+
+// WHY: the dev server loads this module again after `prisma generate`, and a cached client does not
+// know the new models. The names are compared, because Next.js can load one generated client twice.
+function currentDevelopmentClients(): PrismaClients {
+  const fingerprint = prismaFingerprint(Prisma);
+  const cached = cachedPrismaClients();
+  if (cached && globalForPrisma.prismaFingerprint === fingerprint) {
+    return cached;
+  }
+  const created = createPrismaClients();
+  globalForPrisma.prismaFingerprint = fingerprint;
+  if (cached) {
+    closeInBackground(cached);
+  }
+  return created;
+}
+
+const clients =
+  process.env.NODE_ENV === "development"
+    ? currentDevelopmentClients()
+    : (cachedPrismaClients() ?? createPrismaClients());
 
 export const prisma = clients.prisma;
 

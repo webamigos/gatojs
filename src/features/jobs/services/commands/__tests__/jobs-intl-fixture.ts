@@ -8,6 +8,8 @@ const JOBS_MESSAGES: Record<Locale, Record<string, string>> = {
     "errors.job-not-found": "The job no longer exists",
     "errors.job-not-failed": "The job is no longer failed",
     "errors.schedule-disabled": "The schedule is disabled",
+    "errors.organization-switched":
+      "You have switched to another organization. Refresh the page.",
     "errors.run-now-failed": "Could not run the schedule",
     "errors.run-now-denied": "You do not have permission to run schedules",
     "errors.retry-failed": "Could not retry the job",
@@ -18,6 +20,8 @@ const JOBS_MESSAGES: Record<Locale, Record<string, string>> = {
     "errors.job-not-found": "Zadanie już nie istnieje",
     "errors.job-not-failed": "Zadanie nie jest już nieudane",
     "errors.schedule-disabled": "Harmonogram jest wyłączony",
+    "errors.organization-switched":
+      "Przełączono na inną organizację. Odśwież stronę.",
     "errors.run-now-failed": "Nie udało się uruchomić harmonogramu",
     "errors.run-now-denied": "Brak uprawnień do uruchamiania harmonogramów",
     "errors.retry-failed": "Nie udało się ponowić zadania",
