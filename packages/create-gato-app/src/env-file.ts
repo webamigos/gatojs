@@ -3,6 +3,7 @@ import type { DatabaseAnswer, MailAnswer, StorageAnswer } from "./questions.js";
 export const SUFFIX_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 export const SUFFIX_LENGTH = 6;
 
+const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const COMPOSE_PROJECT_NAME = "COMPOSE_PROJECT_NAME";
 
 function escapeRegExp(text: string): string {
@@ -10,7 +11,23 @@ function escapeRegExp(text: string): string {
 }
 
 function linePattern(key: string): RegExp {
-  return new RegExp(`^${escapeRegExp(key)}=.*$`, "m");
+  return new RegExp(`^${escapeRegExp(key)}=.*$`, "gm");
+}
+
+function lastLineOf(text: string, key: string): RegExpExecArray | null {
+  // WHY: when a key stands twice in .env, the app and Compose take the last line.
+  return [...text.matchAll(linePattern(key))].at(-1) ?? null;
+}
+
+export function envEntries(text: string): Record<string, string> {
+  const entries: Record<string, string> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const match = ENV_LINE.exec(line);
+    if (match) {
+      entries[match[1] as string] = match[2] as string;
+    }
+  }
+  return entries;
 }
 
 export function setEnvValues(
@@ -20,9 +37,10 @@ export function setEnvValues(
   let result = text;
   for (const [key, value] of Object.entries(values)) {
     const line = `${key}=${value}`;
-    const pattern = linePattern(key);
-    if (pattern.test(result)) {
-      result = result.replace(pattern, () => line);
+    const current = lastLineOf(result, key);
+    if (current !== null) {
+      const end = current.index + current[0].length;
+      result = `${result.slice(0, current.index)}${line}${result.slice(end)}`;
       continue;
     }
     const separator = result === "" || result.endsWith("\n") ? "" : "\n";
@@ -32,7 +50,7 @@ export function setEnvValues(
 }
 
 export function readEnvValue(text: string, key: string): string | null {
-  const match = linePattern(key).exec(text);
+  const match = lastLineOf(text, key);
   return match === null ? null : match[0].slice(key.length + 1);
 }
 

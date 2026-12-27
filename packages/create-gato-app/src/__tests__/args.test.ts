@@ -1458,6 +1458,20 @@ describe("parseCliArgs: --database and --database-url", () => {
   });
 });
 
+describe("USAGE: ports and --skip-docker", () => {
+  it("names the port variables of the shell on one line", () => {
+    expect(USAGE.split("\n").map((line) => line.trim())).toContain(
+      "Ports: set DB_PORT, REDIS_PORT, MAILPIT_UI_PORT, MAILPIT_SMTP_PORT or PORT in the shell; they are saved in .env.",
+    );
+  });
+
+  it("--skip-docker says that Docker is started later", () => {
+    const start = USAGE.indexOf("  --skip-docker ");
+    const entry = USAGE.slice(start, USAGE.indexOf("  --skip-install ", start));
+    expect(entry).toMatch(/\blater\b/);
+  });
+});
+
 describe("USAGE: --database and --setup", () => {
   it("documents --database with both continuation lines and --database-url with its default URL", () => {
     const lines = USAGE.split("\n");

@@ -16,6 +16,7 @@ export type Outcome = {
   adminPasswordFromEnv: boolean;
   appUrl: string;
   mailpitUrl: string | null;
+  hasJobs: boolean;
 };
 
 const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
@@ -24,10 +25,9 @@ const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
 const SAFE_WORD_WINDOWS = /^(?!@)[A-Za-z0-9_./\\@+=:-]+$/;
 const POWERSHELL_SINGLE_QUOTES = /['\u2018\u2019\u201a\u201b]/g;
 const ADMIN_EMAIL_PLACEHOLDER = "you@example.com";
-const DATABASE_STEPS: Record<Exclude<OwnDatabase, "none">, string> = {
-  configured: "Start your PostgreSQL (DATABASE_URL in .env), then:",
-  unconfigured: "Point DATABASE_URL in .env to your PostgreSQL, then:",
-};
+const START_OWN_DATABASE =
+  "Start your PostgreSQL (DATABASE_URL in .env), then:";
+const WORKER_STEP = "The jobs worker, in a second terminal: npm run worker:dev";
 export const MANUAL_COMMIT =
   'git add -A && git commit -m "chore: initial commit"';
 const MANUAL_COMMIT_WINDOWS =
@@ -58,10 +58,16 @@ export function displayDir(cwd: string, projectDir: string): string {
 }
 
 function composeUp(profiles: string[], platform: NodeJS.Platform): string {
+  const start = "docker compose up -d --wait";
+  if (profiles.length === 0) {
+    return start;
+  }
   const flags = profiles
     .map((profile) => `--profile ${shellQuote(profile, platform)} `)
     .join("");
-  return `docker compose ${flags}up -d`;
+  // WHY: --wait exits 1 when the one-shot minio-init container of a profile has already finished.
+  const separator = platform === "win32" ? "; " : " && ";
+  return `${start}${separator}docker compose ${flags}up -d`;
 }
 
 function openAppStep(outcome: Outcome): string {
@@ -74,11 +80,20 @@ function openAppStep(outcome: Outcome): string {
   return `Open ${outcome.appUrl} and sign in as ${outcome.adminEmail} (the password is printed above)`;
 }
 
-function databaseStep(outcome: Outcome, platform: NodeJS.Platform): string {
-  if (outcome.ownDatabase === "none") {
-    return composeUp(outcome.profiles, platform);
+function withoutDockerStep(hasJobs: boolean): string {
+  return hasJobs
+    ? "Your own PostgreSQL and Redis instead: set DATABASE_URL and REDIS_URL in .env, and leave out docker compose."
+    : "Your own PostgreSQL instead: set DATABASE_URL in .env, and leave out docker compose.";
+}
+
+function databaseSteps(outcome: Outcome, platform: NodeJS.Platform): string[] {
+  if (outcome.ownDatabase === "configured") {
+    return [START_OWN_DATABASE];
   }
-  return DATABASE_STEPS[outcome.ownDatabase];
+  const start = composeUp(outcome.profiles, platform);
+  return outcome.ownDatabase === "unconfigured"
+    ? [start, withoutDockerStep(outcome.hasJobs)]
+    : [start];
 }
 
 export function nextSteps(
@@ -93,7 +108,7 @@ export function nextSteps(
     steps.push("npm install");
   }
   if (!outcome.dockerUp && !outcome.migrated) {
-    steps.push(databaseStep(outcome, platform));
+    steps.push(...databaseSteps(outcome, platform));
   }
   if (!outcome.migrated) {
     steps.push("npx prisma migrate dev --name init");
@@ -108,7 +123,11 @@ export function nextSteps(
         : shellQuote(outcome.adminEmail, platform);
     steps.push(`npm run admin:create -- --email ${email}`);
   }
-  steps.push("npm run dev", openAppStep(outcome));
+  steps.push("npm run dev");
+  if (outcome.hasJobs) {
+    steps.push(WORKER_STEP);
+  }
+  steps.push(openAppStep(outcome));
   if (outcome.mailpitUrl !== null) {
     steps.push(`Emails: ${outcome.mailpitUrl} (mailpit)`);
   }
