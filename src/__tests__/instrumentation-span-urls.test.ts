@@ -28,11 +28,6 @@ import { register } from "@/instrumentation";
 import { removeDevtoolsSink } from "@/shared/lib/devtools/probe";
 import { clearProjectEnv } from "@/test/project-env";
 
-vi.mock("@/gato.config", async (importOriginal) => {
-  const { withProjectModulesDisabled } = await import("@/test/project-modules");
-  return withProjectModulesDisabled(await importOriginal());
-});
-
 vi.mock("next/headers", () => ({
   headers: () => {
     throw new Error("headers was called outside a request scope");
