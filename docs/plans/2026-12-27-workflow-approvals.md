@@ -1,6 +1,6 @@
 # Approvals, waiting list, deadlines and a generator for workflows: plan
 
-Status: **accepted** by the owner on 2026-12-27. Spec: [`2026-12-27-workflow-approvals.md`](../specs/2026-12-27-workflow-approvals.md) (D1 to D20). All five questions of the spec are answered with the recommendation.
+Status: **accepted** by the owner on 2026-12-27. Spec: [`2026-12-27-workflow-approvals.md`](../specs/2026-12-27-workflow-approvals.md) (D1 to D25). Questions 1 to 5 of the spec are answered with the recommendation. Fields on a transition, `check` and imported history (T11, T12) were added to the scope on the same day; their questions 6 to 8 are open.
 
 Base: `main` at `ad88c1ffa` (GatoJS 0.147.1, core 0.103.1, `workflows` 0.1.0, `gato-cli` 0.47.1, `gatoFormat` 27). Task mode: strict, because this is the GatoJS repository. No dependencies were installed for this plan: the code was read, nothing was run.
 
@@ -11,12 +11,15 @@ Integration branch: none. Each phase ends with a release that is useful alone.
 | Phase | Tasks | What the owner gets |
 | --- | --- | --- |
 | 1. Approvals | T1 to T4 | An invoice needs two people. "1 of 2" on the page, each decision in the history |
-| 2. Waiting for me | T5, T6 | The page `/waiting` |
-| 3. Mail and deadlines | T7, T8 | A digest with reminders, records that expire |
-| 4. Generator | T9 | `npx gato new workflow` |
-| 5. Proof and documentation | T10 | The whole thing in a generated project, documentation, release |
+| 2. Fields and conditions | T11, T12 | "Mark as paid" asks for a date and a method. A condition can read the database. An import can write old history |
+| 3. Waiting for me | T5, T6 | The page `/waiting` |
+| 4. Mail and deadlines | T7, T8 | A digest with reminders, records that expire |
+| 5. Generator | T9 | `npx gato new workflow` |
+| 6. Proof and documentation | T10 | The whole thing in a generated project, documentation, release |
 
-Phase 1 comes first because projects cannot build it well themselves: the race of two last approvals is easy to get wrong. If time is short, stop after any phase.
+Phase 1 comes first because projects cannot build it well themselves: the race of two last approvals is easy to get wrong. Phase 2 comes next because it needs no new `gatoFormat`, and the import plan needs its function. If time is short, stop after any phase.
+
+The extension adds two tasks (one L, one M) to the ten. T1 grows by two columns and stays M; T10 grows by a part of the fixture and the documentation and stays M. In total: 4 L, 8 M.
 
 ## Tasks
 
@@ -33,14 +36,16 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | T7 | Digest with reminders, personal switch | T6 | L | todo |
 | T8 | Automatic transition | T5 | M | todo |
 | T9 | `npx gato new workflow` | T5 | L | todo |
-| T10 | Generated project, documentation, release | T4, T7, T8, T9 | M | todo |
+| T10 | Generated project, documentation, release | T4, T7, T8, T9, T12 | M | todo |
+| T11 | Engine: `input`, `check`, imported history | T2 | L | todo |
+| T12 | Screens: fields in the dialog, kept values, imported rows | T3, T11 | M | todo |
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
 | 1 | T1 | Everything uses its types |
 | 2 | T2, T5 | Different files: engine, and generator |
-| 3 | T3, T8, T9 | T8 and T2 both edit `services/status-model.ts`, so T8 starts after T2 is merged |
-| 4 | T4, T6 | T6 needs the screens of T3 |
+| 3 | T3, T11, T8, T9 | T3 edits screens and reads, T11 the engine. T8 and T2 both edit `services/status-model.ts`, so T8 starts after T2 is merged. With at most two people: T3 and T11 first |
+| 4 | T4, T12, T6 | T12 and T4 need T3. T6 needs the screens of T3 |
 | 5 | T7 | |
 | 6 | T10 | |
 
@@ -74,8 +79,10 @@ One migration of the module, written in T1:
 ```prisma
 model StatusChange {
   // …
-  approvalRound String?  @map("approval_round")
-  approvalFor   String[] @default([]) @map("approval_for")
+  approvalRound  String?  @map("approval_round")
+  approvalFor    String[] @default([]) @map("approval_for")
+  keptValues     Json?    @map("kept_values")
+  importedAuthor String?  @map("imported_author")
 
   @@unique([organizationId, approvalRound, actorUserId])
 }
@@ -96,7 +103,7 @@ model WorkflowMailSetting {
 }
 ```
 
-Ordinary changes have an empty round. Postgres treats empty values as different, so the unique index does not touch them.
+Ordinary changes have an empty round. Postgres treats empty values as different, so the unique index does not touch them. `source` gets the third value `import`; the column is text, so this needs no migration.
 
 A project that uses `since` adds the field and `@@index([organizationId, status, statusSince])` itself. For existing records the documentation gives this SQL:
 
@@ -123,6 +130,15 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `errors.approval-not-needed` | Your approval is not needed here | Twoje zatwierdzenie nie jest tu potrzebne | T2 |
 | `errors.record-changed` | The record has changed in the meantime. Check it and try again | Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie | T2 |
 | `action-approval-recorded` | Approval recorded | Zapisano zatwierdzenie | T2 |
+| `errors.input-invalid` | Check the entered data | Sprawdź wprowadzone dane | T11 |
+| `errors.input-too-large` | The entered data is too long | Wprowadzone dane są za długie | T11 |
+| `field-required` | This field is required | To pole jest wymagane | T12 |
+| `field-invalid` | Check this value | Sprawdź tę wartość | T12 |
+| `field-choose` | Choose | Wybierz | T12 |
+| `value-yes` | Yes | Tak | T12 |
+| `value-no` | No | Nie | T12 |
+| `history-imported` | Imported | Import | T12 |
+| `history-author-unknown` | Unknown author | Nieznany autor | T12 |
 | `approval-progress` | {given} of {needed} | {given} z {needed} | T3 |
 | `toast-approval-saved` | Approval saved. Others still have to approve | Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby | T3 |
 | `history-approval` | Approval given: {transition} | Zatwierdzenie: {transition} | T3 |
@@ -171,6 +187,7 @@ Seams:
 8. Types: `since: "updatedAt"`, `since: "number"`, `covers: ["amonut"]`, `needs: () => ["invoices.unknown"]` and `approvals` without `covers` do not compile. All existing type tests pass unchanged.
 9. `restartWaiting` on a submitted invoice of ACME → `statusSince` is now, the status is the same, and there is no history row. For an invoice of another organization → `workflows.record-not-found`, nothing changed. Without `since` in the definition → throws `workflow requests.request: restartWaiting needs since`.
 10. All existing tests of `src/features/workflows` pass without a change.
+11. After the migration an old history row has `kept_values` and `imported_author` empty and `approval_for` `[]`.
 
 ### Mutations to kill
 
@@ -484,8 +501,10 @@ Work:
 - Skills `gato-new-module` (start with `npx gato new workflow`) and `gato-code-review` (a decision without a mark; a deadline without an index on `since`).
 - ADR (next free number): "Workflows are registered per feature for the waiting list, the digest and the deadlines". It says which part of D2 of the first plan it changes.
 - [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md): the non-goal about timers points here.
-- Repository `gatojs-docs`, page `modules/workflows`: approvals, `covers` and `restartWaiting`, "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" goes away, "Not enough approvers" and "New waiting for another reason" come in.
-- Screenshots of `/waiting`, the menu and the history with the `gato-ui-screenshots` skill, in English.
+- Repository `gatojs-docs`, page `modules/workflows`: approvals, `covers` and `restartWaiting`, "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers" and "New waiting for another reason" come in.
+- The same page: fields on a transition (the table of field kinds, a project form, what is kept and who reads it, fields together with approvals, callers without a screen), `check` next to `refuse`, and imported history. The part "throw in `onTransition` when the rule needs other tables" now shows `check`.
+- `gato-code-review`: `keep` with free text needs a reason; `check` only reads.
+- Screenshots of `/waiting`, the menu, a dialog with fields and the history with the `gato-ui-screenshots` skill, in English.
 
 ### Behaviors
 
@@ -502,11 +521,131 @@ Work:
 
 **Done when** a person who did not work on this builds the invoice example from the documentation page alone. Write down where they stopped.
 
+## T11. Engine: fields, `check` and imported history
+
+**Branch** `feat/workflow-transition-input` · Depends on: T2 · Status: todo · L · D21 to D25
+
+Versions: `workflows` minor.
+
+If the PR gets too large, `importStatusHistory` (behaviors 23 to 32) is a clean second PR of the same task.
+
+Seams:
+
+- `src/features/workflows/define-workflow.ts`, all optional:
+  - `WorkflowTransition.input?: TransitionInputDefinition<Schema>`: `{ schema; fields; keep? }` or `{ schema; form: "custom"; labels?; keep? }`. `labels` names the kept fields of a custom form for the history. `fields` has exactly the keys of the schema, `keep` only such keys, `options` exactly the values of the enum.
+  - `check?(tx, { record, input, organizationId, userId }): Promise<string | null>`.
+  - `onTransition` gets a fourth parameter `input`. Without `input` in the definition it is `undefined`.
+- `defineWorkflow` infers one schema per transition, in the way `defineJobs` infers one payload per job (`src/shared/lib/jobs/define-jobs.ts:91-117`).
+- `contracts/transition.schemas.ts`: `values: z.record(z.string().max(64), z.unknown()).optional()`, at most 10,000 characters as JSON (`workflows.input-too-large`). The event schema does not change.
+- `services/transition-values.ts` (new): `parsedValues(transition, module, values)` and `keptValues(transition, parsed)`.
+- `services/transition-fields.ts` (new, pure): `transitionFields(input): readonly TransitionField[]`, from `z.toJSONSchema(schema, { io: "input" })`. Definition checks and T12 use it.
+- `services/apply-transition.ts`, `services/status-history.ts` (`keptValues`), `testing.ts` (`missingWorkflowMessages` also reads field and option labels).
+- `import.ts` (new entry), `services/import-status-history.ts` (new): `importStatusHistory(tx, workflow, ctx: OrganizationJobContext, recordId, changes: readonly ImportedChange[]): Promise<void>`, `ImportedChange { from: string | null; to: string; transition?: string; reason?: string; at: Date; author: string | null }`.
+- `src/features/workflows/__tests__/history-import-callers.test.ts` (new, shipped): who may import `@/features/workflows/import`.
+
+The order in the engine: permission and impersonation, reason, `from`, **values**, update, `refuse`, **`check`**, history row, `onTransition`. With `approvals`: `check` runs after `refuse` and the comparison of the round, and again on the locked row of the last approval.
+
+The first hour is a throwaway check of the types. If TypeScript cannot infer the schema of each transition next to the other generic parameters, the fallback is a helper around one transition, `withInput(schema, (typed) => ({ … }))`. The behaviors stay the same.
+
+### Behaviors: fields
+
+The transition is `mark-paid` of the spec. PAY is a member with `invoices.mark-paid`; the invoice is `approved`.
+
+1. `values: { paidOn: "2027-03-05", method: "transfer", note: " ok " }` → `paid`. `onTransition` gets `{ paidOn: "2027-03-05", method: "transfer", note: "ok" }`. `kept_values` is `{ "paidOn": "2027-03-05", "method": "transfer" }`.
+2. No `values`, `{}`, `paidOn: "05.03.2027"` or `method: "cash"` → `workflows.input-invalid`. The status, the history and the invoice are unchanged, and there is no update query.
+3. A rule `.refine(…, "invoices.date-in-future")` fails → code `invoices.date-in-future`. A rule with the message `Too late` or `other.code` → `workflows.input-invalid`.
+4. `{ paidOn, method, organizationId: "<BETA>", extra: 1 }` → the hooks get only `paidOn` and `method`; nothing else is stored.
+5. `values` of 10,001 characters as JSON → `workflows.input-too-large`. Kept values of 4,001 characters → the same, nothing saved.
+6. `values` sent to `submit`, which has no `input` → the change works, `kept_values` is empty, the hook's fourth argument is `undefined`.
+7. A person without `invoices.mark-paid` sends wrong values → `core.denied`, not `workflows.input-invalid`.
+8. `onTransition` throws → no status, no history row, no kept values.
+9. The event, the webhook delivery, the audit row and the log lines of behavior 1 contain none of `2027-03-05`, `transfer` and `ok`.
+10. `runSystemTransition` with the values of 1 → `paid`, source `system`. Without values → `workflows.input-invalid`.
+11. `applyTransition` for three invoices with the same values, the second one already `paid`, each in its own transaction → two are changed, the second gets `workflows.status-changed`.
+12. Definition errors, each starting with `workflow invoices.invoice: `: `mark-paid cannot have input and approvals`; `expire is automatic and cannot have input`; `mark-paid cannot show field lines; use form: "custom"` (a `z.array`); `mark-paid cannot keep apiToken` (a name that looks like a secret).
+13. Types: a missing or unknown key in `fields`, an unknown key in `keep`, a missing option and `input.paidOnn` in `onTransition` do not compile. A definition without `input` has the same type as before, and all existing type tests pass unchanged.
+14. `missingWorkflowMessages` without the text `method-card` → `["method-card"]`.
+
+### Behaviors: `check`
+
+15. `check` returns `"invoices.open-credit-note"` → this code; the status is `approved`, no history row, `onTransition` not called.
+16. `check` returns `null` → the change works. It is called once, after `refuse`, before the history row.
+17. `refuse` returns a code → `check` is not called.
+18. `check` returns `undefined`, `true` or `""` → throws `workflow invoices.invoice: check of mark-paid must return an error code or null`; nothing is saved.
+19. `check` gets the status `approved` and the `updatedAt` from before the change; `input` is the cleaned values; `userId` is the person, and `null` in a job.
+20. `check` on `approve` of BIG refuses HEAD → no row. It passes for HEAD and then fails for FIN → the status stays `submitted`, HEAD's row stays, FIN has none.
+21. `availableTransitions` → never calls `check`, and makes no more queries than today.
+22. `refuse` keeps its signature. A workflow without `check` runs the same queries as before.
+
+### Behaviors: imported history
+
+The job runs for ACME and was started by OLA.
+
+23. Changes `null → draft` (2020-01-02, "J. Smith"), `draft → submitted` (2020-01-03, `null`), `submitted → approved` (2020-01-05, "A. Jones") for an approved invoice → 3 rows with these dates, `source` `import`, `imported_author` `J. Smith`, empty, `A. Jones`, and OLA as `actor_user_id`. No event, mail, audit row or call of a hook.
+24. The same call again → `workflows.history-exists`, still 3 rows. Two calls at the same moment → 3 rows.
+25. A record with a native history → `workflows.history-exists`.
+26. Outside a job, also with a made-up context → throws `importStatusHistory works only inside a job`.
+27. An invoice of BETA → `workflows.record-not-found`, no row.
+28. A date in the future, a date before the previous one, a gap (`draft → submitted`, then `approved → paid`), a first change with `from`, `from` equal to `to`, an unknown status, or a last status that is not the record's → `workflows.import-invalid`, no row. A `retired` status is accepted.
+29. Three changes with the date 2020-01-02 without a time → stored as `00:00:00.000`, `.001` and `.002`, shown in the given order.
+30. An author of 201 characters or a reason of 1,001 → `workflows.import-invalid`.
+31. `transitionInputSchema` drops `source`, `createdAt`, `at`, `author` and `importedAuthor`. A command that gets them writes a row with `source` `user`, the current time and an empty `imported_author`.
+32. A `"use server"` file, a route or a page that imports `@/features/workflows/import` → the shipped test names the file. A file in `services/jobs/` → allowed.
+
+The codes `workflows.history-exists` and `workflows.import-invalid` are for the report of an import. Their texts come in this task: "The record already has a history" / "Rekord ma już historię" and "The imported history is not valid" / "Importowana historia jest nieprawidłowa".
+
+### Mutations to kill
+
+- Values passed to the hooks before the schema; the schema skipped in a job; the size limits removed.
+- All values kept instead of those in `keep`; values added to the event or the audit row.
+- `check` not awaited, called before `refuse`, called after the history row, or its unknown result accepted.
+- `check` skipped for an approval that is not the last, or for the last one.
+- The job guard, the check for existing history or its lock removed; `organizationId` removed from that check.
+- `source` taken from the changes; the author written as an account.
+
+## T12. Screens: fields, kept values, imported rows
+
+**Branch** `feat/workflow-transition-fields` · Depends on: T3, T11 · Status: todo · M · D21, D22, D25
+
+Versions: `workflows` patch.
+
+Seams:
+
+- `contracts/status-view.types.ts`: `TransitionView.fields?: readonly TransitionFieldView[]` with `{ name; label; kind: "text" | "multiline" | "number" | "date" | "choice" | "checkbox"; required; minLength?; maxLength?; min?; max?; options? }`, and `customForm?: true`. `StatusHistoryRow.values?: readonly { label: string; text: string }[]`, `imported?: { author: string | null }`. `StatusHistoryActor` does not change, so a project that handles all its kinds still compiles.
+- `services/available-transitions.ts`, `services/queries/status-history-query.ts`.
+- `components/transition-reason-dialog.tsx`, `components/transition-fields.tsx` (new), `components/transition-actions.tsx`: `forms?: Record<string, ComponentType<TransitionFormProps>>`, `TransitionFormProps { values: Readonly<Record<string, unknown>>; onChange(values: Record<string, unknown>): void; disabled: boolean }`. `components/status-history.tsx`.
+
+### Behaviors
+
+1. PAY chooses "Mark as paid" → a dialog with a date, a choice and a text area, in the order of `fields`. Each has its label; the first two are marked as required.
+2. Confirm with nothing entered → "This field is required" at both fields, focus on the first one, the command is not called.
+3. A note of 501 characters → "Check this value". An empty note → the key `note` is not sent. An empty number is not sent as `0`.
+4. Confirm with valid values → the command gets `values: { paidOn: "2027-03-05", method: "transfer" }`.
+5. The server answers `invoices.open-credit-note` or `workflows.input-invalid` → a toast with the text, the dialog stays open with the values. `workflows.status-changed` → it closes, as today.
+6. A transition with fields and `reason: "required"` → one dialog with both.
+7. A checkbox that is not touched → `false` is sent.
+8. `forms={{ "mark-paid": PaymentFields }}` → the component is in the dialog, and what it gives to `onChange` is sent. While saving, `disabled` is `true`.
+9. `form: "custom"` without an entry in `forms` → development and tests: throws `TransitionActions needs a form for mark-paid`. Production: the action is not shown.
+10. A transition without `input` → the same `TransitionView` object, dialog and HTML as today; without a reason and `destructive` there is no dialog.
+11. The history of the paid invoice → "Payment date: Mar 5, 2027" and "Method: Transfer" under the row. The date does not shift in `America/New_York`. The note is not in the HTML.
+12. `true` → "Yes"; a field that was removed from the definition → its raw name and value; `<b>x</b>` is shown as text.
+13. An imported row → "J. Smith", the badge "Imported" and the original date. Without an author → "Unknown author". The name of OLA, who ran the import, is not shown.
+14. Service mode without a confirmation → the confirmation dialog comes after the fields, and the values are sent once.
+15. A screen reader gets the error of a field with the field; the dialog works with the keyboard and at 360 px.
+16. Browser: the fixture has `mark-paid` with a condition; PAY enters both values, is refused, removes the reason for the refusal, confirms again → "Paid", with the values in the history.
+
+### Mutations to kill
+
+- Values cleared after a refusal; empty text sent as `""`; the local check skipped.
+- Kept values shown without the check of the organization; the date formatted in the timezone of the server.
+- The person who ran the import shown as the author.
+
 ## Versions
 
 | Release after | Bumped | Stays |
 | --- | --- | --- |
 | T4 | `workflows` minor | core, `gatoFormat` 27, `gato-cli` |
+| T11, T12 | `workflows` minor | core, `gatoFormat` 27, `gato-cli` |
 | T5, T6 | `gatoFormat` 28, core minor, `gato-cli` minor, `create-gato-app` patch, `workflows` minor | |
 | T7, T8 | `workflows` minor | `gatoFormat` 28 |
 | T9, T10 | `gato-cli` minor, core patch | `gatoFormat` 28 |
@@ -522,9 +661,14 @@ Work:
 - **The unique index on a large history** blocks writes while it is built (D19).
 - **Format 28** needs `gato-cli`, `create-gato-app` and the core to be released together (ADR-119). It is the only step that touches all three.
 - **Unproven:** the counts, the lock and the generated types come from reading the code. T1 starts with a short throwaway check that `since`, `covers` and `where` can be typed from the Prisma types without slowing down the type check.
+- **Personal data in the history.** `keep` is a decision of the project, and everyone with access to the feature reads it. The default keeps nothing, and the review skill asks about free text.
+- **Types get heavy.** A schema per transition is a fifth generic parameter of `defineWorkflow`. T11 measures the type check before and after, and has a fallback.
+- **An import can still tell a wrong story.** The function checks the form of the history, not the truth. The badge "Imported" says where it comes from, and the person who ran it is stored.
 
 ## Known limits after this plan
 
+- One transition cannot have both `input` and `approvals`.
+- The menu and "Waiting for me" do not know the result of `check`.
 - An approval is given for ever in its round: a person cannot take back only their own.
 - A record that starts to wait for a person because somebody else left or lost a role is mailed with the reminder, not at once.
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
@@ -532,4 +676,4 @@ Work:
 
 ## Questions for the owner
 
-The five open questions are in the [spec](../specs/2026-12-27-workflow-approvals.md#open-questions), each with a recommendation. T5 to T8 need answer 1; T7 needs answer 2; T2 needs answer 3; T6 needs answer 4; T9 needs answer 5. T1 can start without any.
+Questions 1 to 5 of the [spec](../specs/2026-12-27-workflow-approvals.md#open-questions) are answered. Open, each with a recommendation there: 6 (no fields together with approvals), 7 (values are kept only when named) and 8 (an imported author is text). T11 needs all three. T1 to T9 do not depend on them.

@@ -1,8 +1,8 @@
 # Approvals, waiting list, deadlines and a generator for workflows: spec
 
-Date: 2026-12-27 · Status: accepted by the owner on 2026-12-27
+Date: 2026-12-27 · Status: accepted by the owner on 2026-12-27; extended the same day with fields on a transition, `check` and imported history (D21 to D25)
 
-The `workflows` module moves a record from one status to the next when one person decides. This spec adds four things to it: approvals by several people, one list of records that wait for me with an e-mail, deadlines, and `npx gato new workflow`. The owner put them into the 1.0 scope on 2026-12-27. The plan is [here](../plans/2026-12-27-workflow-approvals.md).
+The `workflows` module moves a record from one status to the next when one person decides. This spec adds approvals by several people, one list of records that wait for me with an e-mail, deadlines, `npx gato new workflow`, extra fields and an async condition on a transition, and history rows written by a data import. The owner put them into the 1.0 scope on 2026-12-27. The plan is [here](../plans/2026-12-27-workflow-approvals.md).
 
 ## Goals
 
@@ -12,11 +12,14 @@ The `workflows` module moves a record from one status to the next when one perso
 4. **Mail without spam.** A person gets at most one mail per run, and only when something new waits or a reminder is due.
 5. **Deadlines.** A reminder after N days in a status, and an automatic transition after N days.
 6. **A generator.** `npx gato new workflow` writes the files that the documentation asks people to copy today.
-7. **Nothing changes for others.** A workflow that uses none of this has the same types, queries, rows and screens as today.
+7. **Fields on a transition.** "Mark as paid" can ask for the date and the method, check them on the server and save them together with the status.
+8. **A condition that reads the database.** It runs in the transaction and refuses with an error code.
+9. **Imported history.** A data import can write old changes with their date and author. No public action can.
+10. **Nothing changes for others.** A workflow that uses none of this has the same types, queries, rows and screens as today.
 
 ## Non-goals
 
-After 1.0: import of an old history, an editor in the browser, a different workflow per organization, parallel branches or BPMN, substitutes, MCP write tools. [What we cut](#what-we-cut) lists the smaller things left out.
+After 1.0: an editor in the browser, a different workflow per organization, parallel branches or BPMN, substitutes, MCP write tools. [What we cut](#what-we-cut) lists the smaller things left out.
 
 ## Current state
 
@@ -44,12 +47,27 @@ Checked at `ad88c1ffa` (GatoJS 0.147.1, `workflows` 0.1.0).
 | `workflows` has no page and no link in the menu | verified | `src/features/workflows/module.ts` |
 | The planned archive will hide archived records from every query that does not mention `archivedAt` | verified | In the text of the archive plan of the same day (proposed, on another branch, no code yet): the Prisma client fills in the filter. This design never mentions `archivedAt`, so the list, the mail and the deadlines get it for free |
 
+Checked for the extension of 2026-12-27:
+
+| Claim | Status | Evidence or correction |
+| --- | --- | --- |
+| `refuse` gets the record and `{ userId }`, is not async, and has two callers: the engine and `availableTransitions` | verified | `src/features/workflows/define-workflow.ts:69-72`, `services/apply-transition.ts:91`, `services/available-transitions.ts:24` |
+| `refuse` could simply become async | wrong | Everything that is not a text counts as "allowed" (`services/transition-rules.ts:35-36`), so a promise would allow the change. The menu also calls it once per record and action |
+| `onTransition` has three parameters | verified | `define-workflow.ts:73-77`. A fourth one does not affect existing functions |
+| A reason sent to a transition without `reason` is dropped, not refused | verified | `services/apply-transition.ts:52-61` |
+| An error result can name the wrong field | wrong | `OperationResult` has one `error` and one `code`, no field errors (`src/shared/types/common.ts:1-6`) |
+| Zod can describe a schema as JSON Schema | verified | `z.toJSONSchema` is used in `src/shared/lib/mcp-tools/registry.ts:96` |
+| `source` is text, so a new value needs no migration | verified | `prisma/schema/workflows.prisma:10` |
+| No input of a caller can set `source`, the date or the author | verified | `services/status-history.ts:12-23`; `transitionInputSchema` has only the record, transition, `from` and reason |
+
 ## The design in short
 
 - `approvals` on a transition lists **permissions, one person for each**. The same permission twice means two different people.
 - Each approval is a row in the **existing history table**. The last one is the ordinary status change.
 - A record gets one date field, for example `statusSince`: when it entered its status. Approvals, the list, reminders and expiry all use it.
 - A feature **registers** its workflows in a new file `workflows.ts`. Only the waiting list, the mail and the deadlines need this.
+- A transition can have `input` (a Zod schema with labels) and `check` (async, in the transaction). `refuse` stays as it is.
+- Old history is written by a separate function that works only in a job.
 - The mail is a **digest**. One row per person remembers when the last one was sent.
 
 ## What a developer writes
@@ -192,6 +210,54 @@ progress: await approvalProgress(invoiceWorkflow, context, invoice, approvals),
 ```
 
 `<StatusBadge view={row.statusView} note={row.progress?.label} />` then shows "Submitted · 1 of 2". When one approval is enough, there is no count, and the screen looks as today.
+
+### Fields and a condition on a transition
+
+A second example. An approved invoice is marked as paid. The dialog asks for the date, the method and a note:
+
+```ts
+"mark-paid": {
+  from: ["approved"],
+  to: "paid",
+  permission: "invoices.mark-paid",
+  labelKey: "transition-mark-paid",
+  input: {
+    schema: z.object({
+      paidOn: z.iso.date(),
+      method: z.enum(["transfer", "card"]),
+      note: z.string().trim().max(500).optional(),
+    }),
+    fields: {
+      paidOn: { labelKey: "field-paid-on" },
+      method: {
+        labelKey: "field-method",
+        options: { transfer: "method-transfer", card: "method-card" },
+      },
+      note: { labelKey: "field-note", multiline: true },
+    },
+    keep: ["paidOn", "method"],
+  },
+  check: async (tx, { record, organizationId }) => {
+    const open = await tx.creditNote.count({
+      where: { invoiceId: record.id, organizationId, status: "open" },
+    });
+    return open > 0 ? "invoices.open-credit-note" : null;
+  },
+  onTransition: async (tx, { recordId }, { organizationId }, input) => {
+    await tx.invoice.updateMany({
+      where: { id: recordId, organizationId },
+      data: { paidOn: new Date(input.paidOn), paymentMethod: input.method },
+    });
+  },
+},
+```
+
+The command, the page and the list do not change. A caller without the dialog sends the same values:
+
+```ts
+{ recordId, transition: "mark-paid", from: "approved",
+  values: { paidOn: "2027-03-05", method: "transfer" } }
+```
 
 ## Decisions
 
@@ -385,11 +451,105 @@ It prints what it cannot do safely: the migration, `startWorkflow` in the create
 Alternatives: (a) one test that every label has a text in every language; (b) no test, only a hint.
 Recommendation: (a), with a note in ADR-105. The ban is there because a generated test of logic repeats the template's own assumptions. This one compares two files that people edit later, and a missing label does not stop the build. Tests of permissions, `refuse` and isolation stay hints for the `test-writer`.
 
+### Fields, conditions and imported history
+
+#### D21. Fields on a transition
+
+**Where they are declared.** On the transition, as `input: { schema, fields, keep }`. The schema is the only rule. It runs on the server in the engine, so it holds for every caller. The result is typed and goes to `check` and, as a fourth argument, to `onTransition`, in the transaction of the change. `refuse` does not get it, because the menu calls `refuse` before anybody has entered anything.
+
+`transitionInputSchema` gets one optional property, `values`, so the project's command stays as it is. Unknown fields are dropped. Values for a transition without `input` are ignored, as a reason is today. A wrong value gives `workflows.input-invalid`; if the message of the Zod rule is an error code of the feature, for example `invoices.date-in-future`, the person sees that text. All values together have at most 10,000 characters as JSON.
+
+**Which fields the dialog shows.** Alternatives: (a) a small fixed set, read from the schema; (b) a form builder; (c) no dialog, each project writes a form.
+Recommendation: (a), with (c) as the way out.
+
+| Schema | Field |
+| --- | --- |
+| `z.string()` | Text; with `multiline: true` a text area |
+| `z.number()`, `z.int()` | Number |
+| `z.iso.date()` | Date |
+| `z.enum([...])` | Choice; `options` has a text for each value |
+| `z.boolean()` | Checkbox |
+
+Required, the lengths and the limits of a number come from the schema through `z.toJSONSchema`, so nothing is written twice. The browser gets this description, not the schema: the definition file also holds server code. An amount of money is text with a pattern, not a number.
+
+For everything else, such as a file, a search for a record, a list of lines or fields that depend on each other, the project writes `form: "custom"` instead of `fields` and passes its own component:
+
+```tsx
+<TransitionActions … forms={{ "mark-paid": PaymentFields }} />
+```
+
+The component gets `{ values, onChange, disabled }` and is shown in the same dialog. The dialog keeps the reason, the buttons, the focus and service mode. The server uses the same schema. A schema that the table cannot show, without `form: "custom"`, is a definition error.
+
+#### D22. Are the values kept in the history?
+
+Alternatives: (a) nothing, unless the definition names the field in `keep`; (b) everything; (c) everything except fields marked as private.
+Recommendation: (a). Everyone who can open the feature reads the history, and people write names and bank details into free text. With (b) and (c) a forgotten mark publishes it. The project saves what it needs in its own model with `onTransition`; `keep` is for showing it next to the decision.
+
+- Kept values are in a new column `kept_values` (JSON) of the history row, after the schema has cleaned them. At most 4,000 characters; more is refused with `workflows.input-too-large`, not cut.
+- They live and disappear with the history of the record. To erase one value, a project updates the column itself; the documentation shows it.
+- `keep` refuses names that look like a secret, with the rule that logs use.
+- **No value ever goes into the event, a webhook, the audit log, the application log or the mail**, also when it is kept. This is the rule for the reason today.
+- The history shows label and value. A field that is no longer in the definition shows its raw name.
+
+#### D23. Fields and several approvals
+
+Alternatives: (a) not together: `input` and `approvals` on one transition are a definition error; (b) the first person enters the values, the others see and approve them, the last approval applies them; (c) each person enters values, and those of the last one count.
+Recommendation: (a) for 1.0. With (c) people approve something they never saw. (b) needs a place for unfinished values, a screen that shows them, and rules for a correction, and it would keep personal data that nobody has approved yet.
+
+What a project does instead covers both real cases:
+
+- **The values are what people approve.** Put `input` on `submit`. The author enters them, `onTransition` saves them in the record, and `covers` names the fields. Everybody then approves exactly these values, and a change makes the approvals invalid.
+- **The values belong to the time after the decision.** Put `input` on the next transition, as in `mark-paid`.
+
+On a refusal: if `submit` is refused by the schema, `refuse` or `check`, nothing is saved and the dialog stays open with the values. If somebody later **rejects** the record, the saved values stay in it, and the author corrects them and submits again. `reject` can have its own `input`, because one person makes it.
+
+`check` works with `approvals`: it runs for each approval, so the first person learns about the problem, not the last.
+
+**Callers without a screen.**
+
+| Caller | How |
+| --- | --- |
+| A job | `runSystemTransition` with `values`; the same schema and `check` |
+| Many records at once | The project calls the command, or `applyTransition`, for each record with the same `values`. Each record is checked on its own. The module has no bulk screen |
+| API key | The engine accepts a person's context or a job's, and a key is neither. An endpoint puts a job into the queue, as today. The values are checked in the job, so the endpoint checks them with the same schema first |
+| MCP | No write tools in 1.0. A later tool can use the schema as its input |
+| An automatic transition (`afterDays`) | Cannot have `input`: nobody enters it. Definition error |
+
+#### D24. An async condition: `check`
+
+Alternatives: (a) a new optional `check`; (b) `refuse` may return a promise; (c) only `onTransition`, which can already throw.
+Recommendation: (a). (b) breaks the menu, which calls `refuse` for each record, and is dangerous: today a promise counts as "allowed". (c) stays possible, but mixes "may I" with "do it", and each project has to know which error to throw.
+
+`check(tx, { record, input, organizationId, userId })` returns an error code or `null`. It runs after `refuse`, on the locked row, before the history row and `onTransition`. `record` is what `refuse` gets: the old status and the old `updatedAt`. `userId` is `null` in a job. A code undoes the whole change. Any other result, such as `undefined`, throws: a forgotten `return` must not allow a change. For an approval that is not the last, the record is read under the lock of the approvals, but its row is not locked; the last approval checks again.
+
+It only reads. The menu does not run it, because that would be a query for each row and action. So the action stays visible, and the person sees the reason after choosing it. For the same reason a record can be in "Waiting for me" although `check` would refuse it. What can be decided from the record alone belongs in `refuse`.
+
+`check` locks only the record. If two records compete for one thing, for example the last free place, the project locks the shared row in `check` or uses a unique constraint.
+
+#### D25. Imported history
+
+Alternatives: (a) one separate function that works only in an organization job; (b) optional date and author in `startWorkflow` and `applyTransition`; (c) the project writes to `status_changes` itself.
+Recommendation: (a). With (b) a command that passes its input on would let anybody forge a decision. (c) has no checks.
+
+`importStatusHistory(tx, workflow, ctx, recordId, changes)`, from `@/features/workflows/import`, not from `api`:
+
+- **Who may call it.** Only code in a job, with the context of an organization job; the same guard as `runSystemTransition`. A shipped test refuses an import of this file from a `"use server"` file, a route or a page. Who may start the job is the decision of the import command, in the separate import plan.
+- **`source` is `import`.** The function sets it. No parameter and no input schema has `source`.
+- **Date.** `created_at` is the original date. It must not be in the future.
+- **Author.** The original author is **text** in the new column `imported_author`, up to 200 characters, or empty. It is never linked to an account, so an import cannot say that a user of the app did something. `actor_user_id` is the person who ran the import. The history shows the author with the badge "Imported".
+- **Once per record.** It refuses a record that already has history. So a repeated import adds nothing, and nobody can slip an old row into a real history.
+- **A complete chain.** The first change has no `from`. Each next one starts where the last ended, dates do not go back, all statuses are declared (a `retired` one is fine), and the last one is the status of the record. Equal dates get one millisecond each, so that the order stays.
+- **No effects.** No permission check, `refuse`, `check`, `onTransition`, event or mail. Imported rows never count as approvals, because they have no round.
+
+The author's name is personal data without an account. It is deleted with the record's history. The import should leave it empty when the name is not needed. The import calls this function instead of `startWorkflow`. The function does not touch `since`; the import sets that field when it creates the record. Old records with an old date can then expire in the next run, which the documentation says.
+
+Mapping of files, preview, start and report of an import are in the separate plan.
+
 ### Data and texts
 
 #### D19. Migrations
 
-One migration for the module: two columns and a unique index on `status_changes`, and the table `workflow_mail_settings`. All of it comes in the first task, so a project migrates the module once. The columns have constant defaults, so Postgres does not rewrite the table. Building the index blocks writes to the history for a moment; on a very large table the project can create it concurrently by hand.
+One migration for the module: four columns (`approval_round`, `approval_for`, `kept_values`, `imported_author`) and a unique index on `status_changes`, and the table `workflow_mail_settings`. All of it comes in the first task, so a project migrates the module once. The columns are empty or have a constant default, so Postgres does not rewrite the table. Building the index blocks writes to the history for a moment; on a very large table the project can create it concurrently by hand.
 
 A project that uses `since` adds its field and index in a migration of its own.
 
@@ -415,6 +575,13 @@ Texts are keys in `en` and `pl` from the start, in `src/features/workflows/i18n/
 | A card on the dashboard, a number in the menu | Later |
 | A check that enough people hold a permission | See risks in the plan |
 
+| Fields together with `approvals` on one transition | Fields on `submit`, or on the step after the decision (D23) |
+| Default values in the dialog, for example today | A project form |
+| Files, record search, money and lists as shipped fields | A project form |
+| An error next to the wrong field from the server | The browser checks required fields and limits; the server gives one text |
+| Fields in a bulk change on the screen | One dialog per record; code can pass the same values to many |
+| Imported authors linked to accounts | Text only (D25) |
+
 ## Open questions
 
 1. [answered: yes] **A registry file `workflows.ts` per feature?** It reverses part of D2 of the first plan. Recommendation: yes (D8). Without it every project builds the list, the mail and the deadlines itself.
@@ -422,3 +589,6 @@ Texts are keys in `en` and `pl` from the start, in `src/features/workflows/i18n/
 3. [answered: yes] **Does one person fill only one place, also an owner who holds both permissions?** Recommendation: yes (D2). In a company with one active approver, `needs` must return one permission.
 4. [answered: yes] **No menu link from the module?** Recommendation: yes (D11). The other way, every project with `workflows` gets a new link after an update.
 5. [answered: yes] **May the generator write one test about texts?** It changes ADR-105. Recommendation: yes (D18).
+6. [open] **No `input` together with `approvals` in 1.0?** Recommendation: yes (D23). Fields on `submit` cover it honestly. Adding it later breaks nothing, because it is a definition error today.
+7. [open] **Values are not kept in the history unless the definition names them?** Recommendation: yes (D22).
+8. [open] **Is the author of an imported change only text, never an account?** Recommendation: yes (D25). Otherwise the history could say that a user of the app made a decision that nobody checked.
