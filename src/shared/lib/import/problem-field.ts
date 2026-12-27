@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+type Schema = z.core.$ZodType;
+
+const UNDECLARED = "*";
+
+function declaredSchema(
+  schema: Schema,
+  segment: PropertyKey,
+): Schema | undefined {
+  if (
+    schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodDefault
+  ) {
+    return declaredSchema(schema.unwrap(), segment);
+  }
+  if (schema instanceof z.ZodObject) {
+    const fields = new Map<PropertyKey, Schema>(Object.entries(schema.shape));
+    return fields.get(segment);
+  }
+  if (schema instanceof z.ZodArray && typeof segment === "number") {
+    return schema.element;
+  }
+  return undefined;
+}
+
+// WHY: a path can hold a key of the imported data, such as an email address in a record, so only
+// names from the schema and list indexes are shown. An unknown kind of schema declares nothing.
+export function problemField(
+  row: Schema,
+  path: readonly PropertyKey[],
+): string {
+  const shown: string[] = [];
+  let schema = row;
+  for (const segment of path) {
+    const declared = declaredSchema(schema, segment);
+    if (declared === undefined) {
+      return [...shown, UNDECLARED].join(".");
+    }
+    shown.push(String(segment));
+    schema = declared;
+  }
+  return shown.join(".");
+}

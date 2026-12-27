@@ -14,11 +14,11 @@ Core has `src/shared/lib/import/`. A project writes one file with steps (`define
 
 - **The rules of a job.** `runImport` works in the process of the script, inside the scopes of an organization job: no other organization, no User rows, no raw SQL. No worker and no Redis are needed. A step gets a full `OrganizationJobContext` as `ctx.job`.
 - **Who may run it.** The person given with `--actor` must be an active member of the organization with an owner or administrator role, or a project role based on `admin`. A superadmin without a membership is refused.
-- **A dry run is the default.** Every row is checked with its schema first. Then all steps run in one transaction that is rolled back. With `--apply` each row has its own transaction, the first error stops the run, and the next run continues, because existing rows are skipped.
-- **The target is typed.** `--apply` needs `--target <host>:<port>/<database>`, equal to the address in `DATABASE_URL`. The PostgreSQL driver itself says where it would connect, so the parameters `host` and `port` count too. When `PGPORT` is set and the address has no port, the import asks for the port.
+- **A dry run is the default.** Every row is checked with its schema first, and two rows of one step may not have the same source id. Then all steps run in one transaction that is rolled back. With `--apply` each row has its own transaction, the first error stops the run, and the next run continues, because existing rows are skipped. After each row one small query runs in its transaction, so a database error that a step swallowed fails that row.
+- **The target is typed.** `--apply` needs `--target <host>:<port>/<database>`, equal to the address the database client was created with (`clientDatabaseUrl` in `src/shared/lib/prisma.ts`), so a later change of `DATABASE_URL` cannot name another database. An address with an "@" after the host part is refused, because it can hold a part of the password. The PostgreSQL driver itself says where it would connect, so the parameters `host` and `port` count too. When `PGPORT` is set and the address has no port, the import asks for the port.
 - **Stable ids.** `importId` is a UUID of version 5 from the source, the organization, the type and the old id. A second run finds the first one without a mapping table.
 - **No side effects.** In the import scope `sendEmail` and `enqueueJob` throw `ImportSideEffectError`. `emitEvent` delivers nothing and is counted. `trackAudit` is counted in a dry run. In a real run the entries of a row are written after its transaction commits, and dropped when it fails.
-- **No values in the report.** It names the step, the row number, the field, the source id and the name of the error. Messages of Prisma, Zod and of steps can quote values, so they are not shown.
+- **No values in the report.** It names the step, the row number, the field, the source id and the name of the error, with the code of a Prisma known request error. A field shows only names declared by the row schema and list indexes. From the first other segment on it is `*`, for example for a key of a record. Fields below a kind of schema that the check does not know, such as a transform or a union, are `*` too. Messages of Prisma, Zod and of steps can quote values, so they are not shown.
 
 ## Rejected alternatives
 
@@ -37,11 +37,15 @@ Core has `src/shared/lib/import/`. A project writes one file with steps (`define
 - All rows of the source are in memory during the run.
 - An event or audit entry is not delivered later: a run that dropped it has only the count.
 - The scope covers the four functions above. A step that calls another service with `fetch` is not stopped.
+- An audit sink that queues a job is refused inside an import, because `enqueueJob` throws there. The failure is logged and the import continues.
+- Work that a step does not await can lose its audit entry.
+- The architecture test does not find a step that calls a helper which imports the database client.
+- Behind a connection pooler the address names the pooler and its database, which can differ from the real database name.
 
 ## Enforcement
 
 - `src/shared/lib/import/__tests__/`: ids, target, scope, side effects, and the runner on Postgres with two organizations.
-- `src/__tests__/architecture/import-steps-write-through-tx.test.ts`: a file with a step does not import `@/shared/lib/prisma`, because a write past `tx` survives the rollback.
+- `src/__tests__/architecture/import-steps-write-through-tx.test.ts`: a file with `defineImport` or `defineImportStep` does not import `@/shared/lib/prisma`, because a write past `tx` survives the rollback.
 - `scripts/lib/__tests__/import-cli.integration.test.ts`: the options, the target and the exit code.
 - The `critical` list of `mutation-gate.json` has the target, the scope and the runner.
 

@@ -271,7 +271,6 @@ async function main(): Promise<void> {
   try {
     process.exitCode = await importCommand(process.argv.slice(2), {
       definition: requestsImport,
-      databaseUrl: process.env.DATABASE_URL,
       readRows: async () => ({ requests: await readOldRequests() }),
       log: (line) => process.stdout.write(`${line}\n`),
       error: (line) => process.stderr.write(`${line}\n`),
@@ -284,11 +283,11 @@ async function main(): Promise<void> {
 void main();
 ```
 
-- Run it with `npx tsx`, `--organization <id>` and `--actor <user id>` (an owner or administrator of that organization). Without `--apply` it is a dry run: it saves nothing and prints the counts, the bad rows and the address of the database. `--apply` needs `--target <host>:<port>/<database>`, equal to that address.
-- `readRows` returns an object: the name of a step and its rows. Steps run in their order in `steps`, so a parent goes before its children, and `ctx.id("request", row.requestId)` gives the id of the parent.
+- Run it with `npx tsx`, `--organization <id>` and `--actor <user id>` (an owner or administrator of that organization). Without `--apply` it is a dry run: it saves nothing and prints the counts, the bad rows and the address of the database that the client uses. `--apply` needs `--target <host>:<port>/<database>`, equal to that address.
+- `readRows` returns an object: the name of a step and its rows. Two rows of one step with the same `id` are a problem. Steps run in their order in `steps`, so a parent goes before its children, and `ctx.id("request", row.requestId)` gives the id of the parent.
 - Return `"skipped"` for a row that exists. After an error correct the source and run the script again: saved rows stay and are skipped.
 - `ctx.userId(oldId)` reads the JSON file of `--users` (old id to user id). An unknown person is `null` and counted as `unknownAuthors`.
-- Write only through `tx`. A file with a step must not import `@/shared/lib/prisma`; the architecture test `import-steps-write-through-tx` names it.
+- Write only through `tx`. A file with `defineImport` or `defineImportStep` must not import `@/shared/lib/prisma`; the architecture test `import-steps-write-through-tx` names it.
 - A step runs under the rules of an organization job: no other organization, no User rows, no raw SQL.
 - `sendEmail`, `enqueueJob` and `ctx.job.enqueue` throw. Events reach no subscriber and no webhook. Audit entries are written after the row is saved. Nothing stops a `fetch` to another service, so do not call one.
 - The report has no values of rows. Set `createdAt` and `updatedAt` from the source, and sort lists by `createdAt`, because imported ids are not ordered by time.

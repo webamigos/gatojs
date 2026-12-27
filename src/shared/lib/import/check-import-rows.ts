@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ImportDefinition, ImportStep } from "./define-import";
 import { ImportRefusedError } from "./import-refused-error";
+import { problemField } from "./problem-field";
 
 export type ImportRows = Readonly<Record<string, readonly unknown[]>>;
 
@@ -44,24 +45,16 @@ function sourceIdOf(source: unknown): string | null {
   return rowWithId.safeParse(source).data?.id ?? null;
 }
 
-async function checkRow(
-  step: ImportStep,
+function schemaProblems(
+  { name, row: schema }: ImportStep,
   row: number,
-  source: unknown,
-): Promise<CheckedRows> {
-  const parsed = await step.row.safeParseAsync(source);
-  if (parsed.success) {
-    return {
-      rows: [{ step, row, sourceId: sourceIdOf(source), data: parsed.data }],
-      problems: [],
-    };
-  }
-  const problems = parsed.error.issues.map((issue) => ({
-    step: step.name,
+  { issues }: z.ZodError,
+): ImportProblem[] {
+  return issues.map(({ path }) => ({
+    step: name,
     row,
-    field: issue.path.join("."),
+    field: problemField(schema, path),
   }));
-  return { rows: [], problems };
 }
 
 export async function checkImportRows(
@@ -70,13 +63,26 @@ export async function checkImportRows(
 ): Promise<CheckedRows> {
   const rowsByStep = new Map(Object.entries(source));
   assertKnownSteps(definition, rowsByStep.keys());
-  const checked: CheckedRows = { rows: [], problems: [] };
+  const rows: CheckedRow[] = [];
+  const problems: ImportProblem[] = [];
   for (const step of definition.steps) {
-    for (const [index, row] of (rowsByStep.get(step.name) ?? []).entries()) {
-      const { rows, problems } = await checkRow(step, index + 1, row);
-      checked.rows.push(...rows);
-      checked.problems.push(...problems);
+    const usedIds = new Set<string>();
+    for (const [index, value] of (rowsByStep.get(step.name) ?? []).entries()) {
+      const row = index + 1;
+      const sourceId = sourceIdOf(value);
+      if (sourceId !== null) {
+        if (usedIds.has(sourceId)) {
+          problems.push({ step: step.name, row, field: "id" });
+        }
+        usedIds.add(sourceId);
+      }
+      const parsed = await step.row.safeParseAsync(value);
+      if (parsed.success) {
+        rows.push({ step, row, sourceId, data: parsed.data });
+      } else {
+        problems.push(...schemaProblems(step, row, parsed.error));
+      }
     }
   }
-  return checked;
+  return { rows, problems };
 }

@@ -11,17 +11,22 @@ function unreadable(): ImportRefusedError {
   );
 }
 
-function addressWithoutUser(url: string): URL {
+// WHY: a "/", "?" or "#" in a password that is not percent-encoded ends the host part early, and
+// the rest of the password, with the "@" after it, moves behind the host.
+function holdsRestOfPassword({ pathname, search, hash }: URL): boolean {
+  return `${pathname}${search}${hash}`.includes("@");
+}
+
+function readAddress(url: string): URL {
   const address = URL.parse(url);
   if (
     address === null ||
     !POSTGRES_PROTOCOLS.includes(address.protocol) ||
-    address.pathname.length <= 1
+    address.pathname.length <= 1 ||
+    holdsRestOfPassword(address)
   ) {
     throw unreadable();
   }
-  address.username = "";
-  address.password = "";
   return address;
 }
 
@@ -31,16 +36,18 @@ function namesPort({ port, searchParams }: URL): boolean {
 
 // WHY: the driver has its own rules for the host, the port and their parameters and variables,
 // so the driver itself says which server it would use. A new client does not connect.
-function driverConnection({ href }: URL): Client {
+function driverConnection({ host, pathname, search }: URL): Client {
   try {
-    return new Client({ connectionString: href });
+    return new Client({
+      connectionString: `postgresql://${host}${pathname}${search}`,
+    });
   } catch {
     throw unreadable();
   }
 }
 
 export function databaseTarget(url: string): string {
-  const address = addressWithoutUser(url);
+  const address = readAddress(url);
   if (!namesPort(address) && process.env.PGPORT) {
     throw new ImportRefusedError(
       "port-missing",

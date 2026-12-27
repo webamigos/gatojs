@@ -3,7 +3,6 @@ import { isSuspended } from "@/shared/lib/auth/account-status";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
 import { resolveMemberRole } from "@/shared/lib/auth/role-catalog";
 import { ORG_ROLES } from "@/shared/lib/auth/roles";
-import { errorNameOf } from "@/shared/lib/error-name";
 import { isId, newId } from "@/shared/lib/ids";
 import {
   enqueueJob,
@@ -26,6 +25,7 @@ import type {
   ImportStepContext,
   ImportTransaction,
 } from "./define-import";
+import { importErrorName } from "./import-error-name";
 import { importId } from "./import-id";
 import { ImportRefusedError } from "./import-refused-error";
 import {
@@ -102,10 +102,7 @@ async function mayImport(
   }
   const member = await prisma.member.findFirst({
     where: { organizationId, userId },
-    select: {
-      role: true,
-      user: { select: { banned: true, banExpires: true } },
-    },
+    select: { role: true, user: true },
   });
   return (
     member !== null &&
@@ -167,6 +164,18 @@ function stepContext(
   };
 }
 
+// WHY: after a database error that a step swallowed, Postgres refuses every further query of the
+// transaction. This query makes the row that caused it fail, before the row is counted.
+async function assertTransactionWorks(
+  tx: ImportTransaction,
+  organizationId: string,
+): Promise<void> {
+  await tx.organization.findUnique({
+    where: { id: organizationId },
+    select: { id: true },
+  });
+}
+
 async function writeUntilFailure(
   rows: readonly CheckedRow[],
   report: ImportReport,
@@ -180,7 +189,7 @@ async function writeUntilFailure(
         step: row.step.name,
         row: row.row,
         sourceId: row.sourceId,
-        error: errorNameOf(error),
+        error: importErrorName(error),
       };
     }
   }
@@ -251,7 +260,11 @@ export async function runImport(
 
   const job = jobContext(input, timezone);
   const ctx = stepContext(definition.key, input, job, report);
-  const write: WriteRow = (tx, { step, data }) => step.write(tx, data, ctx);
+  const write: WriteRow = async (tx, { step, data }) => {
+    const result = await step.write(tx, data, ctx);
+    await assertTransactionWorks(tx, organizationId);
+    return result;
+  };
 
   return runInOrganizationScope(organizationId, () =>
     runInJobScope(() =>

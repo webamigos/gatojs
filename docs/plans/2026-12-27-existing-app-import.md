@@ -205,11 +205,11 @@ The scope store is on `globalThis`, like the job scope. The four functions behav
 
 - `importId`: SHA-1 of the RFC 9562 URL namespace and the text `JSON.stringify([source, organizationId ?? null, type, id])`. `organizationId` is optional, for people. `ctx.id` uses the `key` of the import as the source.
 - `rows` is an object: the name of a step → its rows. `users` is an object: old id → user id. `dryRun` is `true` when it is left out.
-- The report: `{ dryRun, created, skipped, problems: [{ step, row, field }], failure: { step, row, sourceId, error } | null, eventsDropped, auditDropped, unknownAuthors }`. Rows count from 1. `sourceId` is the `id` of the row, or `null` without one. `error` is only the name of the error, because messages of Prisma and of steps quote values.
+- The report: `{ dryRun, created, skipped, problems: [{ step, row, field }], failure: { step, row, sourceId, error } | null, eventsDropped, auditDropped, unknownAuthors }`. Rows count from 1. `sourceId` is the `id` of the row, or `null` without one. `error` is only the name of the error, with the code of a Prisma known request error, because messages of Prisma and of steps quote values.
 - A refusal throws `ImportRefusedError` with `reason`: `target-missing`, `target-mismatch`, `port-missing`, `unknown-organization`, `actor-not-allowed`, `unknown-step`. An error in a row does not throw: it is in `failure`.
 - `trackAudit` in a real run collects the entry in the import scope, and the runner writes it after the commit. An entry in `runInImportScope` without the runner (T4) is written at the latest when the scope ends.
 - `databaseTarget` reads the parameters `host` and `port` too, because the PostgreSQL driver connects there and not to the host before the `?`.
-- `scripts/lib/import-cli.ts` exports `importCommand(argv, { definition, databaseUrl, readRows, log, error })` → the exit code. It checks the target before it calls `readRows`.
+- `scripts/lib/import-cli.ts` exports `importCommand(argv, { definition, readRows, log, error })` → the exit code. It reads the address from `clientDatabaseUrl` of `src/shared/lib/prisma.ts`. It checks the target before it calls `readRows`.
 - `scripts/lib/architecture/import-steps.ts` exports `findImportStepViolations(root)`. Test files may use the client.
 - `EXTENSION_POINTS.md` is generated and has no section for library functions, so the import is described in the skill `gato-extend` and in the ADR instead.
 - `npm run test:mutation:task` runs unit tests only, and most tests of `run-import.ts` need Postgres. So `src/shared/lib/import/run-import.ts` goes into `mutate` of `stryker.integration.config.json`.

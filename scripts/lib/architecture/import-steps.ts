@@ -6,7 +6,7 @@ import { valueImports, WHOLE_MODULE } from "./source-imports";
 const SCANNED_DIRECTORIES = ["src", "scripts"];
 const CLIENT_MODULE = "src/shared/lib/prisma";
 const DEFINE_MODULE = "src/shared/lib/import/define-import";
-const STEP_FUNCTIONS = ["defineImportStep", WHOLE_MODULE];
+const STEP_FUNCTIONS = ["defineImport", "defineImportStep", WHOLE_MODULE];
 
 function definesStep(file: string, source: string): boolean {
   return parse(file, source)
@@ -35,6 +35,6 @@ export function findImportStepViolations(root: string): string[] {
     .filter((file) => isViolation(root, file))
     .map(
       (file) =>
-        `${file} defines an import step and imports @/shared/lib/prisma. A step writes only through its tx: any other write survives the rollback of a dry run.`,
+        `${file} defines an import or a step of one and imports @/shared/lib/prisma. A step writes only through its tx: any other write survives the rollback of a dry run.`,
     );
 }

@@ -27,5 +27,5 @@ export function importId({
   return withVersion5(digest)
     .toString("hex")
     .slice(0, UUID_LENGTH)
-    .replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+    .replace(/(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
 }

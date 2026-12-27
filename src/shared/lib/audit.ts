@@ -106,7 +106,9 @@ function withDefaultOrigin(event: AuditEvent): AuditEvent {
   }
   const origin = principalAuditOrigin();
   if (origin.channel === undefined) {
-    return isInJobScope() ? { ...event, channel: "SYSTEM" } : event;
+    return isInJobScope() || currentImport() !== undefined
+      ? { ...event, channel: "SYSTEM" }
+      : event;
   }
   return isAccountAuditEvent(event)
     ? { ...event, channel: origin.channel }

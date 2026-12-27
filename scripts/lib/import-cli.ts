@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { errorNameOf } from "@/shared/lib/error-name";
 import type { ImportRows } from "@/shared/lib/import/check-import-rows";
 import type { ImportDefinition } from "@/shared/lib/import/define-import";
+import { importErrorName } from "@/shared/lib/import/import-error-name";
 import { ImportRefusedError } from "@/shared/lib/import/import-refused-error";
 import {
   assertImportTarget,
@@ -11,6 +11,7 @@ import {
 } from "@/shared/lib/import/import-target";
 import { runImport, type ImportReport } from "@/shared/lib/import/run-import";
 import { idSchema } from "@/shared/lib/ids";
+import { clientDatabaseUrl } from "@/shared/lib/prisma";
 
 const USAGE =
   "Usage: --organization <id> --actor <user id> [--users <file>] [--target <host>:<port>/<database>] [--apply]";
@@ -19,7 +20,6 @@ const usersSchema = z.record(z.string(), idSchema);
 
 export interface ImportCommandOptions {
   definition: ImportDefinition;
-  databaseUrl: string | undefined;
   readRows: () => Promise<ImportRows>;
   log: (line: string) => void;
   error: (line: string) => void;
@@ -104,18 +104,18 @@ function errorLines({ problems, failure }: ImportReport): string[] {
 
 async function runCommandLine(
   argv: string[],
-  { definition, databaseUrl, readRows, log, error }: ImportCommandOptions,
+  { definition, readRows, log, error }: ImportCommandOptions,
 ): Promise<number> {
   const args = parseImportArguments(argv);
-  if (!databaseUrl) {
+  if (!clientDatabaseUrl) {
     throw new ImportCommandError(
       "DATABASE_URL is not set, so no database was contacted.",
     );
   }
   if (args.apply || args.target !== undefined) {
-    assertImportTarget(databaseUrl, args.target);
+    assertImportTarget(clientDatabaseUrl, args.target);
   }
-  log(`Database: ${databaseTarget(databaseUrl)}`);
+  log(`Database: ${databaseTarget(clientDatabaseUrl)}`);
   log(args.apply ? "Import" : "Dry run: nothing is saved without --apply");
 
   const report = await runImport(definition, {
@@ -136,7 +136,7 @@ function messageOf(error: unknown): string {
   return error instanceof ImportRefusedError ||
     error instanceof ImportCommandError
     ? error.message
-    : `The import failed: ${errorNameOf(error)}`;
+    : `The import failed: ${importErrorName(error)}`;
 }
 
 export async function importCommand(
