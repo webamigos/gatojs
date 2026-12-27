@@ -148,7 +148,7 @@ export default defineGatoConfig({
 ## Dev console tabs
 
 A module adds a tab to the development console from `src/features/<x>/devtools.ts`:
-`export const devtoolsTabs = [defineDevtoolsTab({ id: "<x>.<name>", priority, label, kinds: ["<x>.<kind>"], component: () => import("./devtools/<name>-tab") })]`
+`export const devtoolsTabs = [defineDevtoolsTab({ id: "<x>.<name>", priority, label, labelKey?, kinds: ["<x>.<kind>"], component: () => import("./devtools/<name>-tab") })]`
 (`defineDevtoolsTab` is in `@/features/devtools/contracts/devtools-tabs`). The component is a `"use client"` file with a default export
 taking `{ entries, snapshot }`. Record with `devtoolsProbe.record("<x>.<kind>", () => data)` from `@/shared/lib/devtools/probe`
 (`useDevtoolsRecordOnce` in client code); it does nothing without a console and a throw in the builder never reaches your code. Then

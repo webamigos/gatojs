@@ -21,12 +21,12 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.103.2"],
+    ["core", "0.104.0"],
     ["audit-logs", "0.14.1"],
     ["api-keys", "0.10.6"],
-    ["uploads", "0.14.2"],
-    ["storage", "0.4.1"],
-    ["jobs", "0.15.15"],
+    ["uploads", "0.14.3"],
+    ["storage", "0.5.0"],
+    ["jobs", "0.15.16"],
   ])(
     "has %s at %s in its manifest and in the repository's state",
     (name, version) => {
@@ -41,7 +41,7 @@ describe("the versions of the user events release", () => {
     ["api-keys", ">=0.102.0"],
     ["uploads", ">=0.93.0"],
     ["storage", ">=0.93.0"],
-    ["jobs", ">=0.103.0"],
+    ["jobs", ">=0.104.0"],
     ["legal", ">=0.91.2"],
   ])(
     "%s requires core %s in its manifest and in the repository's state",
@@ -79,9 +79,9 @@ describe("the versions of the user events release", () => {
     expect(json("packages/gato-cli/package.json").version).toBe("0.47.1");
   });
 
-  it("has create-gato-app at 0.6.27 pinning gato-cli 0.47.1", () => {
+  it("has create-gato-app at 0.6.28 pinning gato-cli 0.47.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.27");
+    expect(creator.version).toBe("0.6.28");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
       "0.47.1",
     );
@@ -94,7 +94,7 @@ describe("the versions of the user events release", () => {
     >;
     expect(packages["packages/env"].version).toBe("0.11.1");
     expect(packages["packages/gato-cli"].version).toBe("0.47.1");
-    expect(packages["packages/create-gato-app"].version).toBe("0.6.27");
+    expect(packages["packages/create-gato-app"].version).toBe("0.6.28");
     expect(
       packages["packages/create-gato-app"].dependencies?.["gato-cli"],
     ).toBe("0.47.1");

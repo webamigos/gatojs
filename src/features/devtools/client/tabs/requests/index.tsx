@@ -9,6 +9,7 @@ import {
   requestChildRow,
   requestChildren,
   requestRows,
+  statusTone,
   type RequestDetail,
   type RequestRow,
 } from "../../../contracts/views/requests";
@@ -68,17 +69,18 @@ function RequestTitle({ row }: { row: RequestRow }) {
     );
   }
   const tone = methodTone(row.method);
+  const name = row.toolName ?? row.commandKey;
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
+    <span className="flex min-w-0 flex-[1_1_12rem] items-center gap-2">
       <Badge variant={tone} data-tone={tone} className="font-mono">
         {row.method}
       </Badge>{" "}
       <span className="min-w-0 wrap-anywhere font-mono text-xs text-foreground">
         {row.path}
       </span>
-      {row.commandKey === null ? null : (
+      {name === null ? null : (
         <span className="min-w-0 wrap-anywhere font-mono text-xs text-muted-foreground">
-          {` · ${row.commandKey}`}
+          {` · ${name}`}
         </span>
       )}
     </span>
@@ -114,7 +116,7 @@ function RequestItem({
       >
         <RequestTitle row={row} />
         {row.detail === null ? null : (
-          <span className="text-xs text-muted-foreground">
+          <span className="min-w-0 wrap-anywhere text-xs text-muted-foreground">
             {detailText(row.detail)}
           </span>
         )}
@@ -123,7 +125,8 @@ function RequestItem({
         ) : null}
         {row.status === null ? null : (
           <Badge
-            variant="secondary"
+            variant={statusTone(row.status)}
+            data-tone={statusTone(row.status)}
             aria-label={t("statusLabel", { status: row.status })}
           >
             {row.status}

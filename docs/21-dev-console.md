@@ -37,7 +37,10 @@ record, and each tab filters to the page you are looking at until you switch "Th
 | Slots       | each slot, its contributions in order, and the overrides applied                                                                                                                                         |
 | Settings    | the shortcut, hiding the floating button, the "this page only" filter                                                                                                                                    |
 
-A module can add its own tabs ([`21b`](21b-dev-console-usage.md#a-tab-for-your-module)).
+Installed modules add their tabs before Settings: Jobs (enqueued jobs and queue counts), Mail (sent mail with a preview), Services
+(calls of external services) and MCP (tool calls of AI apps: tool, app, scope, organization, outcome and time, never the arguments or
+the result). Your modules can add their own ([`21b`](21b-dev-console-usage.md#a-tab-for-your-module)). Work done by the jobs worker is not
+in the console: look at the worker's terminal.
 
 The panel can be maximised, resized and cleared. "Pause view" freezes what the panel shows; the stream keeps filling the buffer, and
 "Resume view" shows what arrived. A tab that fails to render shows its error and leaves the rest of the panel working. A malformed
@@ -46,7 +49,7 @@ entry is skipped, never thrown at the tab.
 ### The pop-out
 
 The pop-out button opens `/gato-devtools` in its own window (`popup,width=1100,height=640`, named `gato-devtools`, so a second click
-focuses it). While it is open the docked panel closes and the button shows a "popped out" state. The pop-out opens its own stream, so
+focuses it). It has the same tabs as the panel, without "This page only". While it is open the docked panel closes and the button shows a "popped out" state. The pop-out opens its own stream, so
 reloading the app tab does not stop it. Entries recorded in the browser (slots, client overrides) reach it over
 `BroadcastChannel("gato-devtools")`; the pop-out drops a message from another epoch or with an unknown shape and redacts the entry
 again on receipt. If the browser blocks the window the panel says "Pop-up blocked".
@@ -103,7 +106,7 @@ Redaction runs before an entry enters the buffer (`src/shared/lib/redaction/`):
   (compared lower-cased, without `_` and `-`) becomes `"[REDACTED]"` at any depth;
 - a string equal to the value of a secret-named environment variable or of `DATABASE_URL` becomes `"[REDACTED:<NAME>]"`;
   credentials in a URL and JWT-shaped strings are replaced;
-- depth is limited to 6, arrays to 50 items, strings to 2 000 characters and an entry to 32 KB.
+- depth is limited to 6, arrays to 50 items, strings to 2 000 characters (the HTML of a mail: 24 000) and an entry to 32 KB.
 
 The console has no write path: it creates a session and clears your own buffer, and calls no command. The one database read it makes
 is the guard state in the Context tab, through `getOrgContext()`.

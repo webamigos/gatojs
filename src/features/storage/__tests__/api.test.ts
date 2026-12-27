@@ -85,6 +85,43 @@ describe("api scoped calls over the configured provider", () => {
     ]);
   });
 
+  it("lists and deletes the files of one organization under a path", async () => {
+    const api = await loadApi();
+    const org1 = api.organizationScope({ organizationId: "org1" });
+    const org2 = api.organizationScope({ organizationId: "org2" });
+    const write = (scope: typeof org1, key: string) =>
+      api.putObject(scope, key, bytes("abc"), "text/csv");
+    await write(org1, "orgs/org1/exports/rec1/a.csv");
+    await write(org1, "orgs/org1/exports/rec1/b.csv");
+    await write(org1, "orgs/org1/exports/rec10/c.csv");
+    await write(org2, "orgs/org2/exports/rec1/d.csv");
+
+    const page = await api.listObjects(org1, "exports", { under: "rec1" });
+    const rest = await api.listObjects(org1, "exports", {
+      under: "rec1",
+      cursor: "orgs/org1/exports/rec1/a.csv",
+    });
+
+    expect(page.items.map(({ key, size }) => ({ key, size }))).toEqual([
+      { key: "orgs/org1/exports/rec1/a.csv", size: 3 },
+      { key: "orgs/org1/exports/rec1/b.csv", size: 3 },
+    ]);
+    expect(rest.items.map((item) => item.key)).toEqual([
+      "orgs/org1/exports/rec1/b.csv",
+    ]);
+    await expect(
+      api.deleteObjectsUnder(org1, "exports", ""),
+    ).rejects.toBeInstanceOf(api.InvalidStorageKeyError);
+    expect(await api.deleteObjectsUnder(org1, "exports", "rec1")).toBe(2);
+    expect(await api.deleteObjectsUnder(org1, "exports", "rec1")).toBe(0);
+    expect(
+      (await api.listObjects(org1, "exports")).items.map((item) => item.key),
+    ).toEqual(["orgs/org1/exports/rec10/c.csv"]);
+    expect(
+      (await api.listObjects(org2, "exports")).items.map((item) => item.key),
+    ).toEqual(["orgs/org2/exports/rec1/d.csv"]);
+  });
+
   it("exposes the key helpers and error classes", async () => {
     const api = await loadApi();
 

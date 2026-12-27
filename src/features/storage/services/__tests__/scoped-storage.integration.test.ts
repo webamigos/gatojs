@@ -79,7 +79,7 @@ async function wipe(provider: ObjectStorage): Promise<void> {
   await mkdir(localRoot, { recursive: true });
   let cursor: string | undefined;
   do {
-    const page = await provider.list("", cursor);
+    const page = await provider.list("", { cursor });
     await Promise.all(page.items.map((item) => provider.delete(item.key)));
     cursor = page.cursor;
   } while (cursor);
@@ -273,7 +273,9 @@ describe.each(["local", "s3"] as const)("scoped storage on %s", (name) => {
     const first = await storage.listObjects(O1, "bulk");
     expect(first.items).toHaveLength(1000);
     expect(first.cursor).toBeDefined();
-    const second = await storage.listObjects(O1, "bulk", first.cursor);
+    const second = await storage.listObjects(O1, "bulk", {
+      cursor: first.cursor,
+    });
 
     expect(second.items.map((item) => item.key)).toEqual([
       "orgs/org1/bulk/1000.txt",

@@ -30,9 +30,9 @@ export function createStorageRecorder() {
   function recordingProvider(provider: Provider): Provider {
     return {
       ...provider,
-      async listPrefixes(prefix, cursor) {
-        listPrefixesCalls.push({ prefix, cursor });
-        const page = await provider.listPrefixes(prefix, cursor);
+      async listPrefixes(prefix, options) {
+        listPrefixesCalls.push({ prefix, cursor: options?.cursor });
+        const page = await provider.listPrefixes(prefix, options);
         hooks.afterListPrefixes?.();
         return page;
       },
@@ -82,9 +82,9 @@ export function createStorageRecorder() {
     storageApi(actual: Api): Api {
       return {
         ...actual,
-        async listObjects(scope, namespace, cursor) {
-          listCalls.push({ scope, namespace, cursor });
-          return actual.listObjects(scope, namespace, cursor);
+        async listObjects(scope, namespace, options) {
+          listCalls.push({ scope, namespace, cursor: options?.cursor });
+          return actual.listObjects(scope, namespace, options);
         },
         async deleteObject(scope, key) {
           await actual.deleteObject(scope, key);

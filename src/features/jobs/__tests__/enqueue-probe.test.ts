@@ -116,7 +116,7 @@ describe("enqueue probe: via", () => {
           job: "jobs.fixture-report",
           organizationId: "org-1",
           via: "direct",
-          jobKey: null,
+          deduplicationId: null,
         },
       },
     ]);
@@ -138,7 +138,7 @@ describe("enqueue probe: via", () => {
           job: "jobs.fixture-report",
           organizationId: "org-1",
           via: "outbox",
-          jobKey: null,
+          deduplicationId: null,
         },
       },
     ]);
@@ -159,7 +159,7 @@ describe("enqueue probe: via", () => {
           job: "jobs.fixture-report",
           organizationId: "org-2",
           via: "outbox",
-          jobKey: null,
+          deduplicationId: null,
         },
       },
     ]);
@@ -181,7 +181,7 @@ describe("enqueue probe: runtime without a via", () => {
           job: "jobs.fixture-report",
           organizationId: "org-1",
           via: "outbox",
-          jobKey: null,
+          deduplicationId: null,
         },
       },
     ]);
@@ -204,7 +204,7 @@ describe("enqueue probe: record contents", () => {
           job: "jobs.fixture-report",
           organizationId: "org-1",
           via: "direct",
-          jobKey: "report-42",
+          deduplicationId: "report-42",
         },
       },
     ]);
@@ -235,7 +235,7 @@ describe("enqueue probe: record contents", () => {
     expect(recorded[0].data).toMatchObject({
       job: "jobs.outbox-prune",
       via: "direct",
-      jobKey: null,
+      deduplicationId: null,
     });
   });
 });

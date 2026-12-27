@@ -37,6 +37,13 @@ function scopePrefix(scope: StorageScope): string {
   return `${ORGANIZATION_PREFIX}/${scope.organizationId}`;
 }
 
+function isValidPath(prefix: string, path: string): boolean {
+  return (
+    path.split("/").every(isSegment) &&
+    Buffer.byteLength(`${prefix}${path}`) <= MAX_KEY_BYTES
+  );
+}
+
 function isValidKey(
   scope: StorageScope,
   namespace: string,
@@ -47,9 +54,7 @@ function isValidKey(
   return (
     scopeIsValid &&
     NAMESPACE.test(namespace) &&
-    path.split("/").every(isSegment) &&
-    Buffer.byteLength(`${scopePrefix(scope)}/${namespace}/${path}`) <=
-      MAX_KEY_BYTES
+    isValidPath(`${scopePrefix(scope)}/${namespace}/`, path)
   );
 }
 
@@ -64,6 +69,18 @@ export function namespacePrefix(
     throw new InvalidStorageKeyError();
   }
   return `${scopePrefix(scope)}/${namespace}/`;
+}
+
+export function pathPrefix(
+  scope: StorageScope,
+  namespace: string,
+  path: string,
+): string {
+  const prefix = namespacePrefix(scope, namespace);
+  if (!isValidPath(prefix, path)) {
+    throw new InvalidStorageKeyError();
+  }
+  return `${prefix}${path}/`;
 }
 
 export function storageKey(

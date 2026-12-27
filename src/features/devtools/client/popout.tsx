@@ -1,24 +1,21 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { NextIntlClientProvider, useTranslations } from "next-intl";
-import { DEFAULT_SETTINGS } from "../contracts/storage";
+import { NextIntlClientProvider } from "next-intl";
+import { entriesForView } from "../contracts/console-view";
 import { POPOUT_CHANNEL, parseChannelMessage } from "../contracts/popout";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import type { DevConsoleProps } from "./dev-console";
 import { clearServerEntries } from "./clear-entries";
-import { ConsoleViewContext } from "./console-view-context";
 import { devtoolsEntryStore } from "./entry-store-instance";
 import { consoleMessages } from "./messages";
 import { ConsolePanel } from "./panel";
 import { createSettingsStore } from "./settings-store";
-import { CORE_TABS } from "./tabs";
+import { ActiveTab, availableTab, useConsoleTabs } from "./tabs/console-tabs";
 import { SettingsTab } from "./tabs/settings-tab";
-import { TabErrorBoundary } from "./tabs/tab-error-boundary";
 import { useDevtoolsStream } from "./use-console-stream";
 import { useStoreSnapshot } from "./use-entries";
 
-const SETTINGS_TAB_ID = "settings";
 const NO_PAGE_FILTER = false;
 
 const noop = (): void => undefined;
@@ -51,7 +48,7 @@ function useAppTabChannel() {
 }
 
 function PopoutShell() {
-  const t = useTranslations("tabs");
+  const consoleTabs = useConsoleTabs();
   const [store] = useState(createSettingsStore);
   const settings = useSyncExternalStore(
     store.subscribe,
@@ -76,20 +73,9 @@ function PopoutShell() {
     }
   };
 
-  const tabs = [
-    ...CORE_TABS.map((tab) => ({
-      id: tab.id,
-      label: t(tab.id),
-      errorCount: tab.errorCount?.(entrySnapshot.entries) ?? 0,
-    })),
-    { id: SETTINGS_TAB_ID, label: t(SETTINGS_TAB_ID) },
-  ];
-  const activeTab = tabs.some((tab) => tab.id === settings.activeTab)
-    ? settings.activeTab
-    : DEFAULT_SETTINGS.activeTab;
-  const ActiveCoreTab = CORE_TABS.find(
-    (tab) => tab.id === activeTab,
-  )?.component;
+  const visibleEntries = entriesForView(entrySnapshot.entries, view);
+  const tabs = consoleTabs(visibleEntries);
+  const activeTab = availableTab(tabs, settings.activeTab);
 
   return (
     <ConsolePanel
@@ -113,26 +99,25 @@ function PopoutShell() {
         onClear: () => void clearEntries(),
       }}
     >
-      {ActiveCoreTab === undefined ? (
-        <SettingsTab
-          shortcut={settings.shortcut}
-          thisPageOnly={settings.thisPageOnly}
-          buttonHidden={false}
-          onShortcutChange={(shortcut) =>
-            store.update((current) => ({ ...current, shortcut }))
-          }
-          onThisPageOnlyChange={(thisPageOnly) =>
-            store.update((current) => ({ ...current, thisPageOnly }))
-          }
-          onButtonHiddenChange={() => undefined}
-        />
-      ) : (
-        <ConsoleViewContext.Provider value={view}>
-          <TabErrorBoundary key={activeTab}>
-            <ActiveCoreTab />
-          </TabErrorBoundary>
-        </ConsoleViewContext.Provider>
-      )}
+      <ActiveTab
+        id={activeTab}
+        view={view}
+        entries={visibleEntries}
+        settings={
+          <SettingsTab
+            shortcut={settings.shortcut}
+            thisPageOnly={settings.thisPageOnly}
+            buttonHidden={false}
+            onShortcutChange={(shortcut) =>
+              store.update((current) => ({ ...current, shortcut }))
+            }
+            onThisPageOnlyChange={(thisPageOnly) =>
+              store.update((current) => ({ ...current, thisPageOnly }))
+            }
+            onButtonHiddenChange={() => undefined}
+          />
+        }
+      />
     </ConsolePanel>
   );
 }

@@ -151,6 +151,8 @@ export function ConsolePanel({
   const closeOnEscape = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key === "Escape") {
       event.stopPropagation();
+      // WHY: React and an open app dialog listen on the same document.
+      event.nativeEvent.stopImmediatePropagation();
       onClose();
     }
   };

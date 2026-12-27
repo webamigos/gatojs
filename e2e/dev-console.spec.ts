@@ -257,6 +257,78 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     expect(overlapping).toBe(0);
   });
 
+  for (const state of ["closed", "open"] as const) {
+    test(`the error overlay of Next has the full size of the window while the console is ${state}`, async ({
+      page,
+      baseURL,
+    }) => {
+      await signInAsAdmin(page, baseURL!);
+      await gotoWithOpenSession(page, "/dashboard");
+      if (state === "open") {
+        await openConsole(page);
+      }
+
+      await page.evaluate(() => {
+        setTimeout(() => {
+          throw new Error("overlay probe");
+        });
+      });
+      const portal = page.locator("nextjs-portal");
+      await portal
+        .locator('[data-issues-open][data-issues-tab="errors"]')
+        .click();
+
+      const overlay = portal.locator("[data-nextjs-dialog]");
+      await expect(overlay).toContainText("overlay probe");
+      await expect
+        .poll(async () => (await overlay.boundingBox())?.height ?? 0)
+        .toBeGreaterThan(100);
+      const window = page.viewportSize()!;
+      const backdrop = portal.locator("[data-nextjs-dialog-backdrop]");
+      await expect
+        .poll(async () => (await backdrop.boundingBox())?.height ?? 0)
+        .toBeGreaterThanOrEqual(window.height - 1);
+      const box = (await backdrop.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(window.width - 20);
+      expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.y)).toBeLessThanOrEqual(1);
+    });
+
+    test(`the Next dev indicator keeps its place in the window after scrolling while the console is ${state}`, async ({
+      page,
+      baseURL,
+    }) => {
+      await signInAsAdmin(page, baseURL!);
+      await gotoWithOpenSession(page, "/dashboard");
+      if (state === "open") {
+        await openConsole(page);
+      }
+      const indicator = page.locator("nextjs-portal #devtools-indicator");
+      await indicator.waitFor({ state: "attached" });
+      const topAfterScrollingTo = (top: number) =>
+        indicator.evaluate(async (element, target) => {
+          window.scrollTo({ top: target, behavior: "instant" });
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          return {
+            scrolled: window.scrollY,
+            top: element.getBoundingClientRect().top,
+          };
+        }, top);
+      await page.evaluate(() => {
+        const filler = document.createElement("div");
+        filler.style.height = "3000px";
+        document.body.append(filler);
+      });
+
+      const scrolled = await topAfterScrollingTo(800);
+      const back = await topAfterScrollingTo(0);
+
+      expect(scrolled.scrolled).toBe(800);
+      expect(back.scrolled).toBe(0);
+      expect(Math.abs(scrolled.top - back.top)).toBeLessThanOrEqual(1);
+    });
+  }
+
   test("inviting a user lists users.invite with its steps emitting event:users.invited before event:organizations.member-added and the users.invited event", async ({
     page,
     baseURL,

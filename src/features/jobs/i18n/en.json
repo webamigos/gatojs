@@ -61,7 +61,8 @@
   "col-job-key": "Job key",
   "via-outbox": "Outbox",
   "via-direct": "Direct",
-  "devtools-enqueues": "Enqueued during this request",
+  "devtools-enqueues": "Enqueued jobs",
+  "devtools-worker-elsewhere": "Work done by the worker is not shown here. Look at the worker's terminal.",
   "devtools-no-enqueues": "No jobs enqueued",
   "devtools-unavailable": "Queue counts are unavailable",
   "devtools-open-admin": "Open the jobs admin page"

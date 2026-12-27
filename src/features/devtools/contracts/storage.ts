@@ -71,6 +71,19 @@ export function parseSettings(raw: string | null): Settings {
   };
 }
 
+export function parseStoredSettings(raw: string | null): Settings | null {
+  try {
+    const parsed: unknown = JSON.parse(String(raw));
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      !Array.isArray(parsed)
+      ? parseSettings(raw)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function readSettings(): Settings {
   try {
     return parseSettings(window.localStorage.getItem(STORAGE_KEY));
