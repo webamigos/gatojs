@@ -49,14 +49,27 @@ function at(value: unknown, ...path: string[]): unknown {
 
 describe("a written value that is no part of the query is handed over itself", () => {
   it.each(VALUES)(
-    "%s in a field named data of a single relation",
+    "%s in a field named data of a single relation, next to another field",
     (_label, value) => {
       const result = withDataField.apply("Deal", "update", {
         where: { id: "d-1" },
-        data: { customer: { update: { data: value } } },
+        data: { customer: { update: { name: "x", data: value } } },
       });
 
       expect(at(result, "data", "customer", "update", "data")).toBe(value);
+    },
+  );
+
+  it.each(VALUES)(
+    "%s in a field named data inside the wrapper data of a single relation",
+    (_label, value) => {
+      const result = withDataField.apply("Deal", "update", {
+        data: { customer: { update: { data: { data: value } } } },
+      });
+
+      expect(at(result, "data", "customer", "update", "data", "data")).toBe(
+        value,
+      );
     },
   );
 
@@ -197,10 +210,16 @@ describe("data in an update of a single relation is the wrapper", () => {
       [{ ...DATE_FIELD, kind: "enum", type: "Color" }],
       {},
     ],
+    ["when the field data is JSON", [JSON_FIELD], {}],
     [
       "when the field data is JSON and where stands beside it",
       [JSON_FIELD],
       { where: {} },
+    ],
+    [
+      "when a field beside it is undefined",
+      [JSON_FIELD],
+      { name: undefined, where: undefined },
     ],
   ])("%s", (_label, fields, beside) => {
     const filter = withCustomerFields(...fields);
@@ -251,13 +270,13 @@ describe("data in an update of a single relation is the wrapper", () => {
     ).toBe(T);
   });
 
-  it("but not when the model has fields named data and where", () => {
+  it("but not when another field stands beside it", () => {
     const json = { contacts: { deleteMany: {} } };
-    const result = withCustomerFields(JSON_FIELD, {
-      name: "where",
-      kind: "scalar",
-      type: "String",
-    }).apply("Deal", "update", updateThroughDeal({ where: "x", data: json }));
+    const result = withCustomerFields(JSON_FIELD).apply(
+      "Deal",
+      "update",
+      updateThroughDeal({ where: {}, name: "x", data: json }),
+    );
 
     expect(at(result, "data", "customer", "update", "data")).toBe(json);
   });
