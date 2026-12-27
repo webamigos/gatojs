@@ -32,6 +32,11 @@ const table: [string, string, string][] = [
     "The schedule is disabled",
   ],
   [
+    "organization-switched",
+    "Przełączono na inną organizację. Odśwież stronę.",
+    "You have switched to another organization. Refresh the page.",
+  ],
+  [
     "run-now-failed",
     "Nie udało się uruchomić harmonogramu",
     "Could not run the schedule",

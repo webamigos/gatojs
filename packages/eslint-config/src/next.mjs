@@ -1,7 +1,7 @@
 import js from "@eslint/js";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
-import { gatoRules, ignores } from "./rules.mjs";
+import { gatoRules, ignores, unusedNames } from "./rules.mjs";
 
 const filesNextConfigLoads = [
   "next.config.ts",
@@ -34,6 +34,7 @@ const next = [
   js.configs.recommended,
   ...nextVitals,
   ...nextTs,
+  unusedNames("warn"),
   ...gatoRules,
   noAliasInFilesNextConfigLoads,
 ];

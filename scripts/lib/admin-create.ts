@@ -27,6 +27,7 @@ export type AdminCreateOptions = {
   password?: string;
   name?: string;
   orgName?: string;
+  timezone?: string | null;
   yes: boolean;
   interactive: boolean;
   confirm: (question: string) => Promise<boolean>;
@@ -38,6 +39,7 @@ export type AdminCreateResult = {
   createdUser: boolean;
   createdOrganization: boolean;
   generatedPassword: string | null;
+  timezone: string | null;
 };
 
 export const NO_TERMINAL_PASSWORD_MESSAGE =
@@ -162,7 +164,13 @@ async function ensureUser(
 
 type OwnedOrganization =
   | { organizationId: string; created: false; addedMemberId: string | null }
-  | { organizationId: string; created: true; name: string; slug: string };
+  | {
+      organizationId: string;
+      created: true;
+      name: string;
+      slug: string;
+      timezone: string | null;
+    };
 
 async function emitOrganizationCreated(
   userId: string,
@@ -195,6 +203,7 @@ async function emitOwnerMemberAdded(
 async function ensureOrganizationOwner(
   userId: string,
   orgName: string,
+  timezone: string | null,
 ): Promise<OwnedOrganization> {
   return prisma.$transaction(async (tx) => {
     const oldest = await tx.organization.findFirst({
@@ -206,6 +215,7 @@ async function ensureOrganizationOwner(
         data: {
           name: orgName,
           slug: slugifyOrgName(orgName) || project.slug,
+          timezone,
           members: { create: { userId, role: ORG_ROLES.OWNER } },
         },
       });
@@ -213,6 +223,7 @@ async function ensureOrganizationOwner(
         organizationId: organization.id,
         name: organization.name,
         slug: organization.slug,
+        timezone,
         created: true,
       };
     }
@@ -258,6 +269,7 @@ export async function adminCreate(
     const organization = await ensureOrganizationOwner(
       user.userId,
       options.orgName ?? appName(),
+      options.timezone ?? null,
     );
     await emitOrganizationCreated(user.userId, organization);
     await emitOwnerMemberAdded(user.userId, organization);
@@ -270,6 +282,7 @@ export async function adminCreate(
       createdUser: user.created,
       createdOrganization: organization.created,
       generatedPassword: user.generatedPassword,
+      timezone: organization.created ? organization.timezone : null,
     };
   } catch (error) {
     if (user.generatedPassword) {

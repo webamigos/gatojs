@@ -16,15 +16,17 @@ export const XL_COLUMN = {
 const STICKY_CELL =
   "sticky right-0 z-10 bg-card transition-colors [tr:hover>&]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] [tr[data-state=selected]>&]:bg-muted";
 
+export const STICKY_ACTIONS_COLUMN = {
+  className: "sticky right-0 z-10 bg-muted",
+  cellClassName: STICKY_CELL,
+};
+
 export function stickyActionsColumn(label: string) {
   return {
     id: "actions",
     enableSorting: false,
     enableHiding: false,
     header: () => <span className="sr-only">{label}</span>,
-    meta: {
-      className: "sticky right-0 z-10 bg-muted",
-      cellClassName: STICKY_CELL,
-    },
+    meta: STICKY_ACTIONS_COLUMN,
   };
 }

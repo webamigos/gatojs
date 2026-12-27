@@ -93,16 +93,16 @@ locale is not available).
 
 `ctx` is frozen:
 
-| Field                                           | Meaning                                                                                                                                                                                                                             |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `organizationId`                                | A `string` for organization jobs (typed), `undefined` for system jobs. Always from the envelope.                                                                                                                                    |
-| `actorUserId`, `serviceMode`                    | From the origin. Pass them to `trackAudit` so rows written by the job carry them.                                                                                                                                                   |
-| `timezone`                                      | The organization's timezone, else the app default, else UTC. For a system job the zone of the schedule that started it, else the app default, else UTC; "Run now" in `/admin/jobs` carries no schedule, so it gets the app default. |
-| `enqueuedAt`, `jobId`, `attempt`, `maxAttempts` | For logs. `jobId` is the same on every attempt, so it is also the idempotency key.                                                                                                                                                  |
-| `signal`                                        | An `AbortSignal`, aborted on `timeoutMs` and on a forced shutdown.                                                                                                                                                                  |
-| `log`                                           | The GatoJS logger.                                                                                                                                                                                                                  |
-| `progress(stage)`                               | Records a stage name on the job; a Redis error here is logged and never fails the job.                                                                                                                                              |
-| `enqueue(name, payload, options)`               | `enqueueJob` with the job's own origin (for a follow-up job in the same organization).                                                                                                                                              |
+| Field                                           | Meaning                                                                                                                                                                                                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizationId`                                | A `string` for organization jobs (typed), `undefined` for system jobs. Always from the envelope.                                                                                                                                                            |
+| `actorUserId`, `serviceMode`                    | From the origin. Pass them to `trackAudit` so rows written by the job carry them.                                                                                                                                                                           |
+| `timezone`                                      | The organization's timezone, else the app default, else UTC. For a system job the zone of the schedule that started it, else the app default, else UTC; "Run now" in `/admin/jobs` carries no schedule, so a system job started there gets the app default. |
+| `enqueuedAt`, `jobId`, `attempt`, `maxAttempts` | For logs. `jobId` is the same on every attempt, so it is also the idempotency key.                                                                                                                                                                          |
+| `signal`                                        | An `AbortSignal`, aborted on `timeoutMs` and on a forced shutdown.                                                                                                                                                                                          |
+| `log`                                           | The GatoJS logger.                                                                                                                                                                                                                                          |
+| `progress(stage)`                               | Records a stage name on the job; a Redis error here is logged and never fails the job.                                                                                                                                                                      |
+| `enqueue(name, payload, options)`               | `enqueueJob` with the job's own origin (for a follow-up job in the same organization).                                                                                                                                                                      |
 
 A system job enqueued with `ctx.enqueue` has no schedule. Its `timezone` is the app default, as with "Run now",
 even when the job that enqueued it was started by a schedule with its own zone.
@@ -168,6 +168,9 @@ any other timezone targets a `system` job.
   Avoid local times between 01:00 and 03:00 for anything that must run every day.
 - `ctx.timezone` inside the job is the organization's zone: build "today" from it, not from `new Date()` on the server
   (`formatDateTime`, `endOfDayInTimeZone` in `@/shared/lib/timezone`).
+- To try the job now, a global admin uses "Run now for Acme" on `/admin/jobs`. It runs once, only for the active
+  organization, and does not change the planned runs. You do not need to change the cron, which would run the job for
+  every organization.
 
 ## Enqueueing
 

@@ -128,6 +128,19 @@ function rowOf(text: string): HTMLElement {
   return row;
 }
 
+function menuButton(name = "Akcje klucza: Integracja CRM"): HTMLElement {
+  return screen.getByRole("button", { name, hidden: true });
+}
+
+async function chooseAction(
+  user: ReturnType<typeof userEvent.setup>,
+  action: string,
+  menu?: string,
+) {
+  await user.click(menuButton(menu));
+  await user.click(await screen.findByRole("menuitem", { name: action }));
+}
+
 async function fillForm(
   user: ReturnType<typeof userEvent.setup>,
   expiry = "90 dni",
@@ -324,7 +337,7 @@ describe("ApiKeysManager", () => {
   it("wiersz listy pokazuje nazwę, prefiks z wielokropkiem, etykietę scope'a, autora i status", () => {
     renderManager([makeKey()]);
     const row = within(rowOf("Integracja CRM"));
-    expect(row.getByText("wak_live_ab12…")).toBeInTheDocument();
+    expect(row.getByRole("cell", { name: "wak_live_ab12…" })).toBeVisible();
     expect(row.getByText("Odczyt danych organizacji")).toBeInTheDocument();
     expect(row.getByText("Jan Kowalski")).toBeInTheDocument();
     expect(row.getByText("Aktywny")).toBeInTheDocument();
@@ -454,7 +467,7 @@ describe("ApiKeysManager", () => {
   it("pełny klucz nie pojawia się w liście kluczy, tylko prefiks", () => {
     renderManager([makeKey({ displayPrefix: "wak_live_TAJN" })]);
     expect(document.body.textContent).not.toContain(SECRET);
-    expect(screen.getByText("wak_live_TAJN…")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "wak_live_TAJN…" })).toBeVisible();
   });
 
   it("błąd komendy tworzenia → toast z komunikatem, bez dialogu klucza", async () => {
@@ -529,11 +542,7 @@ describe("ApiKeysManager", () => {
     it("anulowanie unieważnienia → komenda niewołana, bez toasta", async () => {
       const user = userEvent.setup();
       renderManager([makeKey()], true);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", {
-          name: "Unieważnij",
-        }),
-      );
+      await chooseAction(user, "Unieważnij");
       await answerQuestion(REVOKE_QUESTION, "Unieważnij");
       const confirmation = await findServiceModeDialog();
       await user.click(confirmation.getByRole("button", { name: "Anuluj" }));
@@ -549,9 +558,7 @@ describe("ApiKeysManager", () => {
     it("usuwanie przechodzi przez potwierdzenie trybu serwisowego", async () => {
       const user = userEvent.setup();
       renderManager([makeKey()], true);
-      await user.click(
-        within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
-      );
+      await chooseAction(user, "Usuń");
       await answerQuestion(DELETE_QUESTION, "Usuń");
       const confirmation = await findServiceModeDialog();
       expect(mockDelete).not.toHaveBeenCalled();
@@ -569,11 +576,7 @@ describe("ApiKeysManager", () => {
   it("unieważnienie woła komendę z id klucza i odświeża widok", async () => {
     const user = userEvent.setup();
     renderManager([makeKey()]);
-    await user.click(
-      within(rowOf("Integracja CRM")).getByRole("button", {
-        name: "Unieważnij",
-      }),
-    );
+    await chooseAction(user, "Unieważnij");
     await answerQuestion(REVOKE_QUESTION, "Unieważnij");
 
     await waitFor(() =>
@@ -591,11 +594,7 @@ describe("ApiKeysManager", () => {
     });
     const user = userEvent.setup();
     renderManager([makeKey()]);
-    await user.click(
-      within(rowOf("Integracja CRM")).getByRole("button", {
-        name: "Unieważnij",
-      }),
-    );
+    await chooseAction(user, "Unieważnij");
     await answerQuestion(REVOKE_QUESTION, "Unieważnij");
 
     await waitFor(() =>
@@ -607,9 +606,7 @@ describe("ApiKeysManager", () => {
   it("usunięcie woła komendę z id klucza i odświeża widok", async () => {
     const user = userEvent.setup();
     renderManager([makeKey()]);
-    await user.click(
-      within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
-    );
+    await chooseAction(user, "Usuń");
     await answerQuestion(DELETE_QUESTION, "Usuń");
 
     await waitFor(() =>
@@ -627,9 +624,7 @@ describe("ApiKeysManager", () => {
     });
     const user = userEvent.setup();
     renderManager([makeKey()]);
-    await user.click(
-      within(rowOf("Integracja CRM")).getByRole("button", { name: "Usuń" }),
-    );
+    await chooseAction(user, "Usuń");
     await answerQuestion(DELETE_QUESTION, "Usuń");
 
     await waitFor(() =>
@@ -656,20 +651,13 @@ describe("ApiKeysManager", () => {
       success: "Klucz usunięty",
     };
 
-    function rowButton(name: string): HTMLElement {
-      return within(rowOf("Integracja CRM")).getByRole("button", {
-        name,
-        hidden: true,
-      });
-    }
-
     it.each([REVOKE, DELETE])(
       "$button asks with the name of the key and runs nothing before the answer",
       async ({ command, button, question }) => {
         const user = userEvent.setup();
         renderManager([makeKey()]);
 
-        await user.click(rowButton(button));
+        await chooseAction(user, button);
 
         const dialog = within(await findQuestion(question));
         expect(
@@ -678,7 +666,7 @@ describe("ApiKeysManager", () => {
         expect(dialog.getByRole("button", { name: button })).toHaveClass(
           "bg-destructive",
         );
-        expect(rowButton(button)).toBeEnabled();
+        expect(menuButton()).toBeEnabled();
         expect(command).not.toHaveBeenCalled();
       },
     );
@@ -704,7 +692,7 @@ describe("ApiKeysManager", () => {
         </TestIntlProvider>,
       );
 
-      await user.click(rowButton(button));
+      await chooseAction(user, button, "Key actions: Integracja CRM");
 
       const dialog = within(await findQuestion(question));
       expect(
@@ -718,10 +706,10 @@ describe("ApiKeysManager", () => {
         const user = userEvent.setup();
         renderManager([makeKey()], true);
 
-        await user.click(rowButton(button));
+        await chooseAction(user, button);
         await answerQuestion(question, "Anuluj");
 
-        await expectFocusToSettleOn(() => rowButton(button));
+        await expectFocusToSettleOn(() => menuButton());
         expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
         expect(command).not.toHaveBeenCalled();
         expect(mockToastSuccess).not.toHaveBeenCalled();
@@ -736,7 +724,7 @@ describe("ApiKeysManager", () => {
         const user = userEvent.setup();
         renderManager([makeKey()]);
 
-        await user.click(rowButton(button));
+        await chooseAction(user, button);
         await answerQuestion(question, button);
 
         await waitFor(() =>
@@ -755,7 +743,7 @@ describe("ApiKeysManager", () => {
         const user = userEvent.setup();
         renderManager([makeKey()], true);
 
-        await user.click(rowButton(button));
+        await chooseAction(user, button);
         await findQuestion(question);
         expect(screen.queryByText("Tryb serwisowy")).not.toBeInTheDocument();
         await answerQuestion(question, button);

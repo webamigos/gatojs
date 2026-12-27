@@ -1,11 +1,9 @@
 import { formatDateTime } from "@/shared/lib/timezone";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { buttonVariants } from "@/components/ui/button-variants";
-import type { ColumnDef } from "@/components/ui/data-table";
-import { Link } from "@/i18n/routing";
+import type { ColumnDef, Row } from "@/components/ui/data-table";
 import type { ApiKeyRow } from "../contracts/api-key.types";
 import type { ApiKeyUsageById } from "../contracts/call-log.types";
+import { ApiKeyRowActions } from "./api-key-row-actions";
 
 export type ApiKeyStatus = "active" | "revoked" | "expired";
 
@@ -32,9 +30,16 @@ interface ApiKeyColumnsOptions {
   timeZone: string;
   now: Date;
   usage: ApiKeyUsageById | null;
-  pending: boolean;
-  onRevoke: (key: ApiKeyRow) => void;
-  onDelete: (key: ApiKeyRow) => void;
+}
+
+// WHY: the table renders a cell function as a component, so one made anew with the columns would
+// mount a new menu button and lose the focus.
+function ActionsCell({ row }: { row: Row<ApiKeyRow> }) {
+  return (
+    <div className="flex justify-end">
+      <ApiKeyRowActions apiKey={row.original} />
+    </div>
+  );
 }
 
 export function buildApiKeyColumns({
@@ -44,9 +49,6 @@ export function buildApiKeyColumns({
   timeZone,
   now,
   usage,
-  pending,
-  onRevoke,
-  onDelete,
 }: ApiKeyColumnsOptions): ColumnDef<ApiKeyRow>[] {
   return [
     {
@@ -64,8 +66,11 @@ export function buildApiKeyColumns({
       header: t("column-key"),
       meta: { label: t("column-key") },
       cell: ({ row }) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {row.original.displayPrefix}…
+        <span className="block w-max max-w-36 font-mono text-xs whitespace-normal wrap-anywhere text-muted-foreground">
+          {row.original.displayPrefix.slice(0, -6)}
+          <span className="whitespace-nowrap">
+            {row.original.displayPrefix.slice(-6)}…
+          </span>
         </span>
       ),
     },
@@ -140,35 +145,7 @@ export function buildApiKeyColumns({
       enableSorting: false,
       enableHiding: false,
       header: "",
-      cell: ({ row }) => (
-        <div className="flex justify-end gap-1">
-          <Link
-            href={`/api-keys/${row.original.id}`}
-            aria-label={t("activity-title", { name: row.original.name })}
-            className={buttonVariants({ variant: "ghost", size: "sm" })}
-          >
-            {t("activity")}
-          </Link>
-          {!row.original.revokedAt && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pending}
-              onClick={() => onRevoke(row.original)}
-            >
-              {t("revoke")}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() => onDelete(row.original)}
-          >
-            {t("delete")}
-          </Button>
-        </div>
-      ),
+      cell: ActionsCell,
     },
   ];
 }

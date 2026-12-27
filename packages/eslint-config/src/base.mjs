@@ -1,6 +1,6 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
-import { gatoRules, ignores } from "./rules.mjs";
+import { gatoRules, ignores, unusedNames } from "./rules.mjs";
 
 export {
   ignores,
@@ -14,6 +14,7 @@ const base = [
   { ignores },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  unusedNames("error"),
   ...gatoRules,
 ];
 

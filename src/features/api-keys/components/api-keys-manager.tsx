@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Copy, KeyRound, Loader2, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -27,6 +27,7 @@ import { PageHeader } from "@/shared/components/page-header";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
+import { useRowFocus } from "@/shared/hooks/use-row-focus";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import type { OperationResult } from "@/shared/types/common";
 import type { ApiKeyRow } from "../contracts/api-key.types";
@@ -38,6 +39,7 @@ import {
 } from "../services/commands/api-key-commands";
 import { findApiScopeLabel } from "./api-scope-labels";
 import { buildApiKeyColumns } from "./api-key-columns";
+import { ApiKeyRowActionsContext } from "./api-key-row-actions";
 
 const registry: readonly ModuleDef[] = clientModules;
 
@@ -95,6 +97,9 @@ export function ApiKeysManager({
   const [busy, setBusy] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
   const [now] = useState(() => new Date());
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const keyIds = useMemo(() => keys.map(({ id }) => id), [keys]);
+  const { regionRef, rowMayLeave } = useRowFocus(keyIds, createButtonRef);
 
   const scopeLabel = useCallback(
     (scope: string): string => {
@@ -171,10 +176,13 @@ export function ApiKeysManager({
       }
       return execute(
         () => run(deleteApiKeyCommand, { id: key.id }),
-        () => toast.success(t("deleted-success")),
+        () => {
+          toast.success(t("deleted-success"));
+          rowMayLeave(key.id, "menu");
+        },
       );
     },
-    [confirm, execute, run, t],
+    [confirm, execute, rowMayLeave, run, t],
   );
 
   function toggleScope(scope: string, checked: boolean) {
@@ -192,7 +200,14 @@ export function ApiKeysManager({
     }
   }
 
-  const pending = busy || impersonating;
+  const rowActions = useMemo(
+    () => ({
+      disabled: busy || impersonating,
+      onRevoke: handleRevoke,
+      onDelete: handleDelete,
+    }),
+    [busy, impersonating, handleRevoke, handleDelete],
+  );
   const columns = useMemo(
     () =>
       buildApiKeyColumns({
@@ -202,21 +217,8 @@ export function ApiKeysManager({
         timeZone,
         now,
         usage,
-        pending,
-        onRevoke: handleRevoke,
-        onDelete: handleDelete,
       }),
-    [
-      t,
-      scopeLabel,
-      locale,
-      timeZone,
-      now,
-      usage,
-      pending,
-      handleRevoke,
-      handleDelete,
-    ],
+    [t, scopeLabel, locale, timeZone, now, usage],
   );
 
   const canSubmit = name.trim().length > 0 && scopes.length > 0 && !busy;
@@ -236,7 +238,11 @@ export function ApiKeysManager({
                 size="default"
               />
             )}
-            <Button onClick={() => setFormOpen(true)} disabled={impersonating}>
+            <Button
+              ref={createButtonRef}
+              onClick={() => setFormOpen(true)}
+              disabled={impersonating}
+            >
               <Plus aria-hidden="true" />
               {t("create")}
             </Button>
@@ -254,14 +260,17 @@ export function ApiKeysManager({
           {t("empty")}
         </div>
       ) : (
-        <Card className="py-0">
+        <Card ref={regionRef} className="py-0">
           <CardContent className="p-0">
-            <DataTable
-              columns={columns}
-              data={keys}
-              columnVisibility={columnVisibility}
-              onColumnVisibilityChange={setColumnVisibility}
-            />
+            <ApiKeyRowActionsContext value={rowActions}>
+              <DataTable
+                columns={columns}
+                data={keys}
+                getRowId={({ id }) => id}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={setColumnVisibility}
+              />
+            </ApiKeyRowActionsContext>
           </CardContent>
         </Card>
       )}

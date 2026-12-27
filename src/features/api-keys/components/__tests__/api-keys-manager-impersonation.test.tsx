@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreMessagesEn from "@/app/messages/en.json";
 import usersEn from "@/features/users/i18n/en.json";
@@ -65,6 +66,14 @@ function renderManager(impersonating: boolean) {
   );
 }
 
+async function openMenu() {
+  const user = userEvent.setup();
+  await user.click(
+    screen.getByRole("button", { name: "Key actions: CRM integration" }),
+  );
+  await screen.findByRole("menu");
+}
+
 describe("ApiKeysManager while impersonating", () => {
   it("disables the create control and shows the hint", () => {
     renderManager(true);
@@ -73,16 +82,24 @@ describe("ApiKeysManager while impersonating", () => {
     expect(screen.getByText(HINT)).toBeVisible();
   });
 
-  it("disables the revoke control of an active key", () => {
+  it("disables the revoke control of an active key", async () => {
     renderManager(true);
+    await openMenu();
 
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Revoke" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
-  it("disables the delete control", () => {
+  it("disables the delete control", async () => {
     renderManager(true);
+    await openMenu();
 
-    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("shows the hint exactly once", () => {
@@ -93,12 +110,17 @@ describe("ApiKeysManager while impersonating", () => {
 });
 
 describe("ApiKeysManager while not impersonating", () => {
-  it("keeps create, revoke and delete enabled", () => {
+  it("keeps create, revoke and delete enabled", async () => {
     renderManager(false);
 
     expect(screen.getByRole("button", { name: "New key" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
+    await openMenu();
+    for (const name of ["Revoke", "Delete"]) {
+      expect(screen.getByRole("menuitem", { name })).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    }
   });
 
   it("shows no hint", () => {

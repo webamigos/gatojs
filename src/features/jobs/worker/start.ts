@@ -1,5 +1,6 @@
 import type { Logger } from "@gatojs/observability";
 import type { RegisteredJob } from "@/shared/lib/jobs";
+import { DEFAULT_JOBS_CONCURRENCY } from "../env";
 import {
   logConcurrencyPlan,
   planWorkerConcurrency,
@@ -39,12 +40,14 @@ function requestedConcurrency(
   jobs: readonly RegisteredJob[],
   defaultConcurrency: number,
 ): Record<string, JobSlots> {
+  const isDefaultRaised = defaultConcurrency > DEFAULT_JOBS_CONCURRENCY;
   return Object.fromEntries(
     jobs.map(({ name, definition }) => [
       name,
       {
         concurrency: definition.concurrency ?? defaultConcurrency,
         dbConnections: definition.dbConnections,
+        chosen: definition.concurrency !== undefined || isDefaultRaised,
       },
     ]),
   );
