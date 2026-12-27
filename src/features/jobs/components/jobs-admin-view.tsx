@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { InlineAlert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { STICKY_ACTIONS_COLUMN } from "@/shared/components/list/list-columns";
 import { useServiceMode } from "@/shared/components/service-mode/service-mode-provider";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import type { OperationResult } from "@/shared/types/common";
@@ -116,7 +118,7 @@ function SchedulesSection({
             <TableHead>{t("col-next-run-local")}</TableHead>
             <TableHead>{t("col-next-run-utc")}</TableHead>
             <TableHead>{t("col-status")}</TableHead>
-            <TableHead />
+            <TableHead className={STICKY_ACTIONS_COLUMN.className} />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -135,7 +137,7 @@ function SchedulesSection({
                     : t("status-disabled")}
                 </Badge>
               </TableCell>
-              <TableCell>
+              <TableCell className={STICKY_ACTIONS_COLUMN.cellClassName}>
                 {schedule.enabled && (
                   <Button
                     size="sm"
@@ -171,6 +173,9 @@ function OrganizationSchedulesSection({
   if (overview.organizationSchedules.length === 0) {
     return null;
   }
+  const runNowLabel = t("run-now-organization", {
+    organization: organizationName,
+  });
   return (
     <Section title={t("section-organization-schedules")}>
       <Table>
@@ -180,7 +185,7 @@ function OrganizationSchedulesSection({
             <TableHead>{t("col-job")}</TableHead>
             <TableHead>{t("col-cron")}</TableHead>
             <TableHead>{t("col-due-next-hour")}</TableHead>
-            <TableHead />
+            <TableHead className={STICKY_ACTIONS_COLUMN.className} />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -190,16 +195,16 @@ function OrganizationSchedulesSection({
               <TableCell>{schedule.job}</TableCell>
               <TableCell>{schedule.cron}</TableCell>
               <TableCell>{schedule.dueNextHourCount}</TableCell>
-              <TableCell>
+              <TableCell className={STICKY_ACTIONS_COLUMN.cellClassName}>
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={busy}
+                  className="max-w-40 sm:max-w-64"
+                  title={runNowLabel}
                   onClick={() => onRunNow(schedule.id)}
                 >
-                  {t("run-now-organization", {
-                    organization: organizationName,
-                  })}
+                  <span className="truncate">{runNowLabel}</span>
                 </Button>
               </TableCell>
             </TableRow>
@@ -262,7 +267,7 @@ function FailedJobsSection({
               <TableHead>{t("col-attempts")}</TableHead>
               <TableHead>{t("col-failed-at")}</TableHead>
               <TableHead>{t("col-reason")}</TableHead>
-              <TableHead />
+              <TableHead className={STICKY_ACTIONS_COLUMN.className} />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -275,7 +280,7 @@ function FailedJobsSection({
                 <TableCell className="whitespace-normal break-words">
                   {failed.failedReason}
                 </TableCell>
-                <TableCell>
+                <TableCell className={STICKY_ACTIONS_COLUMN.cellClassName}>
                   <Button
                     size="sm"
                     variant="outline"
@@ -328,7 +333,6 @@ export function JobsAdminView({ overview }: JobsAdminViewProps) {
   const { run, dialog } = useServiceModeAction();
   const { organizationId, organizationName } = useServiceMode();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   useOverviewPolling();
 
   async function perform(
@@ -341,10 +345,14 @@ export function JobsAdminView({ overview }: JobsAdminViewProps) {
       if (result === null) {
         return;
       }
-      setMessage(result.success ? successMessage : (result.error ?? ""));
+      if (result.success) {
+        toast.success(successMessage);
+      } else {
+        toast.error(result.error || t("message-failed"));
+      }
       router.refresh();
     } catch {
-      setMessage(t("message-failed"));
+      toast.error(t("message-failed"));
     } finally {
       setBusy(false);
     }
@@ -353,11 +361,6 @@ export function JobsAdminView({ overview }: JobsAdminViewProps) {
   return (
     <div className="space-y-6">
       <Alerts overview={overview} t={t} />
-      {message !== null && (
-        <p role="status" className="text-sm">
-          {message}
-        </p>
-      )}
       <QueuesSection overview={overview} t={t} />
       <SchedulesSection
         overview={overview}
