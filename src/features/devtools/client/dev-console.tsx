@@ -20,7 +20,7 @@ import {
   type PanelState,
 } from "../contracts/layout";
 import { entriesForView } from "../contracts/console-view";
-import { unseenSeverity } from "../contracts/entry-store";
+import { trackUnseenSeverity } from "../contracts/entry-store";
 import { isPopoutPath, openPopout, popoutUrl } from "../contracts/popout";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
 import { DEFAULT_SETTINGS } from "../contracts/storage";
@@ -224,6 +224,12 @@ function ConsoleShell({ locale }: { locale: string }) {
     [frozen, settings.thisPageOnly],
   );
 
+  const unseenSeverity = useMemo(() => trackUnseenSeverity(seenAt), [seenAt]);
+  const unseen = useMemo(
+    () => (settings.open ? null : unseenSeverity(entrySnapshot.entries)),
+    [settings.open, unseenSeverity, entrySnapshot.entries],
+  );
+
   useReservedPageSpace(settings.open, panelHeight);
   useNextIndicatorOffset(settings.open);
   useWindowSink();
@@ -231,6 +237,29 @@ function ConsoleShell({ locale }: { locale: string }) {
 
   if (viewportHeight === null) {
     return null;
+  }
+
+  if (!settings.open) {
+    return buttonHidden ? null : (
+      <ConsoleButton
+        bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
+        viewportHeight={viewportHeight}
+        status={unseen}
+        narrowPupil={narrowPupil}
+        poppedOut={popup !== null}
+        onOpen={() => {
+          if (popup !== null) {
+            popup.focus();
+            return;
+          }
+          setFocusRequest((count) => count + 1);
+          applyPanel(togglePanel(panel));
+        }}
+        onMove={(buttonOffset) =>
+          updateSettings((current) => ({ ...current, buttonOffset }))
+        }
+      />
+    );
   }
 
   const visibleEntries = entriesForView(entrySnapshot.entries, view, {
@@ -289,29 +318,6 @@ function ConsoleShell({ locale }: { locale: string }) {
       />
     );
   };
-
-  if (!settings.open) {
-    return buttonHidden ? null : (
-      <ConsoleButton
-        bottom={clampButtonOffset(settings.buttonOffset, viewportHeight)}
-        viewportHeight={viewportHeight}
-        status={unseenSeverity(entrySnapshot.entries, seenAt)}
-        narrowPupil={narrowPupil}
-        poppedOut={popup !== null}
-        onOpen={() => {
-          if (popup !== null) {
-            popup.focus();
-            return;
-          }
-          setFocusRequest((count) => count + 1);
-          applyPanel(togglePanel(panel));
-        }}
-        onMove={(buttonOffset) =>
-          updateSettings((current) => ({ ...current, buttonOffset }))
-        }
-      />
-    );
-  }
 
   return (
     <ConsolePanel

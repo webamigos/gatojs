@@ -1,5 +1,11 @@
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
-import { queryHints } from "./query-hints";
+import {
+  N_PLUS_ONE_THRESHOLD,
+  SLOW_QUERY_MS,
+  normalizeSqlShape,
+} from "./query-hints";
+
+const FRAME_FALLBACK_MS = 100;
 
 export interface EntryStoreSnapshot {
   epoch: string | null;
@@ -9,7 +15,7 @@ export interface EntryStoreSnapshot {
 }
 
 export interface AppendOptions {
-  notify?: "now" | "microtask";
+  notify?: "now" | "microtask" | "frame";
 }
 
 export interface EntryStore {
@@ -19,6 +25,7 @@ export interface EntryStore {
   clear(): void;
   onAppend(listener: (entries: DevtoolsEntry[]) => void): () => void;
   snapshot(): EntryStoreSnapshot;
+  lastSeq(): number;
   subscribe(listener: () => void): () => void;
 }
 
@@ -43,6 +50,28 @@ function byTimeThenSeq(a: DevtoolsEntry, b: DevtoolsEntry): number {
   return Number(a.at > b.at) - Number(a.at < b.at) || a.seq - b.seq;
 }
 
+function mergeInOrder(
+  stored: DevtoolsEntry[],
+  added: DevtoolsEntry[],
+): DevtoolsEntry[] {
+  const ordered = [...added].sort(byTimeThenSeq);
+  const newest = stored.at(-1);
+  const merged = [...stored, ...ordered];
+  return newest === undefined || byTimeThenSeq(newest, ordered[0]) <= 0
+    ? merged
+    : merged.sort(byTimeThenSeq);
+}
+
+function onNextFrame(run: () => void): () => void {
+  // WHY: a hidden tab runs no animation frames.
+  const timer = setTimeout(run, FRAME_FALLBACK_MS);
+  const frame = globalThis.requestAnimationFrame?.(run);
+  return () => {
+    clearTimeout(timer);
+    globalThis.cancelAnimationFrame?.(frame);
+  };
+}
+
 function countKinds(entries: DevtoolsEntry[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const entry of entries) {
@@ -62,6 +91,22 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
 
   let pendingFresh: DevtoolsEntry[] = [];
   let flushScheduled = false;
+
+  let waiting: DevtoolsEntry[] = [];
+  let cancelFrame: (() => void) | null = null;
+
+  const takeWaiting = (): DevtoolsEntry[] => {
+    cancelFrame?.();
+    cancelFrame = null;
+    const taken = waiting;
+    waiting = [];
+    return taken;
+  };
+
+  const store = (added: DevtoolsEntry[]): void => {
+    const merged = mergeInOrder(entries, added);
+    entries = merged.slice(Math.max(0, merged.length - options.maxEntries));
+  };
 
   const notifyListeners = (): void => {
     for (const listener of [...listeners]) {
@@ -97,6 +142,17 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
     }
   };
 
+  const storeNow = (added: DevtoolsEntry[]): void => {
+    store(added);
+    changed();
+    notifyAppended(added);
+  };
+
+  const waitForFrame = (fresh: DevtoolsEntry[]): void => {
+    waiting.push(...fresh);
+    cancelFrame ??= onNextFrame(() => storeNow(takeWaiting()));
+  };
+
   return {
     append(incoming, appendOptions) {
       const fresh: DevtoolsEntry[] = [];
@@ -109,19 +165,23 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
       if (fresh.length === 0) {
         return;
       }
-      const merged = [...entries, ...fresh].sort(byTimeThenSeq);
-      entries = merged.slice(Math.max(0, merged.length - options.maxEntries));
       for (const entry of fresh) {
         lastSeq = Math.max(lastSeq, entry.seq);
       }
-      if (appendOptions?.notify === "microtask") {
-        notifyInMicrotask(fresh);
+      if (appendOptions?.notify === "frame") {
+        waitForFrame(fresh);
         return;
       }
-      changed();
-      notifyAppended(fresh);
+      const added = [...takeWaiting(), ...fresh];
+      if (appendOptions?.notify === "microtask") {
+        store(added);
+        notifyInMicrotask(added);
+        return;
+      }
+      storeNow(added);
     },
     reset(nextEpoch) {
+      takeWaiting();
       epoch = nextEpoch;
       entries = entries.filter(isBrowserRecord);
       serverSeqs.clear();
@@ -133,6 +193,7 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
       changed();
     },
     clear() {
+      takeWaiting();
       entries = [];
       changed();
     },
@@ -146,6 +207,7 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
       cached ??= { epoch, entries, lastSeq, counts: countKinds(entries) };
       return cached;
     },
+    lastSeq: () => lastSeq,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -176,7 +238,7 @@ export function filterEntries(
         return false;
       }
     }
-    return JSON.stringify(entry).toLowerCase().includes(text);
+    return text === "" || JSON.stringify(entry).toLowerCase().includes(text);
   });
 }
 
@@ -203,15 +265,66 @@ function isFailure(entry: DevtoolsEntry): boolean {
   return false;
 }
 
-function toQueryEntry(entry: DevtoolsEntry) {
+interface EntryFindings {
+  failed: boolean;
+  slow: boolean;
+  repeatKey: string | null;
+}
+
+function findingsOf(entry: DevtoolsEntry): EntryFindings {
+  const failed = isFailure(entry);
+  if (entry.kind !== "query") {
+    return { failed, slow: false, repeatKey: null };
+  }
   const data = entry.data as Record<string, unknown> | null;
+  const durationMs =
+    typeof data?.durationMs === "number"
+      ? data.durationMs
+      : (entry.durationMs ?? 0);
   return {
-    requestId: entry.requestId,
-    sql: String(data?.sql),
-    durationMs:
-      typeof data?.durationMs === "number"
-        ? data.durationMs
-        : (entry.durationMs ?? 0),
+    failed,
+    slow: durationMs > SLOW_QUERY_MS,
+    repeatKey:
+      entry.requestId === null
+        ? null
+        : `${entry.requestId}\u0000${normalizeSqlShape(String(data?.sql))}`,
+  };
+}
+
+export function trackUnseenSeverity(
+  lastSeenAt: string | null,
+): (entries: DevtoolsEntry[]) => Severity | null {
+  const findingsByEntry = new WeakMap<DevtoolsEntry, EntryFindings>();
+
+  const cachedFindings = (entry: DevtoolsEntry): EntryFindings => {
+    const known = findingsByEntry.get(entry) ?? findingsOf(entry);
+    findingsByEntry.set(entry, known);
+    return known;
+  };
+
+  return (entries) => {
+    const repeats = new Map<string, number>();
+    let severity: Severity | null = null;
+    for (const entry of entries) {
+      if (lastSeenAt !== null && entry.at <= lastSeenAt) {
+        continue;
+      }
+      const { failed, slow, repeatKey } = cachedFindings(entry);
+      if (failed) {
+        return "error";
+      }
+      if (slow) {
+        severity = "hint";
+      }
+      if (repeatKey !== null) {
+        const count = (repeats.get(repeatKey) ?? 0) + 1;
+        repeats.set(repeatKey, count);
+        if (count === N_PLUS_ONE_THRESHOLD) {
+          severity = "hint";
+        }
+      }
+    }
+    return severity;
   };
 }
 
@@ -219,16 +332,7 @@ export function unseenSeverity(
   entries: DevtoolsEntry[],
   lastSeenAt: string | null,
 ): Severity | null {
-  const unseen = entries.filter(
-    (entry) => lastSeenAt === null || entry.at > lastSeenAt,
-  );
-  if (unseen.some(isFailure)) {
-    return "error";
-  }
-  const queries = unseen
-    .filter((entry) => entry.kind === "query")
-    .map(toQueryEntry);
-  return queryHints(queries).length > 0 ? "hint" : null;
+  return trackUnseenSeverity(lastSeenAt)(entries);
 }
 
 export function groupByRequest(entries: DevtoolsEntry[]): RequestGroup[] {

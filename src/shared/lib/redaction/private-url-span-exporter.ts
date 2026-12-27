@@ -1,5 +1,9 @@
 import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-node";
-import { hideStorageLinkTokens, hideUrlCredentials, REDACTED } from "./redact";
+import {
+  hideOneTimeIds,
+  hideStorageLinkTokens,
+  hideUrlCredentials,
+} from "./redact";
 
 type SpanAttributes = ReadableSpan["attributes"];
 type SpanAttributeValue = SpanAttributes[string];
@@ -20,21 +24,19 @@ const QUERY_TO_THE_END = /[?#][\s\S]*/;
 // every slash of a long path started its own scan and the time grew with the square of the length.
 const PATH_WITH_QUERY = /(\/[^\s?#]*)(?:[?#]\S+)?/g;
 const NAMED_QUERY = /[?#][\w.%~$+&[\]-]+=\S*/g;
-const ONE_TIME_ID =
-  /(\/(?:reset-password|accept-invitation)\/)(?![:[])[^\s/?#]+/gi;
 
-function hideOneTimeIds(text: string): string {
-  return hideStorageLinkTokens(text).replace(ONE_TIME_ID, `$1${REDACTED}`);
+function hidePathSecrets(text: string): string {
+  return hideOneTimeIds(hideStorageLinkTokens(text));
 }
 
 // WHY: credentials go first, because a password may hold a raw `?` or `#`, and cutting there
 // would leave its beginning in the address.
 function cleanUrl(url: string): string {
-  return hideOneTimeIds(hideUrlCredentials(url).replace(QUERY_TO_THE_END, ""));
+  return hidePathSecrets(hideUrlCredentials(url).replace(QUERY_TO_THE_END, ""));
 }
 
 function cleanText(text: string): string {
-  return hideOneTimeIds(
+  return hidePathSecrets(
     hideUrlCredentials(text)
       .replace(PATH_WITH_QUERY, "$1")
       .replace(NAMED_QUERY, ""),
