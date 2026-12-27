@@ -184,7 +184,7 @@ describe("nextSteps", () => {
 
   it("profil s3 trafia do docker compose up", () => {
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).toContain(
-      "docker compose --profile s3 up -d --wait",
+      "docker compose up -d --wait && docker compose --profile s3 up -d",
     );
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).not.toContain(
       "docker compose up -d --wait",
@@ -193,7 +193,7 @@ describe("nextSteps", () => {
 
   it("kilka profili trafia do docker compose up w podanej kolejności", () => {
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3", "dev"] })).toContain(
-      "docker compose --profile s3 --profile dev up -d --wait",
+      "docker compose up -d --wait && docker compose --profile s3 --profile dev up -d",
     );
   });
 
@@ -350,7 +350,9 @@ describe("nextSteps", () => {
       ownDatabase: "unconfigured",
       profiles: ["s3"],
     });
-    expect(steps).toContain("docker compose --profile s3 up -d --wait");
+    expect(steps).toContain(
+      "docker compose up -d --wait && docker compose --profile s3 up -d",
+    );
     expect(steps).not.toContain("docker compose up -d --wait");
     expect(steps).toContain(OWN_POSTGRES_INSTEAD);
   });
@@ -450,7 +452,7 @@ describe("nextSteps", () => {
     ).toEqual([
       "cd 'it''s my app'",
       "npm install",
-      "docker compose --profile 'my profile' up -d --wait",
+      "docker compose up -d --wait; docker compose --profile 'my profile' up -d",
       "npx prisma migrate dev --name init",
       'git add -A; git commit -m "chore: initial commit"',
       "npm run admin:create -- --email 'o''brien@example.com'",
@@ -459,9 +461,9 @@ describe("nextSteps", () => {
     ]);
   });
 
-  it("win32: a plain directory and profile stay unquoted", () => {
+  it("win32: a plain directory and profile stay unquoted, and the two docker commands are joined without &&", () => {
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] }, "win32")).toContain(
-      "docker compose --profile s3 up -d --wait",
+      "docker compose up -d --wait; docker compose --profile s3 up -d",
     );
     expect(nextSteps(NOTHING_DONE, "win32")[0]).toBe("cd my-app");
   });

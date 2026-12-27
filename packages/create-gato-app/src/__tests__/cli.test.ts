@@ -4827,6 +4827,48 @@ describe("run: the ports of the shell and Docker started later", () => {
     expect(warnings[0]).not.toMatch(/\bPORT\b|APP_URL|4000/);
   });
 
+  it.each([
+    ["--skip-docker", ["--skip-docker"]],
+    ["an own database", ["--database", "own"]],
+  ])(
+    "%s: a busy PORT of the shell says to unset it and suggests a free port, without a word about Docker",
+    async (_name, flags) => {
+      const h = await moduleHarness({ env: { PORT: "4000" }, busy: [4000] });
+      await expect(start(h, ...flags)).resolves.toBe(1);
+      expect(h.errors).toEqual([
+        [
+          "Port 4000 (PORT, service app) is already in use.",
+          "Unset PORT in your shell: it wins over .env.",
+          "Set a free port in .env before you run npm run dev:",
+          "  PORT=4001",
+          "  APP_URL=http://localhost:4001",
+        ].join("\n"),
+      ]);
+    },
+  );
+
+  it("--skip-docker: a busy default app port that cannot move asks for a free port and names no shell variable", async () => {
+    const busy = Array.from({ length: 101 }, (_, index) => 3000 + index);
+    const h = await moduleHarness({ busy });
+    await expect(start(h, "--skip-docker")).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      [
+        "Port 3000 (PORT, service app) is already in use.",
+        "Set a free port in .env before you run npm run dev:",
+        "  PORT=<free port>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("a busy PORT of the shell with Docker says that the Docker services were not started", async () => {
+    const h = await moduleHarness({ env: { PORT: "4000" }, busy: [4000] });
+    await expect(start(h)).resolves.toBe(1);
+    expect(h.errors).toHaveLength(1);
+    expect(h.errors[0]).toContain(
+      "Port 4000 (PORT, service app) is already in use, so the Docker services were not started.",
+    );
+  });
+
   it("DB_PORT of the shell wins over a busy 5432: nothing moves", async () => {
     const h = await moduleHarness({ env: { DB_PORT: "5470" }, busy: [5432] });
     await expect(start(h, "--skip-docker")).resolves.toBe(0);
@@ -5078,7 +5120,7 @@ describe("run: the ports of the shell and Docker started later", () => {
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
-      "docker compose --profile s3 up -d --wait",
+      "docker compose up -d --wait && docker compose --profile s3 up -d",
       OWN_POSTGRES_INSTEAD,
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
