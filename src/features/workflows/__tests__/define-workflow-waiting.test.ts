@@ -210,6 +210,12 @@ describe("an automatic transition", () => {
     );
   });
 
+  it("cannot be a decision", () => {
+    expect(definitionError(withExpire({ afterDays: 30, decision: true }))).toBe(
+      "workflow invoices.invoice: transition expire is automatic and cannot be a decision",
+    );
+  });
+
   it("can have an optional reason", () => {
     expect(
       definitionError(withExpire({ afterDays: 30, reason: "optional" })),
