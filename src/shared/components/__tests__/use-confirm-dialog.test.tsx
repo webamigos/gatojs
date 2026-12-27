@@ -88,6 +88,38 @@ async function ask(title = "Delete the report?") {
   return { user, dialog };
 }
 
+type Confirm = ReturnType<typeof useConfirmDialog>["confirm"];
+
+function HandsOutConfirm({ take }: { take: (confirm: Confirm) => void }) {
+  const { confirm, dialog } = useConfirmDialog();
+  return (
+    <>
+      <button type="button" onClick={() => take(confirm)}>
+        Hand out
+      </button>
+      {dialog}
+    </>
+  );
+}
+
+function renderForAskingOutside(strict = false) {
+  const handedOut: Confirm[] = [];
+  const { unmount } = render(
+    <TestIntlProvider locale="en" messages={enMessages}>
+      <HandsOutConfirm take={(confirm) => handedOut.push(confirm)} />
+    </TestIntlProvider>,
+    { reactStrictMode: strict },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Hand out" }));
+  const [confirm] = handedOut;
+  function askOutsideAnEvent(question: Question) {
+    void confirm(question).then((confirmed) =>
+      answered(question.title, confirmed),
+    );
+  }
+  return { askOutsideAnEvent, unmount };
+}
+
 function button(dialog: HTMLElement, name: string): HTMLElement {
   return within(dialog).getByRole("button", { name });
 }
@@ -298,6 +330,64 @@ describe("useConfirmDialog: the answer", () => {
   });
 });
 
+describe("useConfirmDialog: a click that belongs to a double click", () => {
+  it.each([2, 3])(
+    "does not answer when it is click number %i, and the next single click does",
+    async (detail) => {
+      renderAsker();
+      const { user, dialog } = await ask();
+
+      fireEvent.click(button(dialog, "Delete"), { detail });
+      await waitForALateAnswer();
+
+      expect(screen.getByRole("alertdialog")).toBe(dialog);
+      expect(answered).not.toHaveBeenCalled();
+      expect(command).not.toHaveBeenCalled();
+
+      await user.click(button(dialog, "Delete"));
+
+      await expectNoDialog();
+      expect(answered.mock.calls).toEqual([["Delete the report?", true]]);
+    },
+  );
+
+  it("leaves Cancel usable after an ignored click", async () => {
+    renderAsker();
+    const { user, dialog } = await ask();
+    fireEvent.click(button(dialog, "Delete"), { detail: 2 });
+
+    await user.click(button(dialog, "Cancel"));
+
+    await expectNoDialog();
+    expect(answered.mock.calls).toEqual([["Delete the report?", false]]);
+  });
+
+  it("answers true to a click with detail 1", async () => {
+    renderAsker();
+    const { dialog } = await ask();
+
+    fireEvent.click(button(dialog, "Delete"), { detail: 1 });
+
+    await expectNoDialog();
+    expect(answered.mock.calls).toEqual([["Delete the report?", true]]);
+  });
+
+  it.each(["{Enter}", " "])(
+    "answers true to the key '%s' on the action",
+    async (key) => {
+      renderAsker();
+      const { user, dialog } = await ask();
+      await expectFocusToSettleOn(() => button(dialog, "Cancel"));
+      act(() => button(dialog, "Delete").focus());
+
+      await user.keyboard(key);
+
+      await expectNoDialog();
+      expect(answered.mock.calls).toEqual([["Delete the report?", true]]);
+    },
+  );
+});
+
 describe("useConfirmDialog: a second question while one is open", () => {
   it.each([
     ["Publish", true],
@@ -356,6 +446,97 @@ describe("useConfirmDialog: a component that goes away", () => {
       expect(consoleError).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("useConfirmDialog: a question asked after the component went away", () => {
+  it.each([
+    ["", false],
+    [" in strict mode", true],
+  ])("is answered with false%s and shows nothing", async (_label, strict) => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    const { askOutsideAnEvent, unmount } = renderForAskingOutside(strict);
+    unmount();
+
+    askOutsideAnEvent(DELETE_REPORT);
+
+    await waitFor(() =>
+      expect(answered.mock.calls).toEqual([["Delete the report?", false]]),
+    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+});
+
+describe("useConfirmDialog: a question asked while the answered one is closing", () => {
+  function holdTheClosingAnimation() {
+    const animation = Promise.withResolvers<void>();
+    // WHY: jsdom has no animations; Base UI waits for the finished promise of each one.
+    Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+      configurable: true,
+      value(this: HTMLElement) {
+        return this.hasAttribute("data-closed")
+          ? [{ finished: animation.promise }]
+          : [];
+      },
+    });
+    return animation;
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  });
+
+  async function expectTheSecondQuestionToWork() {
+    const user = userEvent.setup();
+    await waitForALateAnswer();
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Publish the page?",
+    });
+    expect(answered.mock.calls).toEqual([["Delete the report?", true]]);
+
+    await user.click(button(dialog, "Publish"));
+
+    await expectNoDialog();
+    expect(answered.mock.calls).toEqual([
+      ["Delete the report?", true],
+      ["Publish the page?", true],
+    ]);
+  }
+
+  it("is shown when it comes in the middle of the animation", async () => {
+    const animation = holdTheClosingAnimation();
+    renderAsker([DELETE_REPORT, PUBLISH_PAGE]);
+    const { user, dialog } = await ask();
+    await user.click(button(dialog, "Delete"));
+    await waitForALateAnswer();
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(opener("Publish the page?"));
+    animation.resolve();
+
+    await expectTheSecondQuestionToWork();
+  });
+
+  it("is shown when it comes at the moment the animation ends", async () => {
+    const animation = holdTheClosingAnimation();
+    const { askOutsideAnEvent } = renderForAskingOutside();
+    void animation.promise.then(() => askOutsideAnEvent(PUBLISH_PAGE));
+    const user = userEvent.setup();
+    act(() => askOutsideAnEvent(DELETE_REPORT));
+    const dialog = await screen.findByRole("alertdialog", {
+      name: "Delete the report?",
+    });
+    await user.click(button(dialog, "Delete"));
+    await waitForALateAnswer();
+    expect(dialog).toBeInTheDocument();
+
+    // WHY: act would render the new question before Base UI reports the end of the animation.
+    animation.resolve();
+
+    await expectTheSecondQuestionToWork();
+  });
 });
 
 describe("useConfirmDialog: the focus after the answer", () => {
