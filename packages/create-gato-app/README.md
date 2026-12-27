@@ -8,6 +8,8 @@ npx create-gato-app@latest my-app
 npm create gato-app@latest my-app
 ```
 
+Documentation: [docs.gatojs.com](https://docs.gatojs.com). Finished apps with demo data to look at first: [gatojs-examples](https://github.com/webamigos/gatojs-examples).
+
 Without a directory (`npx create-gato-app@latest`) the wizard asks for one first (`Project directory`, default
 `my-gato-app`) and checks the name and that the directory is missing or empty as you type. `--yes` and a run without
 a terminal still need the directory: they exit 1 with `Missing project directory.` and the usage.
@@ -111,34 +113,36 @@ exits with 0. There is no `node_modules`, Docker, migration or first commit: the
 
 ## Flags
 
-| Flag                                      | Meaning                                                                                                                                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--modules a,b`                           | GatoJS modules besides the core (`--modules none` or `--modules ""` = core only; list: https://docs.gatojs.com/modules/overview).                                                          |
-| `--locales pl\|pl,en`                     | App locales (`pl` is required).                                                                                                                                                            |
-| `--title <text>`                          | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks).                                                                                                          |
-| `--admin-email <email>`                   | First admin's email.                                                                                                                                                                       |
-| `--storage local\|s3`                     | File storage when `uploads` is chosen.                                                                                                                                                     |
-| `--s3-endpoint <url>`                     | S3 endpoint (default `http://localhost:9000`, local MinIO).                                                                                                                                |
-| `--s3-access-key-id <id>`                 | S3 access key id (needed with `--yes` and a non-local endpoint).                                                                                                                           |
-| `--s3-secret-access-key <key>`            | S3 secret access key (same).                                                                                                                                                               |
-| `--mail-provider <smtp\|resend\|console>` | How the app sends mail (default `smtp` with the local mailpit).                                                                                                                            |
-| `--smtp-host <host>`                      | SMTP relay host (default `127.0.0.1`, local mailpit); needs `--mail-provider smtp`.                                                                                                        |
-| `--smtp-port <port>`                      | SMTP relay port, 1-65535 (default 587).                                                                                                                                                    |
-| `--smtp-user <user>`                      | SMTP user; none means no authentication.                                                                                                                                                   |
-| `--smtp-pass <pass>`                      | SMTP password (needed with `--yes` and `--smtp-user`).                                                                                                                                     |
-| `--resend-api-key <key>`                  | Resend API key (needed with `--yes` and `--mail-provider resend`).                                                                                                                         |
-| `--database docker\|own`                  | PostgreSQL, mailpit and Redis in Docker (default), or your own PostgreSQL without Docker (mail defaults to `console`; `--mail-provider smtp` then needs `--smtp-host` with `--yes`).       |
-| `--database-url <url>`                    | Your PostgreSQL URL (`postgres://` or `postgresql://` with a host and a database name); implies `--database own`. Default: `postgresql://postgres:postgres@localhost:5432/<project_name>`. |
-| `--yes`                                   | Ask nothing; defaults for everything not given (setup included).                                                                                                                           |
-| `--setup`                                 | Set up the database without asking (with `--database own`: migrate and create the admin, no Docker).                                                                                       |
-| `--skip-docker`                           | You start Docker later: no migration or admin now (unless `--database own`).                                                                                                               |
-| `--skip-install`, `--no-install`          | Write the files and a complete `package-lock.json`, install nothing; an unsupported Node only warns.                                                                                       |
-| `--no-git`                                | No `git init` and no first commit.                                                                                                                                                         |
-| `--gato-version <x.y.z>`                  | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the latest release, else the highest tag.                                                                                       |
-| `--source <path>`                         | Use a local GatoJS checkout instead of downloading one (development, CI).                                                                                                                  |
-| `--cli-source <tgz>`                      | The project's `gato-cli` from a packed tarball (`file:`), for CI.                                                                                                                          |
-| `--help`, `-h`                            | Print usage.                                                                                                                                                                               |
-| `--version`, `-v`                         | Print the `create-gato-app` version.                                                                                                                                                       |
+| Flag                                           | Meaning                                                                                                                                                                                    |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--modules a,b`                                | GatoJS modules besides the core (`--modules none` or `--modules ""` = core only; list: https://docs.gatojs.com/modules/overview).                                                          |
+| `--locales <codes>`                            | App languages, for example `en,pl,de` (default `en`).                                                                                                                                      |
+| `--default-locale <code>`                      | The default language (default: the first of `--locales`).                                                                                                                                  |
+| `--title <text>`                               | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks).                                                                                                          |
+| `--admin-email <email>`                        | First admin's email.                                                                                                                                                                       |
+| `--storage local\|s3`                          | File storage when `uploads` is chosen.                                                                                                                                                     |
+| `--s3-endpoint <url>`                          | S3 endpoint (default `http://localhost:9000`, local MinIO).                                                                                                                                |
+| `--s3-access-key-id <id>`                      | S3 access key id (needed with `--yes` and a non-local endpoint).                                                                                                                           |
+| `--s3-secret-access-key <key>`                 | S3 secret access key (same).                                                                                                                                                               |
+| `--mail-provider <smtp\|resend\|ses\|console>` | How the app sends mail (default `smtp` with the local mailpit).                                                                                                                            |
+| `--smtp-host <host>`                           | SMTP relay host (default `127.0.0.1`, local mailpit); needs `--mail-provider smtp`.                                                                                                        |
+| `--smtp-port <port>`                           | SMTP relay port, 1-65535 (default 587).                                                                                                                                                    |
+| `--smtp-user <user>`                           | SMTP user; none means no authentication.                                                                                                                                                   |
+| `--smtp-pass <pass>`                           | SMTP password (needed with `--yes` and `--smtp-user`).                                                                                                                                     |
+| `--resend-api-key <key>`                       | Resend API key (needed with `--yes` and `--mail-provider resend`).                                                                                                                         |
+| `--ses-region <region>`                        | Amazon SES region (needed with `--yes` and `--mail-provider ses`).                                                                                                                         |
+| `--database docker\|own`                       | PostgreSQL, mailpit and Redis in Docker (default), or your own PostgreSQL without Docker (mail defaults to `console`; `--mail-provider smtp` then needs `--smtp-host` with `--yes`).       |
+| `--database-url <url>`                         | Your PostgreSQL URL (`postgres://` or `postgresql://` with a host and a database name); implies `--database own`. Default: `postgresql://postgres:postgres@localhost:5432/<project_name>`. |
+| `--yes`                                        | Ask nothing; defaults for everything not given (setup included).                                                                                                                           |
+| `--setup`                                      | Set up the database without asking (with `--database own`: migrate and create the admin, no Docker).                                                                                       |
+| `--skip-docker`                                | You start Docker later: no migration or admin now (unless `--database own`).                                                                                                               |
+| `--skip-install`, `--no-install`               | Write the files and a complete `package-lock.json`, install nothing; an unsupported Node only warns.                                                                                       |
+| `--no-git`                                     | No `git init` and no first commit.                                                                                                                                                         |
+| `--gato-version <x.y.z>`                       | GatoJS version (tag `v<x.y.z>`, 0.60.0 or newer). Default: the latest release, else the highest tag.                                                                                       |
+| `--source <path>`                              | Use a local GatoJS checkout instead of downloading one (development, CI).                                                                                                                  |
+| `--cli-source <tgz>`                           | The project's `gato-cli` from a packed tarball (`file:`), for CI.                                                                                                                          |
+| `--help`, `-h`                                 | Print usage.                                                                                                                                                                               |
+| `--version`, `-v`                              | Print the `create-gato-app` version.                                                                                                                                                       |
 
 Examples:
 
@@ -177,7 +181,7 @@ checkout. `--gato-version` does not help here: it still calls the GitHub API.
 ## Deprecated flags
 
 `--kit` and `--kit-version` still work as aliases of `--source` and `--gato-version`, print a deprecation line on
-stderr, and are removed in create-gato-app 0.5.0. GatoJS versions before 0.60.0 need `create-gato-app@0.3.19`:
+stderr, and will be removed in a later version. GatoJS versions before 0.60.0 need `create-gato-app@0.3.19`:
 `npx create-gato-app@0.3.19 <dir> --kit-version <version>`.
 
 ## Not yet

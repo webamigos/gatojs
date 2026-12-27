@@ -1,6 +1,6 @@
 # gato-cli
 
-The command line for [GatoJS](https://gatojs.com), an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor.
+The command line for [GatoJS](https://gatojs.com) ([documentation](https://docs.gatojs.com), [example apps](https://github.com/webamigos/gatojs-examples)), an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor.
 A GatoJS project is a core (auth, organizations, users, account, dashboard) plus modules you add and remove. `gato` assembles a
 project from GatoJS and keeps it in shape afterwards. It is project tooling, not a client for a
 running application. Source: [webamigos/gatojs](https://github.com/webamigos/gatojs).
@@ -40,7 +40,11 @@ gato remove <module>          remove a module's files and unused deps, regenerat
 gato list                     installed modules, modules available in GatoJS, project modules
 gato update <version>         move core and GatoJS modules to tag v<version>, merging local changes
 gato generate                 rewrite generated files and gato:* regions from .gato/state.json
-gato new <kind> <args>        scaffold a feature, model, query, command or page (--dry-run, --json)
+gato new <kind> <args>        scaffold a feature, model, query, command, page or MCP tool (--dry-run, --json)
+gato locales [<codes>]        list or change the project's languages; gato locales fill <code> fills missing texts
+gato doctor                   check the GatoJS files, the agent setup and, with --jobs, Redis and the worker
+gato eject <file> --reason "<why>"  take over a GatoJS file; --undo restores it
+gato skills link              refresh the .claude/skills links
 gato state sync               refresh .gato/state.json from gato/ (only inside the GatoJS repository)
 gato help                     also --help, -h
 gato version                  also --version, -v
@@ -60,7 +64,8 @@ gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-
 | --- | --- |
 | `--source <path>` | Local GatoJS checkout the project is assembled from. Required for `gato`. |
 | `--modules a,b` | GatoJS modules to install. `--modules ""` (and `--yes` without this option) means core only. |
-| `--locales pl,en` | App languages; `pl` and `en` are allowed, `pl` is required (default `pl,en`). |
+| `--locales <codes>` | App languages, for example `en,pl,de` (default `en`). |
+| `--default-locale <code>` | The default language (default: the first of `--locales`). |
 | `--title <text>` | Display name (default: from the directory name). |
 | `--admin-email <email>` | First admin's address. |
 | `--yes` | No questions; options you did not give get defaults. Required without a terminal. |
