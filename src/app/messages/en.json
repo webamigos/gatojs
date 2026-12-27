@@ -58,6 +58,19 @@
     "dialog-cancel": "Cancel",
     "dialog-confirm": "Change"
   },
+  "archive": {
+    "archive": "Archive",
+    "archive-of": "Archive: {record}",
+    "restore": "Restore",
+    "restore-of": "Restore: {record}",
+    "confirm-title": "Archive this record?",
+    "confirm-description": "The record disappears from the lists. You can restore it later.",
+    "toast-archived": "Archived",
+    "toast-restored": "Restored",
+    "reason-label": "Reason",
+    "filter-active": "Active",
+    "filter-archived": "Archived"
+  },
   "core": {
     "errors": {
       "service-mode-confirmation-required": "Confirm the change in service mode",

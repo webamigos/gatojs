@@ -9,7 +9,8 @@ import {
   type RefObject,
 } from "react";
 
-export type RowControl = "role" | "remove" | "menu" | "cancel-invitation";
+export type RowControl =
+  "role" | "remove" | "menu" | "cancel-invitation" | "archive";
 
 export type RowMayLeave = (rowId: string, control: RowControl) => void;
 
@@ -36,7 +37,7 @@ export function rowControlProps(control: RowControl, rowId: string) {
   return { "data-row-control": control, "data-row-id": rowId };
 }
 
-function isFocusLost(): boolean {
+export function isFocusLost(): boolean {
   return (
     document.activeElement === null || document.activeElement === document.body
   );

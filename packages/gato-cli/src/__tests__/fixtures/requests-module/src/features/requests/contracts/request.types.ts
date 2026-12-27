@@ -11,6 +11,8 @@ export interface RequestRow {
   status: string;
   statusView: StatusView;
   transitions: TransitionView[];
+  archiveReason: string | null;
+  openItems: number;
 }
 
 export interface CreatedRequest {

@@ -39,6 +39,7 @@ export default async function RequestsPage({
       <RequestsTable
         result={{ ...result, items }}
         filters={readRequestListFilters(input)}
+        canArchive={can(context, "requests.archive")}
       />
     </div>
   );

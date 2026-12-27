@@ -58,6 +58,19 @@
     "dialog-cancel": "Anuluj",
     "dialog-confirm": "Zmień"
   },
+  "archive": {
+    "archive": "Archiwizuj",
+    "archive-of": "Archiwizuj: {record}",
+    "restore": "Przywróć",
+    "restore-of": "Przywróć: {record}",
+    "confirm-title": "Przenieść do archiwum?",
+    "confirm-description": "Rekord zniknie z list. Możesz go później przywrócić.",
+    "toast-archived": "Przeniesiono do archiwum",
+    "toast-restored": "Przywrócono",
+    "reason-label": "Powód",
+    "filter-active": "Aktywne",
+    "filter-archived": "Archiwum"
+  },
   "core": {
     "errors": {
       "service-mode-confirmation-required": "Potwierdź zmianę w trybie serwisowym",

@@ -4,6 +4,11 @@ export type ArchiveReasonRule = "required" | "optional";
 
 export type CheckedArchiveReason = { reason: string | null } | { code: string };
 
+// WHY: Postgres cannot store a null character or half of a surrogate pair.
+export function isStorableReason(text: string): boolean {
+  return text.isWellFormed() && !text.includes("\u0000");
+}
+
 export function checkArchiveReason(
   rule: ArchiveReasonRule | undefined,
   text: string | undefined,

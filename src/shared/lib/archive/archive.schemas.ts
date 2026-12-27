@@ -1,14 +1,11 @@
 import { z } from "zod";
 import { idSchema } from "@/shared/lib/ids";
+import { isStorableReason } from "./archive-reason";
 
 export const archiveInputSchema = z.object({
   recordId: idSchema,
-  // WHY: Postgres cannot store a null character or half of a surrogate pair. The length has
-  // its own message, so checkArchiveReason checks it.
-  reason: z
-    .string()
-    .refine((text) => text.isWellFormed() && !text.includes("\u0000"))
-    .optional(),
+  // WHY: the length has its own message, so checkArchiveReason checks it.
+  reason: z.string().refine(isStorableReason).optional(),
 });
 
 export type ArchiveInput = z.infer<typeof archiveInputSchema>;
