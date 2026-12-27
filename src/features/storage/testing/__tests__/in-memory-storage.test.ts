@@ -135,21 +135,21 @@ describe("in-memory storage list", () => {
     seedFiveUnderX(storage);
 
     const first = await storage.list("orgs/o1/x/");
-    const second = await storage.list("orgs/o1/x/", first.cursor);
-    const third = await storage.list("orgs/o1/x/", second.cursor);
+    const second = await storage.list("orgs/o1/x/", { cursor: first.cursor });
+    const third = await storage.list("orgs/o1/x/", { cursor: second.cursor });
 
     expect(first.items).toEqual([
-      { key: "orgs/o1/x/a.txt", lastModified: JAN },
-      { key: "orgs/o1/x/b.txt", lastModified: FEB },
+      { key: "orgs/o1/x/a.txt", lastModified: JAN, size: 0 },
+      { key: "orgs/o1/x/b.txt", lastModified: FEB, size: 0 },
     ]);
     expect(first.cursor).toEqual(expect.any(String));
     expect(second.items).toEqual([
-      { key: "orgs/o1/x/c.txt", lastModified: MAR },
-      { key: "orgs/o1/x/d.txt", lastModified: APR },
+      { key: "orgs/o1/x/c.txt", lastModified: MAR, size: 0 },
+      { key: "orgs/o1/x/d.txt", lastModified: APR, size: 0 },
     ]);
     expect(second.cursor).toEqual(expect.any(String));
     expect(third.items).toEqual([
-      { key: "orgs/o1/x/e.txt", lastModified: MAY },
+      { key: "orgs/o1/x/e.txt", lastModified: MAY, size: 0 },
     ]);
     expect(third.cursor).toBeUndefined();
   });
@@ -159,7 +159,7 @@ describe("in-memory storage list", () => {
     seedFiveUnderX(storage);
 
     const first = await storage.list("orgs/o1/x/");
-    const second = await storage.list("orgs/o1/x/", first.cursor);
+    const second = await storage.list("orgs/o1/x/", { cursor: first.cursor });
 
     expect(first.items.map((item) => item.key)).toEqual([
       "orgs/o1/x/a.txt",
@@ -203,7 +203,9 @@ describe("in-memory storage list", () => {
 
     const page = await storage.list("orgs/o1/y/");
 
-    expect(page.items).toEqual([{ key: "orgs/o1/y/a.txt", lastModified: JAN }]);
+    expect(page.items).toEqual([
+      { key: "orgs/o1/y/a.txt", lastModified: JAN, size: 0 },
+    ]);
   });
 
   it("lists a key written with put", async () => {
@@ -237,7 +239,7 @@ describe("in-memory storage list", () => {
       let cursor: string | undefined;
       let pages = 0;
       do {
-        const page = await storage.list("orgs/o1/x/", cursor);
+        const page = await storage.list("orgs/o1/x/", { cursor });
         expect(page.items.length).toBeLessThanOrEqual(pageSize);
         walked.push(...page.items.map((item) => item.key));
         cursor = page.cursor;
@@ -314,7 +316,9 @@ describe("in-memory storage listPrefixes", () => {
     storage.seed("orgs/o2/b.txt", JAN);
 
     const first = await storage.listPrefixes("orgs/");
-    const second = await storage.listPrefixes("orgs/", first.cursor);
+    const second = await storage.listPrefixes("orgs/", {
+      cursor: first.cursor,
+    });
 
     expect(first.prefixes).toEqual(["orgs/o1/", "orgs/o2/"]);
     expect(first.cursor).toEqual(expect.any(String));

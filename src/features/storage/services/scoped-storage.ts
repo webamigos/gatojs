@@ -1,4 +1,5 @@
 import type {
+  ListObjectsOptions,
   ObjectPage,
   ObjectStorage,
   ReadLinkOptions,
@@ -9,11 +10,23 @@ import type {
   WriteLinkOptions,
 } from "../contracts/storage.types";
 import { cancelSourceOnFailure } from "./exact-length-write";
+import { deleteUnderPrefix, listUnderPrefix } from "./objects-under-prefix";
 import {
   assertKeyInScope,
   namespacePrefix,
+  pathPrefix,
   type StorageScope,
 } from "./storage-key";
+
+function listingPrefix(
+  scope: StorageScope,
+  namespace: string,
+  under: string | undefined,
+): string {
+  return under === undefined
+    ? namespacePrefix(scope, namespace)
+    : pathPrefix(scope, namespace, under);
+}
 
 export function createScopedStorage(provider: ObjectStorage) {
   return {
@@ -65,9 +78,18 @@ export function createScopedStorage(provider: ObjectStorage) {
     async listObjects(
       scope: StorageScope,
       namespace: string,
-      cursor?: string,
+      { under, cursor }: ListObjectsOptions = {},
     ): Promise<ObjectPage> {
-      return provider.list(namespacePrefix(scope, namespace), cursor);
+      return listUnderPrefix(provider, listingPrefix(scope, namespace, under), {
+        cursor,
+      });
+    },
+    async deleteObjectsUnder(
+      scope: StorageScope,
+      namespace: string,
+      path: string,
+    ): Promise<number> {
+      return deleteUnderPrefix(provider, pathPrefix(scope, namespace, path));
     },
     async createReadLink(
       scope: StorageScope,

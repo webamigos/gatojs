@@ -114,23 +114,23 @@ export function createInMemoryStorage(options?: {
     async delete(key) {
       entries.delete(key);
     },
-    async list(prefix, cursor): Promise<ObjectPage> {
+    async list(prefix, options): Promise<ObjectPage> {
       const keys = sortedKeys().filter((key) => key.startsWith(prefix));
       const { page, cursor: next } = paginate(
         keys,
         pageSize,
-        cursor,
+        options?.cursor,
         (key) => key,
       );
       return {
-        items: page.map((key) => ({
-          key,
-          lastModified: entries.get(key)!.lastModified,
-        })),
+        items: page.map((key) => {
+          const { object, lastModified } = entries.get(key)!;
+          return { key, lastModified, size: object.body.byteLength };
+        }),
         cursor: next,
       };
     },
-    async listPrefixes(prefix, cursor): Promise<PrefixPage> {
+    async listPrefixes(prefix, options): Promise<PrefixPage> {
       const prefixes = new Set<string>();
       for (const key of sortedKeys()) {
         if (!key.startsWith(prefix)) {
@@ -144,7 +144,7 @@ export function createInMemoryStorage(options?: {
       const { page, cursor: next } = paginate(
         [...prefixes].sort(),
         pageSize,
-        cursor,
+        options?.cursor,
         (item) => item,
       );
       return { prefixes: page, cursor: next };

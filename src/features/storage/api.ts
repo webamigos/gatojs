@@ -5,6 +5,7 @@ import { getStorageProvider } from "./services/storage";
 import type { StorageScope } from "./services/storage-key";
 import { createWithoutStorageScope } from "./services/without-storage-scope";
 import type {
+  ListObjectsOptions,
   ObjectPage,
   ObjectStorage,
   ReadLinkOptions,
@@ -35,12 +36,15 @@ export {
   StorageScopeError,
 } from "./services/storage-errors";
 export type {
+  ListObjectsOptions,
+  ListOptions,
   ObjectPage,
   ObjectStorage,
   PrefixPage,
   ReadLinkOptions,
   StorageLink,
   StoredObject,
+  StoredObjectInfo,
   StoredObjectStream,
   StreamWriteOptions,
   WriteLinkOptions,
@@ -107,12 +111,24 @@ export async function deleteObject(
 export async function listObjects(
   scope: StorageScope,
   namespace: string,
-  cursor?: string,
+  options?: ListObjectsOptions,
 ): Promise<ObjectPage> {
   return createScopedStorage(getStorageProvider()).listObjects(
     scope,
     namespace,
-    cursor,
+    options,
+  );
+}
+
+export async function deleteObjectsUnder(
+  scope: StorageScope,
+  namespace: string,
+  path: string,
+): Promise<number> {
+  return createScopedStorage(getStorageProvider()).deleteObjectsUnder(
+    scope,
+    namespace,
+    path,
   );
 }
 

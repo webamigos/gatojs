@@ -48,7 +48,9 @@ describe("storage list delegation", () => {
     await putObject("orgs/a/1.txt", bytes("1"), "text/plain");
     await putObject("orgs/a/2.txt", bytes("2"), "text/plain");
 
-    const page = await listObjects("orgs/a/", "orgs/a/1.txt");
+    const page = await listObjects("orgs/a/", {
+      cursor: "orgs/a/1.txt",
+    });
 
     expect(page.items.map((item) => item.key)).toEqual(["orgs/a/2.txt"]);
   });
