@@ -67,7 +67,10 @@ export function buildApiKeyColumns({
       meta: { label: t("column-key") },
       cell: ({ row }) => (
         <span className="block w-max max-w-36 font-mono text-xs whitespace-normal wrap-anywhere text-muted-foreground">
-          {row.original.displayPrefix}…
+          {row.original.displayPrefix.slice(0, -6)}
+          <span className="whitespace-nowrap">
+            {row.original.displayPrefix.slice(-6)}…
+          </span>
         </span>
       ),
     },
