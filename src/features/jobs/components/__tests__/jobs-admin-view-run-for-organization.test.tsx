@@ -133,8 +133,21 @@ describe("JobsAdminView running a schedule for the active organization", () => {
     expect(mockRunNowCommand).toHaveBeenCalledTimes(1);
     expect(mockRunNowCommand.mock.calls[0]?.[0]).toEqual({
       scheduleId: "jobs.org-daily",
+      shownOrganizationId: "org-1",
     });
     expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends no organization for an app-wide schedule", async () => {
+    const user = userEvent.setup();
+    renderView();
+
+    await user.click(runButton("jobs.outbox-prune-daily", "Run now"));
+
+    expect(await screen.findByText("Schedule enqueued")).toBeInTheDocument();
+    expect(mockRunNowCommand.mock.calls).toEqual([
+      [{ scheduleId: "jobs.outbox-prune-daily" }],
+    ]);
   });
 
   it("shows the refusal and not the success message", async () => {
@@ -153,6 +166,7 @@ describe("JobsAdminView running a schedule for the active organization", () => {
     ).toBeInTheDocument();
     expect(mockRunNowCommand.mock.calls[0]?.[0]).toEqual({
       scheduleId: "jobs.org-weekly",
+      shownOrganizationId: "org-1",
     });
     expect(screen.queryByText("Schedule enqueued")).toBeNull();
   });
@@ -198,7 +212,7 @@ describe("JobsAdminView running a schedule for an organization in service mode",
     expect(await screen.findByText("Schedule enqueued")).toBeInTheDocument();
     expect(mockRunNowCommand.mock.calls).toEqual([
       [
-        { scheduleId: "jobs.org-daily" },
+        { scheduleId: "jobs.org-daily", shownOrganizationId: "org-1" },
         { serviceModeConfirmed: true, organizationId: "org-1" },
       ],
     ]);

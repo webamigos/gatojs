@@ -260,7 +260,10 @@ describe("runNowCommand as a global admin", () => {
 });
 
 describe("runNowCommand for a schedule of organizations", () => {
-  const ORG_SCHEDULE = { scheduleId: "jobs.fixture-org-daily" };
+  const ORG_SCHEDULE = {
+    scheduleId: "jobs.fixture-org-daily",
+    shownOrganizationId: "org-1",
+  };
 
   function inServiceMode() {
     mockGetOrgContext.mockResolvedValue({
@@ -292,7 +295,7 @@ describe("runNowCommand for a schedule of organizations", () => {
       organizationId: "org-77",
     });
 
-    await runNowCommand(ORG_SCHEDULE);
+    await runNowCommand({ ...ORG_SCHEDULE, shownOrganizationId: "org-77" });
 
     expect(mockEnqueueJob).toHaveBeenCalledTimes(1);
     expect(mockEnqueueJob.mock.calls[0]?.[0]).toEqual({
@@ -322,8 +325,107 @@ describe("runNowCommand for a schedule of organizations", () => {
     ]);
   });
 
+  it.each([
+    ["en", "You have switched to another organization. Refresh the page."],
+    ["pl", "Przełączono na inną organizację. Odśwież stronę."],
+  ] as const)(
+    "refuses a button that names another organization than the active one, in %s",
+    async (locale, error) => {
+      intlState.locale = locale;
+
+      const result = await runNowCommand({
+        ...ORG_SCHEDULE,
+        shownOrganizationId: "org-2",
+      });
+
+      expect(result).toEqual({
+        success: false,
+        code: "jobs.organization-switched",
+        error,
+      });
+      expect(mockEnqueueJob).not.toHaveBeenCalled();
+    },
+  );
+
+  it("audits the refusal in the active organization, without the other one", async () => {
+    await runNowCommand({ ...ORG_SCHEDULE, shownOrganizationId: "org-2" });
+
+    expect(auditState.settled).toBe(1);
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.triggered",
+        entityType: "job",
+        entityId: "jobs.fixture-org-daily",
+        actorUserId: "admin-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        impersonatedBy: null,
+        newData: { outcome: "refused", code: "organization-switched" },
+      },
+    ]);
+  });
+
+  it("in service mode refuses another organization on the button even with a valid confirmation", async () => {
+    inServiceMode();
+
+    const result = await runNowCommand(
+      { ...ORG_SCHEDULE, shownOrganizationId: "org-2" },
+      { serviceModeConfirmed: true, organizationId: "org-1" },
+    );
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "jobs.organization-switched",
+    });
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no organization", {}],
+    ["an empty organization", { shownOrganizationId: "" }],
+    ["an organization that is not a text", { shownOrganizationId: 5 }],
+    ["null as the organization", { shownOrganizationId: null }],
+  ])(
+    "refuses %s as invalid input: no job and no audit row",
+    async (_label, organization) => {
+      const result = await runNowCommand({
+        scheduleId: "jobs.fixture-org-daily",
+        ...organization,
+      });
+
+      expect(result).toEqual({
+        success: false,
+        code: "jobs.run-now-failed",
+        error: "Could not run the schedule",
+      });
+      expect(mockEnqueueJob).not.toHaveBeenCalled();
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ignores the organization for an app-wide schedule", async () => {
+    const result = await runNowCommand({
+      scheduleId: "jobs.fixture-on",
+      shownOrganizationId: "org-2",
+    });
+
+    expect(result.success).toBe(true);
+    expect(mockEnqueueJob.mock.calls.map(([origin]) => origin)).toEqual([
+      {
+        organizationId: null,
+        actorUserId: "admin-1",
+        serviceMode: false,
+        reason: "jobs.run-now",
+      },
+    ]);
+  });
+
   it("passes the settings that the project config gives the schedule", async () => {
-    await runNowCommand({ scheduleId: "jobs.fixture-org-settings" });
+    await runNowCommand({
+      scheduleId: "jobs.fixture-org-settings",
+      shownOrganizationId: "org-1",
+    });
 
     expect(mockEnqueueJob).toHaveBeenCalledTimes(1);
     expect(mockEnqueueJob.mock.calls[0]?.[2]).toEqual({ keepDays: 14 });
@@ -356,7 +458,10 @@ describe("runNowCommand for a schedule of organizations", () => {
   it.each(["jobs.fixture-org-off", "jobs.fixture-org-config-off"])(
     "refuses the disabled schedule %s, enqueues nothing and audits the refusal",
     async (scheduleId) => {
-      const result = await runNowCommand({ scheduleId });
+      const result = await runNowCommand({
+        scheduleId,
+        shownOrganizationId: "org-1",
+      });
 
       expect(result).toEqual({
         success: false,
@@ -649,7 +754,10 @@ describe("runNowCommand refusal results", () => {
   ])(
     "returns the refusal code and message for %s after the audit write finished",
     async (scheduleId, code, message) => {
-      const result = await runNowCommand({ scheduleId });
+      const result = await runNowCommand({
+        scheduleId,
+        shownOrganizationId: "org-1",
+      });
 
       expect(result).toEqual({ success: false, code, error: message });
       expect(auditState.settled).toBe(1);

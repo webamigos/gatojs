@@ -154,7 +154,10 @@ afterAll(async () => {
 
 describe("running a schedule of organizations by hand on real Postgres", () => {
   it("writes one outbox row for the active organization and none for the other", async () => {
-    const result = await runNowCommand({ scheduleId: SCHEDULE });
+    const result = await runNowCommand({
+      scheduleId: SCHEDULE,
+      shownOrganizationId: orgA.id,
+    });
 
     const rows = await outboxRows();
     expect(rows).toHaveLength(1);
@@ -194,17 +197,40 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
     ]);
   });
 
-  it("does not reach the other organization when its id is in the input", async () => {
-    await runNowCommand({ scheduleId: SCHEDULE, organizationId: orgB.id });
+  it("writes no row for either organization when the button names the other one", async () => {
+    const result = await runNowCommand({
+      scheduleId: SCHEDULE,
+      shownOrganizationId: orgB.id,
+    });
 
-    expect(await rowsPerOrganization()).toEqual({ a: 1, b: 0, all: 1 });
+    expect(await outboxRows()).toEqual([]);
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.organization-switched",
+      error: "You have switched to another organization. Refresh the page.",
+    });
+    expect(mockTrackAudit).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(mockTrackAudit.mock.calls)).not.toContain(orgB.id);
+  });
+
+  it("writes no row when the input names no organization", async () => {
+    const result = await runNowCommand({ scheduleId: SCHEDULE });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "jobs.run-now-failed",
+    });
+    expect(await outboxRows()).toEqual([]);
   });
 
   it("leaves every slot row as it was", async () => {
     await seedSlots();
     const before = await slotRows();
 
-    const result = await runNowCommand({ scheduleId: SCHEDULE });
+    const result = await runNowCommand({
+      scheduleId: SCHEDULE,
+      shownOrganizationId: orgA.id,
+    });
 
     expect(result.success).toBe(true);
     expect(before).toHaveLength(2);
@@ -212,7 +238,10 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
   });
 
   it("creates no slot for an organization that has none", async () => {
-    const result = await runNowCommand({ scheduleId: SCHEDULE });
+    const result = await runNowCommand({
+      scheduleId: SCHEDULE,
+      shownOrganizationId: orgA.id,
+    });
 
     expect(result.success).toBe(true);
     expect(await slotRows()).toEqual([]);
@@ -220,7 +249,7 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
 
   it("does not replace the planned run: both organizations still get theirs", async () => {
     await seedSlots();
-    await runNowCommand({ scheduleId: SCHEDULE });
+    await runNowCommand({ scheduleId: SCHEDULE, shownOrganizationId: orgA.id });
 
     await runOrganizationSchedulesTick({
       schedules: [
@@ -247,8 +276,8 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
 
   it("writes a row for each of two calls at the same moment, both for the active organization", async () => {
     const results = await Promise.all([
-      runNowCommand({ scheduleId: SCHEDULE }),
-      runNowCommand({ scheduleId: SCHEDULE }),
+      runNowCommand({ scheduleId: SCHEDULE, shownOrganizationId: orgA.id }),
+      runNowCommand({ scheduleId: SCHEDULE, shownOrganizationId: orgA.id }),
     ]);
 
     expect(results.map(({ success }) => success)).toEqual([true, true]);
@@ -258,9 +287,12 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
   it("in service mode runs only for the confirmed active organization", async () => {
     actIn(orgB.id, { userRole: "superadmin", serviceMode: true });
 
-    const unconfirmed = await runNowCommand({ scheduleId: SCHEDULE });
+    const unconfirmed = await runNowCommand({
+      scheduleId: SCHEDULE,
+      shownOrganizationId: orgB.id,
+    });
     const confirmedForA = await runNowCommand(
-      { scheduleId: SCHEDULE },
+      { scheduleId: SCHEDULE, shownOrganizationId: orgB.id },
       { serviceModeConfirmed: true, organizationId: orgA.id },
     );
     expect([unconfirmed.success, confirmedForA.success]).toEqual([
@@ -270,7 +302,7 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
     expect(await outboxRows()).toEqual([]);
 
     const confirmed = await runNowCommand(
-      { scheduleId: SCHEDULE },
+      { scheduleId: SCHEDULE, shownOrganizationId: orgB.id },
       { serviceModeConfirmed: true, organizationId: orgB.id },
     );
 
@@ -286,7 +318,10 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
     mockGetAdminUserOrNull.mockResolvedValue(null);
     actIn(orgB.id, { userId: memberId, userRole: "user" });
 
-    const result = await runNowCommand({ scheduleId: SCHEDULE });
+    const result = await runNowCommand({
+      scheduleId: SCHEDULE,
+      shownOrganizationId: orgB.id,
+    });
 
     expect(result).toMatchObject({
       success: false,
@@ -297,7 +332,10 @@ describe("running a schedule of organizations by hand on real Postgres", () => {
   });
 
   it("writes nothing for a disabled schedule", async () => {
-    const result = await runNowCommand({ scheduleId: "jobs.fixture-org-off" });
+    const result = await runNowCommand({
+      scheduleId: "jobs.fixture-org-off",
+      shownOrganizationId: orgA.id,
+    });
 
     expect(result).toMatchObject({
       success: false,
