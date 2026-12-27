@@ -6,6 +6,7 @@ import {
 } from "@/shared/lib/archive/archive.schemas";
 import { runRestore } from "@/shared/lib/archive/run-archive";
 import { defineCommand } from "@/shared/lib/commands/define-command";
+import { withinMillisecond } from "@/shared/lib/commands/record-version";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import type { OperationResult } from "@/shared/types/common";
 import { requestArchive } from "../../request-archive";
@@ -30,7 +31,7 @@ const restoreRequest = defineCommand({
           where: {
             organizationId: context.organizationId,
             requestId: recordId,
-            archivedAt,
+            archivedAt: withinMillisecond(archivedAt),
           },
           data: { archivedAt: null, archivedById: null },
         });
