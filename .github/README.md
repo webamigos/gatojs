@@ -15,6 +15,7 @@ Website: **[gatojs.com](https://gatojs.com)** · For AI assistants and agents: [
 
 [Documentation](https://docs.gatojs.com) ·
 [Quick start](#-quick-start) ·
+[Example apps](https://github.com/webamigos/gatojs-examples) ·
 [How agents work](#-how-agents-work-in-gatojs) ·
 [What's in the core](#-whats-in-the-core) ·
 [Modules](#-modules) ·
@@ -199,6 +200,21 @@ cd acme-crm && npm run dev            # http://localhost:3000
 The wizard checks your Node version, generates the secrets in `.env`, gives the project its own Docker Compose name, checks that the ports are free, starts PostgreSQL and mailpit, runs the first migration, creates the first admin and makes the first commit. `--yes` accepts the defaults, `--skip-docker` and `--skip-install` leave those steps to you (the wizard prints what is left). The full guide is in the [quickstart](https://docs.gatojs.com/quickstart); every flag is in the [CLI reference](https://docs.gatojs.com/cli/overview).
 
 In a project, `npx gato` adds and removes modules (`gato add uploads`), regenerates the registry and pulls in a newer GatoJS release with `gato update`, keeping your local changes.
+
+### Example apps
+
+Want to look around first? **[gatojs-examples](https://github.com/webamigos/gatojs-examples)** has complete apps with demo data and accounts:
+
+- `minimal`: GatoJS with no modules, for one company.
+- `saas`: many organizations, public sign-up and three languages, with API keys, webhooks, uploads and background jobs.
+- `requests`: purchase requests with numbers, approvals and history.
+- `ai-assistant`: articles that an AI app such as Claude Code can search over MCP.
+- `python-backend`: a feature whose data lives in a separate FastAPI service.
+
+```bash
+git clone https://github.com/webamigos/gatojs-examples.git
+cd gatojs-examples && npm start saas
+```
 
 ## 🧰 Built on tools you already know
 
