@@ -13,11 +13,6 @@ import { clearProjectEnv } from "@/test/project-env";
 
 const telemetryLoads = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock("@/gato.config", async (importOriginal) => {
-  const { withProjectModulesDisabled } = await import("@/test/project-modules");
-  return withProjectModulesDisabled(await importOriginal());
-});
-
 vi.mock("@/features/devtools/services/telemetry", async (importOriginal) => {
   telemetryLoads.count += 1;
   return importOriginal();

@@ -4,16 +4,17 @@ import type { CallOutcome } from "@/shared/lib/call-log/call-record";
 import { errorNameOf } from "@/shared/lib/error-name";
 import { logger } from "@/shared/lib/logger";
 import type { ToolCall } from "./tool-call";
+import { showToolCallInDevConsole } from "./tool-call-probe";
 
 export interface ToolCallEnd {
   outcome: CallOutcome;
   durationMs: number | null;
 }
 
-export function addToolCallRow(
-  { connection, operation, correlationId }: ToolCall,
-  { outcome, durationMs }: ToolCallEnd,
-): void {
+export function addToolCallRow(call: ToolCall, end: ToolCallEnd): void {
+  const { connection, operation, correlationId } = call;
+  const { outcome, durationMs } = end;
+  showToolCallInDevConsole(call, end);
   try {
     recordCall({
       organizationId: connection.organizationId,

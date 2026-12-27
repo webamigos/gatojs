@@ -237,7 +237,7 @@ describe("runCommand probe: a successful command with a hook", () => {
           access: "session",
           permission: "acme.manage",
           input: { id: "1", name: "Old" },
-          confirmationPassed: true,
+          confirmed: true,
           serviceMode: false,
           steps: [
             { name: "module-enabled", durationMs: expect.any(Number) },
@@ -439,7 +439,7 @@ describe("runCommand probe: failures", () => {
     });
   });
 
-  it("a service-mode call without confirmation records failedAt confirmation and confirmationPassed false", async () => {
+  it("a service-mode call without confirmation records failedAt confirmation and confirmed false", async () => {
     mockGetOrgContext.mockImplementation(async () =>
       ownerContext({
         userId: "super-1",
@@ -466,14 +466,14 @@ describe("runCommand probe: failures", () => {
       data: {
         failedAt: "confirmation",
         serviceMode: true,
-        confirmationPassed: false,
+        confirmed: false,
         success: false,
         userId: "super-1",
       },
     });
   });
 
-  it("a service-mode call with the right confirmation records confirmationPassed true", async () => {
+  it("a service-mode call with the right confirmation records confirmed true", async () => {
     mockGetOrgContext.mockImplementation(async () =>
       ownerContext({
         userId: "super-1",
@@ -490,7 +490,7 @@ describe("runCommand probe: failures", () => {
 
     expect(result).toEqual({ success: true, data: { id: "1" } });
     expect(commandEntries()[0]).toMatchObject({
-      data: { serviceMode: true, confirmationPassed: true, success: true },
+      data: { serviceMode: true, confirmed: true, success: true },
     });
   });
 
@@ -511,7 +511,7 @@ describe("runCommand probe: failures", () => {
       data: {
         failedAt: "session",
         serviceMode: false,
-        confirmationPassed: false,
+        confirmed: false,
         success: false,
         thrown: { name: "Error", message: "no session" },
         organizationId: null,

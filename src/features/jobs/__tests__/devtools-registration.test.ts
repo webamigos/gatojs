@@ -49,8 +49,12 @@ describe("src/devtools.generated.ts", () => {
   });
 
   it("lists the devtools mail tab and the jobs tabs, behind the enabled-module filter", () => {
-    expect(lines()).toContain(
-      'export const moduleDevtoolsTabs = enabledModuleEntries([{ module: "devtools", value: devtoolsDevtoolsTabs }, { module: "jobs", value: jobsDevtoolsTabs }], gatoConfig);',
+    const list = lines().find((line) =>
+      line.startsWith("export const moduleDevtoolsTabs = "),
+    );
+
+    expect(list).toMatch(
+      /^export const moduleDevtoolsTabs = enabledModuleEntries\(\[\{ module: "devtools", value: devtoolsDevtoolsTabs \}, \{ module: "jobs", value: jobsDevtoolsTabs \}(, \{ module: "[a-z-]+", value: \w+DevtoolsTabs \})*\], gatoConfig\);$/,
     );
   });
 

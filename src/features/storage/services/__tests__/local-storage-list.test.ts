@@ -110,7 +110,7 @@ describe("local storage list", () => {
     expect(first.items[999]?.key).toBe("orgs/a/0999.txt");
     expect(first.cursor).toBe("orgs/a/0999.txt");
 
-    const second = await storage.list("orgs/a/", first.cursor);
+    const second = await storage.list("orgs/a/", { cursor: first.cursor });
 
     expect(second.items.map((item) => item.key)).toEqual(["orgs/a/1000.txt"]);
     expect(second.cursor).toBeUndefined();
@@ -122,7 +122,7 @@ describe("local storage list", () => {
     await storage.put("orgs/a/y/2.txt", bytes("2"), "text/plain");
     await storage.put("orgs/a/z/3.txt", bytes("3"), "text/plain");
 
-    const page = await storage.list("orgs/a/", "orgs/a/x/1.txt");
+    const page = await storage.list("orgs/a/", { cursor: "orgs/a/x/1.txt" });
 
     expect(page.items.map((item) => item.key)).toEqual([
       "orgs/a/y/2.txt",
@@ -230,7 +230,7 @@ describe("local storage list prefix semantics and paging edges", () => {
     );
 
     const first = await storage.list("orgs/a/");
-    const second = await storage.list("orgs/a/", first.cursor);
+    const second = await storage.list("orgs/a/", { cursor: first.cursor });
 
     expect(second.items).toHaveLength(1);
     expect(second).not.toHaveProperty("cursor");
@@ -263,7 +263,9 @@ describe("local storage list prefix semantics and paging edges", () => {
     );
 
     const first = await storage.listPrefixes("orgs/");
-    const second = await storage.listPrefixes("orgs/", first.cursor);
+    const second = await storage.listPrefixes("orgs/", {
+      cursor: first.cursor,
+    });
 
     expect(second.prefixes).toEqual(["orgs/o1000/"]);
     expect(second).not.toHaveProperty("cursor");
@@ -335,7 +337,9 @@ describe("local storage listPrefixes", () => {
     expect(first.prefixes[999]).toBe("orgs/o0999/");
     expect(first.cursor).toBeDefined();
 
-    const second = await storage.listPrefixes("orgs/", first.cursor);
+    const second = await storage.listPrefixes("orgs/", {
+      cursor: first.cursor,
+    });
 
     expect(second.prefixes).toEqual(["orgs/o1000/"]);
     expect(second.cursor).toBeUndefined();

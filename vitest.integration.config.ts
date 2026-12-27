@@ -3,6 +3,7 @@ import path from "path";
 import { fileURLToPath } from "node:url";
 import { integrationRun } from "./src/test/integration/integration-run";
 import { runSizeEnv } from "./src/test/integration/workers";
+import { gatoRegistriesPlugin } from "./scripts/lib/gato-registries-plugin";
 import {
   INTEGRATION_TEST_DIRECTORIES,
   leftOutTestPatterns,
@@ -52,7 +53,10 @@ export default defineConfig(async () => {
   const everyProject = {
     environment: "node",
     env,
-    setupFiles: ["./src/test/integration/setup-env.ts"],
+    setupFiles: [
+      "./src/test/integration/setup-env.ts",
+      "./src/test/setup-gato-registries.ts",
+    ],
     clearMocks: true,
     testTimeout: 60_000,
     hookTimeout: 60_000,
@@ -67,6 +71,7 @@ export default defineConfig(async () => {
       globalSetup: ["./src/test/integration/global-setup.ts"],
       projects: [
         {
+          plugins: [gatoRegistriesPlugin()],
           resolve,
           test: {
             ...everyProject,
@@ -78,6 +83,7 @@ export default defineConfig(async () => {
           },
         },
         {
+          plugins: [gatoRegistriesPlugin()],
           resolve,
           test: {
             ...everyProject,

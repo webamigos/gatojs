@@ -14,6 +14,8 @@ const REQUESTS = "/en/requests";
 const SUFFIX = randomUUID().slice(0, 8);
 const STATUS_CHANGED =
   "The status has changed in the meantime. Check it and try again";
+const RECORD_CHANGED =
+  "Somebody saved this record first. Your changes are not saved.";
 
 interface Person {
   name: string;
@@ -132,13 +134,17 @@ function changeStatus(scope: Locator): Locator {
   return scope.getByRole("button", { name: /^Change status/ });
 }
 
-async function createRequest(page: Page, title: string): Promise<void> {
+async function typeNewTitle(page: Page, title: string): Promise<void> {
   await expect(async () => {
     await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
     await expect(
       page.getByRole("button", { name: "Add request", exact: true }),
     ).toBeEnabled({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
+}
+
+async function createRequest(page: Page, title: string): Promise<void> {
+  await typeNewTitle(page, title);
   await page.getByRole("button", { name: "Add request", exact: true }).click();
   await expect(status(rowOf(page, title), "Draft")).toBeVisible();
 }
@@ -184,6 +190,30 @@ async function openHistory(page: Page, title: string): Promise<Locator> {
     .getByRole("main")
     .getByRole("listitem")
     .filter({ has: page.locator("time") });
+}
+
+function titleField(page: Page): Locator {
+  return page.getByRole("textbox", { name: "Title", exact: true });
+}
+
+async function openRequest(page: Page, title: string): Promise<void> {
+  await rowOf(page, title)
+    .getByRole("link", { name: /^REQ\// })
+    .click();
+  await expect(titleField(page)).toHaveValue(title);
+}
+
+async function typeTitle(page: Page, title: string): Promise<void> {
+  await titleField(page).fill(title);
+  await expect(titleField(page)).toHaveValue(title);
+}
+
+function heading(page: Page, title: string): Locator {
+  return page.getByRole("heading", { level: 1, name: title, exact: true });
+}
+
+async function saveTitle(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Save", exact: true }).click();
 }
 
 test.describe("requests with a workflow on the overlay build", () => {
@@ -370,5 +400,43 @@ test.describe("requests with a workflow on the overlay build", () => {
     await expect(history.nth(0)).toContainText("Support");
     await expect(history.nth(0)).not.toContainText("Sven Service");
     await page.context().close();
+  });
+
+  test("two people edit one request, and the second one sees the notice instead of overwriting the first", async ({
+    browser,
+  }) => {
+    const anna = await openAs(browser, ANNA);
+    await createRequest(anna, "Sofa");
+    const basia = await openAs(browser, BASIA);
+    await typeNewTitle(basia, "Only to see that the page is ready");
+    await openRequest(anna, "Sofa");
+    await openRequest(basia, "Sofa");
+    const notice = basia.getByRole("alert").filter({ hasText: RECORD_CHANGED });
+
+    await typeTitle(anna, "Sofa of Anna");
+    await saveTitle(anna);
+    await expect(heading(anna, "Sofa of Anna")).toBeVisible();
+
+    await typeTitle(basia, "Sofa of Basia");
+    await saveTitle(basia);
+    await expect(notice).toBeVisible();
+    await expect(titleField(basia)).toHaveValue("Sofa of Basia");
+    await anna.reload();
+    await expect(heading(anna, "Sofa of Anna")).toBeVisible();
+
+    await basia
+      .getByRole("button", { name: "Load the current version", exact: true })
+      .click();
+    await expect(notice).toBeHidden();
+    await expect(titleField(basia)).toHaveValue("Sofa of Anna");
+
+    await typeTitle(basia, "Sofa of Basia");
+    await saveTitle(basia);
+    await expect(heading(basia, "Sofa of Basia")).toBeVisible();
+    await expect(notice).toBeHidden();
+    await anna.reload();
+    await expect(heading(anna, "Sofa of Basia")).toBeVisible();
+    await anna.context().close();
+    await basia.context().close();
   });
 });

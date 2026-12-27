@@ -11,11 +11,6 @@ import {
 import { register } from "@/instrumentation";
 import { clearProjectEnv } from "@/test/project-env";
 
-vi.mock("@/gato.config", async (importOriginal) => {
-  const { withProjectModulesDisabled } = await import("@/test/project-modules");
-  return withProjectModulesDisabled(await importOriginal());
-});
-
 vi.mock("@/server-registry.generated", async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();
   return {

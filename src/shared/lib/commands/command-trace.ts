@@ -71,7 +71,7 @@ function timedStep(
 export function createCommandTrace(command: TracedCommand): CommandTrace {
   const steps: RecordedStep[] = [];
   let session: TracedSession | null = null;
-  let confirmationPassed = false;
+  let confirmed = false;
   let input: unknown = null;
   let failedAt: string | null = null;
   let thrown: ThrownSummary | null = null;
@@ -93,7 +93,7 @@ export function createCommandTrace(command: TracedCommand): CommandTrace {
       session = context;
     },
     confirmed() {
-      confirmationPassed = true;
+      confirmed = true;
     },
     parsed(parsedInput) {
       input = snapshot(parsedInput);
@@ -112,7 +112,7 @@ export function createCommandTrace(command: TracedCommand): CommandTrace {
         access: command.access === "member" ? "session" : command.access,
         permission: command.permission ?? null,
         input,
-        confirmationPassed,
+        confirmed,
         serviceMode: session?.serviceMode ?? false,
         steps: steps.map((recorded) => ({ ...recorded })),
         success: result.success,

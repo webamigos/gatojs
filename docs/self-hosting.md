@@ -172,7 +172,7 @@ that self-hosts already runs one.
   needs authentication (both or neither). Do not set `SMTP_URL` next to them; the app refuses that at startup.
 - **No mail:** `MAIL_PROVIDER=console`. Messages (invitations, password resets) are only written to the log. Without
   either, a production start stops with "no mail provider configured for production".
-- Resend works too (`MAIL_PROVIDER=resend`, `RESEND_API_KEY`), but it is an outside service.
+- Resend works too, with the optional `mail-resend` module (`MAIL_PROVIDER=resend`, `RESEND_API_KEY`), but it is an outside service.
 
 The rule applies to `TARGET_ENV=production` ([Environment](#environment-target_env)). A `staging` deployment without a
 provider starts and prints one warning, "no mail provider configured for staging: mail is only logged".

@@ -1,3 +1,4 @@
+import { SpanKind } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
 import { setWithinBound } from "./bounded-map";
 
@@ -33,8 +34,11 @@ interface TrackedRequest {
   wait: NodeJS.Timeout | undefined;
 }
 
-function isInstrumentation(span: ReadableSpan): boolean {
-  return String(span.attributes[SPAN_TYPE]).startsWith(INSTRUMENTATION_PREFIX);
+function isNeverARequest(span: ReadableSpan): boolean {
+  return (
+    span.kind === SpanKind.CLIENT ||
+    String(span.attributes[SPAN_TYPE]).startsWith(INSTRUMENTATION_PREFIX)
+  );
 }
 
 // WHY: Next ends the span of a proxied request right after the proxy, always with status 200,
@@ -95,7 +99,7 @@ export function createRequestTraces(deps: RequestTracesDeps): RequestTraces {
     start(span) {
       const parent = span.parentSpanContext;
       if (parent === undefined) {
-        if (!isInstrumentation(span)) {
+        if (!isNeverARequest(span)) {
           track(span);
         }
         return;
@@ -132,7 +136,7 @@ export function createRequestTraces(deps: RequestTracesDeps): RequestTraces {
         }
         return;
       }
-      if (span.parentSpanContext === undefined && !isInstrumentation(span)) {
+      if (span.parentSpanContext === undefined && !isNeverARequest(span)) {
         deps.onFinished({ root: span, answer: span, answeredByProxy: false });
       }
     },

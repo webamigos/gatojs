@@ -182,12 +182,12 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
         new DeleteObjectCommand({ Bucket: config.S3_BUCKET, Key: key }),
       );
     },
-    async list(prefix, cursor) {
+    async list(prefix, options) {
       const result = await client().send(
         new ListObjectsV2Command({
           Bucket: config.S3_BUCKET,
           Prefix: prefix,
-          ContinuationToken: cursor,
+          ContinuationToken: options?.cursor,
           MaxKeys: LIST_PAGE_SIZE,
         }),
       );
@@ -199,6 +199,7 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
                 {
                   key: entry.Key,
                   lastModified: entry.LastModified ?? new Date(0),
+                  size: entry.Size ?? 0,
                 },
               ],
         ) ?? [];
@@ -209,13 +210,13 @@ export function createS3Storage(config: S3StorageEnv): ObjectStorage {
           : { cursor: result.NextContinuationToken }),
       };
     },
-    async listPrefixes(prefix, cursor) {
+    async listPrefixes(prefix, options) {
       const result = await client().send(
         new ListObjectsV2Command({
           Bucket: config.S3_BUCKET,
           Prefix: prefix,
           Delimiter: "/",
-          ContinuationToken: cursor,
+          ContinuationToken: options?.cursor,
           MaxKeys: LIST_PAGE_SIZE,
         }),
       );

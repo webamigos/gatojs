@@ -19,6 +19,7 @@ vi.mock("@/env", () => ({
 vi.mock("next-intl/server", () => ({
   getLocale: vi.fn(async () => request.locale),
 }));
+vi.mock("@/gato.fonts", () => ({ fontVariables: "font-test" }));
 vi.mock("@/app/fonts/fonts", () => ({ fontVariables: "font-test" }));
 
 async function loadLayout() {

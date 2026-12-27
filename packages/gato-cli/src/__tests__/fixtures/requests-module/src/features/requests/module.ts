@@ -36,5 +36,10 @@ export default defineModule({
       labelKey: "permission-delete",
     },
   },
-  commands: ["requests.create", "requests.transition", "requests.delete"],
+  commands: [
+    "requests.create",
+    "requests.update",
+    "requests.transition",
+    "requests.delete",
+  ],
 });

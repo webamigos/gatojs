@@ -39,6 +39,19 @@
   "connections-disconnect-app": "Odłącz: {name}",
   "connections-disconnect-confirm": "Odłączyć {name}? Aplikacja straci dostęp do danych tej organizacji. Aby znów jej używać, połącz ją ponownie z poziomu aplikacji.",
   "connections-disconnected": "Odłączono: {name}",
+  "devtools-empty": "Nie ma jeszcze wywołań narzędzi",
+  "devtools-tool": "Narzędzie",
+  "devtools-outcome": "Wynik",
+  "devtools-duration": "Czas",
+  "devtools-client": "Aplikacja",
+  "devtools-scope": "Zakres",
+  "devtools-organization": "Organizacja",
+  "devtools-outcomes": {
+    "ok": "ok",
+    "error": "błąd",
+    "unknown-tool": "nieznane narzędzie",
+    "refused": "odmowa"
+  },
   "errors": {
     "connect-not-allowed": "Nie możesz łączyć aplikacji AI w tej organizacji.",
     "connect-expired": "Ten link wygasł lub jest nieprawidłowy. Zacznij ponownie w swojej aplikacji AI.",
