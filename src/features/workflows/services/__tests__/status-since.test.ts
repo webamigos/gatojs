@@ -27,19 +27,32 @@ const anna: OrgContext = {
 
 const written: unknown[] = [];
 
-const model = {
-  findFirst: async () => ({ id: RECORD_ID }),
-  updateMany: async (args: unknown) => {
-    written.push(args);
-    return { count: 1 };
-  },
-};
+const updated = { count: 1 };
+
+function modelWith(record: object) {
+  return {
+    findFirst: async () => record,
+    updateMany: async (args: unknown) => {
+      written.push(args);
+      return { count: updated.count };
+    },
+  };
+}
+
+const history = { count: 0 };
 
 const transaction = {
-  invitation: model,
-  organizationModuleSetup: model,
+  invitation: modelWith({ id: RECORD_ID, status: "draft" }),
+  organizationModuleSetup: modelWith({
+    id: RECORD_ID,
+    moduleVersion: "draft",
+    finishedAt: new Date("2027-01-05T08:00:00.000Z"),
+  }),
   statusChange: {
-    create: async () => ({ id: "change-1", actorUserId: anna.userId }),
+    create: async () => {
+      history.count += 1;
+      return { id: "change-1", actorUserId: anna.userId };
+    },
   },
 } as unknown as WorkflowTransaction;
 
@@ -54,6 +67,8 @@ const closedDatabase = new Proxy(
 
 beforeEach(() => {
   written.length = 0;
+  updated.count = 1;
+  history.count = 0;
   vi.useFakeTimers({
     toFake: ["Date"],
     now: new Date("2027-03-01T10:00:00.000Z"),
@@ -88,7 +103,7 @@ describe("the update of the status", () => {
     ]);
   });
 
-  it("writes the status and its date in one update when the workflow has since", async () => {
+  it("requires the date that was read and writes the new one in one update when the workflow has since", async () => {
     await submit(setupWorkflow);
 
     expect(written).toStrictEqual([
@@ -97,6 +112,10 @@ describe("the update of the status", () => {
           id: "01a27925-0900-7000-8000-000000000001",
           organizationId: "01a27925-0900-7000-8000-00000000000a",
           moduleVersion: "draft",
+          finishedAt: {
+            gte: new Date("2027-01-05T08:00:00.000Z"),
+            lt: new Date("2027-01-05T08:00:00.001Z"),
+          },
         },
         data: {
           moduleVersion: "submitted",
@@ -104,6 +123,19 @@ describe("the update of the status", () => {
         },
       },
     ]);
+  });
+});
+
+describe("a transition whose update matches no record", () => {
+  it("is refused as changed when the record is still in the old status", async () => {
+    updated.count = 0;
+
+    await expect(submit(setupWorkflow)).rejects.toMatchObject({
+      name: "DomainError",
+      code: "workflows.status-changed",
+    });
+    expect(written).toHaveLength(1);
+    expect(history.count).toBe(0);
   });
 });
 
@@ -202,6 +234,20 @@ describe("the update of restartWaiting", () => {
         data: { finishedAt: new Date("2027-03-01T10:00:00.000Z") },
       },
     ]);
+  });
+});
+
+describe("restartWaiting that updates no record", () => {
+  it("says that the record was not found", async () => {
+    updated.count = 0;
+
+    await expect(
+      restartWaiting(transaction, setupWorkflow, anna, RECORD_ID),
+    ).rejects.toMatchObject({
+      name: "DomainError",
+      code: "workflows.record-not-found",
+    });
+    expect(written).toHaveLength(1);
   });
 });
 

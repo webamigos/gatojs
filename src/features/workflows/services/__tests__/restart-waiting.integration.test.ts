@@ -17,7 +17,9 @@ import { setupWorkflow } from "../../__tests__/setup-workflow-fixture";
 import {
   contextOf,
   createWorld,
+  endOpenTransactions,
   historyOf,
+  holdTransaction,
   inJobOf,
   inRequestOf,
   jobContextOf,
@@ -61,7 +63,8 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await endOpenTransactions();
   vi.useRealTimers();
 });
 
@@ -240,6 +243,83 @@ describe("a transition of a workflow with since", () => {
     expect(await setupsOf(world.orgB)).toEqual([
       { id: foreign, moduleVersion: "submitted", finishedAt: LONG_AGO },
       { id: draft, moduleVersion: "draft", finishedAt: LONG_AGO },
+    ]);
+  });
+});
+
+describe("a transition that waits for restartWaiting of another person", () => {
+  const refuse = vi.fn<() => string | null>();
+  let draft: string;
+
+  beforeEach(async () => {
+    refuse.mockReturnValue(null);
+    draft = await createSetup(world.orgA, "c", "draft");
+  });
+
+  function startSubmit(workflow: typeof setupWorkflow) {
+    const anna = contextOf(world.anna, world.orgA);
+    return inRequestOf(anna, () =>
+      prisma.$transaction((tx) =>
+        applyTransition(tx, workflow, anna, {
+          recordId: draft,
+          transition: "submit",
+          from: "draft",
+        }),
+      ),
+    );
+  }
+
+  function holdRestart() {
+    const basia = contextOf(world.basia, world.orgA);
+    return holdTransaction((tx) =>
+      restartWaiting(tx, setupWorkflow, basia, draft),
+    );
+  }
+
+  const checked: typeof setupWorkflow = {
+    ...setupWorkflow,
+    transitions: {
+      submit: { ...setupWorkflow.transitions.submit, refuse },
+    },
+  };
+
+  it.each([
+    ["without refuse", setupWorkflow],
+    ["with refuse, which is not asked about an old date", checked],
+  ])("is refused %s, and changes nothing", async (_what, workflow) => {
+    const held = await holdRestart();
+    const started = startSubmit(workflow);
+    await held.untilItWaits(started);
+
+    await held.commit();
+
+    await expect(started).rejects.toMatchObject({
+      name: "DomainError",
+      code: "workflows.status-changed",
+    });
+    expect(refuse).not.toHaveBeenCalled();
+    expect(await setupsOf(world.orgA)).toEqual([
+      { id: ours, moduleVersion: "submitted", finishedAt: LONG_AGO },
+      { id: neighbour, moduleVersion: "submitted", finishedAt: LONG_AGO },
+      { id: draft, moduleVersion: "draft", finishedAt: NOW },
+    ]);
+    expect(await historyOf(world.orgA)).toEqual([]);
+  });
+
+  it("goes on when the other person's transaction rolls back", async () => {
+    const held = await holdRestart();
+    const started = startSubmit(checked);
+    await held.untilItWaits(started);
+
+    await held.rollBack();
+
+    await expect(started).resolves.toMatchObject({
+      from: "draft",
+      to: "submitted",
+    });
+    expect(refuse).toHaveBeenCalledTimes(1);
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { recordId: draft, toStatus: "submitted" },
     ]);
   });
 });
