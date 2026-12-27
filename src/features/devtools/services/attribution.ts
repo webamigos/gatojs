@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { getCollector } from "./instance";
+import { rememberRequestAction } from "./request-actions";
 import { pageOfRequest } from "./request-pages";
 import type { Attribution } from "./sink";
 
@@ -47,6 +48,7 @@ function openSessionOf(requestHeaders: Headers): string | null {
 export async function attribute(): Promise<Attribution> {
   const requestHeaders = await readHeaders();
   const requestId = requestIdResolver();
+  rememberRequestAction(requestId, requestHeaders);
   return {
     session: openSessionOf(requestHeaders),
     page: pageOfRequest(requestId),
@@ -56,8 +58,7 @@ export async function attribute(): Promise<Attribution> {
 
 export async function bindRequestToSession(): Promise<void> {
   const requestHeaders = await readHeaders();
-  getCollector().bindRequest(
-    requestIdResolver(),
-    openSessionOf(requestHeaders),
-  );
+  const requestId = requestIdResolver();
+  rememberRequestAction(requestId, requestHeaders);
+  getCollector().bindRequest(requestId, openSessionOf(requestHeaders));
 }

@@ -11,16 +11,21 @@ import type {
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { redact, secretValuesFromEnv } from "@/shared/lib/redaction/redact";
 import { setRequestIdResolver } from "./attribution";
+import { setWithinBound } from "./bounded-map";
 import type { Collector } from "./collector";
 import { isDevtoolsEnabled } from "./enabled";
 import { getCollector } from "./instance";
 import { activeRequestId } from "./request-identity";
+import { actionOfRequest, forgetRequestAction } from "./request-actions";
 import {
   forgetRequestPage,
   pageOfRequest,
   pageOfRootSpan,
   rememberRequestPage,
 } from "./request-pages";
+import { createRequestTraces, type FinishedRequest } from "./request-traces";
+
+export { PROXY_ONLY_GRACE_MS } from "./request-traces";
 
 export interface SpanSummary {
   name: string;
@@ -40,7 +45,6 @@ export interface RequestSpanEntry {
 const RENDER_ROUTE_PREFIX = "render route (app) ";
 const RSC_PREFIX = "RSC ";
 const CONSOLE_API_PREFIX = "/api/gato/devtools";
-const MAX_TRACKED_TRACES = 200;
 
 function renderedRouteOf(childNames: string[]): string | null {
   const name = childNames.find((child) =>
@@ -64,11 +68,15 @@ function statusOf(attributes: Record<string, unknown>): number | null {
 
 function requestTypeOf(
   actionId: string | null,
+  rsc: boolean,
   renderedRoute: string | null,
   routeAttribute: string | null,
 ): RequestEntryData["type"] {
   if (actionId !== null) {
     return "action";
+  }
+  if (rsc) {
+    return "rsc";
   }
   if (renderedRoute !== null) {
     return "page";
@@ -132,9 +140,7 @@ function rootSpanToEntry(span: SpanSummary): RequestSpanEntry | null {
       path,
       route: renderedRoute ?? routeAttribute,
       status: statusOf(span.attributes),
-      type: rsc
-        ? "rsc"
-        : requestTypeOf(actionId, renderedRoute, routeAttribute),
+      type: requestTypeOf(actionId, rsc, renderedRoute, routeAttribute),
       actionId,
     },
   };
@@ -148,8 +154,38 @@ function isDefined(value: string | undefined): value is string {
   return value !== undefined;
 }
 
-function durationMsOf(span: ReadableSpan): number {
-  return span.duration[0] * 1000 + span.duration[1] / 1_000_000;
+function durationMsBetween(root: ReadableSpan, answer: ReadableSpan): number {
+  const [startSeconds, startNanos] = root.startTime;
+  const [endSeconds, endNanos] = answer.endTime;
+  return (
+    (endSeconds - startSeconds) * 1000 + (endNanos - startNanos) / 1_000_000
+  );
+}
+
+function definedAttributes(
+  attributes: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(attributes).filter(
+      ([, value]) => value !== undefined && value !== null,
+    ),
+  );
+}
+
+function attributesOfRequest(
+  { root, answer, answeredByProxy }: FinishedRequest,
+  actionId: string | null,
+): Record<string, unknown> {
+  const { "http.status_code": status, ...facts } = answer.attributes;
+  return {
+    ...facts,
+    ...definedAttributes({
+      "http.status_code": answeredByProxy ? null : status,
+      "url.path": root.attributes["url.path"],
+      "http.target": root.attributes["http.target"],
+      "next-action": actionId,
+    }),
+  };
 }
 
 export function createDevtoolsSpanProcessor(
@@ -157,18 +193,20 @@ export function createDevtoolsSpanProcessor(
 ): SpanProcessor {
   const renderRouteByTrace = new Map<string, string>();
 
-  function rememberChild(traceId: string, name: string): void {
+  function rememberRenderRoute(span: ReadableSpan): void {
+    const { traceId } = span.spanContext();
     if (
-      !name.startsWith(RENDER_ROUTE_PREFIX) ||
-      renderRouteByTrace.has(traceId)
+      span.name.startsWith(RENDER_ROUTE_PREFIX) &&
+      !renderRouteByTrace.has(traceId)
     ) {
-      return;
+      setWithinBound(renderRouteByTrace, traceId, span.name);
     }
-    renderRouteByTrace.set(traceId, name);
-    if (renderRouteByTrace.size > MAX_TRACKED_TRACES) {
-      const oldest = renderRouteByTrace.keys().next().value as string;
-      renderRouteByTrace.delete(oldest);
-    }
+  }
+
+  function forgetRequest(traceId: string): void {
+    renderRouteByTrace.delete(traceId);
+    forgetRequestPage(traceId);
+    forgetRequestAction(traceId);
   }
 
   function record(entry: RequestSpanEntry, page: string | null): void {
@@ -187,45 +225,55 @@ export function createDevtoolsSpanProcessor(
     });
   }
 
+  function recordFinished(request: FinishedRequest): void {
+    const { root, answer } = request;
+    const { traceId } = root.spanContext();
+    const childNames = Array.of(renderRouteByTrace.get(traceId)).filter(
+      isDefined,
+    );
+    const startPage = pageOfRequest(traceId);
+    const attributes = attributesOfRequest(request, actionOfRequest(traceId));
+    forgetRequest(traceId);
+    if (collector.sessionCount() === 0) {
+      return;
+    }
+    const entry = spanToRequestEntry({
+      name: answer.name,
+      traceId,
+      parentSpanId: null,
+      attributes,
+      durationMs: durationMsBetween(root, answer),
+      childNames,
+    });
+    if (entry !== null) {
+      record(entry, pageOfRootSpan(attributes, answer.name) ?? startPage);
+    }
+  }
+
+  const traces = createRequestTraces({
+    onStarted(root) {
+      const { traceId } = root.spanContext();
+      forgetRequestAction(traceId);
+      rememberRequestPage(traceId, pageOfRootSpan(root.attributes, root.name));
+    },
+    onFinished: recordFinished,
+    onDropped: (root) => forgetRequest(root.spanContext().traceId),
+  });
+
+  async function dropWaiting(): Promise<void> {
+    traces.dropWaiting();
+  }
+
   return {
-    onStart(span) {
-      if (span.parentSpanContext === undefined) {
-        rememberRequestPage(
-          span.spanContext().traceId,
-          pageOfRootSpan(span.attributes, span.name),
-        );
-      }
-    },
+    onStart: traces.start,
     onEnd(span) {
-      const traceId = span.spanContext().traceId;
-      const parentSpanId = span.parentSpanContext?.spanId ?? null;
-      if (parentSpanId !== null) {
-        rememberChild(traceId, span.name);
-        return;
+      if (span.parentSpanContext !== undefined) {
+        rememberRenderRoute(span);
       }
-      const childNames = Array.of(renderRouteByTrace.get(traceId)).filter(
-        isDefined,
-      );
-      renderRouteByTrace.delete(traceId);
-      const startPage = pageOfRequest(traceId);
-      forgetRequestPage(traceId);
-      if (collector.sessionCount() === 0) {
-        return;
-      }
-      const entry = spanToRequestEntry({
-        name: span.name,
-        traceId,
-        parentSpanId,
-        attributes: { ...span.attributes },
-        durationMs: durationMsOf(span),
-        childNames,
-      });
-      if (entry !== null) {
-        record(entry, pageOfRootSpan(span.attributes, span.name) ?? startPage);
-      }
+      traces.end(span);
     },
-    forceFlush: () => Promise.resolve(),
-    shutdown: () => Promise.resolve(),
+    forceFlush: dropWaiting,
+    shutdown: dropWaiting,
   };
 }
 
