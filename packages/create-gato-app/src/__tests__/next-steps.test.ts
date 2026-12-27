@@ -23,6 +23,7 @@ const NOTHING_DONE: Outcome = {
   adminPasswordFromEnv: false,
   appUrl: "http://localhost:3000",
   mailpitUrl: null,
+  hasJobs: false,
 };
 
 const EVERYTHING_DONE: Outcome = {
@@ -39,12 +40,19 @@ const EVERYTHING_DONE: Outcome = {
   adminPasswordFromEnv: false,
   appUrl: "http://localhost:3000",
   mailpitUrl: "http://localhost:8025",
+  hasJobs: false,
 };
 
 const OPEN_APP = "Open http://localhost:3000";
 const OPEN_AND_SIGN_IN =
   "Open http://localhost:3000 and sign in as a@b.co (the password is printed above)";
 const MAILPIT = "Emails: http://localhost:8025 (mailpit)";
+
+const OWN_POSTGRES_INSTEAD =
+  "Your own PostgreSQL instead: set DATABASE_URL in .env, and leave out docker compose.";
+const OWN_POSTGRES_AND_REDIS_INSTEAD =
+  "Your own PostgreSQL and Redis instead: set DATABASE_URL and REDIS_URL in .env, and leave out docker compose.";
+const WORKER = "The jobs worker, in a second terminal: npm run worker:dev";
 
 const COMMIT_LINE = 'git add -A && git commit -m "chore: initial commit"';
 
@@ -295,7 +303,7 @@ describe("nextSteps", () => {
     ).toBe(false);
   });
 
-  it("an unconfigured own database replaces docker compose up with the DATABASE_URL step before migrate", () => {
+  it("Docker left for later: docker compose, then the way without it, then migrate", () => {
     expect(
       nextSteps({
         ...NOTHING_DONE,
@@ -305,7 +313,8 @@ describe("nextSteps", () => {
       }),
     ).toEqual([
       "cd my-app",
-      "Point DATABASE_URL in .env to your PostgreSQL, then:",
+      "docker compose up -d",
+      OWN_POSTGRES_INSTEAD,
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
       "npm run dev",
@@ -313,14 +322,67 @@ describe("nextSteps", () => {
     ]);
   });
 
-  it("an unconfigured own database never prints a docker compose step, also with profiles", () => {
+  it("Docker left for later with jobs: the way without Docker names Redis, and the worker follows npm run dev", () => {
     expect(
       nextSteps({
         ...NOTHING_DONE,
+        dir: "first-day",
+        installed: true,
+        committed: true,
         ownDatabase: "unconfigured",
-        profiles: ["s3"],
-      }).some((step) => step.startsWith("docker compose")),
-    ).toBe(false);
+        hasJobs: true,
+      }),
+    ).toEqual([
+      "cd first-day",
+      "docker compose up -d",
+      OWN_POSTGRES_AND_REDIS_INSTEAD,
+      "npx prisma migrate dev --name init",
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      WORKER,
+      OPEN_APP,
+    ]);
+  });
+
+  it("Docker left for later with the s3 profile starts that profile", () => {
+    const steps = nextSteps({
+      ...NOTHING_DONE,
+      ownDatabase: "unconfigured",
+      profiles: ["s3"],
+    });
+    expect(steps).toContain("docker compose --profile s3 up -d");
+    expect(steps).not.toContain("docker compose up -d");
+    expect(steps).toContain(OWN_POSTGRES_INSTEAD);
+  });
+
+  it("everything done with jobs: the worker stands between npm run dev and the address", () => {
+    expect(nextSteps({ ...EVERYTHING_DONE, hasJobs: true })).toEqual([
+      "cd my-app",
+      "npm run dev",
+      WORKER,
+      OPEN_AND_SIGN_IN,
+      MAILPIT,
+    ]);
+  });
+
+  it("a configured own database with jobs keeps its step and gets the worker", () => {
+    expect(
+      nextSteps({
+        ...NOTHING_DONE,
+        installed: true,
+        committed: true,
+        ownDatabase: "configured",
+        hasJobs: true,
+      }),
+    ).toEqual([
+      "cd my-app",
+      "Start your PostgreSQL (DATABASE_URL in .env), then:",
+      "npx prisma migrate dev --name init",
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      WORKER,
+      OPEN_APP,
+    ]);
   });
 
   it("a configured own database says to start PostgreSQL before migrate", () => {
@@ -341,16 +403,14 @@ describe("nextSteps", () => {
     ]);
   });
 
-  it("a configured own database never prints a docker compose step nor the Point DATABASE_URL step", () => {
+  it("a configured own database never prints a docker compose step nor the way without Docker", () => {
     const steps = nextSteps({
       ...NOTHING_DONE,
       ownDatabase: "configured",
       profiles: ["s3"],
     });
     expect(steps.some((step) => step.startsWith("docker compose"))).toBe(false);
-    expect(steps).not.toContain(
-      "Point DATABASE_URL in .env to your PostgreSQL, then:",
-    );
+    expect(steps).not.toContain(OWN_POSTGRES_INSTEAD);
   });
 
   it("a migrated configured own database has no database step", () => {
@@ -373,9 +433,7 @@ describe("nextSteps", () => {
     expect(steps).not.toContain(
       "Start your PostgreSQL (DATABASE_URL in .env), then:",
     );
-    expect(steps).not.toContain(
-      "Point DATABASE_URL in .env to your PostgreSQL, then:",
-    );
+    expect(steps).not.toContain(OWN_POSTGRES_INSTEAD);
   });
 
   it("win32: PowerShell quoting and a commit step without &&", () => {

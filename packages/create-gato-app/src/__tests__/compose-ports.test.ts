@@ -9,6 +9,7 @@ import {
   portAssignments,
   portSettings,
   publishedPorts,
+  shellPortValues,
   suggestFreePort,
   type PublishedPort,
 } from "../compose-ports.js";
@@ -885,6 +886,180 @@ describe("appPublishedPort", () => {
         variable: "PORT",
         port,
       });
+    },
+  );
+});
+
+const APP: PublishedPort = { service: "app", variable: "PORT", port: 3000 };
+
+describe("shellPortValues", () => {
+  it("a chosen database port gives the variable and DATABASE_URL on it", () => {
+    expect(
+      shellPortValues({
+        ports: [DB],
+        envText: ENV_TEXT,
+        shellEnv: { DB_PORT: "5470" },
+      }),
+    ).toStrictEqual({
+      DB_PORT: "5470",
+      DATABASE_URL: "postgresql://localhost:5470/acme_shop",
+    });
+  });
+
+  it("every chosen port gives its variable and its own URL", () => {
+    expect(
+      shellPortValues({
+        ports: [APP, DB, MAIL_UI, MAIL_SMTP, REDIS],
+        envText: `APP_URL=http://localhost:3000\n${ENV_TEXT}REDIS_URL=redis://localhost:6379\n`,
+        shellEnv: {
+          PORT: "3010",
+          DB_PORT: "5470",
+          MAILPIT_UI_PORT: "8125",
+          MAILPIT_SMTP_PORT: "2525",
+          REDIS_PORT: "6390",
+        },
+      }),
+    ).toStrictEqual({
+      PORT: "3010",
+      APP_URL: "http://localhost:3010",
+      DB_PORT: "5470",
+      DATABASE_URL: "postgresql://localhost:5470/acme_shop",
+      MAILPIT_UI_PORT: "8125",
+      MAILPIT_SMTP_PORT: "2525",
+      SMTP_URL: "smtp://localhost:2525",
+      REDIS_PORT: "6390",
+      REDIS_URL: "redis://localhost:6390",
+    });
+  });
+
+  it.each([
+    ["nothing in the shell", {}],
+    ["an undefined value", { DB_PORT: undefined }],
+    ["an empty value", { DB_PORT: "" }],
+    ["the port that is already used", { DB_PORT: "5432" }],
+    ["a variable of a service that is not published", { REDIS_PORT: "6390" }],
+    ["a word", { DB_PORT: "abc" }],
+    ["digits with a letter", { DB_PORT: "5470x" }],
+    ["a range", { DB_PORT: "5470-5480" }],
+    ["a negative number", { DB_PORT: "-1" }],
+    ["zero", { DB_PORT: "0" }],
+    ["a number above the last port", { DB_PORT: "65536" }],
+  ])("%s gives no values", (_name, shellEnv) => {
+    expect(
+      shellPortValues({ ports: [DB], envText: ENV_TEXT, shellEnv }),
+    ).toStrictEqual({});
+  });
+
+  it("the last port 65535 is a port", () => {
+    expect(
+      shellPortValues({
+        ports: [DB],
+        envText: "",
+        shellEnv: { DB_PORT: "65535" },
+      }),
+    ).toStrictEqual({ DB_PORT: "65535" });
+  });
+
+  it("the default port in the shell is saved when .env names another one", () => {
+    expect(
+      shellPortValues({
+        ports: [{ ...DB, port: 5440 }],
+        envText: "DB_PORT=5440\nDATABASE_URL=postgresql://localhost:5440/a\n",
+        shellEnv: { DB_PORT: "5432" },
+      }),
+    ).toStrictEqual({
+      DB_PORT: "5432",
+      DATABASE_URL: "postgresql://localhost:5432/a",
+    });
+  });
+
+  it("a port without a variable stays as it is", () => {
+    expect(
+      shellPortValues({
+        ports: [WEB],
+        envText: "WEB_URL=http://localhost:8080\n",
+        shellEnv: { null: "9090", WEB_PORT: "9090" },
+      }),
+    ).toStrictEqual({});
+  });
+
+  it("two variables on the same port both change, a comment, another host and a longer port do not", () => {
+    expect(
+      shellPortValues({
+        ports: [DB],
+        envText: [
+          "DATABASE_URL=postgresql://localhost:5432/a",
+          "DIRECT_URL=postgresql://127.0.0.1:5432/a",
+          "# OLD_URL=postgresql://localhost:5432/a",
+          "REMOTE_URL=postgresql://db.example.com:5432/a",
+          "OTHER_URL=http://localhost:54321/a",
+          "",
+        ].join("\n"),
+        shellEnv: { DB_PORT: "5470" },
+      }),
+    ).toStrictEqual({
+      DB_PORT: "5470",
+      DATABASE_URL: "postgresql://localhost:5470/a",
+      DIRECT_URL: "postgresql://127.0.0.1:5470/a",
+    });
+  });
+
+  it("two services that swap their ports keep their own URLs", () => {
+    expect(
+      shellPortValues({
+        ports: [DB, REDIS],
+        envText:
+          "DATABASE_URL=postgresql://localhost:5432/a\nREDIS_URL=redis://localhost:6379\n",
+        shellEnv: { DB_PORT: "6379", REDIS_PORT: "5432" },
+      }),
+    ).toStrictEqual({
+      DB_PORT: "6379",
+      DATABASE_URL: "postgresql://localhost:6379/a",
+      REDIS_PORT: "5432",
+      REDIS_URL: "redis://localhost:5432",
+    });
+  });
+
+  it("a value that names two chosen ports gets both", () => {
+    expect(
+      shellPortValues({
+        ports: [APP, MAIL_UI],
+        envText: "ORIGINS=http://localhost:3000,http://localhost:8025\n",
+        shellEnv: { PORT: "3010", MAILPIT_UI_PORT: "8125" },
+      }),
+    ).toStrictEqual({
+      PORT: "3010",
+      MAILPIT_UI_PORT: "8125",
+      ORIGINS: "http://localhost:3010,http://localhost:8125",
+    });
+  });
+
+  test.prop([
+    fc.integer({ min: 1, max: 65535 }).filter((port) => port !== 5432),
+    fc.constantFrom("localhost", "127.0.0.1"),
+  ])("any other port is saved with the URL on it", (port, host) => {
+    expect(
+      shellPortValues({
+        ports: [DB],
+        envText: `DATABASE_URL=postgresql://${host}:5432/db\n`,
+        shellEnv: { DB_PORT: `${port}` },
+      }),
+    ).toStrictEqual({
+      DB_PORT: `${port}`,
+      DATABASE_URL: `postgresql://${host}:${port}/db`,
+    });
+  });
+
+  test.prop([fc.string().filter((value) => !/^\d+$/.test(value))])(
+    "text that is not a number is never saved",
+    (value) => {
+      expect(
+        shellPortValues({
+          ports: [DB],
+          envText: ENV_TEXT,
+          shellEnv: { DB_PORT: value },
+        }),
+      ).toStrictEqual({});
     },
   );
 });

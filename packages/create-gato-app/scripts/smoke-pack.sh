@@ -5,12 +5,13 @@ set -euo pipefail
 # projects from a local GatoJS checkout with the packed gato-cli. The tarballs under test are local;
 # projects without --cli-source look gato-cli up in the npm registry to complete their lockfile.
 # Usage: scripts/smoke-pack.sh <gatojs-checkout> [extra create-gato-app flags]
+# The first project is created with free ports set in the shell: .env has to hold them, with the URLs that use them.
 # Without SMOKE_INSTALL it checks generated secrets, COMPOSE_PROJECT_NAME, storage and mail answers in .env,
 # and that npm ci accepts the lockfile of --skip-install projects (a dry run; the project with gato-cli from
 # the registry only when this version is published).
-# SMOKE_INSTALL=1 lets the wizard install one project with --skip-docker (one clean commit), checks the
+# SMOKE_INSTALL=1 lets the wizard install one project with --skip-docker (one clean commit, next steps that start Docker), checks the
 # projects' gato-cli, checks the .env of the default and the --mail-provider console projects with
-# checkEnv, and runs the wizard against a busy DB_PORT set in the shell env (exit 1, port report, no containers).
+# checkEnv, and runs the wizard against a busy DB_PORT set in the shell env (exit 1, port report, port not saved, no containers).
 
 kit_dir=$(cd "${1:?usage: smoke-pack.sh <gatojs-checkout>}" && pwd)
 shift
@@ -93,27 +94,70 @@ assert_npm_ci() {
     fail "npm ci rejects the lockfile of $1:"$'\n'"$(cat "$work_dir/ci.log")"
 }
 
+assert_env_once() {
+  assert_env "$1" "$2" "$3"
+  [ "$(grep -c "^$2=" "$1/.env")" = "1" ] || fail "$1/.env has more than one $2 line"
+}
+
+assert_step() {
+  grep -Fxq "  $2" "$1" || fail "next steps miss \"$2\":"$'\n'"$(cat "$1")"
+}
+
+read -r app_port db_port mail_ui_port mail_smtp_port redis_port < <(node -e '
+  const { createServer } = require("node:net");
+  const listen = () => new Promise((resolve) => {
+    const server = createServer().listen(0, "127.0.0.1", () => resolve(server));
+  });
+  Promise.all(Array.from({ length: 5 }, listen)).then((servers) => {
+    console.log(servers.map((server) => server.address().port).join(" "));
+    servers.forEach((server) => server.close());
+  });
+')
+
+create_with_shell_ports() {
+  PORT="$app_port" DB_PORT="$db_port" MAILPIT_UI_PORT="$mail_ui_port" MAILPIT_SMTP_PORT="$mail_smtp_port" \
+    REDIS_PORT="$redis_port" "$creator" "$@"
+}
+
 app="$work_dir/smoke-app"
 if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
-  "$creator" "$app" --source "$kit_dir" --yes --skip-docker --cli-source "$gato_tarball" "$@" | tee "$work_dir/app.log"
+  create_with_shell_ports "$app" --source "$kit_dir" --yes --skip-docker --cli-source "$gato_tarball" "$@" | tee "$work_dir/app.log"
   test -d "$app/node_modules" || fail "the wizard did not run npm install"
   [ "$(git -C "$app" rev-list --count HEAD)" = "1" ] || fail "the project does not have exactly one commit"
   [ -z "$(git -C "$app" status --porcelain)" ] ||
     fail "the tree is dirty after the first commit:"$'\n'"$(git -C "$app" status --porcelain)"
-  if grep -q "docker compose up -d" "$work_dir/app.log"; then
-    fail "next steps after --skip-docker still tell the user to start Docker"
+  assert_step "$work_dir/app.log" "docker compose up -d"
+  if [ -d "$app/src/features/jobs" ]; then
+    assert_step "$work_dir/app.log" "Your own PostgreSQL and Redis instead: set DATABASE_URL and REDIS_URL in .env, and leave out docker compose."
+    assert_step "$work_dir/app.log" "The jobs worker, in a second terminal: npm run worker:dev"
+  else
+    assert_step "$work_dir/app.log" "Your own PostgreSQL instead: set DATABASE_URL in .env, and leave out docker compose."
+    if grep -q "worker:dev" "$work_dir/app.log"; then
+      fail "next steps of a project without jobs name the jobs worker"
+    fi
   fi
-  grep -q "Point DATABASE_URL in .env to your PostgreSQL, then:" "$work_dir/app.log" ||
-    fail "next steps after --skip-docker do not say to point DATABASE_URL at your PostgreSQL"
+  assert_step "$work_dir/app.log" "Open http://localhost:$app_port"
+  grep -q "Saved in .env from your shell: PORT=$app_port, DB_PORT=$db_port, " "$work_dir/app.log" ||
+    fail "the output does not say that the ports of the shell were saved"
   if grep -q "npm install$" "$work_dir/app.log"; then
     fail "next steps list npm install although the wizard ran it"
   fi
 else
-  "$creator" "$app" --source "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" "$@"
+  create_with_shell_ports "$app" --source "$kit_dir" --yes --skip-install --no-git --cli-source "$gato_tarball" "$@"
 fi
 test -f "$app/.gato/state.json" || fail "no .gato/state.json in the project"
 assert_env "$app" BETTER_AUTH_SECRET '^[A-Za-z0-9_-]{43}$'
 assert_env "$app" COMPOSE_PROJECT_NAME '^smoke-app-[a-z0-9]{6}$'
+assert_env_once "$app" PORT "^$app_port\$"
+assert_env_once "$app" APP_URL "^http://localhost:$app_port\$"
+assert_env_once "$app" DB_PORT "^$db_port\$"
+assert_env_once "$app" DATABASE_URL "@localhost:$db_port/smoke_app\$"
+assert_env_once "$app" MAILPIT_UI_PORT "^$mail_ui_port\$"
+assert_env_once "$app" MAILPIT_SMTP_PORT "^$mail_smtp_port\$"
+if [ -d "$app/src/features/jobs" ]; then
+  assert_env_once "$app" REDIS_PORT "^$redis_port\$"
+  assert_env_once "$app" REDIS_URL "^redis://localhost:$redis_port\$"
+fi
 
 secrets_app="$work_dir/secrets-app"
 "$creator" "$secrets_app" --source "$kit_dir" --yes --skip-install --no-git --modules api-keys,uploads \
@@ -125,7 +169,7 @@ assert_env "$secrets_app" STORAGE_PROVIDER '^s3$'
 assert_env "$secrets_app" S3_ENDPOINT '^https://s3\.example\.com$'
 assert_env "$secrets_app" S3_ACCESS_KEY_ID '^SMOKEKEY$'
 assert_env "$secrets_app" S3_SECRET_ACCESS_KEY '^smoke/secret\+1$'
-assert_env "$app" SMTP_URL '^smtp://localhost:1025$'
+assert_env_once "$app" SMTP_URL "^smtp://localhost:$mail_smtp_port\$"
 assert_env "$app" MAIL_PROVIDER '^$'
 
 mail_app="$work_dir/mail-app"
@@ -220,6 +264,9 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
   grep -q "Port $busy_port (DB_PORT, service db) is already in use" "$work_dir/busy.log" ||
     fail "the busy port report does not name DB_PORT:"$'\n'"$(cat "$work_dir/busy.log")"
   grep -Eq "^ +DB_PORT=[0-9]+$" "$work_dir/busy.log" || fail "no DB_PORT suggestion in the report"
+  if grep -q "^DB_PORT=" "$busy_app/.env"; then
+    fail "a busy DB_PORT of the shell was saved in .env"
+  fi
   grep -q "docker compose up -d" "$work_dir/busy.log" || fail "next steps after a busy port miss docker compose up -d"
   if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^busy-app-"; then
     fail "containers of busy-app were started despite the busy port"

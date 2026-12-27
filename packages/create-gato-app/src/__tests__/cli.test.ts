@@ -30,6 +30,7 @@ import {
 import {
   base64Wrapped,
   KIT_COMPOSE,
+  KIT_COMPOSE_WITH_REDIS,
   KIT_NODE_RANGE,
   writeKit,
   writeLegacyKit,
@@ -130,6 +131,7 @@ type HarnessOptions = {
   script?: ScriptedAnswer[];
   busy?: number[];
   projectEnvExtra?: string;
+  compose?: string;
   kitPackageJson?: unknown;
   cwdName?: string;
   legacyState?: boolean;
@@ -176,10 +178,11 @@ async function writeProject(
   projectDir: string,
   extra: string,
   legacyState: boolean,
+  compose: string,
 ): Promise<void> {
   await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, ".env"), `${PROJECT_ENV}${extra}`);
-  await writeFile(join(projectDir, "docker-compose.yml"), KIT_COMPOSE);
+  await writeFile(join(projectDir, "docker-compose.yml"), compose);
   const [directory, file, key] = legacyState
     ? [".wa", "kit.json", "kitVersion"]
     : [".gato", "state.json", "gatoVersion"];
@@ -285,6 +288,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
         projectDir,
         options.projectEnvExtra ?? "",
         options.legacyState ?? false,
+        options.compose ?? KIT_COMPOSE,
       );
     }
     if (name.startsWith("docker compose") && name.includes(" up")) {
@@ -714,14 +718,15 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
     ).toEqual(["COMPOSE_PROJECT_NAME=keep-me"]);
   });
 
-  it("następne kroki to własna baza, migracja, admin i dev, bez Dockera, npm install i commita", async () => {
+  it("the next steps are Docker with the way without it, the migration, the admin and dev, without npm install and the commit", async () => {
     const h = await harness();
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
-      "Point DATABASE_URL in .env to your PostgreSQL, then:",
+      "docker compose up -d",
+      "Your own PostgreSQL instead: set DATABASE_URL in .env, and leave out docker compose.",
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
       "npm run dev",
@@ -2610,15 +2615,20 @@ describe("run: busy ports move to free ports before docker compose up", () => {
     ).toEqual([]);
   });
 
-  it("--skip-docker probes only the app port and writes no port variable even when 5432 is busy", async () => {
+  it("--skip-docker moves a busy 5432 to 5433 with DATABASE_URL, says so and exits 0", async () => {
     const h = await harness({ busy: [5432] });
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(h.probed).toEqual([3000]);
     const env = await projectEnv(h);
-    expect(env.some((line) => line.startsWith("DB_PORT="))).toBe(false);
-    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+    expect(env.filter((line) => line.startsWith("DB_PORT="))).toEqual([
+      "DB_PORT=5433",
+    ]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5433"));
+    expect(h.uiLines).toContain(
+      "Port 5432 was taken: the database uses 5433 (saved in .env).",
+    );
+    expect(h.errors).toEqual([]);
   });
 
   it("a commented DATABASE_URL in the project .env stays as it was when 5432 moves", async () => {
@@ -3267,15 +3277,13 @@ describe("run: the app port", () => {
     expect(nextStepsOf(h)).toContain("Open http://localhost:3001");
   });
 
-  it("busy 3000 with --skip-docker probes no Docker port", async () => {
+  it("busy 3000 with --skip-docker probes the Compose ports too, without running docker", async () => {
     const h = await harness({ busy: [3000], projectEnvExtra: APP_URL_3000 });
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(h.probed).toContain(3000);
-    expect(h.probed).not.toContain(5432);
-    expect(h.probed).not.toContain(1025);
-    expect(h.probed).not.toContain(8025);
+    expect(h.probed).toEqual(expect.arrayContaining([3000, 5432, 1025, 8025]));
+    expect(h.probed).not.toContain(9000);
     expect(h.calls.some((call) => call.command === "docker")).toBe(false);
   });
 
@@ -3308,7 +3316,8 @@ describe("run: the app port", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(h.probed).toEqual([3100]);
+    expect(h.probed).toContain(3100);
+    expect(h.probed).not.toContain(3000);
   });
 
   it("probes PORT from the project .env before the APP_URL port", async () => {
@@ -3318,7 +3327,9 @@ describe("run: the app port", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(h.probed).toEqual([3200]);
+    expect(h.probed).toContain(3200);
+    expect(h.probed).not.toContain(3100);
+    expect(h.probed).not.toContain(3000);
   });
 
   it("a busy PORT set in the shell is reported, not moved", async () => {
@@ -3838,14 +3849,13 @@ describe("run: own PostgreSQL without Docker", () => {
     expect(nextStepsOf(h)).toContain(START_POSTGRES);
   });
 
-  it("--skip-docker without an own database keeps the Point DATABASE_URL step", async () => {
+  it("--skip-docker without an own database tells to start Docker, not to start an own PostgreSQL", async () => {
     const h = await harness();
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(nextStepsOf(h)).toContain(
-      "Point DATABASE_URL in .env to your PostgreSQL, then:",
-    );
+    expect(nextStepsOf(h)).toContain("docker compose up -d");
+    expect(output(h)).not.toContain("Point DATABASE_URL");
     expect(nextStepsOf(h)).not.toContain(START_POSTGRES);
   });
 
@@ -4514,4 +4524,509 @@ describe("run: native Windows is refused", () => {
       ]);
     },
   );
+});
+
+describe("run: the ports of the shell and Docker started later", () => {
+  const APP_ENV = "# PORT=3000\nAPP_URL=http://localhost:3000\n";
+  const JOBS_ENV =
+    "# REDIS_URL=redis://localhost:6379\nREDIS_URL=redis://localhost:6379\n";
+  const WORKER = "The jobs worker, in a second terminal: npm run worker:dev";
+  const OWN_POSTGRES_INSTEAD =
+    "Your own PostgreSQL instead: set DATABASE_URL in .env, and leave out docker compose.";
+  const OWN_POSTGRES_AND_REDIS_INSTEAD =
+    "Your own PostgreSQL and Redis instead: set DATABASE_URL and REDIS_URL in .env, and leave out docker compose.";
+  const DATABASE_MOVED =
+    "Port 5432 was taken: the database uses 5433 (saved in .env).";
+  const SAVED = "Saved in .env from your shell:";
+  const BUSY_5432_TO_5532 = Array.from(
+    { length: 101 },
+    (_, index) => 5432 + index,
+  );
+
+  async function moduleHarness(
+    options: HarnessOptions = {},
+    extra = "",
+  ): Promise<Harness> {
+    const h = await harness({
+      projectEnvExtra: `${APP_ENV}${extra}`,
+      ...options,
+    });
+    await addJobsModule(h.kitDir);
+    await writeFile(
+      join(h.kitDir, "gato", "modules", "webhooks.json"),
+      JSON.stringify({
+        name: "webhooks",
+        version: "0.1.0",
+        description: "Webhooks",
+        requires: ["jobs"],
+      }),
+    );
+    return h;
+  }
+
+  function jobsHarness(
+    options: HarnessOptions = {},
+    extra = "",
+  ): Promise<Harness> {
+    return moduleHarness(
+      { compose: KIT_COMPOSE_WITH_REDIS, ...options },
+      `${JOBS_ENV}${extra}`,
+    );
+  }
+
+  function start(h: Harness, ...flags: string[]): Promise<number> {
+    return run(["my-app", "--source", h.kitDir, "--yes", ...flags], h.deps);
+  }
+
+  function linesOf(env: string[], key: string): string[] {
+    return env.filter((line) => line.startsWith(`${key}=`));
+  }
+
+  function portVariables(env: string[]): string[] {
+    return env.filter((line) => /^([A-Z_]+_)?PORT=\d/.test(line));
+  }
+
+  function savedLines(h: Harness): string[] {
+    return lines(h).filter((line) => line.startsWith(SAVED));
+  }
+
+  async function envAtUp(h: Harness): Promise<string[]> {
+    expect(h.envAtComposeUp).toHaveLength(1);
+    return h.envAtComposeUp[0]?.split("\n") ?? [];
+  }
+
+  it("--skip-docker with jobs saves DB_PORT, REDIS_PORT and PORT of the shell once each, with their URLs, and says so", async () => {
+    const h = await jobsHarness({
+      env: { DB_PORT: "5470", REDIS_PORT: "6390", PORT: "3010" },
+    });
+    await expect(start(h, "--skip-docker", "--modules", "jobs")).resolves.toBe(
+      0,
+    );
+    const env = await projectEnv(h);
+    expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5470"]);
+    expect(linesOf(env, "REDIS_PORT")).toEqual(["REDIS_PORT=6390"]);
+    expect(linesOf(env, "PORT")).toEqual(["PORT=3010"]);
+    expect(linesOf(env, "REDIS_URL")).toEqual([
+      "REDIS_URL=redis://localhost:6390",
+    ]);
+    expect(linesOf(env, "APP_URL")).toEqual(["APP_URL=http://localhost:3010"]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5470"));
+    expect(env).toContain("COMPOSE_PROJECT_NAME=my-app-abc9ad");
+    expect(env).toContain("SMTP_URL=smtp://localhost:1025");
+    expect(savedLines(h)).toEqual([
+      "Saved in .env from your shell: PORT=3010, DB_PORT=5470, REDIS_PORT=6390.",
+    ]);
+    expect(nextStepsOf(h)).toContain("Open http://localhost:3010");
+    expect(h.probed).toEqual(expect.arrayContaining([3010, 5470, 6390]));
+    expect(h.probed).not.toContain(5432);
+    expect(h.errors).toEqual([]);
+  });
+
+  it("after saving the ports of the shell .env is readable by its owner only", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "5470" } });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(linesOf(await projectEnv(h), "DB_PORT")).toEqual(["DB_PORT=5470"]);
+    expect((await stat(join(h.projectDir, ".env"))).mode & 0o777).toBe(0o600);
+  });
+
+  it("DB_PORT of the shell and DATABASE_URL on it are in .env before docker compose up, and the migration comes after", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "5470" } });
+    await expect(start(h)).resolves.toBe(0);
+    const env = await envAtUp(h);
+    expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5470"]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5470"));
+    expect(steps(h).indexOf(MIGRATE)).toBeGreaterThan(
+      steps(h).indexOf(COMPOSE_UP),
+    );
+    expect(savedLines(h)).toEqual([
+      "Saved in .env from your shell: DB_PORT=5470.",
+    ]);
+  });
+
+  it("the mailpit ports of the shell reach SMTP_URL and the Emails line", async () => {
+    const h = await moduleHarness({
+      env: { MAILPIT_UI_PORT: "8125", MAILPIT_SMTP_PORT: "2525" },
+    });
+    await expect(start(h)).resolves.toBe(0);
+    const env = await envAtUp(h);
+    expect(linesOf(env, "MAILPIT_UI_PORT")).toEqual(["MAILPIT_UI_PORT=8125"]);
+    expect(linesOf(env, "MAILPIT_SMTP_PORT")).toEqual([
+      "MAILPIT_SMTP_PORT=2525",
+    ]);
+    expect(linesOf(env, "SMTP_URL")).toEqual([
+      "SMTP_URL=smtp://localhost:2525",
+    ]);
+    expect(nextStepsOf(h)).toContain("Emails: http://localhost:8125 (mailpit)");
+  });
+
+  it.each([
+    ["with Docker", []],
+    ["with --skip-docker", ["--skip-docker"]],
+  ])(
+    "%s the default ports in the shell write nothing and print no line",
+    async (_name, flags) => {
+      const h = await moduleHarness({ env: { DB_PORT: "5432", PORT: "3000" } });
+      await expect(start(h, ...flags)).resolves.toBe(0);
+      const env = await projectEnv(h);
+      expect(portVariables(env)).toEqual([]);
+      expect(env).toContain("APP_URL=http://localhost:3000");
+      expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+      expect(savedLines(h)).toEqual([]);
+    },
+  );
+
+  it("a busy DB_PORT of the shell with Docker exits 1, is not saved and is not said to be saved", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "5544" }, busy: [5544] });
+    await expect(start(h)).resolves.toBe(1);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "DB_PORT")).toEqual([]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+    expect(h.errors.join("\n")).toContain(
+      "Port 5544 (DB_PORT, service db) is already in use, so the Docker services were not started.",
+    );
+    expect(savedLines(h)).toEqual([]);
+  });
+
+  it("a busy DB_PORT of the shell with --skip-docker is only a warning, and the free REDIS_PORT is still saved", async () => {
+    const h = await jobsHarness({
+      env: { DB_PORT: "5544", REDIS_PORT: "6390" },
+      busy: [5544],
+    });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--skip-docker", "--modules", "jobs")).resolves.toBe(
+      0,
+    );
+    const env = await projectEnv(h);
+    expect(linesOf(env, "DB_PORT")).toEqual([]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+    expect(linesOf(env, "REDIS_PORT")).toEqual(["REDIS_PORT=6390"]);
+    expect(linesOf(env, "REDIS_URL")).toEqual([
+      "REDIS_URL=redis://localhost:6390",
+    ]);
+    expect(warnings.join("\n")).toContain("Port 5544 (DB_PORT, service db)");
+    expect(savedLines(h)).toEqual([
+      "Saved in .env from your shell: REDIS_PORT=6390.",
+    ]);
+    expect(h.errors).toEqual([]);
+  });
+
+  it("a busy PORT of the shell with --skip-docker is an error and is not saved", async () => {
+    const h = await moduleHarness({ env: { PORT: "4000" }, busy: [4000] });
+    await expect(start(h, "--skip-docker")).resolves.toBe(1);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "PORT")).toEqual([]);
+    expect(env).toContain("APP_URL=http://localhost:3000");
+    expect(h.errors.join("\n")).toContain(
+      "Port 4000 (PORT, service app) is already in use",
+    );
+    expect(savedLines(h)).toEqual([]);
+  });
+
+  it.each(["abc", "70000"])(
+    "DB_PORT=%s of the shell is not saved and not probed, with a warning to unset it",
+    async (value) => {
+      const h = await jobsHarness({
+        env: { DB_PORT: value, REDIS_PORT: "6390" },
+      });
+      const warnings = recordWarnings(h);
+      await expect(
+        start(h, "--skip-docker", "--modules", "jobs"),
+      ).resolves.toBe(0);
+      const env = await projectEnv(h);
+      expect(linesOf(env, "DB_PORT")).toEqual([]);
+      expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+      expect(linesOf(env, "REDIS_PORT")).toEqual(["REDIS_PORT=6390"]);
+      expect(warnings).toEqual([
+        `DB_PORT=${value} in your shell is not a port. Unset it before you run docker compose.`,
+      ]);
+      expect(h.probed).not.toContain(70000);
+    },
+  );
+
+  it("DB_PORT of the shell wins over a busy 5432: nothing moves", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "5470" }, busy: [5432] });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(linesOf(await projectEnv(h), "DB_PORT")).toEqual(["DB_PORT=5470"]);
+    expect(output(h)).not.toContain("was taken");
+  });
+
+  it("a port that moves does not take a port chosen in the shell", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "8026" }, busy: [8025] });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=8026"]);
+    expect(linesOf(env, "MAILPIT_UI_PORT")).toEqual(["MAILPIT_UI_PORT=8027"]);
+  });
+
+  it("--skip-docker with 3000 and 5432 busy saves both moves", async () => {
+    const h = await moduleHarness({ busy: [3000, 5432] });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "PORT")).toEqual(["PORT=3001"]);
+    expect(linesOf(env, "APP_URL")).toEqual(["APP_URL=http://localhost:3001"]);
+    expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5433"]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5433"));
+  });
+
+  it.each([
+    ["with Docker", []],
+    ["with --skip-docker", ["--skip-docker"]],
+  ])(
+    "%s a chosen PORT and moved ports are all saved, also in one value that names two of them",
+    async (_name, flags) => {
+      const h = await moduleHarness(
+        { env: { PORT: "3010" }, busy: [5432, 8025] },
+        "ORIGINS=http://localhost:3000,http://localhost:8025\n",
+      );
+      await expect(start(h, ...flags)).resolves.toBe(0);
+      const env = await projectEnv(h);
+      expect(linesOf(env, "PORT")).toEqual(["PORT=3010"]);
+      expect(linesOf(env, "APP_URL")).toEqual([
+        "APP_URL=http://localhost:3010",
+      ]);
+      expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5433"]);
+      expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5433"));
+      expect(linesOf(env, "MAILPIT_UI_PORT")).toEqual(["MAILPIT_UI_PORT=8026"]);
+      expect(linesOf(env, "ORIGINS")).toEqual([
+        "ORIGINS=http://localhost:3010,http://localhost:8026",
+      ]);
+      expect(savedLines(h)).toEqual([
+        "Saved in .env from your shell: PORT=3010.",
+      ]);
+      expect(h.uiLines).toContain(DATABASE_MOVED);
+    },
+  );
+
+  it.each([
+    [
+      "chosen in the shell",
+      { env: { DB_PORT: "5470" } },
+      "DB_PORT=5470",
+      "SHOP_URL=postgresql://localhost:5470/shop",
+    ],
+    [
+      "moved from a busy one",
+      { busy: [5432] },
+      "DB_PORT=5433",
+      "SHOP_URL=postgresql://localhost:5433/shop",
+    ],
+  ])(
+    "a .env that names a variable twice ends with the port %s, because the last line wins",
+    async (_name, options, port, url) => {
+      const h = await moduleHarness(
+        options,
+        [
+          "DB_PORT=5440",
+          "SHOP_URL=postgresql://localhost:5440/shop",
+          "DB_PORT=5432",
+          "SHOP_URL=postgresql://localhost:5432/shop",
+          "",
+        ].join("\n"),
+      );
+      await expect(start(h, "--skip-docker")).resolves.toBe(0);
+      const env = await projectEnv(h);
+      expect(linesOf(env, "DB_PORT").at(-1)).toBe(port);
+      expect(linesOf(env, "SHOP_URL").at(-1)).toBe(url);
+    },
+  );
+
+  const WAYS_WITHOUT_DOCKER: [string, HarnessOptions, string[]][] = [
+    ["--skip-docker", {}, ["--yes", "--skip-docker"]],
+    ["--skip-install", {}, ["--yes", "--skip-install"]],
+    ["a stopped Docker", { results: UNAVAILABLE_DOCKER }, ["--yes"]],
+    ["no docker program", { rejects: ["docker"] }, ["--yes"]],
+    ["a no to the setup", {}, []],
+  ];
+
+  describe.each(WAYS_WITHOUT_DOCKER)("%s", (_name, options, flags) => {
+    async function startWithoutDocker(
+      more: HarnessOptions,
+    ): Promise<{ h: Harness; code: number; warnings: string[] }> {
+      const h = await moduleHarness({ ...options, ...more });
+      if (!flags.includes("--yes")) {
+        usePrompter(h, wizardRules(h));
+      }
+      const warnings = recordWarnings(h);
+      const code = await run(
+        ["my-app", "--source", h.kitDir, ...flags],
+        h.deps,
+      );
+      expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
+        false,
+      );
+      return { h, code, warnings };
+    }
+
+    it("saves DB_PORT of the shell and DATABASE_URL on it", async () => {
+      const { h, code } = await startWithoutDocker({
+        env: { DB_PORT: "5470" },
+      });
+      expect(code).toBe(0);
+      const env = await projectEnv(h);
+      expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5470"]);
+      expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5470"));
+    });
+
+    it("moves a busy 5432 and exits 0", async () => {
+      const { h, code } = await startWithoutDocker({ busy: [5432] });
+      expect(code).toBe(0);
+      const env = await projectEnv(h);
+      expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5433"]);
+      expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5433"));
+      expect(h.uiLines).toContain(DATABASE_MOVED);
+    });
+
+    it("only warns when 5432 cannot move, still moves the app port and exits 0", async () => {
+      const { h, code, warnings } = await startWithoutDocker({
+        busy: [...BUSY_5432_TO_5532, 3000],
+      });
+      expect(code).toBe(0);
+      expect(
+        warnings.filter((warning) => warning.includes("DB_PORT=<free port>")),
+      ).toHaveLength(1);
+      expect(h.errors).toEqual([]);
+      const env = await projectEnv(h);
+      expect(linesOf(env, "DB_PORT")).toEqual([]);
+      expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+      expect(linesOf(env, "PORT")).toEqual(["PORT=3001"]);
+      expect(linesOf(env, "APP_URL")).toEqual([
+        "APP_URL=http://localhost:3001",
+      ]);
+      expect(h.uiLines.at(-1)).toMatch(
+        /^Created .+ in my-app\. Finish the setup with the steps below\.$/,
+      );
+    });
+  });
+
+  it("--skip-docker never runs docker, also when it is not installed", async () => {
+    const h = await moduleHarness({ rejects: ["docker"], busy: [5432] });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(h.calls.some((call) => call.command === "docker")).toBe(false);
+  });
+
+  it("an own database takes only PORT of the shell: DATABASE_URL and REDIS_URL stay, and a wrong DB_PORT is not mentioned", async () => {
+    const h = await jobsHarness({
+      env: { DB_PORT: "5470", REDIS_PORT: "abc", PORT: "3010" },
+    });
+    await expect(
+      start(h, "--database", "own", "--modules", "jobs"),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(portVariables(env)).toEqual(["PORT=3010"]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5432"));
+    expect(linesOf(env, "REDIS_URL")).toEqual([
+      "REDIS_URL=redis://localhost:6379",
+    ]);
+    expect(linesOf(env, "APP_URL")).toEqual(["APP_URL=http://localhost:3010"]);
+    expect(savedLines(h)).toEqual([
+      "Saved in .env from your shell: PORT=3010.",
+    ]);
+    expect(output(h)).not.toContain("is not a port");
+    expect([...new Set(h.probed)]).toEqual([3010]);
+  });
+
+  it("without jobs REDIS_PORT of the shell is neither saved nor checked", async () => {
+    const h = await moduleHarness({ env: { REDIS_PORT: "abc" } });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(linesOf(await projectEnv(h), "REDIS_PORT")).toEqual([]);
+    expect(output(h)).not.toContain("REDIS_PORT");
+  });
+
+  it("--skip-docker with a local MinIO saves MINIO_PORT of the shell with S3_ENDPOINT and moves a busy console port", async () => {
+    const h = await moduleHarness({
+      env: { MINIO_PORT: "9100" },
+      busy: [9001],
+    });
+    await expect(
+      start(h, "--skip-docker", "--modules", "uploads", "--storage", "s3"),
+    ).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "MINIO_PORT")).toEqual(["MINIO_PORT=9100"]);
+    expect(linesOf(env, "S3_ENDPOINT")).toEqual([
+      "S3_ENDPOINT=http://localhost:9100",
+    ]);
+    expect(linesOf(env, "MINIO_CONSOLE_PORT")).toEqual([
+      "MINIO_CONSOLE_PORT=9002",
+    ]);
+  });
+
+  it("--skip-docker with jobs prints exactly the steps that are left", async () => {
+    const h = await jobsHarness();
+    await expect(
+      run(
+        [
+          "first-day",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--skip-docker",
+          "--modules",
+          "jobs",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toEqual([
+      "cd first-day",
+      "docker compose up -d",
+      OWN_POSTGRES_AND_REDIS_INSTEAD,
+      "npx prisma migrate dev --name init",
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      WORKER,
+      OPEN_APP,
+    ]);
+  });
+
+  it("--skip-docker with a module that requires jobs names Redis and the worker", async () => {
+    const h = await jobsHarness();
+    await expect(
+      start(h, "--skip-docker", "--modules", "webhooks"),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain(OWN_POSTGRES_AND_REDIS_INSTEAD);
+    expect(nextStepsOf(h)).toContain(WORKER);
+  });
+
+  it("--skip-docker with a local MinIO and no jobs starts the s3 profile and names no worker", async () => {
+    const h = await moduleHarness();
+    await expect(
+      start(h, "--skip-docker", "--modules", "uploads", "--storage", "s3"),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toEqual([
+      "cd my-app",
+      "docker compose --profile s3 up -d",
+      OWN_POSTGRES_INSTEAD,
+      "npx prisma migrate dev --name init",
+      "npm run admin:create -- --email you@example.com",
+      "npm run dev",
+      OPEN_APP,
+    ]);
+  });
+
+  it("a finished setup with jobs leaves dev, the worker, the address and the emails", async () => {
+    const h = await jobsHarness();
+    await expect(
+      start(h, "--modules", "jobs", "--admin-email", "a@b.co"),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toEqual([
+      "cd my-app",
+      "npm run dev",
+      WORKER,
+      OPEN_AND_SIGN_IN,
+      MAILPIT_LINE,
+    ]);
+  });
+
+  it("an own database with jobs gets the worker and no docker step", async () => {
+    const h = await jobsHarness();
+    await expect(
+      start(h, "--modules", "jobs", "--admin-email", "a@b.co", ...OWN_FLAGS),
+    ).resolves.toBe(0);
+    expect(nextStepsOf(h)).toEqual([
+      "cd my-app",
+      "npm run dev",
+      WORKER,
+      OPEN_AND_SIGN_IN,
+    ]);
+  });
 });
