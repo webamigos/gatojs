@@ -195,3 +195,92 @@ describe("a one-time id in an exported span", () => {
     ).toEqual([expected]);
   });
 });
+
+describe("a one-time id in a percent-encoded address", () => {
+  const ENCODED = [
+    [
+      "/en/sign-in?redirect=%2Fen%2Faccept-invitation%2Fabc_def",
+      "/en/sign-in?redirect=%2Fen%2Faccept-invitation%2F[REDACTED]",
+    ],
+    [
+      "/sign-in?redirect=%2fen%2faccept-invitation%2fabc_def",
+      "/sign-in?redirect=%2fen%2faccept-invitation%2f[REDACTED]",
+    ],
+    [
+      "/sign-in?next=%2Fapi%2Fauth%2Freset-password%2Ftok123",
+      "/sign-in?next=%2Fapi%2Fauth%2Freset-password%2F[REDACTED]",
+    ],
+    [
+      "/sign-in?next=%2FEN%2FACCEPT-INVITATION%2FABC_DEF",
+      "/sign-in?next=%2FEN%2FACCEPT-INVITATION%2F[REDACTED]",
+    ],
+    [
+      "/sign-in?redirect=%2Faccept-invitation%2Fabc_def&tab=2",
+      "/sign-in?redirect=%2Faccept-invitation%2F[REDACTED]&tab=2",
+    ],
+    [
+      "from /accept-invitation/abc_def to /sign-in?redirect=%2Faccept-invitation%2Fabc_def today",
+      "from /accept-invitation/[REDACTED] to /sign-in?redirect=%2Faccept-invitation%2F[REDACTED] today",
+    ],
+  ] as const;
+
+  const PATTERNS = [
+    "/sign-in?redirect=%2F%5Blocale%5D%2Faccept-invitation%2F%5Bid%5D",
+    "/sign-in?redirect=%2faccept-invitation%2f%5bid%5d",
+    "/sign-in?redirect=%2Fapi%2Fauth%2Freset-password",
+    "/sign-in?redirect=%2Fen%2Fusers%2Fabc_def",
+  ];
+
+  it.each(ENCODED)("turns %s into %s", (text, expected) => {
+    expect(hideOneTimeIds(text)).toBe(expected);
+    expect(redact(text)).toBe(expected);
+  });
+
+  it.each(PATTERNS)("keeps %s", (text) => {
+    expect(hideOneTimeIds(text)).toBe(text);
+    expect(redact(text)).toBe(text);
+  });
+
+  test.prop([fc.stringMatching(/^[A-Za-z0-9_-]{1,200}$/)])(
+    "hides every id",
+    (id) => {
+      expect(
+        hideOneTimeIds(`/sign-in?redirect=%2Faccept-invitation%2F${id}`),
+      ).toBe("/sign-in?redirect=%2Faccept-invitation%2F[REDACTED]");
+    },
+  );
+
+  test.prop([
+    fc.array(
+      fc.constantFrom(
+        "/",
+        "%2F",
+        "%2f",
+        "accept-invitation",
+        "reset-password",
+        "abc_def",
+        "%5Bid%5D",
+        "[id]",
+        "?",
+        "&",
+      ),
+      { maxLength: 12 },
+    ),
+  ])("changes nothing in its own result", (parts) => {
+    const once = hideOneTimeIds(parts.join(""));
+
+    expect(hideOneTimeIds(once)).toBe(once);
+  });
+
+  it.each([
+    ["only encoded slashes", "%2F".repeat(33_000)],
+    ["the prefix without an id", "%2Faccept-invitation".repeat(5_000)],
+    ["one long pattern", `%2Faccept-invitation%2F%5B${"a".repeat(100_000)}`],
+  ])("handles 100,000 characters in linear time: %s", (_label, text) => {
+    const start = performance.now();
+
+    hideOneTimeIds(text);
+
+    expect(performance.now() - start).toBeLessThan(200);
+  });
+});

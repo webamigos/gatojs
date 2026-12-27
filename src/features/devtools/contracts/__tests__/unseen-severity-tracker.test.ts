@@ -125,3 +125,23 @@ describe("one severity tracker over a changing list", () => {
     expect(severityOf([query(5), command(6, false)])).toBe("error");
   });
 });
+
+describe("queries the tracker cannot group", () => {
+  it("gives no hint for five equal queries without a request", () => {
+    const equal = [1, 2, 3, 4, 5].map((seq) =>
+      entry(seq, {
+        kind: "query",
+        requestId: null,
+        data: { sql: "select 1", durationMs: 1, target: null },
+      }),
+    );
+
+    expect(trackUnseenSeverity(null)(equal)).toBeNull();
+  });
+
+  it("accepts a query without data", () => {
+    const empty = entry(1, { kind: "query", requestId: "r1", data: null });
+
+    expect(trackUnseenSeverity(null)([empty])).toBeNull();
+  });
+});

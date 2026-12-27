@@ -7,6 +7,7 @@ import {
   setRequestIdResolver,
 } from "../attribution";
 import {
+  UNKNOWN_REMOTE_PARENT,
   clearSharedDevtoolsState,
   endHandleRequest,
   requestEntries,
@@ -266,5 +267,105 @@ describe("the action id of a request entry", () => {
       { path: "/p1", type: "action", actionId: "a1" },
       { path: "/p200", type: "action", actionId: "a200" },
     ]);
+  });
+});
+
+describe("the store of action ids", () => {
+  const JSON_ANSWER = {
+    route: "/api/report",
+    status: 200,
+    from: 0,
+    to: 40,
+    method: "POST",
+    renders: false,
+  };
+
+  function startPost(
+    tracer: ReturnType<typeof setupTelemetry>["tracer"],
+    target: string,
+    remoteParent?: typeof UNKNOWN_REMOTE_PARENT,
+  ) {
+    return startHandleRequest(tracer, {
+      target,
+      at: 0,
+      method: "POST",
+      remoteParent,
+    });
+  }
+
+  it("is held on globalThis, so another copy of the module fills the same one", async () => {
+    const { sessionId, tracer } = setupTelemetry();
+    const { render, traceId } = startAction(tracer);
+    vi.resetModules();
+    const otherCopy = await import("../attribution");
+    otherCopy.setRequestIdResolver(() => traceId);
+    headersMock.mockResolvedValue(new Headers({ "next-action": ACTION_ID }));
+
+    await otherCopy.attribute();
+    const store = Reflect.get(
+      globalThis,
+      Symbol.for("gatojs.devtools.requestActions"),
+    );
+    endHandleRequest(tracer, render, RENDER_END);
+
+    expect(otherCopy.attribute).not.toBe(attribute);
+    expect(store).toBeDefined();
+    expect(
+      (await requestEntries(sessionId)).map((entry) => entry.data),
+    ).toMatchObject([{ type: "action", actionId: ACTION_ID }]);
+  });
+
+  it.each([
+    ["before", ACTION_ID],
+    ["after", null],
+  ])(
+    "gives the next request of the same trace nothing that was read %s the end of this one",
+    async (moment, firstActionId) => {
+      const { sessionId, tracer } = setupTelemetry();
+      const first = startPost(tracer, "/api/first", UNKNOWN_REMOTE_PARENT);
+      actAsRequest(first.spanContext().traceId, { "next-action": ACTION_ID });
+      if (moment === "before") {
+        await attribute();
+      }
+      endHandleRequest(tracer, first, JSON_ANSWER);
+      if (moment === "after") {
+        await attribute();
+      }
+
+      const next = startPost(tracer, "/api/next", UNKNOWN_REMOTE_PARENT);
+      endHandleRequest(tracer, next, JSON_ANSWER);
+
+      expect(
+        (await requestEntries(sessionId)).map((entry) => entry.data),
+      ).toMatchObject([
+        { path: "/api/first", actionId: firstActionId },
+        { path: "/api/next", type: "route-handler", actionId: null },
+      ]);
+    },
+  );
+
+  it("keeps the id of an open request while 200 other actions finish", async () => {
+    const { sessionId, tracer } = setupTelemetry();
+    const open = startPost(tracer, "/api/open");
+    actAsRequest(open.spanContext().traceId, { "next-action": ACTION_ID });
+    await attribute();
+
+    for (let index = 0; index < 200; index += 1) {
+      const other = startPost(tracer, `/api/p${index}`);
+      actAsRequest(other.spanContext().traceId, {
+        "next-action": `a${index}`,
+      });
+      await attribute();
+      endHandleRequest(tracer, other, JSON_ANSWER);
+    }
+    endHandleRequest(tracer, open, JSON_ANSWER);
+
+    const entries = await requestEntries(sessionId);
+    expect(entries).toHaveLength(201);
+    expect(entries[200].data).toMatchObject({
+      path: "/api/open",
+      type: "action",
+      actionId: ACTION_ID,
+    });
   });
 });

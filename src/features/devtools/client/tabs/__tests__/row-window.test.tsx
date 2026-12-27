@@ -427,3 +427,34 @@ describe("messages of the row window", () => {
     });
   });
 });
+
+describe.each([DATABASE, REQUESTS, BROWSER])("$name list focus", (list) => {
+  it("goes from the third row to the second with ArrowUp", () => {
+    const { focusRow } = mount(list, 5);
+    focusRow(3);
+
+    press("ArrowUp");
+
+    expect(labelOf(document.activeElement)).toBe("t0004");
+  });
+
+  it("may be on the list itself, where ArrowDown is left to the browser", () => {
+    const failures: unknown[] = [];
+    const collect = (event: ErrorEvent) => {
+      event.preventDefault();
+      failures.push(event.error);
+    };
+    const { rows } = mount(list, 5);
+    const listElement = rows()[0].closest("ul") as HTMLUListElement;
+    listElement.tabIndex = -1;
+    window.addEventListener("error", collect);
+
+    act(() => listElement.focus());
+    const notPrevented = fireEvent.keyDown(listElement, { key: "ArrowDown" });
+    window.removeEventListener("error", collect);
+
+    expect(failures).toEqual([]);
+    expect(notPrevented).toBe(true);
+    expect(document.activeElement).toBe(listElement);
+  });
+});

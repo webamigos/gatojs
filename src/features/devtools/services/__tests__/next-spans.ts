@@ -71,18 +71,20 @@ export function startHandleRequest(
   );
 }
 
-export function runProxy(
+interface ProxyStep {
+  target: string;
+  from: number;
+  to: number;
+  method?: string;
+  rsc?: boolean;
+  remoteParent?: SpanContext;
+}
+
+export function startProxy(
   tracer: Tracer,
-  options: {
-    target: string;
-    from: number;
-    to: number;
-    method?: string;
-    rsc?: boolean;
-    remoteParent?: SpanContext;
-  },
+  options: Omit<ProxyStep, "rsc">,
 ): Span {
-  const { target, from, to, method = "GET", rsc = false } = options;
+  const { target, from, to, method = "GET" } = options;
   const span = startHandleRequest(tracer, {
     target,
     at: from,
@@ -101,6 +103,14 @@ export function runProxy(
     from + 1,
     to - 1,
   );
+  return span;
+}
+
+export function endProxy(
+  span: Span,
+  options: { to: number; method?: string; rsc?: boolean },
+): void {
+  const { to, method = "GET", rsc = false } = options;
   span.setAttributes({
     "http.status_code": 200,
     "next.rsc": rsc,
@@ -110,6 +120,39 @@ export function runProxy(
     span.updateName(`RSC ${method}`);
   }
   span.end(atMs(to));
+}
+
+export function runProxy(tracer: Tracer, options: ProxyStep): Span {
+  const span = startProxy(tracer, options);
+  endProxy(span, options);
+  return span;
+}
+
+export function runSpan(
+  tracer: Tracer,
+  options: {
+    name: string;
+    type: string;
+    from: number;
+    to: number;
+    parent?: SpanContext;
+  },
+): Span {
+  const span = tracer.startSpan(
+    options.name,
+    {
+      startTime: atMs(options.from),
+      attributes: {
+        ...nextAttributes(options.type, options.name),
+        "http.method": "GET",
+        "http.target": "/en/users",
+      },
+    },
+    options.parent === undefined
+      ? ROOT_CONTEXT
+      : trace.setSpanContext(ROOT_CONTEXT, options.parent),
+  );
+  span.end(atMs(options.to));
   return span;
 }
 
