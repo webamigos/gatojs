@@ -104,6 +104,16 @@ describe("the menu of transitions", () => {
     type Props = ComponentProps<typeof TransitionActions>;
     expectTypeOf<typeof transitionRequestCommand>().toExtend<Props["action"]>();
   });
+
+  it("gives the change to a listener, which can also ignore it", () => {
+    type Listener = NonNullable<
+      ComponentProps<typeof TransitionActions>["onChanged"]
+    >;
+    expectTypeOf<Parameters<Listener>>().toEqualTypeOf<
+      [change: { from: string; to: string }]
+    >();
+    expectTypeOf<() => void>().toExtend<Listener>();
+  });
 });
 
 describe("a transition without a dialog", () => {

@@ -154,7 +154,9 @@ describe("an approval", () => {
       ]);
       expect(toast.success.mock.calls).toEqual([[message]]);
       expect(toast.error).not.toHaveBeenCalled();
-      expect(onChanged).toHaveBeenCalledTimes(1);
+      expect(onChanged.mock.calls).toStrictEqual([
+        [{ from: "submitted", to: "submitted" }],
+      ]);
     },
   );
 
@@ -176,7 +178,9 @@ describe("an approval", () => {
         [{ ...APPROVE_INPUT, round: ROUND }],
       ]);
       expect(toast.success.mock.calls).toEqual([[message]]);
-      expect(onChanged).toHaveBeenCalledTimes(1);
+      expect(onChanged.mock.calls).toStrictEqual([
+        [{ from: "submitted", to: "approved" }],
+      ]);
     },
   );
 

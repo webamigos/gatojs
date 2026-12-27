@@ -533,6 +533,187 @@ describe("the approvals of a list", () => {
   });
 });
 
+describe("approvals that were loaded for other records", () => {
+  it.each(["submitted", "draft"])(
+    "are a mistake that names the workflow and the %s record",
+    async (status) => {
+      const other = await createInvoice(world.anna, "12000", status);
+      const records = [await load(big)];
+      const record = await load(other);
+      const message = `workflow invoices.invoice: the approvals of record ${other.id} were not loaded`;
+      const { fin } = world;
+
+      await inRequestOf(fin, async () => {
+        const approvals = await loadApprovals(invoiceWorkflow, fin, records);
+        await expect(
+          availableTransitions(invoiceWorkflow, fin, record, approvals),
+        ).rejects.toThrow(message);
+        await expect(
+          approvalProgress(invoiceWorkflow, fin, record, approvals),
+        ).rejects.toThrow(message);
+      });
+    },
+  );
+
+  it("are a mistake also after an empty list", async () => {
+    const record = await load(big);
+    const { fin } = world;
+
+    await inRequestOf(fin, async () => {
+      const approvals = await loadApprovals(invoiceWorkflow, fin, []);
+      await expect(
+        availableTransitions(invoiceWorkflow, fin, record, approvals),
+      ).rejects.toThrow(
+        `workflow invoices.invoice: the approvals of record ${big.id} were not loaded`,
+      );
+    });
+  });
+
+  it("are not a mistake for loaded records without approvals", async () => {
+    const draft = await createInvoice(world.anna, "12000", "draft");
+    const records = [await load(big), await load(draft)] as const;
+    const { fin } = world;
+
+    const shown = await inRequestOf(fin, async () => {
+      const approvals = await loadApprovals(invoiceWorkflow, fin, records);
+      return Promise.all(
+        records.map(async (record) => [
+          (
+            await availableTransitions(invoiceWorkflow, fin, record, approvals)
+          ).map(({ name }) => name),
+          await approvalProgress(invoiceWorkflow, fin, record, approvals),
+        ]),
+      );
+    });
+
+    expect(shown).toEqual([
+      [
+        ["approve", "reject", "withdraw"],
+        { given: 0, needed: 2, label: "0 of 2" },
+      ],
+      [["submit"], null],
+    ]);
+  });
+});
+
+describe("a record with its id in upper case", () => {
+  it("has the same menu and progress, and its round is accepted", async () => {
+    await approve(world.head, big);
+    const record = await load(big);
+    const upper = { ...record, id: big.id.toUpperCase() };
+    expect(upper.id).not.toBe(record.id);
+    const { head, fin } = world;
+
+    const [menu, progress, own] = await inRequestOf(fin, async () => [
+      await availableTransitions(invoiceWorkflow, fin, upper),
+      await approvalProgress(invoiceWorkflow, fin, upper),
+      await availableTransitions(invoiceWorkflow, head, upper),
+    ]);
+
+    expect(menu).toStrictEqual(await menuOf(fin, big));
+    expect(menu[0]).toMatchObject({ approval: { given: 1, needed: 2 } });
+    expect(own.map(({ name }) => name)).toEqual(["reject", "withdraw"]);
+    expect(progress).toStrictEqual({ given: 1, needed: 2, label: "1 of 2" });
+    expect(
+      await outcomeOf(fin, {
+        recordId: upper.id,
+        transition: "approve",
+        from: "submitted",
+        round: menu[0]?.approval?.round,
+      }),
+    ).toBe(APPROVED);
+  });
+
+  it.each(["loaded", "shown"])(
+    "is the record of a list also when only the %s one is in upper case",
+    async (which) => {
+      await approve(world.head, big);
+      const lower = await load(big);
+      const upper = { ...lower, id: big.id.toUpperCase() };
+      const [loaded, shown] =
+        which === "loaded" ? [upper, lower] : [lower, upper];
+      const { fin } = world;
+
+      await inRequestOf(fin, async () => {
+        const approvals = await loadApprovals(invoiceWorkflow, fin, [loaded]);
+        expect(
+          await approvalProgress(invoiceWorkflow, fin, shown, approvals),
+        ).toStrictEqual({ given: 1, needed: 2, label: "1 of 2" });
+        const [first] = await availableTransitions(
+          invoiceWorkflow,
+          fin,
+          shown,
+          approvals,
+        );
+        expect(first?.approval).toStrictEqual({
+          given: 1,
+          needed: 2,
+          round: ROUND,
+        });
+      });
+    },
+  );
+
+  it("is named in lower case when it was not loaded", async () => {
+    const upper = { ...(await load(big)), id: big.id.toUpperCase() };
+    const { fin } = world;
+
+    await inRequestOf(fin, async () => {
+      const approvals = await loadApprovals(invoiceWorkflow, fin, []);
+      await expect(
+        approvalProgress(invoiceWorkflow, fin, upper, approvals),
+      ).rejects.toThrow(
+        `workflow invoices.invoice: the approvals of record ${big.id} were not loaded`,
+      );
+    });
+  });
+});
+
+describe("a definition at its limits", () => {
+  it("shows the progress of the first transition with approvals", async () => {
+    const { transitions } = invoiceWorkflow;
+    const { approve: first, ...others } = transitions;
+    const workflow = {
+      ...invoiceWorkflow,
+      transitions: {
+        approve: first,
+        ...others,
+        reject: {
+          ...transitions.reject,
+          approvals: {
+            covers: [],
+            needs: () => [DECIDE, DECIDE, DECIDE],
+          },
+        },
+      },
+    };
+    await approve(world.head, big);
+
+    expect(await progressFor(world.anna, big, workflow)).toStrictEqual({
+      given: 1,
+      needed: 2,
+      label: "1 of 2",
+    });
+  });
+
+  it("throws when the rule asks for nobody", async () => {
+    const workflow = withInvoiceNeeds(() => []);
+    const message =
+      "workflow invoices.invoice: approve needs at least one approval";
+    const record = await load(big);
+
+    await expect(menuOf(world.fin, big, workflow)).rejects.toThrow(message);
+    await expect(progressFor(world.fin, big, workflow)).rejects.toThrow(
+      message,
+    );
+    await expect(
+      inRequestOf(world.fin, () =>
+        loadApprovals(workflow, world.fin, [record]),
+      ),
+    ).rejects.toThrow(message);
+  });
+});
+
 describe("two organizations", () => {
   it("do not share approvals, even with the same record and round", async () => {
     await addApproval(world.neighbour, big.id, await roundOf(big), [
