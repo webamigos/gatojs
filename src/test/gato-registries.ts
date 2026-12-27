@@ -85,6 +85,12 @@ export function installGatoRegistries(
     modules: { ...config.modules, ...disabledModules },
   });
   globals[REGISTRY_CONFIG] = registryConfig;
+  // WHY: Vitest resolves consecutive pending mocks in parallel, so of two for one path either could win;
+  // an unmock between them ends the first group, and the mocks of the last install stay.
+  vi.doUnmock("@/gato.config");
+  vi.doUnmock("@/gato.components");
+  vi.doUnmock("@/gato.messages");
+  vi.doUnmock("@/features/legal/legal.config");
   vi.doMock("@/gato.config", () => ({ default: registryConfig(GATO_CONFIG) }));
   vi.doMock("@/gato.components", () => ({ default: {} }));
   vi.doMock("@/gato.messages", () => ({ default: {} }));
