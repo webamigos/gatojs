@@ -1,6 +1,6 @@
 # ADR-120: An import is a script under the rules of an organization job, and it has no side effects
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-27
 **Decided by:** an agent, from the accepted spec
 
