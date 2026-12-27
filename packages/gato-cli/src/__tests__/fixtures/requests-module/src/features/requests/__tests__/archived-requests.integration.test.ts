@@ -29,8 +29,10 @@ import { transitionRequestCommand } from "../services/commands/transition-reques
 import { getRequestQuery } from "../services/queries/get-request-query";
 import { listRequestsQuery } from "../services/queries/list-requests-query";
 import {
+  itemArchivers,
   seedArchive,
   seedItem,
+  seedItemArchive,
   storedArchive,
   storedItems,
 } from "./archive-fixture";
@@ -163,6 +165,23 @@ describe("an archived request in the lists", () => {
     });
   });
 
+  it("leaves no reason that the list of active requests searches", async () => {
+    await seedArchive(request, {
+      archivedAt: null,
+      archivedById: null,
+      reason: "Duplicate",
+    });
+
+    expect(await shown({ search: "dupl" })).toEqual({
+      numbers: [],
+      totalItems: 0,
+    });
+    expect(await shown({ search: "desk" })).toEqual({
+      numbers: ["REQ/1/01/2027"],
+      totalItems: 1,
+    });
+  });
+
   it("is never shown to another organization", async () => {
     const foreign = await seedRequest({
       organizationId: world.orgB,
@@ -273,7 +292,7 @@ describe("the items of a request", () => {
       ...item,
       title: "Old chair",
       archivedAt: new Date("2027-01-04T10:00:00.000Z"),
-      archivedById: world.anna.id,
+      archivedById: world.basia.id,
     });
   });
 
@@ -305,6 +324,66 @@ describe("the items of a request", () => {
       { title: "Cable", archivedAt: null },
       { title: "Lamp", archivedAt: null },
       { title: "Old chair", archivedAt: "2027-01-04 10:00:00.000000" },
+    ]);
+  });
+
+  it("have the person who archived them until the restore", async () => {
+    await archive(request);
+
+    expect(await itemArchivers(request)).toEqual([
+      { title: "Cable", archivedById: world.anna.id },
+      { title: "Lamp", archivedById: world.anna.id },
+      { title: "Old chair", archivedById: world.basia.id },
+    ]);
+
+    await restore(request);
+
+    expect(await itemArchivers(request)).toEqual([
+      { title: "Cable", archivedById: null },
+      { title: "Lamp", archivedById: null },
+      { title: "Old chair", archivedById: world.basia.id },
+    ]);
+  });
+
+  it("come back when SQL archived them with the request between two milliseconds", async () => {
+    const archivedById = world.basia.id;
+    const together = {
+      archivedAt: "2027-01-04T10:00:00.123456Z",
+      archivedById,
+    };
+    await seedArchive(request, together);
+    await seedItemArchive("Cable", together);
+    await seedItemArchive("Lamp", {
+      archivedAt: "2027-01-04T10:00:00.122999Z",
+      archivedById,
+    });
+    await seedItemArchive("Old chair", {
+      archivedAt: "2027-01-04T10:00:00.124000Z",
+      archivedById,
+    });
+
+    await restore(request);
+
+    expect(await storedItems(request)).toEqual([
+      { title: "Cable", archivedAt: null },
+      { title: "Lamp", archivedAt: "2027-01-04 10:00:00.122999" },
+      { title: "Old chair", archivedAt: "2027-01-04 10:00:00.124000" },
+    ]);
+  });
+
+  it("cannot belong to a request of another organization", async () => {
+    await expect(
+      seedItem({
+        organizationId: world.orgB,
+        requestId: request,
+        title: "Foreign",
+      }),
+    ).rejects.toMatchObject({ code: "P2003" });
+
+    expect((await storedItems(request)).map(({ title }) => title)).toEqual([
+      "Cable",
+      "Lamp",
+      "Old chair",
     ]);
   });
 

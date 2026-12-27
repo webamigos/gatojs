@@ -200,13 +200,11 @@ describe("runArchive", () => {
   });
 
   it.each([undefined, "", "not-a-uuid"])(
-    "changes no record when the id is %j",
+    "finds no record when the id is %j",
     async (recordId) => {
-      const [attempt] = await Promise.allSettled([
-        archive({ recordId: recordId as string }),
-      ]);
-
-      expect(attempt).not.toMatchObject({ value: { success: true } });
+      expect(await refusalCode(archive({ recordId: recordId as string }))).toBe(
+        "core.record-not-found",
+      );
       expectNothingHappened();
     },
   );

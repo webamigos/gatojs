@@ -62,7 +62,11 @@ export async function storedArchive(
 
 export async function seedArchive(
   id: string,
-  archive: { archivedAt: string; archivedById: string; reason?: string },
+  archive: {
+    archivedAt: string | null;
+    archivedById: string | null;
+    reason?: string;
+  },
 ): Promise<void> {
   await withoutTenantScope(
     "test seed",
@@ -84,6 +88,32 @@ export async function seedItem(input: {
 }): Promise<void> {
   await withoutTenantScope("test seed", () =>
     prisma.requestItem.create({ data: input }),
+  );
+}
+
+export async function seedItemArchive(
+  title: string,
+  archive: { archivedAt: string; archivedById: string },
+): Promise<void> {
+  await withoutTenantScope(
+    "test seed",
+    () =>
+      prisma.$executeRaw`UPDATE request_items
+        SET archived_at = ${archive.archivedAt}::timestamptz,
+            archived_by_id = ${archive.archivedById}::uuid
+        WHERE title = ${title}`,
+  );
+}
+
+export async function itemArchivers(
+  requestId: string,
+): Promise<{ title: string; archivedById: string | null }[]> {
+  return withoutTenantScope(
+    "test assertion",
+    () =>
+      prisma.$queryRaw<{ title: string; archivedById: string | null }[]>`
+        SELECT title, archived_by_id::text AS "archivedById"
+        FROM request_items WHERE request_id = ${requestId}::uuid ORDER BY title`,
   );
 }
 

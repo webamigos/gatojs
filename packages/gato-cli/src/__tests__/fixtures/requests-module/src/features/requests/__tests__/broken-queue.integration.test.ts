@@ -29,6 +29,7 @@ import { updateRequestCommand } from "../services/commands/update-request-comman
 import {
   audits,
   forgetArchiveTraces,
+  itemArchivers,
   recordArchiveTraces,
   seedArchive,
   seedItem,
@@ -207,7 +208,14 @@ describe("an archive whose event cannot be put into the queue", () => {
     expect(audits).toEqual([]);
   });
 
-  it("does not restore the request", async () => {
+  it("does not restore the request or its items", async () => {
+    await seedItem({
+      organizationId: world.orgA,
+      requestId: draft,
+      title: "Cable",
+      archivedAt: new Date("2027-01-04T10:00:00.000Z"),
+      archivedById: world.basia.id,
+    });
     await seedArchive(draft, {
       archivedAt: "2027-01-04T10:00:00.000Z",
       archivedById: world.basia.id,
@@ -225,6 +233,14 @@ describe("an archive whose event cannot be put into the queue", () => {
       archivedById: world.basia.id,
       archiveReason: "Duplicate",
     });
+    expect(await storedItems(draft)).toEqual([
+      { title: "Cable", archivedAt: "2027-01-04 10:00:00.000000" },
+      { title: "Lamp", archivedAt: null },
+    ]);
+    expect(await itemArchivers(draft)).toEqual([
+      { title: "Cable", archivedById: world.basia.id },
+      { title: "Lamp", archivedById: null },
+    ]);
     expect(audits).toEqual([]);
   });
 });

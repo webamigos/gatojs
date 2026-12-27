@@ -419,6 +419,23 @@ describe("the reason of requests.archive", () => {
     await expectNothingHappened();
   });
 
+  it("cannot have half of a character, and can have an emoji", async () => {
+    expect(
+      await archiveRequestCommand({ recordId: request, reason: "x\ud800" }),
+    ).toEqual(INVALID_INPUT);
+    await expectNothingHappened();
+
+    expect(
+      await archiveRequestCommand({
+        recordId: request,
+        reason: "Sold \ud83d\ude00",
+      }),
+    ).toMatchObject({ success: true });
+    expect((await storedArchive(request))?.archiveReason).toBe(
+      "Sold \u{1f600}",
+    );
+  });
+
   it("can have 1,000 characters and not 1,001", async () => {
     expect(
       await archiveRequestCommand({
