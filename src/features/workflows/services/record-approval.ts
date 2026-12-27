@@ -1,11 +1,15 @@
 import type { StatusChange } from "@/generated/prisma/client";
-import { can } from "@/shared/lib/auth/permissions";
 import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import type { TransitionInput } from "../contracts/transition.schemas";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
 import { isJob, type TransitionActor } from "./actor";
+import {
+  approvalBy,
+  approvalRefusal,
+  placesFilledBy,
+  type Approval,
+} from "./approval-places";
 import { approvalRound, assertSameRound } from "./approval-round";
-import { filledPlaces } from "./filled-places";
 import { assertNotRefused, refusal } from "./refusal";
 import {
   readRecord,
@@ -13,8 +17,6 @@ import {
   type WorkflowRecord,
 } from "./status-model";
 import { recordRefusal } from "./transition-rules";
-
-type Approval = Pick<StatusChange, "actorUserId" | "approvalFor">;
 
 export interface AcceptedApproval {
   approval: Partial<Pick<StatusChange, "approvalRound" | "approvalFor">>;
@@ -57,22 +59,6 @@ function approvalsOf(
   });
 }
 
-function fillsLastPlace(
-  needs: readonly string[],
-  given: readonly Approval[],
-  next: Approval,
-): boolean {
-  if (given.some(({ actorUserId }) => actorUserId === next.actorUserId)) {
-    throw refusal("workflows.already-approved");
-  }
-  const held = given.map(({ approvalFor }) => approvalFor);
-  const filled = filledPlaces(needs, [...held, next.approvalFor]);
-  if (filled === filledPlaces(needs, held)) {
-    throw refusal("workflows.approval-not-needed");
-  }
-  return filled === needs.length;
-}
-
 export async function acceptApproval(
   tx: WorkflowTransaction,
   workflow: Workflow,
@@ -90,12 +76,10 @@ export async function acceptApproval(
   assertSameRound(current, input);
   const { round, needs } = current;
   const given = await approvalsOf(tx, workflow, record, round);
-  const approvalFor = needs.filter((permission) => can(actor, permission));
+  const next = approvalBy(actor, needs);
+  assertNotRefused(approvalRefusal(needs, given, next));
   return {
-    approval: { approvalRound: round, approvalFor },
-    changesStatus: fillsLastPlace(needs, given, {
-      actorUserId: actor.userId,
-      approvalFor,
-    }),
+    approval: { approvalRound: round, approvalFor: next.approvalFor },
+    changesStatus: placesFilledBy(needs, [...given, next]) === needs.length,
   };
 }

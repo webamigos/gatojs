@@ -24,5 +24,8 @@
   "actor-deleted": "Deleted account",
   "support-badge": "Support",
   "action-status-changed": "Status changed",
-  "action-approval-recorded": "Approval recorded"
+  "action-approval-recorded": "Approval recorded",
+  "approval-progress": "{given} of {needed}",
+  "toast-approval-saved": "Approval saved. Others still have to approve",
+  "history-approval": "Approval given: {transition}"
 }

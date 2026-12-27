@@ -8,6 +8,13 @@ import type {
   WorkflowModel,
   WorkflowTransition,
 } from "../define-workflow";
+import { approvalBy, approvalRefusal, placesFilledBy } from "./approval-places";
+import {
+  approvalsOfRecord,
+  ownRecord,
+  type Approvals,
+  type GivenApprovals,
+} from "./load-approvals";
 import type { WorkflowRecord } from "./status-model";
 import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
 import { workflowLabels } from "./workflow-labels";
@@ -25,25 +32,51 @@ function isAvailable(
   );
 }
 
+function canApprove(
+  context: OrgContext,
+  { needs, given }: GivenApprovals,
+): boolean {
+  return approvalRefusal(needs, given, approvalBy(context, needs)) === null;
+}
+
+function approvalView({
+  needs,
+  given,
+  round,
+}: GivenApprovals): TransitionView["approval"] {
+  return { given: placesFilledBy(needs, given), needed: needs.length, round };
+}
+
 export async function availableTransitions<Model extends WorkflowModel>(
   workflow: Workflow<Model>,
   context: OrgContext,
   record: NoInfer<RecordOf<Model>>,
+  approvals?: Approvals,
 ): Promise<TransitionView[]> {
   const { field, transitions }: Workflow = workflow;
-  const row = record as WorkflowRecord;
-  if (row.organizationId !== context.organizationId) {
+  const own = ownRecord(context, record as WorkflowRecord);
+  if (own === null) {
     return [];
   }
+  const loaded = await approvalsOfRecord(workflow, context, own, approvals);
   const label = await workflowLabels(workflow);
   return Object.entries(transitions)
     .filter(([, transition]) =>
-      isAvailable(transition, row[field], context, row),
+      isAvailable(transition, own[field], context, own),
     )
-    .map(([name, { labelKey, reason, destructive }]) => ({
-      name,
-      label: label(labelKey),
-      reason: reason ?? null,
-      destructive: destructive ?? false,
-    }));
+    .flatMap(([name, transition]) => {
+      const view = {
+        name,
+        label: label(transition.labelKey),
+        reason: transition.reason ?? null,
+        destructive: transition.destructive ?? false,
+      };
+      if (transition.approvals === undefined) {
+        return [view];
+      }
+      const current = loaded.givenFor(workflow, name, own);
+      return canApprove(context, current)
+        ? [{ ...view, approval: approvalView(current) }]
+        : [];
+    });
 }

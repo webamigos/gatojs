@@ -24,5 +24,8 @@
   "actor-deleted": "Usunięte konto",
   "support-badge": "Wsparcie",
   "action-status-changed": "Zmiana statusu",
-  "action-approval-recorded": "Zapisano zatwierdzenie"
+  "action-approval-recorded": "Zapisano zatwierdzenie",
+  "approval-progress": "{given} z {needed}",
+  "toast-approval-saved": "Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby",
+  "history-approval": "Zatwierdzenie: {transition}"
 }

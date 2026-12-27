@@ -6,6 +6,7 @@ export interface TransitionView {
   label: string;
   reason: "required" | "optional" | null;
   destructive: boolean;
+  approval?: { given: number; needed: number; round: string };
 }
 
 export interface StatusView {
