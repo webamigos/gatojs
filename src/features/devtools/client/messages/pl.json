@@ -62,7 +62,9 @@
     "noMatch": "Żaden wpis nie pasuje do filtra",
     "copy": "Kopiuj jako JSON",
     "copied": "Skopiowano",
-    "copyFailed": "Nie udało się skopiować"
+    "copyFailed": "Nie udało się skopiować",
+    "showMore": "Pokaż {count} kolejnych",
+    "shown": "{shown} z {total}"
   },
   "badges": {
     "ok": "ok",

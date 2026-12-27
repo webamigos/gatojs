@@ -103,7 +103,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
     polling = true;
     try {
       const response = await deps.fetch(
-        `${BASE}/entries?since=${store.snapshot().lastSeq}`,
+        `${BASE}/entries?since=${store.lastSeq()}`,
       );
       if (closed) {
         return;
@@ -161,7 +161,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
 
   function openStream(): void {
     const next = new deps.EventSource(
-      `${BASE}/stream?since=${store.snapshot().lastSeq}`,
+      `${BASE}/stream?since=${store.lastSeq()}`,
     );
     source = next;
     next.addEventListener("open", () => {
@@ -181,7 +181,7 @@ export function connectDevtoolsStream(deps: StreamDeps): { close(): void } {
     next.addEventListener("entry", (event) => {
       const entry = parseObject(event.data);
       if (isEntry(entry)) {
-        store.append([entry]);
+        store.append([entry], { notify: "frame" });
       }
     });
     next.addEventListener("error", fallBack);

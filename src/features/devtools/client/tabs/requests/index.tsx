@@ -15,6 +15,7 @@ import {
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { useEntries } from "../../use-entries";
 import { TabEmpty } from "../tab-empty";
+import { WindowedRows } from "../windowed-rows";
 
 function RequestDetails({
   id,
@@ -148,7 +149,7 @@ function RequestItem({
 export function RequestsTab() {
   const t = useTranslations("requests");
   const entries = useEntries();
-  const rows = requestRows(entries);
+  const rows = useMemo(() => requestRows(entries), [entries]);
   const [openSeq, setOpenSeq] = useState<number | null>(null);
 
   if (rows.length === 0) {
@@ -156,8 +157,12 @@ export function RequestsTab() {
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-border">
-      {rows.map((row) => (
+    <WindowedRows
+      rows={rows}
+      chosenSeq={openSeq}
+      className="flex flex-col divide-y divide-border"
+    >
+      {(row) => (
         <RequestItem
           key={row.seq}
           row={row}
@@ -165,7 +170,7 @@ export function RequestsTab() {
           onToggle={() => setOpenSeq(openSeq === row.seq ? null : row.seq)}
           entries={entries}
         />
-      ))}
-    </ul>
+      )}
+    </WindowedRows>
   );
 }

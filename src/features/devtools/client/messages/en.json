@@ -62,7 +62,9 @@
     "noMatch": "No entries match the filter",
     "copy": "Copy as JSON",
     "copied": "Copied",
-    "copyFailed": "Copy failed"
+    "copyFailed": "Copy failed",
+    "showMore": "Show {count} more",
+    "shown": "{shown} of {total}"
   },
   "badges": {
     "ok": "ok",

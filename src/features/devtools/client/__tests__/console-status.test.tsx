@@ -414,6 +414,9 @@ describe("stream while the console is mounted", () => {
         failedCommand(1, "2026-12-11T10:00:30.000Z"),
       ),
     );
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
     expect(screen.getByRole("img", { name: "New errors" })).toBeTruthy();
   });
 
