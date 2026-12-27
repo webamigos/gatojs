@@ -15,6 +15,8 @@ on:
       - "src/shared/lib/auth/org-context.ts"
       - "src/shared/lib/auth/permissions.ts"
       - "next.config.ts"
+      - "package.json"
+      - "src/proxy.ts"
       - "src/instrumentation.ts"
       - "e2e/dev-console*.ts"
       - ".github/workflows/e2e-dev-console.yml"

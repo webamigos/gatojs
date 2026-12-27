@@ -289,50 +289,37 @@ function findingsOf(entry: DevtoolsEntry): EntryFindings {
 export function trackUnseenSeverity(
   lastSeenAt: string | null,
 ): (entries: DevtoolsEntry[]) => Severity | null {
-  const counted = new Map<DevtoolsEntry, EntryFindings>();
-  const repeats = new Map<string, number>();
-  let failed = 0;
-  let slow = 0;
-  let repeatedShapes = 0;
+  const findingsByEntry = new WeakMap<DevtoolsEntry, EntryFindings>();
 
-  const count = (findings: EntryFindings, step: 1 | -1): void => {
-    failed += findings.failed ? step : 0;
-    slow += findings.slow ? step : 0;
-    if (findings.repeatKey === null) {
-      return;
-    }
-    const before = repeats.get(findings.repeatKey) ?? 0;
-    const after = before + step;
-    if (after === 0) {
-      repeats.delete(findings.repeatKey);
-    } else {
-      repeats.set(findings.repeatKey, after);
-    }
-    if (Math.max(before, after) === N_PLUS_ONE_THRESHOLD) {
-      repeatedShapes += step;
-    }
+  const cachedFindings = (entry: DevtoolsEntry): EntryFindings => {
+    const known = findingsByEntry.get(entry) ?? findingsOf(entry);
+    findingsByEntry.set(entry, known);
+    return known;
   };
 
   return (entries) => {
-    const present = new Set(entries);
-    for (const [entry, findings] of counted) {
-      if (!present.has(entry)) {
-        counted.delete(entry);
-        count(findings, -1);
-      }
-    }
+    const repeats = new Map<string, number>();
+    let severity: Severity | null = null;
     for (const entry of entries) {
-      const isUnseen = lastSeenAt === null || entry.at > lastSeenAt;
-      if (isUnseen && !counted.has(entry)) {
-        const findings = findingsOf(entry);
-        counted.set(entry, findings);
-        count(findings, 1);
+      if (lastSeenAt !== null && entry.at <= lastSeenAt) {
+        continue;
+      }
+      const { failed, slow, repeatKey } = cachedFindings(entry);
+      if (failed) {
+        return "error";
+      }
+      if (slow) {
+        severity = "hint";
+      }
+      if (repeatKey !== null) {
+        const count = (repeats.get(repeatKey) ?? 0) + 1;
+        repeats.set(repeatKey, count);
+        if (count === N_PLUS_ONE_THRESHOLD) {
+          severity = "hint";
+        }
       }
     }
-    if (failed > 0) {
-      return "error";
-    }
-    return slow > 0 || repeatedShapes > 0 ? "hint" : null;
+    return severity;
   };
 }
 

@@ -4,11 +4,11 @@ const ACTIONS_KEY = Symbol.for("gatojs.devtools.requestActions");
 const ACTION_HEADER = "next-action";
 const ACTION_ID_PATTERN = /^[0-9a-zA-Z]{1,128}$/;
 
-type ActionsHolder = { [ACTIONS_KEY]?: Map<string, string> };
+type ActionsHolder = { [ACTIONS_KEY]?: Map<string | null, string> };
 
 const holder = globalThis as ActionsHolder;
 
-function actions(): Map<string, string> {
+function actions(): Map<string | null, string> {
   holder[ACTIONS_KEY] ??= new Map();
   return holder[ACTIONS_KEY];
 }
@@ -18,11 +18,7 @@ export function rememberRequestAction(
   requestHeaders: Headers,
 ): void {
   const actionId = requestHeaders.get(ACTION_HEADER);
-  if (
-    requestId !== null &&
-    actionId !== null &&
-    ACTION_ID_PATTERN.test(actionId)
-  ) {
+  if (actionId !== null && ACTION_ID_PATTERN.test(actionId)) {
     setWithinBound(actions(), requestId, actionId);
   }
 }
