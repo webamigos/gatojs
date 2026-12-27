@@ -819,6 +819,52 @@ describe("a record whose rule for approvals is broken", () => {
     },
   );
 
+  it("is logged with its code and the name of the error", async () => {
+    const record = await load(bad);
+    const { fin } = world;
+    const workflow = withInvoiceNeeds(() => {
+      throw new RangeError("the budget of the supplier is missing");
+    });
+
+    await inRequestOf(fin, () => loadApprovals(workflow, fin, [record]));
+
+    expect(logs.records).toHaveLength(1);
+    expect(logs.records[0]).toMatchObject({
+      level: "error",
+      attributes: {
+        code: "WORKFLOW_APPROVAL_HIDDEN",
+        workflow: "invoices.invoice",
+        transition: "approve",
+        recordId: bad.id,
+        err: "RangeError",
+      },
+    });
+    expect(JSON.stringify(logs.records)).not.toContain("budget");
+  });
+
+  it("is a mistake when the rule still worked while the approvals were loaded", async () => {
+    let broken = false;
+    const workflow = withInvoiceNeeds(() => {
+      if (broken) {
+        throw new RangeError("the budget of the supplier is missing");
+      }
+      return [DEPARTMENT, FINANCE];
+    });
+    const { fin } = world;
+
+    await inRequestOf(fin, async () => {
+      const approvals = await loadApprovals(workflow, fin, [await load(big)]);
+      const again = await load(big);
+      broken = true;
+      for (const view of [availableTransitions, approvalProgress]) {
+        await expect(view(workflow, fin, again, approvals)).rejects.toThrow(
+          `workflow invoices.invoice: record ${big.id} is not the one whose approvals were loaded, load the approvals again`,
+        );
+      }
+    });
+    expect(JSON.stringify(logs.records)).not.toContain("budget");
+  });
+
   it("is logged once for each broken record and transition of a load", async () => {
     const second = await createInvoice(world.anna, "777");
     const workflow = withInvoiceNeeds(() => []);

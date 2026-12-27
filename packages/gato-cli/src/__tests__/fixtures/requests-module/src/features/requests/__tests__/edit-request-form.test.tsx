@@ -10,6 +10,7 @@ import { TestIntlProvider } from "@/test/intl";
 interface ShownRequest {
   id: string;
   title: string;
+  amount: number;
   version: string;
 }
 
@@ -41,15 +42,28 @@ import { messages } from "./next-fixture";
 const ID = "0190a000-0000-7000-8000-000000000001";
 const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000000a";
 
-const LOADED = { id: ID, title: "Seeded", version: "2026-03-01T10:00:00.123Z" };
+const LOADED = {
+  id: ID,
+  title: "Seeded",
+  amount: 12_000,
+  version: "2026-03-01T10:00:00.123Z",
+};
 const SAVED_BY_ANNA = {
   id: ID,
   title: "First",
+  amount: 12_000,
+  version: "2026-03-01T10:05:00.000Z",
+};
+const AMOUNT_OF_13_000 = {
+  id: ID,
+  title: "Seeded",
+  amount: 13_000,
   version: "2026-03-01T10:05:00.000Z",
 };
 const SAVED_BY_MAREK = {
   id: ID,
   title: "Second",
+  amount: 12_000,
   version: "2026-03-01T10:10:00.000Z",
 };
 
@@ -112,6 +126,14 @@ function title(): HTMLElement {
   return screen.getByRole("textbox", { name: "Title" });
 }
 
+function amount(): HTMLElement {
+  return screen.getByLabelText("Amount");
+}
+
+function expectAmount(value: string): void {
+  expect(amount()).toHaveProperty("value", value);
+}
+
 async function typeAndSave(user: User, text: string): Promise<void> {
   await user.clear(title());
   await user.type(title(), text);
@@ -145,6 +167,7 @@ describe("EditRequestForm", () => {
     expect(command.mock.calls[0]?.[0]).toEqual({
       id: ID,
       title: "First",
+      amount: 12_000,
       version: "2026-03-01T10:00:00.123Z",
     });
     expect(screen.queryByRole("alert")).toBeNull();
@@ -165,6 +188,7 @@ describe("EditRequestForm", () => {
     expect(command.mock.calls[1]?.[0]).toEqual({
       id: ID,
       title: "Second",
+      amount: 12_000,
       version: "2026-03-01T10:05:00.000Z",
     });
   });
@@ -200,8 +224,103 @@ describe("EditRequestForm", () => {
     expect(command.mock.calls[0]?.[0]).toEqual({
       id: ID,
       title: "Second",
+      amount: 12_000,
       version: "2026-03-01T10:00:00.123Z",
     });
+  });
+});
+
+describe("EditRequestForm next to a refreshed page", () => {
+  it("shows the notice next to the old amount, and keeps the unsaved title", async () => {
+    const user = openPage();
+    await user.type(title(), " again");
+    expectAmount("12000");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    inDatabase = AMOUNT_OF_13_000;
+    page.refresh();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Somebody saved this record first. Your changes are not saved.",
+    );
+    expectAmount("12000");
+    expect(title()).toHaveValue("Seeded again");
+    expect(command).not.toHaveBeenCalled();
+  });
+
+  it("loads 13,000 from the notice, which comes back with the next version only", async () => {
+    const user = openPage();
+    inDatabase = AMOUNT_OF_13_000;
+    page.refresh();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Load the current version" }),
+    );
+
+    await waitFor(() => expectAmount("13000"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    page.refresh();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    inDatabase = SAVED_BY_MAREK;
+    page.refresh();
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expectAmount("13000");
+  });
+
+  it("shows no notice for the same version, and keeps the unsaved title", async () => {
+    const user = openPage();
+    await user.type(title(), " again");
+
+    page.refresh();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(title()).toHaveValue("Seeded again");
+    expectAmount("12000");
+  });
+
+  it("shows one notice when the refresh comes after a refused save", async () => {
+    await refusedBecauseAnnaWasFirst();
+
+    page.refresh();
+
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(title()).toHaveValue("Second");
+  });
+
+  it("shows no notice after its own save of another amount", async () => {
+    const user = openPage();
+    command.mockImplementation(async () => {
+      inDatabase = AMOUNT_OF_13_000;
+      return { success: true };
+    });
+
+    await user.clear(amount());
+    await user.type(amount(), "13000");
+    await user.click(saveButton());
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(command.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      title: "Seeded",
+      amount: 13_000,
+      version: "2026-03-01T10:00:00.123Z",
+    });
+    await waitFor(() =>
+      expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expectAmount("13000");
+  });
+
+  it("does not save an empty amount", async () => {
+    const user = openPage();
+
+    await user.clear(amount());
+    await user.click(saveButton());
+
+    expect(command).not.toHaveBeenCalled();
   });
 });
 
@@ -251,6 +370,7 @@ describe("EditRequestForm after somebody saved first", () => {
     );
 
     expect(title()).toHaveAttribute("readonly");
+    expect(amount()).toHaveAttribute("readonly");
     expect(saveButton()).toHaveAttribute("aria-disabled", "true");
     await user.type(title(), " again");
     await user.click(saveButton());
@@ -323,6 +443,7 @@ describe("EditRequestForm after somebody saved first", () => {
     expect(command.mock.calls[1]?.[0]).toEqual({
       id: ID,
       title: "Second",
+      amount: 12_000,
       version: "2026-03-01T10:05:00.000Z",
     });
     await waitFor(() => expect(title()).toHaveValue("Second"));
@@ -406,7 +527,12 @@ describe("EditRequestForm in service mode", () => {
 
     await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
     expect(command.mock.calls[0]).toEqual([
-      { id: ID, title: "First", version: "2026-03-01T10:00:00.123Z" },
+      {
+        id: ID,
+        title: "First",
+        amount: 12_000,
+        version: "2026-03-01T10:00:00.123Z",
+      },
       { serviceModeConfirmed: true, organizationId: ORGANIZATION_ID },
     ]);
   });

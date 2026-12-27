@@ -27,6 +27,7 @@ import { transitionRequestCommand } from "../services/commands/transition-reques
 import { updateRequestCommand } from "../services/commands/update-request-command";
 import { getRequestQuery } from "../services/queries/get-request-query";
 import {
+  amountOf,
   createWorld,
   seedRequest,
   signInAs,
@@ -204,6 +205,57 @@ describe("requests.update with the version the request was loaded with", () => {
         }),
       ).toEqual(CHANGED);
       expect(await titleOf(request)).toBe("Seeded");
+    },
+  );
+});
+
+describe("requests.update of the amount", () => {
+  it("saves the amount of this request and of no other", async () => {
+    expect(
+      await updateRequestCommand({
+        id: request,
+        title: "First",
+        amount: 13_000,
+        version: VERSION,
+      }),
+    ).toMatchObject({ success: true });
+
+    expect(await titleOf(request)).toBe("First");
+    expect(await amountOf(request)).toBe(13_000);
+    expect(await amountOf(neighbour)).toBe(0);
+  });
+
+  it("keeps the amount when only the title was sent", async () => {
+    const server = await seedRequest({
+      organizationId: world.orgA,
+      number: "REQ/3/03/2026",
+      amount: 12_000,
+    });
+    await storeUpdatedAt(server, VERSION);
+
+    expect(
+      await updateRequestCommand({
+        id: server,
+        title: "First",
+        version: VERSION,
+      }),
+    ).toMatchObject({ success: true });
+
+    expect(await amountOf(server)).toBe(12_000);
+  });
+
+  it.each([-1, 1.5, "12000", null, 2_147_483_648])(
+    "refuses the amount %j",
+    async (amount) => {
+      expect(
+        await updateRequestCommand({
+          id: request,
+          title: "First",
+          amount,
+          version: VERSION,
+        }),
+      ).toEqual(INVALID_INPUT);
+      await expectUntouched(request);
     },
   );
 });

@@ -1,17 +1,24 @@
 import { vi } from "vitest";
+import type { TransitionInput } from "@/features/workflows/contracts/transition.schemas";
+import { availableTransitions } from "@/features/workflows/server";
 import { auth } from "@/shared/lib/auth";
+import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import {
+  runInRequestOrganization,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 import {
   createOrganization,
   createSession,
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
+import { requestWorkflow } from "../request-workflow";
 
 type GetSession = typeof auth.api.getSession;
 
-interface Person {
+export interface Person {
   id: string;
   role: "user" | "superadmin";
 }
@@ -81,6 +88,7 @@ export async function seedRequest(input: {
   number: string;
   title?: string;
   status?: string;
+  amount?: number;
   createdById?: string;
   createdAt?: Date;
 }): Promise<string> {
@@ -101,6 +109,37 @@ export async function statusOf(requestId: string): Promise<string | null> {
     }),
   );
   return row?.status ?? null;
+}
+
+export async function amountOf(requestId: string): Promise<number> {
+  const { amount } = await withoutTenantScope("test assertion", () =>
+    prisma.request.findUniqueOrThrow({
+      where: { id: requestId },
+      select: { amount: true },
+    }),
+  );
+  return Number(amount);
+}
+
+// WHY: like the page, it gives the signed-in person the round of the values shown now.
+export async function approvalOf(requestId: string): Promise<TransitionInput> {
+  const context = await getOrgContext();
+  const { organizationId } = context;
+  const menu = await runInRequestOrganization(context, async () =>
+    availableTransitions(
+      requestWorkflow,
+      context,
+      await prisma.request.findFirstOrThrow({
+        where: { id: requestId, organizationId },
+      }),
+    ),
+  );
+  return {
+    recordId: requestId,
+    transition: "approve",
+    from: "submitted",
+    round: menu.find(({ name }) => name === "approve")?.approval?.round,
+  };
 }
 
 export function historyOf(requestId: string) {
