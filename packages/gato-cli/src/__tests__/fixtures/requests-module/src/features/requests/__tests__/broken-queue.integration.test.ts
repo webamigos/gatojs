@@ -23,6 +23,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { createRequestCommand } from "../services/commands/create-request-command";
 import { deleteRequestCommand } from "../services/commands/delete-request-command";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
+import { updateRequestCommand } from "../services/commands/update-request-command";
 import { jobsInstalled, runAutoSubmit } from "./auto-submit-fixture";
 import {
   countersOf,
@@ -54,6 +55,7 @@ const brokenQueue = {
   module: "requests",
   value: {
     "requests.created": subscriberOfTheBrokenQueue("created"),
+    "requests.updated": subscriberOfTheBrokenQueue("updated"),
     "requests.request-transitioned": subscriberOfTheBrokenQueue("transitioned"),
     "requests.deleted": subscriberOfTheBrokenQueue("deleted"),
   },
@@ -113,6 +115,31 @@ describe("a command whose event cannot be put into the queue", () => {
         where: { organizationId: world.orgA },
       }),
     ).toBe(0);
+  });
+
+  it("does not change the title", async () => {
+    const { updatedAt } = await prisma.request.findFirstOrThrow({
+      where: { id: draft, organizationId: world.orgA },
+    });
+
+    expect(
+      await updateRequestCommand({
+        id: draft,
+        title: "First",
+        version: updatedAt.toISOString(),
+      }),
+    ).toEqual({
+      success: false,
+      code: "requests.update-failed",
+      error: "The changes could not be saved",
+    });
+    expect(asked).toEqual(["updated"]);
+    expect(
+      await prisma.request.findFirst({
+        where: { id: draft, organizationId: world.orgA },
+        select: { title: true, updatedAt: true },
+      }),
+    ).toEqual({ title: "Seeded", updatedAt });
   });
 
   it("does not delete the request or its history", async () => {

@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { Suspense, use } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
@@ -20,7 +21,10 @@ type Save = (
 const { save, toast, page } = vi.hoisted(() => ({
   save: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
-  page: { refresh: () => undefined as void },
+  page: {
+    refresh: () => undefined as void,
+    refreshSlowly: () => async () => undefined as void,
+  },
 }));
 
 vi.mock("sonner", () => ({ toast }));
@@ -59,24 +63,50 @@ const command = vi.mocked(save as Save);
 
 let inDatabase: ShownRequest;
 
+function FormOf({ source }: { source: ShownRequest | Promise<ShownRequest> }) {
+  return (
+    <EditRequestForm
+      request={source instanceof Promise ? use(source) : source}
+    />
+  );
+}
+
 function openPage({ serviceMode = false } = {}) {
-  const shown = () => (
+  const shown = (source: ShownRequest | Promise<ShownRequest>) => (
     <TestIntlProvider locale="en" messages={messages}>
       <ServiceModeProvider
         active={serviceMode}
         organizationId={ORGANIZATION_ID}
         organizationName="Acme"
       >
-        <EditRequestForm request={{ ...inDatabase }} />
+        <Suspense fallback="The page is gone">
+          <FormOf source={source} />
+        </Suspense>
       </ServiceModeProvider>
     </TestIntlProvider>
   );
-  const { rerender } = render(shown());
-  page.refresh = () => rerender(shown());
+  const { rerender } = render(shown({ ...inDatabase }));
+  page.refresh = () => rerender(shown({ ...inDatabase }));
+  page.refreshSlowly = () => {
+    const { promise, resolve } = Promise.withResolvers<ShownRequest>();
+    page.refresh = () => rerender(shown(promise));
+    return () => act(async () => resolve({ ...inDatabase }));
+  };
   return userEvent.setup();
 }
 
 type User = ReturnType<typeof openPage>;
+
+function saveButton(): HTMLElement {
+  return screen.getByRole("button", { name: "Save" });
+}
+
+function answerLater(): (answer: OperationResult<unknown>) => Promise<void> {
+  const { promise, resolve } =
+    Promise.withResolvers<OperationResult<unknown>>();
+  command.mockReturnValueOnce(promise);
+  return (answer) => act(async () => resolve(answer));
+}
 
 function title(): HTMLElement {
   return screen.getByRole("textbox", { name: "Title" });
@@ -139,6 +169,22 @@ describe("EditRequestForm", () => {
     });
   });
 
+  it("leaves the focus on Save after an ordinary save", async () => {
+    const user = openPage();
+    command.mockImplementation(async () => {
+      inDatabase = SAVED_BY_ANNA;
+      return { success: true };
+    });
+
+    await typeAndSave(user, "First");
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    await expectFocusToSettleOn(saveButton);
+  });
+
   it("does not take a newer version while the person types", async () => {
     const user = openPage();
     command.mockResolvedValue(CHANGED);
@@ -181,6 +227,79 @@ describe("EditRequestForm after somebody saved first", () => {
     );
     expect(title()).toHaveValue("Second");
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("shows only the notice, not an error toast", async () => {
+    await refusedBecauseAnnaWasFirst();
+
+    await waitFor(() =>
+      expect(saveButton()).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("cannot be edited or saved while the current version is loading", async () => {
+    const user = await refusedBecauseAnnaWasFirst();
+    const finishLoading = page.refreshSlowly();
+
+    // WHY: the page suspends inside this click, and React resumes it only after an awaited act.
+    await act(() =>
+      user.click(
+        screen.getByRole("button", { name: "Load the current version" }),
+      ),
+    );
+
+    expect(title()).toHaveAttribute("readonly");
+    expect(saveButton()).toHaveAttribute("aria-disabled", "true");
+    await user.type(title(), " again");
+    await user.click(saveButton());
+    expect(title()).toHaveValue("Second");
+    expect(command).toHaveBeenCalledTimes(1);
+
+    await finishLoading();
+
+    await waitFor(() => expect(title()).toHaveValue("First"));
+    expect(title()).not.toHaveAttribute("readonly");
+    expect(saveButton()).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("announces a second refusal with a new alert", async () => {
+    const user = await refusedBecauseAnnaWasFirst();
+    const firstAlert = screen.getByRole("alert");
+    const answer = answerLater();
+
+    await user.click(saveButton());
+
+    expect(command).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await answer(CHANGED);
+
+    expect(await screen.findByRole("alert")).not.toBe(firstAlert);
+    expect(title()).toHaveValue("Second");
+  });
+
+  it("does not load the current version while a save is running", async () => {
+    const user = await refusedBecauseAnnaWasFirst();
+    const answer = answerLater();
+    await user.click(saveButton());
+    expect(command).toHaveBeenCalledTimes(2);
+
+    for (const button of screen.queryAllByRole("button", {
+      name: "Load the current version",
+    })) {
+      await user.click(button);
+    }
+    await answer(CHANGED);
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(title()).toHaveValue("Second");
+    await user.click(
+      screen.getByRole("button", { name: "Load the current version" }),
+    );
+    await waitFor(() => expect(title()).toHaveValue("First"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("loads the current version on request, and then a save succeeds", async () => {
