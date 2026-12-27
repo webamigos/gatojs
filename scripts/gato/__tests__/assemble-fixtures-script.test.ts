@@ -187,3 +187,59 @@ describe("assemble-fixtures.sh requests", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("assemble-fixtures.sh customized", () => {
+  it("copies the settings and the module of the project and registers it", () => {
+    expect(assemble("customized")).toMatchObject({ status: 0, stderr: "" });
+    for (const file of [
+      "src/gato.config.ts",
+      "src/gato.messages.ts",
+      "src/features/legal/legal.config.ts",
+      "src/features/partners/signup.ts",
+      "src/app/[locale]/(app)/partners/page.tsx",
+    ]) {
+      expect({
+        file,
+        copied: existsSync(path.join(project, file)),
+      }).toEqual({ file, copied: true });
+    }
+    expect(projectModules()).toMatchObject({
+      partners: { manifest: { name: "partners" } },
+    });
+  });
+
+  it("turns many organizations on in both env files and keeps the other variables", () => {
+    for (const file of [".env.example", ".env"]) {
+      writeFileSync(
+        path.join(project, file),
+        "AUTH_PUBLIC_SIGNUP=false\nMULTI_ORG=false\nSMTP_HOST=\n",
+      );
+    }
+
+    expect(assemble("customized").status).toBe(0);
+
+    for (const file of [".env.example", ".env"]) {
+      expect(readFileSync(path.join(project, file), "utf8")).toBe(
+        "AUTH_PUBLIC_SIGNUP=false\nMULTI_ORG=true\nSMTP_HOST=\n",
+      );
+    }
+  });
+
+  it("checks the Gato files and runs the types and the tests, without a database or a build", () => {
+    expect(assemble("customized").calls).toEqual([
+      "npm run gato -- generate",
+      "git add -A",
+      "npm run --silent gato -- doctor --files",
+      "npm run typecheck",
+      "npm test",
+    ]);
+  });
+
+  it("refuses to run next to another fixture", () => {
+    const { status, stderr, calls } = assemble("notes,customized");
+
+    expect(status).toBe(1);
+    expect(stderr).toContain("customized runs alone");
+    expect(calls).toEqual([]);
+  });
+});

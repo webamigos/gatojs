@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The assemble-fixtures job: project-module fixtures are applied to a project created from the
 # checked-out kit, then verified together in one run. Run it in the project directory.
-# Usage: assemble-fixtures.sh <comma-separated fixtures: reports,notes,people,invoices,requests>
+# Usage: assemble-fixtures.sh <comma-separated fixtures: reports,notes,people,invoices,requests,
+# or customized alone>
 set -euo pipefail
 
 : "${GITHUB_WORKSPACE:?GITHUB_WORKSPACE is not set}"
@@ -80,6 +81,19 @@ apply_requests() {
   register_from_manifest_file requests "$FIXTURES_DIR/requests-module/manifest.json"
 }
 
+# The settings an ordinary project changes: the tests of GatoJS must pass next to them.
+apply_customized() {
+  cp -R "$FIXTURES_DIR/customized-project/src" .
+  register_from_manifest_file partners "$FIXTURES_DIR/customized-project/manifest.json"
+  node -e '
+    const fs = require("node:fs");
+    for (const file of [".env.example", ".env"].filter((name) => fs.existsSync(name))) {
+      const text = fs.readFileSync(file, "utf8");
+      fs.writeFileSync(file, text.replace(/^MULTI_ORG=.*$/m, "MULTI_ORG=true"));
+    }
+  '
+}
+
 assert_gato_files_unchanged() {
   local doctor
   git add -A
@@ -94,22 +108,29 @@ assert_gato_files_unchanged() {
 IFS=',' read -r -a requested_names <<<"$REQUESTED"
 for name in "${requested_names[@]}"; do
   case "$name" in
-    reports | notes | people | invoices | requests) ;;
+    reports | notes | people | invoices | requests | customized) ;;
     *) fail "unknown fixture: $name" ;;
   esac
 done
+if wants customized && [ "$REQUESTED" != customized ]; then
+  fail "customized runs alone: it brings its own src/gato.config.ts"
+fi
 
 if wants reports; then apply_reports; fi
 if wants notes; then apply_notes; fi
 if wants people; then apply_people; fi
 if wants invoices; then apply_invoices; fi
 if wants requests; then apply_requests; fi
+if wants customized; then apply_customized; fi
 
 npm run gato -- generate
 
 if wants invoices || wants requests; then
   npx prisma migrate dev --name add-fixtures
   npx prisma generate
+fi
+
+if wants invoices || wants requests || wants customized; then
   assert_gato_files_unchanged
 fi
 

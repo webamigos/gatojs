@@ -426,6 +426,10 @@ jobs:
           - name: all
             modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
             fixtures: "reports,notes,people,invoices,requests"
+          - name: customized
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
+            fixtures: "customized"
+            flags: "--locales en,de"
     services:
       postgres:
         image: postgres:16
@@ -466,7 +470,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Create project from the checked-out GatoJS
-        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
+        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}" ${{ matrix.combo.flags }}
 
       - name: Restore the Next.js build cache
         uses: actions/cache@v6

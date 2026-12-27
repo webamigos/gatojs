@@ -34,6 +34,7 @@ interface Combo {
   name: string;
   modules: string;
   fixtures?: string;
+  flags?: string;
 }
 
 interface Job {
@@ -208,7 +209,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     },
   );
 
-  it("has exactly the five assemble-fixtures combos", () => {
+  it("has exactly the six assemble-fixtures combos", () => {
     expect(
       loadWorkflow().jobs["assemble-fixtures"].strategy.matrix.combo.map(
         (entry) => entry.name,
@@ -219,7 +220,21 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       "jobs+audit-logs+uploads",
       "workflows+numbering",
       "all",
+      "customized",
     ]);
+  });
+
+  it("runs the tests of GatoJS with every module in a customized project in English and German", () => {
+    expect(combo("customized", "assemble-fixtures")).toEqual({
+      name: "customized",
+      modules: combo("all")?.modules,
+      fixtures: "customized",
+      flags: "--locales en,de",
+    });
+    expect(
+      step("Create project from the checked-out GatoJS", "assemble-fixtures")
+        ?.run,
+    ).toMatch(/ \$\{\{ matrix\.combo\.flags \}\}$/);
   });
 
   it.each(["Start MinIO", "Create MinIO bucket"])(
@@ -261,6 +276,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       "people-module",
       "invoices-module",
       "requests-module",
+      "customized-project",
       "npm run gato -- generate",
       "npm run typecheck",
       "npm test",
