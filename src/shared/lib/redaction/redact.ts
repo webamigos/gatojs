@@ -41,6 +41,7 @@ export type RedactOptions = {
   secretValues?: ReadonlyMap<string, string>;
   maskEmails?: boolean;
   sensitiveKeys?: readonly string[];
+  maxStringLength?: number;
 };
 
 export function secretValuesFromEnv(
@@ -87,13 +88,16 @@ function secretValuePattern(values: readonly string[]): RegExp | null {
   return new RegExp(values.map(escapeForPattern).join("|"), "g");
 }
 
-function truncateString(text: string, unscannedLength: number): string {
-  const overflow =
-    text.length + unscannedLength - REDACTION_LIMITS.maxStringLength;
+function truncateString(
+  text: string,
+  unscannedLength: number,
+  maxLength: number,
+): string {
+  const overflow = text.length + unscannedLength - maxLength;
   if (overflow <= 0) {
     return text;
   }
-  return `${text.slice(0, REDACTION_LIMITS.maxStringLength)}[TRUNCATED ${overflow}]`;
+  return `${text.slice(0, maxLength)}[TRUNCATED ${overflow}]`;
 }
 
 function isContainer(value: unknown): value is object {
@@ -108,8 +112,9 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
   const secretValues = options.secretValues ?? new Map<string, string>();
   const secrets = longestFirst(secretValues);
   const secretPattern = secretValuePattern(secrets);
-  const scanLength =
-    REDACTION_LIMITS.maxStringLength + (secrets[0]?.length ?? 0) + SCAN_MARGIN;
+  const maxStringLength =
+    options.maxStringLength ?? REDACTION_LIMITS.maxStringLength;
+  const scanLength = maxStringLength + (secrets[0]?.length ?? 0) + SCAN_MARGIN;
   const ancestors = new Set<object>();
 
   function replaceSecretValues(text: string): string {
@@ -132,7 +137,11 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
         .replace(BEARER_PATTERN, "$1[REDACTED]")
         .replace(SECRET_PARAMETER_PATTERN, "$1[REDACTED]"),
     );
-    return truncateString(redacted, text.length - scanned.length);
+    return truncateString(
+      redacted,
+      text.length - scanned.length,
+      maxStringLength,
+    );
   }
 
   function maskAddresses(text: string): string {

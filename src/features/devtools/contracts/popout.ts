@@ -1,6 +1,7 @@
 import { isCoreKind, type DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { redact } from "@/shared/lib/redaction/redact";
 import { defaultLocale } from "@/i18n/config";
+import { withoutLocale } from "./locale-path";
 
 export const POPOUT_WINDOW_NAME = "gato-devtools";
 export const POPOUT_FEATURES = "popup,width=1100,height=640";
@@ -8,7 +9,6 @@ export const POPOUT_CHANNEL = "gato-devtools";
 export const POPOUT_PATH = "/gato-devtools";
 
 export const CHANNEL_VERSION = 1;
-const POPOUT_PATH_PATTERN = /^(\/[a-z]{2})?\/gato-devtools$/;
 
 export type PopoutDeps = {
   open: (url: string, name: string, features: string) => Window | null;
@@ -29,7 +29,7 @@ export function popoutUrl(locale: string): string {
 }
 
 export function isPopoutPath(pathname: string | null): boolean {
-  return POPOUT_PATH_PATTERN.test(String(pathname));
+  return withoutLocale(String(pathname)) === POPOUT_PATH;
 }
 
 function isNullableString(value: unknown): boolean {

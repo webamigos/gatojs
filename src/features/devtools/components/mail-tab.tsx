@@ -3,7 +3,16 @@
 import { useMemo, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { DevtoolsTabProps } from "../contracts/devtools-tabs";
-import { buildMailRows, type MailRow } from "../contracts/views/mail";
+import {
+  isCutHtml,
+  mailListItems,
+  type MailRow,
+} from "../contracts/views/mail";
+
+function TooLongNotice(): ReactNode {
+  const t = useTranslations("devtools");
+  return <p className="text-xs text-muted-foreground">{t("mail.too-long")}</p>;
+}
 
 function MailPreview({ row }: { row: MailRow }): ReactNode {
   const t = useTranslations("devtools");
@@ -16,6 +25,9 @@ function MailPreview({ row }: { row: MailRow }): ReactNode {
   }
   if (row.html === null) {
     return null;
+  }
+  if (isCutHtml(row.html)) {
+    return <TooLongNotice />;
   }
   return (
     <iframe
@@ -55,18 +67,27 @@ function MailRowView({ row }: { row: MailRow }): ReactNode {
 
 export default function MailTab({ entries }: DevtoolsTabProps): ReactNode {
   const t = useTranslations("devtools");
-  const rows = useMemo(() => buildMailRows(entries), [entries]);
+  const items = useMemo(() => mailListItems(entries), [entries]);
 
-  if (rows.length === 0) {
+  if (items.length === 0) {
     return (
       <p className="p-2 text-xs text-muted-foreground">{t("mail.empty")}</p>
     );
   }
   return (
     <ul className="space-y-2 p-2">
-      {rows.map((row) => (
-        <MailRowView key={row.seq} row={row} />
-      ))}
+      {items.map((item) =>
+        item.kind === "mail" ? (
+          <MailRowView key={item.seq} row={item.row} />
+        ) : (
+          <li
+            key={item.seq}
+            className="rounded-lg border border-border bg-card p-2 text-card-foreground"
+          >
+            <TooLongNotice />
+          </li>
+        ),
+      )}
     </ul>
   );
 }

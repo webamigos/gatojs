@@ -1,6 +1,16 @@
-import type { DevtoolsEntry, MailEntryData } from "@/shared/lib/devtools/kinds";
+import {
+  isTruncatedData,
+  type DevtoolsEntry,
+  type MailEntryData,
+} from "@/shared/lib/devtools/kinds";
 
 export type MailRow = MailEntryData & { seq: number };
+
+export type MailListItem =
+  | { kind: "mail"; seq: number; row: MailRow }
+  | { kind: "too-long"; seq: number };
+
+const CUT_AT_THE_END = /\[TRUNCATED \d+\]$/;
 
 const DELIVERIES: readonly unknown[] = ["direct", "queued", "console"];
 
@@ -54,4 +64,22 @@ export function buildMailRows(entries: readonly DevtoolsEntry[]): MailRow[] {
         : [],
     )
     .sort((a, b) => b.seq - a.seq);
+}
+
+export function mailListItems(
+  entries: readonly DevtoolsEntry[],
+): MailListItem[] {
+  const tooLong = entries
+    .filter((entry) => isTruncatedData(entry.data))
+    .map(({ seq }): MailListItem => ({ kind: "too-long", seq }));
+  const mails = buildMailRows(entries).map((row): MailListItem => ({
+    kind: "mail",
+    seq: row.seq,
+    row,
+  }));
+  return [...mails, ...tooLong].sort((a, b) => b.seq - a.seq);
+}
+
+export function isCutHtml(html: string): boolean {
+  return CUT_AT_THE_END.test(html);
 }

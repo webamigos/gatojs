@@ -23,11 +23,9 @@ import { entriesForView } from "../contracts/console-view";
 import { trackUnseenSeverity } from "../contracts/entry-store";
 import { isPopoutPath, openPopout, popoutUrl } from "../contracts/popout";
 import { isEditableTarget, matchesShortcut } from "../contracts/shortcut";
-import { DEFAULT_SETTINGS } from "../contracts/storage";
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
 import { ConsoleButton } from "./button";
 import { clearServerEntries } from "./clear-entries";
-import { ConsoleViewContext } from "./console-view-context";
 import { devtoolsEntryStore } from "./entry-store-instance";
 import { createSettingsStore } from "./settings-store";
 import { consoleMessages } from "./messages";
@@ -35,9 +33,7 @@ import { ConsolePanel } from "./panel";
 import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
 import { useNarrowPupil } from "./use-pupil";
 import { useStoreSnapshot } from "./use-entries";
-import { CORE_TABS } from "./tabs";
-import { MODULE_TABS, ModuleTabRoute } from "./tabs/module-tabs";
-import { TabErrorBoundary } from "./tabs/tab-error-boundary";
+import { ActiveTab, availableTab, useConsoleTabs } from "./tabs/console-tabs";
 import { SettingsTab } from "./tabs/settings-tab";
 
 export type DevConsoleProps = {
@@ -47,10 +43,13 @@ export type DevConsoleProps = {
 };
 
 const POPOUT_POLL_MS = 1000;
-const SETTINGS_TAB_ID = "settings";
 const PADDING_VARIABLE = "--gato-devtools-height";
 const INDICATOR_STYLE_ID = "gato-devtools-next-indicator";
-const INDICATOR_CSS = `nextjs-portal { transform: translateY(calc(-1 * var(${PADDING_VARIABLE}))); }`;
+const INDICATOR_CSS_OPEN = `nextjs-portal { transform: translateY(calc(-1 * var(${PADDING_VARIABLE}))); }`;
+
+// WHY: the indicator of Next would cover the user menu at the bottom of the sidebar.
+const INDICATOR_CSS_CLOSED =
+  "@media (min-width: 48rem) { nextjs-portal { transform: translateY(-112px); } }";
 
 function subscribeToResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
@@ -82,19 +81,16 @@ function useReservedPageSpace(open: boolean, height: number) {
 
 function useNextIndicatorOffset(open: boolean) {
   useEffect(() => {
-    if (!open) {
-      return undefined;
-    }
     const style = document.createElement("style");
     style.id = INDICATOR_STYLE_ID;
-    style.textContent = INDICATOR_CSS;
+    style.textContent = open ? INDICATOR_CSS_OPEN : INDICATOR_CSS_CLOSED;
     document.head.appendChild(style);
     return () => style.remove();
   }, [open]);
 }
 
 function ConsoleShell({ locale }: { locale: string }) {
-  const t = useTranslations("tabs");
+  const consoleTabs = useConsoleTabs();
   const tPopout = useTranslations("popout");
   const viewportHeight = useViewportHeight();
   const [store] = useState(createSettingsStore);
@@ -265,59 +261,8 @@ function ConsoleShell({ locale }: { locale: string }) {
   const visibleEntries = entriesForView(entrySnapshot.entries, view, {
     pathname: pathname ?? "",
   });
-  const tabs = [
-    ...CORE_TABS.map((tab) => ({
-      id: tab.id,
-      label: t(tab.id),
-      errorCount: tab.errorCount?.(visibleEntries) ?? 0,
-    })),
-    ...MODULE_TABS.map((tab) => ({ id: tab.id, label: tab.label })),
-    { id: SETTINGS_TAB_ID, label: t(SETTINGS_TAB_ID) },
-  ];
-  const activeTab = tabs.some((tab) => tab.id === settings.activeTab)
-    ? settings.activeTab
-    : DEFAULT_SETTINGS.activeTab;
-  const ActiveCoreTab = CORE_TABS.find(
-    (tab) => tab.id === activeTab,
-  )?.component;
-  const activeModuleTab = MODULE_TABS.find((tab) => tab.id === activeTab);
-
-  const renderActiveTab = () => {
-    if (ActiveCoreTab !== undefined) {
-      return (
-        <ConsoleViewContext.Provider value={view}>
-          <TabErrorBoundary key={activeTab}>
-            <ActiveCoreTab />
-          </TabErrorBoundary>
-        </ConsoleViewContext.Provider>
-      );
-    }
-    if (activeModuleTab !== undefined) {
-      return (
-        <ConsoleViewContext.Provider value={view}>
-          <ModuleTabRoute
-            key={activeTab}
-            tab={activeModuleTab}
-            entries={visibleEntries}
-          />
-        </ConsoleViewContext.Provider>
-      );
-    }
-    return (
-      <SettingsTab
-        shortcut={settings.shortcut}
-        thisPageOnly={settings.thisPageOnly}
-        buttonHidden={buttonHidden}
-        onShortcutChange={(next) =>
-          updateSettings((current) => ({ ...current, shortcut: next }))
-        }
-        onThisPageOnlyChange={(thisPageOnly) =>
-          updateSettings((current) => ({ ...current, thisPageOnly }))
-        }
-        onButtonHiddenChange={setButtonHidden}
-      />
-    );
-  };
+  const tabs = consoleTabs(visibleEntries);
+  const activeTab = availableTab(tabs, settings.activeTab);
 
   return (
     <ConsolePanel
@@ -347,7 +292,25 @@ function ConsoleShell({ locale }: { locale: string }) {
           })),
       }}
     >
-      {renderActiveTab()}
+      <ActiveTab
+        id={activeTab}
+        view={view}
+        entries={visibleEntries}
+        settings={
+          <SettingsTab
+            shortcut={settings.shortcut}
+            thisPageOnly={settings.thisPageOnly}
+            buttonHidden={buttonHidden}
+            onShortcutChange={(next) =>
+              updateSettings((current) => ({ ...current, shortcut: next }))
+            }
+            onThisPageOnlyChange={(thisPageOnly) =>
+              updateSettings((current) => ({ ...current, thisPageOnly }))
+            }
+            onButtonHiddenChange={setButtonHidden}
+          />
+        }
+      />
     </ConsolePanel>
   );
 }

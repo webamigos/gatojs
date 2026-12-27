@@ -128,7 +128,7 @@ export function createJobEnqueuer(source: JobEnqueuerSource): EnqueueJob {
       job: name,
       organizationId: origin.organizationId,
       via: runtime.via ?? "outbox",
-      jobKey: options.jobKey ?? null,
+      deduplicationId: options.jobKey ?? null,
     }));
     return result;
   };

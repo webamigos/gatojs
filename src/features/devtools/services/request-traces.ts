@@ -1,3 +1,4 @@
+import { SpanKind } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
 import { setWithinBound } from "./bounded-map";
 
@@ -36,6 +37,7 @@ interface TrackedRequest {
 function isRootSpan(span: ReadableSpan): boolean {
   return (
     span.parentSpanContext === undefined &&
+    span.kind !== SpanKind.CLIENT &&
     !String(span.attributes[SPAN_TYPE]).startsWith(INSTRUMENTATION_PREFIX)
   );
 }

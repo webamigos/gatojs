@@ -50,6 +50,19 @@ export function kindTone(kind: string): RequestTone {
   return Object.hasOwn(KIND_TONES, kind) ? KIND_TONES[kind] : "outline";
 }
 
+export function statusTone(status: string): RequestTone {
+  switch (status[0]) {
+    case "5":
+      return "destructive";
+    case "4":
+      return "warning";
+    case "3":
+      return "secondary";
+    default:
+      return "info";
+  }
+}
+
 export interface RequestRow {
   seq: number;
   requestId: string | null;
@@ -61,6 +74,7 @@ export interface RequestRow {
   duration: string | null;
   detail: RequestDetail | null;
   truncated?: true;
+  toolName?: string;
 }
 
 export interface RequestChildRow {
@@ -69,6 +83,8 @@ export interface RequestChildRow {
   label: string;
 }
 
+const TOOL_CALL_KIND = "mcp.tool-call";
+
 function requestDetail(data: RequestEntryData): RequestDetail | null {
   if (data.actionId !== null) {
     return { kind: "action", id: data.actionId };
@@ -76,11 +92,15 @@ function requestDetail(data: RequestEntryData): RequestDetail | null {
   return data.route === null ? null : { kind: "route", route: data.route };
 }
 
-function firstCommandKeys(entries: DevtoolsEntry[]): Map<string, string> {
+function firstNamesByRequest(
+  entries: DevtoolsEntry[],
+  kind: string,
+  field: string,
+): Map<string, string> {
   const firstBySeq = new Map<string, DevtoolsEntry>();
   for (const entry of entries) {
     if (
-      entry.kind !== "command" ||
+      entry.kind !== kind ||
       entry.requestId === null ||
       !hasRecordData(entry) ||
       isTruncatedData(entry.data)
@@ -95,7 +115,7 @@ function firstCommandKeys(entries: DevtoolsEntry[]): Map<string, string> {
   return new Map(
     [...firstBySeq].map(([requestId, entry]) => [
       requestId,
-      dataOf<{ key: string }>(entry).key,
+      dataOf<Record<string, string>>(entry)[field],
     ]),
   );
 }
@@ -111,14 +131,15 @@ function commandKeyOf(
   return commandKeys.get(entry.requestId) ?? null;
 }
 
-function titleOf(data: RequestEntryData, commandKey: string | null): string {
+function titleOf(data: RequestEntryData, name: string | null): string {
   const base = `${data.method} ${data.path}`;
-  return commandKey === null ? base : `${base} · ${commandKey}`;
+  return name === null ? base : `${base} · ${name}`;
 }
 
 export function requestRow(
   entry: DevtoolsEntry,
   commandKeys: Map<string, string> = new Map(),
+  toolNames: Map<string, string> = new Map(),
 ): RequestRow {
   if (isTruncatedData(entry.data)) {
     return {
@@ -136,25 +157,28 @@ export function requestRow(
   }
   const data = dataOf<RequestEntryData>(entry);
   const commandKey = commandKeyOf(entry, commandKeys);
+  const toolName = toolNames.get(String(entry.requestId));
   return {
     seq: entry.seq,
     requestId: entry.requestId,
     method: data.method,
     path: data.path,
     commandKey,
-    title: titleOf(data, commandKey),
+    title: titleOf(data, toolName ?? commandKey),
     status: data.status === null ? null : String(data.status),
     duration: formatDuration(entry.durationMs),
     detail: requestDetail(data),
+    toolName,
   };
 }
 
 export function requestRows(entries: DevtoolsEntry[]): RequestRow[] {
-  const commandKeys = firstCommandKeys(entries);
+  const commandKeys = firstNamesByRequest(entries, "command", "key");
+  const toolNames = firstNamesByRequest(entries, TOOL_CALL_KIND, "tool");
   return newestFirst(
     entries
       .filter((entry) => entry.kind === "request" && hasRecordData(entry))
-      .map((entry) => requestRow(entry, commandKeys)),
+      .map((entry) => requestRow(entry, commandKeys, toolNames)),
   );
 }
 
@@ -195,6 +219,14 @@ function childLabel(entry: DevtoolsEntry): string {
       return String(data.message);
     case "tenant-scope":
       return `${String(data.model)}.${String(data.operation)}`;
+    case "devtools.mail":
+      return String(data.subject);
+    case "jobs.enqueue":
+      return String(data.job);
+    case "devtools.service-call":
+      return `${String(data.service)} · ${String(data.method)} ${String(data.path)}`;
+    case TOOL_CALL_KIND:
+      return String(data.tool);
     default:
       return entry.kind;
   }

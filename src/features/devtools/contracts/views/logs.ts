@@ -28,6 +28,14 @@ function toneOf(level: LogLevel): LogRow["tone"] {
   return level === "warn" ? "warning" : "default";
 }
 
+const ESCAPE_SEQUENCE = /\\(.)/g;
+
+function jsonWithLineBreaks(value: unknown): string {
+  return JSON.stringify(value).replace(ESCAPE_SEQUENCE, (sequence, letter) =>
+    letter === "n" ? "\n" : sequence,
+  );
+}
+
 export function logRow(entry: DevtoolsEntry): LogRow {
   const data = dataOf<LogEntryData>(entry);
   const attributes = redact(data.attributes ?? {}) as Record<string, unknown>;
@@ -37,7 +45,9 @@ export function logRow(entry: DevtoolsEntry): LogRow {
     message: data.message,
     attributes,
     attributesText:
-      Object.keys(attributes).length === 0 ? null : JSON.stringify(attributes),
+      Object.keys(attributes).length === 0
+        ? null
+        : jsonWithLineBreaks(attributes),
     tone: toneOf(data.level),
   };
 }
