@@ -1,6 +1,6 @@
 # gato-cli
 
-The command line for [GatoJS](https://gatojs.com) ([documentation](https://docs.gatojs.com), [example apps](https://github.com/webamigos/gatojs-examples)), an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor.
+The command line for [GatoJS](https://gatojs.com) ([documentation](https://docs.gatojs.com), [example apps](https://github.com/webamigos/gatojs-examples)), an open-source Next.js starter kit (boilerplate) for business apps (internal tools, customer portals and replacements for old systems), built for development with AI coding agents such as Claude Code, Codex and Cursor.
 A GatoJS project is a core (auth, organizations, users, account, dashboard) plus modules you add and remove. `gato` assembles a
 project from GatoJS and keeps it in shape afterwards. It is project tooling, not a client for a
 running application. Source: [webamigos/gatojs](https://github.com/webamigos/gatojs).

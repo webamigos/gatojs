@@ -2,7 +2,7 @@
 
 **Hand the work to AI agents. Keep production quality.**
 
-GatoJS is an open-source Next.js starter kit (boilerplate) for multi-tenant SaaS and internal business apps, built for development with AI coding agents such as Claude Code, Codex and Cursor. The risky half of a business app (sign-in, invitations, organizations, roles, data isolation and an admin panel) is already written and tested, and lands in your repository as plain code. Every project ships the process agents work inside: tests written before the code by a separate agent, tests the implementer cannot change, and gates nothing ships without.
+GatoJS is an open-source Next.js starter kit (boilerplate) for business apps (internal tools, customer portals and replacements for old systems), built for development with AI coding agents such as Claude Code, Codex and Cursor. The risky half of a business app (sign-in, invitations, organizations, roles, data isolation and an admin panel) is already written and tested, and lands in your repository as plain code. Every project ships the process agents work inside: tests written before the code by a separate agent, tests the implementer cannot change, and gates nothing ships without.
 
 Website: **[gatojs.com](https://gatojs.com)** · For AI assistants and agents: [gatojs.com/llms.txt](https://gatojs.com/llms.txt) (overview) and [docs.gatojs.com/llms-full.txt](https://docs.gatojs.com/llms-full.txt) (the full documentation in one file).
 
@@ -48,7 +48,7 @@ Built and maintained by **[Web Amigos](https://webamigos.pl/en?utm_source=github
 
 AI coding agents write code fast. Trusting what they write is the hard part. Ask an agent for accounts, teams and permissions and it writes them again, slightly differently every time. The expensive mistakes in a business app are the quiet ones: one missing filter and a customer sees another customer's data. And a green test suite proves little when the same agent wrote the code and the tests.
 
-The usual answers both hurt. A SaaS boilerplate gives you code once and leaves you alone with it. A framework package keeps the code in `node_modules`, where changing how something works means config flags, overrides or a fork, and an upgrade you did not write can break your app.
+The usual answers both hurt. A boilerplate gives you code once and leaves you alone with it. A framework package keeps the code in `node_modules`, where changing how something works means config flags, overrides or a fork, and an upgrade you did not write can break your app.
 
 ## 💡 Why GatoJS
 
@@ -92,7 +92,7 @@ Projects run in light mode by default: tests first and locked, without a mutatio
 ## 📦 What's in the core
 
 - **Sign-in and invitations:** email and password, magic links, social sign-in, two-factor codes, password reset and invitations, built on better-auth. Public sign-up stays off until you turn it on.
-- **Organizations:** one flag switches between an app for a single company and a multi-tenant SaaS with an organization switcher. The data model stays the same.
+- **Organizations:** one flag switches between an app for a single company and an app for many organizations, such as branches, group companies or customers, with an organization switcher. The data model stays the same.
 - **Roles:** `user`, `admin` and `superadmin` across the app; `owner`, `admin` and `member` inside an organization, plus your own organization roles with the permissions you choose.
 - **User management:** admins invite, suspend and restore accounts, send a password reset link and sign a user out everywhere.
 - **Any languages:** a new project starts in English, and `npx gato locales en,pl,de` adds more through next-intl, with each feature's translations next to its code. English and Polish are ready; other languages start as English copies to translate.
@@ -206,14 +206,14 @@ In a project, `npx gato` adds and removes modules (`npx gato add uploads`), writ
 Want to look around first? **[gatojs-examples](https://github.com/webamigos/gatojs-examples)** has complete apps with demo data and accounts:
 
 - `minimal`: GatoJS with no modules, for one company.
-- `saas`: many organizations, public sign-up and three languages, with API keys, webhooks, uploads and background jobs.
+- `customer-portal`: a company shares documents with its customers, and each customer sees only their own. Three languages, uploads, API keys and webhooks.
 - `requests`: purchase requests with numbers, approvals and history.
 - `ai-assistant`: articles that an AI app such as Claude Code can search over MCP.
 - `python-backend`: a feature whose data lives in a separate FastAPI service.
 
 ```bash
 git clone https://github.com/webamigos/gatojs-examples.git
-cd gatojs-examples && npm start saas
+cd gatojs-examples && npm start customer-portal
 ```
 
 ## 🧰 Built on tools you already know
