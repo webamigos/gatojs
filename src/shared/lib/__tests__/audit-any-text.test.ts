@@ -5,6 +5,7 @@ vi.mock("@/shared/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+import { logger } from "@/shared/lib/logger";
 import { trackAudit, type AuditEvent, type AuditSink } from "../audit";
 
 const ORGANIZATION_EVENT = {
@@ -220,6 +221,96 @@ describe("the metadata that trackAudit gives to a sink", () => {
         trackAudit({ ...ORGANIZATION_EVENT, newData }, [async () => undefined]),
       ).resolves.toBeUndefined();
     }
+  });
+
+  it.each([
+    ["no data", {}],
+    ["clean data", { oldData: { name: "old" }, newData: { name: "new" } }],
+    ["not a number", { oldData: Number.NaN, newData: Number.NaN }],
+  ])("comes in the event of the caller for %s", async (_what, data) => {
+    const event = { ...ORGANIZATION_EVENT, ...data };
+
+    expect(await delivered(event)).toBe(event);
+  });
+
+  it("changes only on the side with a replaced text", async () => {
+    const clean = { name: "clean" };
+
+    const changedOld = await delivered({
+      ...ORGANIZATION_EVENT,
+      oldData: { name: "x\u0000" },
+      newData: clean,
+    });
+    const changedNew = await delivered({
+      ...ORGANIZATION_EVENT,
+      oldData: clean,
+      newData: { name: "x\u0000" },
+    });
+
+    expect(changedOld.oldData).toStrictEqual({ name: "x\ufffd" });
+    expect(changedOld.newData).toBe(clean);
+    expect(changedNew.oldData).toBe(clean);
+    expect(changedNew.newData).toStrictEqual({ name: "x\ufffd" });
+  });
+
+  it("is logged for every sink when it refers to itself", async () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    const sink = vi.fn<AuditSink>(async () => undefined);
+
+    await expect(
+      trackAudit({ ...ORGANIZATION_EVENT, oldData: circular }, [sink, sink]),
+    ).resolves.toBeUndefined();
+
+    expect(sink).not.toHaveBeenCalled();
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      [
+        "trackAudit failed",
+        {
+          action: "record.archived",
+          organizationId: "o1",
+          error: expect.any(RangeError),
+        },
+      ],
+      [
+        "trackAudit failed",
+        {
+          action: "record.archived",
+          organizationId: "o1",
+          error: expect.any(RangeError),
+        },
+      ],
+    ]);
+  });
+
+  it("reaches the next sink after it could not be read once", async () => {
+    const unreadable = new Error("no text yet");
+    const read = vi
+      .fn<() => string>()
+      .mockImplementationOnce(() => {
+        throw unreadable;
+      })
+      .mockReturnValue("x\u0000");
+    const newData = {
+      get text() {
+        return read();
+      },
+    };
+    const first = vi.fn<AuditSink>(async () => undefined);
+    const second = vi.fn<AuditSink>(async () => undefined);
+
+    await trackAudit({ ...ORGANIZATION_EVENT, newData }, [first, second]);
+
+    expect(first).not.toHaveBeenCalled();
+    expect(second.mock.calls[0]?.[0].newData).toStrictEqual({
+      text: "x\ufffd",
+    });
+    expect(vi.mocked(logger.error).mock.calls).toEqual([
+      [
+        "trackAudit failed",
+        { action: "record.archived", organizationId: "o1", error: unreadable },
+      ],
+    ]);
   });
 
   test.prop([metadata(text)])(
