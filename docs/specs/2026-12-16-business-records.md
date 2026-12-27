@@ -3,14 +3,14 @@
 Status: 1.0 scope (sections 1 and 2) accepted 2026-12-22, planned 2026-12-24 and built as the modules `workflows` and `numbering`. Section 4 (archive) added to the 1.0 scope by the owner on 2026-12-27 and planned, no code yet. The rest is a draft (no code). Date: 2026-12-16, against `main` at `e5f966a7` (GatoJS 0.114.0, core 0.71.0).
 Context: [`docs/architecture/data-reports-mcp.md`](../architecture/data-reports-mcp.md), sections 3.8, 5.6 and 8.
 Plan for sections 1 and 2: [`docs/plans/2026-12-24-status-workflows-and-numbering.md`](../plans/2026-12-24-status-workflows-and-numbering.md). **Where the two differ, the plan is right:** the owner accepted its changes on 2026-12-24 (typed objects and a command of the project instead of a registry and one shared command).
-Plan for section 4: [`docs/plans/2026-12-27-archive.md`](../plans/2026-12-27-archive.md). **Where the two differ, the plan is right**; its design waits for the owner's answers.
+Plan for section 4: [`docs/plans/2026-12-27-archive.md`](../plans/2026-12-27-archive.md). **Where the two differ, the plan is right**: the owner accepted it on 2026-12-27, with an optional reason for the archive.
 Earlier overview: [`docs/plans/2026-12-16-data-reports-mcp.md`](../plans/2026-12-16-data-reports-mcp.md), "Business records".
 
 ## Scope for the 1.0 milestone (decided 2026-12-22, archive added 2026-12-27)
 
 The owner decided to ship two blocks before the 1.0 milestone, after the MCP work: **status workflows** (section 1) and **document numbering** (section 2). Numbering allows a manual override with a uniqueness check, so historical documents can be imported.
 
-On 2026-12-27 the owner added a third block: **archive instead of delete** (section 4). The plan proposes which parts of it come later.
+On 2026-12-27 the owner added a third block: **archive instead of delete** (section 4). It includes an optional reason (`archiveReason`). The plan lists the parts that come later.
 
 After 1.0: company and person identifiers with country packs, document generation, and status changes driven by time. The sections below keep their design; sections 1, 2 and 4 have a plan.
 
@@ -151,7 +151,7 @@ The core ships with no pack; the first pack is built by the first project that n
 
 ### 4. Archive instead of delete
 
-In the 1.0 scope since 2026-12-27. The [plan](../plans/2026-12-27-archive.md) proposes a smaller design than the sketch below: the filter is filled in by a Prisma extension, a query asks for archived rows by itself instead of `withArchived(fn)`, the code is in core, and the effects preview and the retention job come after 1.0.
+In the 1.0 scope since 2026-12-27. The accepted [plan](../plans/2026-12-27-archive.md) has a smaller design than the sketch below: the filter is filled in by a Prisma extension, a query asks for archived rows by itself instead of `withArchived(fn)`, the code is in core, and the effects preview and the retention job come after 1.0.
 
 - Convention: `archivedAt DateTime?`, `archivedBy String? @db.Uuid` on archivable models.
 - Queries exclude archived rows by default through a Prisma extension next to the tenant-scope guard; `withArchived(fn)` reads them explicitly.
@@ -183,7 +183,7 @@ In the 1.0 scope since 2026-12-27. The [plan](../plans/2026-12-27-archive.md) pr
 2. [answered: yes, with a uniqueness check] Should numbering allow manual override with a uniqueness check (imported historical documents)?
 3. Numbering formats: are there legal requirements per country (for example invoice numbering rules) that the numbering block must allow, without encoding any one country?
 4. Which registers (per country) need API keys or contracts, and who holds them: GatoJS docs or each project?
-5. [proposed answer in the archive plan, D8: no preview in 1.0, so nothing to share] Is the "effects" preview generic enough to share with organization deletion in core?
+5. [answered in the archive plan, D8: no preview in 1.0, so nothing to share] Is the "effects" preview generic enough to share with organization deletion in core?
 
 ## Rough estimate
 
