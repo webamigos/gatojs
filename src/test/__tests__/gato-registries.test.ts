@@ -96,10 +96,24 @@ describe("isGatoTest", () => {
     ["src/__tests__/instrumentation.test.ts", true],
     ["packages/env/src/__tests__/env-example.test.ts", true],
     ["src/__tests__/env-example.test.tsx", true],
+    ["src/shared/lib/__tests__/a.project.test.ts.snapshot.test.ts", true],
   ])("%s of GatoJS gets the GatoJS registries: %s", (file, expected) => {
     writeState({ modules: { core: { files: { [file]: HASH } } } });
 
     expect(isGatoTest(write(file, CONTENT), directory)).toBe(expected);
+  });
+});
+
+describe("isGatoTest with several modules in the state", () => {
+  it.each([
+    ["records other files", { files: { "src/other.test.ts": "0" } }],
+    ["has no files", {}],
+  ])("finds the test in a later module when the first %s", (_name, first) => {
+    writeState({
+      modules: { first, core: { files: { [GATO_TEST]: HASH } } },
+    });
+
+    expect(isGatoTest(write(GATO_TEST, CONTENT), directory)).toBe(true);
   });
 });
 
@@ -178,6 +192,13 @@ describe("isGatoTest without a readable state", () => {
     write(".gato/state.json", "not json");
     expect(isGatoTest(file, directory)).toBe(false);
   });
+
+  it("fails when the state exists but cannot be read", () => {
+    const file = write(GATO_TEST, CONTENT);
+    mkdirSync(path.join(directory, ".gato/state.json"), { recursive: true });
+
+    expect(() => isGatoTest(file, directory)).toThrow(/EISDIR/);
+  });
 });
 
 describe("installGatoRegistries", () => {
@@ -226,6 +247,44 @@ describe("installGatoRegistries", () => {
       security: { requestTenantGuard: "error" },
       modules: { partners: { enabled: false } },
     });
+  });
+
+  it("gives a test of GatoJS the components, messages and legal settings GatoJS ships", async () => {
+    installFor(GATO_TEST);
+
+    // WHY: a project has these two files only when it needs them, and a plain import of a missing file
+    // fails before Vitest looks for its mock; importMock finds the mock either way.
+    for (const file of ["@/gato.components", "@/gato.messages"]) {
+      const { default: overrides } = await vi.importMock<{ default: unknown }>(
+        file,
+      );
+      expect(overrides).toEqual({});
+    }
+    expect((await import("@/features/legal/legal.config")).legalConfig).toEqual(
+      { cookieCategories: [], consentVersion: 1, termsVersion: 1 },
+    );
+  });
+
+  it("puts the hook under the key that the generated registries read", () => {
+    installFor(GATO_TEST);
+
+    expect(
+      Reflect.get(globalThis, Symbol.for("gato.test.registry-config")),
+    ).toBeTypeOf("function");
+  });
+
+  it("clears the hook and installs nothing when no test file is running", () => {
+    installFor(GATO_TEST);
+    const getState = vi
+      .spyOn(expect, "getState")
+      .mockReturnValue({ ...expect.getState(), testPath: undefined });
+    try {
+      installGatoRegistries(undefined, directory);
+    } finally {
+      getState.mockRestore();
+    }
+
+    expect(configSeenByRegistries({})).toBeUndefined();
   });
 
   it("changes nothing for a test of the project", () => {

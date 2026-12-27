@@ -56,6 +56,20 @@ describe("gatoRegistriesPlugin", () => {
     );
   });
 
+  it("changes a generated registry whose id has a query", () => {
+    expect(transform(IMPORT, `${GENERATED}?v=1`)).toContain(
+      "import projectConfig from",
+    );
+  });
+
+  it.each([
+    "/app/src/x.generated.ts.bak",
+    "/app/src/x.generated.tsx",
+    "/app/src/features/x.generated.ts",
+  ])("leaves %s alone", (id) => {
+    expect(transform(IMPORT, id)).toBeNull();
+  });
+
   it("leaves other files alone", () => {
     expect(transform(IMPORT, "/app/src/proxy.ts")).toBeNull();
     expect(transform("export {};", GENERATED)).toBeNull();
