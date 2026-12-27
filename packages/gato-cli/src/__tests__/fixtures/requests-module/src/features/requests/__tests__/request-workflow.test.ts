@@ -133,11 +133,13 @@ describe("the texts of the workflow", () => {
   it("explain in both languages why a change did not happen", () => {
     expect(en.errors).toMatchObject({
       "own-request": "You cannot approve your own request",
+      "amount-locked": "The amount cannot change after approval",
       "transition-failed": "The status could not be changed",
       "delete-failed": "The request could not be deleted",
     });
     expect(pl.errors).toMatchObject({
       "own-request": "Nie możesz zatwierdzić własnego wniosku",
+      "amount-locked": "Po zatwierdzeniu nie można zmienić kwoty",
       "transition-failed": "Nie udało się zmienić statusu",
       "delete-failed": "Nie udało się usunąć wniosku",
     });

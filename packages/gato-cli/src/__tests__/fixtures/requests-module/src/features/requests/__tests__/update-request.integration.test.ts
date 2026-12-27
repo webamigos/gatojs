@@ -31,6 +31,7 @@ import {
   createWorld,
   seedRequest,
   signInAs,
+  waitForBlockedQueries,
   type World,
 } from "./requests-fixture";
 
@@ -112,18 +113,6 @@ async function loadedVersion(id: string): Promise<string> {
   return recordVersion(loaded.updatedAt);
 }
 
-async function waitForBlockedSaves(expected: number): Promise<void> {
-  await vi.waitFor(
-    async () => {
-      const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
-        SELECT count(*)::int AS waiting FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-      expect(row?.waiting).toBe(expected);
-    },
-    { timeout: 10_000, interval: 20 },
-  );
-}
-
 async function whileTheRowIsLocked<T>(
   id: string,
   start: () => Promise<T>[],
@@ -132,7 +121,7 @@ async function whileTheRowIsLocked<T>(
     async (tx) => {
       await tx.$executeRaw`SELECT id FROM requests WHERE id = ${id}::uuid FOR UPDATE`;
       const started = start();
-      await waitForBlockedSaves(started.length);
+      await waitForBlockedQueries(started.length);
       return { started };
     },
     { timeout: 20_000 },

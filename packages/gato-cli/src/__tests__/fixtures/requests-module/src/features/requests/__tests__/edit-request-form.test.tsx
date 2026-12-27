@@ -60,6 +60,7 @@ const AMOUNT_OF_13_000 = {
   amount: 13_000,
   version: "2026-03-01T10:05:00.000Z",
 };
+const STATUS_CHANGED = { ...LOADED, version: "2026-03-01T10:05:00.000Z" };
 const SAVED_BY_MAREK = {
   id: ID,
   title: "Second",
@@ -278,6 +279,68 @@ describe("EditRequestForm next to a refreshed page", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(title()).toHaveValue("Seeded again");
     expectAmount("12000");
+  });
+
+  it("takes the version of a status change without a notice, and keeps the unsaved title", async () => {
+    const user = openPage();
+    command.mockResolvedValue({ success: true });
+    await user.type(title(), " again");
+
+    inDatabase = STATUS_CHANGED;
+    page.refresh();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(title()).toHaveValue("Seeded again");
+    await user.click(saveButton());
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+    expect(command.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      title: "Seeded again",
+      amount: 12_000,
+      version: "2026-03-01T10:05:00.000Z",
+    });
+  });
+
+  it("keeps the unsaved amount after a status change", async () => {
+    const user = openPage();
+    await user.clear(amount());
+    await user.type(amount(), "15000");
+
+    inDatabase = STATUS_CHANGED;
+    page.refresh();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expectAmount("15000");
+  });
+
+  it("shows the notice also when the person typed the new amount of somebody else", async () => {
+    const user = openPage();
+    await user.clear(amount());
+    await user.type(amount(), "13000");
+
+    inDatabase = AMOUNT_OF_13_000;
+    page.refresh();
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("does not save over another amount with the new version", async () => {
+    const user = openPage();
+    command.mockResolvedValue(CHANGED);
+    await user.type(title(), " again");
+    inDatabase = AMOUNT_OF_13_000;
+    page.refresh();
+
+    await user.click(saveButton());
+
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+    expect(command.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      title: "Seeded again",
+      amount: 12_000,
+      version: "2026-03-01T10:00:00.123Z",
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
   it("shows one notice when the refresh comes after a refused save", async () => {

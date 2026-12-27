@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import type { TransitionInput } from "@/features/workflows/contracts/transition.schemas";
 import { availableTransitions } from "@/features/workflows/server";
 import { auth } from "@/shared/lib/auth";
@@ -140,6 +140,18 @@ export async function approvalOf(requestId: string): Promise<TransitionInput> {
     from: "submitted",
     round: menu.find(({ name }) => name === "approve")?.approval?.round,
   };
+}
+
+export async function waitForBlockedQueries(expected: number): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      expect(row?.waiting).toBe(expected);
+    },
+    { timeout: 10_000, interval: 20 },
+  );
 }
 
 export function historyOf(requestId: string) {
