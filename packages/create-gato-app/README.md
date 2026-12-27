@@ -65,8 +65,8 @@ The order follows the rule "refuse before anything is written":
 8. **Settles the ports, then starts Docker** (no start with `--skip-docker`, `--skip-install`, an own database, a
    Docker that is not running or "no" to setup). It checks the app port and every port `docker-compose.yml` publishes for
    the services it starts (plus the `s3` profile for a local MinIO), also when Docker starts later. With an own
-   database only the app port counts.
-   - **Ports you choose:** set `DB_PORT`, `REDIS_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT` or `PORT` in the shell, e.g.
+   database only the app port counts. With the `jobs` module it also checks `JOBS_WORKER_PORT` (3100), in every case.
+   - **Ports you choose:** set `DB_PORT`, `REDIS_PORT`, `MAILPIT_UI_PORT`, `MAILPIT_SMTP_PORT`, `JOBS_WORKER_PORT` or `PORT` in the shell, e.g.
      `DB_PORT=5470 PORT=3010 npx create-gato-app@latest my-app`. The wizard saves each one that differs from `.env`,
      together with every `.env` value on `localhost:<old port>` or `127.0.0.1:<old port>` (`DATABASE_URL`, `REDIS_URL`,
      `SMTP_URL`, `S3_ENDPOINT`, `APP_URL`), and prints `Saved in .env from your shell: PORT=3010, DB_PORT=5470.`.
@@ -77,7 +77,8 @@ The order follows the rule "refuse before anything is written":
      `.env`, or no free port in the next 100): when the wizard is to start Docker, this step stops with the variables to
      set in `.env` (and the URLs that use them). When Docker starts later, a Compose port is only a warning, and
      the other ports are still saved or moved. The app port is an error in both cases. A busy port you chose is never
-     saved; your other chosen ports are.
+     saved; your other chosen ports are. The worker's port never stops the wizard: when it cannot move, nothing is written
+     and a warning says what to set.
 
    Then it runs `docker compose up -d --wait`. The project README says that `npm run test:integration` and
    `npm run test:e2e` read the moved ports from `.env`.

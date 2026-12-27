@@ -2,6 +2,18 @@ import { ZodError } from "zod";
 
 const EMPTY_PATH_LABEL = "(env)";
 
+interface PortInUseError extends NodeJS.ErrnoException {
+  port: number;
+}
+
+function isPortInUse(error: unknown): error is PortInUseError {
+  return (
+    error instanceof Error &&
+    "port" in error &&
+    (error as NodeJS.ErrnoException).code === "EADDRINUSE"
+  );
+}
+
 export function describeStartupError(error: unknown): string {
   if (error instanceof ZodError) {
     const lines = error.issues.map(
@@ -12,6 +24,9 @@ export function describeStartupError(error: unknown): string {
       `Invalid environment variables (${error.issues.length}):`,
       ...lines,
     ].join("\n");
+  }
+  if (isPortInUse(error)) {
+    return `Port ${error.port} is in use. Set JOBS_WORKER_PORT in .env to a free port.`;
   }
   if (error instanceof Error) {
     return error.message;
