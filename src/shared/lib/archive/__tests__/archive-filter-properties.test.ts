@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 import { createArchiveFilter } from "../archive-filter";
 import { ARCHIVE_DATA_MODEL } from "./archive-data-model.fixture";
 
@@ -51,6 +52,23 @@ const mentionedCondition = fc
       { archivedAt },
     ),
   );
+
+class Money {
+  constructor(readonly cents: number) {}
+}
+
+const written = fc.oneof(
+  fc.date(),
+  fc.uint8Array({ maxLength: 4 }),
+  fc.integer().map((cents) => new Money(cents)),
+  fc.integer().map((value) => new Prisma.Decimal(value)),
+  fc.constantFrom<unknown>(Prisma.DbNull, Prisma.JsonNull, null, "x", 1),
+  fc.constantFrom<unknown>(
+    { contacts: { deleteMany: {} } },
+    { data: { contacts: { delete: { id: "k-1" } } } },
+    [{ archivedAt: undefined }],
+  ),
+);
 
 function deepFreeze<T>(value: T): T {
   if (typeof value === "object" && value !== null) {
@@ -132,4 +150,44 @@ describe("the archive filter of any condition", () => {
 
     expect(args).toStrictEqual(build());
   });
+
+  test.prop([
+    fc.dictionary(fc.constantFrom("data", "meta", "since", "where"), written, {
+      minKeys: 1,
+    }),
+  ])("hands over every written value itself, at any depth", (row) => {
+    const args = {
+      data: {
+        ...row,
+        contacts: {
+          create: [row],
+          update: { where: { id: "k-1" }, data: row },
+          upsert: {
+            where: { id: "k-2", archivedAt: null },
+            create: row,
+            update: row,
+          },
+        },
+      },
+    };
+    const { data } = filter.apply("Customer", "update", args) as typeof args;
+
+    for (const [key, value] of Object.entries(row)) {
+      expect(data[key as keyof typeof data]).toBe(value);
+      expect(data.contacts.create[0]![key]).toBe(value);
+      expect(data.contacts.update.data[key]).toBe(value);
+      expect(data.contacts.upsert.create[key]).toBe(value);
+      expect(data.contacts.upsert.update[key]).toBe(value);
+    }
+  });
+
+  test.prop([written])(
+    "hands over every value written through a single relation itself",
+    (value) => {
+      const args = { data: { customer: { update: { meta: value } } } };
+      const { data } = filter.apply("Deal", "update", args) as typeof args;
+
+      expect(data.customer.update.meta).toBe(value);
+    },
+  );
 });
