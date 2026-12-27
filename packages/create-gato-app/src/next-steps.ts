@@ -58,10 +58,16 @@ export function displayDir(cwd: string, projectDir: string): string {
 }
 
 function composeUp(profiles: string[], platform: NodeJS.Platform): string {
+  const start = "docker compose up -d --wait";
+  if (profiles.length === 0) {
+    return start;
+  }
   const flags = profiles
     .map((profile) => `--profile ${shellQuote(profile, platform)} `)
     .join("");
-  return `docker compose ${flags}up -d --wait`;
+  // WHY: --wait exits 1 when the one-shot minio-init container of a profile has already finished.
+  const separator = platform === "win32" ? "; " : " && ";
+  return `${start}${separator}docker compose ${flags}up -d`;
 }
 
 function openAppStep(outcome: Outcome): string {

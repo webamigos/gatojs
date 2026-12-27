@@ -91,7 +91,8 @@ The order follows the rule "refuse before anything is written":
     password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
     Docker with the local mailpit, `Emails: http://localhost:8025 (mailpit)`. With an own database that was not
     migrated the next steps say `Start your PostgreSQL (DATABASE_URL in .env), then:`; with `--skip-docker` and no own
-    database they begin with `docker compose up -d --wait` and name the way without it
+    database they begin with `docker compose up -d --wait` (with a local MinIO also
+    `&& docker compose --profile s3 up -d`) and name the way without it
     (`DATABASE_URL` of your own PostgreSQL, with `jobs` also `REDIS_URL`). A project with `jobs` also gets
     `The jobs worker, in a second terminal: npm run worker:dev`. Without a migrated database the last line says
     `Created <title> in <dir>. Finish the setup with the steps below.` instead of `Done: … is ready`.
