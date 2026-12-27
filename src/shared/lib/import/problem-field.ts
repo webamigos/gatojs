@@ -15,6 +15,13 @@ function declaredSchema(
   ) {
     return declaredSchema(schema.unwrap(), segment);
   }
+  if (schema instanceof z.ZodPipe) {
+    const { in: input, out: output } = schema;
+    return declaredSchema(
+      input instanceof z.ZodTransform ? output : input,
+      segment,
+    );
+  }
   if (schema instanceof z.ZodObject) {
     const fields = new Map<PropertyKey, Schema>(Object.entries(schema.shape));
     return fields.get(segment);
