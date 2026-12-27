@@ -1,0 +1,168 @@
+// @vitest-environment node
+import { inspect } from "node:util";
+import { fc, test } from "@fast-check/vitest";
+import { describe, expect, it } from "vitest";
+import { assertImportTarget, databaseTarget } from "../import-target";
+
+const USER = "app_owner";
+const PASSWORD = "s3cr3t-pw";
+
+function addressOf(rest: string): string {
+  return `postgresql://${USER}:${PASSWORD}@${rest}`;
+}
+
+function outcomeOf(run: () => unknown): string {
+  try {
+    return inspect(run(), { showHidden: true, depth: null });
+  } catch (error) {
+    return inspect(error, { showHidden: true, depth: null });
+  }
+}
+
+function refusalOf(url: string, target: string | undefined): Error {
+  try {
+    assertImportTarget(url, target);
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("the target was accepted");
+}
+
+describe("databaseTarget", () => {
+  it.each([
+    [
+      "leaves out the user, the password and the parameters",
+      addressOf("db.example.com:5432/app?schema=public"),
+      "db.example.com:5432/app",
+    ],
+    [
+      "adds the default port",
+      addressOf("db.example.com/app"),
+      "db.example.com:5432/app",
+    ],
+    [
+      "keeps another port",
+      addressOf("localhost:55445/app_test"),
+      "localhost:55445/app_test",
+    ],
+    [
+      "reads the postgres:// form",
+      `postgres://${USER}:${PASSWORD}@localhost:5433/app`,
+      "localhost:5433/app",
+    ],
+    [
+      "reads an address without a user",
+      "postgresql://localhost:5432/app",
+      "localhost:5432/app",
+    ],
+    // WHY: the PostgreSQL driver connects to the host and the port of the parameters when they
+    // are there, so the part before the "?" would name another database than the real one.
+    [
+      "names the server of the host and port parameters, which the driver uses",
+      addressOf("localhost:5432/app?host=db.example.com&port=6432"),
+      "db.example.com:6432/app",
+    ],
+  ])("%s", (_name, url, expected) => {
+    expect(databaseTarget(url)).toBe(expected);
+  });
+
+  test.prop([
+    fc.string({ unit: "grapheme", minLength: 1 }),
+    fc.string({ unit: "grapheme" }),
+  ])("is the same for every user and password", (user, password) => {
+    const url = new URL("postgresql://db.example.com:5432/app?schema=public");
+    url.username = user;
+    url.password = password;
+
+    expect(databaseTarget(url.toString())).toBe("db.example.com:5432/app");
+  });
+
+  test.prop([fc.integer({ min: 1, max: 65535 })])(
+    "keeps the port it was given",
+    (port) => {
+      expect(databaseTarget(addressOf(`db.example.com:${port}/app`))).toBe(
+        `db.example.com:${port}/app`,
+      );
+    },
+  );
+
+  it.each([
+    ["an address without a database", addressOf("db.example.com")],
+    ["an address with a broken port", addressOf("db.example.com:port/app")],
+    ["an address without a scheme", `${USER}:${PASSWORD}@db.example.com/app`],
+  ])("shows no user and no password for %s", (_name, url) => {
+    const outcome = outcomeOf(() => databaseTarget(url));
+
+    expect(outcome).not.toContain(USER);
+    expect(outcome).not.toContain(PASSWORD);
+  });
+});
+
+describe("assertImportTarget", () => {
+  const CONNECTED = addressOf("localhost:5432/app_test?schema=public");
+
+  it("accepts the address of the connection", () => {
+    expect(() =>
+      assertImportTarget(CONNECTED, "localhost:5432/app_test"),
+    ).not.toThrow();
+  });
+
+  it("accepts the default port of a connection that names none", () => {
+    expect(() =>
+      assertImportTarget(
+        addressOf("db.example.com/app"),
+        "db.example.com:5432/app",
+      ),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ["another database", "localhost:5432/other"],
+    ["another host with the same database", "db.example.com:5432/app_test"],
+    ["another port with the same database", "localhost:5433/app_test"],
+    ["only the database", "app_test"],
+    ["the start of the address", "localhost:5432/app"],
+    ["a longer address", "localhost:5432/app_test_2"],
+    ["a target without the port", "localhost/app_test"],
+  ])("refuses %s and names both addresses", (_name, target) => {
+    const refusal = refusalOf(CONNECTED, target);
+
+    expect(refusal).toMatchObject({
+      name: "ImportRefusedError",
+      reason: "target-mismatch",
+    });
+    expect(refusal.message).toContain(target);
+    expect(refusal.message).toContain("localhost:5432/app_test");
+  });
+
+  it.each([
+    ["no target", undefined],
+    ["an empty target", ""],
+  ])("refuses %s and names the address to type", (_name, target) => {
+    const refusal = refusalOf(CONNECTED, target);
+
+    expect(refusal).toMatchObject({
+      name: "ImportRefusedError",
+      reason: "target-missing",
+    });
+    expect(refusal.message).toContain("localhost:5432/app_test");
+  });
+
+  it.each([
+    ["another database", "localhost:5432/other"],
+    ["no target", undefined],
+    ["the whole connection address", CONNECTED],
+    [
+      "the address with the user and the password",
+      `${USER}:${PASSWORD}@localhost:5432/app_test`,
+    ],
+  ])("shows no user and no password when it refuses %s", (_name, target) => {
+    const outcome = inspect(refusalOf(CONNECTED, target), {
+      showHidden: true,
+      depth: null,
+    });
+
+    expect(outcome).not.toContain(USER);
+    expect(outcome).not.toContain(PASSWORD);
+  });
+});

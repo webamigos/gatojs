@@ -1,0 +1,255 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { prisma } from "@/shared/lib/prisma";
+import {
+  defineImport,
+  defineImportStep,
+} from "@/shared/lib/import/define-import";
+import {
+  ORG_A,
+  ORG_B,
+  SAME_TITLE_IN_ROW_2,
+  seedImportWorld,
+  setupRow,
+  setupsImport,
+  setupTitlesOf,
+  THREE_ROWS,
+  type ImportWorld,
+} from "@/shared/lib/import/__tests__/import-world.fixture";
+import { resetDatabase } from "@/test/integration/database";
+import { rowsOfOrganization } from "@/test/integration/organization-rows";
+import { importCommand } from "../import-cli";
+
+const TARGET = "db.example.com:5432/app";
+const USER = "app_owner";
+const PASSWORD = "s3cr3t-pw";
+const DATABASE_URL = `postgresql://${USER}:${PASSWORD}@${TARGET}?schema=public`;
+
+let world: ImportWorld;
+let rowsOfB: Awaited<ReturnType<typeof rowsOfOrganization>>;
+let directory: string;
+let output: string[];
+
+const readRows = vi.fn();
+
+function run(
+  argv: string[],
+  options: {
+    definition?: typeof setupsImport;
+    databaseUrl?: string | undefined;
+  } = {},
+): Promise<number> {
+  return importCommand(argv, {
+    definition: setupsImport,
+    databaseUrl: DATABASE_URL,
+    readRows,
+    log: (line: string) => {
+      output.push(line);
+    },
+    error: (line: string) => {
+      output.push(line);
+    },
+    ...options,
+  });
+}
+
+const who = () => ["--organization", ORG_A, "--actor", world.anna];
+const APPLY = ["--apply", "--target", TARGET];
+
+function writeUsers(content: string): string {
+  const file = path.join(directory, "users.json");
+  fs.writeFileSync(file, content);
+  return file;
+}
+
+const authorsImport = defineImport({
+  key: "old-app",
+  steps: [
+    defineImportStep({
+      name: "setups",
+      row: setupRow,
+      write: async (_tx, row, ctx) =>
+        ctx.userId(row.id) === null ? "skipped" : "created",
+    }),
+  ],
+});
+
+beforeEach(async () => {
+  await resetDatabase();
+  world = await seedImportWorld();
+  rowsOfB = await rowsOfOrganization(ORG_B);
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), "import-cli-"));
+  output = [];
+  readRows.mockResolvedValue({ setups: THREE_ROWS });
+});
+
+afterEach(async () => {
+  fs.rmSync(directory, { recursive: true, force: true });
+  expect(await rowsOfOrganization(ORG_B)).toEqual(rowsOfB);
+  expect(output.join("\n")).not.toContain(USER);
+  expect(output.join("\n")).not.toContain(PASSWORD);
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+describe("the import command", () => {
+  it("without --apply prints the counts and the database, and saves nothing", async () => {
+    await expect(run(who())).resolves.toBe(0);
+
+    const shown = output.join("\n");
+    expect(shown).toContain("created: 3");
+    expect(shown).toContain("skipped: 0");
+    expect(shown).toContain(TARGET);
+    expect(await setupTitlesOf(ORG_A)).toEqual([]);
+  });
+
+  it("with --apply and the right target saves the rows, and skips them the next time", async () => {
+    await expect(run([...who(), ...APPLY])).resolves.toBe(0);
+    expect(output.join("\n")).toContain("created: 3");
+    output = [];
+
+    await expect(run([...who(), ...APPLY])).resolves.toBe(0);
+
+    const shown = output.join("\n");
+    expect(shown).toContain("created: 0");
+    expect(shown).toContain("skipped: 3");
+    expect(await setupTitlesOf(ORG_A)).toEqual(["first", "second", "third"]);
+  });
+
+  it.each([
+    ["a dry run", []],
+    ["--apply", APPLY],
+  ])(
+    "prints the step, row and field of bad rows without the value and ends with 1 in %s",
+    async (_name, flags) => {
+      readRows.mockResolvedValue({
+        setups: [
+          THREE_ROWS[0],
+          { ...THREE_ROWS[1], finishedAt: "Confidential text" },
+        ],
+      });
+
+      await expect(run([...who(), ...flags])).resolves.toBe(1);
+
+      expect(output).toContainEqual(
+        expect.stringMatching(/setups.*\b2\b.*finishedAt/),
+      );
+      expect(output.join("\n")).not.toContain("Confidential");
+      expect(await setupTitlesOf(ORG_A)).toEqual([]);
+    },
+  );
+
+  it("prints the step and the source id of a database error and ends with 1", async () => {
+    readRows.mockResolvedValue({ setups: SAME_TITLE_IN_ROW_2 });
+
+    await expect(run([...who(), ...APPLY])).resolves.toBe(1);
+
+    expect(output).toContainEqual(expect.stringMatching(/setups.*\b18\b/));
+    expect(await setupTitlesOf(ORG_A)).toEqual(["first"]);
+  });
+
+  it.each([
+    ["--apply without --target", ["--apply"], [TARGET]],
+    [
+      "--apply with another database",
+      ["--apply", "--target", "localhost:5432/other"],
+      [TARGET, "localhost:5432/other"],
+    ],
+    [
+      "--apply with the same database on another server",
+      ["--apply", "--target", "localhost:5432/app"],
+      [TARGET, "localhost:5432/app"],
+    ],
+  ])(
+    "refuses %s before it reads the source",
+    async (_name, flags, addresses) => {
+      await expect(run([...who(), ...flags])).resolves.toBe(1);
+
+      for (const address of addresses) {
+        expect(output.join("\n")).toContain(address);
+      }
+      expect(readRows).not.toHaveBeenCalled();
+      expect(await setupTitlesOf(ORG_A)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["no --organization", () => ["--actor", world.anna]],
+    ["no --actor", () => ["--organization", ORG_A]],
+    ["an unknown option", () => [...who(), "--yes"]],
+  ])("refuses %s before it reads the source", async (_name, argv) => {
+    await expect(run(argv())).resolves.toBe(1);
+
+    expect(output.join("\n")).not.toBe("");
+    expect(readRows).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, ""])(
+    "refuses to run when the address of the database is %j",
+    async (databaseUrl) => {
+      await expect(run(who(), { databaseUrl })).resolves.toBe(1);
+
+      expect(readRows).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ends with 1 for a person who may not import", async () => {
+    await expect(
+      run(["--organization", ORG_A, "--actor", world.marek, ...APPLY]),
+    ).resolves.toBe(1);
+
+    expect(output.join("\n")).not.toBe("");
+    expect(await setupTitlesOf(ORG_A)).toEqual([]);
+  });
+
+  it("gives the steps the users of the --users file", async () => {
+    const file = writeUsers(JSON.stringify({ "17": world.marek }));
+
+    await expect(
+      run([...who(), "--users", file], { definition: authorsImport }),
+    ).resolves.toBe(0);
+
+    const shown = output.join("\n");
+    expect(shown).toContain("created: 1");
+    expect(shown).toContain("skipped: 2");
+    expect(shown).toContain("unknownAuthors: 2");
+  });
+
+  it.each([
+    ["is not JSON", "Confidential 4711"],
+    ["is a list", '["Confidential 4711"]'],
+    ["has a value that is not an id", '{"17":"Confidential 4711"}'],
+    ["has a number", '{"17":4711}'],
+  ])(
+    "refuses a --users file that %s, without its content",
+    async (_name, content) => {
+      const file = writeUsers(content);
+
+      await expect(run([...who(), "--users", file])).resolves.toBe(1);
+
+      expect(output.join("\n")).toContain("--users");
+      expect(output.join("\n")).not.toContain("4711");
+      expect(output.join("\n")).not.toContain("Confidential");
+    },
+  );
+
+  it("refuses a --users file that does not exist", async () => {
+    await expect(
+      run([...who(), "--users", path.join(directory, "missing.json")]),
+    ).resolves.toBe(1);
+
+    expect(output.join("\n")).toContain("--users");
+  });
+});
