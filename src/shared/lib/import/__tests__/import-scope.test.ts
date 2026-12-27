@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { currentImport, runInImportScope } from "../import-scope";
 
@@ -100,6 +101,26 @@ describe("the import scope", () => {
       true,
       false,
     ]);
+  });
+
+  it("is kept on globalThis under its own registered symbol", async () => {
+    const [store, scope, current] = await runInImportScope(
+      { dryRun: true },
+      async (active) => {
+        const shared: unknown = Reflect.get(
+          globalThis,
+          Symbol.for("gatojs.import-scope"),
+        );
+        return [
+          shared,
+          active,
+          shared instanceof AsyncLocalStorage ? shared.getStore() : undefined,
+        ];
+      },
+    );
+
+    expect(store).toBeInstanceOf(AsyncLocalStorage);
+    expect(current).toBe(scope);
   });
 
   it("is shared by every copy of the module in one process", async () => {

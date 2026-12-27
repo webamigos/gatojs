@@ -24,6 +24,9 @@ describe("the field of a problem", () => {
   const phones = z.object({ phones: z.record(z.string(), z.string()) });
   const address = z.object({ city: z.string() });
   const lines = z.array(z.object({ amount: z.number() }));
+  const transformed = z
+    .object({ address, phones: z.record(z.string(), z.string()) })
+    .transform((row) => ({ city: row.address.city }));
 
   it.each<[string, z.ZodType, unknown, string]>([
     ["a field", z.object({ name: z.string() }), { name: 1 }, "name"],
@@ -127,6 +130,35 @@ describe("the field of a problem", () => {
       z.object({ address: z.strictObject({ city: z.string() }) }),
       { address: { city: "Berlin", [EMAIL]: 1 } },
       "address",
+    ],
+    [
+      "a field of a nested object in a transformed row",
+      transformed,
+      { address: { city: 1 }, phones: {} },
+      "address.city",
+    ],
+    [
+      "a key of a record in a transformed row",
+      transformed,
+      { address: { city: "Berlin" }, phones: { [EMAIL]: 1 } },
+      "phones.*",
+    ],
+    [
+      "a field of a transformed object in the row",
+      z.object({ address: address.transform(({ city }) => city) }),
+      { address: { city: 1 } },
+      "address.city",
+    ],
+    [
+      "a field with a piped schema of its own",
+      z.object({
+        city: z
+          .string()
+          .transform((city) => city.trim())
+          .pipe(z.string().min(3)),
+      }),
+      { city: " ab " },
+      "city",
     ],
   ])("is right for %s", async (_name, row, source, field) => {
     expect(await problemsOf(row, [source])).toEqual([

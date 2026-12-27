@@ -108,10 +108,10 @@ describe("databaseTarget", () => {
 
 describe("an address that cannot be read", () => {
   const PASSWORD_WITH_SLASH = ["12", "SECRET"].join("/");
+  const withPassword = (scheme: string, password: string) =>
+    [scheme, "//", "u", ":", password, "@", "h.example.com"].join("");
   const withSlash = (scheme: string) =>
-    [scheme, "//", "u", ":", PASSWORD_WITH_SLASH, "@", "h.example.com"].join(
-      "",
-    );
+    withPassword(scheme, PASSWORD_WITH_SLASH);
 
   it.each([
     [
@@ -131,6 +131,22 @@ describe("an address that cannot be read", () => {
     [
       "with a slash in the password and the short scheme",
       `${withSlash("postgres:")}/app?schema=public`,
+    ],
+    [
+      "with a question mark in the password",
+      `${withPassword("postgresql:", "12?SECRET")}:5432/app`,
+    ],
+    [
+      "with a hash in the password",
+      `${withPassword("postgresql:", "12#SECRET")}:5432/app`,
+    ],
+    [
+      "with a slash and a question mark in the password, which move the rest into the query",
+      `${withPassword("postgresql:", "12/x?SECRET")}:5432/app`,
+    ],
+    [
+      "with a slash and a hash in the password, which move the rest into the fragment",
+      `${withPassword("postgresql:", "12/x#SECRET")}:5432/app`,
     ],
   ])("is refused %s, with a message without its content", (_name, url) => {
     const refusals = [
@@ -155,6 +171,30 @@ describe("an address that cannot be read", () => {
     const shown = inspect(refusals, { showHidden: true, depth: null });
     expect(shown).not.toContain("SECRET");
     expect(shown).not.toContain(PASSWORD);
+  });
+});
+
+describe("an address with a percent-encoded password", () => {
+  it.each([
+    ["a slash", "12%2FSECRET"],
+    ["a question mark", "12%3FSECRET"],
+    ["a hash", "12%23SECRET"],
+    ["an at sign", "12%40SECRET"],
+  ])("is accepted with %s in the password", (_name, password) => {
+    const url = [
+      "postgresql:",
+      "//",
+      "u",
+      ":",
+      password,
+      "@",
+      "h.example.com:5432/app",
+    ].join("");
+
+    expect(databaseTarget(url)).toBe("h.example.com:5432/app");
+    expect(() =>
+      assertImportTarget(url, "h.example.com:5432/app"),
+    ).not.toThrow();
   });
 });
 
