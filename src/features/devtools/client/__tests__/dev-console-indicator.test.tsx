@@ -125,6 +125,40 @@ describe("the indicator of Next", () => {
     expect(cssIn(portal)).toMatch(CLOSED_CSS);
   });
 
+  it.each(["before", "after"])(
+    "is moved again when Next replaces a portal mounted %s the console",
+    async (order) => {
+      if (order === "after") {
+        render(CONSOLE);
+      }
+      const first = nextPortal({ wrapped: false });
+      if (order === "before") {
+        render(CONSOLE);
+      }
+      await observed();
+      expect(cssIn(first)).toMatch(CLOSED_CSS);
+
+      first.remove();
+      const second = nextPortal({ wrapped: false });
+      await observed();
+
+      expect(cssIn(second)).toMatch(CLOSED_CSS);
+    },
+  );
+
+  it("is moved when its portal is added to an element that the body already has", async () => {
+    const wrapper = document.createElement("script");
+    document.body.append(wrapper);
+    render(CONSOLE);
+
+    const portal = document.createElement("nextjs-portal");
+    portal.attachShadow({ mode: "open" });
+    wrapper.append(portal);
+    await observed();
+
+    expect(cssIn(portal)).toMatch(CLOSED_CSS);
+  });
+
   it("has one style under StrictMode and across re-renders", () => {
     const portal = nextPortal();
     const { container, rerender } = render(<StrictMode>{CONSOLE}</StrictMode>);
