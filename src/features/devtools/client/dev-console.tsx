@@ -31,6 +31,10 @@ import { createSettingsStore } from "./settings-store";
 import { consoleMessages } from "./messages";
 import { ConsolePanel } from "./panel";
 import { useDevtoolsStream, useWindowSink } from "./use-console-stream";
+import {
+  PANEL_HEIGHT_VARIABLE,
+  useNextIndicatorOffset,
+} from "./use-next-indicator-offset";
 import { useNarrowPupil } from "./use-pupil";
 import { useStoreSnapshot } from "./use-entries";
 import { ActiveTab, availableTab, useConsoleTabs } from "./tabs/console-tabs";
@@ -43,13 +47,6 @@ export type DevConsoleProps = {
 };
 
 const POPOUT_POLL_MS = 1000;
-const PADDING_VARIABLE = "--gato-devtools-height";
-const INDICATOR_STYLE_ID = "gato-devtools-next-indicator";
-const INDICATOR_CSS_OPEN = `nextjs-portal { transform: translateY(calc(-1 * var(${PADDING_VARIABLE}))); }`;
-
-// WHY: the indicator of Next would cover the user menu at the bottom of the sidebar.
-const INDICATOR_CSS_CLOSED =
-  "@media (min-width: 48rem) { nextjs-portal { transform: translateY(-112px); } }";
 
 function subscribeToResize(listener: () => void): () => void {
   window.addEventListener("resize", listener);
@@ -71,22 +68,15 @@ function useReservedPageSpace(open: boolean, height: number) {
     }
     const previousPadding = document.body.style.paddingBottom;
     document.body.style.paddingBottom = `${height}px`;
-    document.documentElement.style.setProperty(PADDING_VARIABLE, `${height}px`);
+    document.documentElement.style.setProperty(
+      PANEL_HEIGHT_VARIABLE,
+      `${height}px`,
+    );
     return () => {
       document.body.style.paddingBottom = previousPadding;
-      document.documentElement.style.removeProperty(PADDING_VARIABLE);
+      document.documentElement.style.removeProperty(PANEL_HEIGHT_VARIABLE);
     };
   }, [open, height]);
-}
-
-function useNextIndicatorOffset(open: boolean) {
-  useEffect(() => {
-    const style = document.createElement("style");
-    style.id = INDICATOR_STYLE_ID;
-    style.textContent = open ? INDICATOR_CSS_OPEN : INDICATOR_CSS_CLOSED;
-    document.head.appendChild(style);
-    return () => style.remove();
-  }, [open]);
 }
 
 function ConsoleShell({ locale }: { locale: string }) {
