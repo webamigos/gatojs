@@ -193,7 +193,10 @@ describe("assemble-fixtures.sh customized", () => {
     expect(assemble("customized")).toMatchObject({ status: 0, stderr: "" });
     for (const file of [
       "src/gato.config.ts",
+      "src/gato.fonts.ts",
       "src/gato.messages.ts",
+      "src/gato.next.ts",
+      "src/gato.proxy.ts",
       "src/features/legal/legal.config.ts",
       "src/features/partners/signup.ts",
       "src/app/[locale]/(app)/partners/page.tsx",
