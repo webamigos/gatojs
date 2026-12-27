@@ -52,7 +52,7 @@
     },
     "jobs.run-now": {
       "stability": "stable",
-      "description": "Enqueue an app-wide schedule's job now from the admin page; global admins only, audited"
+      "description": "Enqueue a schedule's job now from the admin page, an organization schedule for the active organization only; global admins only, audited"
     }
   },
   "devtoolsTabs": {

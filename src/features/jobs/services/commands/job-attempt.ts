@@ -4,7 +4,11 @@ import type { OperationResult } from "@/shared/types/common";
 import type { CommandContext } from "@/shared/lib/commands/define-command";
 
 export type JobRefusalCode =
-  "unknown-job" | "not-found" | "not-failed" | "schedule-disabled";
+  | "unknown-job"
+  | "not-found"
+  | "not-failed"
+  | "schedule-disabled"
+  | "organization-switched";
 
 export type JobAttemptOutcome =
   | { outcome: "succeeded"; job: string; jobId: string; scheduleId?: string }
@@ -15,6 +19,7 @@ const REFUSAL_ERROR_CODES: Record<JobRefusalCode, string> = {
   "not-found": "jobs.job-not-found",
   "not-failed": "jobs.job-not-failed",
   "schedule-disabled": "jobs.schedule-disabled",
+  "organization-switched": "jobs.organization-switched",
 };
 
 export function refusalResult(code: JobRefusalCode): OperationResult<never> {

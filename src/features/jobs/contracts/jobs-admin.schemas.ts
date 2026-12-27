@@ -7,4 +7,5 @@ export const retryJobInputSchema = z.object({
 
 export const runNowInputSchema = z.object({
   scheduleId: z.string().min(1),
+  shownOrganizationId: z.string().min(1).optional().catch(undefined),
 });

@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useServiceMode } from "@/shared/components/service-mode/service-mode-provider";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import type { OperationResult } from "@/shared/types/common";
 import type { JobsOverview } from "../contracts/jobs-admin.types";
@@ -157,9 +158,15 @@ function SchedulesSection({
 function OrganizationSchedulesSection({
   overview,
   t,
+  organizationName,
+  onRunNow,
+  busy,
 }: {
   overview: JobsOverview;
   t: Translate;
+  organizationName: string;
+  onRunNow: (scheduleId: string) => void;
+  busy: boolean;
 }) {
   if (overview.organizationSchedules.length === 0) {
     return null;
@@ -173,6 +180,7 @@ function OrganizationSchedulesSection({
             <TableHead>{t("col-job")}</TableHead>
             <TableHead>{t("col-cron")}</TableHead>
             <TableHead>{t("col-due-next-hour")}</TableHead>
+            <TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -182,6 +190,18 @@ function OrganizationSchedulesSection({
               <TableCell>{schedule.job}</TableCell>
               <TableCell>{schedule.cron}</TableCell>
               <TableCell>{schedule.dueNextHourCount}</TableCell>
+              <TableCell>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => onRunNow(schedule.id)}
+                >
+                  {t("run-now-organization", {
+                    organization: organizationName,
+                  })}
+                </Button>
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -306,6 +326,7 @@ export function JobsAdminView({ overview }: JobsAdminViewProps) {
   const t = useTranslations("jobs");
   const router = useRouter();
   const { run, dialog } = useServiceModeAction();
+  const { organizationId, organizationName } = useServiceMode();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   useOverviewPolling();
@@ -349,7 +370,22 @@ export function JobsAdminView({ overview }: JobsAdminViewProps) {
           )
         }
       />
-      <OrganizationSchedulesSection overview={overview} t={t} />
+      <OrganizationSchedulesSection
+        overview={overview}
+        t={t}
+        organizationName={organizationName}
+        busy={busy}
+        onRunNow={(scheduleId) =>
+          perform(
+            () =>
+              run(runNowCommand, {
+                scheduleId,
+                shownOrganizationId: organizationId,
+              }),
+            t("message-triggered"),
+          )
+        }
+      />
       <OutboxSection overview={overview} t={t} />
       <FailedJobsSection
         overview={overview}

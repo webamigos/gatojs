@@ -1,9 +1,10 @@
 "use server";
 
 import { defineCommand } from "@/shared/lib/commands/define-command";
+import { failure } from "@/shared/lib/commands/command-errors";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
-import { systemOrigin } from "@/shared/lib/jobs/origin";
+import { jobOrigin, systemOrigin } from "@/shared/lib/jobs/origin";
 import type { OperationResult } from "@/shared/types/common";
 import { runNowInputSchema } from "../../contracts/jobs-admin.schemas";
 import { adminJobRegistry } from "../admin-registry";
@@ -37,11 +38,19 @@ const runNow = defineCommand({
     const registered = registry
       .schedules()
       .find(({ id }) => id === input.scheduleId);
-    if (
-      registered === undefined ||
-      registered.definition.timezone === ORGANIZATION_TIMEZONE
-    ) {
+    if (registered === undefined) {
       return refuse("unknown-job");
+    }
+    const runsForOrganization =
+      registered.definition.timezone === ORGANIZATION_TIMEZONE;
+    if (runsForOrganization && input.shownOrganizationId === undefined) {
+      return failure("jobs.run-now-failed");
+    }
+    if (
+      runsForOrganization &&
+      input.shownOrganizationId !== context.organizationId
+    ) {
+      return refuse("organization-switched");
     }
     const schedule = registry
       .effectiveSchedules(enabledModules)
@@ -50,7 +59,9 @@ const runNow = defineCommand({
       return refuse("schedule-disabled");
     }
     const { outboxId } = await enqueueJob(
-      systemOrigin("jobs.run-now", context.userId),
+      runsForOrganization
+        ? jobOrigin(context)
+        : systemOrigin("jobs.run-now", context.userId),
       schedule.job,
       schedule.settings,
     );
