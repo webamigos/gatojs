@@ -33,18 +33,8 @@ interface TrackedRequest {
   wait: NodeJS.Timeout | undefined;
 }
 
-function isRootSpan(span: ReadableSpan): boolean {
-  return (
-    span.parentSpanContext === undefined &&
-    !String(span.attributes[SPAN_TYPE]).startsWith(INSTRUMENTATION_PREFIX)
-  );
-}
-
-function comesFromAnotherProcess(span: ReadableSpan): boolean {
-  return (
-    span.parentSpanContext?.isRemote === true &&
-    span.attributes[SPAN_TYPE] === HANDLE_REQUEST
-  );
+function isInstrumentation(span: ReadableSpan): boolean {
+  return String(span.attributes[SPAN_TYPE]).startsWith(INSTRUMENTATION_PREFIX);
 }
 
 // WHY: Next ends the span of a proxied request right after the proxy, always with status 200,
@@ -63,15 +53,23 @@ export function createRequestTraces(deps: RequestTracesDeps): RequestTraces {
     deps.onStarted(root);
   }
 
-  function finish(request: FinishedRequest): void {
+  function finish(
+    request: TrackedRequest,
+    answer: ReadableSpan,
+    answeredByProxy: boolean,
+  ): void {
+    clearTimeout(request.wait);
     tracked.delete(request.root.spanContext().traceId);
-    deps.onFinished(request);
+    deps.onFinished({ root: request.root, answer, answeredByProxy });
+  }
+
+  function finishWithoutRender(request: TrackedRequest): void {
+    finish(request, request.root, true);
   }
 
   function waitForRender(request: TrackedRequest): void {
-    const { root } = request;
     request.wait = setTimeout(
-      () => finish({ root, answer: root, answeredByProxy: true }),
+      () => finishWithoutRender(request),
       PROXY_ONLY_GRACE_MS,
     );
     request.wait.unref();
@@ -95,37 +93,47 @@ export function createRequestTraces(deps: RequestTracesDeps): RequestTraces {
 
   return {
     start(span) {
-      const request = tracked.get(span.spanContext().traceId);
-      if (
-        isRootSpan(span) ||
-        (request === undefined && comesFromAnotherProcess(span))
-      ) {
-        track(span);
+      const parent = span.parentSpanContext;
+      if (parent === undefined) {
+        if (!isInstrumentation(span)) {
+          track(span);
+        }
         return;
       }
-      if (
-        request !== undefined &&
-        request.root.spanContext().spanId === span.parentSpanContext?.spanId
-      ) {
+      const request = tracked.get(span.spanContext().traceId);
+      if (request?.root.spanContext().spanId === parent.spanId) {
         startStep(request, span);
+        return;
+      }
+      if (!parent.isRemote || span.attributes[SPAN_TYPE] !== HANDLE_REQUEST) {
+        return;
+      }
+      if (request === undefined) {
+        track(span);
+      } else if (request.wait !== undefined) {
+        // WHY: a client may send one traceparent with several requests; nothing of the app
+        // runs while a request waits, so this span is the next request, not a call of its page.
+        finishWithoutRender(request);
+        track(span);
       }
     },
     end(span) {
       const { traceId, spanId } = span.spanContext();
       const request = tracked.get(traceId);
-      const isTrackedRoot = request?.root.spanContext().spanId === spanId;
-      if (request?.proxied && isTrackedRoot) {
-        if (request.renderSpanId === null) {
+      if (request?.renderSpanId === spanId) {
+        finish(request, span, false);
+        return;
+      }
+      if (request?.root.spanContext().spanId === spanId) {
+        if (request.proxied) {
           waitForRender(request);
+        } else {
+          finish(request, span, false);
         }
         return;
       }
-      if (request?.renderSpanId === spanId) {
-        finish({ root: request.root, answer: span, answeredByProxy: false });
-        return;
-      }
-      if (isTrackedRoot || isRootSpan(span)) {
-        finish({ root: span, answer: span, answeredByProxy: false });
+      if (span.parentSpanContext === undefined && !isInstrumentation(span)) {
+        deps.onFinished({ root: span, answer: span, answeredByProxy: false });
       }
     },
     dropWaiting() {

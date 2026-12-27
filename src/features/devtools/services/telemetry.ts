@@ -162,29 +162,17 @@ function durationMsBetween(root: ReadableSpan, answer: ReadableSpan): number {
   );
 }
 
-function definedAttributes(
-  attributes: Record<string, unknown>,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(attributes).filter(
-      ([, value]) => value !== undefined && value !== null,
-    ),
-  );
-}
-
 function attributesOfRequest(
   { root, answer, answeredByProxy }: FinishedRequest,
   actionId: string | null,
 ): Record<string, unknown> {
-  const { "http.status_code": status, ...facts } = answer.attributes;
   return {
-    ...facts,
-    ...definedAttributes({
-      "http.status_code": answeredByProxy ? null : status,
-      "url.path": root.attributes["url.path"],
-      "http.target": root.attributes["http.target"],
-      "next-action": actionId,
-    }),
+    ...answer.attributes,
+    "http.status_code": answeredByProxy
+      ? null
+      : answer.attributes["http.status_code"],
+    "http.target": root.attributes["http.target"],
+    "next-action": actionId ?? answer.attributes["next-action"],
   };
 }
 
@@ -267,9 +255,7 @@ export function createDevtoolsSpanProcessor(
   return {
     onStart: traces.start,
     onEnd(span) {
-      if (span.parentSpanContext !== undefined) {
-        rememberRenderRoute(span);
-      }
+      rememberRenderRoute(span);
       traces.end(span);
     },
     forceFlush: dropWaiting,

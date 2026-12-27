@@ -30,6 +30,9 @@ const STORAGE_LINK_PATTERN = /(\/api\/storage\/links\/)[\w.~%-]+/gi;
 // WHY: an id that starts with ":" or "[" is a route pattern such as "[id]", not a value.
 const ONE_TIME_ID_PATTERN =
   /(\/(?:reset-password|accept-invitation)\/)(?![:[])[^\s/?#]+/gi;
+// WHY: an encoded id ends at an encoded "/", "?", "#" or "&"; any other escape belongs to it.
+const ENCODED_ONE_TIME_ID_PATTERN =
+  /(%2F(?:reset-password|accept-invitation)%2F)(?![:[]|%3A|%5B)(?:[^\s/?#&%]|%(?!2F|3F|23|26))+/gi;
 // WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
 // a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
 export const EMAIL_PATTERN = /[\w.+-]{1,64}@[\w.-]{1,253}\.[\w-]{1,63}/g;
@@ -67,7 +70,9 @@ export function hideStorageLinkTokens(text: string): string {
 }
 
 export function hideOneTimeIds(text: string): string {
-  return text.replace(ONE_TIME_ID_PATTERN, `$1${REDACTED}`);
+  return text
+    .replace(ONE_TIME_ID_PATTERN, `$1${REDACTED}`)
+    .replace(ENCODED_ONE_TIME_ID_PATTERN, `$1${REDACTED}`);
 }
 
 function escapeForPattern(text: string): string {
