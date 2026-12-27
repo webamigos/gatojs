@@ -69,7 +69,7 @@ export function LogsTab() {
                 </span>
               </div>
               {row.attributesText === null ? null : (
-                <code className="break-all pl-1 font-mono text-[11px] text-muted-foreground">
+                <code className="break-all whitespace-pre-wrap pl-1 font-mono text-[11px] text-muted-foreground">
                   {row.attributesText}
                 </code>
               )}

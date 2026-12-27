@@ -39,6 +39,11 @@ function EventDetails({ entry }: { entry: DevtoolsEntry }) {
                     </span>
                   </span>
                 </span>
+                {subscriber.job === null ? null : (
+                  <span className="font-mono text-muted-foreground">
+                    {subscriber.job}
+                  </span>
+                )}
                 {subscriber.error === null ? null : (
                   <span className="text-destructive">{subscriber.error}</span>
                 )}

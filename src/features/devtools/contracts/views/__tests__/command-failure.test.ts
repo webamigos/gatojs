@@ -12,7 +12,7 @@ const data = (overrides: Partial<CommandEntryData> = {}): CommandEntryData => ({
   access: "module",
   permission: null,
   input: {},
-  confirmationPassed: true,
+  confirmed: true,
   serviceMode: false,
   steps: [],
   success: false,

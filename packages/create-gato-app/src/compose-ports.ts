@@ -141,6 +141,18 @@ export function appPublishedPort(
   };
 }
 
+const DEFAULT_WORKER_PORT = 3100;
+
+export function workerPublishedPort(
+  env: Record<string, string | undefined>,
+): PublishedPort {
+  return {
+    service: "jobs-worker",
+    variable: "JOBS_WORKER_PORT",
+    port: parsePort(env.JOBS_WORKER_PORT) ?? DEFAULT_WORKER_PORT,
+  };
+}
+
 export async function suggestFreePort(
   port: number,
   isPortBusy: (port: number) => Promise<boolean>,
@@ -315,6 +327,7 @@ export function portAssignments(input: PortInput): {
 const SERVICE_NAMES: Record<string, string> = {
   app: "the app",
   db: "the database",
+  "jobs-worker": "the jobs worker",
   mail: "mailpit",
   minio: "MinIO",
   redis: "Redis",
@@ -377,6 +390,19 @@ export function laterPortsReport(
     }
   }
   return lines;
+}
+
+export function workerPortReport(
+  { port, variable }: PublishedPort,
+  shellEnv: ShellEnv,
+): string[] {
+  return [
+    `Port ${port} (${variable}, the jobs worker) is already in use.`,
+    ...(shellEnv.JOBS_WORKER_PORT === undefined
+      ? []
+      : ["Unset JOBS_WORKER_PORT in your shell: it wins over .env."]),
+    "Set JOBS_WORKER_PORT in .env to a free port before you run npm run worker:dev.",
+  ];
 }
 
 export function appPortReport(

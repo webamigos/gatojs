@@ -22,6 +22,7 @@ export type EventSubscriberView = {
   outcome: "ok" | "error" | "queued";
   durationLabel: string;
   error: string | null;
+  job: string | null;
 };
 
 export function eventSubscribers(entry: DevtoolsEntry): EventSubscriberView[] {
@@ -33,6 +34,7 @@ export function eventSubscribers(entry: DevtoolsEntry): EventSubscriberView[] {
     error: isDataRecord(subscriber.error)
       ? textOrNull(subscriber.error.message)
       : null,
+    job: textOrNull(subscriber.job),
   }));
 }
 

@@ -53,7 +53,7 @@ export interface CommandEntryData {
   access: "module" | "global-admin" | "session" | "self";
   permission: string | null;
   input: unknown;
-  confirmationPassed: boolean;
+  confirmed: boolean;
   serviceMode: boolean;
   steps: { name: string; durationMs: number; changed?: boolean }[];
   success: boolean;
