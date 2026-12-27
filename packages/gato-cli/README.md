@@ -121,6 +121,18 @@ touch `.env`; copy the module's new variables from the `gato:modules` region of 
 with `--dry-run`, which only prints the plan). Conflicts leave markers and exit with code 1; details in
 [gato/README.md](../README.md).
 
+The end of the output, after `npm install`, has in this order:
+
+- `Texts to translate:` the keys filled from English in the other languages of the project, and `old English` texts: exact
+  copies of an English text that this update changes. `update` never changes an existing text, and reports an old copy only
+  in the update that changes the English one. A translation spelled like the old English is reported too; leave it as it is;
+- `Breaking changes since <version>:` what changed in the modules you had before the update, and what to do;
+- `Release notes:` the address of the releases page;
+- `Next steps:` for example a migration, new variables, translations and `npm run test:all`, which can take 20 minutes.
+
+More than 10 `updated`, `added` or `removed` files become one line with their number, and more than 10 keys of one file
+become the first 10 and a number. `--dry-run` lists everything, without the next steps.
+
 `update` also keeps `gato-cli` in `package.json` in step with the CLI that runs it: a missing entry is added to
 `devDependencies` as `"*"`, and a range that excludes the running version becomes `"^<that version>"`. An entry in
 `dependencies` stays as it is. A `"*"` range never excludes a version, so `update` does not move it: run

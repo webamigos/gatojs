@@ -12,11 +12,30 @@ const ACTION_ORDER: PlanAction[] = [
   "needs decision",
 ];
 const ACTION_WIDTH = "needs decision".length;
+const SHORTENED_ACTIONS: PlanAction[] = ["updated", "added", "removed"];
+const LONGEST_LIST = 10;
 const SCHEMA_PREFIX = "prisma/schema/";
 
 function fileLine(file: PlannedFile): string {
   const reason = file.reason === null ? "" : ` (${file.reason})`;
   return `  ${file.action.padEnd(ACTION_WIDTH)} ${file.path}${reason}`;
+}
+
+function actionLines(
+  action: PlanAction,
+  files: PlannedFile[],
+  dryRun: boolean,
+): string[] {
+  if (
+    !dryRun &&
+    SHORTENED_ACTIONS.includes(action) &&
+    files.length > LONGEST_LIST
+  ) {
+    return [
+      `  ${action.padEnd(ACTION_WIDTH)} ${files.length} files (git status --short -uall lists them)`,
+    ];
+  }
+  return files.sort((a, b) => compareCodePoint(a.path, b.path)).map(fileLine);
 }
 
 function mismatchedBaseWarning(count: number, from: string): string {
@@ -38,10 +57,11 @@ export function planReport(input: {
     ? `Update plan for GatoJS ${from} → ${to} (project not changed)`
     : `Updating GatoJS ${from} → ${to}`;
   const items = ACTION_ORDER.flatMap((action) =>
-    plan.files
-      .filter((file) => file.action === action)
-      .sort((a, b) => compareCodePoint(a.path, b.path))
-      .map(fileLine),
+    actionLines(
+      action,
+      plan.files.filter((file) => file.action === action),
+      input.dryRun,
+    ),
   );
   const warning =
     plan.mismatchedBase.length > 0
