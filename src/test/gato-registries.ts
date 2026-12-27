@@ -24,7 +24,7 @@ type GatoState = {
 };
 
 const CHECKS_THE_PROJECT =
-  /^src\/__tests__\/architecture\/|\.project\.(?:test\.tsx?|integration\.test\.ts)$/;
+  /^src\/__tests__\/(?:architecture\/|env-example\.test\.ts$)|\.project\.(?:test\.tsx?|integration\.test\.ts)$/;
 
 // WHY: a project whose state file is missing or broken still runs its tests, with its own registries.
 function readState(directory: string): GatoState {
@@ -55,9 +55,14 @@ export function isGatoTest(
   const hash = Object.values(modules)
     .map(({ files }) => files?.[file])
     .find((recorded) => recorded !== undefined);
+  if (hash === undefined || Object.hasOwn(ejected, file)) {
+    return false;
+  }
+  // WHY: Stryker prepends "// @ts-nocheck" to every file in its sandbox, so no hash matches there.
+  if (process.env.STRYKER_MUTATOR_WORKER) {
+    return true;
+  }
   return (
-    hash !== undefined &&
-    !Object.hasOwn(ejected, file) &&
     createHash("sha256").update(readFileSync(testPath)).digest("hex") === hash
   );
 }
