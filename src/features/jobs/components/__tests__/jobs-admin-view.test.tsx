@@ -274,7 +274,7 @@ describe("JobsAdminView failed commands with an error code", () => {
 });
 
 describe("JobsAdminView run now", () => {
-  it("has a Run now button for the enabled schedule only, not for a disabled or organization schedule", () => {
+  it("has a Run now button for the enabled schedule only, and none with that name for a disabled or organization schedule", () => {
     renderView(overviewWith());
 
     expect(screen.getAllByRole("button", { name: "Run now" })).toHaveLength(1);

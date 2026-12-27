@@ -218,20 +218,6 @@ describe("runNowCommand as a global admin", () => {
     });
   });
 
-  it("refuses an organization schedule as unknown-job", async () => {
-    const result = await runNowCommand({
-      scheduleId: "jobs.fixture-org-daily",
-    });
-
-    expect(result.success).toBe(false);
-    expect(mockEnqueueJob).not.toHaveBeenCalled();
-    expect(auditedEvents()).toHaveLength(1);
-    expect(auditedEvents()[0]?.newData).toEqual({
-      outcome: "refused",
-      code: "unknown-job",
-    });
-  });
-
   it("does not record a success when enqueueing fails", async () => {
     mockEnqueueJob.mockRejectedValue(new Error("outbox down"));
 
@@ -270,6 +256,264 @@ describe("runNowCommand as a global admin", () => {
     expect(result.success).toBe(true);
     expect(auditedEvents()).toHaveLength(1);
     expect(auditedEvents()[0]?.serviceMode).toBe(true);
+  });
+});
+
+describe("runNowCommand for a schedule of organizations", () => {
+  const ORG_SCHEDULE = { scheduleId: "jobs.fixture-org-daily" };
+
+  function inServiceMode() {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      userRole: "superadmin",
+      serviceMode: true,
+    });
+  }
+
+  it("enqueues the job once for the active organization, with the admin as actor", async () => {
+    const result = await runNowCommand(ORG_SCHEDULE);
+
+    expect(result).toEqual({
+      success: true,
+      data: { job: "jobs.fixture-org", outboxId: "outbox-9" },
+    });
+    expect(mockEnqueueJob.mock.calls).toEqual([
+      [
+        { organizationId: "org-1", actorUserId: "admin-1", serviceMode: false },
+        "jobs.fixture-org",
+        {},
+      ],
+    ]);
+  });
+
+  it("follows the active organization of the session", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      organizationId: "org-77",
+    });
+
+    await runNowCommand(ORG_SCHEDULE);
+
+    expect(mockEnqueueJob).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueJob.mock.calls[0]?.[0]).toEqual({
+      organizationId: "org-77",
+      actorUserId: "admin-1",
+      serviceMode: false,
+    });
+  });
+
+  it("ignores another organization, actor and service mode sent in the input", async () => {
+    await runNowCommand({
+      ...ORG_SCHEDULE,
+      organizationId: "org-2",
+      actorUserId: "user-2",
+      serviceMode: true,
+    });
+
+    expect(mockEnqueueJob.mock.calls).toEqual([
+      [
+        { organizationId: "org-1", actorUserId: "admin-1", serviceMode: false },
+        "jobs.fixture-org",
+        {},
+      ],
+    ]);
+    expect(auditedEvents().map((event) => event.organizationId)).toEqual([
+      "org-1",
+    ]);
+  });
+
+  it("passes the settings that the project config gives the schedule", async () => {
+    await runNowCommand({ scheduleId: "jobs.fixture-org-settings" });
+
+    expect(mockEnqueueJob).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueJob.mock.calls[0]?.[2]).toEqual({ keepDays: 14 });
+  });
+
+  it("writes one job.triggered audit row in the active organization", async () => {
+    await runNowCommand(ORG_SCHEDULE);
+
+    expect(auditState.settled).toBe(1);
+    expect(auditedEvents()).toEqual([
+      {
+        action: "job.triggered",
+        entityType: "job",
+        entityId: "jobs.fixture-org-daily",
+        actorUserId: "admin-1",
+        organizationId: "org-1",
+        channel: "WEB",
+        serviceMode: false,
+        impersonatedBy: null,
+        newData: {
+          outcome: "succeeded",
+          job: "jobs.fixture-org",
+          jobId: "outbox-9",
+          scheduleId: "jobs.fixture-org-daily",
+        },
+      },
+    ]);
+  });
+
+  it.each(["jobs.fixture-org-off", "jobs.fixture-org-config-off"])(
+    "refuses the disabled schedule %s, enqueues nothing and audits the refusal",
+    async (scheduleId) => {
+      const result = await runNowCommand({ scheduleId });
+
+      expect(result).toEqual({
+        success: false,
+        code: "jobs.schedule-disabled",
+        error: "The schedule is disabled",
+      });
+      expect(mockEnqueueJob).not.toHaveBeenCalled();
+      expect(auditedEvents()).toHaveLength(1);
+      expect(auditedEvents()[0]).toMatchObject({
+        action: "job.triggered",
+        entityId: scheduleId,
+        organizationId: "org-1",
+        newData: { outcome: "refused", code: "schedule-disabled" },
+      });
+    },
+  );
+
+  it.each([
+    ["a member", { orgRole: "member", userRole: "user" }],
+    ["the owner of the organization", { orgRole: "owner", userRole: "user" }],
+  ])(
+    "refuses %s without a global role: no job and no audit row",
+    async (_label, roles) => {
+      mockGetAdminUserOrNull.mockResolvedValue(null);
+      mockGetOrgContext.mockResolvedValue({
+        ...ADMIN_CONTEXT,
+        userId: "member-1",
+        ...roles,
+      });
+
+      const result = await runNowCommand(ORG_SCHEDULE);
+
+      expect(result).toEqual({
+        success: false,
+        code: "jobs.run-now-denied",
+        error: "You do not have permission to run schedules",
+      });
+      expect(mockEnqueueJob).not.toHaveBeenCalled();
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("redirects a caller without a session and enqueues nothing", async () => {
+    mockGetAdminUserOrNull.mockRejectedValue(nextRedirect());
+
+    await expect(runNowCommand(ORG_SCHEDULE)).rejects.toMatchObject({
+      digest: "NEXT_REDIRECT;replace;/sign-in;307;",
+    });
+
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no confirmation", undefined],
+    [
+      "a confirmation of another organization",
+      { serviceModeConfirmed: true, organizationId: "org-2" },
+    ],
+    [
+      "a confirmation that is not true",
+      { serviceModeConfirmed: "true", organizationId: "org-1" },
+    ],
+  ])(
+    "in service mode refuses %s and enqueues nothing",
+    async (_label, confirmation) => {
+      inServiceMode();
+
+      const result = await runNowCommand(ORG_SCHEDULE, confirmation);
+
+      expect(result).toEqual({
+        success: false,
+        code: "core.service-mode-confirmation-required",
+        error: "Confirm the change in service mode",
+      });
+      expect(mockEnqueueJob).not.toHaveBeenCalled();
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("carries a confirmed service mode into the origin and the audit row", async () => {
+    inServiceMode();
+
+    const result = await runNowCommand(ORG_SCHEDULE, {
+      serviceModeConfirmed: true,
+      organizationId: "org-1",
+    });
+
+    expect(result.success).toBe(true);
+    expect(mockEnqueueJob).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueJob.mock.calls[0]?.[0]).toEqual({
+      organizationId: "org-1",
+      actorUserId: "admin-1",
+      serviceMode: true,
+    });
+    expect(auditedEvents().map((event) => event.serviceMode)).toEqual([true]);
+  });
+
+  it("outside service mode refuses a confirmation made for another organization", async () => {
+    const result = await runNowCommand(ORG_SCHEDULE, {
+      serviceModeConfirmed: true,
+      organizationId: "org-2",
+    });
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "core.service-mode-confirmation-required",
+    });
+    expect(mockEnqueueJob).not.toHaveBeenCalled();
+  });
+
+  it("names the impersonator in the audit row and the impersonated admin as actor of the job", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...ADMIN_CONTEXT,
+      impersonatedBy: "root-1",
+    });
+
+    await runNowCommand(ORG_SCHEDULE);
+
+    expect(mockEnqueueJob.mock.calls[0]?.[0]).toEqual({
+      organizationId: "org-1",
+      actorUserId: "admin-1",
+      serviceMode: false,
+    });
+    expect(auditedEvents()).toHaveLength(1);
+    expect(auditedEvents()[0]).toMatchObject({
+      actorUserId: "admin-1",
+      impersonatedBy: "root-1",
+      organizationId: "org-1",
+      newData: { outcome: "succeeded" },
+    });
+  });
+
+  it("enqueues and audits each of two calls, as for an app-wide schedule", async () => {
+    await runNowCommand(ORG_SCHEDULE);
+    await runNowCommand(ORG_SCHEDULE);
+
+    expect(
+      mockEnqueueJob.mock.calls.map(
+        ([origin]) => (origin as { organizationId: unknown }).organizationId,
+      ),
+    ).toEqual(["org-1", "org-1"]);
+    expect(auditedEvents()).toHaveLength(2);
+  });
+
+  it("records no success when enqueueing fails", async () => {
+    mockEnqueueJob.mockRejectedValue(new Error("outbox down"));
+
+    const result = await runNowCommand(ORG_SCHEDULE);
+
+    expect(mockEnqueueJob).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({
+      success: false,
+      code: "jobs.run-now-failed",
+      error: "Could not run the schedule",
+    });
+    expect(auditedEvents()).toEqual([]);
   });
 });
 
@@ -392,7 +636,16 @@ describe("runNowCommand refusal results", () => {
       "The schedule is disabled",
     ],
     ["jobs.nothing-here", "jobs.unknown-job", "Unknown job"],
-    ["jobs.fixture-org-daily", "jobs.unknown-job", "Unknown job"],
+    [
+      "jobs.fixture-org-off",
+      "jobs.schedule-disabled",
+      "The schedule is disabled",
+    ],
+    [
+      "jobs.fixture-org-config-off",
+      "jobs.schedule-disabled",
+      "The schedule is disabled",
+    ],
   ])(
     "returns the refusal code and message for %s after the audit write finished",
     async (scheduleId, code, message) => {

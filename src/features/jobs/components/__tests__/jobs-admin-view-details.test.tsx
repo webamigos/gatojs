@@ -189,6 +189,7 @@ describe("JobsAdminView sections", () => {
       "Job",
       "Cron",
       "Organizations due in the next hour",
+      "",
     ]);
     expect(headersOf(tables[3]!)).toEqual([
       "Job",
@@ -245,7 +246,10 @@ describe("JobsAdminView sections", () => {
     renderView(overviewWith());
 
     expect(
-      cellsOf(screen.getByRole("row", { name: /^jobs\.org-daily / })),
+      cellsOf(screen.getByRole("row", { name: /^jobs\.org-daily / })).slice(
+        0,
+        4,
+      ),
     ).toEqual(["jobs.org-daily", "jobs.org-report", "0 9 * * *", "4"]);
   });
 
