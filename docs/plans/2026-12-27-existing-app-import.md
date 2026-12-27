@@ -84,7 +84,7 @@ Seams:
 - `src/features/storage/services/storage-key.ts`: the check of a path, shared with keys.
 - `src/features/storage/services/s3-storage.ts`, `local-storage.ts`, `src/features/storage/testing/in-memory-storage.ts`.
 - Callers: `src/features/uploads/services/jobs/delete-orphaned-uploads.ts`, `dispatch-orphan-cleanup.ts` and the storage recorder in their tests.
-- `EXTENSION_POINTS.md`, and the pages `modules/storage` in the public documentation.
+- The pages `modules/storage` in the public documentation. `EXTENSION_POINTS.md` needs no change, because it shows no signatures of storage.
 
 Signatures:
 
@@ -346,6 +346,8 @@ Seams:
 - Public documentation: `guides/` page "Move an existing app". A line in the skill `gato-extend`. `AGENTS.md` does not grow.
 
 The guide, in this order: what to move and what to leave; prove one account; people; the map of ids; records and dates; numbers; history; files; the old change log in an own table; a rehearsal on a copy; the day of the move (old app read-only, last export, import, checks by count and by sample); the way back (the old app is untouched, so restore the backup of the new database); what an import never does.
+
+The part about files also says: when another process writes a file again during `deleteObjectsUnder`, the call can throw, because the storage still lists a deleted file. Calling it again works.
 
 ### Behaviors
 
