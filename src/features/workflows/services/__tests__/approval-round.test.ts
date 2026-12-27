@@ -49,6 +49,26 @@ describe("approvalRound", () => {
     expect(roundOf()).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it("keeps its format, so an update does not restart open approvals", () => {
+    const workflow = withInvoiceApprove({
+      approvals: {
+        covers: ["total", "role", "note", "email", "dueAt", "cents"] as never,
+        needs: () => [FINANCE, DEPARTMENT],
+      },
+    });
+    const changes = {
+      total: new Prisma.Decimal("12000.50"),
+      note: null,
+      email: 'Żółw "A" & Co',
+      dueAt: new Date("2027-04-01T00:00:00.000Z"),
+      cents: BigInt("9007199254740993"),
+    };
+
+    expect(roundOf(changes, workflow)).toBe(
+      "aaf747548f24effe486444cf2b9ac980ac6c02e83eeb674ef93636457b4690f4",
+    );
+  });
+
   it.each([
     ["12000", [DEPARTMENT, FINANCE]],
     ["10000", [DEPARTMENT]],

@@ -36,6 +36,7 @@ import {
   createInvoiceWorld,
   outcomeOf,
   rejectionOf,
+  resultOf,
   rowsOf,
   type InvoiceWorld,
 } from "../../__tests__/invoice-world-fixture";
@@ -265,7 +266,10 @@ describe("the last approval while another transaction changes the record", () =>
 
   it("is refused when it ran restartWaiting", async () => {
     const open = await holdTransaction((tx) =>
-      restartWaiting(tx, invoiceWorkflow, world.anna, big.id),
+      restartWaiting(tx, invoiceWorkflow, world.anna, {
+        recordId: big.id,
+        from: "submitted",
+      }),
     );
 
     expect(await lastApprovalAfter(open)).toBe("workflows.status-changed");
@@ -312,7 +316,10 @@ describe("the first approval while another transaction changes the record", () =
       "the start of the waiting",
       () =>
         holdTransaction((tx) =>
-          restartWaiting(tx, invoiceWorkflow, world.anna, big.id),
+          restartWaiting(tx, invoiceWorkflow, world.anna, {
+            recordId: big.id,
+            from: "submitted",
+          }),
         ),
     ],
   ])("does not count after a change of %s", async (_what, start) => {
@@ -332,5 +339,170 @@ describe("the first approval while another transaction changes the record", () =
 
     expect(await statusOf(big)).toBe("rejected");
     expect(await outcomeOf(world.fin, input)).toBe("workflows.status-changed");
+  });
+});
+
+describe("approvals of one invoice with its id in upper and lower case", () => {
+  let upper: TransitionInput;
+
+  beforeEach(() => {
+    upper = { ...input, recordId: big.id.toUpperCase() };
+    expect(upper.recordId).not.toBe(big.id);
+  });
+
+  it.each([
+    ["the second", () => [input, upper]],
+    ["the first", () => [upper, input]],
+    ["both", () => [upper, upper]],
+  ])(
+    "count together at the same moment when %s is upper case",
+    async (_which, inputs) => {
+      const [headInput, finInput] = inputs();
+      const lock = await holdLockOf(big);
+      const first = outcomeOf(world.head, headInput);
+      await untilWaiting(1, first);
+      const second = outcomeOf(world.fin, finInput);
+      await untilWaiting(2, Promise.race([first, second]));
+      await lock.commit();
+
+      expect((await Promise.all([first, second])).toSorted()).toEqual([
+        APPROVED,
+        RECORDED,
+      ]);
+      expect(await statusOf(big)).toBe("approved");
+      expect((await rowsOf(big)).map(({ toStatus }) => toStatus)).toEqual([
+        "submitted",
+        "approved",
+      ]);
+      expect(announced).toMatchObject([{ from: "submitted", to: "approved" }]);
+    },
+  );
+
+  it("wait for each other in applyTransition", async () => {
+    const open = await hold(world.head, input);
+    const second = inRequestOf(world.fin, () =>
+      prisma.$transaction((tx) =>
+        applyTransition(tx, invoiceWorkflow, world.fin, upper),
+      ),
+    );
+    await open.untilItWaits(second);
+    await open.commit();
+
+    await expect(second).resolves.toMatchObject({
+      from: "submitted",
+      to: "approved",
+    });
+    expect(await statusOf(big)).toBe("approved");
+  });
+
+  it.each([
+    ["upper case after lower case", () => [input, upper]],
+    ["lower case after upper case", () => [upper, input]],
+  ])("of the same person count once, %s", async (_order, inputs) => {
+    const [firstInput, secondInput] = inputs();
+    const open = await hold(world.head, firstInput);
+    const second = outcomeOf(world.head, secondInput);
+    await open.untilItWaits(second);
+    await open.commit();
+
+    expect(await second).toBe("workflows.already-approved");
+    expect(await statusOf(big)).toBe("submitted");
+    expect(await peopleInHistory()).toEqual([world.head.userId]);
+  });
+
+  it("name the record in the result, the event and the audit log as with lower case", async () => {
+    await approve(world.head, big);
+
+    const change = await resultOf(world.fin, upper);
+
+    expect(change?.recordId).toBe(big.id);
+    expect(announced.map(({ recordId }) => recordId)).toEqual([big.id]);
+    expect(probe.audits).toMatchObject([
+      { entityId: big.id },
+      { entityId: big.id },
+    ]);
+  });
+});
+
+describe("an edit of the invoice lines and the last approval", () => {
+  let line: RequestRow;
+
+  beforeEach(async () => {
+    line = await createInvoice(world.anna, "10", "draft");
+    expect(await approve(world.head, big)).toBe(RECORDED);
+  });
+
+  async function editLines(tx: Tx): Promise<void> {
+    await tx.invitation.updateMany({
+      where: { id: line.id, organizationId: world.orgA },
+      data: { role: "90000" },
+    });
+    await restartWaiting(tx, invoiceWorkflow, world.anna, {
+      recordId: big.id,
+      from: "submitted",
+    });
+  }
+
+  function startEdit(): Promise<string> {
+    return inRequestOf(world.anna, () =>
+      prisma.$transaction((tx) => editLines(tx)),
+    ).then(
+      () => "edited",
+      (error: { code?: string }) => error.code ?? String(error),
+    );
+  }
+
+  async function stored() {
+    const [invoice, { role }] = await Promise.all(
+      [big, line].map(({ id, organizationId }) =>
+        prisma.invitation.findFirstOrThrow({ where: { id, organizationId } }),
+      ),
+    );
+    return { status: invoice.status, line: role };
+  }
+
+  it("is undone when the approval commits while the edit waits for it", async () => {
+    const last = await hold(world.fin, input);
+    const edit = startEdit();
+    await last.untilItWaits(edit);
+    await last.commit();
+
+    expect(await edit).toBe("workflows.status-changed");
+    expect(await stored()).toEqual({ status: "approved", line: "10" });
+  });
+
+  it("is undone when the approval was committed after the edit read the status", async () => {
+    expect(await outcomeOf(world.fin, input)).toBe(APPROVED);
+
+    expect(await startEdit()).toBe("workflows.status-changed");
+    expect(await stored()).toEqual({ status: "approved", line: "10" });
+  });
+
+  it("is saved when the approval rolls back, and the approvals start again", async () => {
+    const last = await hold(world.fin, input);
+    const edit = startEdit();
+    await last.untilItWaits(edit);
+    await last.rollBack();
+
+    expect(await edit).toBe("edited");
+    expect(await stored()).toEqual({ status: "submitted", line: "90000" });
+    expect(await approve(world.fin, big)).toBe(RECORDED);
+    expect(await statusOf(big)).toBe("submitted");
+  });
+
+  it("refuses the approval when the edit was first", async () => {
+    const edit = await holdTransaction((tx) =>
+      inRequestOf(world.anna, () => editLines(tx)),
+    );
+    const last = outcomeOf(world.fin, input);
+    await edit.untilItWaits(last);
+    await edit.commit();
+
+    expect(await last).toBe("workflows.status-changed");
+    expect(await stored()).toEqual({ status: "submitted", line: "90000" });
+    expect(announced).toEqual([]);
+    expect(await outcomeOf(world.fin, input)).toBe("workflows.record-changed");
+    expect(await approve(world.fin, big)).toBe(RECORDED);
+    expect(await approve(world.head, big)).toBe(APPROVED);
   });
 });

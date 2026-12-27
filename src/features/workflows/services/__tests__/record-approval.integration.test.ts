@@ -469,7 +469,10 @@ describe("the approvals of the current round", () => {
     await approve(world.head, big);
     await inRequestOf(world.anna, () =>
       prisma.$transaction((tx) =>
-        restartWaiting(tx, invoiceWorkflow, world.anna, big.id),
+        restartWaiting(tx, invoiceWorkflow, world.anna, {
+          recordId: big.id,
+          from: "submitted",
+        }),
       ),
     );
 

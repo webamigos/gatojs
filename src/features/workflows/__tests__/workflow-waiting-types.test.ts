@@ -226,13 +226,16 @@ describe("a workflow with every new part at compile time", () => {
 });
 
 describe("restartWaiting at compile time", () => {
-  it("takes a transaction, a workflow, a person or a job, and a record", () => {
+  it("takes a transaction, a workflow, a person or a job, and a record with its status", () => {
     type Parameters_ = Parameters<Api["restartWaiting"]>;
     expectTypeOf<Parameters_[0]>().toEqualTypeOf<WorkflowTransaction>();
     expectTypeOf<Workflow>().toExtend<Parameters_[1]>();
     expectTypeOf<OrgContext>().toExtend<Parameters_[2]>();
     expectTypeOf<OrganizationJobContext>().toExtend<Parameters_[2]>();
-    expectTypeOf<Parameters_[3]>().toEqualTypeOf<string>();
+    expectTypeOf<Parameters_[3]>().branded.toEqualTypeOf<{
+      recordId: string;
+      from: string;
+    }>();
     expectTypeOf<ReturnType<Api["restartWaiting"]>>().toEqualTypeOf<
       Promise<void>
     >();

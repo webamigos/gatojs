@@ -43,6 +43,7 @@ describe("filledPlaces", () => {
       2,
     ],
     [["a", "a", "b"], [["a", "b"], ["b"], ["b"]], 2],
+    [["b", "a", "a"], [["b"], ["a", "b"], ["b"]], 2],
   ])("for the places %j and the approvals %j is %i", (needs, given, filled) => {
     expect(filledPlaces(needs, given)).toBe(filled);
   });

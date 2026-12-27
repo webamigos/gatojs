@@ -216,20 +216,24 @@ describe("the dates that refuse gets", () => {
 });
 
 describe("the update of restartWaiting", () => {
-  it("writes only the date, also for a member, because the command checks the permission", async () => {
+  it("writes only the date and requires the status, also for a member, because the command checks the permission", async () => {
     const basia: OrgContext = {
       ...anna,
       orgRole: "member",
       memberRole: "member",
     };
 
-    await restartWaiting(transaction, setupWorkflow, basia, RECORD_ID);
+    await restartWaiting(transaction, setupWorkflow, basia, {
+      recordId: RECORD_ID,
+      from: "draft",
+    });
 
     expect(written).toStrictEqual([
       {
         where: {
           id: "01a27925-0900-7000-8000-000000000001",
           organizationId: "01a27925-0900-7000-8000-00000000000a",
+          moduleVersion: "draft",
         },
         data: { finishedAt: new Date("2027-03-01T10:00:00.000Z") },
       },
@@ -238,16 +242,26 @@ describe("the update of restartWaiting", () => {
 });
 
 describe("restartWaiting that updates no record", () => {
-  it("says that the record was not found", async () => {
+  const gone = {
+    ...transaction,
+    organizationModuleSetup: {
+      ...modelWith({}),
+      findFirst: async () => null,
+    },
+  } as unknown as WorkflowTransaction;
+
+  it.each([
+    ["the record is there", transaction, "workflows.status-changed"],
+    ["the record is not there", gone, "workflows.record-not-found"],
+  ])("is refused when %s", async (_what, tx, code) => {
     updated.count = 0;
 
     await expect(
-      restartWaiting(transaction, setupWorkflow, anna, RECORD_ID),
-    ).rejects.toMatchObject({
-      name: "DomainError",
-      code: "workflows.record-not-found",
-    });
-    expect(written).toHaveLength(1);
+      restartWaiting(tx, setupWorkflow, anna, {
+        recordId: RECORD_ID,
+        from: "draft",
+      }),
+    ).rejects.toMatchObject({ name: "DomainError", code });
   });
 });
 
@@ -259,7 +273,10 @@ describe("restartWaiting before any query", () => {
   ])("refuses a record id that is %s", async (_problem, recordId) => {
     await expect(
       (async () =>
-        restartWaiting(closedDatabase, setupWorkflow, anna, recordId))(),
+        restartWaiting(closedDatabase, setupWorkflow, anna, {
+          recordId,
+          from: "draft",
+        }))(),
     ).rejects.toMatchObject({
       name: "DomainError",
       code: "workflows.record-not-found",
@@ -272,7 +289,10 @@ describe("restartWaiting before any query", () => {
   ])("throws for a workflow without since and %s", async (_id, recordId) => {
     await expect(
       (async () =>
-        restartWaiting(closedDatabase, requestWorkflow, anna, recordId))(),
+        restartWaiting(closedDatabase, requestWorkflow, anna, {
+          recordId,
+          from: "draft",
+        }))(),
     ).rejects.toThrow("workflow requests.sample: restartWaiting needs since");
   });
 });

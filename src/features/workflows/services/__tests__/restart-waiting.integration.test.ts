@@ -72,11 +72,11 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-function restart(recordId: string) {
+function restart(recordId: string, from = "submitted") {
   const anna = contextOf(world.anna, world.orgA);
   return inRequestOf(anna, () =>
     prisma.$transaction(async (tx) =>
-      restartWaiting(tx, setupWorkflow, anna, recordId),
+      restartWaiting(tx, setupWorkflow, anna, { recordId, from }),
     ),
   );
 }
@@ -116,12 +116,48 @@ describe("restartWaiting", () => {
     });
   });
 
+  it.each([
+    ["another status of the workflow", "draft"],
+    ["a status that the workflow does not have", "approved"],
+    ["no status", undefined as unknown as string],
+  ])("changes nothing when the caller read %s", async (_what, from) => {
+    const anna = contextOf(world.anna, world.orgA);
+
+    const refused = await inRequestOf(anna, () =>
+      prisma.$transaction((tx) =>
+        restartWaiting(tx, setupWorkflow, anna, { recordId: ours, from }).then(
+          () => "not refused",
+          (error: unknown) => error,
+        ),
+      ),
+    );
+
+    expect(await setupsOf(world.orgA)).toEqual([
+      { id: ours, moduleVersion: "submitted", finishedAt: LONG_AGO },
+      { id: neighbour, moduleVersion: "submitted", finishedAt: LONG_AGO },
+    ]);
+    expect(refused).toMatchObject({
+      name: "DomainError",
+      code: "workflows.status-changed",
+    });
+  });
+
+  it("does not tell the status of a record of another organization", async () => {
+    await expect(restart(foreign, "draft")).rejects.toMatchObject({
+      name: "DomainError",
+      code: "workflows.record-not-found",
+    });
+  });
+
   it("works in a job, only for the organization of the job", async () => {
     const ctx = jobContextOf(world.orgA);
     const restartInJob = (recordId: string) =>
       inJobOf(ctx, () =>
         prisma.$transaction(async (tx) =>
-          restartWaiting(tx, setupWorkflow, ctx, recordId),
+          restartWaiting(tx, setupWorkflow, ctx, {
+            recordId,
+            from: "submitted",
+          }),
         ),
       );
 
@@ -145,7 +181,10 @@ describe("restartWaiting", () => {
     await expect(
       inRequestOf(anna, () =>
         prisma.$transaction(async (tx) => {
-          await restartWaiting(tx, setupWorkflow, anna, ours);
+          await restartWaiting(tx, setupWorkflow, anna, {
+            recordId: ours,
+            from: "submitted",
+          });
           throw new Error("the lines could not be saved");
         }),
       ),
@@ -272,7 +311,10 @@ describe("a transition that waits for restartWaiting of another person", () => {
   function holdRestart() {
     const basia = contextOf(world.basia, world.orgA);
     return holdTransaction((tx) =>
-      restartWaiting(tx, setupWorkflow, basia, draft),
+      restartWaiting(tx, setupWorkflow, basia, {
+        recordId: draft,
+        from: "draft",
+      }),
     );
   }
 
