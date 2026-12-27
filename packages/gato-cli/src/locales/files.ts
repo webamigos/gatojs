@@ -173,9 +173,7 @@ async function planFill(
   const { messages, filled, stale } = fillMessages(
     sourceMessages,
     parseTargetMessages(current, file.path),
-    previousSource === null
-      ? undefined
-      : parseMessages(previousSource, file.source),
+    parseMessages(previousSource ?? "{}", file.source),
   );
   if (filled.length === 0 && stale.length === 0) {
     return null;

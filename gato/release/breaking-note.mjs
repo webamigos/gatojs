@@ -10,10 +10,30 @@ const PROBLEM = `This pull request is a breaking change: add an entry with "rele
 const BREAKING_TITLE = /^\w*(\(.*\))?!: /;
 const BREAKING_LINE = /^[\s|*]*(BREAKING CHANGE|BREAKING-CHANGE)[:\s]+/i;
 
+const SQUASH_LINE_LENGTH = 72;
+
+function wrapLine(line) {
+  const [first, ...words] = line.split(" ");
+  const wrapped = [first];
+  for (const word of words) {
+    const longer = `${wrapped.at(-1)} ${word}`;
+    if (longer.length > SQUASH_LINE_LENGTH) {
+      wrapped.push(word);
+    } else {
+      wrapped[wrapped.length - 1] = longer;
+    }
+  }
+  return wrapped;
+}
+
+// WHY: GitHub wraps the text in the squash commit, so words from the middle of a line can start a line there.
 export function isBreaking({ title, body }) {
+  const lines = body.split(/\r?\n/);
   return (
     BREAKING_TITLE.test(title) ||
-    body.split("\n").some((line) => BREAKING_LINE.test(line))
+    [...lines, ...lines.flatMap(wrapLine)].some((line) =>
+      BREAKING_LINE.test(line),
+    )
   );
 }
 

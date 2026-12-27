@@ -1,21 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { compareVersions, parseVersion } from "./version.js";
+import { compareVersions, isVersion } from "./version.js";
 
 const BREAKING_CHANGES_PATH = "gato/breaking-changes.json";
 const UNRELEASED = "next";
 
 function isRelease(value: string): boolean {
-  if (value === UNRELEASED) {
-    return true;
-  }
-  try {
-    parseVersion(value);
-    return true;
-  } catch {
-    return false;
-  }
+  return value === UNRELEASED || isVersion(value);
 }
 
 const breakingChangesSchema = z.array(
@@ -35,24 +27,22 @@ export async function readBreakingChanges(
   sourceDir: string,
 ): Promise<BreakingChange[]> {
   try {
-    const raw = await readFile(join(sourceDir, BREAKING_CHANGES_PATH), "utf8");
-    return breakingChangesSchema.parse(JSON.parse(raw));
+    const raw = await readFile(join(sourceDir, BREAKING_CHANGES_PATH));
+    return breakingChangesSchema.parse(JSON.parse(raw.toString()));
   } catch (error) {
     const { code, message } = error as NodeJS.ErrnoException;
     if (code === "ENOENT") {
       return [];
     }
-    throw new Error(`Could not read ${BREAKING_CHANGES_PATH}: ${message}`, {
-      cause: error,
-    });
+    throw new Error(`Could not read ${BREAKING_CHANGES_PATH}: ${message}`);
   }
 }
 
-function compareReleases(a: BreakingChange, b: BreakingChange): number {
-  if (a.release === UNRELEASED || b.release === UNRELEASED) {
-    return Number(a.release === UNRELEASED) - Number(b.release === UNRELEASED);
-  }
-  return compareVersions(a.release, b.release);
+function entryLines(label: string, entry: BreakingChange): string[] {
+  return [
+    `  ${label} ${entry.module}: ${entry.change}`,
+    `    To do: ${entry.action}`,
+  ];
 }
 
 export function breakingChangeLines(input: {
@@ -62,19 +52,26 @@ export function breakingChangeLines(input: {
   installed: readonly string[];
 }): string[] {
   const { from, to, installed } = input;
-  const lines = input.entries
-    .filter(({ module }) => installed.includes(module))
-    .filter(
-      ({ release }) =>
-        release === UNRELEASED ||
-        (compareVersions(release, from) > 0 &&
-          compareVersions(release, to) <= 0),
-    )
-    .sort(compareReleases)
-    .flatMap(({ release, module, change, action }) => [
-      `  ${release === UNRELEASED ? "unreleased" : release} ${module}: ${change}`,
-      `    To do: ${action}`,
-    ]);
+  const released: BreakingChange[] = [];
+  const unreleased: BreakingChange[] = [];
+  for (const entry of input.entries) {
+    if (!installed.includes(entry.module)) {
+      continue;
+    }
+    if (entry.release === UNRELEASED) {
+      unreleased.push(entry);
+    } else if (
+      compareVersions(entry.release, from) > 0 &&
+      compareVersions(entry.release, to) <= 0
+    ) {
+      released.push(entry);
+    }
+  }
+  released.sort((a, b) => compareVersions(a.release, b.release));
+  const lines = [
+    ...released.flatMap((entry) => entryLines(entry.release, entry)),
+    ...unreleased.flatMap((entry) => entryLines("unreleased", entry)),
+  ];
   return lines.length === 0
     ? []
     : [`Breaking changes since ${from}:`, ...lines];
@@ -82,6 +79,8 @@ export function breakingChangeLines(input: {
 
 export function releaseNotesLines(repo: string): string[] {
   return /^https?:\/\//.test(repo)
-    ? [`Release notes: ${repo.replace(/\.git$/, "")}/releases`]
+    ? [
+        `Release notes: ${repo.replace(/\/$/, "").replace(/\.git$/, "")}/releases`,
+      ]
     : [];
 }

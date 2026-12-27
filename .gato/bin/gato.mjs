@@ -19962,8 +19962,11 @@ function date4(params) {
 
 // src/update/version.ts
 var VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
+function isVersion(value) {
+  return VERSION_PATTERN.test(value);
+}
 function parseVersion(value) {
-  if (!VERSION_PATTERN.test(value)) {
+  if (!isVersion(value)) {
     throw new Error(`Invalid version: ${value}; use a version like 0.2.0`);
   }
   return value;
@@ -20643,7 +20646,7 @@ async function planFill(projectDir2, file2, overrides) {
   const { messages, filled, stale } = fillMessages(
     sourceMessages,
     parseTargetMessages(current, file2.path),
-    previousSource === null ? void 0 : parseMessages(previousSource, file2.source)
+    parseMessages(previousSource ?? "{}", file2.source)
   );
   if (filled.length === 0 && stale.length === 0) {
     return null;
@@ -25772,15 +25775,7 @@ import { join as join20 } from "node:path";
 var BREAKING_CHANGES_PATH = "gato/breaking-changes.json";
 var UNRELEASED = "next";
 function isRelease(value) {
-  if (value === UNRELEASED) {
-    return true;
-  }
-  try {
-    parseVersion(value);
-    return true;
-  } catch {
-    return false;
-  }
+  return value === UNRELEASED || isVersion(value);
 }
 var breakingChangesSchema = external_exports.array(
   external_exports.object({
@@ -25792,36 +25787,47 @@ var breakingChangesSchema = external_exports.array(
 );
 async function readBreakingChanges(sourceDir) {
   try {
-    const raw = await readFile15(join20(sourceDir, BREAKING_CHANGES_PATH), "utf8");
-    return breakingChangesSchema.parse(JSON.parse(raw));
+    const raw = await readFile15(join20(sourceDir, BREAKING_CHANGES_PATH));
+    return breakingChangesSchema.parse(JSON.parse(raw.toString()));
   } catch (error62) {
     const { code, message } = error62;
     if (code === "ENOENT") {
       return [];
     }
-    throw new Error(`Could not read ${BREAKING_CHANGES_PATH}: ${message}`, {
-      cause: error62
-    });
+    throw new Error(`Could not read ${BREAKING_CHANGES_PATH}: ${message}`);
   }
 }
-function compareReleases(a, b) {
-  if (a.release === UNRELEASED || b.release === UNRELEASED) {
-    return Number(a.release === UNRELEASED) - Number(b.release === UNRELEASED);
-  }
-  return compareVersions(a.release, b.release);
+function entryLines(label, entry2) {
+  return [
+    `  ${label} ${entry2.module}: ${entry2.change}`,
+    `    To do: ${entry2.action}`
+  ];
 }
 function breakingChangeLines(input2) {
   const { from, to, installed } = input2;
-  const lines2 = input2.entries.filter(({ module }) => installed.includes(module)).filter(
-    ({ release }) => release === UNRELEASED || compareVersions(release, from) > 0 && compareVersions(release, to) <= 0
-  ).sort(compareReleases).flatMap(({ release, module, change, action }) => [
-    `  ${release === UNRELEASED ? "unreleased" : release} ${module}: ${change}`,
-    `    To do: ${action}`
-  ]);
+  const released = [];
+  const unreleased = [];
+  for (const entry2 of input2.entries) {
+    if (!installed.includes(entry2.module)) {
+      continue;
+    }
+    if (entry2.release === UNRELEASED) {
+      unreleased.push(entry2);
+    } else if (compareVersions(entry2.release, from) > 0 && compareVersions(entry2.release, to) <= 0) {
+      released.push(entry2);
+    }
+  }
+  released.sort((a, b) => compareVersions(a.release, b.release));
+  const lines2 = [
+    ...released.flatMap((entry2) => entryLines(entry2.release, entry2)),
+    ...unreleased.flatMap((entry2) => entryLines("unreleased", entry2))
+  ];
   return lines2.length === 0 ? [] : [`Breaking changes since ${from}:`, ...lines2];
 }
 function releaseNotesLines(repo) {
-  return /^https?:\/\//.test(repo) ? [`Release notes: ${repo.replace(/\.git$/, "")}/releases`] : [];
+  return /^https?:\/\//.test(repo) ? [
+    `Release notes: ${repo.replace(/\/$/, "").replace(/\.git$/, "")}/releases`
+  ] : [];
 }
 
 // src/update/duplicate-scripts.ts
