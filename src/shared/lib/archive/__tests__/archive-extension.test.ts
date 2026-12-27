@@ -25,6 +25,17 @@ function ask(
 }
 
 describe("the archive extension", () => {
+  it("is registered under the name archive", () => {
+    const extend = archiveExtension as unknown as (client: unknown) => unknown;
+    const extension = extend({
+      _engineConfig: { inlineSchema: ARCHIVE_SCHEMA_TEXT },
+      _runtimeDataModel: { models: ARCHIVE_RUNTIME_MODELS },
+      $extends: (registered: unknown) => registered,
+    });
+
+    expect(extension).toHaveProperty("name", "archive");
+  });
+
   it("runs the query with the filter and returns its result", async () => {
     const { result, query } = ask("Customer", "findMany", {
       where: { organizationId: "org-a" },

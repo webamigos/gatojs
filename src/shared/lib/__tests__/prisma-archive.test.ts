@@ -95,6 +95,30 @@ describe("prisma, the client of the app, with an archivable model", () => {
     ]);
   });
 
+  it("sends it when the parts of the query are instances of classes", async () => {
+    class Part {
+      constructor(fields: object) {
+        Object.assign(this, fields);
+      }
+    }
+
+    expect(
+      await sentBy(() =>
+        app.customer.findMany!(
+          new Part({
+            where: new Part({ contacts: new Part({ some: new Part({}) }) }),
+            include: new Part({ contacts: new Part({ take: 5 }) }),
+          }),
+        ),
+      ),
+    ).toStrictEqual([
+      {
+        where: { contacts: { some: { archivedAt: null } }, archivedAt: null },
+        include: { contacts: { where: { archivedAt: null }, take: 5 } },
+      },
+    ]);
+  });
+
   it("sends it for a list read through the record", async () => {
     expect(
       await sentBy(() =>
