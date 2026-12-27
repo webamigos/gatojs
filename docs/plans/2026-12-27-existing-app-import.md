@@ -1,6 +1,6 @@
 # Import of an existing app and related features: plan
 
-Spec: [2026-12-27-existing-app-import.md](../specs/2026-12-27-existing-app-import.md). Base: main at `ad88c1ffa` (GatoJS 0.147.1). Task mode: strict. Status: draft, waits for the owner.
+Spec: [2026-12-27-existing-app-import.md](../specs/2026-12-27-existing-app-import.md). Base: main at `ad88c1ffa` (GatoJS 0.147.1). Task mode: strict. Status: accepted.
 
 Integration branch: none. Each task is one pull request to `main` and useful alone.
 
@@ -169,6 +169,8 @@ A request of `A` with `updatedAt` `2026-03-01T10:00:00.123Z`.
 8. CELINA of `B` saves the request of `A` with the right version → `core.record-not-found`, the row has not changed.
 9. The status changes between loading and saving → `core.record-changed`.
 10. The form after a refusal: the notice is shown with `role="alert"`, the field still contains `Second`, and there is no button to save anyway. "Load the current version" → the field contains `First`, the notice disappears. Then a save succeeds.
+11. Starting a save removes the notice, so a second refusal shows a new alert. The current version cannot be loaded while a save runs. While it loads, the title is read-only and "Save" is busy. Afterwards the focus is on the title, but not after an ordinary save. A refusal with `core.record-changed` shows no error toast.
+12. A successful save emits `requests.updated` once, in the transaction. A refused save emits nothing.
 
 ### Mutations to kill
 
