@@ -61,6 +61,21 @@ export const KIT_COMPOSE = `services:
   # wa:services:end
 `;
 
+export const KIT_COMPOSE_WITH_REDIS = KIT_COMPOSE.replace(
+  "  # wa:services:start\n",
+  `  # wa:services:start
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command:
+      ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    ports:
+      - "\${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./volumes/redis:/data
+`,
+);
+
 export const KIT_NODE_RANGE = "^22.12.0 || ^24.0.0 || ^26.0.0";
 
 export const KIT_MODULE_FILES: Record<string, unknown> = {

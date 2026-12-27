@@ -16,6 +16,11 @@ const PORT_ITEM =
   /^\s+-\s*["']?(?:\$\{([A-Za-z0-9_]+):-(\d+)\}|(\d+)):\d+(?:\/\w+)?["']?\s*$/;
 const DIGITS = /^\d+$/;
 
+function parsePort(value: string | undefined): number | null {
+  const port = DIGITS.test(value ?? "") ? Number(value) : 0;
+  return port >= 1 && port <= MAX_PORT ? port : null;
+}
+
 type ServiceEntry = {
   name: string;
   profiles: string[];
@@ -34,11 +39,7 @@ function portFor(
   fallback: string,
   env: Record<string, string | undefined>,
 ): number {
-  const override = env[variable];
-  if (override !== undefined && DIGITS.test(override)) {
-    return Number(override);
-  }
-  return Number(fallback);
+  return parsePort(env[variable]) ?? Number(fallback);
 }
 
 function parseServices(
@@ -133,14 +134,10 @@ function appUrlPort(appUrl: string | undefined): number | null {
 export function appPublishedPort(
   env: Record<string, string | undefined>,
 ): PublishedPort {
-  const port = env.PORT;
   return {
     service: "app",
     variable: "PORT",
-    port:
-      port !== undefined && DIGITS.test(port)
-        ? Number(port)
-        : (appUrlPort(env.APP_URL) ?? DEFAULT_APP_PORT),
+    port: parsePort(env.PORT) ?? appUrlPort(env.APP_URL) ?? DEFAULT_APP_PORT,
   };
 }
 
@@ -158,99 +155,148 @@ export async function suggestFreePort(
   return null;
 }
 
-function hostPortPattern(port: number): RegExp {
-  return new RegExp(`((?:localhost|127\\.0\\.0\\.1):)${port}(?!\\d)`, "g");
-}
+type ShellEnv = Record<string, string | undefined>;
 
-function dependentValues(
-  envText: string,
-  from: number,
-  to: number,
-): Record<string, string> {
-  const values: Record<string, string> = {};
+export type PortChange = { variable: string; from: number; to: number };
+
+const HOST_PORT = /((?:localhost|127\.0\.0\.1):)(\d+)/g;
+
+function lastValues(envText: string): Map<string, string> {
+  const values = new Map<string, string>();
   for (const line of envText.split(/\r?\n/)) {
     const separator = line.indexOf("=");
-    if (separator <= 0 || line.startsWith("#")) {
-      continue;
-    }
-    const value = line.slice(separator + 1);
-    if (hostPortPattern(from).test(value)) {
-      values[line.slice(0, separator)] = value.replace(
-        hostPortPattern(from),
-        `$1${to}`,
-      );
+    if (separator > 0 && !line.startsWith("#")) {
+      values.set(line.slice(0, separator), line.slice(separator + 1));
     }
   }
   return values;
 }
 
-export function portSettings(input: {
-  busy: PublishedPort[];
-  free: ReadonlyMap<number, number | null>;
-  envText: string;
-}): string[] {
-  const settings: string[] = [];
-  for (const { variable, port } of input.busy) {
-    if (variable === null) {
-      continue;
-    }
-    const free = input.free.get(port) ?? null;
-    if (free === null) {
-      settings.push(`${variable}=<free port>`);
-      continue;
-    }
-    settings.push(
-      `${variable}=${free}`,
-      ...Object.entries(dependentValues(input.envText, port, free)).map(
-        ([key, value]) => `${key}=${value}`,
+function changeValues(
+  envText: string,
+  change: PortChange,
+  changes: PortChange[],
+): [string, string][] {
+  const targets = new Map(changes.map(({ from, to }) => [`${from}`, `${to}`]));
+  const dependent = [...lastValues(envText)]
+    .filter(([, value]) =>
+      [...value.matchAll(HOST_PORT)].some(
+        ([, , port]) => port === `${change.from}`,
       ),
-    );
-  }
-  return settings;
+    )
+    .map(([key, value]): [string, string] => [
+      key,
+      value.replace(
+        HOST_PORT,
+        (_match, host: string, port: string) =>
+          `${host}${targets.get(port) ?? port}`,
+      ),
+    ]);
+  return [[change.variable, `${change.to}`], ...dependent];
 }
 
-type PortInput = {
+export function portValues(
+  envText: string,
+  changes: PortChange[],
+): Record<string, string> {
+  return Object.fromEntries(
+    changes.flatMap((change) => changeValues(envText, change, changes)),
+  );
+}
+
+export function shellPortChanges(
+  ports: PublishedPort[],
+  shellEnv: ShellEnv,
+): PortChange[] {
+  return ports.flatMap(({ variable, port }) => {
+    if (variable === null) {
+      return [];
+    }
+    const chosen = parsePort(shellEnv[variable]);
+    return chosen === null || chosen === port
+      ? []
+      : [{ variable, from: port, to: chosen }];
+  });
+}
+
+export function shellPortValues(input: {
+  ports: PublishedPort[];
+  envText: string;
+  shellEnv: ShellEnv;
+}): Record<string, string> {
+  return portValues(
+    input.envText,
+    shellPortChanges(input.ports, input.shellEnv),
+  );
+}
+
+export function invalidShellPorts(
+  ports: PublishedPort[],
+  shellEnv: ShellEnv,
+): { variable: string; value: string }[] {
+  return ports.flatMap(({ variable }) => {
+    if (variable === null) {
+      return [];
+    }
+    const value = shellEnv[variable];
+    return !value || parsePort(value) !== null ? [] : [{ variable, value }];
+  });
+}
+
+type BusyPorts = {
   busy: PublishedPort[];
   free: ReadonlyMap<number, number | null>;
   envText: string;
-  shellEnv: Record<string, string | undefined>;
+  chosen?: PortChange[];
 };
 
-type PortMove = {
-  service: string;
-  variable: string;
-  port: number;
-  to: number;
-  values: Record<string, string>;
-};
+export function portSettings(
+  input: BusyPorts & { configured?: PublishedPort[] },
+  reported: PublishedPort[] = input.busy,
+): string[] {
+  const { busy, free, envText, chosen = [], configured = [] } = input;
+  const suggestions = new Map<PublishedPort, PortChange>();
+  for (const published of busy) {
+    const { variable, port } = published;
+    const to = free.get(port) ?? null;
+    if (variable !== null && to !== null) {
+      const from =
+        configured.find((item) => item.variable === variable)?.port ?? port;
+      suggestions.set(published, { variable, from, to });
+    }
+  }
+  const changes = [...chosen, ...suggestions.values()];
+  return reported.flatMap((published) => {
+    const suggestion = suggestions.get(published);
+    if (suggestion !== undefined) {
+      return changeValues(envText, suggestion, changes).map(
+        ([key, value]) => `${key}=${value}`,
+      );
+    }
+    return published.variable === null
+      ? []
+      : [`${published.variable}=<free port>`];
+  });
+}
 
-function portMoves(input: PortInput): {
+type PortInput = BusyPorts & { shellEnv: ShellEnv };
+
+type PortMove = PortChange & { service: string };
+
+function portMoves({ busy, free, shellEnv }: PortInput): {
   moves: PortMove[];
   unresolved: PublishedPort[];
 } {
   const moves: PortMove[] = [];
   const unresolved: PublishedPort[] = [];
-  for (const published of input.busy) {
-    const { variable, port } = published;
-    const free = input.free.get(port) ?? null;
-    if (
-      variable === null ||
-      input.shellEnv[variable] !== undefined ||
-      free === null
-    ) {
+  for (const published of busy) {
+    const { service, variable, port } = published;
+    const to = free.get(port) ?? null;
+    if (variable === null || shellEnv[variable] !== undefined || to === null) {
       unresolved.push(published);
       continue;
     }
-    moves.push({
-      service: published.service,
-      variable,
-      port,
-      to: free,
-      values: {
-        [variable]: `${free}`,
-        ...dependentValues(input.envText, port, free),
-      },
-    });
+    moves.push({ service, variable, from: port, to });
   }
   return { moves, unresolved };
 }
@@ -261,9 +307,7 @@ export function portAssignments(input: PortInput): {
 } {
   const { moves, unresolved } = portMoves(input);
   return {
-    values: Object.fromEntries(
-      moves.flatMap((move) => Object.entries(move.values)),
-    ),
+    values: portValues(input.envText, [...(input.chosen ?? []), ...moves]),
     unresolved,
   };
 }
@@ -284,22 +328,25 @@ function serviceName(service: string): string {
 
 export function movedPortsReport(input: PortInput): string[] {
   return portMoves(input).moves.map(
-    ({ service, port, to }) =>
-      `Port ${port} was taken: ${serviceName(service)} uses ${to} (saved in .env).`,
+    ({ service, from, to }) =>
+      `Port ${from} was taken: ${serviceName(service)} uses ${to} (saved in .env).`,
   );
+}
+
+function portOwner({ service, variable }: PublishedPort): string {
+  return variable === null
+    ? `service ${service}`
+    : `${variable}, service ${service}`;
 }
 
 export function busyPortsReport(
   busy: PublishedPort[],
   settings: string[],
 ): string[] {
-  const lines = busy.map(({ service, variable, port }) => {
-    const owner =
-      variable === null
-        ? `service ${service}`
-        : `${variable}, service ${service}`;
-    return `Port ${port} (${owner}) is already in use, so the Docker services were not started.`;
-  });
+  const lines = busy.map(
+    (published) =>
+      `Port ${published.port} (${portOwner(published)}) is already in use, so the Docker services were not started.`,
+  );
   if (settings.length > 0) {
     lines.push(
       "Set free ports in .env, then run the remaining steps below:",
@@ -307,4 +354,44 @@ export function busyPortsReport(
     );
   }
   return lines;
+}
+
+export function laterPortsReport(
+  busy: PublishedPort[],
+  settings: string[],
+  shellEnv: ShellEnv,
+): string[] {
+  const lines = busy.map(
+    (published) =>
+      `Port ${published.port} (${portOwner(published)}) is already in use.`,
+  );
+  if (settings.length > 0) {
+    lines.push(
+      "Set free ports in .env before you run docker compose:",
+      ...settings.map((setting) => `  ${setting}`),
+    );
+  }
+  for (const { variable } of busy) {
+    if (variable !== null && shellEnv[variable] !== undefined) {
+      lines.push(`Unset ${variable} in your shell too: it wins over .env.`);
+    }
+  }
+  return lines;
+}
+
+export function appPortReport(
+  app: PublishedPort,
+  settings: string[],
+  shellEnv: ShellEnv,
+): string[] {
+  const shell =
+    shellEnv.PORT === undefined
+      ? []
+      : ["Unset PORT in your shell: it wins over .env."];
+  return [
+    `Port ${app.port} (${portOwner(app)}) is already in use.`,
+    ...shell,
+    "Set a free port in .env before you run npm run dev:",
+    ...settings.map((setting) => `  ${setting}`),
+  ];
 }

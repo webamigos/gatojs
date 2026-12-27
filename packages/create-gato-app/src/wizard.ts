@@ -2,18 +2,9 @@ import { chmod, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { CreateCliArgs } from "./args.js";
 import type { CliDeps } from "./cli.js";
-import {
-  appPublishedPort,
-  busyPortsReport,
-  movedPortsReport,
-  portAssignments,
-  portSettings,
-  publishedPorts,
-  suggestFreePort,
-  type PublishedPort,
-} from "./compose-ports.js";
 import { gatoCreateCommand } from "./delegate.js";
 import {
+  envEntries,
   randomSuffix,
   setEnvValues,
   SUFFIX_LENGTH,
@@ -29,6 +20,7 @@ import {
   type OwnDatabase,
 } from "./next-steps.js";
 import { untranslatedLocalesNote } from "./locale-code.js";
+import { settlePorts } from "./project-ports.js";
 import {
   collectAnswers,
   DEFAULT_REDIS_URL,
@@ -37,7 +29,6 @@ import {
 import { InterruptedError } from "./ui.js";
 
 const OUTPUT_TAIL_LINES = 40;
-const ENV_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/;
 const S3_PROFILE = "s3";
 const DEFAULT_APP_URL = "http://localhost:3000";
 const DEFAULT_MAILPIT_UI_PORT = "8025";
@@ -96,17 +87,6 @@ async function checkDockerBeforeQuestions(
   return true;
 }
 
-function envEntries(text: string): Record<string, string> {
-  const entries: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const match = ENV_LINE.exec(line);
-    if (match) {
-      entries[match[1] as string] = match[2] as string;
-    }
-  }
-  return entries;
-}
-
 async function assemble(
   context: Context,
   args: CreateCliArgs,
@@ -159,86 +139,33 @@ async function writeWizardEnv(
   return text;
 }
 
-async function busyPorts(
-  deps: CliDeps,
-  ports: PublishedPort[],
-): Promise<PublishedPort[]> {
-  const busy: PublishedPort[] = [];
-  for (const port of ports) {
-    if (await deps.isPortBusy(port.port)) {
-      busy.push(port);
-    }
-  }
-  return busy;
-}
-
-async function freePorts(
-  deps: CliDeps,
-  busy: PublishedPort[],
-  ports: PublishedPort[],
-): Promise<Map<number, number | null>> {
-  const taken = ports.map((port) => port.port);
-  const free = new Map<number, number | null>();
-  for (const { port } of busy) {
-    const suggestion = await suggestFreePort(port, deps.isPortBusy, taken);
-    free.set(port, suggestion);
-    if (suggestion !== null) {
-      taken.push(suggestion);
-    }
-  }
-  return free;
-}
-
-async function movePorts(
+async function choosePorts(
   context: Context,
-  envText: string,
-  ports: PublishedPort[],
+  input: {
+    envText: string;
+    profiles: string[];
+    ownDatabase: boolean;
+    dockerStarts: boolean;
+  },
 ): Promise<boolean> {
-  const { deps } = context;
-  const busy = await busyPorts(deps, ports);
-  if (busy.length === 0) {
-    return true;
-  }
-  const free = await freePorts(deps, busy, ports);
-  const input = { busy, free, envText, shellEnv: deps.env };
-  const { values, unresolved } = portAssignments(input);
-  if (unresolved.length > 0) {
-    deps.error(
-      busyPortsReport(busy, portSettings({ busy, free, envText })).join("\n"),
-    );
-    return false;
-  }
-  await writeEnv(context, setEnvValues(envText, values));
-  for (const line of movedPortsReport(input)) {
-    deps.ui.info(line);
-  }
-  return true;
-}
-
-function appPortOf(context: Context, envText: string): PublishedPort {
-  return appPublishedPort({ ...envEntries(envText), ...context.deps.env });
+  const { deps, projectDir } = context;
+  return settlePorts({
+    deps,
+    envText: input.envText,
+    compose: input.ownDatabase
+      ? ""
+      : await readFile(join(projectDir, "docker-compose.yml"), "utf8"),
+    profiles: input.profiles,
+    dockerStarts: input.dockerStarts,
+    save: (text) => writeEnv(context, text),
+  });
 }
 
 async function startDocker(
   context: Context,
-  envText: string,
   profiles: string[],
 ): Promise<boolean> {
-  const { deps, projectDir } = context;
-  const compose = await readFile(
-    join(projectDir, "docker-compose.yml"),
-    "utf8",
-  );
-  const ports = [
-    appPortOf(context, envText),
-    ...publishedPorts(compose, {
-      profiles,
-      env: { ...envEntries(envText), ...deps.env },
-    }),
-  ];
-  if (!(await movePorts(context, envText, ports))) {
-    return false;
-  }
+  const { deps } = context;
   const info = await runQuiet(context, "docker", ["info"]);
   if (info.code !== 0) {
     deps.error(
@@ -362,10 +289,14 @@ function ownDatabaseOf(args: CreateCliArgs, answers: Answers): OwnDatabase {
   return args.install && !args.docker ? "unconfigured" : "none";
 }
 
+function hasJobs(answers: Answers): boolean {
+  return answers.modules.includes(JOBS_MODULE);
+}
+
 function jobsWithoutRedis(answers: Answers): boolean {
   return (
     answers.database.kind === "own" &&
-    answers.modules.includes(JOBS_MODULE) &&
+    hasJobs(answers) &&
     answers.redisUrl === null
   );
 }
@@ -486,6 +417,7 @@ async function setUp(
     adminPasswordFromEnv: adminPasswordFromEnv(deps),
     appUrl: DEFAULT_APP_URL,
     mailpitUrl: null,
+    hasJobs: hasJobs(answers),
   };
   const ownDatabase = answers.database.kind === "own";
   if (jobsWithoutRedis(answers)) {
@@ -493,14 +425,17 @@ async function setUp(
       `The jobs worker needs Redis: set REDIS_URL in .env (now ${DEFAULT_REDIS_URL}).`,
     );
   }
-  let failed = false;
-  if (answers.setup && !ownDatabase) {
-    outcome.dockerUp = await startDocker(context, envText, profiles);
+  const dockerStarts = answers.setup && !ownDatabase;
+  const portsSettled = await choosePorts(context, {
+    envText,
+    profiles,
+    ownDatabase,
+    dockerStarts,
+  });
+  let failed = !portsSettled;
+  if (dockerStarts && portsSettled) {
+    outcome.dockerUp = await startDocker(context, profiles);
     failed = !outcome.dockerUp;
-  } else {
-    failed = !(await movePorts(context, envText, [
-      appPortOf(context, envText),
-    ]));
   }
   if (args.git) {
     const init = await runQuiet(context, "git", ["init", "-q"]);
