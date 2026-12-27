@@ -222,6 +222,34 @@ describe("a one-time id in a percent-encoded address", () => {
       "from /accept-invitation/abc_def to /sign-in?redirect=%2Faccept-invitation%2Fabc_def today",
       "from /accept-invitation/[REDACTED] to /sign-in?redirect=%2Faccept-invitation%2F[REDACTED] today",
     ],
+    [
+      "/sign-in?redirect=%2Faccept-invitation%2Fabc%41def",
+      "/sign-in?redirect=%2Faccept-invitation%2F[REDACTED]",
+    ],
+    [
+      "/sign-in?redirect=%2Faccept-invitation%2Fabc_def%2Fnext",
+      "/sign-in?redirect=%2Faccept-invitation%2F[REDACTED]%2Fnext",
+    ],
+    [
+      "/sign-in?redirect=%2Freset-password%2Ftok123%3Fa%3D1",
+      "/sign-in?redirect=%2Freset-password%2F[REDACTED]%3Fa%3D1",
+    ],
+    [
+      "/sign-in?redirect=%2Faccept-invitation%2Fabc_def%23top",
+      "/sign-in?redirect=%2Faccept-invitation%2F[REDACTED]%23top",
+    ],
+    [
+      "/sign-in?redirect=%2Faccept-invitation%2Fabc_def%26tab%3D2",
+      "/sign-in?redirect=%2Faccept-invitation%2F[REDACTED]%26tab%3D2",
+    ],
+    [
+      "/sign-in?redirect=%2faccept-invitation%2fabc_def%2fnext",
+      "/sign-in?redirect=%2faccept-invitation%2f[REDACTED]%2fnext",
+    ],
+    [
+      "/sign-in?redirect=%2freset-password%2ftok123%3fa%3d1",
+      "/sign-in?redirect=%2freset-password%2f[REDACTED]%3fa%3d1",
+    ],
   ] as const;
 
   const PATTERNS = [
