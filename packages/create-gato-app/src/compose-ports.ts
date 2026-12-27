@@ -378,3 +378,20 @@ export function laterPortsReport(
   }
   return lines;
 }
+
+export function appPortReport(
+  app: PublishedPort,
+  settings: string[],
+  shellEnv: ShellEnv,
+): string[] {
+  const shell =
+    shellEnv.PORT === undefined
+      ? []
+      : ["Unset PORT in your shell: it wins over .env."];
+  return [
+    `Port ${app.port} (${portOwner(app)}) is already in use.`,
+    ...shell,
+    "Set a free port in .env before you run npm run dev:",
+    ...settings.map((setting) => `  ${setting}`),
+  ];
+}

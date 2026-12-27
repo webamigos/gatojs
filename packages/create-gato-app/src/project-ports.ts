@@ -1,5 +1,6 @@
 import type { CliDeps } from "./cli.js";
 import {
+  appPortReport,
   appPublishedPort,
   busyPortsReport,
   invalidShellPorts,
@@ -120,7 +121,9 @@ export async function settlePorts(input: {
     );
   }
   if (unresolved.includes(app)) {
-    deps.error(busyPortsReport([app], portSettings(plan, [app])).join("\n"));
+    deps.error(
+      appPortReport(app, portSettings(plan, [app]), shellEnv).join("\n"),
+    );
     return false;
   }
   return true;

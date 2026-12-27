@@ -61,7 +61,7 @@ function composeUp(profiles: string[], platform: NodeJS.Platform): string {
   const flags = profiles
     .map((profile) => `--profile ${shellQuote(profile, platform)} `)
     .join("");
-  return `docker compose ${flags}up -d`;
+  return `docker compose ${flags}up -d --wait`;
 }
 
 function openAppStep(outcome: Outcome): string {
