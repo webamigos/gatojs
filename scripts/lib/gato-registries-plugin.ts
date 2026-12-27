@@ -1,5 +1,3 @@
-import type { Plugin } from "vitest/config";
-
 const GENERATED_FILE = /\/src\/[^/]+\.generated\.ts$/;
 const CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 const CONFIG_OF_THE_TEST =
@@ -10,12 +8,12 @@ const CONFIG_OF_THE_TEST =
 export function gatoRegistriesPlugin() {
   return {
     name: "gato-registries",
-    enforce: "pre",
+    enforce: "pre" as const,
     transform(code: string, id: string) {
       return GENERATED_FILE.test(id.split("?")[0] ?? "") &&
         code.includes(CONFIG_IMPORT)
         ? { code: code.replace(CONFIG_IMPORT, CONFIG_OF_THE_TEST), map: null }
         : null;
     },
-  } satisfies Plugin;
+  };
 }
