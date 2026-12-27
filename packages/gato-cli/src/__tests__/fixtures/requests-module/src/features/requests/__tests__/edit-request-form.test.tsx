@@ -1,0 +1,282 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
+import type { OperationResult } from "@/shared/types/common";
+import { TestIntlProvider } from "@/test/intl";
+
+interface ShownRequest {
+  id: string;
+  title: string;
+  version: string;
+}
+
+type Save = (
+  input: ShownRequest,
+  confirmation?: unknown,
+) => Promise<OperationResult<unknown>>;
+
+const { save, toast, page } = vi.hoisted(() => ({
+  save: vi.fn(),
+  toast: { success: vi.fn(), error: vi.fn() },
+  page: { refresh: () => undefined as void },
+}));
+
+vi.mock("sonner", () => ({ toast }));
+vi.mock("@/i18n/routing", () => ({
+  useRouter: () => ({ refresh: () => page.refresh(), push: vi.fn() }),
+}));
+vi.mock("../services/commands/update-request-command", () => ({
+  updateRequestCommand: save,
+}));
+
+import { EditRequestForm } from "../components/edit-request-form";
+import { messages } from "./next-fixture";
+
+const ID = "0190a000-0000-7000-8000-000000000001";
+const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000000a";
+
+const LOADED = { id: ID, title: "Seeded", version: "2026-03-01T10:00:00.123Z" };
+const SAVED_BY_ANNA = {
+  id: ID,
+  title: "First",
+  version: "2026-03-01T10:05:00.000Z",
+};
+const SAVED_BY_MAREK = {
+  id: ID,
+  title: "Second",
+  version: "2026-03-01T10:10:00.000Z",
+};
+
+const CHANGED: OperationResult<unknown> = {
+  success: false,
+  code: "core.record-changed",
+  error: "Somebody saved this record first. Your changes are not saved.",
+};
+
+const command = vi.mocked(save as Save);
+
+let inDatabase: ShownRequest;
+
+function openPage({ serviceMode = false } = {}) {
+  const shown = () => (
+    <TestIntlProvider locale="en" messages={messages}>
+      <ServiceModeProvider
+        active={serviceMode}
+        organizationId={ORGANIZATION_ID}
+        organizationName="Acme"
+      >
+        <EditRequestForm request={{ ...inDatabase }} />
+      </ServiceModeProvider>
+    </TestIntlProvider>
+  );
+  const { rerender } = render(shown());
+  page.refresh = () => rerender(shown());
+  return userEvent.setup();
+}
+
+type User = ReturnType<typeof openPage>;
+
+function title(): HTMLElement {
+  return screen.getByRole("textbox", { name: "Title" });
+}
+
+async function typeAndSave(user: User, text: string): Promise<void> {
+  await user.clear(title());
+  await user.type(title(), text);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+}
+
+async function refusedBecauseAnnaWasFirst(): Promise<User> {
+  const user = openPage();
+  inDatabase = SAVED_BY_ANNA;
+  command.mockResolvedValue(CHANGED);
+  await typeAndSave(user, "Second");
+  await screen.findByRole("alert");
+  return user;
+}
+
+beforeEach(() => {
+  inDatabase = LOADED;
+  command.mockReset();
+});
+
+describe("EditRequestForm", () => {
+  it("sends the title with the version it was loaded with", async () => {
+    const user = openPage();
+    command.mockResolvedValue({ success: true });
+
+    expect(title()).toHaveValue("Seeded");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await typeAndSave(user, "First");
+
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+    expect(command.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      title: "First",
+      version: "2026-03-01T10:00:00.123Z",
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sends the next save with the version that came after its own save", async () => {
+    const user = openPage();
+    command.mockImplementation(async () => {
+      inDatabase = SAVED_BY_ANNA;
+      return { success: true };
+    });
+    await typeAndSave(user, "First");
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+
+    await typeAndSave(user, "Second");
+
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(2));
+    expect(command.mock.calls[1]?.[0]).toEqual({
+      id: ID,
+      title: "Second",
+      version: "2026-03-01T10:05:00.000Z",
+    });
+  });
+
+  it("does not take a newer version while the person types", async () => {
+    const user = openPage();
+    command.mockResolvedValue(CHANGED);
+    await user.clear(title());
+    await user.type(title(), "Second");
+
+    inDatabase = SAVED_BY_ANNA;
+    page.refresh();
+
+    expect(title()).toHaveValue("Second");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("alert");
+    expect(command.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      title: "Second",
+      version: "2026-03-01T10:00:00.123Z",
+    });
+  });
+});
+
+describe("EditRequestForm after somebody saved first", () => {
+  it("shows the notice, keeps the typed title and offers no way to save anyway", async () => {
+    const user = await refusedBecauseAnnaWasFirst();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Somebody saved this record first. Your changes are not saved.",
+    );
+    expect(title()).toHaveValue("Second");
+    expect(
+      screen
+        .getAllByRole("button")
+        .map((button) => button.textContent)
+        .sort(),
+    ).toEqual(["Load the current version", "Save"]);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(new Set(command.mock.calls.map(([{ version }]) => version))).toEqual(
+      new Set(["2026-03-01T10:00:00.123Z"]),
+    );
+    expect(title()).toHaveValue("Second");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("loads the current version on request, and then a save succeeds", async () => {
+    const user = await refusedBecauseAnnaWasFirst();
+
+    await user.click(
+      screen.getByRole("button", { name: "Load the current version" }),
+    );
+
+    await waitFor(() => expect(title()).toHaveValue("First"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(command).toHaveBeenCalledTimes(1);
+
+    command.mockImplementation(async () => {
+      inDatabase = SAVED_BY_MAREK;
+      return { success: true };
+    });
+    await typeAndSave(user, "Second");
+
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(2));
+    expect(command.mock.calls[1]?.[0]).toEqual({
+      id: ID,
+      title: "Second",
+      version: "2026-03-01T10:05:00.000Z",
+    });
+    await waitFor(() => expect(title()).toHaveValue("Second"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("loads the current version also when the page already had it", async () => {
+    const user = openPage();
+    command.mockResolvedValue(CHANGED);
+    await user.type(title(), " again");
+    inDatabase = SAVED_BY_ANNA;
+    page.refresh();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await user.click(
+      await screen.findByRole("button", { name: "Load the current version" }),
+    );
+
+    await waitFor(() => expect(title()).toHaveValue("First"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});
+
+describe("EditRequestForm after another failure", () => {
+  it("says that a deleted request was not found, without the notice", async () => {
+    const user = openPage();
+    command.mockResolvedValue({
+      success: false,
+      code: "core.record-not-found",
+      error: "The record was not found",
+    });
+
+    await typeAndSave(user, "Second");
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("The record was not found"),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(title()).toHaveValue("Second");
+  });
+
+  it("keeps the typed title when the connection fails", async () => {
+    const user = openPage();
+    command.mockRejectedValue(new Error("offline"));
+
+    await typeAndSave(user, "Second");
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Connection error. Please try again.",
+      ),
+    );
+    expect(title()).toHaveValue("Second");
+  });
+});
+
+describe("EditRequestForm in service mode", () => {
+  it("saves nothing after Cancel and sends the confirmation after Change", async () => {
+    const user = openPage({ serviceMode: true });
+    command.mockResolvedValue({ success: true });
+
+    await typeAndSave(user, "First");
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(command).not.toHaveBeenCalled();
+    expect(title()).toHaveValue("First");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("button", { name: "Change" }));
+
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+    expect(command.mock.calls[0]).toEqual([
+      { id: ID, title: "First", version: "2026-03-01T10:00:00.123Z" },
+      { serviceModeConfirmed: true, organizationId: ORGANIZATION_ID },
+    ]);
+  });
+});

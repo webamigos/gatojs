@@ -18,7 +18,7 @@ function errorsOf(messages: Record<string, unknown>): Record<string, unknown> {
 }
 
 describe("core error codes", () => {
-  it("lists exactly the twelve core codes", () => {
+  it("lists exactly the fourteen core codes", () => {
     expect([...CORE_ERROR_CODES].sort()).toEqual([
       "core.denied",
       "core.external-bad-response",
@@ -30,6 +30,8 @@ describe("core error codes", () => {
       "core.external-unavailable",
       "core.impersonation-blocked",
       "core.invalid-input",
+      "core.record-changed",
+      "core.record-not-found",
       "core.service-mode-confirmation-required",
       "core.session-expired",
     ]);
@@ -112,6 +114,18 @@ describe("core error codes", () => {
       "core.external-bad-response",
       "Usługa zwróciła nieoczekiwaną odpowiedź.",
     ],
+    [
+      "en",
+      "core.record-changed",
+      "Somebody saved this record first. Your changes are not saved.",
+    ],
+    ["en", "core.record-not-found", "The record was not found"],
+    [
+      "pl",
+      "core.record-changed",
+      "Ktoś zapisał ten rekord wcześniej. Twoje zmiany nie są zapisane.",
+    ],
+    ["pl", "core.record-not-found", "Nie znaleziono rekordu"],
   ])("%s message of %s is %s", (locale, code, text) => {
     const core = readJson(`src/app/messages/${locale}.json`).core as Record<
       string,
