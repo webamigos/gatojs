@@ -3,7 +3,8 @@ import { logger } from "@/shared/lib/logger";
 
 export const RESERVED_POOL_CONNECTIONS = 2;
 
-export type JobSlots = number | { concurrency: number; dbConnections?: number };
+export type JobSlots =
+  number | { concurrency: number; dbConnections?: number; chosen?: boolean };
 
 // WHY: the totals count database connections, because they are compared with the pool budget.
 export interface WorkerConcurrencyPlan {
@@ -12,6 +13,7 @@ export interface WorkerConcurrencyPlan {
   totalEffective: number;
   clamped: boolean;
   budgetBelowQueueCount: boolean;
+  cutJobs: string[];
   jobs: Record<string, { requested: number; effective: number }>;
 }
 
@@ -23,15 +25,17 @@ interface SlotRequest {
   name: string;
   requested: number;
   dbConnections: number | undefined;
+  chosen: boolean;
 }
 
 function slotRequest([name, slots]: [string, JobSlots]): SlotRequest {
   return typeof slots === "number"
-    ? { name, requested: slots, dbConnections: undefined }
+    ? { name, requested: slots, dbConnections: undefined, chosen: false }
     : {
         name,
         requested: slots.concurrency,
         dbConnections: slots.dbConnections,
+        chosen: slots.chosen ?? false,
       };
 }
 
@@ -64,6 +68,9 @@ export function planWorkerConcurrency(input: {
     ),
     clamped,
     budgetBelowQueueCount: requests.length > budget,
+    cutJobs: planned
+      .filter((job) => job.chosen && job.effective < job.requested)
+      .map((job) => job.name),
     jobs: Object.fromEntries(
       planned.map(({ name, requested, effective }) => [
         name,
@@ -78,10 +85,11 @@ export function logConcurrencyPlan(
   log: Logger = logger,
 ): void {
   log.info("worker concurrency plan", { plan });
-  if (plan.clamped) {
+  if (plan.cutJobs.length > 0) {
     log.warn("worker concurrency clamped to the database pool", {
       budget: plan.budget,
       totalRequested: plan.totalRequested,
+      jobs: plan.cutJobs,
     });
   }
   if (plan.budgetBelowQueueCount) {

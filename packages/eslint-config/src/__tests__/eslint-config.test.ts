@@ -141,6 +141,91 @@ describe.each(["base", "next", "node"] as const)(
   },
 );
 
+const UNUSED = "@typescript-eslint/no-unused-vars";
+
+describe.each([
+  { name: "base", severity: 2 },
+  { name: "next", severity: 1 },
+  { name: "node", severity: 2 },
+] as const)("unused names in the $name config", ({ name, severity }) => {
+  it.each([
+    [
+      "an argument _props",
+      "export function f(_props: { a: string }) {\n  return 1;\n}\n",
+    ],
+    [
+      "a key taken out of an object as _omitted",
+      [
+        "const source = { a: 1, b: 2 };",
+        "const { a: _omitted, ...rest } = source;",
+        "export { rest };",
+        "",
+      ].join("\n"),
+    ],
+    ["a variable _unused", "const _unused = 1;\nexport {};\n"],
+    [
+      "a caught _error",
+      [
+        "export function f(run: () => number) {",
+        "  try {",
+        "    return run();",
+        "  } catch (_error) {",
+        "    return 0;",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    ],
+  ])(
+    "says nothing about %s",
+    async (_label, code) => {
+      expect(await reports(name, code, "src/a.ts")).toEqual([]);
+    },
+    SLOW,
+  );
+
+  it.each([
+    [
+      "an argument props",
+      "export function f(props: { a: string }) {\n  return 1;\n}\n",
+      1,
+    ],
+    [
+      "an argument with an underscore inside",
+      "export function f(first_name: string) {\n  return 1;\n}\n",
+      1,
+    ],
+    ["a variable unused", "const unused = 1;\nexport {};\n", 1],
+    [
+      "a variable with an underscore inside",
+      "const not_used = 1;\nexport {};\n",
+      1,
+    ],
+    [
+      "a caught error",
+      [
+        "export function f(run: () => number) {",
+        "  try {",
+        "    return run();",
+        "  } catch (caught_error) {",
+        "    return 0;",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+      4,
+    ],
+  ])(
+    "still reports %s at the level of today",
+    async (_label, code, line) => {
+      expect(await reports(name, code, "src/a.ts")).toEqual([
+        { ruleId: UNUSED, line, severity },
+      ]);
+    },
+    SLOW,
+  );
+});
+
 describe.each(["base", "next", "node"] as const)("%s config rules", (name) => {
   it(
     "allows a loose comparison with null",

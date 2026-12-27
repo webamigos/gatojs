@@ -53,6 +53,23 @@ export const typescriptRules = {
   ],
 };
 
+const onPurpose = "^_";
+
+export function unusedNames(severity) {
+  return {
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        severity,
+        {
+          argsIgnorePattern: onPurpose,
+          varsIgnorePattern: onPurpose,
+          caughtErrorsIgnorePattern: onPurpose,
+        },
+      ],
+    },
+  };
+}
+
 export function restrictedSyntax(extra = []) {
   const anywhere = [...errorNameFromClassName, ...extra];
   return [

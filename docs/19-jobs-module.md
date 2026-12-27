@@ -102,7 +102,7 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
 | `JOBS_PREFIX`              | the project slug | Key prefix in Redis (`[a-z0-9_-]+`); keeps apps that share one Redis apart. Heartbeats live under `<prefix>:workers:`.                          |
 | `JOBS_SHUTDOWN_TIMEOUT_MS` | `25000`          | How long the worker waits for jobs in flight on shutdown before aborting them. Keep it under the platform's grace period.                       |
 | `JOBS_WORKER_PORT`         | `3100`           | Port of `/health` and the dashboard.                                                                                                            |
-| `JOBS_DB_POOL_MAX`         | `20`             | The worker's Prisma pool. At boot the worker clamps job concurrency to this budget and logs the plan (a clamp at `warn`).                       |
+| `JOBS_DB_POOL_MAX`         | `20`             | The worker's Prisma pool. At boot the worker clamps job concurrency to this budget and warns when it cut a number you chose.                    |
 | `JOBS_MAX_ENVELOPE_BYTES`  | `65536`          | Largest job envelope (UTF-8 bytes of its JSON); a bigger one fails the enqueue with a `JobPayloadError`. Put big input in a table or `uploads`. |
 | `JOBS_DASHBOARD_USER`      | empty            | Dashboard Basic Auth user. Set together with the password or not at all.                                                                        |
 | `JOBS_DASHBOARD_PASSWORD`  | empty            | Dashboard password, at least 16 characters. Both empty: no dashboard.                                                                           |
@@ -127,6 +127,8 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
   `audit-logs`, `jobs`, `uploads` and `webhooks` modules have 14 queues that need at least 15 connections
   (`webhooks.deliver` counts as 2), which leaves room for 3 jobs of your project. Raise the variable by one for every
   job after that; with more queues than budget the worker logs `JOBS_DB_POOL_MAX is too small`.
+  The plan is always in the log at `info`. The warning names the jobs that got less than their own `concurrency`, or less
+  than a `JOBS_CONCURRENCY` above 5; a cut of the default alone is not a warning.
   A job that declares `dbConnections` (`webhooks.deliver`: 20 slots, 2 connections) keeps its `concurrency` and counts
   only its declared connections, so in the logged plan the totals are connections and `jobs` lists slots.
   With `webhooks`, set `JOBS_DB_POOL_MAX` above 20: a burst of deliveries of one organization can hold a connection in
@@ -151,21 +153,25 @@ visible and every 30 seconds in a hidden tab.
   mode of a separate worker service. When Redis cannot be reached the page shows "Redis is unreachable: queue counts, failed jobs and workers are unavailable" instead of the no-worker warning.
 - **Queues.** Waiting, active, delayed, failed and completed counts per job.
 - **Schedules.** Each app-wide schedule with its cron, timezone, enabled state and the next run in its zone and in UTC, and
-  a "Run now" button. Organization schedules show how many organizations are due in the next hour.
+  a "Run now" button. Organization schedules show how many organizations are due in the next hour, and a
+  "Run now for Acme" button that runs the schedule once, only for the organization that is active in the admin's session.
 - **Outbox.** Pending rows, the age of the oldest pending row, rows with 10 or more failed dispatches (terminal: the relay
   gave up) and rows for jobs no running worker knows.
 - **Failed jobs.** The last 50 failed jobs with the job name, organization, attempts, time and the failure reason cut to
   500 characters, and a "Retry" button. No payloads and no stack traces.
 
-The two buttons are commands, `jobs.retry` and `jobs.run-now`. They are `global-admin` commands: they act on the
-platform's queue, so there is no service-mode dialog, and **every attempt that reaches the command is audited** with one
-row, `job.retried` or `job.triggered` (channel `WEB`, the admin as user, in the admin's active organization):
+The buttons are two commands, `jobs.retry` and `jobs.run-now`. They are `global-admin` commands. In service mode both ask
+for the confirmation first. **Every attempt that reaches the command is audited** with one row,
+`job.retried` or `job.triggered` (channel `WEB`, the admin as user, in the admin's active organization):
 
 - success: `{ outcome: "succeeded", job, jobId, scheduleId? }`;
-- refusal: `{ outcome: "refused", code }` with `code` one of `not-found`, `not-failed`, `schedule-disabled` or
-  `unknown-job`, shown to the admin as a failure message (for example "The job is no longer failed").
+- refusal: `{ outcome: "refused", code }` with `code` one of `not-found`, `not-failed`, `schedule-disabled`,
+  `organization-switched` or `unknown-job`, shown to the admin as a failure message (for example "The job is no longer failed").
 - `jobs.run-now` enqueues the schedule's job with the admin as actor, so rows the job writes are attributed to them.
-  It applies to app-wide schedules only; an organization schedule is rejected as `unknown-job`.
+  An organization schedule runs for the active organization only, never for all of them. The page also sends the
+  organization that the button names (`shownOrganizationId`); when another organization is active by then (an old tab),
+  the command refuses with `organization-switched` and enqueues nothing. Without that field the input is invalid:
+  nothing is enqueued and nothing is audited. The manual run does not replace the planned one.
 - `jobs.retry` re-runs the failed job's original envelope and clears its failure report, so a job that fails again is
   reported again through `jobs.failed`.
 - A non-admin is stopped by the command's access guard before it runs; that is logged at `warn`, not audited.
@@ -252,7 +258,8 @@ Pending rows are never deleted automatically; dispatched rows older than 7 days 
    slot that falls into a skipped DST hour.
    In the handler, `ctx.timezone` is the organization's timezone, else the app default (`timezone` in
    `src/gato.config.ts`), else UTC; in a system job it is the zone of the schedule that started it, else the app default,
-   else UTC. "Run now" in `/admin/jobs` carries no schedule, so a system job started there gets the app default.
+   else UTC. "Run now" in `/admin/jobs` carries no schedule, so a system job started there gets the app default; an
+   organization job started there gets the timezone of its organization.
 5. A schedule removed from the config or disabled is removed from Redis when the worker starts; a restart cannot revive it.
 
 **Draining before a deploy.** There is no pause switch. Send `SIGTERM` (every platform does on deploy): `/health`

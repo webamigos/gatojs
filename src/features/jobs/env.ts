@@ -16,6 +16,8 @@ export interface JobsEnv {
   JOBS_MAX_ENVELOPE_BYTES: number;
 }
 
+export const DEFAULT_JOBS_CONCURRENCY = 5;
+
 const REDIS_URL_REQUIRED =
   "REDIS_URL is required when the jobs module is enabled";
 const REDIS_URL_SCHEME = "must be a redis:// or rediss:// URL";
@@ -86,7 +88,7 @@ function urlHasPassword(url: string): boolean {
 const fields = z.object({
   REDIS_URL: redisUrlField,
   REDIS_PASSWORD: optionalText,
-  JOBS_CONCURRENCY: positiveInteger(5),
+  JOBS_CONCURRENCY: positiveInteger(DEFAULT_JOBS_CONCURRENCY),
   JOBS_PREFIX: prefixField,
   JOBS_SHUTDOWN_TIMEOUT_MS: positiveInteger(25000),
   JOBS_WORKER_PORT: portNumber(3100),

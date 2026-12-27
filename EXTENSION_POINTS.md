@@ -142,7 +142,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
 | `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
-| `jobs.run-now` | jobs | stable | Enqueue an app-wide schedule's job now from the admin page; global admins only, audited |
+| `jobs.run-now` | jobs | stable | Enqueue a schedule's job now from the admin page, an organization schedule for the active organization only; global admins only, audited |
 | `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |
 | `organizations.resend-invitation` | organizations | experimental | Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |

@@ -47,6 +47,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 3,
       clamped: true,
       budgetBelowQueueCount: false,
+      cutJobs: [],
       jobs: {
         a: { requested: 5, effective: 1 },
         b: { requested: 5, effective: 1 },
@@ -64,6 +65,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 5,
       clamped: false,
       budgetBelowQueueCount: false,
+      cutJobs: [],
       jobs: {
         a: { requested: 3, effective: 3 },
         b: { requested: 2, effective: 2 },
@@ -80,6 +82,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 5,
       clamped: false,
       budgetBelowQueueCount: false,
+      cutJobs: [],
       jobs: {
         a: { requested: 3, effective: 3 },
         b: { requested: 2, effective: 2 },
@@ -96,6 +99,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 2,
       clamped: true,
       budgetBelowQueueCount: true,
+      cutJobs: [],
       jobs: {
         a: { requested: 4, effective: 1 },
         b: { requested: 4, effective: 1 },
@@ -112,6 +116,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 2,
       clamped: false,
       budgetBelowQueueCount: false,
+      cutJobs: [],
       jobs: {
         a: { requested: 1, effective: 1 },
         b: { requested: 1, effective: 1 },
@@ -128,6 +133,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 9,
       clamped: true,
       budgetBelowQueueCount: false,
+      cutJobs: [],
       jobs: {
         a: { requested: 10, effective: 5 },
         b: { requested: 5, effective: 2 },
@@ -144,6 +150,7 @@ describe("planWorkerConcurrency", () => {
         totalEffective: 1,
         clamped: true,
         budgetBelowQueueCount: true,
+        cutJobs: [],
         jobs: { a: { requested: 1, effective: 1 } },
       },
     );
@@ -156,6 +163,7 @@ describe("planWorkerConcurrency", () => {
       totalEffective: 0,
       clamped: false,
       budgetBelowQueueCount: false,
+      cutJobs: [],
       jobs: {},
     });
   });
@@ -200,6 +208,7 @@ describe("logConcurrencyPlan", () => {
     totalEffective: 5,
     clamped: false,
     budgetBelowQueueCount: false,
+    cutJobs: [],
     jobs: {
       a: { requested: 3, effective: 3 },
       b: { requested: 2, effective: 2 },
@@ -217,61 +226,116 @@ describe("logConcurrencyPlan", () => {
     expect(JSON.stringify(log.entries[0]?.attributes)).toContain('"budget":8');
   });
 
-  it("adds a warning when the plan was clamped", () => {
+  const clampedDefaults: WorkerConcurrencyPlan = {
+    budget: 3,
+    totalRequested: 11,
+    totalEffective: 3,
+    clamped: true,
+    budgetBelowQueueCount: false,
+    cutJobs: [],
+    jobs: {
+      a: { requested: 5, effective: 1 },
+      b: { requested: 5, effective: 1 },
+      c: { requested: 1, effective: 1 },
+    },
+  };
+
+  it("does not warn when the pool cut only numbers that nobody chose", () => {
     const log = recordingLogger();
 
-    logConcurrencyPlan(
-      {
-        budget: 3,
-        totalRequested: 11,
-        totalEffective: 3,
-        clamped: true,
-        budgetBelowQueueCount: false,
-        jobs: {
-          a: { requested: 5, effective: 1 },
-          b: { requested: 5, effective: 1 },
-          c: { requested: 1, effective: 1 },
-        },
-      },
-      log,
-    );
+    logConcurrencyPlan(clampedDefaults, log);
 
     expect(
       log.entries.map((entry) => [entry.level, entry.message]),
-    ).toStrictEqual([
-      ["info", "worker concurrency plan"],
-      ["warn", "worker concurrency clamped to the database pool"],
-    ]);
+    ).toStrictEqual([["info", "worker concurrency plan"]]);
+    expect(log.entries[0]?.attributes).toStrictEqual({ plan: clampedDefaults });
   });
 
-  it("adds an error naming JOBS_DB_POOL_MAX when the budget is below the queue count", () => {
+  it("warns once with the names of the jobs whose own number was cut", () => {
     const log = recordingLogger();
 
-    logConcurrencyPlan(
-      {
-        budget: 1,
-        totalRequested: 8,
-        totalEffective: 2,
-        clamped: true,
-        budgetBelowQueueCount: true,
-        jobs: {
-          a: { requested: 4, effective: 1 },
-          b: { requested: 4, effective: 1 },
-        },
-      },
-      log,
-    );
+    logConcurrencyPlan({ ...clampedDefaults, cutJobs: ["a", "b"] }, log);
 
     expect(
       log.entries.map((entry) => [entry.level, entry.message]),
     ).toStrictEqual([
       ["info", "worker concurrency plan"],
       ["warn", "worker concurrency clamped to the database pool"],
-      [
-        "error",
-        "JOBS_DB_POOL_MAX is too small for the number of job queues; raise JOBS_DB_POOL_MAX",
-      ],
     ]);
+    expect(log.entries[1]?.attributes).toStrictEqual({
+      budget: 3,
+      totalRequested: 11,
+      jobs: ["a", "b"],
+    });
+  });
+
+  it.each([
+    [[], ["info", "error"]],
+    [["a"], ["info", "warn", "error"]],
+  ])(
+    "adds an error naming JOBS_DB_POOL_MAX when the budget is below the queue count and the cut jobs are %j",
+    (cutJobs, levels) => {
+      const log = recordingLogger();
+
+      logConcurrencyPlan(
+        {
+          budget: 1,
+          totalRequested: 8,
+          totalEffective: 2,
+          clamped: true,
+          budgetBelowQueueCount: true,
+          cutJobs,
+          jobs: {
+            a: { requested: 4, effective: 1 },
+            b: { requested: 4, effective: 1 },
+          },
+        },
+        log,
+      );
+
+      expect(log.entries.map((entry) => entry.level)).toStrictEqual(levels);
+      expect(log.entries.at(-1)?.message).toBe(
+        "JOBS_DB_POOL_MAX is too small for the number of job queues; raise JOBS_DB_POOL_MAX",
+      );
+    },
+  );
+});
+
+describe("planWorkerConcurrency names the jobs whose chosen number was cut", () => {
+  it("lists only chosen jobs that got less than they asked for", () => {
+    const plan = planWorkerConcurrency({
+      poolMax: 12,
+      jobs: {
+        "chosen.cut": { concurrency: 10, chosen: true },
+        "chosen.kept": { concurrency: 1, chosen: true },
+        "default.cut": { concurrency: 5, chosen: false },
+        "unknown.cut": { concurrency: 5 },
+        "number.cut": 5,
+      },
+    });
+
+    expect(plan.jobs).toStrictEqual({
+      "chosen.cut": { requested: 10, effective: 3 },
+      "chosen.kept": { requested: 1, effective: 1 },
+      "default.cut": { requested: 5, effective: 1 },
+      "unknown.cut": { requested: 5, effective: 1 },
+      "number.cut": { requested: 5, effective: 1 },
+    });
+    expect(plan.cutJobs).toStrictEqual(["chosen.cut"]);
+  });
+
+  it("does not list a chosen job that keeps its slots because it holds few connections", () => {
+    const plan = planWorkerConcurrency({
+      poolMax: 10,
+      jobs: {
+        deliver: { concurrency: 20, dbConnections: 2, chosen: true },
+        other: { concurrency: 10, chosen: false },
+      },
+    });
+
+    expect(plan.clamped).toBe(true);
+    expect(plan.jobs.deliver).toStrictEqual({ requested: 20, effective: 20 });
+    expect(plan.cutJobs).toStrictEqual([]);
   });
 });
 

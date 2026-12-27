@@ -53,20 +53,26 @@ function key(overrides: Partial<ApiKeyRow>): ApiKeyRow {
   };
 }
 
-function renderKeys({
-  keys = [key({}), key({ id: QUIET_KEY, name: "Warehouse" })],
-  usage = { [BUSY_KEY]: { calls: 42, limited: true } },
-  impersonating = false,
-  locale = "en",
-}: {
+const USAGE = { [BUSY_KEY]: { calls: 42, limited: true } };
+
+interface Shown {
   keys?: ApiKeyRow[];
   usage?: Record<string, { calls: number; limited: boolean }> | null;
   impersonating?: boolean;
   locale?: "en" | "pl";
-} = {}) {
-  render(
+  timezone?: string;
+}
+
+function list({
+  keys = [key({}), key({ id: QUIET_KEY, name: "Warehouse" })],
+  usage = USAGE,
+  impersonating = false,
+  locale = "en",
+  timezone = "UTC",
+}: Shown = {}) {
+  return (
     <TestIntlProvider locale={locale} messages={MESSAGES[locale]}>
-      <TimezoneProvider timezone="UTC">
+      <TimezoneProvider timezone={timezone}>
         <ServiceModeProvider
           active={false}
           organizationId="org-7"
@@ -79,8 +85,12 @@ function renderKeys({
           />
         </ServiceModeProvider>
       </TimezoneProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderKeys(shown?: Shown) {
+  return render(list(shown));
 }
 
 function rowOf(name: string) {
@@ -175,6 +185,38 @@ describe("the calls in the list of keys when they are not known", () => {
   });
 });
 
+describe("the mounted list of keys", () => {
+  const used = [key({ lastUsedAt: new Date("2027-01-15T23:30:00.000Z") })];
+
+  it("shows new counts after a refresh", () => {
+    const { rerender } = renderKeys();
+
+    rerender(list({ usage: { [BUSY_KEY]: { calls: 43, limited: false } } }));
+
+    expect(rowOf("CRM").getByText("43")).toBeVisible();
+    expect(rowOf("CRM").queryByText("Limited")).not.toBeInTheDocument();
+  });
+
+  it("changes its headers, labels and dates with the language", () => {
+    const { rerender } = renderKeys({ keys: used });
+    expect(rowOf("CRM").getByText("1/15/27, 11:30 PM")).toBeVisible();
+
+    rerender(list({ keys: used, locale: "pl" }));
+
+    expect(screen.getByRole("columnheader", { name: "Nazwa" })).toBeVisible();
+    expect(rowOf("CRM").getByText("Aktywny")).toBeVisible();
+    expect(rowOf("CRM").getByText("15.01.2027, 23:30")).toBeVisible();
+  });
+
+  it("changes its dates with the timezone of the organization", () => {
+    const { rerender } = renderKeys({ keys: used });
+
+    rerender(list({ keys: used, timezone: "Europe/Warsaw" }));
+
+    expect(rowOf("CRM").getByText("1/16/27, 12:30 AM")).toBeVisible();
+  });
+});
+
 describe("the list of keys sorted by calls", () => {
   it("compares numbers, with 0 for a key without calls", async () => {
     const user = userEvent.setup();
@@ -207,44 +249,62 @@ describe("the list of keys sorted by calls", () => {
 });
 
 describe("the Activity link of a key", () => {
+  async function openMenu(name: string) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name }));
+    await screen.findByRole("menu");
+  }
+
   it.each([
-    ["en", "Activity: CRM integration", "Activity"],
-    ["pl", "Aktywność: CRM integration", "Aktywność"],
+    ["en", "Key actions: CRM integration", "Activity"],
+    ["pl", "Akcje klucza: CRM integration", "Aktywność"],
   ] as const)(
-    "has a name with the key and a short text in %s",
-    (locale, name, text) => {
+    "is in the menu that is named with the key in %s",
+    async (locale, menu, text) => {
       renderKeys({ keys: [key({ name: "CRM integration" })], locale });
 
-      const link = screen.getByRole("link", { name });
+      await openMenu(menu);
+
+      const link = screen.getByRole("menuitem", { name: text });
       expect(link.textContent).toBe(text);
     },
   );
 
-  it("opens the page of its own key", () => {
+  it.each([
+    ["CRM", "/api-keys/0190a000-0000-7000-8000-0000000000c1"],
+    ["Warehouse", "/api-keys/0190a000-0000-7000-8000-0000000000c2"],
+  ])("opens the page of its own key %s", async (name, href) => {
     renderKeys();
 
-    expect(
-      rowOf("CRM").getByRole("link", { name: "Activity: CRM" }),
-    ).toHaveAttribute("href", "/api-keys/0190a000-0000-7000-8000-0000000000c1");
-    expect(
-      rowOf("Warehouse").getByRole("link", { name: "Activity: Warehouse" }),
-    ).toHaveAttribute("href", "/api-keys/0190a000-0000-7000-8000-0000000000c2");
+    await openMenu(`Key actions: ${name}`);
+
+    expect(screen.getByRole("menuitem", { name: "Activity" })).toHaveAttribute(
+      "href",
+      href,
+    );
   });
 
   it.each([
     ["revoked", { revokedAt: new Date("2027-01-02T00:00:00.000Z") }],
     ["expired", { expiresAt: new Date("2020-01-02T00:00:00.000Z") }],
-  ])("is there for a key that is %s", (_name, state) => {
+  ])("is there for a key that is %s", async (_name, state) => {
     renderKeys({ keys: [key(state)] });
 
-    expect(screen.getByRole("link", { name: "Activity: CRM" })).toBeVisible();
+    await openMenu("Key actions: CRM");
+
+    expect(screen.getByRole("menuitem", { name: "Activity" })).toBeVisible();
   });
 
-  it("works while Revoke does not, during impersonation", () => {
+  it("works while Revoke does not, during impersonation", async () => {
     renderKeys({ keys: [key({})], impersonating: true });
 
-    expect(screen.getByRole("button", { name: "Revoke" })).toBeDisabled();
-    const link = screen.getByRole("link", { name: "Activity: CRM" });
+    await openMenu("Key actions: CRM");
+
+    expect(screen.getByRole("menuitem", { name: "Revoke" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    const link = screen.getByRole("menuitem", { name: "Activity" });
     expect(link).toHaveAttribute(
       "href",
       "/api-keys/0190a000-0000-7000-8000-0000000000c1",
