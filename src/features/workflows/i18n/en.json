@@ -4,7 +4,10 @@
     "status-changed": "The status has changed in the meantime. Check it and try again",
     "transition-not-allowed": "This change is not possible in the current status",
     "reason-required": "Enter a reason",
-    "reason-too-long": "The reason can have at most 1,000 characters"
+    "reason-too-long": "The reason can have at most 1,000 characters",
+    "already-approved": "You have already approved this",
+    "approval-not-needed": "Your approval is not needed here",
+    "record-changed": "The record has changed in the meantime. Check it and try again"
   },
   "change-status": "Change status",
   "change-status-of": "Change status: {record}",
@@ -20,5 +23,6 @@
   "actor-system": "System",
   "actor-deleted": "Deleted account",
   "support-badge": "Support",
-  "action-status-changed": "Status changed"
+  "action-status-changed": "Status changed",
+  "action-approval-recorded": "Approval recorded"
 }

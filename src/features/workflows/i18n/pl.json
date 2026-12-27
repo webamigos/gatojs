@@ -4,7 +4,10 @@
     "status-changed": "Status zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie",
     "transition-not-allowed": "Tej zmiany nie można wykonać w obecnym statusie",
     "reason-required": "Podaj powód",
-    "reason-too-long": "Powód może mieć najwyżej 1000 znaków"
+    "reason-too-long": "Powód może mieć najwyżej 1000 znaków",
+    "already-approved": "Już to zatwierdzono z Twojego konta",
+    "approval-not-needed": "Twoje zatwierdzenie nie jest tu potrzebne",
+    "record-changed": "Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie"
   },
   "change-status": "Zmień status",
   "change-status-of": "Zmień status: {record}",
@@ -20,5 +23,6 @@
   "actor-system": "System",
   "actor-deleted": "Usunięte konto",
   "support-badge": "Wsparcie",
-  "action-status-changed": "Zmiana statusu"
+  "action-status-changed": "Zmiana statusu",
+  "action-approval-recorded": "Zapisano zatwierdzenie"
 }
