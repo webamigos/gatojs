@@ -110,6 +110,17 @@ describe("a worker whose port is taken", () => {
 });
 
 describe("another network error at the start", () => {
+  it("keeps its own message when the worker may not listen on the port", () => {
+    const denied = Object.assign(
+      new Error("listen EACCES: permission denied 0.0.0.0:80"),
+      { code: "EACCES", syscall: "listen", address: "0.0.0.0", port: 80 },
+    );
+
+    expect(describeStartupError(denied)).toBe(
+      "listen EACCES: permission denied 0.0.0.0:80",
+    );
+  });
+
   it.each(["connect", "bind", undefined])(
     "with a used address in the call %s is not said to be the port of the worker",
     (syscall) => {
