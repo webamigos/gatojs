@@ -22,6 +22,8 @@ export const IMPERSONATION_BLOCKED_PATHS: readonly string[] = [
   "/organization/delete",
   "/organization/leave",
   "/organization/update-member-role",
+  "/organization/remove-member",
+  "/organization/cancel-invitation",
   "/organization/invite-member",
   "/organization/create-role",
   "/organization/update-role",

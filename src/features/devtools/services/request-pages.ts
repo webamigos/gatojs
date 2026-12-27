@@ -1,5 +1,6 @@
+import { setWithinBound } from "./bounded-map";
+
 const PAGES_KEY = Symbol.for("gatojs.devtools.requestPages");
-const MAX_TRACKED_REQUESTS = 200;
 
 const NO_REQUEST = Object.freeze({});
 
@@ -52,12 +53,7 @@ export function rememberRequestPage(
   requestId: string,
   page: string | null,
 ): void {
-  const tracked = pages();
-  tracked.set(requestId, page);
-  if (tracked.size > MAX_TRACKED_REQUESTS) {
-    const oldest = tracked.keys().next().value as string;
-    tracked.delete(oldest);
-  }
+  setWithinBound(pages(), requestId, page);
 }
 
 export function forgetRequestPage(requestId: string): void {

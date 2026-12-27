@@ -154,6 +154,7 @@ describe("devtools stream client", () => {
     source().emit("hello", { epoch: "e1", lastSeq: 0 });
     source().emit("entry", entry(1), "e1:1");
     source().emit("entry", entry(2, "event"), "e1:2");
+    await vi.advanceTimersByTimeAsync(100);
 
     const snapshot = store.snapshot();
     expect(snapshot.epoch).toBe("e1");
@@ -179,6 +180,7 @@ describe("devtools stream client", () => {
     });
     source().emit("entry", entry(1), "e2:1");
     source().emit("entry", entry(2), "e2:2");
+    await vi.advanceTimersByTimeAsync(100);
     expect(store.snapshot().entries.map((item) => item.seq)).toEqual([1, 2]);
     expect(store.snapshot().epoch).toBe("e2");
     expect(store.snapshot().lastSeq).toBe(2);
@@ -190,6 +192,7 @@ describe("devtools stream client", () => {
     source().emit("entry", entry(1), "e1:1");
 
     expect(() => source().emit("entry", "{not json", "e1:2")).not.toThrow();
+    await vi.advanceTimersByTimeAsync(100);
 
     expect(store.snapshot().entries.map((item) => item.seq)).toEqual([1]);
   });

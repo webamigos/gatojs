@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { useEntries } from "../../use-entries";
 import { JsonTree } from "../json-tree";
 import { selectedRowRef } from "../scroll-selected-row";
 import { TabEmpty } from "../tab-empty";
+import { WindowedRows } from "../windowed-rows";
 import { SqlText } from "./sql-text";
 
 const COPIED_FOR_MS = 2000;
@@ -132,7 +133,7 @@ export function DatabaseTab() {
   const tEntries = useTranslations("entries");
   const entries = useEntries();
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
-  const rows = databaseRows(entries);
+  const rows = useMemo(() => databaseRows(entries), [entries]);
   const refused = refusalCount(entries);
 
   if (rows.length === 0) {
@@ -163,51 +164,58 @@ export function DatabaseTab() {
         </div>
       ) : null}
       <div className="grid h-full min-h-0 flex-1 gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <ul className="flex min-h-0 min-w-0 flex-col divide-y divide-border overflow-auto">
-          {rows.map((row) => (
-            <li key={row.seq} data-tone={row.tone} className="min-w-0">
-              <button
-                ref={selectedRowRef(row.seq === selectedSeq)}
-                type="button"
-                aria-pressed={row.seq === selectedSeq}
-                onClick={() => setSelectedSeq(row.seq)}
-                className={cn(
-                  "flex w-full min-w-0 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-                  row.seq === selectedSeq && "bg-muted",
-                )}
-              >
-                <span
-                  className={
-                    row.tone === "error"
-                      ? "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-destructive"
-                      : "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-foreground"
-                  }
-                >
-                  {row.sql === null ? (
-                    row.title
-                  ) : (
-                    <SqlText sql={shortenSql(row.sql)} />
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <WindowedRows
+            rows={rows}
+            chosenSeq={selectedSeq}
+            onMove={setSelectedSeq}
+            className="flex min-h-0 min-w-0 flex-col divide-y divide-border overflow-auto"
+          >
+            {(row) => (
+              <li key={row.seq} data-tone={row.tone} className="min-w-0">
+                <button
+                  ref={selectedRowRef(row.seq === selectedSeq)}
+                  type="button"
+                  aria-pressed={row.seq === selectedSeq}
+                  onClick={() => setSelectedSeq(row.seq)}
+                  className={cn(
+                    "flex w-full min-w-0 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                    row.seq === selectedSeq && "bg-muted",
                   )}
-                </span>
-                {row.detail === null ? null : (
-                  <span className="text-xs text-muted-foreground">
-                    {row.detail}
+                >
+                  <span
+                    className={
+                      row.tone === "error"
+                        ? "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-destructive"
+                        : "min-w-0 flex-1 wrap-anywhere font-mono text-xs text-foreground"
+                    }
+                  >
+                    {row.sql === null ? (
+                      row.title
+                    ) : (
+                      <SqlText sql={shortenSql(row.sql)} />
+                    )}
                   </span>
-                )}
-                {row.badges.map((badge) => (
-                  <Badge key={badge} variant={BADGE_VARIANT[badge]}>
-                    {t(`badge.${badge}`)}
-                  </Badge>
-                ))}
-                {row.duration === null ? null : (
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {row.duration}
-                  </span>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
+                  {row.detail === null ? null : (
+                    <span className="text-xs text-muted-foreground">
+                      {row.detail}
+                    </span>
+                  )}
+                  {row.badges.map((badge) => (
+                    <Badge key={badge} variant={BADGE_VARIANT[badge]}>
+                      {t(`badge.${badge}`)}
+                    </Badge>
+                  ))}
+                  {row.duration === null ? null : (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {row.duration}
+                    </span>
+                  )}
+                </button>
+              </li>
+            )}
+          </WindowedRows>
+        </div>
         <div
           key={selectedSeq ?? "none"}
           role="group"

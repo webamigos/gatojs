@@ -40,9 +40,18 @@ usually one `findMany` with `where: { id: { in: ids } }` or an `include`. Parame
 ## A page and its action are two requests
 
 A page render and a server action it calls are two traces: the render finishes before the action runs. The Requests tab lists them
-separately. A request is attributed to a page from the path of its root span, so an action sent from `/en/users` is grouped under that
-page. Next 16.5 root spans carry no server-action id, so the request is a `POST` to the page path and the action id, when the console
-shows one, comes from the `next-action` header; the commands it ran are grouped under it. "This page only" therefore shows both the render and the actions of the page you are on.
+separately. A request belongs to the page of the address the browser asked for, so an action sent from `/en/users` is grouped under
+that page. The action id comes from the `next-action` header, and the commands the action ran are grouped under it. "This page only"
+therefore shows both the render and the actions of the page you are on.
+
+A page that goes through `src/proxy.ts` is one request with the status, the route and the time of its render; the time also holds the
+proxy and the compilation. When the proxy answers itself, for example with a redirect, the request appears after 10 seconds and has
+no status, because Next.js does not report it.
+
+## Long sessions
+
+The console keeps the newest 2,000 entries. Database, Requests and the other lists show the newest 200 rows; "Show 200 more" adds the
+next ones. Counts and hints always use every stored entry. In a list the arrow keys, Home and End move between the rows.
 
 ## A tab for your module
 

@@ -27,6 +27,12 @@ const BEARER_PATTERN = /\b(Bearer )[\w.~+/=-]{1,4096}/gi;
 const SECRET_PARAMETER_PATTERN =
   /(?<![\w.])((?:better-auth\.session_token|access_token|api_key|x-amz-signature|x-amz-credential|token|secret|password)=)[^\s&;]{1,4096}/gi;
 const STORAGE_LINK_PATTERN = /(\/api\/storage\/links\/)[\w.~%-]+/gi;
+// WHY: an id that starts with ":" or "[" is a route pattern such as "[id]", not a value.
+const ONE_TIME_ID_PATTERN =
+  /(\/(?:reset-password|accept-invitation)\/)(?![:[])[^\s/?#]+/gi;
+// WHY: an encoded id ends at an encoded "/", "?", "#" or "&"; any other escape belongs to it.
+const ENCODED_ONE_TIME_ID_PATTERN =
+  /(%2F(?:reset-password|accept-invitation)%2F)(?![:[]|%3A|%5B)(?:[^\s/?#&%]|%(?!2F|3F|23|26))+/gi;
 // WHY: a repeated `(?:\.label)+` tail leaves an equivalent mutant (masking keeps the domain);
 // a greedy domain that backtracks to its last `.label` has none and masks every address the old one did.
 export const EMAIL_PATTERN = /[\w.+-]{1,64}@[\w.-]{1,253}\.[\w-]{1,63}/g;
@@ -61,6 +67,12 @@ export function hideUrlCredentials(text: string): string {
 
 export function hideStorageLinkTokens(text: string): string {
   return text.replace(STORAGE_LINK_PATTERN, `$1${REDACTED}`);
+}
+
+export function hideOneTimeIds(text: string): string {
+  return text
+    .replace(ONE_TIME_ID_PATTERN, `$1${REDACTED}`)
+    .replace(ENCODED_ONE_TIME_ID_PATTERN, `$1${REDACTED}`);
 }
 
 function escapeForPattern(text: string): string {
@@ -118,10 +130,9 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     const scanned = text.slice(0, scanLength);
     const redacted = maskAddresses(
       hideUrlCredentials(
-        hideStorageLinkTokens(replaceSecretValues(scanned)).replace(
-          JWT_PATTERN,
-          "[REDACTED:JWT]",
-        ),
+        hideOneTimeIds(
+          hideStorageLinkTokens(replaceSecretValues(scanned)),
+        ).replace(JWT_PATTERN, "[REDACTED:JWT]"),
       )
         .replace(BEARER_PATTERN, "$1[REDACTED]")
         .replace(SECRET_PARAMETER_PATTERN, "$1[REDACTED]"),
