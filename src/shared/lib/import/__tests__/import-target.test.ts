@@ -224,6 +224,7 @@ describe("assertImportTarget", () => {
     ["the start of the address", "localhost:5432/app"],
     ["a longer address", "localhost:5432/app_test_2"],
     ["a target without the port", "localhost/app_test"],
+    ["a host and a database with a hyphen", "db-2.example.com:5432/old-app"],
   ])("refuses %s and names both addresses", (_name, target) => {
     const refusal = refusalOf(CONNECTED, target);
 
@@ -252,6 +253,13 @@ describe("assertImportTarget", () => {
     ["the whole connection address", CONNECTED],
     ["an address with a user", `${USER}:${PASSWORD}@localhost:5432/app_test`],
     ["an address with parameters", "localhost:5432/app_test?schema=public"],
+    [
+      "a list of connection settings",
+      `host=localhost user=${USER} password=${PASSWORD}`,
+    ],
+    ["one connection setting", `password=${PASSWORD}`],
+    ["a text with a space", `localhost:5432/app_test ${PASSWORD}`],
+    ["a text with a tab", `localhost:5432/app_test\t${PASSWORD}`],
   ])("does not repeat %s that was given as the target", (_name, target) => {
     expect(refusalOf(CONNECTED, target).message).toBe(
       "--target is an address with a user or parameters, but DATABASE_URL is localhost:5432/app_test",

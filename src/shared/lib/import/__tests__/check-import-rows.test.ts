@@ -11,6 +11,12 @@ function step(name: string, row: z.ZodType) {
   return defineImportStep({ name, row, write: async () => "created" });
 }
 
+function phonesProblemAt(phones: z.ZodType, path: (string | number)[]) {
+  return z.object({ phones }).superRefine((_row, issues) => {
+    issues.addIssue({ code: "custom", path, message: "no" });
+  });
+}
+
 async function problemsOf(row: z.ZodType, rows: readonly unknown[]) {
   const definition = defineImport({
     key: "old-app",
@@ -174,6 +180,182 @@ describe("the field of a problem", () => {
       ]);
     },
   );
+});
+
+describe("the field of a problem below a list", () => {
+  const list = z.array(z.string());
+  const twoPhones = { phones: ["600", "700"] };
+
+  it.each<[string, z.ZodType, (string | number)[], unknown, string]>([
+    ["the first index", list, ["phones", 0], twoPhones, "phones.0"],
+    ["the last index", list, ["phones", 1], twoPhones, "phones.1"],
+    ["the index after the last", list, ["phones", 2], twoPhones, "phones.*"],
+    ["a negative index", list, ["phones", -1], twoPhones, "phones.*"],
+    ["a broken index", list, ["phones", 0.5], twoPhones, "phones.*"],
+    ["a text", list, ["phones", EMAIL], twoPhones, "phones.*"],
+    [
+      "a number that is a value",
+      list,
+      ["phones", 48600700800],
+      twoPhones,
+      "phones.*",
+    ],
+    [
+      "an index of an optional list that is missing",
+      list.optional(),
+      ["phones", 0],
+      {},
+      "phones.*",
+    ],
+  ])("is right for %s", async (_name, phones, path, source, field) => {
+    expect(await problemsOf(phonesProblemAt(phones, path), [source])).toEqual([
+      { step: "people", row: 1, field },
+    ]);
+  });
+});
+
+describe("a schema that throws while it checks a row", () => {
+  const parsed = z.object({
+    data: z.string().transform((text): unknown => JSON.parse(text)),
+  });
+  const rejected = z.object({
+    data: z.string().refine(async (text) => {
+      if (text === EMAIL) {
+        throw new Error(`cannot read ${text}`);
+      }
+      return true;
+    }),
+  });
+
+  it.each<[string, z.ZodType]>([
+    ["a transform that throws", parsed],
+    ["an asynchronous check that rejects", rejected],
+  ])(
+    "is a problem of that row without a message or a value for %s",
+    async (_name, row) => {
+      expect(
+        await problemsOf(row, [{ data: "1" }, { data: EMAIL }, { data: "2" }]),
+      ).toEqual([{ step: "people", row: 2, field: "" }]);
+    },
+  );
+
+  it("does not stop the check of the later rows and steps, and nothing is written", async () => {
+    const written: unknown[] = [];
+    const write = async (row: unknown) => {
+      written.push(row);
+      return "created" as const;
+    };
+    const definition = defineImport({
+      key: "old-app",
+      steps: [
+        defineImportStep({ name: "people", row: parsed, write }),
+        defineImportStep({ name: "requests", row: parsed, write }),
+      ],
+    });
+
+    const { problems } = await checkImportRows(definition, {
+      people: [{ data: EMAIL }, { data: 1 }],
+      requests: [{ data: "1" }, { data: EMAIL }],
+    });
+
+    expect(problems).toEqual([
+      { step: "people", row: 1, field: "" },
+      { step: "people", row: 2, field: "data" },
+      { step: "requests", row: 2, field: "" },
+    ]);
+    expect(written).toEqual([]);
+  });
+
+  it("is still compared by its id", async () => {
+    const problems = await problemsOf(parsed, [
+      { id: "1", data: EMAIL },
+      { id: "1", data: "1" },
+    ]);
+
+    expect(problems).toHaveLength(2);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        { step: "people", row: 1, field: "" },
+        { step: "people", row: 2, field: "id" },
+      ]),
+    );
+  });
+});
+
+describe("the ids that the schema changes", () => {
+  const trimmed = z.object({ id: z.string().trim(), name: z.string() });
+
+  it.each<[string, unknown, unknown]>([
+    ["the later row", "1", "1 "],
+    ["the first row", "1 ", "1"],
+    ["both rows", " 1", "1 "],
+  ])(
+    "are compared after the schema when it changes %s",
+    async (_name, first, later) => {
+      expect(
+        await problemsOf(trimmed, [
+          { id: first, name: "Anna" },
+          { id: later, name: "Olga" },
+        ]),
+      ).toEqual([{ step: "people", row: 2, field: "id" }]);
+    },
+  );
+
+  it.each<[string, z.ZodType]>([
+    [
+      "renames the id",
+      trimmed.transform(({ id, name }) => ({ oldId: id, name })),
+    ],
+    ["drops the id", z.object({ name: z.string() })],
+    [
+      "turns the id into an object",
+      z.object({ id: z.string().transform((value) => ({ value })) }),
+    ],
+    [
+      "turns the id into null",
+      z.object({ id: z.string().transform(() => null) }),
+    ],
+    ["turns the row into a text", trimmed.transform(({ name }) => name)],
+    ["turns the row into null", trimmed.transform(() => null)],
+  ])("are compared as in the source when it %s", async (_name, row) => {
+    expect(
+      await problemsOf(row, [
+        { id: "1", name: "Anna" },
+        { id: "2", name: "Olga" },
+        { id: "1", name: "Marek" },
+      ]),
+    ).toEqual([{ step: "people", row: 3, field: "id" }]);
+  });
+
+  it("are compared with the source id of an earlier row with a problem", async () => {
+    const problems = await problemsOf(trimmed, [
+      { id: "1", name: 4711 },
+      { id: "1 ", name: "Olga" },
+    ]);
+
+    expect(problems).toHaveLength(2);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        { step: "people", row: 1, field: "name" },
+        { step: "people", row: 2, field: "id" },
+      ]),
+    );
+  });
+
+  it("are compared with the source id of a later row with a problem", async () => {
+    const problems = await problemsOf(trimmed, [
+      { id: "1 ", name: "Anna" },
+      { id: "1", name: 4711 },
+    ]);
+
+    expect(problems).toHaveLength(2);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        { step: "people", row: 2, field: "name" },
+        { step: "people", row: 2, field: "id" },
+      ]),
+    );
+  });
 });
 
 describe("the ids of the rows of one step", () => {
