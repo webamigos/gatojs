@@ -139,20 +139,22 @@ describe("the database client when the module loads again in development", () =>
     expect(disconnectCalls()).toEqual([1, 0]);
   });
 
-  it("loads with a warning when the old one cannot be closed", async () => {
+  it("loads with a warning that carries the error when the old one cannot be closed", async () => {
     const unhandled = vi.fn();
+    const closed = new Error("closed");
     process.on("unhandledRejection", unhandled);
     try {
       await load("development", ITEM);
-      disconnects[0].mockRejectedValue(new Error("closed"));
+      disconnects[0].mockRejectedValue(closed);
 
       const second = await load("development", ITEM_AND_LOAN);
 
       expect(second.prisma).toMatchObject({ label: "app 2" });
       await vi.waitFor(() => expect(mocks.warn).toHaveBeenCalledTimes(1));
-      expect(mocks.warn.mock.calls[0][0]).toBe(
-        "Could not close the previous database client",
-      );
+      const [message, attributes] = mocks.warn.mock.calls[0];
+      expect(message).toBe("Could not close the previous database client");
+      expect(attributes).toEqual({ error: closed });
+      expect(attributes.error).toBe(closed);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(unhandled).not.toHaveBeenCalled();
     } finally {

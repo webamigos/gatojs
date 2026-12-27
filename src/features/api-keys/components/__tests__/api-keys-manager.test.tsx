@@ -337,7 +337,7 @@ describe("ApiKeysManager", () => {
   it("wiersz listy pokazuje nazwę, prefiks z wielokropkiem, etykietę scope'a, autora i status", () => {
     renderManager([makeKey()]);
     const row = within(rowOf("Integracja CRM"));
-    expect(row.getByText("wak_live_ab12…")).toBeInTheDocument();
+    expect(row.getByRole("cell", { name: "wak_live_ab12…" })).toBeVisible();
     expect(row.getByText("Odczyt danych organizacji")).toBeInTheDocument();
     expect(row.getByText("Jan Kowalski")).toBeInTheDocument();
     expect(row.getByText("Aktywny")).toBeInTheDocument();
@@ -467,7 +467,7 @@ describe("ApiKeysManager", () => {
   it("pełny klucz nie pojawia się w liście kluczy, tylko prefiks", () => {
     renderManager([makeKey({ displayPrefix: "wak_live_TAJN" })]);
     expect(document.body.textContent).not.toContain(SECRET);
-    expect(screen.getByText("wak_live_TAJN…")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "wak_live_TAJN…" })).toBeVisible();
   });
 
   it("błąd komendy tworzenia → toast z komunikatem, bez dialogu klucza", async () => {

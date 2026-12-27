@@ -53,20 +53,26 @@ function key(overrides: Partial<ApiKeyRow>): ApiKeyRow {
   };
 }
 
-function renderKeys({
-  keys = [key({}), key({ id: QUIET_KEY, name: "Warehouse" })],
-  usage = { [BUSY_KEY]: { calls: 42, limited: true } },
-  impersonating = false,
-  locale = "en",
-}: {
+const USAGE = { [BUSY_KEY]: { calls: 42, limited: true } };
+
+interface Shown {
   keys?: ApiKeyRow[];
   usage?: Record<string, { calls: number; limited: boolean }> | null;
   impersonating?: boolean;
   locale?: "en" | "pl";
-} = {}) {
-  render(
+  timezone?: string;
+}
+
+function list({
+  keys = [key({}), key({ id: QUIET_KEY, name: "Warehouse" })],
+  usage = USAGE,
+  impersonating = false,
+  locale = "en",
+  timezone = "UTC",
+}: Shown = {}) {
+  return (
     <TestIntlProvider locale={locale} messages={MESSAGES[locale]}>
-      <TimezoneProvider timezone="UTC">
+      <TimezoneProvider timezone={timezone}>
         <ServiceModeProvider
           active={false}
           organizationId="org-7"
@@ -79,8 +85,12 @@ function renderKeys({
           />
         </ServiceModeProvider>
       </TimezoneProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderKeys(shown?: Shown) {
+  return render(list(shown));
 }
 
 function rowOf(name: string) {
@@ -172,6 +182,38 @@ describe("the calls in the list of keys when they are not known", () => {
       ]);
       expect(callsCells(), `${direction} click`).toEqual(["-", "-", "-"]);
     }
+  });
+});
+
+describe("the mounted list of keys", () => {
+  const used = [key({ lastUsedAt: new Date("2027-01-15T23:30:00.000Z") })];
+
+  it("shows new counts after a refresh", () => {
+    const { rerender } = renderKeys();
+
+    rerender(list({ usage: { [BUSY_KEY]: { calls: 43, limited: false } } }));
+
+    expect(rowOf("CRM").getByText("43")).toBeVisible();
+    expect(rowOf("CRM").queryByText("Limited")).not.toBeInTheDocument();
+  });
+
+  it("changes its headers, labels and dates with the language", () => {
+    const { rerender } = renderKeys({ keys: used });
+    expect(rowOf("CRM").getByText("1/15/27, 11:30 PM")).toBeVisible();
+
+    rerender(list({ keys: used, locale: "pl" }));
+
+    expect(screen.getByRole("columnheader", { name: "Nazwa" })).toBeVisible();
+    expect(rowOf("CRM").getByText("Aktywny")).toBeVisible();
+    expect(rowOf("CRM").getByText("15.01.2027, 23:30")).toBeVisible();
+  });
+
+  it("changes its dates with the timezone of the organization", () => {
+    const { rerender } = renderKeys({ keys: used });
+
+    rerender(list({ keys: used, timezone: "Europe/Warsaw" }));
+
+    expect(rowOf("CRM").getByText("1/16/27, 12:30 AM")).toBeVisible();
   });
 });
 

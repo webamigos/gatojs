@@ -235,18 +235,60 @@ describe("the menu of an API key", () => {
 });
 
 describe("the key in the table", () => {
-  it("is shown whole and wraps", () => {
-    renderKeys([
-      key({
-        displayPrefix: "a_long_project_name_for_a_large_company_live_abc123",
-      }),
-    ]);
+  function keyCell(displayPrefix: string): HTMLElement {
+    renderKeys([key({ displayPrefix })]);
+    return screen.getByRole("cell", { name: `${displayPrefix}…` });
+  }
 
-    const text = screen.getByText(
+  it("is shown whole and wraps", () => {
+    const cell = keyCell("a_long_project_name_for_a_large_company_live_abc123");
+
+    expect(cell.textContent).toBe(
       "a_long_project_name_for_a_large_company_live_abc123…",
     );
-    expect(text).toHaveClass("whitespace-normal", "wrap-anywhere");
-    expect(text).not.toHaveClass("truncate");
+    expect(cell.firstElementChild).toHaveClass(
+      "whitespace-normal",
+      "wrap-anywhere",
+    );
+    expect(cell.querySelector(".truncate")).toBeNull();
+  });
+
+  it.each([
+    ["a_long_project_name_live_a1b2c3", /^a1b2c3…?$/],
+    ["a_long_project_name_live_a-b_c3", /^a-b_c3…?$/],
+  ])(
+    "keeps only the last six characters of %s together on one line",
+    (displayPrefix, suffix) => {
+      const together =
+        keyCell(displayPrefix).querySelectorAll(".whitespace-nowrap");
+
+      expect(together).toHaveLength(1);
+      expect(together[0].textContent).toMatch(suffix);
+    },
+  );
+});
+
+describe("the row of a key when the order of the list changes", () => {
+  it("keeps its open menu", async () => {
+    renderKeys([A, B]);
+    const user = await openMenu("A");
+
+    await pageArrives([B, A]);
+
+    expect(item("Activity")).toHaveAttribute("href", "/api-keys/key-a");
+    await user.click(item("Delete"));
+    expect(
+      await findQuestion("Delete key “A”? This cannot be undone."),
+    ).toBeVisible();
+  });
+
+  it("keeps the focus", async () => {
+    renderKeys([A, B]);
+    act(() => menuButton("A").focus());
+
+    await pageArrives([B, A]);
+
+    await expectFocusToSettleOn(() => menuButton("A"));
   });
 });
 
@@ -323,6 +365,29 @@ describe("the focus after an action of the menu", () => {
       );
     },
   );
+
+  it("follows the current list after a second delete on the same page", async () => {
+    const D = key({ id: "key-d", name: "D" });
+    renderKeys([A, B, C]);
+    await choose("A", "Delete");
+    await answerQuestion("Delete key “A”? This cannot be undone.", "Delete");
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1));
+    await expectFocusToSettleOn(() => menuButton("A"));
+    await pageArrives([B, C, D]);
+    await expectFocusToSettleOn(() => menuButton("B"));
+
+    await choose("D", "Delete");
+    await answerQuestion("Delete key “D”? This cannot be undone.", "Delete");
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(2));
+    await expectFocusToSettleOn(() => menuButton("D"));
+    await pageArrives([B, C]);
+
+    await expectFocusToSettleOn(() => menuButton("C"));
+    expect(mocks.remove.mock.calls).toEqual([
+      [{ id: "key-a" }],
+      [{ id: "key-d" }],
+    ]);
+  });
 
   it("stays on the menu button when the delete fails", async () => {
     mocks.remove.mockImplementation(() =>
