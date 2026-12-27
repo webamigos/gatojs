@@ -950,6 +950,12 @@ describe("shellPortValues", () => {
     ).toStrictEqual({});
   });
 
+  it("the first port 1 is a port", () => {
+    expect(
+      shellPortValues({ ports: [DB], envText: "", shellEnv: { DB_PORT: "1" } }),
+    ).toStrictEqual({ DB_PORT: "1" });
+  });
+
   it("the last port 65535 is a port", () => {
     expect(
       shellPortValues({

@@ -126,7 +126,7 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
   [ "$(git -C "$app" rev-list --count HEAD)" = "1" ] || fail "the project does not have exactly one commit"
   [ -z "$(git -C "$app" status --porcelain)" ] ||
     fail "the tree is dirty after the first commit:"$'\n'"$(git -C "$app" status --porcelain)"
-  assert_step "$work_dir/app.log" "docker compose up -d"
+  assert_step "$work_dir/app.log" "docker compose up -d --wait"
   if [ -d "$app/src/features/jobs" ]; then
     assert_step "$work_dir/app.log" "Your own PostgreSQL and Redis instead: set DATABASE_URL and REDIS_URL in .env, and leave out docker compose."
     assert_step "$work_dir/app.log" "The jobs worker, in a second terminal: npm run worker:dev"
@@ -267,7 +267,7 @@ if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
   if grep -q "^DB_PORT=" "$busy_app/.env"; then
     fail "a busy DB_PORT of the shell was saved in .env"
   fi
-  grep -q "docker compose up -d" "$work_dir/busy.log" || fail "next steps after a busy port miss docker compose up -d"
+  grep -q "docker compose up -d --wait" "$work_dir/busy.log" || fail "next steps after a busy port miss docker compose up -d --wait"
   if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^busy-app-"; then
     fail "containers of busy-app were started despite the busy port"
   fi

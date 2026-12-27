@@ -147,7 +147,7 @@ describe("nextSteps", () => {
     expect(nextSteps(NOTHING_DONE)).toEqual([
       "cd my-app",
       "npm install",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       "npx prisma migrate dev --name init",
       COMMIT_LINE,
       "npm run admin:create -- --email you@example.com",
@@ -184,16 +184,16 @@ describe("nextSteps", () => {
 
   it("profil s3 trafia do docker compose up", () => {
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).toContain(
-      "docker compose --profile s3 up -d",
+      "docker compose --profile s3 up -d --wait",
     );
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] })).not.toContain(
-      "docker compose up -d",
+      "docker compose up -d --wait",
     );
   });
 
   it("kilka profili trafia do docker compose up w podanej kolejności", () => {
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3", "dev"] })).toContain(
-      "docker compose --profile s3 --profile dev up -d",
+      "docker compose --profile s3 --profile dev up -d --wait",
     );
   });
 
@@ -201,7 +201,7 @@ describe("nextSteps", () => {
     expect(nextSteps({ ...NOTHING_DONE, git: false })).toEqual([
       "cd my-app",
       "npm install",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
       "npm run dev",
@@ -223,7 +223,7 @@ describe("nextSteps", () => {
       nextSteps({ ...NOTHING_DONE, installed: true, committed: true }),
     ).toEqual([
       "cd my-app",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
       "npm run dev",
@@ -313,7 +313,7 @@ describe("nextSteps", () => {
       }),
     ).toEqual([
       "cd my-app",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       OWN_POSTGRES_INSTEAD,
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
@@ -334,7 +334,7 @@ describe("nextSteps", () => {
       }),
     ).toEqual([
       "cd first-day",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       OWN_POSTGRES_AND_REDIS_INSTEAD,
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
@@ -350,8 +350,8 @@ describe("nextSteps", () => {
       ownDatabase: "unconfigured",
       profiles: ["s3"],
     });
-    expect(steps).toContain("docker compose --profile s3 up -d");
-    expect(steps).not.toContain("docker compose up -d");
+    expect(steps).toContain("docker compose --profile s3 up -d --wait");
+    expect(steps).not.toContain("docker compose up -d --wait");
     expect(steps).toContain(OWN_POSTGRES_INSTEAD);
   });
 
@@ -427,9 +427,9 @@ describe("nextSteps", () => {
     ).toEqual(["cd my-app", "npm run dev", OPEN_AND_SIGN_IN]);
   });
 
-  it("no own database keeps docker compose up -d and no own-database step", () => {
+  it("no own database keeps docker compose up -d --wait and no own-database step", () => {
     const steps = nextSteps({ ...NOTHING_DONE, ownDatabase: "none" });
-    expect(steps).toContain("docker compose up -d");
+    expect(steps).toContain("docker compose up -d --wait");
     expect(steps).not.toContain(
       "Start your PostgreSQL (DATABASE_URL in .env), then:",
     );
@@ -450,7 +450,7 @@ describe("nextSteps", () => {
     ).toEqual([
       "cd 'it''s my app'",
       "npm install",
-      "docker compose --profile 'my profile' up -d",
+      "docker compose --profile 'my profile' up -d --wait",
       "npx prisma migrate dev --name init",
       'git add -A; git commit -m "chore: initial commit"',
       "npm run admin:create -- --email 'o''brien@example.com'",
@@ -461,7 +461,7 @@ describe("nextSteps", () => {
 
   it("win32: a plain directory and profile stay unquoted", () => {
     expect(nextSteps({ ...NOTHING_DONE, profiles: ["s3"] }, "win32")).toContain(
-      "docker compose --profile s3 up -d",
+      "docker compose --profile s3 up -d --wait",
     );
     expect(nextSteps(NOTHING_DONE, "win32")[0]).toBe("cd my-app");
   });

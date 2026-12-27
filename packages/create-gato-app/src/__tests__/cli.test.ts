@@ -725,7 +725,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       "Your own PostgreSQL instead: set DATABASE_URL in .env, and leave out docker compose.",
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
@@ -1121,7 +1121,7 @@ describe("run: porażki kroków", () => {
     expect(output(h)).toContain(
       "Port 5544 (DB_PORT, service db) is already in use, so the Docker services were not started.",
     );
-    expect(nextStepsOf(h)).toContain("docker compose up -d");
+    expect(nextStepsOf(h)).toContain("docker compose up -d --wait");
     expect(nextStepsOf(h)).toContain("npx prisma migrate dev --name init");
     const env = await projectEnv(h);
     expect(env.filter((line) => line.startsWith("DB_PORT="))).toEqual([]);
@@ -3854,7 +3854,7 @@ describe("run: own PostgreSQL without Docker", () => {
     await expect(
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
     ).resolves.toBe(0);
-    expect(nextStepsOf(h)).toContain("docker compose up -d");
+    expect(nextStepsOf(h)).toContain("docker compose up -d --wait");
     expect(output(h)).not.toContain("Point DATABASE_URL");
     expect(nextStepsOf(h)).not.toContain(START_POSTGRES);
   });
@@ -4206,7 +4206,7 @@ describe("run: Docker is checked before the questions", () => {
     expect(steps(h).some((name) => name.startsWith("docker compose"))).toBe(
       false,
     );
-    expect(nextStepsOf(h)).toContain("docker compose up -d");
+    expect(nextStepsOf(h)).toContain("docker compose up -d --wait");
     expect(h.uiLines.at(-1)).toBe(
       "Created My App in my-app. Finish the setup with the steps below.",
     );
@@ -4743,6 +4743,90 @@ describe("run: the ports of the shell and Docker started later", () => {
     },
   );
 
+  it("PORT=abc of the shell warns about npm run dev, not docker compose, and is not saved", async () => {
+    const h = await moduleHarness({ env: { PORT: "abc" } });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(warnings).toEqual([
+      "PORT=abc in your shell is not a port. Unset it before you run npm run dev.",
+    ]);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "PORT")).toEqual([]);
+    expect(env).toContain("APP_URL=http://localhost:3000");
+  });
+
+  it("DB_PORT=abc of the shell does not stop a busy 5432 from moving", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "abc" }, busy: [5432] });
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    const env = await projectEnv(h);
+    expect(linesOf(env, "DB_PORT")).toEqual(["DB_PORT=5433"]);
+    expect(databaseUrlOf(env)).toEqual(devDatabaseOnPort("5433"));
+    expect(h.uiLines).toContain(DATABASE_MOVED);
+  });
+
+  it("a busy DB_PORT of the shell with Docker suggests a free port and DATABASE_URL on it, one per line", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "5544" }, busy: [5544] });
+    await expect(start(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      [
+        "Port 5544 (DB_PORT, service db) is already in use, so the Docker services were not started.",
+        "Set free ports in .env, then run the remaining steps below:",
+        "  DB_PORT=5545",
+        `  DATABASE_URL=postgresql://${DEV_CREDENTIALS}@localhost:5545/my_app`,
+      ].join("\n"),
+    ]);
+  });
+
+  it("a busy DB_PORT of the shell with --skip-docker suggests a free port with DATABASE_URL and says to unset the variable", async () => {
+    const h = await moduleHarness({ env: { DB_PORT: "5544" }, busy: [5544] });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(warnings).toEqual([
+      [
+        "Port 5544 (DB_PORT, service db) is already in use.",
+        "Set free ports in .env before you run docker compose:",
+        "  DB_PORT=5545",
+        `  DATABASE_URL=postgresql://${DEV_CREDENTIALS}@localhost:5545/my_app`,
+        "Unset DB_PORT in your shell too: it wins over .env.",
+      ].join("\n"),
+    ]);
+  });
+
+  it("a default port that cannot move with --skip-docker asks for a free port and names no shell variable", async () => {
+    const h = await moduleHarness({ busy: BUSY_5432_TO_5532 });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--skip-docker")).resolves.toBe(0);
+    expect(warnings).toEqual([
+      [
+        "Port 5432 (DB_PORT, service db) is already in use.",
+        "Set free ports in .env before you run docker compose:",
+        "  DB_PORT=<free port>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("busy PORT and DB_PORT of the shell with --skip-docker: the error has only the app port, the warning only the database", async () => {
+    const h = await moduleHarness({
+      env: { PORT: "4000", DB_PORT: "5544" },
+      busy: [4000, 5544],
+    });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--skip-docker")).resolves.toBe(1);
+    expect(h.errors).toHaveLength(1);
+    const error = (h.errors[0] ?? "").split("\n");
+    expect(error[0]).toContain(
+      "Port 4000 (PORT, service app) is already in use",
+    );
+    expect(error.slice(-2)).toEqual([
+      "  PORT=4001",
+      "  APP_URL=http://localhost:4001",
+    ]);
+    expect(h.errors[0]).not.toContain("DB_PORT");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("  DB_PORT=5545");
+    expect(warnings[0]).not.toMatch(/\bPORT\b|APP_URL|4000/);
+  });
+
   it("DB_PORT of the shell wins over a busy 5432: nothing moves", async () => {
     const h = await moduleHarness({ env: { DB_PORT: "5470" }, busy: [5432] });
     await expect(start(h, "--skip-docker")).resolves.toBe(0);
@@ -4968,7 +5052,7 @@ describe("run: the ports of the shell and Docker started later", () => {
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd first-day",
-      "docker compose up -d",
+      "docker compose up -d --wait",
       OWN_POSTGRES_AND_REDIS_INSTEAD,
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
@@ -4994,7 +5078,7 @@ describe("run: the ports of the shell and Docker started later", () => {
     ).resolves.toBe(0);
     expect(nextStepsOf(h)).toEqual([
       "cd my-app",
-      "docker compose --profile s3 up -d",
+      "docker compose --profile s3 up -d --wait",
       OWN_POSTGRES_INSTEAD,
       "npx prisma migrate dev --name init",
       "npm run admin:create -- --email you@example.com",
