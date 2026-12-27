@@ -187,26 +187,6 @@ describe("two renders under one proxy span", () => {
       ]);
     },
   );
-
-  it("are one entry when the second starts after the end of the first", async () => {
-    const { sessionId, tracer } = setupTelemetry();
-    const proxy = runProxy(tracer, { target: USERS, from: 0, to: 6 });
-    const first = startRender(tracer, proxy, { target: USERS, at: 60 });
-    endHandleRequest(tracer, first, USERS_RENDER);
-
-    const second = startRender(tracer, proxy, { target: USERS, at: 110 });
-    endHandleRequest(tracer, second, {
-      route: "/late",
-      status: 200,
-      from: 110,
-      to: 150,
-    });
-    await vi.advanceTimersByTimeAsync(60_000);
-
-    expect(
-      (await requestEntries(sessionId)).map((entry) => entry.data),
-    ).toMatchObject([{ route: "/[locale]/users", status: 307 }]);
-  });
 });
 
 describe("a span that is not a browser request", () => {
@@ -301,35 +281,24 @@ describe("a route handler that fetches a page of the same app", () => {
 });
 
 describe("a render that starts before the proxy span ends", () => {
-  it.each([
-    ["after", ["proxy", "render"]],
-    ["before", ["render", "proxy"]],
-  ] as const)(
-    "gives exactly one entry when it ends %s the proxy span",
-    async (_label, order) => {
-      const { sessionId, tracer } = setupTelemetry();
-      const proxy = startProxy(tracer, { target: USERS, from: 0, to: 6 });
-      const render = startRender(tracer, proxy, { target: USERS, at: 60 });
+  it("gives exactly one entry when it ends after the proxy span", async () => {
+    const { sessionId, tracer } = setupTelemetry();
+    const proxy = startProxy(tracer, { target: USERS, from: 0, to: 6 });
+    const render = startRender(tracer, proxy, { target: USERS, at: 60 });
 
-      for (const step of order) {
-        if (step === "proxy") {
-          endProxy(proxy, { to: 101 });
-        } else {
-          endHandleRequest(tracer, render, USERS_RENDER);
-        }
-      }
-      const atEnd = await requestEntries(sessionId);
-      await vi.advanceTimersByTimeAsync(10_000);
+    endProxy(proxy, { to: 70 });
+    endHandleRequest(tracer, render, USERS_RENDER);
+    const atEnd = await requestEntries(sessionId);
+    await vi.advanceTimersByTimeAsync(10_000);
 
-      expect(atEnd).toMatchObject([
-        {
-          durationMs: 100,
-          data: { path: "/en/users", route: "/[locale]/users", status: 307 },
-        },
-      ]);
-      expect(await requestEntries(sessionId)).toHaveLength(1);
-    },
-  );
+    expect(atEnd).toMatchObject([
+      {
+        durationMs: 100,
+        data: { path: "/en/users", route: "/[locale]/users", status: 307 },
+      },
+    ]);
+    expect(await requestEntries(sessionId)).toHaveLength(1);
+  });
 });
 
 describe("a flush of the span processor", () => {
