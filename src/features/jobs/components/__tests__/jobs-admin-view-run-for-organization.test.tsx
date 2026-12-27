@@ -9,11 +9,13 @@ import enMessages from "../../i18n/en.json";
 import plMessages from "../../i18n/pl.json";
 import type { JobsOverview } from "../../contracts/jobs-admin.types";
 
-const { mockRunNowCommand, mockRefresh } = vi.hoisted(() => ({
+const { mockRunNowCommand, mockRefresh, mockToast } = vi.hoisted(() => ({
+  mockToast: { success: vi.fn(), error: vi.fn() },
   mockRunNowCommand: vi.fn(),
   mockRefresh: vi.fn(),
 }));
 
+vi.mock("sonner", () => ({ toast: mockToast }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
 }));
@@ -96,6 +98,8 @@ function runButton(scheduleId: string, name = "Run now for Acme") {
 
 beforeEach(() => {
   mockRefresh.mockReset();
+  mockToast.success.mockReset();
+  mockToast.error.mockReset();
   mockRunNowCommand.mockReset();
   mockRunNowCommand.mockResolvedValue({
     success: true,
@@ -129,7 +133,10 @@ describe("JobsAdminView running a schedule for the active organization", () => {
 
     await user.click(runButton("jobs.org-daily"));
 
-    expect(await screen.findByText("Schedule enqueued")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockToast.success.mock.calls).toEqual([["Schedule enqueued"]]),
+    );
+    expect(mockToast.error).not.toHaveBeenCalled();
     expect(mockRunNowCommand).toHaveBeenCalledTimes(1);
     expect(mockRunNowCommand.mock.calls[0]?.[0]).toEqual({
       scheduleId: "jobs.org-daily",
@@ -144,7 +151,10 @@ describe("JobsAdminView running a schedule for the active organization", () => {
 
     await user.click(runButton("jobs.outbox-prune-daily", "Run now"));
 
-    expect(await screen.findByText("Schedule enqueued")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockToast.success.mock.calls).toEqual([["Schedule enqueued"]]),
+    );
+    expect(mockToast.error).not.toHaveBeenCalled();
     expect(mockRunNowCommand.mock.calls).toEqual([
       [{ scheduleId: "jobs.outbox-prune-daily" }],
     ]);
@@ -161,14 +171,16 @@ describe("JobsAdminView running a schedule for the active organization", () => {
 
     await user.click(runButton("jobs.org-weekly"));
 
-    expect(
-      await screen.findByText("The schedule is disabled"),
-    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockToast.error.mock.calls).toEqual([
+        ["The schedule is disabled"],
+      ]),
+    );
     expect(mockRunNowCommand.mock.calls[0]?.[0]).toEqual({
       scheduleId: "jobs.org-weekly",
       shownOrganizationId: "org-1",
     });
-    expect(screen.queryByText("Schedule enqueued")).toBeNull();
+    expect(mockToast.success).not.toHaveBeenCalled();
   });
 
   it("calls the command once for a double click and disables every run button until it ends", async () => {
@@ -209,7 +221,10 @@ describe("JobsAdminView running a schedule for an organization in service mode",
       }),
     );
 
-    expect(await screen.findByText("Schedule enqueued")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(mockToast.success.mock.calls).toEqual([["Schedule enqueued"]]),
+    );
+    expect(mockToast.error).not.toHaveBeenCalled();
     expect(mockRunNowCommand.mock.calls).toEqual([
       [
         { scheduleId: "jobs.org-daily", shownOrganizationId: "org-1" },
@@ -232,6 +247,7 @@ describe("JobsAdminView running a schedule for an organization in service mode",
 
     await waitFor(() => expect(runButton("jobs.org-daily")).toBeEnabled());
     expect(mockRunNowCommand).not.toHaveBeenCalled();
-    expect(screen.queryByText("Schedule enqueued")).toBeNull();
+    expect(mockToast.error).not.toHaveBeenCalled();
+    expect(mockToast.success).not.toHaveBeenCalled();
   });
 });

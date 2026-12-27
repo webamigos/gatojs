@@ -6,14 +6,15 @@ import coreEnMessages from "@/app/messages/en.json";
 import enMessages from "../../i18n/en.json";
 import type { JobsOverview } from "../../contracts/jobs-admin.types";
 
-const { mockRetryJobCommand, mockRunNowCommand, mockRefresh } = vi.hoisted(
-  () => ({
+const { mockRetryJobCommand, mockRunNowCommand, mockRefresh, mockToast } =
+  vi.hoisted(() => ({
+    mockToast: { success: vi.fn(), error: vi.fn() },
     mockRetryJobCommand: vi.fn(),
     mockRunNowCommand: vi.fn(),
     mockRefresh: vi.fn(),
-  }),
-);
+  }));
 
+vi.mock("sonner", () => ({ toast: mockToast }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mockRefresh }),
 }));
@@ -108,6 +109,8 @@ beforeEach(() => {
   mockRetryJobCommand.mockReset();
   mockRunNowCommand.mockReset();
   mockRefresh.mockReset();
+  mockToast.success.mockReset();
+  mockToast.error.mockReset();
 });
 
 describe("JobsAdminView messages", () => {
@@ -225,7 +228,7 @@ describe("JobsAdminView retry", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() =>
-      expect(screen.getByText("Job is no longer failed")).toBeInTheDocument(),
+      expect(mockToast.error.mock.calls).toEqual([["Job is no longer failed"]]),
     );
     expect(mockRetryJobCommand).toHaveBeenCalledTimes(1);
     expect(mockRetryJobCommand.mock.calls[0]).toEqual([
@@ -248,9 +251,8 @@ describe("JobsAdminView failed commands with an error code", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() =>
-      expect(screen.getByText("Could not retry the job")).toBeInTheDocument(),
+      expect(mockToast.error.mock.calls).toEqual([["Could not retry the job"]]),
     );
-    expect(screen.queryByText("jobs.retry-failed")).toBeNull();
   });
 
   it("shows the translated error text of a failed run now, not the code", async () => {
@@ -265,11 +267,10 @@ describe("JobsAdminView failed commands with an error code", () => {
     await user.click(screen.getByRole("button", { name: "Run now" }));
 
     await waitFor(() =>
-      expect(
-        screen.getByText("Could not run the schedule"),
-      ).toBeInTheDocument(),
+      expect(mockToast.error.mock.calls).toEqual([
+        ["Could not run the schedule"],
+      ]),
     );
-    expect(screen.queryByText("jobs.run-now-failed")).toBeNull();
   });
 });
 
@@ -291,7 +292,7 @@ describe("JobsAdminView run now", () => {
     await user.click(screen.getByRole("button", { name: "Run now" }));
 
     await waitFor(() =>
-      expect(screen.getByText("Schedule is disabled")).toBeInTheDocument(),
+      expect(mockToast.error.mock.calls).toEqual([["Schedule is disabled"]]),
     );
     expect(mockRunNowCommand).toHaveBeenCalledTimes(1);
     expect(mockRunNowCommand.mock.calls[0]).toEqual([
