@@ -102,7 +102,7 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
 | `JOBS_PREFIX`              | the project slug | Key prefix in Redis (`[a-z0-9_-]+`); keeps apps that share one Redis apart. Heartbeats live under `<prefix>:workers:`.                          |
 | `JOBS_SHUTDOWN_TIMEOUT_MS` | `25000`          | How long the worker waits for jobs in flight on shutdown before aborting them. Keep it under the platform's grace period.                       |
 | `JOBS_WORKER_PORT`         | `3100`           | Port of `/health` and the dashboard.                                                                                                            |
-| `JOBS_DB_POOL_MAX`         | `20`             | The worker's Prisma pool. At boot the worker clamps job concurrency to this budget and logs the plan (a clamp at `warn`).                       |
+| `JOBS_DB_POOL_MAX`         | `20`             | The worker's Prisma pool. At boot the worker clamps job concurrency to this budget and warns when it cut a number you chose.                    |
 | `JOBS_MAX_ENVELOPE_BYTES`  | `65536`          | Largest job envelope (UTF-8 bytes of its JSON); a bigger one fails the enqueue with a `JobPayloadError`. Put big input in a table or `uploads`. |
 | `JOBS_DASHBOARD_USER`      | empty            | Dashboard Basic Auth user. Set together with the password or not at all.                                                                        |
 | `JOBS_DASHBOARD_PASSWORD`  | empty            | Dashboard password, at least 16 characters. Both empty: no dashboard.                                                                           |
@@ -127,6 +127,8 @@ Defaults and rules are those of `src/features/jobs/env.ts`; the module stops the
   `audit-logs`, `jobs`, `uploads` and `webhooks` modules have 14 queues that need at least 15 connections
   (`webhooks.deliver` counts as 2), which leaves room for 3 jobs of your project. Raise the variable by one for every
   job after that; with more queues than budget the worker logs `JOBS_DB_POOL_MAX is too small`.
+  The plan is always in the log at `info`. The warning names the jobs that got less than their own `concurrency`, or less
+  than a `JOBS_CONCURRENCY` above 5; a cut of the default alone is not a warning.
   A job that declares `dbConnections` (`webhooks.deliver`: 20 slots, 2 connections) keeps its `concurrency` and counts
   only its declared connections, so in the logged plan the totals are connections and `jobs` lists slots.
   With `webhooks`, set `JOBS_DB_POOL_MAX` above 20: a burst of deliveries of one organization can hold a connection in
