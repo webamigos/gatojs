@@ -17,10 +17,7 @@ const PORT_ITEM =
 const DIGITS = /^\d+$/;
 
 function parsePort(value: string | undefined): number | null {
-  if (value === undefined || !DIGITS.test(value)) {
-    return null;
-  }
-  const port = Number(value);
+  const port = DIGITS.test(value ?? "") ? Number(value) : 0;
   return port >= 1 && port <= MAX_PORT ? port : null;
 }
 
@@ -212,8 +209,11 @@ export function shellPortChanges(
   shellEnv: ShellEnv,
 ): PortChange[] {
   return ports.flatMap(({ variable, port }) => {
-    const chosen = variable === null ? null : parsePort(shellEnv[variable]);
-    return variable === null || chosen === null || chosen === port
+    if (variable === null) {
+      return [];
+    }
+    const chosen = parsePort(shellEnv[variable]);
+    return chosen === null || chosen === port
       ? []
       : [{ variable, from: port, to: chosen }];
   });
@@ -235,10 +235,11 @@ export function invalidShellPorts(
   shellEnv: ShellEnv,
 ): { variable: string; value: string }[] {
   return ports.flatMap(({ variable }) => {
-    const value = variable === null ? undefined : shellEnv[variable];
-    return variable === null || !value || parsePort(value) !== null
-      ? []
-      : [{ variable, value }];
+    if (variable === null) {
+      return [];
+    }
+    const value = shellEnv[variable];
+    return !value || parsePort(value) !== null ? [] : [{ variable, value }];
   });
 }
 

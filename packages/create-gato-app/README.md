@@ -70,8 +70,7 @@ The order follows the rule "refuse before anything is written":
      `SMTP_URL`, `S3_ENDPOINT`, `APP_URL`), and prints `Saved in .env from your shell: PORT=3010, DB_PORT=5470.`.
      A value that is not a port (1-65535) is not saved; the wizard warns and tells you to unset it.
    - **Busy ports:** a busy port you did not choose moves to the next free one in the same way, with one line per moved
-     port (`Port 5432 was taken: the database uses 5434 (saved in .env).`). A port you chose for one service also counts
-     as busy for the others.
+     port (`Port 5432 was taken: the database uses 5434 (saved in .env).`).
    - **Ports that cannot move** (a literal port, a busy port set in the shell, which Compose prefers over
      `.env`, or no free port in the next 100): when the wizard is to start Docker, this step stops with the variables to
      set in `.env` (and the URLs that use them). When Docker starts later, a Compose port is only a warning, and

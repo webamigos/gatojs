@@ -23,31 +23,13 @@ function withoutVariables(env: Env, variables: (string | null)[]): Env {
   );
 }
 
-function takenByChoice(
-  published: PublishedPort,
-  ports: PublishedPort[],
-  shellEnv: Env,
-): boolean {
-  return ports.some(
-    ({ variable, port }) =>
-      port === published.port &&
-      variable !== null &&
-      variable !== published.variable &&
-      Boolean(shellEnv[variable]),
-  );
-}
-
 async function busyPorts(
   deps: CliDeps,
   ports: PublishedPort[],
-  shellEnv: Env,
 ): Promise<PublishedPort[]> {
   const busy: PublishedPort[] = [];
   for (const published of ports) {
-    if (
-      takenByChoice(published, ports, shellEnv) ||
-      (await deps.isPortBusy(published.port))
-    ) {
+    if (await deps.isPortBusy(published.port)) {
       busy.push(published);
     }
   }
@@ -105,7 +87,7 @@ export async function settlePorts(input: {
     invalid.map(({ variable }) => variable),
   );
   const ports = portsWith({ ...fileEnv, ...shellEnv });
-  const busy = await busyPorts(deps, ports, shellEnv);
+  const busy = await busyPorts(deps, ports);
   const free = await freePorts(deps, busy, ports);
   const chosen = shellPortChanges(
     configured,
@@ -118,9 +100,7 @@ export async function settlePorts(input: {
   const { values, unresolved } = portAssignments(plan);
   const stops = input.dockerStarts && unresolved.length > 0;
   const saved = stops ? portValues(envText, chosen) : values;
-  if (Object.keys(saved).length > 0) {
-    await input.save(setEnvValues(envText, saved));
-  }
+  await input.save(setEnvValues(envText, saved));
   if (chosen.length > 0) {
     const list = chosen.map(({ variable, to }) => `${variable}=${to}`);
     deps.ui.info(`Saved in .env from your shell: ${list.join(", ")}.`);
