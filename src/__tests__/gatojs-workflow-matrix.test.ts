@@ -34,6 +34,7 @@ interface Combo {
   name: string;
   modules: string;
   fixtures?: string;
+  flags?: string;
 }
 
 interface Job {
@@ -208,7 +209,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     },
   );
 
-  it("has exactly the five assemble-fixtures combos", () => {
+  it("has exactly the six assemble-fixtures combos", () => {
     expect(
       loadWorkflow().jobs["assemble-fixtures"].strategy.matrix.combo.map(
         (entry) => entry.name,
@@ -219,7 +220,21 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       "jobs+audit-logs+uploads",
       "workflows+numbering",
       "all",
+      "customized",
     ]);
+  });
+
+  it("runs the tests of GatoJS with every module in a customized project in English and German", () => {
+    expect(combo("customized", "assemble-fixtures")).toEqual({
+      name: "customized",
+      modules: combo("all")?.modules,
+      fixtures: "customized",
+      flags: "--locales en,de",
+    });
+    expect(
+      step("Create project from the checked-out GatoJS", "assemble-fixtures")
+        ?.run,
+    ).toMatch(/ \$\{\{ matrix\.combo\.flags \}\}$/);
   });
 
   it.each(["Start MinIO", "Create MinIO bucket"])(
@@ -237,6 +252,27 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     expect(apply?.run).toBe(
       'bash "$GITHUB_WORKSPACE/scripts/gato/ci/assemble-fixtures.sh" "${{ matrix.combo.fixtures }}"',
     );
+  });
+
+  it("runs the selected integration tests only in the customized combo, after its fixtures, on the job's services", () => {
+    const names = loadWorkflow().jobs["assemble-fixtures"].steps.map(
+      (entry) => entry.name,
+    );
+    const name =
+      "Selected integration tests in the customized project (a subset, not the full suite)";
+
+    expect(names.indexOf(name)).toBe(
+      names.indexOf("Apply and verify fixtures") + 1,
+    );
+    expect(step(name, "assemble-fixtures")).toMatchObject({
+      if: "matrix.combo.name == 'customized'",
+      env: {
+        INTEGRATION_DATABASE_URL:
+          "postgresql://postgres:postgres@localhost:5432/matrix_app_test",
+        INTEGRATION_REDIS_URL: "redis://localhost:6379/15",
+      },
+      run: 'bash "$GITHUB_WORKSPACE/scripts/gato/ci/customized-integration-tests.sh"',
+    });
   });
 
   it("keeps fixtures out of the assemble job so they do not run twice", () => {
@@ -261,6 +297,7 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
       "people-module",
       "invoices-module",
       "requests-module",
+      "customized-project",
       "npm run gato -- generate",
       "npm run typecheck",
       "npm test",

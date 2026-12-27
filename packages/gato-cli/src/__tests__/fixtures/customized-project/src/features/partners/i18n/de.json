@@ -1,0 +1,13 @@
+{
+  "nav": "Partner",
+  "title": "Partner",
+  "welcome": "Willkommen, Partner",
+  "sign-up-note": "Hier registrieren sich Partner",
+  "company-label": "Firma",
+  "scope-read": "Partner lesen",
+  "permission-manage": "Partner verwalten",
+  "action-partner-joined": "Partner beigetreten",
+  "errors": {
+    "too-many-invitations": "Zu viele offene Einladungen"
+  }
+}

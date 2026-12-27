@@ -1,0 +1,14 @@
+{
+  "name": "partners",
+  "version": "0.1.0",
+  "description": "A partner area with its own home page, sign-up field, role and API scope",
+  "requires": ["api-keys", "audit-logs", "uploads"],
+  "files": ["src/features/partners/**", "src/app/[locale]/(app)/partners/**"],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [],
+  "compose": null,
+  "ciSteps": null,
+  "workspaces": []
+}

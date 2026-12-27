@@ -21,11 +21,6 @@ const { createMany, deleteMany, events, installed } = vi.hoisted(() => ({
   installed: [] as { steps: readonly ShutdownFlushStep[]; timeoutMs: number }[],
 }));
 
-vi.mock("@/gato.config", async (importOriginal) => {
-  const { withProjectModulesDisabled } = await import("@/test/project-modules");
-  return withProjectModulesDisabled(await importOriginal());
-});
-
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: { apiCallLog: { createMany, deleteMany } },
   authPrisma: {},
