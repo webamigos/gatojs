@@ -94,6 +94,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   fs.rmSync(directory, { recursive: true, force: true });
   expect(await rowsOfOrganization(ORG_B)).toEqual(rowsOfB);
   expect(output.join("\n")).not.toContain(USER);
@@ -202,6 +203,52 @@ describe("the import command", () => {
       await expect(run(who(), { databaseUrl })).resolves.toBe(1);
 
       expect(readRows).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a wrong --target also without --apply, before it reads the source", async () => {
+    await expect(
+      run([...who(), "--target", "localhost:5432/app"]),
+    ).resolves.toBe(1);
+
+    expect(output.join("\n")).toContain("localhost:5432/app");
+    expect(output.join("\n")).toContain(TARGET);
+    expect(readRows).not.toHaveBeenCalled();
+  });
+
+  it("does a dry run when the right --target is given without --apply", async () => {
+    await expect(run([...who(), "--target", TARGET])).resolves.toBe(0);
+
+    expect(output.join("\n")).toContain("created: 3");
+    expect(await setupTitlesOf(ORG_A)).toEqual([]);
+  });
+
+  it("refuses --apply when PGPORT is set and the address has no port", async () => {
+    vi.stubEnv("PGPORT", "6432");
+
+    await expect(
+      run([...who(), ...APPLY], {
+        databaseUrl: DATABASE_URL.replace(":5432/", "/"),
+      }),
+    ).resolves.toBe(1);
+
+    expect(output).toContainEqual(expect.stringMatching(/\bport\b/));
+    expect(readRows).not.toHaveBeenCalled();
+    expect(await setupTitlesOf(ORG_A)).toEqual([]);
+  });
+
+  it.each([
+    ["a dry run", []],
+    ["--apply", APPLY],
+  ])(
+    "ends with 1 and names the unknown step of the rows in %s",
+    async (_name, flags) => {
+      readRows.mockResolvedValue({ setups: THREE_ROWS, seups: THREE_ROWS });
+
+      await expect(run([...who(), ...flags])).resolves.toBe(1);
+
+      expect(output).toContainEqual(expect.stringMatching(/\bseups\b/));
+      expect(await setupTitlesOf(ORG_A)).toEqual([]);
     },
   );
 

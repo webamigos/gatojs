@@ -206,7 +206,8 @@ The scope store is on `globalThis`, like the job scope. The four functions behav
 - `importId`: SHA-1 of the RFC 9562 URL namespace and the text `JSON.stringify([source, organizationId ?? null, type, id])`. `organizationId` is optional, for people. `ctx.id` uses the `key` of the import as the source.
 - `rows` is an object: the name of a step → its rows. `users` is an object: old id → user id. `dryRun` is `true` when it is left out.
 - The report: `{ dryRun, created, skipped, problems: [{ step, row, field }], failure: { step, row, sourceId, error } | null, eventsDropped, auditDropped, unknownAuthors }`. Rows count from 1. `sourceId` is the `id` of the row, or `null` without one. `error` is only the name of the error, because messages of Prisma and of steps quote values.
-- A refusal throws `ImportRefusedError` with `reason`: `target-missing`, `target-mismatch`, `unknown-organization`, `actor-not-allowed`. An error in a row does not throw: it is in `failure`.
+- A refusal throws `ImportRefusedError` with `reason`: `target-missing`, `target-mismatch`, `port-missing`, `unknown-organization`, `actor-not-allowed`, `unknown-step`. An error in a row does not throw: it is in `failure`.
+- `trackAudit` in a real run collects the entry in the import scope, and the runner writes it after the commit. An entry in `runInImportScope` without the runner (T4) is written at the latest when the scope ends.
 - `databaseTarget` reads the parameters `host` and `port` too, because the PostgreSQL driver connects there and not to the host before the `?`.
 - `scripts/lib/import-cli.ts` exports `importCommand(argv, { definition, databaseUrl, readRows, log, error })` → the exit code. It checks the target before it calls `readRows`.
 - `scripts/lib/architecture/import-steps.ts` exports `findImportStepViolations(root)`. Test files may use the client.
@@ -224,11 +225,14 @@ The scope store is on `globalThis`, like the job scope. The four functions behav
 7. `databaseTarget` for a connection with a user, a password and `?schema=public` on `db.example.com`, port 5432, database `app` → `db.example.com:5432/app`. Without a port → `5432`.
 8. A step calls `sendEmail`, `enqueueJob` or `ctx.job.enqueue` → `ImportSideEffectError`, the row is rolled back. Nothing is in the outbox or the queue.
 9. A step calls `emitEvent` twice → no subscriber runs, no delivery of a webhook exists, the report has `eventsDropped: 2`.
-10. `trackAudit` with `apply` → an entry with channel `SYSTEM`. In a dry run → no entry, `auditDropped: 1`.
+10. `trackAudit` with `apply` → an entry with channel `SYSTEM`, written after the transaction of its row commits and before the next row, in the order of the calls. When the row fails, its entries are dropped and the entries of earlier rows stay. An entry that cannot be written does not stop the import. In a dry run → no entry, `auditDropped: 1`.
 11. A step for `A` writes a row of `B`, writes a User row or runs raw SQL → refused by the tenant guard.
-12. `--actor` is a member of `A` without an administrator role, a banned person, or an owner of `B` → refused. An unknown organization → refused.
+12. `--actor` is a member of `A` without an administrator role, a banned person, or an owner of `B` → refused. An unknown organization → refused. A role of the project based on `admin` may import, one based on `member` or no longer declared may not. A superadmin without a membership → refused.
 13. `ctx.userId("17")` with the map → the id. For an old id that is not in the map → `null`, and the report has `unknownAuthors: 1`.
 14. A step file imports `@/shared/lib/prisma`, also under another name → the architecture test names the file.
+15. A wrong `--target` without `--apply` → refused as in 6. The right one → a dry run.
+16. Rows under a name that no step has → `ImportRefusedError` with the name, before any row is checked or written, also in a dry run.
+17. `PGPORT` is set and the address has no port → `--apply` is refused, and the message asks for a port in `DATABASE_URL`, because the driver would use `PGPORT`.
 
 ### Mutations to kill
 
@@ -238,6 +242,9 @@ The scope store is on `globalThis`, like the job scope. The four functions behav
 - The organization, the source or the separator is left out of `importId`.
 - The organization scope or the job scope is not entered.
 - "skipped" is counted as "created".
+- An audit entry is written at once, or is kept for a row that failed, or waits until the end of the run.
+- The base of a project role is ignored. A superadmin is let in without a membership.
+- `--target` is checked only with `--apply`. The check of the step names or of `PGPORT` is removed.
 
 ### Integration tests
 

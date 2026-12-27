@@ -182,6 +182,23 @@ describe("an import next to jobs, webhooks and audit-logs", () => {
     ]);
   });
 
+  it("the audit log says nothing about a row that was rolled back", async () => {
+    let calls = 0;
+
+    const report = await importInto(async () => {
+      await audit();
+      calls += 1;
+      if (calls === 2) {
+        throw new Error("boom");
+      }
+    }, false);
+
+    expect(report).toMatchObject({ created: 1, failure: { sourceId: "2" } });
+    expect(await auditRows()).toEqual([
+      { action: "sequence.imported", channel: "SYSTEM", userId: world.anna },
+    ]);
+  });
+
   it("a dry run writes no audit entry and counts them", async () => {
     const report = await importInto(audit, true);
 

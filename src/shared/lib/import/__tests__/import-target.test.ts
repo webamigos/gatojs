@@ -1,11 +1,19 @@
 // @vitest-environment node
 import { inspect } from "node:util";
 import { fc, test } from "@fast-check/vitest";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertImportTarget, databaseTarget } from "../import-target";
 
 const USER = "app_owner";
 const PASSWORD = "s3cr3t-pw";
+
+beforeEach(() => {
+  vi.stubEnv("PGPORT", undefined);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function addressOf(rest: string): string {
   return `postgresql://${USER}:${PASSWORD}@${rest}`;
@@ -164,5 +172,49 @@ describe("assertImportTarget", () => {
 
     expect(outcome).not.toContain(USER);
     expect(outcome).not.toContain(PASSWORD);
+  });
+});
+
+// WHY: the PostgreSQL driver takes the port from PGPORT when the address has none, so the port
+// that databaseTarget adds would not be the real one.
+describe("assertImportTarget with PGPORT set", () => {
+  beforeEach(() => {
+    vi.stubEnv("PGPORT", "6432");
+  });
+
+  it.each(["db.example.com:5432/app", "db.example.com:6432/app"])(
+    "refuses an address without a port and asks for one, also for the target %s",
+    (target) => {
+      const refusal = refusalOf(addressOf("db.example.com/app"), target);
+
+      expect(refusal).toMatchObject({
+        name: "ImportRefusedError",
+        reason: "port-missing",
+      });
+      expect(refusal.message).toMatch(/\bport\b/);
+      expect(refusal.message).toContain("DATABASE_URL");
+      expect(refusal.message).not.toContain(USER);
+      expect(refusal.message).not.toContain(PASSWORD);
+    },
+  );
+
+  it.each([
+    ["in front of the database", "db.example.com:5432/app"],
+    ["in a parameter", "db.example.com/app?port=5432"],
+  ])("accepts an address with its port %s", (_name, rest) => {
+    expect(() =>
+      assertImportTarget(addressOf(rest), "db.example.com:5432/app"),
+    ).not.toThrow();
+  });
+
+  it("does not matter when it is empty", () => {
+    vi.stubEnv("PGPORT", "");
+
+    expect(() =>
+      assertImportTarget(
+        addressOf("db.example.com/app"),
+        "db.example.com:5432/app",
+      ),
+    ).not.toThrow();
   });
 });

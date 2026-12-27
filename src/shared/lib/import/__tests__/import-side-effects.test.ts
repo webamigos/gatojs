@@ -213,6 +213,23 @@ describe("trackAudit in an import", () => {
     ]);
   });
 
+  it("writes the entry of a real run to a sink that the caller passes", async () => {
+    const seen: AuditEvent[] = [];
+
+    await inImport(false)(() =>
+      trackAudit(AUDIT, [
+        async (event) => {
+          seen.push(event);
+        },
+      ]),
+    );
+
+    expect(seen).toMatchObject([
+      { action: "request.imported", channel: "SYSTEM" },
+    ]);
+    expect(audited).toEqual([]);
+  });
+
   it("only counts the entry of a dry run", async () => {
     const dropped = await inImport(true)(async () => {
       await trackAudit(AUDIT);

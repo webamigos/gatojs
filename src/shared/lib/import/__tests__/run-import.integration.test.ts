@@ -23,13 +23,14 @@ import { sendEmail } from "@/shared/lib/mail";
 import { captureMail, type MailCapture } from "@/shared/lib/mail/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { currentOrganizationScope } from "@/shared/lib/tenant-scope";
-import { resetDatabase } from "@/test/integration/database";
+import { createUser, resetDatabase } from "@/test/integration/database";
 import { rowsOfOrganization } from "@/test/integration/organization-rows";
 import { defineImport, defineImportStep } from "../define-import";
 import { currentImport } from "../import-scope";
 import { runImport } from "../run-import";
 import {
   audited,
+  auditProbe,
   delivered,
   enqueued,
   recordInTheRealRegistry,
@@ -96,6 +97,15 @@ function cancelInvitation(organizationId = ORG_A) {
     "users.invitation-canceled",
     { invitationId: "invitation-1" },
   );
+}
+
+function auditOf(action: string) {
+  return trackAudit({
+    organizationId: ORG_A,
+    actorUserId: world.anna,
+    action,
+    entityType: "setup",
+  });
 }
 
 function audit() {
@@ -636,6 +646,161 @@ describe("side effects", () => {
   });
 });
 
+describe("audit entries of a real run", () => {
+  const actionsOf = () => audited.map(({ action }) => action);
+
+  function auditedStep(after: (title: string) => Promise<void>) {
+    return stepThat(async (tx, row, ctx) => {
+      await auditOf(`before ${row.title}`);
+      const result = await setupsStep.write(tx, row, ctx);
+      await auditOf(`after ${row.title}`);
+      await after(row.title);
+      return result;
+    });
+  }
+
+  it("are kept for the rows before a failed row and dropped for the failed row", async () => {
+    const report = await runImport(
+      auditedStep(async (title) => {
+        if (title === "second") {
+          throw new Error("boom");
+        }
+      }),
+      { ...intoA({ setups: THREE_ROWS }), dryRun: false },
+    );
+
+    expect(report).toMatchObject({
+      created: 1,
+      failure: { row: 2, sourceId: "18" },
+    });
+    expect(await setupTitlesOf(ORG_A)).toEqual(["first"]);
+    expect(actionsOf()).toEqual(["before first", "after first"]);
+  });
+
+  it("are written in the order of the calls, with the channel SYSTEM", async () => {
+    await runImport(
+      auditedStep(async () => undefined),
+      { ...intoA({ setups: THREE_ROWS }), dryRun: false },
+    );
+
+    expect(actionsOf()).toEqual([
+      "before first",
+      "after first",
+      "before second",
+      "after second",
+      "before third",
+      "after third",
+    ]);
+    expect(audited.map(({ channel }) => channel)).toEqual([
+      "SYSTEM",
+      "SYSTEM",
+      "SYSTEM",
+      "SYSTEM",
+      "SYSTEM",
+      "SYSTEM",
+    ]);
+  });
+
+  it("are written after the row is saved and before the next row starts", async () => {
+    const seen: [string, string[]][] = [];
+
+    await runImport(
+      auditedStep(async (title) => {
+        seen.push([title, actionsOf()]);
+      }),
+      {
+        ...intoA({ setups: [THREE_ROWS[0], THREE_ROWS[1]] }),
+        dryRun: false,
+      },
+    );
+
+    expect(seen).toEqual([
+      ["first", []],
+      ["second", ["before first", "after first"]],
+    ]);
+  });
+
+  it("find their row in the database", async () => {
+    const saved: string[][] = [];
+    auditProbe.beforeRecord = async () => {
+      saved.push(await setupTitlesOf(ORG_A));
+    };
+
+    await runImport(savedThen(audit), {
+      ...intoA({ setups: [THREE_ROWS[0], THREE_ROWS[1]] }),
+      dryRun: false,
+    });
+
+    expect(saved).toEqual([["first"], ["first", "second"]]);
+  });
+
+  it("do not stop the import when they cannot be written", async () => {
+    vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    auditProbe.beforeRecord = async () => {
+      throw new Error("the audit log is down");
+    };
+
+    const report = await runImport(savedThen(audit), {
+      ...intoA({ setups: THREE_ROWS }),
+      dryRun: false,
+    });
+
+    expect(report).toMatchObject({ created: 3, failure: null });
+    expect(await setupTitlesOf(ORG_A)).toEqual(["first", "second", "third"]);
+  });
+
+  it("are dropped for a row that fails in a dry run too", async () => {
+    await runImport(
+      auditedStep(async () => {
+        throw new Error("boom");
+      }),
+      intoA({ setups: THREE_ROWS }),
+    );
+
+    expect(audited).toEqual([]);
+  });
+});
+
+describe("rows under a name that no step has", () => {
+  it.each([
+    ["setup", true],
+    ["setup", false],
+    ["toString", false],
+  ])(
+    "are refused for %s before a row is written (dry run: %s)",
+    async (name, dryRun) => {
+      const write = vi.fn(setupsStep.write);
+
+      await expect(
+        runImport(stepThat(write), {
+          ...intoA({ setups: THREE_ROWS, [name]: [THREE_ROWS[0]] }),
+          dryRun,
+        }),
+      ).rejects.toMatchObject({
+        name: "ImportRefusedError",
+        reason: "unknown-step",
+        message: expect.stringMatching(new RegExp(`\\b${name}\\b`)),
+      });
+      expect(write).not.toHaveBeenCalled();
+      expect(await setupsOf(ORG_A)).toEqual([]);
+    },
+  );
+
+  it("are refused also when the list is empty or other rows are bad", async () => {
+    await expect(
+      runImport(setupsImport, intoA({ setups: [null], setup: [] })),
+    ).rejects.toMatchObject({ reason: "unknown-step" });
+  });
+
+  it("are not needed for every step", async () => {
+    await expect(runImport(setupsImport, intoA({}))).resolves.toMatchObject({
+      created: 0,
+      problems: [],
+      failure: null,
+    });
+  });
+});
+
 describe("the limits of an organization job", () => {
   const FORBIDDEN: [string, (tx: StepTransaction) => Promise<unknown>][] = [
     [
@@ -881,6 +1046,19 @@ describe("who may run an import", () => {
     });
     expect(write).not.toHaveBeenCalled();
     expect(await setupsOf(ORG_A)).toEqual([]);
+  });
+
+  it("refuses a superadmin without a membership", async () => {
+    const service = await createUser({
+      email: "service@example.com",
+      role: "superadmin",
+    });
+
+    await expect(attempt({ actorUserId: service.id })).rejects.toMatchObject({
+      name: "ImportRefusedError",
+      reason: "actor-not-allowed",
+    });
+    expect(write).not.toHaveBeenCalled();
   });
 
   it("refuses them in a dry run too", async () => {

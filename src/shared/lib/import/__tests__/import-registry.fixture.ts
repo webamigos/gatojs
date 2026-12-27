@@ -6,11 +6,15 @@ import type { JobOutboxEntry } from "@/shared/lib/jobs/runtime";
 export const delivered: AnyDomainEvent[] = [];
 export const enqueued: JobOutboxEntry[] = [];
 export const audited: AuditEvent[] = [];
+export const auditProbe = {
+  beforeRecord: async (): Promise<void> => undefined,
+};
 
 export function resetRegistryProbe(): void {
   delivered.length = 0;
   enqueued.length = 0;
   audited.length = 0;
+  auditProbe.beforeRecord = async () => undefined;
 }
 
 // WHY: core tests also run in projects without the jobs, webhooks and audit-logs modules, so
@@ -19,6 +23,7 @@ export function recordingRegistry() {
   return {
     auditSinks: [
       async (event: AuditEvent) => {
+        await auditProbe.beforeRecord();
         audited.push(event);
       },
     ],
