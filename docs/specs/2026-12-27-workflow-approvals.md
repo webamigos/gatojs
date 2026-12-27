@@ -1,6 +1,6 @@
 # Approvals, waiting list, deadlines and a generator for workflows: spec
 
-Date: 2026-12-27 · Status: draft
+Date: 2026-12-27 · Status: accepted by the owner on 2026-12-27
 
 The `workflows` module moves a record from one status to the next when one person decides. This spec adds four things to it: approvals by several people, one list of records that wait for me with an e-mail, deadlines, and `npx gato new workflow`. The owner put them into the 1.0 scope on 2026-12-27. The plan is [here](../plans/2026-12-27-workflow-approvals.md).
 
@@ -417,8 +417,8 @@ Texts are keys in `en` and `pl` from the start, in `src/features/workflows/i18n/
 
 ## Open questions
 
-1. [open] **A registry file `workflows.ts` per feature?** It reverses part of D2 of the first plan. Recommendation: yes (D8). Without it every project builds the list, the mail and the deadlines itself.
-2. [open] **One mail on working days at 8:00, only when something is new or a reminder is due?** Recommendation: yes (D12), off until the project turns it on, and each person can opt out. Every hour is a one-line change in the project.
-3. [open] **Does one person fill only one place, also an owner who holds both permissions?** Recommendation: yes (D2). In a company with one active approver, `needs` must return one permission.
-4. [open] **No menu link from the module?** Recommendation: yes (D11). The other way, every project with `workflows` gets a new link after an update.
-5. [open] **May the generator write one test about texts?** It changes ADR-105. Recommendation: yes (D18).
+1. [answered: yes] **A registry file `workflows.ts` per feature?** It reverses part of D2 of the first plan. Recommendation: yes (D8). Without it every project builds the list, the mail and the deadlines itself.
+2. [answered: yes] **One mail on working days at 8:00, only when something is new or a reminder is due?** Recommendation: yes (D12), off until the project turns it on, and each person can opt out. Every hour is a one-line change in the project.
+3. [answered: yes] **Does one person fill only one place, also an owner who holds both permissions?** Recommendation: yes (D2). In a company with one active approver, `needs` must return one permission.
+4. [answered: yes] **No menu link from the module?** Recommendation: yes (D11). The other way, every project with `workflows` gets a new link after an update.
+5. [answered: yes] **May the generator write one test about texts?** It changes ADR-105. Recommendation: yes (D18).

@@ -1,6 +1,6 @@
 # Approvals, waiting list, deadlines and a generator for workflows: plan
 
-Status: **proposed**. Spec: [`2026-12-27-workflow-approvals.md`](../specs/2026-12-27-workflow-approvals.md) (D1 to D20). The spec waits for the answers to its five questions.
+Status: **accepted** by the owner on 2026-12-27. Spec: [`2026-12-27-workflow-approvals.md`](../specs/2026-12-27-workflow-approvals.md) (D1 to D20). All five questions of the spec are answered with the recommendation.
 
 Base: `main` at `ad88c1ffa` (GatoJS 0.147.1, core 0.103.1, `workflows` 0.1.0, `gato-cli` 0.47.1, `gatoFormat` 27). Task mode: strict, because this is the GatoJS repository. No dependencies were installed for this plan: the code was read, nothing was run.
 
