@@ -2,7 +2,7 @@
 
 Source request: the owner, 2026-12-27. Five example apps were updated to 0.149.0. The command said nothing about a breaking change, named files instead of texts to translate, left old English in other languages, and printed the next step where nobody saw it. No spec. Base: `cfa6d3444`. Task mode: strict.
 
-Integration branch: none. All three tasks go into one pull request from `feat/update-notes`. Status: draft.
+Integration branch: none. All three tasks go into one pull request from `feat/update-notes`. Status: accepted on 2026-12-27.
 
 ## Goal
 
@@ -81,12 +81,15 @@ Add 0.114.0, 0.119.0, 0.135.0 and 0.148.0. The other two releases with a "BREAKI
 | 0.135.0 | core    | `getUserAccountsQuery()` and `getOrganizationMembersQuery()` are removed.                | For a page use `listUserAccountsQuery(searchParams)` or `listOrganizationMembersQuery(searchParams)`. For a select write your own query: these two return one page.             |
 | 0.148.0 | storage | `listObjects` and `listPrefixes` take the cursor in an object.                           | Write `listObjects(scope, namespace, { cursor })`. An own `ObjectStorage` takes `options?: { cursor?: string }` in `list` and `listPrefixes`, and returns `size` for each file. |
 
-### D4. Old English copies: refresh them, and say so
+### D4. Old English copies: report them, never change them
 
 - The old English is the project's own `en.json` before the update. `planFill` runs before any file is written (`update.ts:691`, `writeUpdate` at `:723`), so the file on the disk is the old text and the planned content is the new one. This is the exact text that an earlier fill copied, also when the project changed its English. The checkout of the installed version is not needed.
-- A text is refreshed only when it is a string, equals the old English exactly, and the new English is a different string. Every other text stays.
-- Refresh, not only report. The update already writes missing English into the same files, so a half-old English text helps nobody, and an old text can miss a new `{placeholder}`. Every refreshed key is listed and is in the git diff.
-- Known limits: a translation that is spelled like the old English ("Name", "Status") cannot be told apart, so it is refreshed and listed. A copy that was already old before this update equals neither text, so it stays. Both limits go to the documentation.
+- A text is reported as old English only when it is a string, equals the old English exactly, and the new English is a different string.
+- `gato update` never changes a text that exists. A file with only old English copies is not written.
+- Such a text is reported once: in the update that changes the English. In the next update the old and the new English are equal, so nothing marks it any more.
+- Known limits, also for the documentation: a translation that is spelled like the old English ("Name", "Status") is reported too, and the person leaves it as it is. A copy that was already old before this update is not reported.
+
+Rejected: refresh the copy with the new English. Projects were promised that `gato update` does not touch a translated text, and a translation such as "Status" cannot be told apart from an untranslated copy.
 
 ### D5. Order and length of the output
 
@@ -94,7 +97,7 @@ After a successful update:
 
 1. header and file list, migration lines, notes of `generate` (as today);
 2. the output of `npm install`;
-3. `Filled from English:` with the keys;
+3. `Texts to translate:` with the keys (today the heading is `Filled from English:`);
 4. `Breaking changes since <installed version>:`;
 5. `Release notes: <address>`;
 6. `Next steps:` with the lines of today, the new line about translations, and the line about tests last.
@@ -105,7 +108,7 @@ After a successful update:
 - With conflicts, the breaking changes and the release notes come before `Resolve the conflicts, …`, which stays the instruction at the end.
 - One line can still follow the summary: the hint of `doctorLocalCli` about a missing `gato-cli`, printed by `bin.ts` after the update. It stays there.
 
-Existing lines keep their text, except the two that change on purpose: the line about tests, and `filled … keys in …`, which gets the keys.
+Existing lines keep their text, except those that change on purpose: the line about tests, the heading `Filled from English:`, `filled … keys in …`, which gets the keys, and `created …`, which says to translate the whole file.
 
 ### D6. The Vite warning
 
@@ -118,7 +121,7 @@ Cause: `package.json` has no `"type": "module"`, so Vite treats `vitest.config.t
 
 ## Versions
 
-One bump, in T3: `gato-cli` 0.47.1 -> 0.48.0, `create-gato-app` 0.6.28 -> 0.6.29 (its pin of `gato-cli`), `core` 0.105.0 -> 0.105.1 (it owns the bundle and `vitest.config.ts`). Then `package-lock.json`, `npm run build --prefix packages/gato-cli`, `npx gato state sync`. If `main` has moved, take the next free numbers. The GatoJS release waits for both packages on npm ([ADR-119](../adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md)).
+One bump, in T3: `gato-cli` 0.47.1 -> 0.48.0, `create-gato-app` 0.6.28 -> 0.6.29 (its pin of `gato-cli`), `core` 0.105.0 -> 0.105.1 (it owns the bundle and `vitest.config.ts`). Then `package-lock.json`, `npm run build --prefix packages/gato-cli`, `npx gato state sync`. If `main` has moved, take the next free numbers: another branch plans `core` 0.106.0 and may merge first. The GatoJS release waits for both packages on npm ([ADR-119](../adrs/119-a-gatojs-release-waits-until-its-packages-are-on-npm.md)).
 
 ## Tasks
 
@@ -142,7 +145,7 @@ Seams:
 - `gato/release/breaking-note.mjs` (new, no dependencies, like `npm-ready.mjs`): `isBreaking({ title, body }): boolean`, `noteProblem({ title, body, base, head }): string | null`, and a command that reads `PR_TITLE` and `PR_BODY` from the environment and the base file with `git show <base sha>:gato/breaking-changes.json`.
 - `.github/workflows/breaking-change-note.yml` (new, job name `Breaking change note`, `contents: read`, `fetch-depth: 0`); its path joins `gatoOnly` in `gato/gato.json`. The title and the text go in through `env`, never into the shell line.
 - `gato/CLAUDE.md`, `gato/README.md`, `.github/PULL_REQUEST_TEMPLATE.md`: one line each about the entry.
-- [ADR-120](../adrs/120-breaking-changes-are-entries-in-one-file-that-gato-update-reads-from-the-target.md): from `Proposed` to `Accepted`.
+- [ADR-121](../adrs/121-breaking-changes-are-entries-in-one-file-that-gato-update-reads-from-the-target.md): from `Proposed` to `Accepted`.
 
 `isBreaking` uses the rules of the `conventionalcommits` preset: the title matches `^\w*(\(.*\))?!: `, or a line of the text matches `^[\s|*]*(BREAKING CHANGE|BREAKING-CHANGE)[:\s]+`, without regard to case. So a line of a pull request text that starts with the words "breaking change" counts, for semantic-release too. The text of this pull request must not have such a line.
 
@@ -187,50 +190,54 @@ Seams:
 
 `gato/release/` is not covered by Stryker: `test-reviewer` makes these changes by hand there.
 
-## T2. Texts in other languages: name the keys, refresh old English
+## T2. Texts in other languages: name the keys, report old English
 
 Depends on: none · Status: todo · Versions: none (T3)
 
 Seams:
 
-- `src/locales/messages.ts`: `fillMessages(source: unknown, target: unknown, previousSource?: unknown): { messages: Record<string, unknown>; filled: string[]; refreshed: string[] }`.
-- `src/locales/files.ts`: `planFill` always reads the project's source file, also when `overrides` has the new text, and passes the old text on. `PlannedWrite` keeps `path` and `content`; `report` and `preview` become `string[]`, one line for filled keys and one for refreshed keys. `applyLocaleFill` still returns a flat `string[]`.
-- `src/locales/project-fill.ts`: `previewReport` returns the flat list.
+- `src/locales/messages.ts`: `fillMessages(source: unknown, target: unknown, previousSource?: unknown): { messages: Record<string, unknown>; filled: string[]; stale: string[] }`. A stale value stays as it is in `messages`.
+- `src/locales/files.ts`: `planFill` always reads the project's source file, also when `overrides` has the new text, and passes the old text on. In `PlannedWrite`, `content` becomes `string | null` (`null`: only report, write nothing), and `report` and `preview` become `string[]`, one line for filled keys and one for old English. `applyLocaleFill` skips `null` and still returns a flat `string[]`.
+- `src/locales/project-fill.ts`: `previewReport` returns the flat list; the heading of `filledReport` becomes `Texts to translate:`.
 - `src/update/short-list.ts` (new): `shortList(items: readonly string[]): string`.
 
-`gato add` and `gato locales` print the same lines, because they use the same plan. They never refresh in practice: the English file of the project does not change there.
+`gato add` and `gato locales` print the same lines for filled keys, because they use the same plan. They report no old English: the English file of the project does not change there.
 
 ### Behaviors
 
 English changes from `{ "title": "Sign in", "hint": "Your account" }` to `{ "title": "Log in", "hint": "Your account", "new": "New" }`.
 
-1. German `{ "title": "Sign in", "hint": "Ihr Konto" }` -> `{ "title": "Log in", "hint": "Ihr Konto", "new": "New" }`; `filled` is `["new"]`, `refreshed` is `["title"]`.
-2. German `title` is `"Anmelden"`, `"sign in"` or `"Sign in "` -> it stays; `refreshed` is `[]`.
+1. German `{ "title": "Sign in", "hint": "Ihr Konto" }` -> `{ "title": "Sign in", "hint": "Ihr Konto", "new": "New" }`; `filled` is `["new"]`, `stale` is `["title"]`.
+2. German `title` is `"Anmelden"`, `"sign in"` or `"Sign in "` -> it stays; `stale` is `[]`.
 3. German `hint` is `"Your account"`, whose English did not change -> it stays and is not listed.
-4. A nested key `form.title` that is an old copy -> refreshed, listed as `form.title`.
-5. The old English is a string and the new one is an object, or the reverse -> the German value stays, `refreshed` is `[]`.
-6. `fillMessages(source, target)` without the third argument -> the same messages as today; `refreshed` is `[]`.
+4. A nested key `form.title` that is an old copy -> it stays, listed as `form.title`.
+5. The old English is a string and the new one is an object, or the reverse -> the German value stays, `stale` is `[]`.
+6. `fillMessages(source, target)` without the third argument -> the same messages as today; `stale` is `[]`.
 7. The new English drops the key `old`, and German has an old copy of it -> it stays, not listed.
-8. `update`, German of 1 -> the lines `  filled 1 key in src/features/auth/i18n/de.json: new` and `  refreshed 1 key in src/features/auth/i18n/de.json: title`, under `Filled from English:`.
-9. `update` where only a refresh is needed -> the file is written and only the `refreshed` line is printed.
-10. The project changed its own English `title` to `"Hello"`, the update leaves that text alone, and German has `"Hello"` -> German stays.
-11. `update --dry-run` -> `  would fill 1 key in …: new`, `  would refresh 1 key in …: title`; no file changes.
+8. `update`, German of 1 -> the lines `  filled 1 key in src/features/auth/i18n/de.json: new` and `  old English in src/features/auth/i18n/de.json: title`, under `Texts to translate:`.
+9. `update` where the only finding is an old copy -> `de.json` is the same byte for byte, also when it is not formatted with two spaces; only the `old English` line is printed.
+10. The project changed its own English `title` to `"Hello"`, the update leaves that text alone, and German has `"Hello"` -> German stays and is not listed.
+11. `update --dry-run` -> `  would fill 1 key in src/features/auth/i18n/de.json: new` and `  old English in src/features/auth/i18n/de.json: title`; no file changes.
 12. A new `de.json` -> `  created src/features/demo/i18n/de.json: translate the whole file`; in a dry run `  would create src/features/demo/i18n/de.json`.
-13. `shortList(["k1", …, "k10"])` -> `k1, k2, k3, k4, k5, k6, k7, k8, k9, k10`. With `k11` and `k12` -> the same text and ` and 2 more`. In a dry run all 12 keys are printed.
-14. A project with `pl` and `en` only -> no line and no change in any `pl.json`.
-15. A project module with its own `en.json` and an old copy in `de.json` -> no change: the update does not change that English file.
-16. `update` with a conflict -> no `de.json` changes (as today).
-17. Property, for any trees: a text that differs from the old English is the same before and after.
+13. `shortList(["k1", …, "k10"])` -> `k1, k2, k3, k4, k5, k6, k7, k8, k9, k10`. With `k11` and `k12` -> the same text and ` and 2 more`. Filled keys and old English both use it. In a dry run all 12 keys are printed.
+14. Two old copies in one file -> `  old English in src/features/auth/i18n/de.json: title, form.title`.
+15. A project with `pl` and `en` only -> no line and no change in any `pl.json`.
+16. A project module with its own `en.json` and an old copy in `de.json` -> no change and no line: the update does not change that English file.
+17. `update` with a conflict -> no `de.json` changes (as today), and no line.
+18. The update after the one of 8, with the same English `title` -> no `old English` line.
+19. Property, for any trees: every text of the target is the same before and after.
 
 ### Mutations to kill
 
-- The comparison with the old English is removed, ignores case or trims -> 2, 17.
-- The new English is compared instead of the old -> 1, 3.
-- A refresh without a changed English text is listed -> 3.
+- The old copy is replaced with the new English -> 1, 9, 19.
+- The comparison with the old English is removed, ignores case or trims -> 2.
+- The new English is compared instead of the old -> 1.
+- An old copy without a changed English text is listed -> 3, 18.
 - The old text is read after the write, or from `overrides` -> 8.
-- `filled.length === 0` still returns early when there is only a refresh -> 9.
+- `filled.length === 0` still returns early when there is an old copy -> 9.
+- A file with only old copies is written -> 9.
 - `10` becomes `9` or `11` -> 13.
-- The locales of GatoJS are refreshed too -> 14.
+- The locales of GatoJS are reported too -> 15.
 
 ## T3. The end of the output, the test warning, versions
 
@@ -246,19 +253,19 @@ Seams:
 
 Texts:
 
-| When                                       | Line                                                                                      |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| More than 10 files                         | `  updated        112 files (git status --short -uall lists them)`                        |
-| Something was filled, refreshed or created | `Translate the texts listed under "Filled from English"; git diff shows the changed ones` |
-| The project has `test:all`                 | `Run npm run test:all once: it also runs the tests of GatoJS and can take 20 minutes`     |
+| When                              | Line                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| More than 10 files                | `  updated        112 files (git status --short -uall lists them)`                                                          |
+| `Texts to translate:` was printed | `Translate the texts listed under "Texts to translate"; leave an "old English" text that is already right in that language` |
+| The project has `test:all`        | `Run npm run test:all once: it also runs the tests of GatoJS and can take 20 minutes`                                       |
 
 ### Behaviors
 
 1. 10 `updated` files -> 10 lines. 11 `updated` files -> one line `  updated        11 files (git status --short -uall lists them)`. The same for `added` and `removed`, each counted on its own.
 2. 11 `merged`, 11 `conflict` and 11 `needs decision` files -> 33 lines.
 3. 11 `updated` files with `--dry-run` -> 11 lines.
-4. A successful update with one entry, one filled key, a schema change, `test:all`, and a runner that logs `NPM` -> the lines after the file list are, in this order: `NPM`; `Filled from English:`; `  filled 1 key in src/features/auth/i18n/de.json: new-key`; `Breaking changes since 0.1.0:`; the two lines of the entry; `Release notes: …`; `Next steps:`; `npx prisma migrate dev --name gatojs-0.2.0`; the line about translations; the line about tests.
-5. No step at all -> no `Next steps:`; the last line is `Release notes: …`.
+4. A successful update with one entry, one filled key, a schema change, `test:all`, and a runner that logs `NPM` -> the lines after the file list are, in this order: `NPM`; `Texts to translate:`; `  filled 1 key in src/features/auth/i18n/de.json: new-key`; `Breaking changes since 0.1.0:`; the two lines of the entry; `Release notes: …`; `Next steps:`; `npx prisma migrate dev --name gatojs-0.2.0`; the line about translations; the line about tests.
+5. Only an old English copy -> `Texts to translate:` and the line about translations are printed. No step at all -> no `Next steps:`; the last line is `Release notes: …`.
 6. `--no-install` and a changed range of `gato-cli` -> the line `Run npm install: …` is the first step.
 7. `npm install` fails -> the whole summary is printed, then the error `Updated to GatoJS 0.2.0, but npm install failed. Run: npm install` with the original cause.
 8. `generate` fails -> the lines of the entry and `Release notes: …` are printed, no `Next steps:`; the error text is as today, and the runner is not called.
@@ -281,7 +288,7 @@ Texts:
 
 ### Existing tests that change
 
-`Release notes: …` is a new line in every update, so tests that compare the whole output need it: `src/commands/__tests__/update.test.ts`, `update-migration-gaps.test.ts` (`slice(-5)`) and `src/locales/__tests__/update-fill.test.ts`. New texts: `update-test-all-advice.test.ts`, and the `filled` and `created` lines in `files.test.ts`, `add-fill.test.ts`, `locales-command.test.ts` and `update-fill.test.ts`. `test-writer` changes them before the implementation, in the task that causes the change; the implementer does not touch them.
+`Release notes: …` is a new line in every update, so tests that compare the whole output need it: `src/commands/__tests__/update.test.ts`, `update-migration-gaps.test.ts` (`slice(-5)`) and `src/locales/__tests__/update-fill.test.ts`. New texts: `update-test-all-advice.test.ts`, the heading in `update-fill.test.ts`, and the `filled` and `created` lines in `files.test.ts`, `add-fill.test.ts`, `locales-command.test.ts` and `update-fill.test.ts`. `test-writer` changes them before the implementation, in the task that causes the change; the implementer does not touch them.
 
 ## Gates
 

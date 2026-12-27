@@ -1,4 +1,4 @@
-# ADR-120: Breaking changes are entries in one file that `gato update` reads from the target
+# ADR-121: Breaking changes are entries in one file that `gato update` reads from the target
 
 **Status:** Proposed
 **Date:** 2026-12-27
