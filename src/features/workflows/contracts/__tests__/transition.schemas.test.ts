@@ -48,6 +48,22 @@ describe("transitionInputSchema", () => {
     });
   });
 
+  it("keeps the round of an approval, up to 64 characters", () => {
+    expect(
+      transitionInputSchema.parse({ ...input, round: "a1".repeat(32) }),
+    ).toEqual({
+      recordId: "01a27925-0900-7000-8000-000000000001",
+      transition: "cancel",
+      from: "submitted",
+      round: "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    });
+    expect(accepts({ round: "a".repeat(65) })).toBe(false);
+  });
+
+  it.each([null, 7, ["a"], { not: "a" }])("refuses the round %j", (round) => {
+    expect(accepts({ round })).toBe(false);
+  });
+
   it("trims the reason", () => {
     expect(
       transitionInputSchema.parse({ ...input, reason: "  late  " }).reason,
