@@ -414,6 +414,7 @@ describe("set-gato-version.mjs with gato/breaking-changes.json", () => {
     return spawnSync(process.execPath, [scriptPath, ...args], {
       cwd: tempDir,
       encoding: "utf8",
+      timeout: 5_000,
     });
   }
 
@@ -491,5 +492,62 @@ describe("set-gato-version.mjs with gato/breaking-changes.json", () => {
     assert.equal(result.status, 1);
     assert.equal(read("gato.json"), '{ "gatoFormat": 13 }');
     assert.equal(read("breaking-changes.json"), breakingChanges);
+  });
+
+  it("numbers an entry that follows a text with an escaped quote, and ends", () => {
+    write("gato.json", gatoJson);
+    write(
+      "breaking-changes.json",
+      String.raw`[
+  { "release": "0.148.0", "module": "core", "change": "Say \" once.", "action": "End with \\" },
+  { "release": "next", "module": "core", "change": "C", "action": "D" }
+]
+`,
+    );
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      read("breaking-changes.json"),
+      String.raw`[
+  { "release": "0.148.0", "module": "core", "change": "Say \" once.", "action": "End with \\" },
+  { "release": "0.150.0", "module": "core", "change": "C", "action": "D" }
+]
+`,
+    );
+  });
+
+  it("numbers only a release that is a text, and ends", () => {
+    write("gato.json", gatoJson);
+    write(
+      "breaking-changes.json",
+      '[{ "module": "core", "release": 1 }, { "release": null, "module": "next" }, { "release": "next" }]',
+    );
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      read("breaking-changes.json"),
+      '[{ "module": "core", "release": 1 }, { "release": null, "module": "next" }, { "release": "0.150.0" }]',
+    );
+  });
+
+  it("changes neither file when gato/breaking-changes.json is not a list", () => {
+    const notAList = '{ "entries": { "release": "next" } }';
+    write("gato.json", gatoJson);
+    write("breaking-changes.json", notAList);
+
+    const result = runCli(["0.150.0"]);
+
+    assert.deepEqual(
+      { status: result.status, stderr: result.stderr },
+      { status: 1, stderr: "gato/breaking-changes.json must be a list\n" },
+    );
+    assert.equal(read("gato.json"), gatoJson);
+    assert.equal(read("breaking-changes.json"), notAList);
   });
 });

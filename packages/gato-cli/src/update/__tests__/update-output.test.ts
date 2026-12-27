@@ -3,6 +3,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { removeTempDirs } from "../../__tests__/helpers.js";
 import {
+  NOT_CHECKED_NOTE,
+  addProjectModule,
+  moduleSource,
+} from "../../__tests__/nav-icons-kit.js";
+import {
   AUTH_DE_PATH,
   AUTH_EN_PATH,
   AUTH_EN_WITH_NEW_KEY,
@@ -157,6 +162,28 @@ describe("the end of the output of gato update", () => {
     expect(lines).toEqual([
       HEADER,
       "  updated        src/features/auth/module.ts",
+      NOTES_LINE,
+    ]);
+  });
+
+  it("comes after the notes of generate and npm install", async () => {
+    const setup = await prepareUpdate({
+      target: [changeAuthModule],
+      project: [
+        (dir) => addProjectModule(dir, "invoices", moduleSource("receipt")),
+      ],
+    });
+
+    const { lines, exitCode } = await runUpdate(setup, {
+      npm: async (log) => log("NPM"),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(lines).toEqual([
+      HEADER,
+      "  updated        src/features/auth/module.ts",
+      NOT_CHECKED_NOTE,
+      "NPM",
       NOTES_LINE,
     ]);
   });

@@ -158,6 +158,35 @@ describe("breakingChangeLines", () => {
     ]);
   });
 
+  it("keeps the order of the file for unreleased entries, after the numbered ones", () => {
+    expect(
+      breakingChangeLines({
+        entries: [
+          { release: "next", module: "storage", change: "S.", action: "Do S." },
+          { release: "0.148.0", module: "core", change: "N.", action: "Do N." },
+          { release: "next", module: "core", change: "Z.", action: "Do Z." },
+          { release: "0.114.0", module: "core", change: "M.", action: "Do M." },
+          { release: "next", module: "core", change: "A.", action: "Do A." },
+        ],
+        from: "0.98.0",
+        to: "0.149.0",
+        installed: ["core", "storage"],
+      }),
+    ).toEqual([
+      "Breaking changes since 0.98.0:",
+      "  0.114.0 core: M.",
+      "    To do: Do M.",
+      "  0.148.0 core: N.",
+      "    To do: Do N.",
+      "  unreleased storage: S.",
+      "    To do: Do S.",
+      "  unreleased core: Z.",
+      "    To do: Do Z.",
+      "  unreleased core: A.",
+      "    To do: Do A.",
+    ]);
+  });
+
   it("shows an unreleased entry also when it is the only one", () => {
     expect(
       breakingChangeLines({
@@ -217,12 +246,33 @@ describe("releaseNotesLines", () => {
     ).toEqual(["Release notes: https://github.com/webamigos/my-git/releases"]);
   });
 
-  it.each(["git@example.com:a/b.git", "/tmp/gatojs", "../gatojs.git", ""])(
-    "gives no line for %j, which is not a web address",
-    (repo) => {
-      expect(releaseNotesLines(repo)).toEqual([]);
-    },
-  );
+  it("keeps .git in the middle of a repository name", () => {
+    expect(releaseNotesLines("https://github.com/a/b.github.git")).toEqual([
+      "Release notes: https://github.com/a/b.github/releases",
+    ]);
+  });
+
+  it("gives the releases page of an http address", () => {
+    expect(releaseNotesLines("http://git.example.com/a/b.git")).toEqual([
+      "Release notes: http://git.example.com/a/b/releases",
+    ]);
+  });
+
+  it("writes one slash for an address that ends with a slash", () => {
+    expect(releaseNotesLines("https://github.com/webamigos/gatojs/")).toEqual([
+      "Release notes: https://github.com/webamigos/gatojs/releases",
+    ]);
+  });
+
+  it.each([
+    "git@example.com:a/b.git",
+    "git+https://github.com/a/b.git",
+    "/tmp/gatojs",
+    "../gatojs.git",
+    "",
+  ])("gives no line for %j, which is not a web address", (repo) => {
+    expect(releaseNotesLines(repo)).toEqual([]);
+  });
 });
 
 describe("readBreakingChanges", () => {

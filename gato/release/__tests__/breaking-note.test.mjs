@@ -46,6 +46,9 @@ describe("isBreaking", () => {
     ["feat(users): x", "Text\n\n* breaking-change: y"],
     ["feat(users): x", "Text\n  | Breaking Change: y"],
     ["feat(users): x", "Breaking change in the API"],
+    ["feat(users): x", "BREAKING CHANGE: y\r\n"],
+    ["!: x", ""],
+    ["(x)!: y", ""],
   ]) {
     it(`is true for the title ${JSON.stringify(title)} with the text ${JSON.stringify(body)}`, async () => {
       assert.equal((await load())({ title, body }), true);
@@ -61,8 +64,69 @@ describe("isBreaking", () => {
     ["feat(users): x", "Text\n\nNot a BREAKING CHANGE: y"],
     ["feat(users): x", "Breaking changes are listed in one file."],
     ["feat(users): x", "Follow-up of\nfeat(storage)!: y"],
+    ["feat(users): x", "Breaking change"],
+    ["feat(users): x", "Breaking change\n"],
+    ["feat(users): x", "Breaking change\r\n"],
+    ["feat(users): x", "Text\r\n\r\nBreaking change\r\nMore text"],
+    ["feat-x!: y", ""],
   ]) {
     it(`is false for the title ${JSON.stringify(title)} with the text ${JSON.stringify(body)}`, async () => {
+      assert.equal((await load())({ title, body }), false);
+    });
+  }
+});
+
+describe("isBreaking for a text that GitHub wraps at 72 characters", () => {
+  const load = async () =>
+    (await import(pathToFileURL(scriptPath).href)).isBreaking;
+  const title = "feat(users): x";
+
+  for (const [name, body] of [
+    [
+      "the words start the second wrapped line",
+      "The registry now reads every manifest once at start, which makes it a breaking change for projects that patch it.",
+    ],
+    [
+      "the words start the third wrapped line",
+      "The registry now reads every manifest once at the start of the application and keeps the result in memory until the process ends, a breaking change for projects that patch it.",
+    ],
+    [
+      "the long sentence stands between other lines that end with \\r\\n",
+      "Text\r\n\r\nThe registry now reads every manifest once at start, which makes it a breaking change for projects that patch it.\r\n\r\nMore text\r\n",
+    ],
+    [
+      "the first of the two words would end at character 73",
+      "The registry now reads every manifest thrice at the start; it is breaking change for projects that patch it.",
+    ],
+    [
+      "the words follow an address longer than a line",
+      "https://github.com/webamigos/gatojs/blob/main/docs/adrs/a-very-long-file-name.md breaking change for projects.",
+    ],
+  ]) {
+    it(`is true when ${name}`, async () => {
+      assert.equal((await load())({ title, body }), true);
+    });
+  }
+
+  for (const [name, body] of [
+    [
+      "a short sentence has the words in the middle",
+      "This is a breaking change for projects that patch it.",
+    ],
+    [
+      "the words stay in the middle of a wrapped line",
+      "The registry now reads every manifest once at the start of the application and keeps the result in memory until the process ends, so this is a breaking change for projects that patch it.",
+    ],
+    [
+      "the first of the two words ends at character 72",
+      "The registry now reads every manifest twice at the start; it is breaking change for projects that patch it.",
+    ],
+    [
+      "only two short lines together pass 72 characters",
+      "The registry reads every manifest once at start.\nThat is no longer a breaking change for anyone.",
+    ],
+  ]) {
+    it(`is false when ${name}`, async () => {
       assert.equal((await load())({ title, body }), false);
     });
   }
@@ -171,6 +235,23 @@ describe("breaking-note.mjs in a repository", () => {
 
     assert.deepEqual(check([sha], breakingTitle), passed);
     assert.deepEqual(check([sha], breakingBody), passed);
+  });
+
+  it("passes when the pull request adds a second unreleased entry for the same module", () => {
+    const sha = pullRequest({
+      base: [waiting],
+      head: [
+        waiting,
+        {
+          release: "next",
+          module: "core",
+          change: "G changed.",
+          action: "Do H.",
+        },
+      ],
+    });
+
+    assert.deepEqual(check([sha], breakingTitle), passed);
   });
 
   it("passes when the pull request replaces the unreleased entry of another change", () => {
