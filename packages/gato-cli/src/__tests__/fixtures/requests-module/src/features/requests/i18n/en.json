@@ -18,6 +18,7 @@
   "permission-submit": "Submit requests",
   "permission-approve": "Approve requests",
   "permission-cancel": "Cancel requests",
+  "permission-archive": "Archive and restore requests",
   "permission-delete": "Delete requests",
   "status-draft": "Draft",
   "status-submitted": "Submitted",
@@ -31,6 +32,8 @@
     "update-failed": "The changes could not be saved",
     "own-request": "You cannot approve your own request",
     "transition-failed": "The status could not be changed",
+    "archive-failed": "The request could not be archived",
+    "restore-failed": "The request could not be restored",
     "delete-failed": "The request could not be deleted"
   }
 }

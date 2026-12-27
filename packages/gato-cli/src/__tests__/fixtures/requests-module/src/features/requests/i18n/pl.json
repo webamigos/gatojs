@@ -18,6 +18,7 @@
   "permission-submit": "Składanie wniosków",
   "permission-approve": "Zatwierdzanie wniosków",
   "permission-cancel": "Anulowanie wniosków",
+  "permission-archive": "Archiwizowanie i przywracanie wniosków",
   "permission-delete": "Usuwanie wniosków",
   "status-draft": "Szkic",
   "status-submitted": "Złożony",
@@ -31,6 +32,8 @@
     "update-failed": "Nie udało się zapisać zmian",
     "own-request": "Nie możesz zatwierdzić własnego wniosku",
     "transition-failed": "Nie udało się zmienić statusu",
+    "archive-failed": "Nie udało się przenieść wniosku do archiwum",
+    "restore-failed": "Nie udało się przywrócić wniosku",
     "delete-failed": "Nie udało się usunąć wniosku"
   }
 }

@@ -31,6 +31,10 @@ export default defineModule({
       defaultRoles: ["owner", "admin", "member"],
       labelKey: "permission-cancel",
     },
+    "requests.archive": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-archive",
+    },
     "requests.delete": {
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-delete",
@@ -40,6 +44,8 @@ export default defineModule({
     "requests.create",
     "requests.update",
     "requests.transition",
+    "requests.archive",
+    "requests.restore",
     "requests.delete",
   ],
 });

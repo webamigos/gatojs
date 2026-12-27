@@ -24,6 +24,10 @@
       "stability": "experimental",
       "description": "Cancel a request with a reason"
     },
+    "requests.archive": {
+      "stability": "experimental",
+      "description": "Archive and restore a request"
+    },
     "requests.delete": {
       "stability": "experimental",
       "description": "Delete a request with its history"
@@ -46,6 +50,14 @@
       "stability": "stable",
       "description": "The status of a request changed",
       "webhook": true
+    },
+    "requests.archived": {
+      "stability": "experimental",
+      "description": "A request was archived with its items"
+    },
+    "requests.restored": {
+      "stability": "experimental",
+      "description": "A request was restored with the items archived with it"
     }
   },
   "commands": {
@@ -60,6 +72,14 @@
     "requests.transition": {
       "stability": "experimental",
       "description": "Change the status of a request"
+    },
+    "requests.archive": {
+      "stability": "experimental",
+      "description": "Archive a request with its items and an optional reason"
+    },
+    "requests.restore": {
+      "stability": "experimental",
+      "description": "Restore a request with the items archived with it"
     },
     "requests.delete": {
       "stability": "experimental",

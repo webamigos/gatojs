@@ -10,13 +10,14 @@ export function recordVersion(updatedAt: Date): string {
 
 // WHY: Postgres keeps microseconds and JavaScript only milliseconds, so an equal moment would
 // miss a row written by SQL.
+export function withinMillisecond(moment: Date): { gte: Date; lt: Date } {
+  return { gte: moment, lt: new Date(moment.getTime() + 1) };
+}
+
 export function unchangedSince(version: string): {
   updatedAt: { gte: Date; lt: Date };
 } {
-  const loadedAt = new Date(version);
-  return {
-    updatedAt: { gte: loadedAt, lt: new Date(loadedAt.getTime() + 1) },
-  };
+  return { updatedAt: withinMillisecond(new Date(version)) };
 }
 
 export async function recordChangedOrNotFound(
