@@ -129,9 +129,8 @@ export const invoiceWorkflow = defineWorkflow({
       to: "approved",
       permission: "invoices.decide",
       labelKey: "transition-approve",
-      blockedWhenImpersonating: true,
       approvals: {
-        covers: ["amount", "supplier"],
+        covers: ["amount", "supplier", "createdById"],
         needs: ({ amount }) =>
           amount.gt(10_000)
             ? ["invoices.approve-department", "invoices.approve-finance"]
@@ -167,6 +166,8 @@ export const invoiceWorkflow = defineWorkflow({
   },
 });
 ```
+
+`createdById` is in `covers`, because otherwise a person could approve, become the author, and their approval of an invoice that is now their own would still count.
 
 "Any two people with this permission" is `needs: () => ["invoices.decide", "invoices.decide"]`.
 
@@ -277,6 +278,8 @@ Recommendation: (a). "Two approvals" then always means two people. If a project 
 
 The row keeps every needed permission that the person held. When counting, the engine finds the best way to assign people to places. Without this, an owner who holds both permissions could take the place of the only head of department, and the invoice would be stuck. A person can approve only when that fills one more place.
 
+**Never while impersonating.** A transition with `approvals` refuses an impersonated session with `core.impersonation-blocked`, whatever `blockedWhenImpersonating` says, also when one approval is enough. Otherwise one support person could sign in as the head of department, then as finance, and fill both places. Other transitions keep their own setting.
+
 An approval stays valid when the person later loses the role or is suspended: it was a correct decision on that day.
 
 #### D3. Where are approvals stored?
@@ -297,6 +300,8 @@ Recommendation: (a). The round is a SHA-256 of the workflow, record, transition,
 - **The amount changed:** the round is new. If somebody sets the old amount back, the old approvals count again. That is right: people approved exactly this.
 - **The rule changed in a new release:** records with another requirement start again.
 - **A note changed:** nothing happens, because the note is not in `covers`.
+
+**The author:** the engine does not know which field holds the author, so the project names it in `covers`. If the author changes, also when the account is deleted and the field becomes empty, the approvals start again.
 
 `covers` is required, also when it is `[]`. A forgotten list would let people change an approved amount, so the code must say it. The status, `since` and `updatedAt` are not allowed in it.
 

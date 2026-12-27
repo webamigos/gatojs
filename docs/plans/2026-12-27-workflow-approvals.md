@@ -164,7 +164,7 @@ The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Ma
 
 Versions: `workflows` 0.2.0.
 
-T1 is released only together with T2: T1 already accepts `approvals` in a definition, but nothing enforces them before T2, so one person could change the status alone.
+T1, T2 and T3 are released together. T1 already accepts `approvals` in a definition, but nothing enforces them before T2, so one person could change the status alone. Until T3 the menu sends no round, so T2 alone refuses every approval from the screen.
 
 Seams:
 
@@ -215,6 +215,8 @@ Seams:
 - `services/record-approval.ts` (new): called by `applyTransitionWithActor` when the transition has `approvals`.
 - `services/apply-transition.ts`, `commit-transition.ts` (no announcement when `from === to`), `audit-transition.ts` (`workflow.approval_recorded`), `module.ts` (audit label).
 
+A transition with `approvals` always refuses an impersonated session, whatever `blockedWhenImpersonating` says. The check stays where it is today: after the permission, before the reason and the first query.
+
 The order inside the transaction: permission and impersonation, `lockForOrganization(tx, organizationId, "workflow:<key>:<recordId>")`, read the record, compare the status, `refuse`, compute the round, compare it with the input, read the approvals of this round, count. Then either add a row with `from_status = to_status`, or make the ordinary change with the round in its row. The change repeats `refuse` and compares the round again, on the locked row and with the old `since`.
 
 ### Behaviors
@@ -238,7 +240,7 @@ The order inside the transaction: permission and impersonation, `lockForOrganiza
 17. The amount changes, in another transaction, between the read and the update of the last approval → `workflows.record-changed`, the status stays `submitted`. The range for `since` is in place from T1 and does not see this change, so the second comparison of the round is needed. When the other transaction runs `restartWaiting` instead, the range of T1 refuses the change with `workflows.status-changed`, and the status stays `submitted`.
 18. FIN rejects after HEAD approved → `rejected` at once. HEAD's row stays in the history.
 19. `needs` returns `[]` → throws `workflow invoices.invoice: approve needs at least one approval`. Nothing changes.
-20. `runSystemTransition` with `approve` → `workflows.transition-not-allowed`. An impersonated HEAD → `core.impersonation-blocked`.
+20. `runSystemTransition` with `approve` → `workflows.transition-not-allowed`. An impersonated HEAD → `core.impersonation-blocked`, see 28. The job is refused before any query.
 21. An invoice of another organization → `workflows.record-not-found`, no row. Two records with the same amount, supplier and `since` have different rounds.
 22. HEAD approves and the account is deleted; FIN approves → `approved`. HEAD's row has no person.
 23. The event callback of the last approval throws → no status change and no row for FIN; HEAD's row stays.
@@ -246,16 +248,21 @@ The order inside the transaction: permission and impersonation, `lockForOrganiza
 25. Superadmin in service mode without a confirmation → the command refuses, as today. With it → one place, `service_mode` is true.
 26. `filledPlaces(["a","b"], [["a","b"],["a"]])` → `2`; `(["a","b"], [["a"],["a"]])` → `1`; `(["a","a"], [["a"],["a"]])` → `2`; `(["a"], [])` → `0`.
 27. Property: the order of the approvals never changes `filledPlaces`, and one more approval never lowers it.
+28. Without `blockedWhenImpersonating` on `approve`: a support person impersonates HEAD, then FIN, on BIG → both get `core.impersonation-blocked`, no row, the status stays `submitted`. The same for HEAD on SMALL. `reject` without the setting still works while impersonating.
+29. `covers` has the author. HEAD approves BIG, the author becomes HEAD, FIN approves → `submitted`, only FIN counts.
+30. A person with `invoices.decide` and none of the needed permissions → `workflows.approval-not-needed`. A person who waited for the lock while somebody else took the last place → `workflows.status-changed`.
 
 ### Mutations to kill
 
 - No lock; the lock taken after the approvals are read.
-- `organizationId`, workflow or record id removed from the round, or from the query of approvals.
+- `organizationId` removed from the query of approvals or from the lock.
+- Workflow or record id removed from the round, or from the query of approvals.
 - `covers`, `since` or `needs` left out of the round.
 - Greedy counting instead of the best assignment.
 - The announcement or `onTransition` for a single approval.
 - The second comparison of the round removed; a comparison of `since` for equality.
 - The refusal of a job removed.
+- An impersonated approval refused only with `blockedWhenImpersonating`, or only when several approvals are needed; the refusal extended to transitions without `approvals`.
 
 ## T3. Reads and screens
 
@@ -273,7 +280,7 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 
 ### Behaviors
 
-1. BIG with HEAD's approval, for FIN → `approve` with `{ given: 1, needed: 2 }` and a round of 64 characters. For HEAD and HEAD2 → no `approve`, but `reject`.
+1. BIG with HEAD's approval, for FIN → `approve` with `{ given: 1, needed: 2 }` and a round of 64 characters. For HEAD and HEAD2 → no `approve`, but `reject`. For an impersonated FIN → no `approve` either.
 2. `approvalProgress` for ANNA on BIG → `{ given: 1, needed: 2, label: "1 of 2" }`, in Polish `"1 z 2"`. On an approved invoice → `null`.
 3. The menu shows "Approve (1 of 2)". A transition without `approvals`, or SMALL with one needed approval, shows only its label, and `approvalProgress` is `null`. The round is still sent for SMALL.
 4. HEAD chooses it on a fresh BIG → the command gets `round`. The toast is "Approval saved. Others still have to approve". `onChanged` runs, the page refreshes.
@@ -509,7 +516,7 @@ Work:
 - Skills `gato-new-module` (start with `npx gato new workflow`) and `gato-code-review` (a decision without a mark; a deadline without an index on `since`).
 - ADR (next free number): "Workflows are registered per feature for the waiting list, the digest and the deadlines". It says which part of D2 of the first plan it changes.
 - [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md): the non-goal about timers points here.
-- Repository `gatojs-docs`, page `modules/workflows`: approvals, `covers` and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (first `restartWaiting`, which locks the row, then read the status, then edit), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers" and "New waiting for another reason" come in.
+- Repository `gatojs-docs`, page `modules/workflows`: approvals (never while impersonating), `covers` with the author field and why, and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (first `restartWaiting`, which locks the row, then read the status, then edit), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers" and "New waiting for another reason" come in.
 - The same page: fields on a transition (the table of field kinds, a project form, what is kept and who reads it, fields together with approvals, callers without a screen), `check` next to `refuse`, and imported history. The part "throw in `onTransition` when the rule needs other tables" now shows `check`.
 - `gato-code-review`: `keep` with free text needs a reason; `check` only reads.
 - Screenshots of `/waiting`, the menu, a dialog with fields and the history with the `gato-ui-screenshots` skill, in English.
