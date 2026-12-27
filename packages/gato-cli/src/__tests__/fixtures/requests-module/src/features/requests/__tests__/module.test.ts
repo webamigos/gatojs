@@ -12,6 +12,8 @@ describe("the requests module", () => {
         "requests.create",
         "requests.update",
         "requests.transition",
+        "requests.archive",
+        "requests.restore",
         "requests.delete",
       ],
     });
@@ -22,6 +24,7 @@ describe("the requests module", () => {
     ["requests.submit", ["owner", "admin", "member"]],
     ["requests.approve", ["owner", "admin"]],
     ["requests.cancel", ["owner", "admin", "member"]],
+    ["requests.archive", ["owner", "admin"]],
   ])("gives %s to %j by default", (permission, defaultRoles) => {
     expect(requestsModule.permissions).toMatchObject({
       [permission]: { defaultRoles },

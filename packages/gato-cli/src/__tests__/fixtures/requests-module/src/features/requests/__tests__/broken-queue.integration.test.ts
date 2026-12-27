@@ -20,10 +20,21 @@ vi.mock(
 
 import { moduleSubscribers } from "@/server-registry.generated";
 import { prisma } from "@/shared/lib/prisma";
+import { archiveRequestCommand } from "../services/commands/archive-request-command";
 import { createRequestCommand } from "../services/commands/create-request-command";
 import { deleteRequestCommand } from "../services/commands/delete-request-command";
+import { restoreRequestCommand } from "../services/commands/restore-request-command";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
 import { updateRequestCommand } from "../services/commands/update-request-command";
+import {
+  audits,
+  forgetArchiveTraces,
+  recordArchiveTraces,
+  seedArchive,
+  seedItem,
+  storedArchive,
+  storedItems,
+} from "./archive-fixture";
 import { jobsInstalled, runAutoSubmit } from "./auto-submit-fixture";
 import {
   countersOf,
@@ -58,6 +69,8 @@ const brokenQueue = {
     "requests.updated": subscriberOfTheBrokenQueue("updated"),
     "requests.request-transitioned": subscriberOfTheBrokenQueue("transitioned"),
     "requests.deleted": subscriberOfTheBrokenQueue("deleted"),
+    "requests.archived": subscriberOfTheBrokenQueue("archived"),
+    "requests.restored": subscriberOfTheBrokenQueue("restored"),
   },
 };
 
@@ -65,11 +78,13 @@ let world: World;
 let draft: string;
 
 beforeAll(() => {
+  recordArchiveTraces();
   (moduleSubscribers as unknown as object[]).push(brokenQueue);
 });
 
 beforeEach(async () => {
   asked.length = 0;
+  forgetArchiveTraces();
   world = await createWorld();
   draft = await seedRequest({
     organizationId: world.orgA,
@@ -160,6 +175,57 @@ describe("a command whose event cannot be put into the queue", () => {
     expect(asked).toEqual(["deleted"]);
     expect(await statusOf(draft)).toBe("draft");
     expect(await historyOf(draft)).toHaveLength(1);
+  });
+});
+
+describe("an archive whose event cannot be put into the queue", () => {
+  beforeEach(async () => {
+    await seedItem({
+      organizationId: world.orgA,
+      requestId: draft,
+      title: "Lamp",
+    });
+  });
+
+  it("does not archive the request or its items", async () => {
+    expect(
+      await archiveRequestCommand({ recordId: draft, reason: "Duplicate" }),
+    ).toEqual({
+      success: false,
+      code: "requests.archive-failed",
+      error: "The request could not be archived",
+    });
+    expect(asked).toEqual(["archived"]);
+    expect(await storedArchive(draft)).toMatchObject({
+      archivedAt: null,
+      archivedById: null,
+      archiveReason: null,
+    });
+    expect(await storedItems(draft)).toEqual([
+      { title: "Lamp", archivedAt: null },
+    ]);
+    expect(audits).toEqual([]);
+  });
+
+  it("does not restore the request", async () => {
+    await seedArchive(draft, {
+      archivedAt: "2027-01-04T10:00:00.000Z",
+      archivedById: world.basia.id,
+      reason: "Duplicate",
+    });
+
+    expect(await restoreRequestCommand({ recordId: draft })).toEqual({
+      success: false,
+      code: "requests.restore-failed",
+      error: "The request could not be restored",
+    });
+    expect(asked).toEqual(["restored"]);
+    expect(await storedArchive(draft)).toMatchObject({
+      archivedAt: "2027-01-04 10:00:00.000000",
+      archivedById: world.basia.id,
+      archiveReason: "Duplicate",
+    });
+    expect(audits).toEqual([]);
   });
 });
 
