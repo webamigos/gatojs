@@ -305,7 +305,7 @@ Recommendation: (a). The round is a SHA-256 of the workflow, record, transition,
 
 `covers` is required, also when it is `[]`. A forgotten list would let people change an approved amount, so the code must say it. The status, `since` and `updatedAt` are not allowed in it.
 
-(b) is too broad: every small edit would throw decisions away. (c) is easy to forget, so it stays only for data in other tables, such as invoice lines. There the project calls `restartWaiting(tx, workflow, context, recordId)`, which sets `since` to now: old approvals stop counting, and the deadline starts again.
+(b) is too broad: every small edit would throw decisions away. (c) is easy to forget, so it stays only for data in other tables, such as invoice lines. There the project calls `restartWaiting(tx, workflow, context, { recordId, from })`, which sets `since` to now: old approvals stop counting, and the deadline starts again. `from` is the status that the edit read. If the last approval came in meanwhile, the call throws `workflows.status-changed` and the edit rolls back, so nobody approves lines they did not see.
 
 **The person must have seen this content.** The menu sends the round it was built with. If the amount changed after the page was loaded, the approval is refused with `workflows.record-changed`, and the page refreshes.
 

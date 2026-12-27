@@ -176,7 +176,7 @@ Seams:
   - `WorkflowTransition.decision?: true`, `afterDays?: number`, `approvals?: WorkflowApprovals<Model>`.
   - `WorkflowApprovals<Model> { covers: readonly CoveredField<Model>[]; needs(record: RecordOf<Model>): readonly PermissionKey[] }`. `CoveredField` excludes `id`, `organizationId`, `updatedAt`. It must be distributive, `Model extends WorkflowModel ? Exclude<…> : never`; with a plain `Exclude` no `Workflow<"Invoice">` fits the parameter type `Workflow`. The status and `since` fields are refused by the definition check.
 - `src/features/workflows/services/status-model.ts`: `moveStatus` also writes `since` when the definition has it, and its `where` also requires the `since` that was read before the update.
-- `src/features/workflows/services/restart-waiting.ts` (new), exported from `api.ts`: `restartWaiting(tx, workflow, actor, recordId): Promise<void>`.
+- `src/features/workflows/services/restart-waiting.ts` (new), exported from `api.ts`: `restartWaiting(tx, workflow, actor, { recordId, from }): Promise<void>`. `from` is the status that the caller read before its edit. The row changes only when the status is still `from`.
 
 ### Behaviors
 
@@ -188,7 +188,7 @@ Seams:
 6. `covers: ["status"]` or `["statusSince"]` → throws `workflow invoices.invoice: approve cannot cover status` (or `statusSince`).
 7. `remindAfterDays` on `approved`, from which no transition has `decision` or `approvals` → throws `workflow invoices.invoice: nobody decides in status approved, so remindAfterDays has no effect`.
 8. Types: `since: "updatedAt"`, `since: "number"`, `covers: ["amonut"]`, `needs: () => ["invoices.unknown"]` and `approvals` without `covers` do not compile. All existing type tests pass unchanged.
-9. `restartWaiting` on a submitted invoice of ACME → `statusSince` is now, the status is the same, and there is no history row. For an invoice of another organization → `workflows.record-not-found`, nothing changed. Without `since` in the definition → throws `workflow requests.request: restartWaiting needs since`.
+9. `restartWaiting` on a submitted invoice of ACME → `statusSince` is now, the status is the same, and there is no history row. For an invoice of another organization → `workflows.record-not-found`, nothing changed. When the status is not `from`, or `from` is missing → `workflows.status-changed`, nothing changed. Without `since` in the definition → throws `workflow requests.request: restartWaiting needs since`.
 10. All existing tests of `src/features/workflows` keep their expectations about behavior. Only three places learn the new schema: `historyOf` in `transition-world-fixture.ts` leaves out the four columns, "fills in a first row" in `status-change-table.integration.test.ts` expects them empty, and `scripts/gato/__tests__/workflows-module.test.ts` has the new schema, relations and version.
 11. After the schema change an old history row has `kept_values` and `imported_author` empty and `approval_for` `[]`.
 12. Another transaction runs `restartWaiting` on a draft and has not committed; ANNA submits the draft and waits for the row; the other one commits → `workflows.status-changed`, the status stays `draft`, `statusSince` is the date of `restartWaiting`, no history row, and `refuse` is not asked. The other one rolls back → the submit works. This holds for every transition of a workflow with `since`, also without `refuse`. The code is the existing one; `workflows.record-changed` comes only with T2.
@@ -198,7 +198,7 @@ Seams:
 
 - `since` written in a second query; `since` written when the definition has none.
 - One of the definition checks removed; `< 1` changed to `< 0`.
-- `restartWaiting` without `organizationId`; an update of no record accepted.
+- `restartWaiting` without `organizationId` or without `from`; the status compared in a separate read and not in the update; an update of no record accepted.
 - The date that was read left out of the `where`, or required only when the transition has `refuse`; equality or a missing upper limit instead of the range.
 
 ## T2. The approval engine
@@ -210,7 +210,7 @@ Versions: `workflows` patch.
 Seams:
 
 - `contracts/transition.schemas.ts`: `transitionInputSchema` gets `round: z.string().max(64).optional()`.
-- `services/approval-round.ts` (new): `approvalRound(workflow, name, record): { round: string; needs: readonly PermissionKey[] }`. SHA-256, hex, of the JSON of workflow key, transition, record id, `since`, the covered values by field name in sorted order, and the sorted `needs`. `Date` as ISO text, `Decimal` and `bigint` as text.
+- `services/approval-round.ts` (new): `approvalRound(workflow, name, record): { round: string; needs: readonly PermissionKey[] }`. SHA-256, hex, of the JSON of workflow key, transition, record id, `since`, the covered values by field name in sorted order, and the sorted `needs`: `[key, transition, id, since, [[field, value], …], [permission, …]]`. `Date` as ISO text, `Decimal` and `bigint` as text. The format is fixed: another one restarts every open approval, so a test holds one literal hash.
 - `services/filled-places.ts` (new, pure): `filledPlaces(needs: readonly string[], approvals: readonly (readonly string[])[]): number`. The largest number of places that can be filled when each approval fills one.
 - `services/record-approval.ts` (new): called by `applyTransitionWithActor` when the transition has `approvals`.
 - `services/apply-transition.ts`, `commit-transition.ts` (no announcement when `from === to`), `audit-transition.ts` (`workflow.approval_recorded`), `module.ts` (audit label).
@@ -251,6 +251,10 @@ The order inside the transaction: permission and impersonation, `lockForOrganiza
 28. Without `blockedWhenImpersonating` on `approve`: a support person impersonates HEAD, then FIN, on BIG → both get `core.impersonation-blocked`, no row, the status stays `submitted`. The same for HEAD on SMALL. `reject` without the setting still works while impersonating.
 29. `covers` has the author. HEAD approves BIG, the author becomes HEAD, FIN approves → `submitted`, only FIN counts.
 30. A person with `invoices.decide` and none of the needed permissions → `workflows.approval-not-needed`. A person who waited for the lock while somebody else took the last place → `workflows.status-changed`.
+31. `applyTransition` and `runTransition` called with the id in upper case behave as with lower case. HEAD (lower) and FIN (upper) approve BIG at the same moment → `approved`, one event. HEAD twice, once with each form → `workflows.already-approved`, one row. The result, the event and the audit log have the id in lower case.
+32. An edit reads `submitted`, changes the invoice lines and calls `restartWaiting` with `from: "submitted"`, while the last approval is open. The approval commits → the edit gets `workflows.status-changed`, the lines stay as they were, the status is `approved`. The approval rolls back → the edit is saved, and the approvals start again.
+33. The edit of 32 comes first and the last approval waits for it → `workflows.status-changed`, the status stays `submitted`, and the lines are the new ones. HEAD and FIN must both approve again.
+34. `filledPlaces(["b","a","a"], [["b"],["a","b"],["b"]])` → `2`.
 
 ### Mutations to kill
 
@@ -262,6 +266,8 @@ The order inside the transaction: permission and impersonation, `lockForOrganiza
 - The announcement or `onTransition` for a single approval.
 - The second comparison of the round removed; a comparison of `since` for equality.
 - The refusal of a job removed.
+- The id used as it came, in the lock or in the event.
+- A person moved to a place that is not free in `filledPlaces`; another format of the round.
 - An impersonated approval refused only with `blockedWhenImpersonating`, or only when several approvals are needed; the refusal extended to transitions without `approvals`.
 
 ## T3. Reads and screens
@@ -516,7 +522,7 @@ Work:
 - Skills `gato-new-module` (start with `npx gato new workflow`) and `gato-code-review` (a decision without a mark; a deadline without an index on `since`).
 - ADR (next free number): "Workflows are registered per feature for the waiting list, the digest and the deadlines". It says which part of D2 of the first plan it changes.
 - [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md): the non-goal about timers points here.
-- Repository `gatojs-docs`, page `modules/workflows`: approvals (never while impersonating), `covers` with the author field and why, and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (first `restartWaiting`, which locks the row, then read the status, then edit), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers" and "New waiting for another reason" come in.
+- Repository `gatojs-docs`, page `modules/workflows`: approvals (never while impersonating), `covers` with the author field and why, and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (read the status, call `restartWaiting` with it as `from`, which locks the row, then edit in the same transaction; `workflows.status-changed` must reach the caller, so that the edit rolls back), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers", "New waiting for another reason" and the four limits of the approval engine below ("Known limits after this plan": order of locks, `since` column, isolation level, deleted record) come in.
 - The same page: fields on a transition (the table of field kinds, a project form, what is kept and who reads it, fields together with approvals, callers without a screen), `check` next to `refuse`, and imported history. The part "throw in `onTransition` when the rule needs other tables" now shows `check`.
 - `gato-code-review`: `keep` with free text needs a reason; `check` only reads.
 - Screenshots of `/waiting`, the menu, a dialog with fields and the history with the `gato-ui-screenshots` skill, in English.
@@ -684,6 +690,10 @@ Seams:
 
 - One transition cannot have both `input` and `approvals`.
 - The menu and "Waiting for me" do not know the result of `check`.
+- **Order of locks.** A project that approves and edits the same record in its own transaction must approve first and edit the row after it (`restartWaiting` is an edit too). In the other order this transaction and another approval can wait for each other. Postgres then stops one of them, and that person gets a general failure and must try again.
+- **The `since` column** needs `@db.Timestamptz` with its full precision (microseconds). A column with less precision, such as `@db.Timestamptz(0)`, rounds the date.
+- **Isolation level.** The engine expects the default of Postgres, READ COMMITTED. Under REPEATABLE READ the second of two approvals does not see the first one, so a record can stay waiting with all places filled.
+- **Deleted record.** If a record and its history are deleted while a first approval is still open, the history row of that approval can remain.
 - An approval is given for ever in its round: a person cannot take back only their own.
 - A record that starts to wait for a person because somebody else left or lost a role is mailed with the reminder, not at once.
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
