@@ -87,9 +87,19 @@ apply_customized() {
   register_from_manifest_file partners "$FIXTURES_DIR/customized-project/manifest.json"
   node -e '
     const fs = require("node:fs");
-    for (const file of [".env.example", ".env"].filter((name) => fs.existsSync(name))) {
+    const setVariable = (file, name, value) => {
       const text = fs.readFileSync(file, "utf8");
-      fs.writeFileSync(file, text.replace(/^MULTI_ORG=.*$/m, "MULTI_ORG=true"));
+      const line = new RegExp("^" + name + "=.*$", "m");
+      if (!line.test(text)) {
+        console.error("FAIL: " + file + " has no " + name + "= line to replace");
+        process.exit(1);
+      }
+      fs.writeFileSync(file, text.replace(line, name + "=" + value));
+    };
+    setVariable(".env.example", "MULTI_ORG", "true");
+    setVariable(".env.example", "MAIL_PROVIDER", "partners");
+    if (fs.existsSync(".env")) {
+      setVariable(".env", "MULTI_ORG", "true");
     }
   '
 }
