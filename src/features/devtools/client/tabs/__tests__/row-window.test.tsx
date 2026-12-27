@@ -247,6 +247,91 @@ describe.each([DATABASE, REQUESTS, BROWSER])("$name list", (list) => {
   });
 });
 
+describe.each([DATABASE, REQUESTS, BROWSER])("$name list edges", (list) => {
+  it("names the 60 rows that are left of 260 and then shows all", () => {
+    const { rows } = mount(list, 260);
+    expect(rows()).toHaveLength(200);
+    expect(screen.getByText("200 of 260")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show 60 more" }));
+
+    expect(rows()).toHaveLength(260);
+    expect(labelOf(rows()[259])).toBe("t0001");
+    expect(more()).toBeNull();
+    expect(screen.queryByText(/^\d+ of 260$/)).toBeNull();
+  });
+
+  it("names the 60 rows that are left in Polish", () => {
+    mount(list, 260, "pl");
+
+    expect(screen.getByText("200 z 260")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Pokaż 60 kolejnych" }),
+    ).toBeTruthy();
+  });
+
+  it("moves the focus to row 201 after the last click", () => {
+    const { rows } = mount(list, 260);
+    act(() => more()?.focus());
+
+    showMore();
+
+    expect(document.activeElement).toBe(rows()[200]);
+    expect(labelOf(document.activeElement)).toBe("t0060");
+  });
+
+  it("keeps the focus on the button until the last click", () => {
+    const { rows } = mount(list, 460);
+    act(() => more()?.focus());
+
+    showMore();
+    expect(more()?.textContent).toBe("Show 60 more");
+    expect(document.activeElement).toBe(more());
+    showMore();
+
+    expect(document.activeElement).toBe(rows()[400]);
+    expect(labelOf(document.activeElement)).toBe("t0060");
+  });
+
+  it("keeps a focused row that 200 newer entries push past the window", () => {
+    const { rowOf, focusRow } = mount(list, 250);
+    focusRow(240);
+    const focused = document.activeElement;
+
+    push(list, 251, 450);
+
+    expect(labelOf(rowOf(450))).toBe("t0450");
+    expect(rowOf(249)).toBeUndefined();
+    expect(rowOf(240)).toBe(focused);
+    expect(document.activeElement).toBe(focused);
+    expect(focused?.getAttribute(list.chosen)).toBe("false");
+  });
+
+  it.each(["altKey", "ctrlKey", "metaKey", "shiftKey"])(
+    "leaves the arrows, Home and End with %s to the browser",
+    (modifier) => {
+      const { rows, rowOf, focusRow } = mount(list, 5);
+      fireEvent.click(rowOf(4) as HTMLElement);
+      focusRow(3);
+
+      for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) {
+        const notPrevented = fireEvent.keyDown(
+          document.activeElement as Element,
+          { key, [modifier]: true },
+        );
+
+        expect(notPrevented).toBe(true);
+        expect(labelOf(document.activeElement)).toBe("t0003");
+        expect(
+          rows()
+            .filter((row) => row.getAttribute(list.chosen) === "true")
+            .map(labelOf),
+        ).toEqual(["t0004"]);
+      }
+    },
+  );
+});
+
 describe.each([DATABASE, BROWSER])("$name list by keyboard", (list) => {
   it("selects the row the arrows and End move to", () => {
     const { rows, focusRow } = mount(list, 250);
