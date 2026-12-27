@@ -7,10 +7,12 @@ import {
 
 const mocks = vi.hoisted(() => {
   const baseClient = { $on: vi.fn(), $extends: vi.fn() };
+  const archivedClient = { $extends: vi.fn() };
   const tenantScopedClient = { $extends: vi.fn() };
   const authScopedClient = { $extends: vi.fn() };
   return {
     baseClient,
+    archivedClient,
     tenantScopedClient,
     authScopedClient,
     PrismaClient: vi.fn(),
@@ -26,6 +28,9 @@ vi.mock("@/generated/prisma/client", () => ({
   PrismaClient: mocks.PrismaClient,
 }));
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
+vi.mock("@/shared/lib/archive/archive-extension", () => ({
+  archiveExtension: { name: "archive-sentinel" },
+}));
 vi.mock("@/shared/lib/tenant-scope/tenant-scope-extension", () => ({
   tenantScopeExtension: { name: "tenant-scope-sentinel" },
   authTenantScopeExtension: { name: "auth-tenant-scope-sentinel" },
@@ -69,12 +74,17 @@ beforeEach(() => {
   mocks.authScopedClient.$extends
     .mockReset()
     .mockImplementation(() => ({ extendedForAuth: true }));
+  mocks.archivedClient.$extends
+    .mockReset()
+    .mockImplementation(() => mocks.tenantScopedClient);
   mocks.baseClient.$extends
     .mockReset()
     .mockImplementation(({ name }: { name: string }) =>
-      name === "auth-tenant-scope-sentinel"
-        ? mocks.authScopedClient
-        : mocks.tenantScopedClient,
+      new Map<string, unknown>([
+        ["archive-sentinel", mocks.archivedClient],
+        ["auth-tenant-scope-sentinel", mocks.authScopedClient],
+        ["tenant-scope-sentinel", mocks.tenantScopedClient],
+      ]).get(name),
     );
   mocks.PrismaClient.mockReset().mockImplementation(function () {
     return mocks.baseClient;
@@ -125,7 +135,7 @@ describe("prisma client creation", () => {
     });
   });
 
-  it("listens on the base client before extending it with the tenant scope, then the profile backstop", async () => {
+  it("listens on the base client before extending it with the archive filter, then the tenant scope, then the profile backstop", async () => {
     const { prisma } = await loadPrisma("development");
 
     expect(mocks.baseClient.$on).toHaveBeenCalledWith(
@@ -133,11 +143,17 @@ describe("prisma client creation", () => {
       expect.any(Function),
     );
     expect(mocks.baseClient.$extends).toHaveBeenCalledWith({
+      name: "archive-sentinel",
+    });
+    expect(mocks.baseClient.$extends).not.toHaveBeenCalledWith({
       name: "tenant-scope-sentinel",
     });
-    expect(mocks.tenantScopedClient.$extends).toHaveBeenCalledWith({
-      name: "user-profile-sentinel",
-    });
+    expect(mocks.archivedClient.$extends.mock.calls).toEqual([
+      [{ name: "tenant-scope-sentinel" }],
+    ]);
+    expect(mocks.tenantScopedClient.$extends.mock.calls).toEqual([
+      [{ name: "user-profile-sentinel" }],
+    ]);
     expect(prisma).toEqual({ extended: true });
     expect(mocks.baseClient.$on.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.baseClient.$extends.mock.invocationCallOrder[0],

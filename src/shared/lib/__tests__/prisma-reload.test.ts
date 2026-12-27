@@ -10,6 +10,9 @@ vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: vi.fn() }));
 vi.mock("@/shared/lib/logger", () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: mocks.warn, error: vi.fn() },
 }));
+vi.mock("@/shared/lib/archive/archive-extension", () => ({
+  archiveExtension: { name: "archive" },
+}));
 vi.mock("@/shared/lib/tenant-scope/tenant-scope-extension", () => ({
   tenantScopeExtension: { name: "app" },
   authTenantScopeExtension: { name: "auth" },
@@ -70,14 +73,16 @@ beforeEach(() => {
     const generation = disconnects.length + 1;
     const $disconnect = vi.fn(() => Promise.resolve());
     disconnects.push($disconnect);
-    return {
+    const extended = (label: string): object => ({
       $on: vi.fn(),
       $disconnect,
-      $extends: ({ name }: { name: string }) => ({
-        $disconnect,
-        $extends: () => ({ $disconnect, label: `${name} ${generation}` }),
-      }),
-    };
+      label,
+      $extends: ({ name }: { name: string }) =>
+        extended(
+          ["app", "auth"].includes(name) ? `${name} ${generation}` : label,
+        ),
+    });
+    return extended("base");
   });
 });
 

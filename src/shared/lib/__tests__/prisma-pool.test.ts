@@ -10,6 +10,9 @@ vi.mock("@/generated/prisma/client", () => ({
   PrismaClient: mocks.PrismaClient,
 }));
 vi.mock("@prisma/adapter-pg", () => ({ PrismaPg: mocks.PrismaPg }));
+vi.mock("@/shared/lib/archive/archive-extension", () => ({
+  archiveExtension: {},
+}));
 vi.mock("@/shared/lib/tenant-scope/tenant-scope-extension", () => ({
   tenantScopeExtension: {},
   authTenantScopeExtension: {},
@@ -46,7 +49,7 @@ beforeEach(() => {
     return {};
   });
   mocks.PrismaClient.mockReset().mockImplementation(function () {
-    return { $extends: () => ({ $extends: () => ({}) }) };
+    return { $extends: vi.fn().mockReturnThis() };
   });
 });
 
