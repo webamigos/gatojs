@@ -18,6 +18,7 @@ import {
 
 const CONTENT = "original\n";
 const HASH = "25718360e05d3c2d0963d1381e9dd4dae5fca789244ee4b9f861adcc0cc96218";
+const CONTENT_IN_THE_SANDBOX = "// @ts-nocheck\noriginal\n";
 const GATO_TEST = "src/features/auth/__tests__/sign-up.test.ts";
 
 let directory: string;
@@ -42,10 +43,12 @@ function configSeenByRegistries(config: GatoConfig): GatoConfig | undefined {
 }
 
 beforeEach(() => {
+  vi.stubEnv("STRYKER_MUTATOR_WORKER", undefined);
   directory = mkdtempSync(path.join(tmpdir(), "gato-registries-"));
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   rmSync(directory, { recursive: true, force: true });
   for (const file of [
     "@/gato.config",
@@ -89,11 +92,81 @@ describe("isGatoTest", () => {
   it.each([
     ["src/__tests__/architecture/email-catalog.test.ts", false],
     ["src/shared/lib/events/__tests__/registry-events.project.test.ts", false],
+    ["src/__tests__/env-example.test.ts", false],
     ["src/__tests__/instrumentation.test.ts", true],
+    ["packages/env/src/__tests__/env-example.test.ts", true],
+    ["src/__tests__/env-example.test.tsx", true],
   ])("%s of GatoJS gets the GatoJS registries: %s", (file, expected) => {
     writeState({ modules: { core: { files: { [file]: HASH } } } });
 
     expect(isGatoTest(write(file, CONTENT), directory)).toBe(expected);
+  });
+});
+
+describe("isGatoTest in the sandbox of Stryker, which changes the content of every file", () => {
+  it.each(["0", "3"])(
+    "counts a recorded test as a test of GatoJS in worker %s",
+    (worker) => {
+      vi.stubEnv("STRYKER_MUTATOR_WORKER", worker);
+      writeState({ modules: { core: { files: { [GATO_TEST]: HASH } } } });
+
+      expect(
+        isGatoTest(write(GATO_TEST, CONTENT_IN_THE_SANDBOX), directory),
+      ).toBe(true);
+    },
+  );
+
+  it.each([
+    ["is not set", undefined],
+    ["is empty", ""],
+  ])("compares the content when STRYKER_MUTATOR_WORKER %s", (_name, worker) => {
+    vi.stubEnv("STRYKER_MUTATOR_WORKER", worker);
+    writeState({ modules: { core: { files: { [GATO_TEST]: HASH } } } });
+
+    expect(
+      isGatoTest(write(GATO_TEST, CONTENT_IN_THE_SANDBOX), directory),
+    ).toBe(false);
+  });
+
+  it("keeps a test that no module recorded as a test of the project", () => {
+    vi.stubEnv("STRYKER_MUTATOR_WORKER", "0");
+    writeState({ modules: { core: { files: { [GATO_TEST]: HASH } } } });
+
+    expect(
+      isGatoTest(
+        write(
+          "src/features/partners/__tests__/partners.test.ts",
+          CONTENT_IN_THE_SANDBOX,
+        ),
+        directory,
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps an ejected test as a test of the project", () => {
+    vi.stubEnv("STRYKER_MUTATOR_WORKER", "0");
+    writeState({
+      modules: { core: { files: { [GATO_TEST]: HASH } } },
+      ejected: { [GATO_TEST]: { reason: "ours" } },
+    });
+
+    expect(
+      isGatoTest(write(GATO_TEST, CONTENT_IN_THE_SANDBOX), directory),
+    ).toBe(false);
+  });
+
+  it.each([
+    "src/__tests__/architecture/email-catalog.test.ts",
+    "src/shared/lib/events/__tests__/registry-events.project.test.ts",
+    "src/shared/lib/events/__tests__/registry-events.project.integration.test.ts",
+    "src/__tests__/env-example.test.ts",
+  ])("keeps %s, which checks the project, on its registries", (file) => {
+    vi.stubEnv("STRYKER_MUTATOR_WORKER", "0");
+    writeState({ modules: { core: { files: { [file]: HASH } } } });
+
+    expect(isGatoTest(write(file, CONTENT_IN_THE_SANDBOX), directory)).toBe(
+      false,
+    );
   });
 });
 
@@ -129,6 +202,20 @@ describe("installGatoRegistries", () => {
     ).toEqual({
       timezone: "Europe/Berlin",
       modules: { jobs: { enabled: false }, partners: { enabled: false } },
+    });
+  });
+
+  it("disables the project's modules for a recorded test that Stryker changed", () => {
+    vi.stubEnv("STRYKER_MUTATOR_WORKER", "0");
+    writeState({
+      modules: { auth: { files: { [GATO_TEST]: HASH } } },
+      projectModules: { partners: {} },
+    });
+    write("src/features/partners/module.ts", "export {};");
+    installGatoRegistries(write(GATO_TEST, CONTENT_IN_THE_SANDBOX), directory);
+
+    expect(configSeenByRegistries({})).toEqual({
+      modules: { partners: { enabled: false } },
     });
   });
 

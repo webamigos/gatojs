@@ -10,6 +10,7 @@ import {
   signupFieldDefinitions,
   signupHandlers,
 } from "@/modules.generated";
+import { mailTransportDescriptors } from "@/server-registry.generated";
 import { legalConfig } from "@/features/legal/legal.config";
 import { homePath } from "@/shared/lib/app/home-path";
 
@@ -51,6 +52,14 @@ describe("a test of the project sees the project", () => {
     expect(JSON.stringify([...moduleCommandHooks])).toContain(
       "partners.limit-open-invitations",
     );
+  });
+
+  it("its mail transport", () => {
+    expect(mailTransportDescriptors).toContainEqual({
+      id: "partners",
+      module: "partners",
+      enabled: true,
+    });
   });
 
   it("its messages in the languages of the project", async () => {
