@@ -189,7 +189,17 @@ describe("assemble-fixtures.sh requests", () => {
 });
 
 describe("assemble-fixtures.sh customized", () => {
+  function writeProjectFile(file: string, content: string): void {
+    writeFileSync(path.join(project, file), content);
+  }
+
+  function readProjectFile(file: string): string {
+    return readFileSync(path.join(project, file), "utf8");
+  }
+
   it("copies the settings and the module of the project and registers it", () => {
+    writeProjectFile(".env.example", "MULTI_ORG=false\nMAIL_PROVIDER=\n");
+
     expect(assemble("customized")).toMatchObject({ status: 0, stderr: "" });
     for (const file of [
       "src/gato.config.ts",
@@ -211,24 +221,83 @@ describe("assemble-fixtures.sh customized", () => {
     });
   });
 
-  it("turns many organizations on in both env files and keeps the other variables", () => {
-    for (const file of [".env.example", ".env"]) {
-      writeFileSync(
-        path.join(project, file),
-        "AUTH_PUBLIC_SIGNUP=false\nMULTI_ORG=false\nSMTP_HOST=\n",
-      );
+  it("turns many organizations on in both env files, sends the example mail through the project and keeps the other variables", () => {
+    writeProjectFile(
+      ".env.example",
+      "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=\nMULTI_ORG=false\nSMTP_HOST=\n",
+    );
+    writeProjectFile(
+      ".env",
+      "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=console\nMULTI_ORG=false\nSMTP_HOST=\n",
+    );
+
+    expect(assemble("customized")).toMatchObject({ status: 0, stderr: "" });
+
+    expect(readProjectFile(".env.example")).toBe(
+      "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=partners\nMULTI_ORG=true\nSMTP_HOST=\n",
+    );
+    expect(readProjectFile(".env")).toBe(
+      "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=console\nMULTI_ORG=true\nSMTP_HOST=\n",
+    );
+  });
+
+  it("accepts an .env without a MAIL_PROVIDER line and adds none", () => {
+    writeProjectFile(".env.example", "MULTI_ORG=false\nMAIL_PROVIDER=\n");
+    writeProjectFile(".env", "MULTI_ORG=false\n");
+
+    expect(assemble("customized")).toMatchObject({ status: 0, stderr: "" });
+    expect(readProjectFile(".env")).toBe("MULTI_ORG=true\n");
+  });
+
+  it.each([
+    [
+      ".env.example has no MAIL_PROVIDER= line",
+      { ".env.example": "MULTI_ORG=false\n" },
+      "FAIL: .env.example has no MAIL_PROVIDER= line to replace",
+    ],
+    [
+      "the MAIL_PROVIDER= line of .env.example is commented out",
+      { ".env.example": "MULTI_ORG=false\n# MAIL_PROVIDER=\n" },
+      "FAIL: .env.example has no MAIL_PROVIDER= line to replace",
+    ],
+    [
+      ".env.example has no MULTI_ORG= line",
+      { ".env.example": "MAIL_PROVIDER=\n" },
+      "FAIL: .env.example has no MULTI_ORG= line to replace",
+    ],
+    [
+      ".env has no MULTI_ORG= line",
+      {
+        ".env.example": "MULTI_ORG=false\nMAIL_PROVIDER=\n",
+        ".env": "MAIL_PROVIDER=\n",
+      },
+      "FAIL: .env has no MULTI_ORG= line to replace",
+    ],
+  ])("stops before any command when %s", (_name, files, message) => {
+    for (const [file, content] of Object.entries(files)) {
+      writeProjectFile(file, content);
     }
 
-    expect(assemble("customized").status).toBe(0);
+    const { status, stderr, calls } = assemble("customized");
 
-    for (const file of [".env.example", ".env"]) {
-      expect(readFileSync(path.join(project, file), "utf8")).toBe(
-        "AUTH_PUBLIC_SIGNUP=false\nMULTI_ORG=true\nSMTP_HOST=\n",
-      );
-    }
+    expect(status).toBe(1);
+    expect(stderr).toContain(message);
+    expect(calls).toEqual([]);
+  });
+
+  it("finds both lines in the .env.example that GatoJS ships", () => {
+    const lines = readFileSync(
+      path.join(repoRoot, ".env.example"),
+      "utf8",
+    ).split("\n");
+
+    expect(lines).toContain("MULTI_ORG=false");
+    expect(lines).toContain("MAIL_PROVIDER=");
   });
 
   it("checks the Gato files and runs the types and the tests, without a database or a build", () => {
+    writeProjectFile(".env.example", "MULTI_ORG=false\nMAIL_PROVIDER=\n");
+
     expect(assemble("customized").calls).toEqual([
       "npm run gato -- generate",
       "git add -A",
