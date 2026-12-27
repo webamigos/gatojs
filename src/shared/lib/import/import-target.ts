@@ -2,7 +2,7 @@ import { Client } from "pg";
 import { ImportRefusedError } from "./import-refused-error";
 
 const POSTGRES_PROTOCOLS = ["postgres:", "postgresql:"];
-const MAY_HOLD_CREDENTIALS = /[@?]/;
+const MAY_HOLD_CREDENTIALS = /[@?=\s]/;
 
 function unreadable(): ImportRefusedError {
   return new ImportRefusedError(

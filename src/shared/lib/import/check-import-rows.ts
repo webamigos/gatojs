@@ -41,20 +41,25 @@ function assertKnownSteps(
   }
 }
 
-function sourceIdOf(source: unknown): string | null {
-  return rowWithId.safeParse(source).data?.id ?? null;
+function idOf(row: unknown): string | null {
+  return rowWithId.safeParse(row).data?.id ?? null;
 }
 
-function schemaProblems(
-  { name, row: schema }: ImportStep,
-  row: number,
-  { issues }: z.ZodError,
-): ImportProblem[] {
-  return issues.map(({ path }) => ({
-    step: name,
-    row,
-    field: problemField(schema, path),
-  }));
+async function checkValue(
+  schema: z.ZodType,
+  value: unknown,
+): Promise<{ data?: unknown; badFields: string[] }> {
+  try {
+    const { data, error } = await schema.safeParseAsync(value);
+    const issues = error?.issues ?? [];
+    return {
+      data,
+      badFields: issues.map(({ path }) => problemField(schema, path, value)),
+    };
+  } catch {
+    // WHY: the message of an error thrown by a schema can quote the row, so only the row is named.
+    return { badFields: [""] };
+  }
 }
 
 export async function checkImportRows(
@@ -69,18 +74,20 @@ export async function checkImportRows(
     const usedIds = new Set<string>();
     for (const [index, value] of (rowsByStep.get(step.name) ?? []).entries()) {
       const row = index + 1;
-      const sourceId = sourceIdOf(value);
-      if (sourceId !== null) {
-        if (usedIds.has(sourceId)) {
-          problems.push({ step: step.name, row, field: "id" });
+      const sourceId = idOf(value);
+      const { data, badFields } = await checkValue(step.row, value);
+      const id = idOf(data) ?? sourceId;
+      if (id !== null) {
+        if (usedIds.has(id)) {
+          badFields.push("id");
         }
-        usedIds.add(sourceId);
+        usedIds.add(id);
       }
-      const parsed = await step.row.safeParseAsync(value);
-      if (parsed.success) {
-        rows.push({ step, row, sourceId, data: parsed.data });
-      } else {
-        problems.push(...schemaProblems(step, row, parsed.error));
+      problems.push(
+        ...badFields.map((field) => ({ step: step.name, row, field })),
+      );
+      if (badFields.length === 0) {
+        rows.push({ step, row, sourceId, data });
       }
     }
   }
