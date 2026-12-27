@@ -26,6 +26,9 @@
       "description": "The page you are looking for does not exist or has been moved.",
       "backHome": "Back to the home page"
     },
+    "record-changed": {
+      "reload": "Load the current version"
+    },
     "table": {
       "rows-per-page": "Rows per page",
       "previous": "Previous",
@@ -62,6 +65,8 @@
       "denied": "You do not have permission",
       "invalid-input": "Invalid data",
       "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first.",
+      "record-changed": "Somebody saved this record first. Your changes are not saved.",
+      "record-not-found": "The record was not found",
       "external-unavailable": "The service is not available right now. Try again in a moment.",
       "external-timeout": "The service did not respond in time. Try again.",
       "external-busy": "The service is busy. Try again in a moment.",
