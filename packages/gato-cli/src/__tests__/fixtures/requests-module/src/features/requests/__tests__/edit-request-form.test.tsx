@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import type { OperationResult } from "@/shared/types/common";
+import { expectFocusToSettleOn } from "@/test/browser-focus";
 import { TestIntlProvider } from "@/test/intl";
 
 interface ShownRequest {
@@ -207,6 +208,17 @@ describe("EditRequestForm after somebody saved first", () => {
     });
     await waitFor(() => expect(title()).toHaveValue("Second"));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("moves the focus to the title when the current version is loaded with the keyboard", async () => {
+    const user = await refusedBecauseAnnaWasFirst();
+    screen.getByRole("button", { name: "Load the current version" }).focus();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(title()).toHaveValue("First"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await expectFocusToSettleOn(title);
   });
 
   it("loads the current version also when the page already had it", async () => {
