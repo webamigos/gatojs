@@ -16,7 +16,9 @@ import {
 } from "./object-stream-contract";
 
 type FileSystem = typeof import("node:fs/promises");
-type Faults = Partial<Pick<FileSystem, "link" | "open" | "rm" | "writeFile">>;
+type Faults = Partial<
+  Pick<FileSystem, "link" | "open" | "rm" | "stat" | "writeFile">
+>;
 
 const { faults } = vi.hoisted(() => ({ faults: {} as Faults }));
 
@@ -30,6 +32,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       (faults.open ?? actual.open)(...args),
     rm: (...args: Parameters<FileSystem["rm"]>) =>
       (faults.rm ?? actual.rm)(...args),
+    stat: (...args: Parameters<FileSystem["stat"]>) =>
+      (faults.stat ?? actual.stat)(...args),
     writeFile: (...args: Parameters<FileSystem["writeFile"]>) =>
       (faults.writeFile ?? actual.writeFile)(...args),
   };
@@ -54,6 +58,7 @@ afterEach(async () => {
   delete faults.link;
   delete faults.open;
   delete faults.rm;
+  delete faults.stat;
   delete faults.writeFile;
   await actual.rm(root, { recursive: true, force: true });
 });
@@ -179,4 +184,73 @@ describe("local storage when the disk fails in the middle", () => {
 
     expect(closed).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("local storage when a listed file changes during the listing", () => {
+  function beforeStatOf(
+    name: string,
+    act: (file: string) => Promise<void>,
+  ): void {
+    faults.stat = (async (...args: Parameters<FileSystem["stat"]>) => {
+      if (String(args[0]).endsWith(name)) {
+        await act(String(args[0]));
+      }
+      return actual.stat(...args);
+    }) as FileSystem["stat"];
+  }
+
+  it("leaves out a file that disappears and returns the others", async () => {
+    await storage.put("orgs/org1/exports/b.txt", bytes("bb"), "text/plain");
+    await storage.put("orgs/org1/exports/c.txt", bytes("c"), "text/plain");
+    beforeStatOf("exports/b.txt", (file) => actual.rm(file));
+
+    const page = await storage.list("orgs/org1/exports/");
+
+    expect(page.items.map(({ key, size }) => ({ key, size }))).toEqual([
+      { key: "orgs/org1/exports/a.txt", size: 3 },
+      { key: "orgs/org1/exports/c.txt", size: 1 },
+    ]);
+    expect(page.cursor).toBeUndefined();
+  });
+
+  it("returns an empty page when the only file disappears", async () => {
+    beforeStatOf("exports/a.txt", (file) => actual.rm(file));
+
+    expect(await storage.list("orgs/org1/exports/")).toEqual({ items: [] });
+  });
+
+  it("still leads to the next page when the last file of a page disappears", async () => {
+    const directory = path.join(root, "orgs/org1/bulk");
+    await actual.mkdir(directory);
+    await Promise.all(
+      Array.from({ length: 1001 }, (_, index) =>
+        actual.writeFile(
+          path.join(directory, `${String(index).padStart(4, "0")}.txt`),
+          "x",
+        ),
+      ),
+    );
+    beforeStatOf("bulk/0999.txt", (file) => actual.rm(file));
+
+    const first = await storage.list("orgs/org1/bulk/");
+    const second = await storage.list("orgs/org1/bulk/", {
+      cursor: first.cursor,
+    });
+
+    expect(first.items).toHaveLength(999);
+    expect(first.cursor).toEqual(expect.any(String));
+    expect(second.items.map((item) => item.key)).toEqual([
+      "orgs/org1/bulk/1000.txt",
+    ]);
+  });
+
+  it.each(["EACCES", "EIO", "EMFILE"])(
+    "reports %s instead of leaving the file out",
+    async (code) => {
+      const failure = diskError(code);
+      beforeStatOf("exports/a.txt", () => Promise.reject(failure));
+
+      await expect(storage.list("orgs/org1/exports/")).rejects.toBe(failure);
+    },
+  );
 });

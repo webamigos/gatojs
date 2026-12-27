@@ -51,7 +51,7 @@ describe("S3 storage list", () => {
   it("passes the cursor as the continuation token", async () => {
     mockSend.mockResolvedValue({});
 
-    await storage.list("orgs/a/", "token-1");
+    await storage.list("orgs/a/", { cursor: "token-1" });
 
     expect(sentInput()).toEqual({
       Bucket: "bucket",
@@ -61,16 +61,16 @@ describe("S3 storage list", () => {
     });
   });
 
-  it("maps contents to keys and modification dates", async () => {
+  it("maps contents to keys, sizes and modification dates", async () => {
     const modified = new Date("2026-01-01T00:00:00.000Z");
     mockSend.mockResolvedValue({
-      Contents: [{ Key: "orgs/a/1.txt", LastModified: modified }],
+      Contents: [{ Key: "orgs/a/1.txt", LastModified: modified, Size: 3 }],
     });
 
     const page = await storage.list("orgs/a/");
 
     expect(page).toStrictEqual({
-      items: [{ key: "orgs/a/1.txt", lastModified: modified }],
+      items: [{ key: "orgs/a/1.txt", lastModified: modified, size: 3 }],
     });
   });
 
@@ -78,14 +78,14 @@ describe("S3 storage list", () => {
     mockSend.mockResolvedValue({
       Contents: [
         { LastModified: new Date("2026-01-01T00:00:00.000Z") },
-        { Key: "orgs/a/2.txt", LastModified: new Date(5) },
+        { Key: "orgs/a/2.txt", LastModified: new Date(5), Size: 0 },
       ],
     });
 
     const page = await storage.list("orgs/a/");
 
     expect(page.items).toEqual([
-      { key: "orgs/a/2.txt", lastModified: new Date(5) },
+      { key: "orgs/a/2.txt", lastModified: new Date(5), size: 0 },
     ]);
   });
 
@@ -148,7 +148,7 @@ describe("S3 storage listPrefixes", () => {
   it("passes the cursor as the continuation token", async () => {
     mockSend.mockResolvedValue({});
 
-    await storage.listPrefixes("orgs/", "token-1");
+    await storage.listPrefixes("orgs/", { cursor: "token-1" });
 
     expect(sentInput()).toEqual({
       Bucket: "bucket",
