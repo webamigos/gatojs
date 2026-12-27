@@ -1,6 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { EditRequestForm } from "@/features/requests/components/edit-request-form";
 import { requestWorkflow } from "@/features/requests/request-workflow";
 import { transitionRequestCommand } from "@/features/requests/services/commands/transition-request-command";
 import { getRequestQuery } from "@/features/requests/services/queries/get-request-query";
@@ -15,6 +16,7 @@ import {
 import { Link } from "@/i18n/routing";
 import { PageHeader } from "@/shared/components/page-header";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+import { recordVersion } from "@/shared/lib/commands/record-version";
 
 interface RequestPageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -62,6 +64,13 @@ export default async function RequestPage({ params }: RequestPageProps) {
           }
         />
       </div>
+      <EditRequestForm
+        request={{
+          id: request.id,
+          title: request.title,
+          version: recordVersion(request.updatedAt),
+        }}
+      />
       <section aria-labelledby="request-history" className="space-y-2">
         <h2 id="request-history" className="text-lg font-semibold">
           {t("history")}

@@ -1,13 +1,24 @@
 import { z } from "zod";
+import { recordVersionSchema } from "@/shared/lib/commands/record-version";
 import { idSchema } from "@/shared/lib/ids";
 
 export const TITLE_MAX_LENGTH = 200;
 
+const titleSchema = z.string().trim().min(1).max(TITLE_MAX_LENGTH);
+
 export const createRequestSchema = z.object({
-  title: z.string().trim().min(1).max(TITLE_MAX_LENGTH),
+  title: titleSchema,
   number: z.string().optional(),
+});
+
+export const updateRequestSchema = z.object({
+  id: idSchema,
+  title: titleSchema,
+  version: recordVersionSchema,
 });
 
 export const deleteRequestSchema = z.object({ id: idSchema });
 
 export type CreateRequestInput = z.input<typeof createRequestSchema>;
+
+export type UpdateRequestInput = z.input<typeof updateRequestSchema>;

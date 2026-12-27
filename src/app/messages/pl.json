@@ -26,6 +26,9 @@
       "description": "Strona, której szukasz, nie istnieje albo została przeniesiona.",
       "backHome": "Wróć na stronę główną"
     },
+    "record-changed": {
+      "reload": "Wczytaj aktualną wersję"
+    },
     "table": {
       "rows-per-page": "Wierszy na stronę",
       "previous": "Poprzednia",
@@ -62,6 +65,8 @@
       "denied": "Brak uprawnień",
       "invalid-input": "Nieprawidłowe dane",
       "impersonation-blocked": "Ta czynność jest niedostępna, gdy działasz jako inny użytkownik. Wróć najpierw do własnego konta.",
+      "record-changed": "Ktoś zapisał ten rekord wcześniej. Twoje zmiany nie są zapisane.",
+      "record-not-found": "Nie znaleziono rekordu",
       "external-unavailable": "Usługa jest teraz niedostępna. Spróbuj ponownie za chwilę.",
       "external-timeout": "Usługa nie odpowiedziała na czas. Spróbuj ponownie.",
       "external-busy": "Usługa jest przeciążona. Spróbuj ponownie za chwilę.",

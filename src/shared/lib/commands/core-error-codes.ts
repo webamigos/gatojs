@@ -4,6 +4,8 @@ export const CORE_ERROR_CODES = [
   "core.denied",
   "core.invalid-input",
   "core.impersonation-blocked",
+  "core.record-changed",
+  "core.record-not-found",
   "core.external-unavailable",
   "core.external-timeout",
   "core.external-busy",
