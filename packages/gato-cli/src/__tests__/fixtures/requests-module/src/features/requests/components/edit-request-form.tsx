@@ -23,8 +23,17 @@ import {
 } from "../contracts/request.schemas";
 import { updateRequestCommand } from "../services/commands/update-request-command";
 
+type LoadedRequest = Required<UpdateRequestInput>;
+
 interface EditRequestFormProps {
-  request: Required<UpdateRequestInput>;
+  request: LoadedRequest;
+}
+
+function hasSameValues(current: LoadedRequest, loaded: LoadedRequest): boolean {
+  const fields = Object.keys(current) as (keyof LoadedRequest)[];
+  return fields.every(
+    (field) => field === "version" || current[field] === loaded[field],
+  );
 }
 
 export function EditRequestForm({ request }: EditRequestFormProps) {
@@ -41,23 +50,22 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
   const [code, setCode] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [refreshing, startRefresh] = useTransition();
-  const [waitsForCurrent, setWaitsForCurrent] = useState(false);
+  const [waitsFor, setWaitsFor] = useState<"own-save" | "reload">();
   const [reloads, setReloads] = useState(0);
   const busy = saving || refreshing;
-  const sameValues =
-    request.title === loaded.title && request.amount === loaded.amount;
-  const changedElsewhere = !saving && !waitsForCurrent && !sameValues;
+  const sameValues = hasSameValues(request, loaded);
+  const changedElsewhere = !saving && waitsFor === undefined && !sameValues;
   const shownCode = changedElsewhere ? "core.record-changed" : code;
 
   // WHY: a refresh can bring a newer version at any time. With other values it is taken only when
   // asked: taking it silently would let this form overwrite a change that the person has not seen.
-  if (waitsForCurrent && !refreshing) {
-    setWaitsForCurrent(false);
+  if (waitsFor !== undefined && !refreshing) {
+    setWaitsFor(undefined);
     setLoaded(request);
     setTitle(request.title);
     setAmount(String(request.amount));
     setCode(undefined);
-    setReloads(shownCode === undefined ? reloads : reloads + 1);
+    setReloads(waitsFor === "reload" ? reloads + 1 : reloads);
   } else if (sameValues && request.version !== loaded.version) {
     setLoaded(request);
   }
@@ -68,9 +76,9 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
     }
   }, [reloads]);
 
-  function loadCurrent() {
+  function loadCurrent(reason: "own-save" | "reload") {
     startRefresh(() => router.refresh());
-    setWaitsForCurrent(true);
+    setWaitsFor(reason);
   }
 
   async function save() {
@@ -87,7 +95,7 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
     setCode(result.code);
     if (result.success) {
       toast.success(t("updated-success"));
-      loadCurrent();
+      loadCurrent("own-save");
       return;
     }
     if (result.code !== "core.record-changed") {
@@ -111,7 +119,10 @@ export function EditRequestForm({ request }: EditRequestFormProps) {
   return (
     <>
       <form onSubmit={submit} className="max-w-lg space-y-4">
-        <RecordChangedNotice code={shownCode} onReload={loadCurrent} />
+        <RecordChangedNotice
+          code={shownCode}
+          onReload={() => loadCurrent("reload")}
+        />
         <div className="space-y-2">
           <Label htmlFor={titleId}>{t("field-title")}</Label>
           <Input

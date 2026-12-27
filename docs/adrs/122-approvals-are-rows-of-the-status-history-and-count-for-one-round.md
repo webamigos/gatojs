@@ -35,7 +35,8 @@ A transition of the module `workflows` can have `approvals: { covers, needs }`. 
 - A row of `status_changes` no longer always means that the status changed. Code that reads the table itself skips rows where both statuses are equal.
 - The event, `onTransition` and the webhook come only with the change of the status, not with each approval.
 - A list calls `loadApprovals` once and passes the result as the fourth argument of `availableTransitions` and `approvalProgress`. Without it, every row makes its own queries.
-- A form next to the menu keeps the values that it loaded, and a refresh brings a new round. The form shows `RecordChangedNotice` when the loaded values and the current ones differ. The version alone is not enough: it also changes with the status. With equal values the form takes the new version and says nothing.
+- The page always shows the current covered values next to the status, read on the server together with the round.
+- A form next to the menu keeps the values that it loaded, and a refresh brings a new round. The form shows `RecordChangedNotice` when its values are older than the current ones. It compares every field except the version, so a new field is not forgotten. The version alone is not enough: it also changes with the status. With equal values the form takes the new version and says nothing.
 - After the change of the status no round protects the covered fields. A project that must keep them puts a condition into its own update, as `update-request-command.ts` of the `requests` fixture does. A status read before the update misses an approval made in between.
 - `needs` is pure, like `refuse`: the page calls it too.
 

@@ -5,6 +5,7 @@
   "search": "Search by number or title",
   "field-title": "Title",
   "field-amount": "Amount",
+  "current-amount": "Amount: {amount, number}",
   "field-number": "Number",
   "field-created": "Created",
   "number-hint": "Leave it empty to use the next number: {number}. It can change until you save.",
@@ -33,7 +34,7 @@
     "create-failed": "The request could not be saved",
     "update-failed": "The changes could not be saved",
     "own-request": "You cannot approve your own request",
-    "amount-locked": "The amount cannot change after approval",
+    "amount-locked": "The amount can no longer change",
     "transition-failed": "The status could not be changed",
     "delete-failed": "The request could not be deleted"
   }

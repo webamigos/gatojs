@@ -5,6 +5,7 @@
   "search": "Szukaj po numerze lub tytule",
   "field-title": "Tytuł",
   "field-amount": "Kwota",
+  "current-amount": "Kwota: {amount, number}",
   "field-number": "Numer",
   "field-created": "Utworzono",
   "number-hint": "Zostaw puste, aby użyć następnego numeru: {number}. Może się on zmienić, zanim zapiszesz.",
@@ -33,7 +34,7 @@
     "create-failed": "Nie udało się zapisać wniosku",
     "update-failed": "Nie udało się zapisać zmian",
     "own-request": "Nie możesz zatwierdzić własnego wniosku",
-    "amount-locked": "Po zatwierdzeniu nie można zmienić kwoty",
+    "amount-locked": "Nie można już zmienić kwoty",
     "transition-failed": "Nie udało się zmienić statusu",
     "delete-failed": "Nie udało się usunąć wniosku"
   }

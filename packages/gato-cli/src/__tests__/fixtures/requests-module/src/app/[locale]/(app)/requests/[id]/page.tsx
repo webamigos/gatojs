@@ -56,6 +56,9 @@ export default async function RequestPage({ params }: RequestPageProps) {
           description={request.number}
           actions={
             <>
+              <span className="text-sm whitespace-nowrap tabular-nums">
+                {t("current-amount", { amount: request.amount })}
+              </span>
               <StatusBadge
                 view={statusView(views, request.status)}
                 note={progress?.label}
