@@ -109,6 +109,12 @@ describe("the html of a recorded mail", () => {
   });
 });
 
+describe("a mail entry that holds no mail", () => {
+  it.each([null, "no mail"])("is recorded as it is: %j", async (data) => {
+    expect(await recorded("devtools.mail", data)).toBe(data);
+  });
+});
+
 describe("every other recorded string", () => {
   it("of a mail is still cut at 2,000 characters", async () => {
     const data = await recorded("devtools.mail", {

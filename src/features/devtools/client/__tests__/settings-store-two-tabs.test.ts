@@ -127,6 +127,19 @@ describe("an event that holds no settings", () => {
 });
 
 describe("the storage listener", () => {
+  it("stays for the other subscriber when one leaves", () => {
+    const store = createSettingsStore();
+    const stays = vi.fn();
+    const leave = store.subscribe(() => undefined);
+    cleanups.push(store.subscribe(stays));
+
+    leave();
+    fromOtherTab(JSON.stringify(OTHER_TAB));
+
+    expect(stays).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().shortcut).toBe("Ctrl+Shift+K");
+  });
+
   it("goes away with the subscription", () => {
     const listener = vi.fn();
     const add = vi.spyOn(window, "addEventListener");

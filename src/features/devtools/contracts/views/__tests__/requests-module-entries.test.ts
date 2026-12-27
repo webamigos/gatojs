@@ -57,6 +57,11 @@ describe("the label of an entry inside a request", () => {
       },
       "crm · GET /contacts/{id}",
     ],
+    [
+      "mcp.tool-call",
+      { tool: "account.report", client: "client-1", outcome: "ok" },
+      "account.report",
+    ],
   ])("of the kind %s says what it is", (kind, data, label) => {
     expect(requestChildRow(entry(3, kind, data))).toEqual({
       seq: 3,

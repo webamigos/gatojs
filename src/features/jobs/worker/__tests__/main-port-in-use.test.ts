@@ -110,6 +110,20 @@ describe("a worker whose port is taken", () => {
 });
 
 describe("another network error at the start", () => {
+  it.each(["connect", "bind", undefined])(
+    "with a used address in the call %s is not said to be the port of the worker",
+    (syscall) => {
+      const used = Object.assign(
+        new Error("EADDRINUSE: address already in use 10.0.0.5:6379"),
+        { code: "EADDRINUSE", syscall, port: 6379 },
+      );
+
+      expect(describeStartupError(used)).toBe(
+        "EADDRINUSE: address already in use 10.0.0.5:6379",
+      );
+    },
+  );
+
   it("keeps its own message", () => {
     const refused = Object.assign(
       new Error("connect ECONNREFUSED 127.0.0.1:6379"),

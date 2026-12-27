@@ -5112,6 +5112,89 @@ describe("run: the ports of the shell and Docker started later", () => {
     ]);
   });
 
+  it.each([
+    ["the app", "PORT"],
+    ["the database", "DB_PORT"],
+    ["Redis", "REDIS_PORT"],
+  ])(
+    "the worker leaves its port to %s, also when nothing listens there",
+    async (_name, variable) => {
+      const h = await jobsHarness({ env: { [variable]: "3100" } });
+      await expect(start(h, "--modules", "jobs")).resolves.toBe(0);
+      const env = await projectEnv(h);
+      expect(linesOf(env, variable)).toEqual([`${variable}=3100`]);
+      expect(workerPorts(env)).toEqual(["JOBS_WORKER_PORT=3101"]);
+      expect(h.uiLines).toContain(WORKER_MOVED);
+    },
+  );
+
+  it("the worker does not move to the port of the app or of a service", async () => {
+    const h = await jobsHarness({
+      env: { PORT: "3101", DB_PORT: "3102" },
+      busy: [3100],
+    });
+    await expect(start(h, "--modules", "jobs")).resolves.toBe(0);
+    expect(workerPorts(await projectEnv(h))).toEqual(["JOBS_WORKER_PORT=3103"]);
+  });
+
+  it("a busy JOBS_WORKER_PORT of the shell is only a warning and is not saved", async () => {
+    const h = await jobsHarness({
+      env: { JOBS_WORKER_PORT: "3200" },
+      busy: [3200],
+    });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--modules", "jobs")).resolves.toBe(0);
+    expect(warnings).toEqual([
+      [
+        "Port 3200 (JOBS_WORKER_PORT, the jobs worker) is already in use.",
+        "Unset JOBS_WORKER_PORT in your shell: it wins over .env.",
+        "Set JOBS_WORKER_PORT in .env to a free port before you run npm run worker:dev.",
+      ].join("\n"),
+    ]);
+    expect(workerPorts(await projectEnv(h))).toEqual([]);
+    expect(output(h)).not.toContain("the jobs worker uses");
+    expect(savedLines(h)).toEqual([]);
+    expect(h.errors).toEqual([]);
+  });
+
+  it("a worker without any free port is only a warning and nothing is written", async () => {
+    const h = await jobsHarness({
+      busy: Array.from({ length: 101 }, (_, index) => 3100 + index),
+    });
+    const warnings = recordWarnings(h);
+    await expect(start(h, "--modules", "jobs")).resolves.toBe(0);
+    expect(warnings).toEqual([
+      [
+        "Port 3100 (JOBS_WORKER_PORT, the jobs worker) is already in use.",
+        "Set JOBS_WORKER_PORT in .env to a free port before you run npm run worker:dev.",
+      ].join("\n"),
+    ]);
+    expect(workerPorts(await projectEnv(h))).toEqual([]);
+    expect(output(h)).not.toContain("the jobs worker uses");
+    expect(h.errors).toEqual([]);
+  });
+
+  it.each([
+    ["free", [], "JOBS_WORKER_PORT=3300"],
+    ["taken", [3300], "JOBS_WORKER_PORT=3301"],
+  ])(
+    "JOBS_WORKER_PORT=abc of the shell warns, and the %s port of .env counts",
+    async (_name, busy, line) => {
+      const h = await jobsHarness(
+        { env: { JOBS_WORKER_PORT: "abc" }, busy },
+        "JOBS_WORKER_PORT=3300\n",
+      );
+      const warnings = recordWarnings(h);
+      await expect(start(h, "--modules", "jobs")).resolves.toBe(0);
+      expect(warnings).toEqual([
+        "JOBS_WORKER_PORT=abc in your shell is not a port. Unset it before you run npm run worker:dev.",
+      ]);
+      expect(h.probed).toContain(3300);
+      expect(h.probed).not.toContain(3100);
+      expect(workerPorts(await projectEnv(h))).toEqual([line]);
+    },
+  );
+
   it("without jobs the port of the worker is neither checked nor written", async () => {
     const h = await moduleHarness({
       busy: [3100],

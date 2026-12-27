@@ -63,6 +63,13 @@ describe("a mail whose html was cut", () => {
     expect(container.querySelector("iframe")).toBeNull();
   });
 
+  it("shows the sentence for a cut of more than nine characters too", () => {
+    const { container } = mount([mail("<p>Report[TRUNCATED 913]")]);
+
+    expect(screen.getByText(TOO_LONG)).toBeInTheDocument();
+    expect(container.querySelector("iframe")).toBeNull();
+  });
+
   it("says so in Polish", () => {
     mount([mail(CUT)], "pl");
 

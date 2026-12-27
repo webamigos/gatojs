@@ -257,6 +257,35 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
     expect(overlapping).toBe(0);
   });
 
+  for (const state of ["closed", "open"] as const) {
+    test(`the error overlay of Next has its full size while the console is ${state}`, async ({
+      page,
+      baseURL,
+    }) => {
+      await signInAsAdmin(page, baseURL!);
+      await gotoWithOpenSession(page, "/dashboard");
+      if (state === "open") {
+        await openConsole(page);
+      }
+
+      await page.evaluate(() => {
+        setTimeout(() => {
+          throw new Error("overlay probe");
+        });
+      });
+      const portal = page.locator("nextjs-portal");
+      await portal
+        .locator('[data-issues-open][data-issues-tab="errors"]')
+        .click();
+
+      const overlay = portal.locator("[data-nextjs-dialog]");
+      await expect(overlay).toContainText("overlay probe");
+      await expect
+        .poll(async () => (await overlay.boundingBox())?.height ?? 0)
+        .toBeGreaterThanOrEqual(300);
+    });
+  }
+
   test("inviting a user lists users.invite with its steps emitting event:users.invited before event:organizations.member-added and the users.invited event", async ({
     page,
     baseURL,

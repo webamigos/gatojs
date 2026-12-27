@@ -27,18 +27,20 @@ const entry = (seq: number, data: unknown): DevtoolsEntry => ({
   data,
 });
 
-const mount = (data: unknown[], locale: "en" | "pl" = "en") =>
-  render(
-    <TestIntlProvider
-      locale={locale}
-      messages={{ mcp: locale === "en" ? en : pl }}
-    >
-      <McpTab
-        entries={data.map((item, index) => entry(index + 1, item))}
-        snapshot={null}
-      />
-    </TestIntlProvider>,
-  );
+const tab = (data: unknown[], locale: "en" | "pl" = "en") => (
+  <TestIntlProvider
+    locale={locale}
+    messages={{ mcp: locale === "en" ? en : pl }}
+  >
+    <McpTab
+      entries={data.map((item, index) => entry(index + 1, item))}
+      snapshot={null}
+    />
+  </TestIntlProvider>
+);
+
+const mount = (data: unknown[], locale?: "en" | "pl") =>
+  render(tab(data, locale));
 
 describe("the MCP tab", () => {
   it("shows the tool, the app, its scope, the organization, the outcome and the time of a call", () => {
@@ -78,6 +80,15 @@ describe("the MCP tab", () => {
 
     expect(container.textContent).toContain("account.report");
     expect(container.textContent).not.toMatch(/null|\bms\b/);
+  });
+
+  it("shows a call that arrives while it is open", () => {
+    const { rerender } = mount([CALL]);
+
+    rerender(tab([CALL, { ...CALL, tool: "account.later" }]));
+
+    expect(screen.getByText("account.later")).toBeInTheDocument();
+    expect(screen.getByText("account.report")).toBeInTheDocument();
   });
 
   it("lists the newest call first", () => {
