@@ -36,6 +36,8 @@ async function main(): Promise<void> {
   }
 
   const { adminCreate, AdminCreateError } = await import("./lib/admin-create");
+  const { computerTimezone } = await import("./lib/computer-timezone");
+  const { default: gatoConfig } = await import("@/gato.config");
   const { prisma } = await import("@/shared/lib/prisma");
   const { env } = await import("@/env");
   const { defaultLocale } = await import("@/i18n/config");
@@ -48,6 +50,10 @@ async function main(): Promise<void> {
       password: values.password ?? process.env.ADMIN_PASSWORD,
       name: values.name,
       orgName: values["org-name"],
+      timezone: computerTimezone({
+        detected: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        appTimezone: gatoConfig.timezone,
+      }),
       role: values.role as AdminCreateOptions["role"],
       yes: values.yes,
       interactive: process.stdout.isTTY === true,
@@ -63,6 +69,11 @@ async function main(): Promise<void> {
         ? `Created organization ${result.organizationId}`
         : `Organization ${result.organizationId}`,
     );
+    if (result.timezone !== null) {
+      console.log(
+        `Timezone of the organization: ${result.timezone}, taken from this computer. Change it in the organization settings.`,
+      );
+    }
     if (result.generatedPassword) {
       console.log(
         `Generated password (shown once): ${result.generatedPassword}`,

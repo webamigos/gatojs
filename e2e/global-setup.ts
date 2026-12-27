@@ -51,7 +51,7 @@ export default async function globalSetup(): Promise<void> {
       "Admin",
       "--yes",
     ],
-    env,
+    { ...env, TZ: "UTC" },
   );
   await clearMailbox();
 }
