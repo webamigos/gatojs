@@ -73,7 +73,7 @@ The names follow the catalogs at the time of the task.
 
 ## T1. Storage: files under a path
 
-**Branch:** `feat/storage-list-under` · Depends on: none · Status: todo · J, 2 days · D10
+**Branch:** `feat/storage-record-files` · Depends on: none · Status: todo · J, 2 days · D10
 
 **Versions:** `storage` minor, with `BREAKING CHANGE:` in the pull request (allowed before 1.0), `uploads` patch with `requires` for the new `storage`. Core and `gatoFormat` do not change.
 
@@ -85,6 +85,31 @@ Seams:
 - `src/features/storage/services/s3-storage.ts`, `local-storage.ts`, `src/features/storage/testing/in-memory-storage.ts`.
 - Callers: `src/features/uploads/services/jobs/delete-orphaned-uploads.ts`, `dispatch-orphan-cleanup.ts` and the storage recorder in their tests.
 - `EXTENSION_POINTS.md`, and the pages `modules/storage` in the public documentation.
+
+Signatures:
+
+```ts
+// contracts/storage.types.ts
+interface StoredObjectInfo { key: string; lastModified: Date; size: number }
+interface ObjectStorage {
+  list(prefix: string, options?: { cursor?: string }): Promise<ObjectPage>;
+  listPrefixes(prefix: string, options?: { cursor?: string }): Promise<PrefixPage>;
+}
+
+// api.ts, and the same on createScopedStorage(provider)
+listObjects(scope: StorageScope, namespace: string, options?: { under?: string; cursor?: string }): Promise<ObjectPage>
+deleteObjectsUnder(scope: StorageScope, namespace: string, path: string): Promise<number>
+```
+
+A refused path throws the `InvalidStorageKeyError` of `storage-errors.ts` before any call to the provider. `local-storage.ts` has another class with the same name, which does not count.
+
+Decisions made while the tests were written:
+
+- **Page size.** Local disk and S3 keep their constant page of 1000. Pages of 2 are tested on memory and on a fake S3 server, and 1001 files on local disk and on the storage container.
+- **S3 without `Size`.** The SDK allows an entry without it. It is listed with `size: 0`.
+- **Keys written by another tool.** A folder marker (`rec1/`) or a name with a space breaks the rules of a key. `listObjects` returns it as before. `deleteObjectsUnder` checks that the key starts with the scoped prefix and deletes it with `provider.delete`, not with the scoped `deleteObject`, which would refuse it and block the path.
+- **A directory that disappears** before `readdir` (`ENOENT`) counts as empty, in `list` and in `listPrefixes`. Every other error of `readdir` is thrown.
+- **Branch.** The name is `feat/storage-record-files`.
 
 ### Behaviors
 
