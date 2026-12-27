@@ -1,6 +1,6 @@
 # Approvals, waiting list, deadlines and a generator for workflows: plan
 
-Status: **accepted** by the owner on 2026-12-27. Spec: [`2026-12-27-workflow-approvals.md`](../specs/2026-12-27-workflow-approvals.md) (D1 to D25). Questions 1 to 5 of the spec are answered with the recommendation. Fields on a transition, `check` and imported history (T11, T12) were added to the scope on the same day; their questions 6 to 8 are open.
+Status: **accepted** by the owner on 2026-12-27. Spec: [`2026-12-27-workflow-approvals.md`](../specs/2026-12-27-workflow-approvals.md) (D1 to D25). Questions 1 to 8 of the spec are answered with the recommendation. Fields on a transition, `check` and imported history (T11, T12) were added to the scope on the same day; their questions 6 to 8 are open.
 
 Base: `main` at `ad88c1ffa` (GatoJS 0.147.1, core 0.103.1, `workflows` 0.1.0, `gato-cli` 0.47.1, `gatoFormat` 27). Task mode: strict, because this is the GatoJS repository. No dependencies were installed for this plan: the code was read, nothing was run.
 
@@ -676,4 +676,4 @@ Seams:
 
 ## Questions for the owner
 
-Questions 1 to 5 of the [spec](../specs/2026-12-27-workflow-approvals.md#open-questions) are answered. Open, each with a recommendation there: 6 (no fields together with approvals), 7 (values are kept only when named) and 8 (an imported author is text). T11 needs all three. T1 to T9 do not depend on them.
+All eight questions of the [spec](../specs/2026-12-27-workflow-approvals.md#open-questions) are answered with the recommendation. Nothing is open.

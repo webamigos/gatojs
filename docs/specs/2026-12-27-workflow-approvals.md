@@ -589,6 +589,6 @@ Texts are keys in `en` and `pl` from the start, in `src/features/workflows/i18n/
 3. [answered: yes] **Does one person fill only one place, also an owner who holds both permissions?** Recommendation: yes (D2). In a company with one active approver, `needs` must return one permission.
 4. [answered: yes] **No menu link from the module?** Recommendation: yes (D11). The other way, every project with `workflows` gets a new link after an update.
 5. [answered: yes] **May the generator write one test about texts?** It changes ADR-105. Recommendation: yes (D18).
-6. [open] **No `input` together with `approvals` in 1.0?** Recommendation: yes (D23). Fields on `submit` cover it honestly. Adding it later breaks nothing, because it is a definition error today.
-7. [open] **Values are not kept in the history unless the definition names them?** Recommendation: yes (D22).
-8. [open] **Is the author of an imported change only text, never an account?** Recommendation: yes (D25). Otherwise the history could say that a user of the app made a decision that nobody checked.
+6. [answered: yes] **No `input` together with `approvals` in 1.0?** Recommendation: yes (D23). Fields on `submit` cover it honestly. Adding it later breaks nothing, because it is a definition error today.
+7. [answered: yes] **Values are not kept in the history unless the definition names them?** Recommendation: yes (D22).
+8. [answered: yes] **Is the author of an imported change only text, never an account?** Recommendation: yes (D25). Otherwise the history could say that a user of the app made a decision that nobody checked.
