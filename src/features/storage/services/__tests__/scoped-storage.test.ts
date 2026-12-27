@@ -390,28 +390,123 @@ describe("deleteObjectsUnder", () => {
     expect(stored).toEqual([]);
   });
 
-  it("never deletes a key outside the path, even when the provider lists one", async () => {
-    provider.list.mockResolvedValueOnce({
+  const listed = (key: string) => ({ key, lastModified: new Date(0), size: 1 });
+
+  it.each([
+    ["another organization", "orgs/org2/reports/rec1/z.pdf"],
+    ["a longer sibling", "orgs/org1/reports/rec10/d.pdf"],
+    ["the same path without the end of a segment", "orgs/org1/reports/rec1"],
+  ])(
+    "refuses a page with a key of %s, and deletes nothing",
+    async (_label, foreignKey) => {
+      provider.list.mockResolvedValue({
+        items: [listed("orgs/org1/reports/rec1/1.pdf"), listed(foreignKey)],
+      });
+
+      await expect(
+        storage.deleteObjectsUnder(O1, "reports", "rec1"),
+      ).rejects.toBeInstanceOf(StorageScopeError);
+      await expect(
+        storage.listObjects(O1, "reports", { under: "rec1" }),
+      ).rejects.toBeInstanceOf(StorageScopeError);
+
+      expect(provider.delete).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses a listing of the whole namespace that has a key of another one", async () => {
+    provider.list.mockResolvedValue({
       items: [
-        {
-          key: "orgs/org2/reports/rec1/z.pdf",
-          lastModified: new Date(0),
-          size: 1,
-        },
-        {
-          key: "orgs/org1/reports/rec10/d.pdf",
-          lastModified: new Date(0),
-          size: 1,
-        },
+        listed("orgs/org1/reports/e.pdf"),
+        listed("orgs/org1/reports-old/e.pdf"),
       ],
     });
 
-    await Promise.allSettled([
-      storage.deleteObjectsUnder(O1, "reports", "rec1"),
-    ]);
+    await expect(storage.listObjects(O1, "reports")).rejects.toBeInstanceOf(
+      StorageScopeError,
+    );
+  });
 
-    expect(provider.list).toHaveBeenCalled();
+  it("fails instead of running forever when the storage keeps listing deleted keys", async () => {
+    let listings = 0;
+    provider.list.mockImplementation(async () => {
+      listings += 1;
+      if (listings > 5) {
+        throw new Error("the test stopped an endless loop");
+      }
+      return {
+        items: [
+          listed("orgs/org1/reports/rec1/1.pdf"),
+          listed("orgs/org1/reports/rec1/2.pdf"),
+        ],
+      };
+    });
+
+    await expect(
+      storage.deleteObjectsUnder(O1, "reports", "rec1"),
+    ).rejects.toThrow("The storage still lists the objects that were deleted");
+    expect(provider.delete.mock.calls).toEqual([
+      ["orgs/org1/reports/rec1/1.pdf"],
+      ["orgs/org1/reports/rec1/2.pdf"],
+    ]);
+  });
+
+  it("goes on when a page has a deleted key next to a new one, and counts each file once", async () => {
+    provider.list
+      .mockResolvedValueOnce({
+        items: [
+          listed("orgs/org1/reports/rec1/1.pdf"),
+          listed("orgs/org1/reports/rec1/2.pdf"),
+        ],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          listed("orgs/org1/reports/rec1/2.pdf"),
+          listed("orgs/org1/reports/rec1/3.pdf"),
+        ],
+      });
+
+    expect(await storage.deleteObjectsUnder(O1, "reports", "rec1")).toBe(3);
+    expect(provider.delete).toHaveBeenCalledWith(
+      "orgs/org1/reports/rec1/3.pdf",
+    );
+  });
+
+  it("fails instead of running forever when an empty page repeats its cursor", async () => {
+    let listings = 0;
+    provider.list.mockImplementation(async () => {
+      listings += 1;
+      if (listings > 5) {
+        throw new Error("the test stopped an endless loop");
+      }
+      return { items: [], cursor: "same" };
+    });
+
+    await expect(
+      storage.deleteObjectsUnder(O1, "reports", "rec1"),
+    ).rejects.toThrow("The storage repeats the cursor of an empty page");
     expect(provider.delete).not.toHaveBeenCalled();
+  });
+
+  it("follows the cursors of empty pages to the files behind them", async () => {
+    const stored = [...FIVE_KEYS];
+    provider.list.mockImplementation(
+      async (_prefix: string, options?: { cursor?: string }) => {
+        if (options?.cursor === undefined) {
+          return { items: [], cursor: "second" };
+        }
+        if (options.cursor === "second") {
+          return { items: [], cursor: "third" };
+        }
+        return { items: stored.map(listed) };
+      },
+    );
+    provider.delete.mockImplementation(async (key: string) => {
+      stored.splice(stored.indexOf(key), 1);
+    });
+
+    expect(await storage.deleteObjectsUnder(O1, "reports", "rec1")).toBe(5);
+    expect(stored).toEqual([]);
   });
 
   it("reports a listing that fails after the first page", async () => {

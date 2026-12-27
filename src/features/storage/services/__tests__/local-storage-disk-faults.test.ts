@@ -216,6 +216,20 @@ describe("local storage when a listed file changes during the listing", () => {
     expect(page.cursor).toBeUndefined();
   });
 
+  it("leaves out a file whose directory was replaced by a file", async () => {
+    await storage.put("orgs/org1/exports/b/1.txt", bytes("1"), "text/plain");
+    beforeStatOf("b/1.txt", async (file) => {
+      await actual.rm(path.dirname(file), { recursive: true });
+      await actual.writeFile(path.dirname(file), "x");
+    });
+
+    const page = await storage.list("orgs/org1/exports/");
+
+    expect(page.items.map((item) => item.key)).toEqual([
+      "orgs/org1/exports/a.txt",
+    ]);
+  });
+
   it("returns an empty page when the only file disappears", async () => {
     beforeStatOf("exports/a.txt", (file) => actual.rm(file));
 
@@ -299,7 +313,7 @@ describe("local storage when a directory changes during the listing", () => {
     expect(await storage.listPrefixes("orgs/")).toEqual({ prefixes: [] });
   });
 
-  it.each(["EACCES", "EIO", "EMFILE"])(
+  it.each(["EACCES", "EIO", "EMFILE", "ENOTDIR"])(
     "reports %s of a directory instead of counting it as empty",
     async (code) => {
       const failure = diskError(code);
