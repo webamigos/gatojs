@@ -4,7 +4,9 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/gato.config", async () => {
   const { invoiceConfig } =
     await import("../../__tests__/invoice-access-fixture");
-  return { default: invoiceConfig };
+  return {
+    default: { ...invoiceConfig, security: { requestTenantGuard: "error" } },
+  };
 });
 vi.mock("@/server-registry.generated", async () => {
   const { requestsRegistry } =
