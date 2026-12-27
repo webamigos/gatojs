@@ -42,6 +42,7 @@
   "description": "Keys for the organization API. The secret is shown only once, when the key is created.",
   "column-calls": "Calls (24 h)",
   "limited": "Limited",
+  "action-menu": "Key actions: {name}",
   "activity": "Activity",
   "activity-title": "Activity: {name}",
   "deleted-key": "Deleted key",
