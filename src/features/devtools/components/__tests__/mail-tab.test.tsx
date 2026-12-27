@@ -109,7 +109,7 @@ describe("Mail tab rows", () => {
     ]);
 
     expect(container.textContent).toContain("Real one");
-    expect(container.textContent).not.toContain("No mail sent in this request");
+    expect(container.textContent).not.toContain("No mail recorded yet");
   });
 });
 
@@ -217,23 +217,23 @@ describe("Mail tab preview", () => {
 });
 
 describe("Mail tab empty state", () => {
-  it("says no mail was sent in this request in English", () => {
+  it("says no mail was recorded yet in English", () => {
     const { container } = mount([]);
 
-    expect(container.textContent).toContain("No mail sent in this request");
+    expect(container.textContent).toContain("No mail recorded yet");
     expect(container.querySelector("iframe")).toBeNull();
   });
 
-  it("says no mail was sent in this request in Polish", () => {
+  it("says no mail was recorded yet in Polish", () => {
     const { container } = mount([], "pl");
 
-    expect(container.textContent).toContain("Brak wiadomości w tym żądaniu");
+    expect(container.textContent).toContain("Nie ma jeszcze żadnych maili");
   });
 
   it("shows the empty state when no entry holds mail data", () => {
     const { container } = mount([mailEntry(1, null), mailEntry(2, "x")]);
 
-    expect(container.textContent).toContain("No mail sent in this request");
+    expect(container.textContent).toContain("No mail recorded yet");
   });
 });
 

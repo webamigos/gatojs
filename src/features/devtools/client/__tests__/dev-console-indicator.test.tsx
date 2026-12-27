@@ -13,6 +13,9 @@ const STYLE_ID = "gato-devtools-next-indicator";
 const styleElements = () =>
   document.querySelectorAll<HTMLStyleElement>(`style#${STYLE_ID}`);
 
+const closedCss = () =>
+  (styleElements()[0]?.textContent ?? "").replace(/\s+/g, " ").trim();
+
 installConsoleEnvironment();
 
 beforeEach(() => {
@@ -22,10 +25,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Next dev indicator offset", () => {
-  it("adds no style element before the panel is opened", () => {
+  it("lifts the indicator above the user menu while the console is closed, only where the sidebar is shown", () => {
     render(<DevConsole targetEnv="local" locale="en" />);
 
-    expect(styleElements()).toHaveLength(0);
+    expect(styleElements()).toHaveLength(1);
+    const css = closedCss();
+    expect(css).toMatch(
+      /^@media \(min-width: ?(48rem|768px)\) ?\{ ?nextjs-portal ?\{ ?transform: ?translateY\(-112px\);? ?\} ?\}$/,
+    );
+    expect(css).not.toContain("--gato-devtools-height");
   });
 
   it("adds exactly one style element lifting nextjs-portal by the panel height variable on open", () => {
@@ -41,11 +49,21 @@ describe("Next dev indicator offset", () => {
     expect(css).not.toMatch(/\d+px/);
   });
 
-  it("removes the style element when the panel closes", () => {
+  it("goes back to the place above the user menu when the panel closes", () => {
     const { container } = render(<DevConsole targetEnv="local" locale="en" />);
 
     openByClick(container);
     act(() => pressShortcut());
+
+    expect(styleElements()).toHaveLength(1);
+    expect(closedCss()).toContain("translateY(-112px)");
+    expect(closedCss()).not.toContain("--gato-devtools-height");
+  });
+
+  it("removes the style element when the console unmounts while closed", () => {
+    const { unmount } = render(<DevConsole targetEnv="local" locale="en" />);
+
+    unmount();
 
     expect(styleElements()).toHaveLength(0);
   });
