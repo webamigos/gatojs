@@ -86,6 +86,7 @@ describeStoredFilesUnderAPath({
   label: "memory with pages of 2",
   open: () => createInMemoryStorage({ pageSize: 2 }),
   pagesOfFiveFiles: [2, 2, 1],
+  keepsFolderMarkers: true,
 });
 
 describeStoredFilesUnderAPath({
@@ -101,12 +102,14 @@ describeStoredFilesUnderAPath({
       S3_FORCE_PATH_STYLE: true,
     }),
   pagesOfFiveFiles: [2, 2, 1],
+  keepsFolderMarkers: true,
 });
 
 describeStoredFilesUnderAPath({
   label: "local disk",
   open: () => createLocalStorage(root),
   pagesOfFiveFiles: [5],
+  keepsFolderMarkers: false,
 });
 
 describe("more files under a path than one page of the local disk", () => {

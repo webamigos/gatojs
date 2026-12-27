@@ -89,6 +89,18 @@ describe("S3 storage list", () => {
     ]);
   });
 
+  it("reports the size 0 when Size is missing", async () => {
+    mockSend.mockResolvedValue({
+      Contents: [{ Key: "orgs/a/1.txt", LastModified: new Date(5) }],
+    });
+
+    const page = await storage.list("orgs/a/");
+
+    expect(page.items).toStrictEqual([
+      { key: "orgs/a/1.txt", lastModified: new Date(5), size: 0 },
+    ]);
+  });
+
   it("uses the epoch when LastModified is missing", async () => {
     mockSend.mockResolvedValue({ Contents: [{ Key: "orgs/a/1.txt" }] });
 

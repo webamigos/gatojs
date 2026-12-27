@@ -390,6 +390,30 @@ describe("deleteObjectsUnder", () => {
     expect(stored).toEqual([]);
   });
 
+  it("never deletes a key outside the path, even when the provider lists one", async () => {
+    provider.list.mockResolvedValueOnce({
+      items: [
+        {
+          key: "orgs/org2/reports/rec1/z.pdf",
+          lastModified: new Date(0),
+          size: 1,
+        },
+        {
+          key: "orgs/org1/reports/rec10/d.pdf",
+          lastModified: new Date(0),
+          size: 1,
+        },
+      ],
+    });
+
+    await Promise.allSettled([
+      storage.deleteObjectsUnder(O1, "reports", "rec1"),
+    ]);
+
+    expect(provider.list).toHaveBeenCalled();
+    expect(provider.delete).not.toHaveBeenCalled();
+  });
+
   it("reports a listing that fails after the first page", async () => {
     storeWithPositionsAsCursors(FIVE_KEYS);
     const failure = new Error("network down");

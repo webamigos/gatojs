@@ -57,6 +57,7 @@ export function describeStoredFilesUnderAPath(options: {
   label: string;
   open: () => ObjectStorage | Promise<ObjectStorage>;
   pagesOfFiveFiles: number[];
+  keepsFolderMarkers: boolean;
 }): void {
   describe(`stored files under a path on ${options.label}`, () => {
     let provider: ObjectStorage;
@@ -237,6 +238,39 @@ export function describeStoredFilesUnderAPath(options: {
 
         expect(await storage.deleteObjectsUnder(A, "reports", path)).toBe(0);
         expect(await storedKeys()).toEqual(THE_EXAMPLE);
+      },
+    );
+
+    it("lists and deletes a file with a space in its name, written by another tool", async () => {
+      await write("orgs/org1/reports/rec1/my file.pdf", "abc");
+      await write("orgs/org1/reports/rec10/my file.pdf", "d");
+
+      const page = await storage.listObjects(A, "reports", { under: "rec1" });
+
+      expect(keysOf(page.items)).toEqual([
+        "orgs/org1/reports/rec1/my file.pdf",
+      ]);
+      expect(await storage.deleteObjectsUnder(A, "reports", "rec1")).toBe(1);
+      expect(await storedKeys()).toEqual([
+        "orgs/org1/reports/rec10/my file.pdf",
+      ]);
+    });
+
+    it.runIf(options.keepsFolderMarkers)(
+      "lists and deletes a folder marker written by another tool",
+      async () => {
+        await write("orgs/org1/reports/rec1/", "");
+        await write("orgs/org1/reports/rec1/a.pdf", "abc");
+        await write("orgs/org1/reports/rec10/", "");
+
+        const page = await storage.listObjects(A, "reports", { under: "rec1" });
+
+        expect(page.items.map(({ key, size }) => ({ key, size }))).toEqual([
+          { key: "orgs/org1/reports/rec1/", size: 0 },
+          { key: "orgs/org1/reports/rec1/a.pdf", size: 3 },
+        ]);
+        expect(await storage.deleteObjectsUnder(A, "reports", "rec1")).toBe(2);
+        expect(await storedKeys()).toEqual(["orgs/org1/reports/rec10/"]);
       },
     );
 

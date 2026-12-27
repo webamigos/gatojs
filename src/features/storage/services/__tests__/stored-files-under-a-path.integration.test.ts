@@ -84,12 +84,14 @@ describeStoredFilesUnderAPath({
   label: "a real S3 server",
   open: openS3,
   pagesOfFiveFiles: [5],
+  keepsFolderMarkers: true,
 });
 
 describeStoredFilesUnderAPath({
   label: "a real directory",
   open: openLocal,
   pagesOfFiveFiles: [5],
+  keepsFolderMarkers: false,
 });
 
 describe("more files under a path than one page of a real S3 server", () => {

@@ -17,7 +17,7 @@ import {
 
 type FileSystem = typeof import("node:fs/promises");
 type Faults = Partial<
-  Pick<FileSystem, "link" | "open" | "rm" | "stat" | "writeFile">
+  Pick<FileSystem, "link" | "open" | "readdir" | "rm" | "stat" | "writeFile">
 >;
 
 const { faults } = vi.hoisted(() => ({ faults: {} as Faults }));
@@ -30,6 +30,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       (faults.link ?? actual.link)(...args),
     open: (...args: Parameters<FileSystem["open"]>) =>
       (faults.open ?? actual.open)(...args),
+    readdir: (...args: Parameters<FileSystem["readdir"]>) =>
+      (faults.readdir ?? actual.readdir)(...args),
     rm: (...args: Parameters<FileSystem["rm"]>) =>
       (faults.rm ?? actual.rm)(...args),
     stat: (...args: Parameters<FileSystem["stat"]>) =>
@@ -57,6 +59,7 @@ beforeEach(async () => {
 afterEach(async () => {
   delete faults.link;
   delete faults.open;
+  delete faults.readdir;
   delete faults.rm;
   delete faults.stat;
   delete faults.writeFile;
@@ -251,6 +254,62 @@ describe("local storage when a listed file changes during the listing", () => {
       beforeStatOf("exports/a.txt", () => Promise.reject(failure));
 
       await expect(storage.list("orgs/org1/exports/")).rejects.toBe(failure);
+    },
+  );
+});
+
+describe("local storage when a directory changes during the listing", () => {
+  function beforeReaddirOf(
+    name: string,
+    act: (directory: string) => Promise<void>,
+  ): void {
+    faults.readdir = (async (...args: Parameters<FileSystem["readdir"]>) => {
+      if (String(args[0]).endsWith(name)) {
+        await act(String(args[0]));
+      }
+      return actual.readdir(...args);
+    }) as unknown as FileSystem["readdir"];
+  }
+
+  const removeDirectory = (directory: string) =>
+    actual.rm(directory, { recursive: true });
+
+  it("counts a nested directory that disappears as empty and returns the other files", async () => {
+    await storage.put("orgs/org1/exports/b/1.txt", bytes("1"), "text/plain");
+    await storage.put("orgs/org1/exports/c/2.txt", bytes("2"), "text/plain");
+    beforeReaddirOf("exports/b", removeDirectory);
+
+    const page = await storage.list("orgs/org1/exports/");
+
+    expect(page.items.map((item) => item.key)).toEqual([
+      "orgs/org1/exports/a.txt",
+      "orgs/org1/exports/c/2.txt",
+    ]);
+  });
+
+  it("returns an empty page when the listed directory itself disappears", async () => {
+    beforeReaddirOf("org1/exports", removeDirectory);
+
+    expect(await storage.list("orgs/org1/exports/")).toEqual({ items: [] });
+  });
+
+  it("returns no prefixes when the listed directory disappears", async () => {
+    beforeReaddirOf("/orgs", removeDirectory);
+
+    expect(await storage.listPrefixes("orgs/")).toEqual({ prefixes: [] });
+  });
+
+  it.each(["EACCES", "EIO", "EMFILE"])(
+    "reports %s of a directory instead of counting it as empty",
+    async (code) => {
+      const failure = diskError(code);
+      await storage.put("orgs/org1/exports/b/1.txt", bytes("1"), "text/plain");
+
+      beforeReaddirOf("exports/b", () => Promise.reject(failure));
+      await expect(storage.list("orgs/org1/exports/")).rejects.toBe(failure);
+
+      beforeReaddirOf("/orgs", () => Promise.reject(failure));
+      await expect(storage.listPrefixes("orgs/")).rejects.toBe(failure);
     },
   );
 });
