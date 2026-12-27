@@ -164,6 +164,8 @@ The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Ma
 
 Versions: `workflows` 0.2.0.
 
+T1 is released only together with T2: T1 already accepts `approvals` in a definition, but nothing enforces them before T2, so one person could change the status alone.
+
 Seams:
 
 - `prisma/schema/workflows.prisma` (one schema change, no committed migration, ADR 13); `gato/modules/workflows.json`: relations `workflowMailSettings WorkflowMailSetting[]` for `Organization` and `User`.
@@ -173,13 +175,13 @@ Seams:
   - `WorkflowStatus.remindAfterDays?: number`.
   - `WorkflowTransition.decision?: true`, `afterDays?: number`, `approvals?: WorkflowApprovals<Model>`.
   - `WorkflowApprovals<Model> { covers: readonly CoveredField<Model>[]; needs(record: RecordOf<Model>): readonly PermissionKey[] }`. `CoveredField` excludes `id`, `organizationId`, `updatedAt`. It must be distributive, `Model extends WorkflowModel ? Exclude<…> : never`; with a plain `Exclude` no `Workflow<"Invoice">` fits the parameter type `Workflow`. The status and `since` fields are refused by the definition check.
-- `src/features/workflows/services/status-model.ts`: `moveStatus` also writes `since` when the definition has it.
+- `src/features/workflows/services/status-model.ts`: `moveStatus` also writes `since` when the definition has it, and its `where` also requires the `since` that was read before the update.
 - `src/features/workflows/services/restart-waiting.ts` (new), exported from `api.ts`: `restartWaiting(tx, workflow, actor, recordId): Promise<void>`.
 
 ### Behaviors
 
 1. A workflow without `since` → `moveStatus` calls `updateMany` with exactly the `where` and `data` of today.
-2. With `since: "statusSince"`, submit at `2027-03-01T10:00:00.000Z` → `statusSince` is `2027-03-01T10:00:00.000Z` and the status is `submitted`, in one `updateMany`.
+2. With `since: "statusSince"`, submit at `2027-03-01T10:00:00.000Z` → `statusSince` is `2027-03-01T10:00:00.000Z` and the status is `submitted`, in one `updateMany`. Its `where` is the one of today plus the date that was read, as a range of one millisecond: `statusSince: { gte: <read>, lt: <read + 1 ms> }`.
 3. `approvals`, `decision`, `remindAfterDays` or `afterDays` without `since` → throws `workflow invoices.invoice: transition approve needs since`, or `… status submitted needs since`.
 4. `afterDays: 0`, `1.5` or `-1` → throws `workflow invoices.invoice: afterDays of expire must be a whole number of at least 1`. The same rule and text for `remindAfterDays` of a status.
 5. `afterDays` with `approvals`, or with `reason: "required"` → throws `workflow invoices.invoice: transition expire is automatic and cannot need approvals or a reason`. `afterDays` with `decision` → throws `workflow invoices.invoice: transition expire is automatic and cannot be a decision`.
@@ -189,12 +191,15 @@ Seams:
 9. `restartWaiting` on a submitted invoice of ACME → `statusSince` is now, the status is the same, and there is no history row. For an invoice of another organization → `workflows.record-not-found`, nothing changed. Without `since` in the definition → throws `workflow requests.request: restartWaiting needs since`.
 10. All existing tests of `src/features/workflows` keep their expectations about behavior. Only three places learn the new schema: `historyOf` in `transition-world-fixture.ts` leaves out the four columns, "fills in a first row" in `status-change-table.integration.test.ts` expects them empty, and `scripts/gato/__tests__/workflows-module.test.ts` has the new schema, relations and version.
 11. After the schema change an old history row has `kept_values` and `imported_author` empty and `approval_for` `[]`.
+12. Another transaction runs `restartWaiting` on a draft and has not committed; ANNA submits the draft and waits for the row; the other one commits → `workflows.status-changed`, the status stays `draft`, `statusSince` is the date of `restartWaiting`, no history row, and `refuse` is not asked. The other one rolls back → the submit works. This holds for every transition of a workflow with `since`, also without `refuse`. The code is the existing one; `workflows.record-changed` comes only with T2.
+13. `status_since` in the database is `08:00:00.123456` or `08:00:00.999999`, written by SQL → the transition works.
 
 ### Mutations to kill
 
 - `since` written in a second query; `since` written when the definition has none.
 - One of the definition checks removed; `< 1` changed to `< 0`.
-- `restartWaiting` without `organizationId`.
+- `restartWaiting` without `organizationId`; an update of no record accepted.
+- The date that was read left out of the `where`, or required only when the transition has `refuse`; equality or a missing upper limit instead of the range.
 
 ## T2. The approval engine
 
@@ -208,7 +213,7 @@ Seams:
 - `services/approval-round.ts` (new): `approvalRound(workflow, name, record): { round: string; needs: readonly PermissionKey[] }`. SHA-256, hex, of the JSON of workflow key, transition, record id, `since`, the covered values by field name in sorted order, and the sorted `needs`. `Date` as ISO text, `Decimal` and `bigint` as text.
 - `services/filled-places.ts` (new, pure): `filledPlaces(needs: readonly string[], approvals: readonly (readonly string[])[]): number`. The largest number of places that can be filled when each approval fills one.
 - `services/record-approval.ts` (new): called by `applyTransitionWithActor` when the transition has `approvals`.
-- `services/apply-transition.ts`, `commit-transition.ts` (no announcement when `from === to`), `audit-transition.ts` (`workflow.approval_recorded`), `status-model.ts` (an optional range for `since` in `moveStatus`), `module.ts` (audit label).
+- `services/apply-transition.ts`, `commit-transition.ts` (no announcement when `from === to`), `audit-transition.ts` (`workflow.approval_recorded`), `module.ts` (audit label).
 
 The order inside the transaction: permission and impersonation, `lockForOrganization(tx, organizationId, "workflow:<key>:<recordId>")`, read the record, compare the status, `refuse`, compute the round, compare it with the input, read the approvals of this round, count. Then either add a row with `from_status = to_status`, or make the ordinary change with the round in its row. The change repeats `refuse` and compares the round again, on the locked row and with the old `since`.
 
@@ -230,7 +235,7 @@ The order inside the transaction: permission and impersonation, `lockForOrganiza
 14. As 13, but the amount goes back to 12,000 before FIN approves → `approved`.
 15. HEAD approves BIG, a note outside `covers` changes, FIN approves → `approved`.
 16. FIN sends the round of a page that showed 12,000 after the amount became 90,000 → `workflows.record-changed`, no row. Without a round → the same.
-17. The amount changes, in another transaction, between the read and the update of the last approval → `workflows.record-changed`, the status stays `submitted`.
+17. The amount changes, in another transaction, between the read and the update of the last approval → `workflows.record-changed`, the status stays `submitted`. The range for `since` is in place from T1 and does not see this change, so the second comparison of the round is needed. When the other transaction runs `restartWaiting` instead, the range of T1 refuses the change with `workflows.status-changed`, and the status stays `submitted`.
 18. FIN rejects after HEAD approved → `rejected` at once. HEAD's row stays in the history.
 19. `needs` returns `[]` → throws `workflow invoices.invoice: approve needs at least one approval`. Nothing changes.
 20. `runSystemTransition` with `approve` → `workflows.transition-not-allowed`. An impersonated HEAD → `core.impersonation-blocked`.
@@ -291,7 +296,7 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 
 Versions: none.
 
-Release note for people who work on GatoJS or on a project with `workflows`: drop the existing integration test database once. `prisma db push` stops with a data-loss warning, because `status_changes` gets a unique index.
+Release note of this first release, for people who work on GatoJS or on a project with `workflows`: `prisma db push` stops with a data-loss warning on an existing database, because `status_changes` gets a unique index. Drop the existing integration test database once. `npm run dev:local` also uses `prisma db push` when the project has no migrations, so its database stops in the same way: drop it, or accept the warning by hand after checking that it is only about this index.
 
 Seams: `packages/gato-cli/src/__tests__/fixtures/requests-module/` gets `amount`, `statusSince`, two permissions and `approvals` on `approve`; two custom roles in the test app; `e2e/gato/requests.spec.ts`; `docs/adrs/` (next free number): "Approvals are rows of the status history and count for one round". ADR-118 gets a link and a changed sentence about what a row means. `gato-code-review`: `covers: []` needs a reason; an edit of child rows calls `restartWaiting`.
 
@@ -504,7 +509,7 @@ Work:
 - Skills `gato-new-module` (start with `npx gato new workflow`) and `gato-code-review` (a decision without a mark; a deadline without an index on `since`).
 - ADR (next free number): "Workflows are registered per feature for the waiting list, the digest and the deadlines". It says which part of D2 of the first plan it changes.
 - [`2026-12-16-business-records.md`](../specs/2026-12-16-business-records.md): the non-goal about timers points here.
-- Repository `gatojs-docs`, page `modules/workflows`: approvals, `covers` and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers" and "New waiting for another reason" come in.
+- Repository `gatojs-docs`, page `modules/workflows`: approvals, `covers` and `restartWaiting` (it checks no permission, only the organization: the command that calls it must check the permission first), the order in a command that edits a record (first `restartWaiting`, which locks the row, then read the status, then edit), the rule that `since` must not be an `@updatedAt` field under any name (TypeScript refuses only the name `updatedAt`, and every edit would restart the waiting), "Waiting for me", mail, deadlines, what works without `jobs`, the SQL for `statusSince`, the generator as the first step of the example. "Known limits": "One status at a time" loses the sentence about two approvers, "No timers" and "No import of an old history" go away, "Not enough approvers" and "New waiting for another reason" come in.
 - The same page: fields on a transition (the table of field kinds, a project form, what is kept and who reads it, fields together with approvals, callers without a screen), `check` next to `refuse`, and imported history. The part "throw in `onTransition` when the rule needs other tables" now shows `check`.
 - `gato-code-review`: `keep` with free text needs a reason; `check` only reads.
 - Screenshots of `/waiting`, the menu, a dialog with fields and the history with the `gato-ui-screenshots` skill, in English.
