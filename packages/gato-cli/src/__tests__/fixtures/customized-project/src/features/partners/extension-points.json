@@ -1,0 +1,22 @@
+{
+  "stability": "experimental",
+  "description": "Partner area of a customized project, used by the assemble-fixtures job",
+  "nav": {
+    "partners.home": {
+      "stability": "experimental",
+      "description": "Partners link in the sidebar"
+    }
+  },
+  "permissions": {
+    "partners.manage": {
+      "stability": "experimental",
+      "description": "Manage the partners of the organization"
+    }
+  },
+  "events": {
+    "partners.joined": {
+      "stability": "experimental",
+      "description": "A partner signed up with the name of a company"
+    }
+  }
+}

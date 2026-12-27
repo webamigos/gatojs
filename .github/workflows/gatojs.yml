@@ -426,6 +426,10 @@ jobs:
           - name: all
             modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
             fixtures: "reports,notes,people,invoices,requests"
+          - name: customized
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
+            fixtures: "customized"
+            flags: "--locales en,de"
     services:
       postgres:
         image: postgres:16
@@ -466,7 +470,7 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Create project from the checked-out GatoJS
-        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}"
+        run: node .gato/bin/gato.mjs create "$RUNNER_TEMP/matrix-app" --yes --source "$GITHUB_WORKSPACE" --modules "${{ matrix.combo.modules }}" ${{ matrix.combo.flags }}
 
       - name: Restore the Next.js build cache
         uses: actions/cache@v6
@@ -512,6 +516,14 @@ jobs:
           INTEGRATION_S3_ENDPOINT: http://localhost:9000
           INTEGRATION_S3_BUCKET: matrix-app-uploads
         run: bash "$GITHUB_WORKSPACE/scripts/gato/ci/assemble-fixtures.sh" "${{ matrix.combo.fixtures }}"
+
+      - name: Selected integration tests in the customized project (a subset, not the full suite)
+        if: matrix.combo.name == 'customized'
+        working-directory: ${{ runner.temp }}/matrix-app
+        env:
+          INTEGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/matrix_app_test
+          INTEGRATION_REDIS_URL: redis://localhost:6379/15
+        run: bash "$GITHUB_WORKSPACE/scripts/gato/ci/customized-integration-tests.sh"
 
   # The S3 presets in https://docs.gatojs.com/deployment/file-storage#s3-presets marked "verified in CI" run here.
   storage-presets:

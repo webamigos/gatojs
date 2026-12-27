@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import dotenv from "dotenv";
+import { installGatoRegistries } from "./src/test/gato-registries";
 import "./src/test/wait-for-limit";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
+
+installGatoRegistries();
 
 process.env.LOG_LEVEL = process.env.TEST_LOG_LEVEL ?? "silent";
 
