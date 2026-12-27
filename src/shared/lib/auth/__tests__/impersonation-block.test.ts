@@ -32,6 +32,8 @@ const JSON_REFUSED_EXACT_PATHS = [
   "/organization/delete",
   "/organization/leave",
   "/organization/update-member-role",
+  "/organization/remove-member",
+  "/organization/cancel-invitation",
   "/organization/invite-member",
   "/organization/create-role",
   "/organization/update-role",
@@ -59,7 +61,6 @@ const OPEN_PATHS = [
   "/organization/update",
   "/sign-in/email",
   "/update-session",
-  "/organization/remove-member",
   "/two-factorial",
   "/passkeys",
   "/two-factor",
@@ -87,7 +88,7 @@ function sessionLoader<T>(session: T): () => Promise<T> {
 }
 
 describe("the blocked surface", () => {
-  it("lists exactly the twenty-nine blocked exact paths", () => {
+  it("lists exactly the thirty-one blocked exact paths", () => {
     expect([...IMPERSONATION_BLOCKED_PATHS].sort()).toEqual(
       [...EXACT_PATHS].sort(),
     );
