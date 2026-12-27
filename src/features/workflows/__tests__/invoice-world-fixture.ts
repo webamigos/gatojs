@@ -94,7 +94,7 @@ export async function createInvoice(
 
 export async function changeInvoice(
   { id, organizationId }: RequestRow,
-  data: Prisma.InvitationUpdateManyMutationInput,
+  data: Prisma.InvitationUncheckedUpdateManyInput,
 ): Promise<void> {
   await prisma.invitation.updateMany({ where: { id, organizationId }, data });
 }

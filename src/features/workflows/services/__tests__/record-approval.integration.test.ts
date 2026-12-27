@@ -20,6 +20,7 @@ import { prisma } from "@/shared/lib/prisma";
 import {
   DECIDE,
   DEPARTMENT,
+  FINANCE,
   invoiceWorkflow,
   withInvoiceApprove,
   withInvoiceNeeds,
@@ -399,6 +400,44 @@ describe("the author of an invoice", () => {
   );
 });
 
+describe("a support person who impersonates the approvers", () => {
+  const workflow = withInvoiceApprove({ blockedWhenImpersonating: undefined });
+
+  it("cannot fill the places of head and finance one after the other", async () => {
+    for (const person of [world.head, world.fin]) {
+      const impersonated = { ...person, impersonatedBy: world.support };
+      expect(await approve(impersonated, big, workflow)).toBe(
+        "core.impersonation-blocked",
+      );
+    }
+
+    expect(await statusOf(big)).toBe("submitted");
+    expect(await rowsOf(big)).toEqual([]);
+    expect(announced).toEqual([]);
+    expect(probe.audits).toEqual([]);
+  });
+
+  it("cannot give the only needed approval", async () => {
+    const impersonated = { ...world.head, impersonatedBy: world.support };
+
+    expect(await approve(impersonated, small, workflow)).toBe(
+      "core.impersonation-blocked",
+    );
+
+    expect(await statusOf(small)).toBe("submitted");
+    expect(await rowsOf(small)).toEqual([]);
+  });
+
+  it("can still reject, when the transition does not block it", async () => {
+    const impersonated = { ...world.head, impersonatedBy: world.support };
+
+    expect(await outcomeOf(impersonated, rejectionOf(big), workflow)).toBe(
+      "submitted -> rejected",
+    );
+    expect(await statusOf(big)).toBe("rejected");
+  });
+});
+
 describe("the approvals of the current round", () => {
   it("start again after the invoice was withdrawn and submitted", async () => {
     const oldRound = await approvalOf(big);
@@ -452,6 +491,24 @@ describe("the approvals of the current round", () => {
     expect(await statusOf(big)).toBe("submitted");
     expect(await approve(world.head, big)).toBe(APPROVED);
     expect(await statusOf(big)).toBe("approved");
+  });
+
+  it("start again when an approver becomes the author, if covers has the author", async () => {
+    const workflow = withInvoiceApprove({
+      approvals: {
+        needs: () => [DEPARTMENT, FINANCE],
+        covers: ["role", "email", "inviterId"],
+      },
+    });
+    await approve(world.head, big, workflow);
+    await changeInvoice(big, { inviterId: world.head.userId });
+
+    expect(await approve(world.fin, big, workflow)).toBe(RECORDED);
+    expect(await statusOf(big)).toBe("submitted");
+    expect(await approve(world.head, big, workflow)).toBe(
+      "invoices.own-invoice",
+    );
+    expect(await approve(world.head2, big, workflow)).toBe(APPROVED);
   });
 
   it("count again when the old amount is back", async () => {

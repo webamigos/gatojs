@@ -15,6 +15,8 @@ import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import {
+  DEPARTMENT,
+  FINANCE,
   invoiceWorkflow,
   withInvoiceApprove,
 } from "../../__tests__/invoice-workflow-fixture";
@@ -24,6 +26,8 @@ import type { Workflow, WorkflowTransaction } from "../../define-workflow";
 
 const ORGANIZATION_ID = "01a27925-0900-7000-8000-00000000000a";
 const PERSON_ID = "01a27925-0900-7000-8000-0000000000a1";
+
+const SUPPORT_ID = "01a27925-0900-7000-8000-0000000000ff";
 
 const input: TransitionInput = {
   recordId: "01a27925-0900-7000-8000-000000000001",
@@ -94,8 +98,44 @@ describe("an approval that is refused before the record is read", () => {
     expect(
       await attempt({
         ...member("head"),
-        impersonatedBy: "01a27925-0900-7000-8000-0000000000ff",
+        impersonatedBy: SUPPORT_ID,
       }),
+    ).toEqual(refusal("core.impersonation-blocked"));
+  });
+
+  it.each([
+    ["two approvals are needed", [DEPARTMENT, FINANCE]],
+    ["one approval is needed", [DEPARTMENT]],
+  ])(
+    "is blocked while impersonating without blockedWhenImpersonating, when %s",
+    async (_when, needs) => {
+      const workflow = withInvoiceApprove({
+        blockedWhenImpersonating: undefined,
+        approvals: { covers: [], needs: () => needs },
+      });
+
+      expect(
+        await attempt(
+          { ...member("head"), impersonatedBy: SUPPORT_ID },
+          {},
+          workflow,
+        ),
+      ).toEqual(refusal("core.impersonation-blocked"));
+    },
+  );
+
+  it("is denied first, then blocked while impersonating, then asked for a reason", async () => {
+    const workflow = withInvoiceApprove({
+      blockedWhenImpersonating: undefined,
+      reason: "required",
+    });
+    const impersonated = { impersonatedBy: SUPPORT_ID };
+
+    expect(
+      await attempt({ ...member("member"), ...impersonated }, {}, workflow),
+    ).toEqual(refusal("core.denied"));
+    expect(
+      await attempt({ ...member("head"), ...impersonated }, {}, workflow),
     ).toEqual(refusal("core.impersonation-blocked"));
   });
 
