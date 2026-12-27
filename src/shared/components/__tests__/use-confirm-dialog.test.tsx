@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -444,6 +444,62 @@ describe("useConfirmDialog: a component that goes away", () => {
       expect(command).not.toHaveBeenCalled();
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
       expect(consoleError).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("useConfirmDialog: a question that a child asks in its effect on mount", () => {
+  function AsksOnMount({ confirm }: { confirm: Confirm }) {
+    useEffect(() => {
+      void confirm(DELETE_REPORT).then((confirmed) =>
+        answered(DELETE_REPORT.title, confirmed),
+      );
+    }, [confirm]);
+    return null;
+  }
+
+  function Parent() {
+    const { confirm, dialog } = useConfirmDialog();
+    return (
+      <>
+        <AsksOnMount confirm={confirm} />
+        {dialog}
+      </>
+    );
+  }
+
+  const NOTHING_BEFORE: [string, boolean][] = [];
+  // WHY: strict mode runs the effect twice, and the second question answers the first with false.
+  const REPLACED_BEFORE: [string, boolean][] = [["Delete the report?", false]];
+
+  it.each([
+    ["Delete", true, "", false, NOTHING_BEFORE],
+    ["Cancel", false, "", false, NOTHING_BEFORE],
+    ["Delete", true, " in strict mode", true, REPLACED_BEFORE],
+    ["Cancel", false, " in strict mode", true, REPLACED_BEFORE],
+  ])(
+    "is shown, and %s reaches the child as %s%s",
+    async (pressed, answer, _label, strict, before) => {
+      const user = userEvent.setup();
+      render(
+        <TestIntlProvider locale="en" messages={enMessages}>
+          <Parent />
+        </TestIntlProvider>,
+        { reactStrictMode: strict },
+      );
+      const dialog = await screen.findByRole("alertdialog", {
+        name: "Delete the report?",
+      });
+      await waitForALateAnswer();
+      expect(answered.mock.calls).toEqual(before);
+
+      await user.click(button(dialog, pressed));
+
+      await expectNoDialog();
+      expect(answered.mock.calls).toEqual([
+        ...before,
+        ["Delete the report?", answer],
+      ]);
     },
   );
 });
