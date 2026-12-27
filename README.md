@@ -110,9 +110,9 @@ npm run dev
 | `DATABASE_URL`                  | PostgreSQL connection                                                         |
 | `BETTER_AUTH_SECRET`            | better-auth secret, at least 32 characters                                    |
 | `APP_URL`                       | Public app URL (better-auth, links in emails)                                 |
-| `MAIL_PROVIDER`                 | `smtp`, `resend` or `console`; empty: detected from the settings below        |
-| `RESEND_API_KEY`                | Resend key                                                                    |
-| `SMTP_URL`                      | SMTP (dev/e2e: mailpit); takes precedence over Resend                         |
+| `MAIL_PROVIDER`                 | `smtp`, `console` or a mail module's id (`resend`, `ses`); empty: detected    |
+| `RESEND_API_KEY`                | Resend key; needs the optional `mail-resend` module                           |
+| `SMTP_URL`                      | SMTP (dev/e2e: mailpit); wins over Resend when `MAIL_PROVIDER` is empty       |
 | `SMTP_HOST`, `SMTP_PORT`, …     | Your own SMTP server (instead of `SMTP_URL`); production needs a provider     |
 | `EMAIL_FROM`                    | Email sender                                                                  |
 | `AUTH_PUBLIC_SIGNUP`            | `true`: public sign-up; default `false` (invitation only)                     |
@@ -183,7 +183,8 @@ More in the [Railway guide](https://docs.gatojs.com/deployment/railway).
 
 1. Create a project with a PostgreSQL service and an app service from this repository, with the settings above.
 2. Set the variables: `DATABASE_URL` (a reference to Postgres), `BETTER_AUTH_SECRET`, `APP_URL`
-   (the public address), `RESEND_API_KEY`, `EMAIL_FROM`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`.
+   (the public address), `EMAIL_FROM`, `AUTH_PUBLIC_SIGNUP`, `MULTI_ORG`, and a mail provider: `SMTP_HOST` with its
+   settings, or `RESEND_API_KEY` after `npx gato add mail-resend`.
 3. Commit the `prisma/migrations` directory: before every deployment Railway runs `node_modules/.bin/prisma migrate deploy`.
    Healthcheck: `/api/healthcheck`.
 4. After the first deployment create the administrator:

@@ -55,7 +55,7 @@ Without the module nothing breaks: the seam stays in the core, a module's declar
 
 The worker is a separate image built from `docker/worker.Dockerfile`: a bundled Node 22 process, no Next.js, no
 `.next`. It listens on `JOBS_WORKER_PORT` (default `3100`) and serves `GET /health` (`200 ok`, or `503 unhealthy` after a
-shutdown signal) and the optional dashboard. It needs the same database and module variables as the web app, plus
+shutdown signal) and the optional dashboard. When the port is taken it ends with exit code 1 and one line that names the port. It needs the same database and module variables as the web app, plus
 `REDIS_URL` and the `JOBS_*` settings below.
 
 The publish workflow builds and pushes a second image, `ghcr.io/<owner>/<repo>-worker`, next to the app image whenever

@@ -146,6 +146,7 @@ async function choosePorts(
     profiles: string[];
     ownDatabase: boolean;
     dockerStarts: boolean;
+    hasWorker: boolean;
   },
 ): Promise<boolean> {
   const { deps, projectDir } = context;
@@ -157,6 +158,7 @@ async function choosePorts(
       : await readFile(join(projectDir, "docker-compose.yml"), "utf8"),
     profiles: input.profiles,
     dockerStarts: input.dockerStarts,
+    hasWorker: input.hasWorker,
     save: (text) => writeEnv(context, text),
   });
 }
@@ -431,6 +433,7 @@ async function setUp(
     profiles,
     ownDatabase,
     dockerStarts,
+    hasWorker: hasJobs(answers),
   });
   let failed = !portsSettled;
   if (dockerStarts && portsSettled) {

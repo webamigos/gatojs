@@ -2,15 +2,12 @@ import { getTranslations } from "next-intl/server";
 import { logger } from "@/shared/lib/logger";
 import type { OperationResult } from "@/shared/types/common";
 import { DomainError } from "@/shared/utils/error-handling";
+import { failure } from "./command-failure";
 import { isDeclaredCodeShape } from "./error-code-shape";
 
-export { isDeclaredCodeShape };
+export { failure, isDeclaredCodeShape };
 
 export type WithTextError<R> = Omit<R, "error"> & { error?: string };
-
-export function failure(code: string): OperationResult<never> {
-  return { success: false, code, error: code };
-}
 
 export function codedError(code: string): DomainError {
   return new DomainError(code, { code });

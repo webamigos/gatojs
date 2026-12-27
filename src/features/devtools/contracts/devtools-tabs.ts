@@ -11,6 +11,7 @@ export type DevtoolsTabDefinition = {
   id: string;
   priority: number;
   label: string;
+  labelKey?: string;
   kinds: readonly string[];
   component: () => Promise<{ default: ComponentType<DevtoolsTabProps> }>;
 };

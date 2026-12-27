@@ -61,7 +61,8 @@
   "col-job-key": "Klucz zadania",
   "via-outbox": "Outbox",
   "via-direct": "Bezpośrednio",
-  "devtools-enqueues": "Zadania dodane w tym żądaniu",
+  "devtools-enqueues": "Zadania dodane do kolejki",
+  "devtools-worker-elsewhere": "Pracy wykonanej przez workera tu nie widać. Zobacz terminal workera.",
   "devtools-no-enqueues": "Brak dodanych zadań",
   "devtools-unavailable": "Liczniki kolejek są niedostępne",
   "devtools-open-admin": "Otwórz stronę zadań"

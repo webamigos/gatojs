@@ -251,8 +251,8 @@ describe("Services tab and the caller", () => {
 
 describe("Services tab empty state", () => {
   it.each([
-    ["en", "No service calls in this request"],
-    ["pl", "Brak wywołań usług w tym żądaniu"],
+    ["en", "No service calls recorded yet"],
+    ["pl", "Nie ma jeszcze wywołań usług"],
   ] as const)("says in %s that there was no call", (locale, text) => {
     render(view([], locale));
 
@@ -264,7 +264,7 @@ describe("Services tab empty state", () => {
     render(view([serviceEntry(1, null), serviceEntry(2, "x")]));
 
     expect(
-      screen.getByText("No service calls in this request"),
+      screen.getByText("No service calls recorded yet"),
     ).toBeInTheDocument();
   });
 
@@ -272,6 +272,6 @@ describe("Services tab empty state", () => {
     render(view([serviceEntry(1, null), serviceEntry(2, serviceData())]));
 
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.queryByText("No service calls in this request")).toBeNull();
+    expect(screen.queryByText("No service calls recorded yet")).toBeNull();
   });
 });

@@ -20,7 +20,7 @@ async function findOrphanKeysInNamespace(
   const orphans: string[] = [];
   let cursor: string | undefined;
   do {
-    const page = await listObjects(scope, namespace, cursor);
+    const page = await listObjects(scope, namespace, { cursor });
     const candidates = page.items
       .filter((item) => item.lastModified < cutoff)
       .map((item) => item.key);

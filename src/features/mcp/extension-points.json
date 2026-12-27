@@ -28,5 +28,11 @@
       "stability": "experimental",
       "description": "Connect an AI app that acts for the member in the organization"
     }
+  },
+  "devtoolsTabs": {
+    "mcp.calls": {
+      "stability": "experimental",
+      "description": "Tool calls of AI apps in the dev console: tool, app, scope, outcome and time"
+    }
   }
 }

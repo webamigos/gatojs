@@ -4,7 +4,7 @@ import type { TokenConnection } from "../contracts/token-connection.schemas";
 import { toolCallBodySchema } from "../contracts/tool-call.schemas";
 import type { CallBody } from "./call-body";
 
-const UNKNOWN_TOOL = "unknown";
+export const UNKNOWN_TOOL = "unknown";
 
 export interface ToolCall {
   connection: TokenConnection;

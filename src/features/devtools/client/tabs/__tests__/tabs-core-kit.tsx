@@ -51,7 +51,7 @@ export const commandData = (overrides: Record<string, unknown> = {}) => ({
   access: "module",
   permission: null,
   input: { email: "a@example.com" },
-  confirmationPassed: true,
+  confirmed: true,
   serviceMode: false,
   steps: [
     { name: "run", durationMs: 12.4 },

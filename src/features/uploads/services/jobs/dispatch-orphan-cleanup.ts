@@ -23,7 +23,7 @@ async function listOrganizationIdsInStorage(
   const ids: string[] = [];
   let cursor: string | undefined;
   do {
-    const page = await provider.listPrefixes(ORGANIZATIONS_PREFIX, cursor);
+    const page = await provider.listPrefixes(ORGANIZATIONS_PREFIX, { cursor });
     for (const prefix of page.prefixes) {
       const id = prefix.slice(ORGANIZATIONS_PREFIX.length, -1);
       if (isId(id) && id === id.toLowerCase()) {
@@ -42,7 +42,7 @@ async function purgePrefix(
   let deleted = 0;
   let cursor: string | undefined;
   do {
-    const page = await provider.list(prefix, cursor);
+    const page = await provider.list(prefix, { cursor });
     for (const item of page.items) {
       await provider.delete(item.key);
       deleted += 1;

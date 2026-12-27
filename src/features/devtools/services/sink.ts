@@ -17,6 +17,9 @@ export interface SinkDeps {
   onUnknownKind: (kind: string) => void;
 }
 
+const MAIL_KIND = "devtools.mail";
+const MAX_MAIL_HTML_LENGTH = 24_000;
+
 function moduleOfKind(kind: string): string | null {
   const dot = kind.indexOf(".");
   return dot === -1 ? null : kind.slice(0, dot);
@@ -48,6 +51,27 @@ function withoutParams(data: unknown): unknown {
   return Object.fromEntries(
     Object.entries(data).filter(([key]) => key !== "params"),
   );
+}
+
+function redactMail(
+  data: object,
+  secretValues: ReadonlyMap<string, string>,
+): unknown {
+  const { html, ...rest } = data as { html?: unknown };
+  return {
+    ...(redact(rest, { secretValues }) as object),
+    html: redact(html, { secretValues, maxStringLength: MAX_MAIL_HTML_LENGTH }),
+  };
+}
+
+function redactEntry(
+  kind: string,
+  data: unknown,
+  secretValues: ReadonlyMap<string, string>,
+): unknown {
+  return kind === MAIL_KIND && typeof data === "object" && data !== null
+    ? redactMail(data, secretValues)
+    : redact(data, { secretValues });
 }
 
 export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
@@ -82,7 +106,7 @@ export function createSink(collector: Collector, deps: SinkDeps): DevtoolsSink {
         secretValues = deps.secretValues();
         const kept =
           kind === "query" && !deps.sqlParams() ? withoutParams(data) : data;
-        safeData = redact(kept, { secretValues });
+        safeData = redactEntry(kind, kept, secretValues);
       } catch (error) {
         collector.release(seq);
         throw error;

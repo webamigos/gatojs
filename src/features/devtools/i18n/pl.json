@@ -4,15 +4,16 @@
   },
   "mail": {
     "title": "Poczta",
-    "empty": "Brak wiadomości w tym żądaniu",
+    "empty": "Nie ma jeszcze żadnych maili",
     "content-hidden": "Treść ukryta: wiadomość zawiera tajny link",
     "no-template": "Brak szablonu",
     "attachments": "Załączniki",
-    "preview": "Podgląd wiadomości"
+    "preview": "Podgląd wiadomości",
+    "too-long": "Ten mail jest za długi na podgląd"
   },
   "services": {
     "title": "Usługi",
-    "empty": "Brak wywołań usług w tym żądaniu",
+    "empty": "Nie ma jeszcze wywołań usług",
     "system-call": "Wywołanie systemowe",
     "attempts": "Próby",
     "organization": "Organizacja",

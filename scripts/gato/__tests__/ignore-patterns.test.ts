@@ -308,7 +308,16 @@ describe.each(["stryker.config.json", "stryker.integration.config.json"])(
       });
     });
 
+    it("copies .gato/state.json, which names the tests of GatoJS", async () => {
+      expect(await readProjectWithOnly(".gato/state.json")).toEqual({
+        copied: [".gato/state.json"],
+        mutated: [],
+      });
+    });
+
     it.each([
+      ".gato/phase",
+      ".gato/backup/state.json",
       "reports/mutation/index.js",
       "volumes/postgres/a.json",
       "docs/adrs/a.md",

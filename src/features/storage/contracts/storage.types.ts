@@ -35,6 +35,15 @@ export interface StorageLink {
 export interface StoredObjectInfo {
   key: string;
   lastModified: Date;
+  size: number;
+}
+
+export interface ListOptions {
+  cursor?: string;
+}
+
+export interface ListObjectsOptions extends ListOptions {
+  under?: string;
 }
 
 export interface ObjectPage {
@@ -58,8 +67,8 @@ export interface ObjectStorage {
   getStream(key: string): Promise<StoredObjectStream | null>;
   size(key: string): Promise<number | null | undefined>;
   delete(key: string): Promise<void>;
-  list(prefix: string, cursor?: string): Promise<ObjectPage>;
-  listPrefixes(prefix: string, cursor?: string): Promise<PrefixPage>;
+  list(prefix: string, options?: ListOptions): Promise<ObjectPage>;
+  listPrefixes(prefix: string, options?: ListOptions): Promise<PrefixPage>;
   readLink(key: string, options: ReadLinkOptions): Promise<StorageLink>;
   writeLink(key: string, options: WriteLinkOptions): Promise<StorageLink>;
   deleteStaleWrites(olderThan: Date): Promise<number>;

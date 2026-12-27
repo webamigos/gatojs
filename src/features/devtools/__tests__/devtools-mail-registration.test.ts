@@ -18,6 +18,7 @@ describe("devtools module tab definitions", () => {
         id: "devtools.mail",
         priority: 60,
         label: "Mail",
+        labelKey: "devtools.mail.title",
         kinds: ["devtools.mail"],
         component: expect.any(Function),
       },
@@ -25,6 +26,7 @@ describe("devtools module tab definitions", () => {
         id: "devtools.services",
         priority: 70,
         label: "Services",
+        labelKey: "devtools.services.title",
         kinds: ["devtools.service-call"],
         component: expect.any(Function),
       },
@@ -109,7 +111,7 @@ describe("devtools i18n for the Mail tab", () => {
   it("has the English texts", () => {
     const en = JSON.parse(readRepoFile("src/features/devtools/i18n/en.json"));
 
-    expect(en.mail.empty).toBe("No mail sent in this request");
+    expect(en.mail.empty).toBe("No mail recorded yet");
     expect(en.mail["content-hidden"]).toBe(
       "Content hidden: the message carries a secret link",
     );
@@ -119,7 +121,7 @@ describe("devtools i18n for the Mail tab", () => {
   it("has the Polish texts", () => {
     const pl = JSON.parse(readRepoFile("src/features/devtools/i18n/pl.json"));
 
-    expect(pl.mail.empty).toBe("Brak wiadomości w tym żądaniu");
+    expect(pl.mail.empty).toBe("Nie ma jeszcze żadnych maili");
     expect(pl.mail["content-hidden"]).toBe(
       "Treść ukryta: wiadomość zawiera tajny link",
     );
@@ -133,7 +135,7 @@ describe("devtools i18n for the Services tab", () => {
 
     expect(en.services).toMatchObject({
       title: "Services",
-      empty: "No service calls in this request",
+      empty: "No service calls recorded yet",
       "system-call": "System call",
       attempts: "Attempts",
     });
@@ -144,7 +146,7 @@ describe("devtools i18n for the Services tab", () => {
 
     expect(pl.services).toMatchObject({
       title: "Usługi",
-      empty: "Brak wywołań usług w tym żądaniu",
+      empty: "Nie ma jeszcze wywołań usług",
       "system-call": "Wywołanie systemowe",
       attempts: "Próby",
     });

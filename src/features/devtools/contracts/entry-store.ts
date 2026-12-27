@@ -1,4 +1,5 @@
 import type { DevtoolsEntry } from "@/shared/lib/devtools/kinds";
+import { withoutLocale } from "./locale-path";
 import {
   N_PLUS_ONE_THRESHOLD,
   SLOW_QUERY_MS,
@@ -215,12 +216,6 @@ export function createEntryStore(options: { maxEntries: number }): EntryStore {
       };
     },
   };
-}
-
-const LOCALE_PREFIX = /^\/[a-z]{2}(?=\/|$)/;
-
-function withoutLocale(path: string): string {
-  return path.replace(LOCALE_PREFIX, "") || "/";
 }
 
 export function filterEntries(

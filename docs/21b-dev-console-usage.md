@@ -65,11 +65,16 @@ export const devtoolsTabs = [
     id: "billing.invoices",
     priority: 50,
     label: "Invoices",
+    labelKey: "billing.devtools.title",
     kinds: ["billing.invoice-sync"],
     component: () => import("./devtools/invoices-tab"),
   }),
 ];
 ```
+
+`labelKey` is optional: the full path of a message of the app that translates the label. Without it, or without the message, `label` is shown.
+The console's own message keys win over those of the app, so a tab of a module called `events`, `logs`, `commands`, `requests`,
+`modules` or `settings` (any top-level key of `src/features/devtools/client/messages/en.json`) always shows `label`.
 
 The component is a client component (`"use client"`) that receives `{ entries, snapshot }`, filtered to the tab's `kinds`:
 
@@ -100,6 +105,7 @@ Then run `npx gato generate`: it writes `src/devtools.generated.ts` and the "Dev
 `EXTENSION_POINTS.md`. The registry reports every problem at once: an id or kind without the module prefix, a duplicate id, a tab with
 no kinds, a component file without `"use client"`. A tab that throws shows its error in its own boundary and leaves the panel working.
 
-Rules: record only what a developer needs, the sink redacts by key and value but does not know your data; a tab is development-only
+Rules: record only what a developer needs, the sink redacts by key and value but does not know your data (a field whose name contains
+`pass` or ends with `key` is always hidden, so pick another name for a harmless one); a tab is development-only
 code and must not be imported from anywhere else (`devtools.ts` is read only by the generated file, which only the stripped client
 entry imports). The extension point is `experimental`.

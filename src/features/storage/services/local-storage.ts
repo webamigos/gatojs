@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { Dirent, Stats } from "node:fs";
 import {
   type FileHandle,
   link,
@@ -114,13 +115,24 @@ function keyOf(realRoot: string, absolutePath: string): string {
   return path.relative(realRoot, absolutePath).split(path.sep).join("/");
 }
 
+async function entriesUnlessRemoved(directory: string): Promise<Dirent[]> {
+  try {
+    return await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
 async function collectKeys(
   realRoot: string,
   directory: string,
   prefix: string,
   into: string[],
 ): Promise<void> {
-  const entries = await readdir(directory, { withFileTypes: true });
+  const entries = await entriesUnlessRemoved(directory);
   for (const entry of entries) {
     const entryPath = path.join(directory, entry.name);
     if (entry.isDirectory()) {
@@ -170,8 +182,8 @@ async function deleteStaleWritesUnder(
   }
   let deleted = 0;
   for await (const file of temporaryFilesIn(location.directory)) {
-    const modified = await modifiedAt(file);
-    if (modified !== null && modified < olderThan) {
+    const info = await statUnlessRemoved(file);
+    if (info !== null && info.mtime < olderThan) {
       await rm(file, { force: true });
       deleted += 1;
     }
@@ -193,8 +205,10 @@ async function listObjectsUnder(
   const { slice, cursor: next } = pageAfter(keys, cursor);
   const items: StoredObjectInfo[] = [];
   for (const key of slice) {
-    const info = await stat(path.join(location.realRoot, key));
-    items.push({ key, lastModified: info.mtime });
+    const info = await statUnlessRemoved(path.join(location.realRoot, key));
+    if (info !== null) {
+      items.push({ key, lastModified: info.mtime, size: info.size });
+    }
   }
   return next === undefined ? { items } : { items, cursor: next };
 }
@@ -208,7 +222,7 @@ async function listPrefixesUnder(
   if (location === null) {
     return { prefixes: [] };
   }
-  const entries = await readdir(location.directory, { withFileTypes: true });
+  const entries = await entriesUnlessRemoved(location.directory);
   const found = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => `${directoryPartOf(prefix)}${entry.name}/`)
@@ -268,9 +282,9 @@ async function writeThenPlace(
   }
 }
 
-async function modifiedAt(file: string): Promise<Date | null> {
+async function statUnlessRemoved(file: string): Promise<Stats | null> {
   try {
-    return (await stat(file)).mtime;
+    return await stat(file);
   } catch (error) {
     if (isMissingObjectError(error)) {
       return null;
@@ -280,15 +294,8 @@ async function modifiedAt(file: string): Promise<Date | null> {
 }
 
 async function sizeOnDisk(objectPath: string): Promise<number | null> {
-  try {
-    const info = await stat(objectPath);
-    return info.isFile() ? info.size : null;
-  } catch (error) {
-    if (isMissingObjectError(error)) {
-      return null;
-    }
-    throw error;
-  }
+  const info = await statUnlessRemoved(objectPath);
+  return info?.isFile() ? info.size : null;
 }
 
 async function writeToFreeName(
@@ -389,11 +396,11 @@ export function createLocalStorage(root: string): ObjectStorage {
     async delete(key) {
       await rm(resolveObjectPath(root, key), { force: true });
     },
-    list(prefix, cursor) {
-      return listObjectsUnder(root, prefix, cursor);
+    list(prefix, options) {
+      return listObjectsUnder(root, prefix, options?.cursor);
     },
-    listPrefixes(prefix, cursor) {
-      return listPrefixesUnder(root, prefix, cursor);
+    listPrefixes(prefix, options) {
+      return listPrefixesUnder(root, prefix, options?.cursor);
     },
     async readLink(key, options) {
       const lifetime = linkLifetime(options);

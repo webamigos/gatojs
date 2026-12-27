@@ -61,7 +61,7 @@ function enqueueEntry(
     job: string;
     organizationId: string | null;
     via: "outbox" | "direct";
-    jobKey: string | null;
+    deduplicationId: string | null;
   },
 ): DevtoolsEntry {
   return {
@@ -82,13 +82,13 @@ const ENTRIES: DevtoolsEntry[] = [
     job: "jobs.fixture-report",
     organizationId: "org-alpha",
     via: "outbox",
-    jobKey: "report-42",
+    deduplicationId: "report-42",
   }),
   enqueueEntry(2, {
     job: "jobs.fixture-digest",
     organizationId: "org-beta",
     via: "direct",
-    jobKey: null,
+    deduplicationId: null,
   }),
 ];
 
@@ -294,6 +294,39 @@ describe("jobs tab unavailable states", () => {
   });
 });
 
+describe("jobs tab texts", () => {
+  it.each([
+    [
+      "en",
+      "Enqueued jobs",
+      "Work done by the worker is not shown here. Look at the worker's terminal.",
+    ],
+    [
+      "pl",
+      "Zadania dodane do kolejki",
+      "Pracy wykonanej przez workera tu nie widać. Zobacz terminal workera.",
+    ],
+  ] as const)(
+    "names the list in %s and says where the work of the worker is, with and without entries",
+    async (locale, heading, worker) => {
+      runThroughCommand();
+      mocks.devtoolsJobsOverview.mockResolvedValue(overviewOk());
+
+      const { unmount } = mountTab(ENTRIES, locale);
+      await screen.findByText("jobs.outbox-prune");
+
+      expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
+      expect(screen.getByText(worker)).toBeTruthy();
+
+      unmount();
+      mountTab([], locale);
+      await screen.findByText("jobs.outbox-prune");
+
+      expect(screen.getByText(worker)).toBeTruthy();
+    },
+  );
+});
+
 describe("jobs tab empty and missing values", () => {
   it("says no jobs were enqueued when the page has no enqueues", async () => {
     runThroughCommand();
@@ -313,7 +346,7 @@ describe("jobs tab empty and missing values", () => {
         job: "jobs.system-sweep",
         organizationId: null,
         via: "direct",
-        jobKey: null,
+        deduplicationId: null,
       }),
     ]);
 
@@ -332,7 +365,7 @@ describe("jobs tab empty and missing values", () => {
           job: "jobs.system-sweep",
           organizationId: null,
           via: "direct",
-          jobKey: null,
+          deduplicationId: null,
         }),
       ],
       "pl",
