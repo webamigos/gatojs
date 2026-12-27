@@ -13,11 +13,11 @@ export const LIVE_VIEW: ConsoleView = { frozen: null, thisPageOnly: false };
 export function entriesForView(
   live: DevtoolsEntry[],
   view: ConsoleView,
-  options: { kind?: string; pathname: string },
+  options: { kind?: string; pathname?: string } = {},
 ): DevtoolsEntry[] {
   return filterEntries(view.frozen ?? live, {
     kind: options.kind,
     text: "",
-    page: view.thisPageOnly ? options.pathname : null,
+    page: view.thisPageOnly ? (options.pathname ?? null) : null,
   });
 }

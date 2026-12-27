@@ -39,9 +39,7 @@ export function createSettingsStore(): SettingsStore {
   return {
     subscribe: (listener) => {
       writeSettings(getSnapshot());
-      if (listeners.size === 0) {
-        window.addEventListener("storage", takeFromOtherTab);
-      }
+      window.addEventListener("storage", takeFromOtherTab);
       listeners.add(listener);
       return () => {
         listeners.delete(listener);

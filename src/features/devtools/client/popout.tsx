@@ -73,9 +73,7 @@ function PopoutShell() {
     }
   };
 
-  const visibleEntries = entriesForView(entrySnapshot.entries, view, {
-    pathname: "",
-  });
+  const visibleEntries = entriesForView(entrySnapshot.entries, view);
   const tabs = consoleTabs(visibleEntries);
   const activeTab = availableTab(tabs, settings.activeTab);
 

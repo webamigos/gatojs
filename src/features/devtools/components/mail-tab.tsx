@@ -77,15 +77,15 @@ export default function MailTab({ entries }: DevtoolsTabProps): ReactNode {
   return (
     <ul className="space-y-2 p-2">
       {items.map((item) =>
-        item.kind === "mail" ? (
-          <MailRowView key={item.seq} row={item.row} />
-        ) : (
+        item.row === null ? (
           <li
             key={item.seq}
             className="rounded-lg border border-border bg-card p-2 text-card-foreground"
           >
             <TooLongNotice />
           </li>
+        ) : (
+          <MailRowView key={item.seq} row={item.row} />
         ),
       )}
     </ul>

@@ -6,9 +6,7 @@ import {
 
 export type MailRow = MailEntryData & { seq: number };
 
-export type MailListItem =
-  | { kind: "mail"; seq: number; row: MailRow }
-  | { kind: "too-long"; seq: number };
+export type MailListItem = { seq: number; row: MailRow | null };
 
 const CUT_AT_THE_END = /\[TRUNCATED \d+\]$/;
 
@@ -71,9 +69,8 @@ export function mailListItems(
 ): MailListItem[] {
   const tooLong = entries
     .filter((entry) => isTruncatedData(entry.data))
-    .map(({ seq }): MailListItem => ({ kind: "too-long", seq }));
+    .map(({ seq }): MailListItem => ({ seq, row: null }));
   const mails = buildMailRows(entries).map((row): MailListItem => ({
-    kind: "mail",
     seq: row.seq,
     row,
   }));
