@@ -222,7 +222,7 @@ Statuses with rules (who may approve, from which status, with what reason) and a
    ```
 
    - The part of `key` before the dot is the key of your module. A mistake there gives a 404 in `StatusHistory`.
-   - `refuse` returns an error code of your module or `null`. It has no side effects: the page calls it too. It sees the current record with the old status. When it needs the date of the last change, name that field `updatedAt`: another `@updatedAt` field shows the time of this change.
+   - `refuse` returns an error code of your module or `null`. It has no side effects: the page calls it too. It sees the current record with the old status and the old `since`. When it needs the date of the last change, name that field `updatedAt`: another `@updatedAt` field shows the time of this change.
    - More options: `reason: "required"` or `"optional"`, `destructive`, `blockedWhenImpersonating`, and `onTransition(tx, change, { organizationId, actorUserId })` for writes that must succeed together with the status.
 
 4. **Event:** `"requests.request-transitioned": statusTransitionEvent` in `events.ts`, from `@/features/workflows/contracts/transition.schemas`. It has no reason, because a reason can hold personal data.

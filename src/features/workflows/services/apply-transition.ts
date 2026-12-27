@@ -15,7 +15,7 @@ import {
   moveStatus,
   readRecord,
   recordKey,
-  type WorkflowRecord,
+  type RecordFields,
 } from "./status-model";
 import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
 
@@ -60,12 +60,9 @@ function acceptedReason(
   return rule === undefined ? null : reason;
 }
 
-function datesBefore(
-  record: WorkflowRecord | undefined,
-  { since }: Workflow,
-): Readonly<Record<string, unknown>> {
+function datesBefore(record: RecordFields, { since }: Workflow): RecordFields {
   return Object.fromEntries(
-    Object.entries(record ?? {}).filter(
+    Object.entries(record).filter(
       ([field]) => field === "updatedAt" || field === since,
     ),
   );
@@ -79,11 +76,15 @@ async function moveRecord(
   { recordId, from }: TransitionInput,
 ): Promise<void> {
   const key = recordKey(actor, recordId);
-  // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of this change.
-  const before = transition.refuse && (await readRecord(tx, workflow, key));
+  // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of
+  // this change, and it requires the since read here, so a restart of the waiting stops it.
+  const needsRecordBefore =
+    workflow.since !== undefined || transition.refuse !== undefined;
+  const before = needsRecordBefore ? await readRecord(tx, workflow, key) : {};
   const moved = await moveStatus(tx, workflow, key, {
     from,
     to: transition.to,
+    before,
   });
   const record = await readRecord(tx, workflow, key);
   if (!moved) {

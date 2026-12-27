@@ -66,7 +66,7 @@ A document number (`numbering`, ADR-116):
 A record with a status (`workflows`, ADR-118):
 
 - A write to the status field outside the engine (`update`, `updateMany`, raw SQL) is a finding: it skips the permission, the rules and the history. Allowed: the first status in `create`, an import followed by `startWorkflow`, a migration.
-- `refuse` has no side effects: no query, no write, no call, no log. The page calls it too. The date of the last change comes only from a field named `updatedAt`.
+- `refuse` has no side effects: no query, no write, no call, no log. The page calls it too. The date of the last change comes only from a field named `updatedAt`; the `since` field also keeps its old value.
 - A delete command calls `deleteStatusHistory` in the same transaction, after it deletes the record. Without it the reasons stay. Before it, a change made at the same time can leave its row behind.
 - A command that calls `runTransition` with `emitEvent` returns the result of `emitEvent` from the callback. With `async (tx, change) => { await emitEvent(…); }` the code compiles, but `afterCommit` is lost and normal subscribers do not run. (`emit` of the command needs no such care, and `runSystemTransition` does not compile without the result.) The event is emitted with this `tx`.
 - `permission: null` lets everyone with access to the module make the change: ask for a reason. The command that enqueues a job with `runSystemTransition` checks the permission itself.
