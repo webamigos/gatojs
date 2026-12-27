@@ -15,31 +15,47 @@ function refusalOf(model: string, operation: string, args: unknown): unknown {
   return "not refused";
 }
 
-function expectRefused(error: unknown, model: string, operation: string): void {
+function expectRefused(
+  error: unknown,
+  model: string,
+  operation: string,
+  relation: string,
+): void {
   expect(error).toBeInstanceOf(ArchiveFilterError);
-  expect(error).toMatchObject({ model, operation });
+  expect(error).toMatchObject({ model, operation, relation });
 }
 
-const SILENT_CONDITIONS: [string, unknown][] = [
-  ["some", { customers: { some: {} } }],
-  ["none", { customers: { none: {} } }],
-  ["every", { customers: { every: { name: "x" } } }],
-  ["an undefined mention", { customers: { none: { archivedAt: undefined } } }],
+const SILENT_CONDITIONS: [string, unknown, string][] = [
+  ["some", { customers: { some: {} } }, "customers"],
+  ["none", { customers: { none: {} } }, "customers"],
+  ["every", { customers: { every: { name: "x" } } }, "customers"],
+  [
+    "an undefined mention",
+    { customers: { none: { archivedAt: undefined } } },
+    "customers",
+  ],
   [
     "a mention only next to it",
     { customers: { some: { archivedAt: {} }, none: { name: "x" } } },
+    "customers",
   ],
-  ["NOT with some", { NOT: { customers: { some: {} } } }],
-  ["a list of NOT with some", { NOT: [{ customers: { some: {} } }] }],
-  ["AND", { AND: [{ name: "x" }, { customers: { none: {} } }] }],
-  ["OR", { OR: [{ name: "x" }, { customers: { none: {} } }] }],
+  ["NOT with some", { NOT: { customers: { some: {} } } }, "customers"],
+  [
+    "a list of NOT with some",
+    { NOT: [{ customers: { some: {} } }] },
+    "customers",
+  ],
+  ["AND", { AND: [{ name: "x" }, { customers: { none: {} } }] }, "customers"],
+  ["OR", { OR: [{ name: "x" }, { customers: { none: {} } }] }, "customers"],
   [
     "NOT in OR in AND",
     { AND: [{ OR: [{ NOT: { customers: { some: {} } } }] }] },
+    "customers",
   ],
   [
     "a list two levels deep",
     { customers: { some: { archivedAt: {}, contacts: { none: {} } } } },
+    "contacts",
   ],
   [
     "a list behind a list of a model that is not archivable",
@@ -51,6 +67,7 @@ const SILENT_CONDITIONS: [string, unknown][] = [
         },
       },
     },
+    "contacts",
   ],
 ];
 
@@ -86,11 +103,12 @@ describe.each(["delete", "deleteMany"])(
   (operation) => {
     it.each(SILENT_CONDITIONS)(
       "is refused when a list of archivable rows says nothing about them: %s",
-      (_label, where) => {
+      (_label, where, relation) => {
         expectRefused(
           refusalOf("Region", operation, { where }),
           "Region",
           operation,
+          relation,
         );
       },
     );
@@ -106,6 +124,17 @@ describe.each(["delete", "deleteMany"])(
   },
 );
 
+describe("a delete that does not mention archivedAt itself either", () => {
+  it("is refused without the name of a relation", () => {
+    const error = refusalOf("Customer", "deleteMany", {
+      where: { contacts: { none: {} } },
+    });
+
+    expect(error).toMatchObject({ model: "Customer", operation: "deleteMany" });
+    expect((error as ArchiveFilterError).relation).toBeUndefined();
+  });
+});
+
 describe("a delete with a condition on a single relation", () => {
   it.each([
     ["the short form", { customer: { contacts: { some: {} } } }],
@@ -116,6 +145,7 @@ describe("a delete with a condition on a single relation", () => {
       refusalOf("Deal", "deleteMany", { where }),
       "Deal",
       "deleteMany",
+      "contacts",
     );
   });
 
@@ -144,6 +174,7 @@ describe("a delete of an archivable model that mentions archivedAt", () => {
         }),
         "Customer",
         "deleteMany",
+        "contacts",
       );
     },
   );
@@ -167,6 +198,7 @@ describe("a delete of an archivable model that mentions archivedAt", () => {
       }),
       "Folder",
       "deleteMany",
+      "children",
     );
   });
 });
@@ -176,35 +208,50 @@ describe("a nested delete with a condition on a list of archivable rows", () => 
   const SPOKEN = { customer: { contacts: { some: { archivedAt: {} } } } };
 
   it.each([
-    ["Customer", { deals: { deleteMany: SILENT } }, "Deal", "deleteMany"],
+    [
+      "Customer",
+      { deals: { deleteMany: SILENT } },
+      "Deal",
+      "deleteMany",
+      "contacts",
+    ],
     [
       "Customer",
       { deals: { deleteMany: [SPOKEN, SILENT] } },
       "Deal",
       "deleteMany",
+      "contacts",
     ],
     [
       "Customer",
       { deals: { delete: { id: "d-1", ...SILENT } } },
       "Deal",
       "delete",
+      "contacts",
     ],
     [
       "Region",
       { customers: { deleteMany: { archivedAt: {}, contacts: { none: {} } } } },
       "Customer",
       "deleteMany",
+      "contacts",
     ],
     [
       "Customer",
       { region: { delete: { customers: { none: {} } } } },
       "Region",
       "delete",
+      "customers",
     ],
   ])(
     "in %s is refused under its own model: %j",
-    (model, data, deleted, operation) => {
-      expectRefused(refusalOf(model, "update", { data }), deleted, operation);
+    (model, data, deleted, operation, relation) => {
+      expectRefused(
+        refusalOf(model, "update", { data }),
+        deleted,
+        operation,
+        relation,
+      );
     },
   );
 
@@ -242,4 +289,50 @@ describe("the same condition outside a delete", () => {
       });
     },
   );
+
+  it("is filled in for an upsert that mentions archivedAt itself", () => {
+    expect(
+      filter.apply("Customer", "upsert", {
+        where: { id: "c-1", archivedAt: {}, contacts: { none: {} } },
+        create: { name: "x" },
+        update: { name: "y" },
+      }),
+    ).toStrictEqual({
+      where: {
+        id: "c-1",
+        archivedAt: {},
+        contacts: { none: { archivedAt: null } },
+      },
+      create: { name: "x" },
+      update: { name: "y" },
+    });
+  });
+
+  it("is filled in for a nested connectOrCreate that mentions archivedAt itself", () => {
+    expect(
+      filter.apply("Region", "update", {
+        data: {
+          customers: {
+            connectOrCreate: {
+              where: { id: "c-1", archivedAt: {}, contacts: { some: {} } },
+              create: { name: "x" },
+            },
+          },
+        },
+      }),
+    ).toStrictEqual({
+      data: {
+        customers: {
+          connectOrCreate: {
+            where: {
+              id: "c-1",
+              archivedAt: {},
+              contacts: { some: { archivedAt: null } },
+            },
+            create: { name: "x" },
+          },
+        },
+      },
+    });
+  });
 });

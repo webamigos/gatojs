@@ -97,7 +97,7 @@ describe("the archive filter of any condition", () => {
     },
   );
 
-  test.prop([silentCondition, fc.constantFrom("some", "none")])(
+  test.prop([silentCondition, fc.constantFrom("some", "none", "every")])(
     "changes nothing more when it runs a second time",
     (condition, operator) => {
       const once = filter.apply("Customer", "findMany", {

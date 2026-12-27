@@ -21,8 +21,20 @@ describe("ArchiveFilterError", () => {
     expect(error.name).toBe("ArchiveFilterError");
     expect(error.model).toBe("Invoice");
     expect(error.operation).toBe("upsert");
+    expect(error.relation).toBeUndefined();
     expect(error.message).toBe(
       "Invoice.upsert does not say what to do with archived rows. Add archivedAt to its where: null, archivedOnly or anyArchiveState.",
+    );
+  });
+
+  it("names the relation whose condition needs the mention", () => {
+    const error = new ArchiveFilterError("Region", "deleteMany", "customers");
+
+    expect(error.model).toBe("Region");
+    expect(error.operation).toBe("deleteMany");
+    expect(error.relation).toBe("customers");
+    expect(error.message).toBe(
+      "Region.deleteMany does not say what to do with archived rows of customers. Add archivedAt to the condition on customers: null, archivedOnly or anyArchiveState.",
     );
   });
 });

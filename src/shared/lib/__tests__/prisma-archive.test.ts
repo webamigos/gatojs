@@ -137,8 +137,9 @@ describe("prisma, the client of the app, with an archivable model", () => {
       name: "ArchiveFilterError",
       model: "Deal",
       operation: "deleteMany",
+      relation: "contacts",
       message:
-        "Deal.deleteMany does not say what to do with archived rows. Add archivedAt to its where: null, archivedOnly or anyArchiveState.",
+        "Deal.deleteMany does not say what to do with archived rows of contacts. Add archivedAt to the condition on contacts: null, archivedOnly or anyArchiveState.",
     });
     expect(sent).toStrictEqual([]);
   });
@@ -164,7 +165,12 @@ describe("prisma, the client of the app, with an archivable model", () => {
             every: {
               OR: [
                 { archivedAt: { not: null } },
-                { organizationId: "org-a", name: "x" },
+                {
+                  AND: [
+                    { archivedAt: null },
+                    { organizationId: "org-a", name: "x" },
+                  ],
+                },
               ],
             },
           },

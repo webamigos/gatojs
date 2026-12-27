@@ -315,41 +315,17 @@ describe("a filter on a list relation", () => {
       { none: { name: "x", archivedAt: null } },
     ],
     [
-      "every, which becomes archived or matches",
-      { every: { name: "x" } },
-      { every: { OR: [{ archivedAt: { not: null } }, { name: "x" }] } },
-    ],
-    [
-      "every with two conditions",
-      { every: { name: "x", organizationId: "org-a" } },
-      {
-        every: {
-          OR: [
-            { archivedAt: { not: null } },
-            { name: "x", organizationId: "org-a" },
-          ],
-        },
-      },
-    ],
-    [
-      "every with its own OR",
-      { every: { OR: [{ name: "x" }, { name: "y" }] } },
-      {
-        every: {
-          OR: [
-            { archivedAt: { not: null } },
-            { OR: [{ name: "x" }, { name: "y" }] },
-          ],
-        },
-      },
-    ],
-    [
       "all three at once",
       { some: { name: "x" }, none: { name: "y" }, every: { name: "z" } },
       {
         some: { name: "x", archivedAt: null },
         none: { name: "y", archivedAt: null },
-        every: { OR: [{ archivedAt: { not: null } }, { name: "z" }] },
+        every: {
+          OR: [
+            { archivedAt: { not: null } },
+            { AND: [{ archivedAt: null }, { name: "z" }] },
+          ],
+        },
       },
     ],
   ])("handles %s", (_label, contacts, expected) => {
@@ -445,7 +421,12 @@ describe("a filter on a list relation", () => {
           every: {
             OR: [
               { archivedAt: { not: null } },
-              { contacts: { some: { archivedAt: null } } },
+              {
+                AND: [
+                  { archivedAt: null },
+                  { contacts: { some: { archivedAt: null } } },
+                ],
+              },
             ],
           },
         },
