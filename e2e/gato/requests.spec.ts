@@ -538,6 +538,9 @@ test.describe("requests with a workflow on the overlay build", () => {
       filip.getByText(VALUES_CHANGED, { exact: true }),
     ).toBeVisible();
     await expect(status(page, "Submitted · 0 of 2")).toBeVisible();
+    await expect(
+      page.getByText("Amount: 13,000", { exact: true }),
+    ).toBeVisible();
     await expect(notice).toBeVisible();
     await expect(amountField(filip)).toHaveValue("12000");
 

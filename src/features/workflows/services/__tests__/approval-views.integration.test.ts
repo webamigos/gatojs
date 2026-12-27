@@ -831,6 +831,7 @@ describe("a record whose rule for approvals is broken", () => {
     expect(logs.records).toHaveLength(1);
     expect(logs.records[0]).toMatchObject({
       level: "error",
+      message: "An approval is hidden, because its needs is broken",
       attributes: {
         code: "WORKFLOW_APPROVAL_HIDDEN",
         workflow: "invoices.invoice",

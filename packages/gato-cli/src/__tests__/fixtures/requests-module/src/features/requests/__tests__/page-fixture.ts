@@ -4,17 +4,20 @@ import { JSDOM } from "jsdom";
 import { createElement, type ComponentProps, type ReactNode } from "react";
 import { prerender } from "react-dom/static";
 import { TestIntlProvider } from "@/test/intl";
-import { messages } from "./next-fixture";
+import { messagesIn, type PageLocale } from "./next-fixture";
 
 export { within };
 
 export type Shown = ReturnType<typeof within>;
 
-export async function shownPage(page: ReactNode): Promise<Shown> {
+export async function shownPage(
+  page: ReactNode,
+  locale: PageLocale = "en",
+): Promise<Shown> {
   const props: ComponentProps<typeof TestIntlProvider> = {
-    locale: "en",
+    locale,
     timeZone: "UTC",
-    messages,
+    messages: messagesIn(locale),
     children: page,
   };
   const { prelude } = await prerender(createElement(TestIntlProvider, props), {

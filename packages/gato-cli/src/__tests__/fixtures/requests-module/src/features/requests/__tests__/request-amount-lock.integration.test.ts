@@ -34,7 +34,7 @@ const VERSION = "2026-03-01T10:00:00.123Z";
 const AMOUNT_LOCKED = {
   success: false,
   code: "requests.amount-locked",
-  error: "The amount cannot change after approval",
+  error: "The amount can no longer change",
 };
 
 let world: World;

@@ -61,6 +61,16 @@ const AMOUNT_OF_13_000 = {
   version: "2026-03-01T10:05:00.000Z",
 };
 const STATUS_CHANGED = { ...LOADED, version: "2026-03-01T10:05:00.000Z" };
+const WITH_DELIVERY = { ...LOADED, delivery: "By post" };
+const WITH_DELIVERY_AFTER_STATUS_CHANGE = {
+  ...WITH_DELIVERY,
+  version: "2026-03-01T10:05:00.000Z",
+};
+const WITH_NEW_DELIVERY = {
+  ...WITH_DELIVERY,
+  delivery: "By courier",
+  version: "2026-03-01T10:10:00.000Z",
+};
 const SAVED_BY_MAREK = {
   id: ID,
   title: "Second",
@@ -268,6 +278,54 @@ describe("EditRequestForm next to a refreshed page", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expectAmount("13000");
+  });
+
+  it("moves the focus to the title when a version from a refresh is loaded with the keyboard", async () => {
+    const user = openPage();
+    inDatabase = AMOUNT_OF_13_000;
+    page.refresh();
+    (
+      await screen.findByRole("button", { name: "Load the current version" })
+    ).focus();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expectAmount("13000"));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    await expectFocusToSettleOn(title);
+  });
+
+  it("hides the notice of a refresh while a save is running, and shows a new one after a refusal", async () => {
+    const user = openPage();
+    inDatabase = AMOUNT_OF_13_000;
+    page.refresh();
+    const alertOfRefresh = await screen.findByRole("alert");
+    const answer = answerLater();
+
+    await user.click(saveButton());
+
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await answer(CHANGED);
+
+    expect(await screen.findByRole("alert")).not.toBe(alertOfRefresh);
+  });
+
+  it("shows the notice for a change of a field that the form does not know, but not for a new version only", async () => {
+    inDatabase = WITH_DELIVERY;
+    openPage();
+
+    inDatabase = WITH_DELIVERY_AFTER_STATUS_CHANGE;
+    page.refresh();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    inDatabase = WITH_NEW_DELIVERY;
+    page.refresh();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Somebody saved this record first. Your changes are not saved.",
+    );
   });
 
   it("shows no notice for the same version, and keeps the unsaved title", async () => {
