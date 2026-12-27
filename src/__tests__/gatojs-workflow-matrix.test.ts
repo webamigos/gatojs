@@ -254,6 +254,27 @@ describe.skipIf(!existsSync(workflowPath))("gatojs.yml assemble matrix", () => {
     );
   });
 
+  it("runs the selected integration tests only in the customized combo, after its fixtures, on the job's services", () => {
+    const names = loadWorkflow().jobs["assemble-fixtures"].steps.map(
+      (entry) => entry.name,
+    );
+    const name =
+      "Selected integration tests in the customized project (a subset, not the full suite)";
+
+    expect(names.indexOf(name)).toBe(
+      names.indexOf("Apply and verify fixtures") + 1,
+    );
+    expect(step(name, "assemble-fixtures")).toMatchObject({
+      if: "matrix.combo.name == 'customized'",
+      env: {
+        INTEGRATION_DATABASE_URL:
+          "postgresql://postgres:postgres@localhost:5432/matrix_app_test",
+        INTEGRATION_REDIS_URL: "redis://localhost:6379/15",
+      },
+      run: 'bash "$GITHUB_WORKSPACE/scripts/gato/ci/customized-integration-tests.sh"',
+    });
+  });
+
   it("keeps fixtures out of the assemble job so they do not run twice", () => {
     const fixtureSteps = loadWorkflow().jobs.assemble.steps.filter(
       (entry) =>
