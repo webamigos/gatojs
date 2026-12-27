@@ -16,6 +16,7 @@
     ".gato/state.json",
     ".superpowers/**",
     ".claude/handoffs/**",
+    ".github/workflows/breaking-change-note.yml",
     ".github/workflows/gatojs.yml",
     ".github/workflows/gatojs-mutation.yml",
     ".github/workflows/packages.yml",
