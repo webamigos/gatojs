@@ -294,7 +294,7 @@ describe.skipIf(!redisUrl)(
     afterEach(async () => {
       stopped = true;
       await relaying;
-      await Promise.all(workers.map((worker) => worker.close(true)));
+      await Promise.all(workers.map((worker) => worker.close()));
       for (const queue of queues.values()) {
         await queue.obliterate({ force: true });
         await queue.close();

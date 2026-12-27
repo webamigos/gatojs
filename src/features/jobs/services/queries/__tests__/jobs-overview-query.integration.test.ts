@@ -202,7 +202,7 @@ describe.skipIf(!redisUrl)(
 
     afterEach(async () => {
       vi.useRealTimers();
-      await Promise.all(workers.map((worker) => worker.close(true)));
+      await Promise.all(workers.map((worker) => worker.close()));
       await Promise.all(queues.map((queue) => queue.close()));
       const keys = await client.keys(`${prefix}:*`);
       if (keys.length > 0) {

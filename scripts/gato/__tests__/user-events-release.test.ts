@@ -26,7 +26,7 @@ describe("the versions of the user events release", () => {
     ["api-keys", "0.10.5"],
     ["uploads", "0.14.2"],
     ["storage", "0.4.0"],
-    ["jobs", "0.15.12"],
+    ["jobs", "0.15.13"],
   ])(
     "has %s at %s in its manifest and in the repository's state",
     (name, version) => {

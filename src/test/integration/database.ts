@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as pause } from "node:timers/promises";
 import { resolveTargetEnv } from "@gatojs/env";
 import { existingCallLog } from "@/shared/lib/call-log/shared-call-log";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { assertIntegrationTargetEnv, assertTestDatabase } from "./database-url";
 
@@ -14,6 +16,11 @@ const TABLES = [
   "users",
 ];
 
+const TRUNCATE_ALL = `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} RESTART IDENTITY CASCADE`;
+const DEADLOCK_DETECTED = "40P01";
+const TRUNCATE_TRIES = 5;
+const PAUSE_AFTER_DEADLOCK_MS = 100;
+
 // WHY: an insert of the call log and the TRUNCATE lock the same tables in opposite order, so
 // an insert that still runs in the background can deadlock with it.
 async function writePendingCalls(): Promise<void> {
@@ -26,13 +33,37 @@ async function writePendingCalls(): Promise<void> {
   await buffer.flush();
 }
 
+function isDeadlock(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) {
+    return false;
+  }
+  const { driverAdapterError } = (error.meta ?? {}) as {
+    driverAdapterError?: { cause?: { originalCode?: string } };
+  };
+  return driverAdapterError?.cause?.originalCode === DEADLOCK_DETECTED;
+}
+
+// WHY: a worker closed by force leaves its job writing, and that job and the TRUNCATE can lock
+// the same tables in opposite order. Postgres ends one of the two, so the TRUNCATE tries again.
+async function truncateTables(): Promise<void> {
+  for (let tryNumber = 1; ; tryNumber += 1) {
+    try {
+      await prisma.$executeRawUnsafe(TRUNCATE_ALL);
+      return;
+    } catch (error) {
+      if (tryNumber === TRUNCATE_TRIES || !isDeadlock(error)) {
+        throw error;
+      }
+      await pause(PAUSE_AFTER_DEADLOCK_MS);
+    }
+  }
+}
+
 export async function resetDatabase(): Promise<void> {
   assertTestDatabase(process.env.DATABASE_URL ?? "");
   assertIntegrationTargetEnv(resolveTargetEnv(process.env));
   await writePendingCalls();
-  await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE ${TABLES.map((table) => `"${table}"`).join(", ")} RESTART IDENTITY CASCADE`,
-  );
+  await truncateTables();
 }
 
 export async function createUser(input: {

@@ -358,6 +358,10 @@ stdout. The worker installs the log sinks from `src/features/<x>/log-sink.ts` an
 each sink's `flush` on shutdown, before the telemetry flush. A log sink runs in the worker, so it follows the
 [Next-free rule](#the-next-free-rule).
 
+Every failed attempt is logged as `job attempt failed`: `warn` when a retry follows, `error` on the last attempt. With
+`TARGET_ENV=local` the entry has the message and the stack of the error. Everywhere else it has only the name of the error,
+because a message can hold personal data. The payload is never logged.
+
 ## Changing a payload
 
 BullMQ and the outbox keep jobs written by the previous release. The consumer parses the envelope strictly and the
@@ -411,7 +415,12 @@ expect(runs).toEqual([
   returns `{ job, jobId, status, attempts, error }` for each. Payloads are serialized as JSON first, as in production.
   It uses one zone for every job: `timezone`, `UTC` by default. It does not read the zone of an organization or a schedule.
 - `createTestJobContext({ organizationId?, actorUserId?, serviceMode?, timezone?, enqueuedAt? })` gives a handler
-  context for calling `run` or a service directly; it records `ctx.enqueued` and `ctx.stages`.
+  context for calling `run` or a service directly; it records `ctx.enqueued` and `ctx.stages`. With an `organizationId` it
+  is an `OrganizationJobContext`, without one a `SystemJobContext`, so a service takes it without a cast.
+- `createTestJobContext` does not start a job. Code that works only inside one, such as `runSystemTransition` or
+  `applyTransition` of the `workflows` module, refuses a handler called directly. Test such a handler with
+  `createMemoryJobRuntime`: enqueue the job, then call `drain()`. A handler that throws does not make `drain()` throw:
+  check `status` and `error` of the run.
 - Test idempotency by running the handler twice. Test an isolation case with two organizations: the job for one must not
   touch the other's data (an integration test on real Postgres, `npm run test:integration`).
 - The outbox, relay and consumer are covered by integration tests on real Postgres and Redis in the module; your tests

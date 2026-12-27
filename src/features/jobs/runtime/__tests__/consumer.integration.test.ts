@@ -315,7 +315,7 @@ describe.skipIf(!redisUrl)("job workers on real Redis", () => {
   });
 
   afterEach(async () => {
-    await Promise.all(workers.map((worker) => worker.close(true)));
+    await Promise.all(workers.map((worker) => worker.close()));
     for (const name of ALL_JOBS.map((job) => job.name)) {
       const created = queue(name);
       await created.obliterate({ force: true });

@@ -74,6 +74,11 @@ describe("workerBuildOptions", () => {
     });
   });
 
+  it("compiles JSX with the automatic runtime", () => {
+    expect(options.jsx).toBe("automatic");
+    expect(options.jsxDev).not.toBe(true);
+  });
+
   it("starts from the worker entry", () => {
     expect(options.entryPoints).toStrictEqual([
       path.join(root, "src/features/jobs/worker/main.ts"),
