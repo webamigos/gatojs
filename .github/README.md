@@ -15,6 +15,7 @@ Website: **[gatojs.com](https://gatojs.com)** · For AI assistants and agents: [
 
 [Documentation](https://docs.gatojs.com) ·
 [Quick start](#-quick-start) ·
+[Example apps](https://github.com/webamigos/gatojs-examples) ·
 [How agents work](#-how-agents-work-in-gatojs) ·
 [What's in the core](#-whats-in-the-core) ·
 [Modules](#-modules) ·
@@ -28,7 +29,7 @@ npx create-gato-app@latest acme-crm --setup
 cd acme-crm && npm run dev
 ```
 
-Needs Node.js 22.12+ (or 24) and Docker. Full documentation: **[docs.gatojs.com](https://docs.gatojs.com)**.
+Needs Node.js 22.12+ (or 24, 26) and Docker, or your own PostgreSQL. On Windows, use WSL2. Full documentation: **[docs.gatojs.com](https://docs.gatojs.com)**.
 
 > **Work in progress.** GatoJS is the open-source release of the kit Web Amigos builds client apps on. Breaking changes can land before 1.0.
 
@@ -55,7 +56,7 @@ The usual answers both hurt. A SaaS boilerplate gives you code once and leaves y
 
 **A foundation agents build on, not around.** Sign-in, organizations, roles and isolation are written, tested and guarded at runtime, so your agents start at the feature the client pays for instead of re-inventing the part where mistakes cost the most.
 
-**Copied into your repo, not installed from npm.** A small CLI copies the core and the modules you choose into a fresh repository. It's plain Next.js, Prisma and TypeScript, next to your own code, where your agents can read every line they build on. A fix that would help everyone goes back to the kit as a pull request.
+**Copied into your repo, not installed from npm.** A small CLI copies the core and the modules you choose into a fresh repository. It's plain Next.js, Prisma and TypeScript, next to your own code, where your agents can read every line they build on. A fix that would help everyone goes back to GatoJS as a pull request.
 
 |                              | A framework package                 | GatoJS                                                                                                                                                                 |
 | ---------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -90,14 +91,14 @@ Projects run in light mode by default: tests first and locked, without a mutatio
 
 ## 📦 What's in the core
 
-- **Sign-in and invitations:** email and password, password reset and invitations, built on better-auth. Public sign-up stays off until you turn it on.
+- **Sign-in and invitations:** email and password, magic links, social sign-in, two-factor codes, password reset and invitations, built on better-auth. Public sign-up stays off until you turn it on.
 - **Organizations:** one flag switches between an app for a single company and a multi-tenant SaaS with an organization switcher. The data model stays the same.
-- **Roles:** `user`, `admin` and `superadmin` across the app; `owner`, `admin` and `member` inside an organization.
+- **Roles:** `user`, `admin` and `superadmin` across the app; `owner`, `admin` and `member` inside an organization, plus your own organization roles with the permissions you choose.
 - **User management:** admins invite, suspend and restore accounts, send a password reset link and sign a user out everywhere.
-- **Two languages from day one:** English and Polish through next-intl, with each feature's translations next to its code.
-- **Email that works locally:** one mail API for the core and every module (`sendEmail`, `defineEmail`), queued through `jobs` when it is installed, with branding and template overrides. SMTP or Resend in production, mailpit on your machine, so invitations and resets are testable without a real inbox.
+- **Any languages:** a new project starts in English, and `npx gato locales en,pl,de` adds more through next-intl, with each feature's translations next to its code. English and Polish are ready; other languages start as English copies to translate.
+- **Email that works locally:** one mail API for the core and every module (`sendEmail`, `defineEmail`), queued through `jobs` when it is installed, with branding and template overrides. SMTP, Amazon SES, Resend or your own transport in production, mailpit on your machine, so invitations and resets are testable without a real inbox.
 - **Your own wording without a fork:** override GatoJS messages and email copy per locale in `src/gato.messages.ts`, with typed keys, so a typo fails the type check.
-- **A dev console:** a development-only panel (`Alt+Shift+G`) with commands and their steps, events, permission checks, SQL with N+1 hints, tenant-scope refusals, requests and logs. A production build strips it.
+- **A dev console:** a development-only panel (`Alt+Shift+G`) with commands and their steps, events, permission checks, SQL with N+1 hints, tenant-scope refusals, requests, mail, calls to external services and logs. A production build strips it.
 - **Production basics:** environment checked at startup, native UUID ids, JSON logs on stdout or OpenTelemetry with secrets redacted, security headers, a health check endpoint and a Dockerfile.
 - **Tests:** Vitest for units, Playwright end to end, integration tests on real PostgreSQL, Stryker mutation testing.
 
@@ -116,7 +117,7 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `jobs`        | Background jobs and schedules on BullMQ and Redis: an outbox, a worker image, a dashboard and an admin page                                             | Ready        |
 | `webhooks`    | Signed webhooks: each organization chooses which events your app sends to its own addresses, with repeated attempts and a delivery log                  | Experimental |
 | `mail-resend` | Sends mail through Resend                                                                                                                               | Ready        |
-| `mail-ses`    | Sends mail through Amazon SES                                                                                                                           | Experimental |
+| `mail-ses`    | Sends mail through Amazon SES                                                                                                                           | Ready        |
 | `numbering`   | Document numbers such as `REQ/12/01/2027` in your format, without duplicates when many people save at once, with monthly, yearly or fiscal-year periods | Experimental |
 | `workflows`   | Statuses of a record with rules in code: who may make each change, from which status and with what reason, plus a badge, an action menu and a history   | Experimental |
 | `mcp`         | AI apps such as Claude and ChatGPT read data for a signed-in person through read-only tools of your modules, with OAuth sign-in                         | Experimental |
@@ -192,13 +193,28 @@ Every access check with its reason, here in dark mode:
 ## 🚀 Quick start
 
 ```bash
-npx create-gato-app@latest acme-crm   # asks for modules, languages, file storage and the first admin
+npx create-gato-app@latest acme-crm   # asks for modules, languages, the database, mail and the first admin
 cd acme-crm && npm run dev            # http://localhost:3000
 ```
 
-The wizard checks your Node version, generates the secrets in `.env`, gives the project its own Docker Compose name, checks that the ports are free, starts PostgreSQL and mailpit, runs the first migration, creates the first admin and makes the first commit. `--yes` accepts the defaults, `--skip-docker` and `--skip-install` leave those steps to you (the wizard prints what is left). The full guide is in the [quickstart](https://docs.gatojs.com/quickstart); every flag is in the [CLI reference](https://docs.gatojs.com/cli/overview).
+The wizard checks your Node version, generates the secrets in `.env`, gives the project its own Docker Compose name, moves busy ports to free ones, starts PostgreSQL and mailpit, runs the first migration, creates the first admin and makes the first commit. `--yes` accepts the defaults, `--skip-docker` and `--skip-install` leave those steps to you (the wizard prints what is left). The full guide is in the [quickstart](https://docs.gatojs.com/quickstart); every flag is in the [CLI reference](https://docs.gatojs.com/cli/overview).
 
-In a project, `npx gato` adds and removes modules (`gato add uploads`), regenerates the registry and pulls in a newer GatoJS release with `gato update`, keeping your local changes.
+In a project, `npx gato` adds and removes modules (`npx gato add uploads`), writes the first files of a feature (`npx gato new feature requests`), adds languages, and pulls in a newer GatoJS release with `npx gato update <version>`, keeping your local changes.
+
+### Example apps
+
+Want to look around first? **[gatojs-examples](https://github.com/webamigos/gatojs-examples)** has complete apps with demo data and accounts:
+
+- `minimal`: GatoJS with no modules, for one company.
+- `saas`: many organizations, public sign-up and three languages, with API keys, webhooks, uploads and background jobs.
+- `requests`: purchase requests with numbers, approvals and history.
+- `ai-assistant`: articles that an AI app such as Claude Code can search over MCP.
+- `python-backend`: a feature whose data lives in a separate FastAPI service.
+
+```bash
+git clone https://github.com/webamigos/gatojs-examples.git
+cd gatojs-examples && npm start saas
+```
 
 ## 🧰 Built on tools you already know
 
@@ -209,8 +225,9 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · shadcn/ui · Prisma 7 
 - Tools for AI apps that change data, in the `mcp` module
 - Encryption keys in a cloud KMS and key rotation
 - Terms acceptance at sign-up for the `legal` module
-- Configurable locales (in progress): any set of languages, a `gato locales` command and English as the default for new projects
-- Project settings in `src/gato.config.ts` (in progress): name and metadata, home path, security headers and CSP, a `next.config` hook, the font and a user menu slot
+- A two-factor code after a magic link or social sign-in, planned for after 1.0
+
+The full list, with what shipped recently, is on the [roadmap page](https://docs.gatojs.com/roadmap).
 
 ## 📚 Documentation
 
@@ -228,7 +245,7 @@ To work on GatoJS itself, clone the repository, run `npm ci` and start the whole
 npm run dev:local
 ```
 
-It starts Postgres and Mailpit (plus Redis when `jobs` is installed) in its own Compose project on free ports, applies the schema and starts the app, and prints the URLs (the app is at `http://localhost:3000`). Prerequisites and the rest of the flow are in [`CONTRIBUTING.md`](../CONTRIBUTING.md). Projects created with `create-gato-app` keep using `npm run dev`.
+It starts Postgres and Mailpit (plus Redis when `jobs` is installed) in its own Compose project on free ports, applies the schema and starts the app, and prints the URLs (the app is at `http://localhost:3000`, or on the next free port when 3000 is busy). Prerequisites and the rest of the flow are in [`CONTRIBUTING.md`](../CONTRIBUTING.md). Projects created with `create-gato-app` keep using `npm run dev`.
 
 Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](../CONTRIBUTING.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md) first. Security issues go through [`SECURITY.md`](../SECURITY.md), never a public issue.
 
