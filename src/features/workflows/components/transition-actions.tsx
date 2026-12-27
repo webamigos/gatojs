@@ -26,6 +26,8 @@ import type {
 } from "../contracts/transition.schemas";
 import { TransitionReasonDialog } from "./transition-reason-dialog";
 
+type ChangedStatus = Pick<StatusTransition, "from" | "to">;
+
 interface TransitionActionsProps {
   action: (
     input: TransitionInput,
@@ -35,7 +37,7 @@ interface TransitionActionsProps {
   recordLabel?: string;
   status: string;
   transitions: readonly TransitionView[];
-  onChanged?: (change: Pick<StatusTransition, "from" | "to">) => void;
+  onChanged?: (change: ChangedStatus) => void;
 }
 
 interface AskedTransition {
@@ -102,7 +104,7 @@ export function TransitionActions({
     return null;
   }
 
-  function menuLabel({ label, approval }: TransitionView): string {
+  function labelWithProgress({ label, approval }: TransitionView): string {
     return approval !== undefined && approval.needed > 1
       ? `${label} (${t("approval-progress", { given: approval.given, needed: approval.needed })})`
       : label;
@@ -120,14 +122,18 @@ export function TransitionActions({
   }
 
   function showResult(
-    changedId: string,
+    { recordId: changedId, from: askedFrom }: TransitionInput,
+    askedTo: string,
     result: OperationResult<StatusTransition>,
   ): void {
     if (result.success || REFUSALS_WITHOUT_RETRY.has(result.code)) {
       setDialogOpen(false);
     }
     if (result.success) {
-      const { from, to } = result.data as StatusTransition;
+      const { from, to }: ChangedStatus = result.data ?? {
+        from: askedFrom,
+        to: askedTo,
+      };
       toast.success(t(from === to ? "toast-approval-saved" : "toast-changed"));
       onChanged?.({ from, to });
     } else {
@@ -137,7 +143,7 @@ export function TransitionActions({
     startRefresh(() => router.refresh());
   }
 
-  async function change(input: TransitionInput): Promise<void> {
+  async function change(input: TransitionInput, to: string): Promise<void> {
     if (running.current) {
       return;
     }
@@ -146,7 +152,7 @@ export function TransitionActions({
     try {
       const result = await send(input);
       if (result !== null) {
-        showResult(input.recordId, result);
+        showResult(input, to, result);
       }
     } finally {
       running.current = false;
@@ -165,7 +171,10 @@ export function TransitionActions({
       });
       setDialogOpen(true);
     } else {
-      void change({ recordId, from: status, ...chosen(transition) });
+      void change(
+        { recordId, from: status, ...chosen(transition) },
+        transition.to,
+      );
     }
   }
 
@@ -193,7 +202,7 @@ export function TransitionActions({
                 onClick={() => choose(transition)}
               >
                 <span className="min-w-0 wrap-anywhere">
-                  {menuLabel(transition)}
+                  {labelWithProgress(transition)}
                 </span>
               </DropdownMenuItem>
             ))}
@@ -210,18 +219,22 @@ export function TransitionActions({
         <TransitionReasonDialog
           key={asked.opening}
           transition={asked.transition}
+          title={labelWithProgress(asked.transition)}
           recordLabel={asked.recordLabel}
           open={dialogOpen}
           busy={busy}
           menuButton={menuOrItsPlace}
           onClose={() => setDialogOpen(false)}
           onConfirm={(reason) =>
-            change({
-              recordId: asked.recordId,
-              from: asked.from,
-              ...chosen(asked.transition),
-              ...(reason !== "" && { reason }),
-            })
+            change(
+              {
+                recordId: asked.recordId,
+                from: asked.from,
+                ...chosen(asked.transition),
+                ...(reason !== "" && { reason }),
+              },
+              asked.transition.to,
+            )
           }
         />
       )}

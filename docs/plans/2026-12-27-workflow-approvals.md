@@ -142,6 +142,8 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `approval-progress` | {given} of {needed} | {given} z {needed} | T3 |
 | `toast-approval-saved` | Approval saved. Others still have to approve | Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby | T3 |
 | `history-approval` | Approval given: {transition} | Zatwierdzenie: {transition} | T3 |
+| `no-more-changes` (new text) | Nothing more to do here right now | Nie masz tu teraz nic więcej do zrobienia | T3 |
+| `no-more-changes-of` (new text) | Nothing more to do here right now: {record} | Nie masz tu teraz nic więcej do zrobienia: {record} | T3 |
 | `waiting-title` | Waiting for me | Czeka na mnie | T6 |
 | `waiting-empty` | Nothing is waiting for you | Nic na Ciebie nie czeka | T6 |
 | `waiting-kind` | Type | Rodzaj | T6 |
@@ -279,7 +281,7 @@ Versions: `workflows` patch.
 Seams:
 
 - `server.ts`: `loadApprovals(workflow, context, records): Promise<Approvals>`; `availableTransitions(workflow, context, record, approvals?)`; `approvalProgress(workflow, context, record, approvals?): Promise<{ given: number; needed: number; label: string } | null>`.
-- `contracts/status-view.types.ts`: `TransitionView.approval?: { given: number; needed: number; round: string }`; `StatusHistoryRow` stays.
+- `contracts/status-view.types.ts`: `TransitionView.to: string`, the status after the transition, and `TransitionView.approval?: { given: number; needed: number; round: string }`; `StatusHistoryRow` stays.
 - `components/transition-actions.tsx`, `status-badge.tsx` (`note?: string`), `status-history.tsx`. `onChanged` of `TransitionActions` gets the change, `(change: { from: string; to: string }) => void`; a handler without an argument still fits.
 
 The covered values reach the browser only as the round, a hash. Somebody who can guess an amount could confirm it with the hash, but only people who may approve the record get it.
@@ -300,8 +302,12 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 12. HEAD approves BIG → `onChanged` gets `{ from: "submitted", to: "submitted" }`. The last approval → `{ from: "submitted", to: "approved" }`.
 13. A record passed with an id in upper case → the same menu, round and progress as in lower case, also when its approvals were loaded in the other form.
 14. Two transitions with `approvals` from one status → `approvalProgress` shows the first one in the order of the definition.
-15. `needs` returns `[]` → `availableTransitions`, `approvalProgress` and `loadApprovals` throw `workflow invoices.invoice: approve needs at least one approval`, as the engine does.
+15. `needs` throws or returns `[]` for one record → only this approval of this record is hidden: the menu has no `approve`, `approvalProgress` is `null`, and the other records and transitions stay. `loadApprovals`, or a read without loaded approvals, logs one error for each such record and transition, with the workflow key, the transition key, the record id and the name of the error. The log has no text of the thrown error and no value of the record. The engine still throws, see T2, behavior 19.
 16. The page refreshes behind an open dialog → the command gets the round that the person saw.
+17. A record that was read again with another round after its approvals were loaded → `availableTransitions` and `approvalProgress` throw an error with the workflow key and the record id that says to load the approvals again. A change outside `covers` does not throw.
+18. The command returns `{ success: true }` without data → the toast is "Status changed", the page refreshes, and `onChanged` gets the asked `from` and the `to` of the transition.
+19. Nothing is left in the menu, after an approval or after a change → the text that takes the focus is "Nothing more to do here right now".
+20. The dialog of an approval has the title "Approve (1 of 2)", with the progress that the person chose. Its button says "Approve".
 
 ### Mutations to kill
 
@@ -310,6 +316,7 @@ The covered values reach the browser only as the round, a hash. Somebody who can
 - `organizationId` removed from the query in `loadApprovals`.
 - Approvals of other records shown as none; a loaded record without approvals refused.
 - `onChanged` without the change; the id used as it came; the last transition with `approvals` instead of the first.
+- A broken `needs` hidden without a log, or logged with its message; approvals of another round shown as none.
 
 ## T4. Fixture, browser test, ADR, release of phase 1
 
@@ -321,6 +328,10 @@ Release note of this first release, for people who work on GatoJS or on a projec
 
 Seams: `packages/gato-cli/src/__tests__/fixtures/requests-module/` gets `amount`, `statusSince`, two permissions and `approvals` on `approve`; two custom roles in the test app; `e2e/gato/requests.spec.ts`; `docs/adrs/` (next free number): "Approvals are rows of the status history and count for one round". ADR-118 gets a link and a changed sentence about what a row means. `gato-code-review`: `covers: []` needs a reason; an edit of child rows calls `restartWaiting`.
 
+A form next to `TransitionActions` keeps the values that it loaded, and a refresh brings a new round. Without a guard somebody approves an amount that they did not see. So the form of the fixture shows a notice when the version of the record differs from the loaded one, or shows the covered values read-only from the server.
+
+The documentation says this, and says that a list must pass the loaded approvals as the fourth argument of `availableTransitions` and `approvalProgress`. Otherwise every row makes its own queries.
+
 ### Behaviors
 
 1. Browser: Basia submits a request for 12,000. Head approves → "Submitted · 1 of 2" and a toast. Finance approves → "Approved". The history shows both names.
@@ -329,10 +340,11 @@ Seams: `packages/gato-cli/src/__tests__/fixtures/requests-module/` gets `amount`
 4. A request for 500 → one approval is enough. The existing browser tests of W5 pass unchanged with one-person amounts.
 5. Generated project: update from the previous release, one module migration, `npm run verify` and `npm run test:integration` → pass.
 6. `deleteRequestCommand` after one approval → no rows left for the record.
+7. Browser or component test: Finance has the form open with 12,000, the amount becomes 13,000 and the page refreshes → the form shows the notice, or 13,000 as a read-only value. The old amount never stands next to the new round without the notice.
 
 ### Mutations to kill
 
-- In the fixture: `loadApprovals` left out of the list; `covers` without `amount`.
+- In the fixture: `loadApprovals` left out of the list; `covers` without `amount`; the notice about another version removed.
 
 ## T5. File kind `workflows.ts` and the registration
 

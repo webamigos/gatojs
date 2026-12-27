@@ -4,12 +4,7 @@ import { getTranslations } from "next-intl/server";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { RecordOf, Workflow, WorkflowModel } from "../define-workflow";
 import { placesFilledBy } from "./approval-places";
-import {
-  approvalsOfRecord,
-  ownRecord,
-  transitionsToApprove,
-  type Approvals,
-} from "./load-approvals";
+import { approvalsOfRecord, ownRecord, type Approvals } from "./load-approvals";
 import type { WorkflowRecord } from "./status-model";
 
 export async function approvalProgress<Model extends WorkflowModel>(
@@ -22,15 +17,12 @@ export async function approvalProgress<Model extends WorkflowModel>(
   if (own === null) {
     return null;
   }
-  const loaded = await approvalsOfRecord(workflow, context, own, approvals);
-  const name = transitionsToApprove(workflow, own).at(0);
-  if (name === undefined) {
+  const ofRecord = await approvalsOfRecord(workflow, context, own, approvals);
+  const [first] = ofRecord.values();
+  if (!first || first.needs.length === 1) {
     return null;
   }
-  const { needs, given } = loaded.givenFor(workflow, name, own);
-  if (needs.length === 1) {
-    return null;
-  }
+  const { needs, given } = first;
   const count = { given: placesFilledBy(needs, given), needed: needs.length };
   const t = await getTranslations("workflows");
   return { ...count, label: t("approval-progress", count) };

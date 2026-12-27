@@ -1,6 +1,8 @@
 import "server-only";
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { errorNameOf } from "@/shared/lib/error-name";
+import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import type { RecordOf, Workflow, WorkflowModel } from "../define-workflow";
 import type { Approval } from "./approval-places";
@@ -12,31 +14,90 @@ export interface GivenApprovals extends ApprovalRound {
   given: readonly Approval[];
 }
 
+// WHY: null is an approval that is hidden, because its needs is broken for this record.
+export type RecordApprovals = ReadonlyMap<string, GivenApprovals | null>;
+
+interface HiddenApproval {
+  workflow: string;
+  transition: string;
+  recordId: string;
+  err: string;
+}
+
 function recordName({ key }: Workflow, { id }: WorkflowRecord): string {
   return `${key} ${id}`;
+}
+
+function approvalName(
+  workflow: Workflow,
+  transition: string,
+  record: WorkflowRecord,
+): string {
+  return `${recordName(workflow, record)} ${transition}`;
+}
+
+function roundOrHidden(
+  workflow: Workflow,
+  transition: string,
+  record: WorkflowRecord,
+): ApprovalRound | HiddenApproval {
+  try {
+    return approvalRound(workflow, transition, record);
+  } catch (error) {
+    return {
+      workflow: workflow.key,
+      transition,
+      recordId: record.id,
+      err: errorNameOf(error),
+    };
+  }
+}
+
+function logHidden(hidden: HiddenApproval): void {
+  logger.error("An approval is hidden, because its needs is broken", {
+    code: "WORKFLOW_APPROVAL_HIDDEN",
+    ...hidden,
+  });
 }
 
 export class Approvals {
   constructor(
     private readonly recordNames: ReadonlySet<string>,
-    private readonly byRound: ReadonlyMap<string | null, readonly Approval[]>,
+    private readonly byRound: ReadonlyMap<string, readonly Approval[]>,
+    private readonly hidden: ReadonlyMap<string, HiddenApproval>,
   ) {}
 
-  assertLoaded(workflow: Workflow, record: WorkflowRecord): void {
+  ofRecord(workflow: Workflow, record: WorkflowRecord): RecordApprovals {
     if (!this.recordNames.has(recordName(workflow, record))) {
       throw new Error(
         `workflow ${workflow.key}: the approvals of record ${record.id} were not loaded`,
       );
     }
+    return new Map(
+      transitionsToApprove(workflow, record).map((transition) => [
+        transition,
+        this.givenFor(workflow, transition, record),
+      ]),
+    );
   }
 
-  givenFor(
+  private givenFor(
     workflow: Workflow,
     transition: string,
     record: WorkflowRecord,
-  ): GivenApprovals {
-    const current = approvalRound(workflow, transition, record);
-    return { ...current, given: this.byRound.get(current.round) ?? [] };
+  ): GivenApprovals | null {
+    const current = roundOrHidden(workflow, transition, record);
+    if ("round" in current) {
+      const given = this.byRound.get(current.round);
+      if (given !== undefined) {
+        return { ...current, given };
+      }
+    } else if (this.hidden.has(approvalName(workflow, transition, record))) {
+      return null;
+    }
+    throw new Error(
+      `workflow ${workflow.key}: record ${record.id} is not the one whose approvals were loaded, load the approvals again`,
+    );
   }
 }
 
@@ -50,7 +111,7 @@ export function ownRecord(
     : null;
 }
 
-export function transitionsToApprove(
+function transitionsToApprove(
   { field, transitions }: Workflow,
   record: WorkflowRecord,
 ): string[] {
@@ -63,17 +124,19 @@ export function transitionsToApprove(
     .map(([name]) => name);
 }
 
-async function approvalsInRounds(
+async function approvalsByRound(
   { organizationId }: OrgContext,
   rounds: string[],
-): Promise<(Approval & { approvalRound: string | null })[]> {
+): Promise<Map<string, readonly Approval[]>> {
   if (rounds.length === 0) {
-    return [];
+    return new Map();
   }
-  return prisma.statusChange.findMany({
+  const found = await prisma.statusChange.findMany({
     where: { organizationId, approvalRound: { in: rounds } },
     select: { approvalRound: true, actorUserId: true, approvalFor: true },
   });
+  const byRound = Map.groupBy(found, ({ approvalRound: round }) => round);
+  return new Map(rounds.map((round) => [round, byRound.get(round) ?? []]));
 }
 
 async function loadForOwnRecords(
@@ -81,15 +144,23 @@ async function loadForOwnRecords(
   context: OrgContext,
   records: readonly WorkflowRecord[],
 ): Promise<Approvals> {
-  const rounds = records.flatMap((record) =>
-    transitionsToApprove(workflow, record).map(
-      (name) => approvalRound(workflow, name, record).round,
-    ),
-  );
-  const found = await approvalsInRounds(context, rounds);
+  const rounds: string[] = [];
+  const hidden = new Map<string, HiddenApproval>();
+  for (const record of records) {
+    for (const transition of transitionsToApprove(workflow, record)) {
+      const current = roundOrHidden(workflow, transition, record);
+      if ("round" in current) {
+        rounds.push(current.round);
+      } else {
+        hidden.set(approvalName(workflow, transition, record), current);
+      }
+    }
+  }
+  hidden.forEach((approval) => logHidden(approval));
   return new Approvals(
     new Set(records.map((record) => recordName(workflow, record))),
-    Map.groupBy(found, (approval) => approval.approvalRound),
+    await approvalsByRound(context, rounds),
+    hidden,
   );
 }
 
@@ -109,10 +180,8 @@ export async function approvalsOfRecord(
   context: OrgContext,
   record: WorkflowRecord,
   approvals: Approvals | undefined,
-): Promise<Approvals> {
-  if (approvals === undefined) {
-    return loadForOwnRecords(workflow, context, [record]);
-  }
-  approvals.assertLoaded(workflow, record);
-  return approvals;
+): Promise<RecordApprovals> {
+  const loaded =
+    approvals ?? (await loadForOwnRecords(workflow, context, [record]));
+  return loaded.ofRecord(workflow, record);
 }

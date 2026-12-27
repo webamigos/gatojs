@@ -58,7 +58,7 @@ export async function availableTransitions<Model extends WorkflowModel>(
   if (own === null) {
     return [];
   }
-  const loaded = await approvalsOfRecord(workflow, context, own, approvals);
+  const given = await approvalsOfRecord(workflow, context, own, approvals);
   const label = await workflowLabels(workflow);
   return Object.entries(transitions)
     .filter(([, transition]) =>
@@ -67,6 +67,7 @@ export async function availableTransitions<Model extends WorkflowModel>(
     .flatMap(([name, transition]) => {
       const view = {
         name,
+        to: transition.to,
         label: label(transition.labelKey),
         reason: transition.reason ?? null,
         destructive: transition.destructive ?? false,
@@ -74,8 +75,8 @@ export async function availableTransitions<Model extends WorkflowModel>(
       if (transition.approvals === undefined) {
         return [view];
       }
-      const current = loaded.givenFor(workflow, name, own);
-      return canApprove(context, current)
+      const current = given.get(name);
+      return current && canApprove(context, current)
         ? [{ ...view, approval: approvalView(current) }]
         : [];
     });
