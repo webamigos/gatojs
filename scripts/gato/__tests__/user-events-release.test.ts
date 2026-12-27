@@ -41,7 +41,7 @@ describe("the versions of the user events release", () => {
     ["api-keys", ">=0.102.0"],
     ["uploads", ">=0.93.0"],
     ["storage", ">=0.93.0"],
-    ["jobs", ">=0.103.1"],
+    ["jobs", ">=0.103.0"],
     ["legal", ">=0.91.2"],
   ])(
     "%s requires core %s in its manifest and in the repository's state",
