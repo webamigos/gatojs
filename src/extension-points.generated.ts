@@ -211,6 +211,7 @@ export const extensionPoints = {
     { key: "devtools.mail", module: "devtools", stability: "experimental", description: "Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden" },
     { key: "devtools.services", module: "devtools", stability: "experimental", description: "Services tab: path template, status, attempts, duration and caller of each external service call in the request; error code and problem of a failed one" },
     { key: "jobs.queues", module: "jobs", stability: "experimental", description: "Enqueues of the request and queue counts in the dev console" },
+    { key: "mcp.calls", module: "mcp", stability: "experimental", description: "Tool calls of AI apps in the dev console: tool, app, scope, outcome and time" },
   ],
   mcpTools: [
     { key: "audit-logs.list", module: "audit-logs", stability: "experimental", description: "Lists who did what and when in the organization, filtered by action and days, without the changed data" },
