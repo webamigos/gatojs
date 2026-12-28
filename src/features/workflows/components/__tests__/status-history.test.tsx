@@ -248,6 +248,67 @@ describe("a row of the history", () => {
   });
 });
 
+describe("the kept values of a row", () => {
+  it("are under the change, each with its label, in the order of the query", async () => {
+    const row = await renderRow({
+      reason: null,
+      values: [
+        { label: "Payment date", text: "Mar 5, 2027" },
+        { label: "Method", text: "Transfer" },
+      ],
+    });
+
+    expect(row).toHaveTextContent(
+      /Submitted.*Cancelled.*Anna.*Payment date: Mar 5, 2027.*Method: Transfer/,
+    );
+    expect(emptyElementsOf(row)).toEqual([]);
+  });
+
+  it("are next to the reason and do not replace it", async () => {
+    const row = await renderRow({
+      values: [{ label: "Method", text: "Transfer" }],
+    });
+
+    expect(row).toHaveTextContent("Duplicate");
+    expect(row).toHaveTextContent("Method: Transfer");
+  });
+
+  it("show markup in a label and in a value as text", async () => {
+    const row = await renderRow({
+      values: [{ label: "<i>note</i>", text: "<b>x</b>" }],
+    });
+
+    expect(row).toHaveTextContent("<i>note</i>: <b>x</b>");
+    expect(row.querySelector("b, i")).toBeNull();
+  });
+
+  it("show two values with one label", async () => {
+    const row = await renderRow({
+      values: [
+        { label: "Account", text: "A1" },
+        { label: "Account", text: "B2" },
+      ],
+    });
+
+    expect(row).toHaveTextContent(/Account: A1.*Account: B2/);
+  });
+
+  it("belong only to their own row", async () => {
+    store({
+      rows: [
+        { ...cancelled, values: [{ label: "Method", text: "Transfer" }] },
+        { ...cancelled, id: "01a27925-0900-7000-8000-0000000000e0" },
+      ],
+    });
+
+    const { container } = await renderHistory();
+    const [first, second] = rowsOf(container);
+
+    expect(first).toHaveTextContent("Method: Transfer");
+    expect(second).not.toHaveTextContent("Method");
+  });
+});
+
 const approval: Partial<StatusHistoryRow> = {
   transition: "approve",
   fromStatus: "submitted",

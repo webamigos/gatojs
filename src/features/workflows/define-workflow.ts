@@ -1,7 +1,11 @@
+import type { z } from "zod";
 import type { PermissionKey } from "@/extension-points.generated";
 import type { Prisma } from "@/generated/prisma/client";
 import type { prisma } from "@/shared/lib/prisma";
 import type { StatusTransition } from "./contracts/transition.schemas";
+import { keptSecret } from "./services/kept-secret";
+import { hiddenField } from "./services/transition-fields";
+import { unseenValue } from "./services/unseen-value";
 
 export type RecordOf<Model extends Prisma.ModelName> =
   Prisma.TypeMap["model"][Model]["payload"]["scalars"];
@@ -80,9 +84,89 @@ export interface WorkflowApprovals<
   needs(record: RecordOf<Model>): readonly PermissionKey[];
 }
 
+export type TransitionSchema = z.ZodObject<
+  z.core.$ZodShape,
+  z.core.$ZodObjectConfig
+>;
+
+export interface TransitionFieldDefinition {
+  readonly labelKey: string;
+  readonly multiline?: true;
+  readonly options?: Readonly<Record<string, string>>;
+}
+
+interface TextFieldDefinition extends TransitionFieldDefinition {
+  readonly options?: undefined;
+}
+
+interface ChoiceFieldDefinition<
+  Value extends string,
+> extends TransitionFieldDefinition {
+  readonly multiline?: undefined;
+  readonly options: Readonly<Record<Value, string>>;
+}
+
+interface PlainFieldDefinition extends TransitionFieldDefinition {
+  readonly multiline?: undefined;
+  readonly options?: undefined;
+}
+
+type StringFieldDefinition<Value extends string> = string extends Value
+  ? TextFieldDefinition
+  : ChoiceFieldDefinition<Value>;
+
+type FieldDefinitionOf<Value> = unknown extends Value
+  ? TransitionFieldDefinition
+  : [Value] extends [string]
+    ? StringFieldDefinition<Value>
+    : PlainFieldDefinition;
+
+type FieldNameOf<Schema extends TransitionSchema> = keyof Schema["shape"] &
+  string;
+
+type FieldDefinitions<Schema extends TransitionSchema> = {
+  readonly [Name in FieldNameOf<Schema>]: FieldDefinitionOf<
+    NonNullable<z.input<Schema["shape"][Name]>>
+  >;
+};
+
+interface KeptFields<Schema extends TransitionSchema> {
+  readonly schema: Schema;
+  readonly keep?: readonly FieldNameOf<Schema>[];
+}
+
+interface ShownFields<
+  Schema extends TransitionSchema,
+> extends KeptFields<Schema> {
+  readonly fields: FieldDefinitions<Schema>;
+  readonly form?: undefined;
+  readonly labels?: undefined;
+}
+
+interface CustomForm<
+  Schema extends TransitionSchema,
+> extends KeptFields<Schema> {
+  readonly form: "custom";
+  readonly fields?: undefined;
+  readonly labels?: Readonly<Partial<Record<FieldNameOf<Schema>, string>>>;
+}
+
+export type TransitionInputDefinition<
+  Schema extends TransitionSchema = TransitionSchema,
+> = ShownFields<Schema> | CustomForm<Schema>;
+
+type InputOf<Schema> = Schema extends TransitionSchema
+  ? TransitionInputDefinition<Schema>
+  : undefined;
+
+type ValuesOf<Schema> = Schema extends TransitionSchema
+  ? z.output<Schema>
+  : undefined;
+
 export interface WorkflowTransition<
   Model extends WorkflowModel = WorkflowModel,
   Status extends string = string,
+  Schema = TransitionSchema | undefined,
 > {
   readonly from: readonly Status[];
   readonly to: Status;
@@ -94,22 +178,51 @@ export interface WorkflowTransition<
   readonly decision?: true;
   readonly afterDays?: number;
   readonly approvals?: WorkflowApprovals<Model>;
+  readonly input?: InputOf<Schema>;
   refuse?(
     record: RecordOf<Model>,
     actor: { userId: string | null },
   ): string | null;
+  check?(
+    tx: WorkflowTransaction,
+    given: {
+      record: RecordOf<Model>;
+      input: ValuesOf<Schema>;
+      organizationId: string;
+      userId: string | null;
+    },
+  ): Promise<string | null>;
   onTransition?(
     tx: WorkflowTransaction,
     change: StatusTransition,
     actor: { organizationId: string; actorUserId: string | null },
+    input: ValuesOf<Schema>,
   ): Promise<void>;
 }
+
+// WHY: the first part only infers the schema of each transition, so that the hooks of the second
+// part get the type of their own values.
+type TransitionDefinitions<
+  Model extends WorkflowModel,
+  Status extends string,
+  Schemas extends Record<string, unknown>,
+> = {
+  readonly [Name in keyof Schemas]: {
+    readonly input?: { readonly schema: Schemas[Name] };
+  };
+} & {
+  readonly [Name in keyof Schemas & string]: WorkflowTransition<
+    Model,
+    Status,
+    Schemas[Name]
+  >;
+};
 
 export interface WorkflowDefinition<
   Model extends WorkflowModel,
   Field extends WorkflowField<Model>,
   Status extends StatusOf<Model, Field>,
-  Transition extends string,
+  Schemas extends Record<string, unknown>,
 > {
   readonly key: string;
   readonly model: Model;
@@ -117,9 +230,7 @@ export interface WorkflowDefinition<
   readonly since?: SinceField<Model>;
   readonly initial: NoInfer<Status>;
   readonly statuses: Readonly<Record<Status, WorkflowStatus>>;
-  readonly transitions: Readonly<
-    Record<Transition, WorkflowTransition<Model, NoInfer<Status>>>
-  >;
+  readonly transitions: TransitionDefinitions<Model, NoInfer<Status>, Schemas>;
 }
 
 export interface Workflow<
@@ -215,6 +326,33 @@ function coverageProblem(
   return covered === undefined ? undefined : `${name} cannot cover ${covered}`;
 }
 
+function inputProblem(
+  name: string,
+  { input, approvals, afterDays }: WorkflowTransition,
+): string | undefined {
+  if (input === undefined) {
+    return undefined;
+  }
+  if (approvals !== undefined) {
+    return `${name} cannot have input and approvals`;
+  }
+  if (afterDays !== undefined) {
+    return `${name} is automatic and cannot have input`;
+  }
+  const hidden = input.fields === undefined ? undefined : hiddenField(input);
+  if (hidden !== undefined) {
+    return `${name} cannot show field ${hidden}; use form: "custom"`;
+  }
+  const unseen = input.fields === undefined ? undefined : unseenValue(input);
+  if (unseen !== undefined) {
+    return `${name} cannot use the ${unseen}, because the dialog does not show it; use form: "custom"`;
+  }
+  const secret = keptSecret(input);
+  return secret === undefined
+    ? undefined
+    : `${name} cannot keep ${secret}: the name looks like a secret; rename the field`;
+}
+
 function transitionProblem(
   name: string,
   transition: WorkflowTransition,
@@ -228,7 +366,8 @@ function transitionProblem(
     directionProblem(name, transition, definition.statuses) ??
     daysProblem("afterDays", name, transition.afterDays) ??
     automaticProblem(name, transition) ??
-    coverageProblem(name, transition, definition)
+    coverageProblem(name, transition, definition) ??
+    inputProblem(name, transition)
   );
 }
 
@@ -291,7 +430,7 @@ export function defineWorkflow<
   const Model extends WorkflowModel,
   const Field extends WorkflowField<Model>,
   const Status extends StatusOf<Model, Field>,
-  const Transition extends string,
+  const Schemas extends Record<string, unknown>,
 >({
   key,
   model,
@@ -299,12 +438,17 @@ export function defineWorkflow<
   since,
   initial,
   statuses,
-  transitions,
-}: WorkflowDefinition<Model, Field, Status, Transition>): Workflow<
+  transitions: definedTransitions,
+}: WorkflowDefinition<Model, Field, Status, Schemas>): Workflow<
   Model,
   Status,
-  Transition
+  keyof Schemas & string
 > {
+  const transitions = definedTransitions as Workflow<
+    Model,
+    Status,
+    keyof Schemas & string
+  >["transitions"];
   const modelField = `${model}.${field}`;
   const problem =
     definitionProblem({ key, field, since, initial, statuses, transitions }) ??

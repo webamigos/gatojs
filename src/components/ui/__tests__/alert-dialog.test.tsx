@@ -1,4 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
   AlertDialog,
@@ -63,4 +65,62 @@ describe("AlertDialogContent above the open dev console", () => {
     expect(popup.style.top).toBe("");
     expect(popup.style.maxHeight).toBe("");
   });
+});
+
+describe("a press on the overlay of an alert dialog", () => {
+  function Question() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <input aria-label="Behind" />
+        <AlertDialog open={open} onOpenChange={setOpen}>
+          <AlertDialogContent>
+            <AlertDialogTitle>Title</AlertDialogTitle>
+            <button type="button">Cancel</button>
+            <button type="button" onClick={() => setOpen(false)}>
+              Delete
+            </button>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>
+    );
+  }
+
+  function overlay(): HTMLElement {
+    const element = document.querySelector<HTMLElement>(
+      '[data-slot="alert-dialog-overlay"]',
+    );
+    if (element === null) {
+      throw new Error("the alert dialog has no overlay");
+    }
+    return element;
+  }
+
+  it.each([
+    ["left", "[MouseLeft>]", "[/MouseLeft]"],
+    ["right", "[MouseRight>]", "[/MouseRight]"],
+  ])(
+    "with the %s button leaves the focus on the button that had it",
+    async (_button, down, up) => {
+      const user = userEvent.setup();
+      render(<Question />);
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus(),
+      );
+      await user.tab();
+      const remove = screen.getByRole("button", { name: "Delete" });
+      expect(remove).toHaveFocus();
+
+      await user.pointer({ keys: down, target: overlay() });
+      expect(remove).toHaveFocus();
+      await user.pointer({ keys: up, target: overlay() });
+      expect(remove).toHaveFocus();
+      expect(
+        screen.getByRole("alertdialog", { name: "Title" }),
+      ).toHaveAttribute("data-open");
+
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    },
+  );
 });

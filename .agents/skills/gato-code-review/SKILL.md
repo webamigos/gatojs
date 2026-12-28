@@ -70,7 +70,10 @@ A record with a status (`workflows`, ADR-118):
 - A delete command calls `deleteStatusHistory` in the same transaction, after it deletes the record. Without it the reasons stay. Before it, a change made at the same time can leave its row behind.
 - A command that calls `runTransition` with `emitEvent` returns the result of `emitEvent` from the callback. With `async (tx, change) => { await emitEvent(…); }` the code compiles, but `afterCommit` is lost and normal subscribers do not run. (`emit` of the command needs no such care, and `runSystemTransition` does not compile without the result.) The event is emitted with this `tx`.
 - `permission: null` lets everyone with access to the module make the change: ask for a reason. The command that enqueues a job with `runSystemTransition` checks the permission itself.
-- A command with `applyTransition` calls `auditTransition` after the commit.
+- A command with `applyTransition` calls `auditTransition` after the commit. Many records: one transaction for each record. A `catch` around `applyTransition` inside the transaction is a finding: `refuse` and `check` run after the update, so the new status would be saved without a history row.
+- `check` only reads: no write, no HTTP call, no mail, no job. A write is undone when it refuses but stays when it returns `null`, and the last approval runs it twice.
+- `input`: the schema has no async rule and no rule that throws. A rule that needs a query is in `check`.
+- `keep` with free text needs a reason. An IBAN, an identity number or other personal data in `keep` is a finding: everyone with access to the module reads the history, and the value stays there after the record is corrected.
 - Approvals (ADR-122): `covers: []` needs a reason, and a field that people approve but that is not in `covers` is a finding. An edit of child rows, for example the lines of an invoice, calls `restartWaiting` in its transaction.
 - `availableTransitions` gets the whole record on the server. Only the fields that the page shows go to the client. A page that hides some records checks the record before `StatusHistory`.
 

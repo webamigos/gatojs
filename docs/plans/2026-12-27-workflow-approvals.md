@@ -622,6 +622,8 @@ Versions: `workflows` minor.
 
 If the PR gets too large, `importStatusHistory` (behaviors 23 to 32) is a clean second PR of the same task.
 
+Behaviors 1 to 22 and T12 are released together. A merge to `main` releases by itself, and without T12 the menu runs a transition with `input` without asking for its fields: required ones are refused, and with only optional ones the status changes although nobody was asked.
+
 Seams:
 
 - `src/features/workflows/define-workflow.ts`, all optional:
@@ -655,7 +657,7 @@ The transition is `mark-paid` of the spec. PAY is a member with `invoices.mark-p
 9. The event, the webhook delivery, the audit row and the log lines of behavior 1 contain none of `2027-03-05`, `transfer` and `ok`.
 10. `runSystemTransition` with the values of 1 → `paid`, source `system`. Without values → `workflows.input-invalid`.
 11. `applyTransition` for three invoices with the same values, the second one already `paid`, each in its own transaction → two are changed, the second gets `workflows.status-changed`.
-12. Definition errors, each starting with `workflow invoices.invoice: `: `mark-paid cannot have input and approvals`; `expire is automatic and cannot have input`; `mark-paid cannot show field lines; use form: "custom"` (a `z.array`); `mark-paid cannot keep apiToken` (a name that looks like a secret).
+12. Definition errors, each starting with `workflow invoices.invoice: `: `mark-paid cannot have input and approvals`; `expire is automatic and cannot have input`; `mark-paid cannot show field lines; use form: "custom"` (a `z.array`); `mark-paid cannot keep apiToken: the name looks like a secret; rename the field`, also for a name inside a kept object or list, with its path (`payment.apiToken`).
 13. Types: a missing or unknown key in `fields`, an unknown key in `keep`, a missing option and `input.paidOnn` in `onTransition` do not compile. A definition without `input` has the same type as before, and all existing type tests pass unchanged.
 14. `missingWorkflowMessages` without the text `method-card` → `["method-card"]`.
 
@@ -698,7 +700,7 @@ The codes `workflows.history-exists` and `workflows.import-invalid` are for the 
 
 ## T12. Screens: fields, kept values, imported rows
 
-**Branch** `feat/workflow-transition-fields` · Depends on: T3, T11 · Status: todo · M · D21, D22, D25
+**Branch** `feat/workflow-transition-input`, together with T11 · Depends on: T3, T11 · Status: done except behavior 13 (imported rows), which comes with `importStatusHistory` · M · D21, D22, D25
 
 Versions: `workflows` patch.
 
@@ -732,6 +734,23 @@ Seams:
 - Values cleared after a refusal; empty text sent as `""`; the local check skipped.
 - Kept values shown without the check of the organization; the date formatted in the timezone of the server.
 - The person who ran the import shown as the author.
+
+### Decisions made in T12
+
+- **Texts on the server.** Labels, options and kept values are translated and formatted in the queries. The browser never gets the schema, and a page never gets the raw `kept_values`.
+- **One dialog.** The fields come first, the reason after them. Both are checked at once, and the focus goes to the first wrong field.
+- **A date in the history is a day, not a moment.** It is formatted in UTC ("Mar 5, 2027") and does not follow the timezone of the organization.
+- **A half-typed date** shows "Check this value", also in an optional field. The browser gives an empty text for it, so without `validity.badInput` it would be dropped without a word.
+- **A number is a text input.** The decimal separator of the page language always works. The other one works too, because the keyboard of a phone follows its region, but not before exactly three digits: `1,234` in English could mean thousands and is refused instead of guessed. Text that is not a number has its own message with an example. A number too large to be exact is refused too.
+- **A checkbox** is never marked as required, and an untouched one sends `false`: no is an answer.
+- **No unseen values.** `default`, `prefault` and `catch` together with `fields` are a definition error, because the dialog does not show them.
+- **The dialog is hard to lose.** The second click of a double click does not confirm, and a click outside does not close. "Go back", the X and Escape do.
+- **While saving**, the fields and the reason are read-only, not disabled, so the focus stays.
+- **A year before 1000** is a typing mistake and is refused in the dialog.
+- **Text is trimmed**, and an empty optional field sends no key.
+- **A forgotten custom form** throws in development and hides the action in production, so the other actions of the page keep working.
+- **Order in the history:** the order of the definition, then the fields that it no longer has, with their raw names.
+
 
 ## T13. Trial: a short `AGENTS.md` inside the module
 
@@ -796,6 +815,10 @@ Seams:
 
 - One transition cannot have both `input` and `approvals`.
 - The menu and "Waiting for me" do not know the result of `check`.
+- The dialog knows only what is required, the lengths, and an inclusive `min` and `max` of a number. A whole number, `positive()` and other exclusive limits, a pattern, a checkbox that must be checked and the limits of a date are checked on the server and come back as a toast that does not name the field. The engine could describe whole numbers and date limits later.
+- A schema with `fields` cannot have a default: use `form: "custom"`, which can show it. A default written as a `transform` or a `preprocess` is not recognized.
+- A long fraction is rounded: `900719925474099.99` is sent as `900719925474100`. An amount of money is text with a pattern, not a number.
+- A date from a `form: "custom"` is shown in the history as it was saved, and a list or an object as JSON, because the definition has no kind for them.
 - **Order of locks.** A project that approves and edits the same record in its own transaction must approve first and edit the row after it (`restartWaiting` is an edit too). In the other order this transaction and another approval can wait for each other. Postgres then stops one of them, and that person gets a general failure and must try again.
 - **The `since` column** needs `@db.Timestamptz` with its full precision (microseconds). A column with less precision, such as `@db.Timestamptz(0)`, rounds the date.
 - **Isolation level.** The engine expects the default of Postgres, READ COMMITTED. Under REPEATABLE READ the second of two approvals does not see the first one, so a record can stay waiting with all places filled.

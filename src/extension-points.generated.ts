@@ -30,7 +30,7 @@ export const extensionPoints = {
     { key: "uploads", module: "uploads", stability: "stable", description: "Files for your features: an upload component and API, on disk or in S3 (no page of its own)" },
     { key: "users", module: "users", stability: "stable", description: "Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request" },
     { key: "webhooks", module: "webhooks", stability: "experimental", description: "Outbound webhooks: organization endpoints with signing secrets for selected events" },
-    { key: "workflows", module: "workflows", stability: "experimental", description: "Statuses and transitions of a record, described in code, with a history of every change" },
+    { key: "workflows", module: "workflows", stability: "experimental", description: "Statuses and transitions of a record, described in code, with fields, conditions and a history of every change" },
   ],
   navItems: [
     { key: "account.home", module: "account", stability: "stable", description: "Account link in the sidebar" },

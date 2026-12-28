@@ -16,16 +16,17 @@ describe("the workflow of requests", () => {
     });
   });
 
-  it("has four statuses, each with its label and badge", () => {
+  it("has five statuses, each with its label and badge", () => {
     expect(requestWorkflow.statuses).toEqual({
       draft: { labelKey: "status-draft", badge: "secondary" },
       submitted: { labelKey: "status-submitted", badge: "info" },
       approved: { labelKey: "status-approved", badge: "success" },
+      paid: { labelKey: "status-paid", badge: "violet" },
       cancelled: { labelKey: "status-cancelled", badge: "destructive" },
     });
   });
 
-  it("has three transitions, each with its own permission", () => {
+  it("has four transitions, each with its own permission", () => {
     expect(requestWorkflow.transitions).toEqual({
       submit: {
         from: ["draft"],
@@ -40,6 +41,25 @@ describe("the workflow of requests", () => {
         labelKey: "transition-approve",
         refuse: expect.any(Function),
         approvals: { covers: ["amount"], needs: expect.any(Function) },
+      },
+      "mark-paid": {
+        from: ["approved"],
+        to: "paid",
+        permission: "requests.mark-paid",
+        labelKey: "transition-mark-paid",
+        input: {
+          schema: expect.anything(),
+          fields: {
+            paidOn: { labelKey: "field-paid-on" },
+            method: {
+              labelKey: "field-method",
+              options: { transfer: "method-transfer", card: "method-card" },
+            },
+            note: { labelKey: "field-note", multiline: true },
+          },
+          keep: ["paidOn", "method"],
+        },
+        check: expect.any(Function),
       },
       cancel: {
         from: ["draft", "submitted", "approved"],
@@ -117,6 +137,8 @@ describe("the texts of the workflow", () => {
       "status-cancelled": "Cancelled",
       "transition-submit": "Submit",
       "transition-approve": "Approve",
+      "status-paid": "Paid",
+      "transition-mark-paid": "Mark as paid",
       "transition-cancel": "Cancel request",
     });
   });
@@ -129,6 +151,8 @@ describe("the texts of the workflow", () => {
       "status-cancelled": "Anulowany",
       "transition-submit": "Złóż",
       "transition-approve": "Zatwierdź",
+      "status-paid": "Opłacony",
+      "transition-mark-paid": "Oznacz jako opłacony",
       "transition-cancel": "Anuluj wniosek",
     });
   });
@@ -137,12 +161,14 @@ describe("the texts of the workflow", () => {
     expect(en.errors).toMatchObject({
       "own-request": "You cannot approve your own request",
       "amount-locked": "The amount can no longer change",
+      "open-items": "This request still has open items",
       "transition-failed": "The status could not be changed",
       "delete-failed": "The request could not be deleted",
     });
     expect(pl.errors).toMatchObject({
       "own-request": "Nie możesz zatwierdzić własnego wniosku",
       "amount-locked": "Nie można już zmienić kwoty",
+      "open-items": "Ten wniosek ma jeszcze otwarte pozycje",
       "transition-failed": "Nie udało się zmienić statusu",
       "delete-failed": "Nie udało się usunąć wniosku",
     });

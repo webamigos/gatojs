@@ -1,6 +1,6 @@
 {
   "stability": "experimental",
-  "description": "Statuses and transitions of a record, described in code, with a history of every change",
+  "description": "Statuses and transitions of a record, described in code, with fields, conditions and a history of every change",
   "events": {
     "workflows.waiting-mail-changed": {
       "stability": "experimental",

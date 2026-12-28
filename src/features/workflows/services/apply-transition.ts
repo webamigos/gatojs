@@ -1,8 +1,8 @@
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
-import {
-  hasVisibleText,
-  type StatusTransition,
-  type TransitionInput,
+import { checkTransitionReason } from "../contracts/transition-reason";
+import type {
+  StatusTransition,
+  TransitionInput,
 } from "../contracts/transition.schemas";
 import type {
   Workflow,
@@ -21,7 +21,9 @@ import {
   type RecordFields,
   type RecordKey,
 } from "./status-model";
+import { assertCheckPasses, type TransitionValues } from "./transition-check";
 import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
+import { keptValues, parsedValues } from "./transition-values";
 
 export interface AppliedTransition {
   change: StatusTransition;
@@ -56,13 +58,13 @@ function declaredTransition(
 
 function acceptedReason(
   { reason: rule }: WorkflowTransition,
-  text = "",
+  text: string | undefined,
 ): string | null {
-  const reason = hasVisibleText(text) ? text.trim() : null;
-  if (rule === "required" && reason === null) {
-    throw refusal("workflows.reason-required");
+  const checked = checkTransitionReason(rule, text);
+  if ("code" in checked) {
+    throw refusal(checked.code);
   }
-  return rule === undefined ? null : reason;
+  return checked.reason;
 }
 
 function datesBefore(record: RecordFields, { since }: Workflow): RecordFields {
@@ -80,13 +82,16 @@ async function moveRecord(
   actor: TransitionActor,
   key: RecordKey,
   input: TransitionInput,
+  values: TransitionValues,
   { narrowedBy }: TransitionCondition,
 ): Promise<void> {
   const { from } = input;
-  // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of
-  // this change, and it requires the since read here, so a restart of the waiting stops it.
+  // WHY: the update below sets the since and @updatedAt fields, so refuse and check would see the
+  // time of this change, and it requires the since read here, so a restart of the waiting stops it.
   const needsRecordBefore =
-    workflow.since !== undefined || transition.refuse !== undefined;
+    workflow.since !== undefined ||
+    transition.refuse !== undefined ||
+    transition.check !== undefined;
   const before = needsRecordBefore ? await readRecord(tx, workflow, key) : {};
   const moved = await moveStatus(tx, workflow, key, {
     from,
@@ -111,6 +116,14 @@ async function moveRecord(
       input,
     );
   }
+  await assertCheckPasses(
+    tx,
+    workflow,
+    input.transition,
+    actor,
+    recordBefore,
+    values,
+  );
 }
 
 export async function applyTransitionWithActor(
@@ -128,13 +141,24 @@ export async function applyTransitionWithActor(
   if (!startsFrom(transition, from)) {
     throw refusal("workflows.transition-not-allowed");
   }
+  const values = parsedValues(workflow, name, input.values);
+  const kept = keptValues(transition, values);
   const key = recordKey(actor, input.recordId);
   const { approval, changesStatus } =
     transition.approvals === undefined
       ? ordinaryChange
       : await acceptApproval(tx, workflow, actor, key, input);
   if (changesStatus) {
-    await moveRecord(tx, workflow, transition, actor, key, input, condition);
+    await moveRecord(
+      tx,
+      workflow,
+      transition,
+      actor,
+      key,
+      input,
+      values,
+      condition,
+    );
   }
   const to = changesStatus ? transition.to : from;
   const { id: statusChangeId, actorUserId } = await addStatusChange(
@@ -147,6 +171,7 @@ export async function applyTransitionWithActor(
       fromStatus: from,
       toStatus: to,
       reason,
+      keptValues: kept,
       ...approval,
     },
   );
@@ -159,10 +184,12 @@ export async function applyTransitionWithActor(
     to,
   };
   if (changesStatus) {
-    await transition.onTransition?.(tx, change, {
-      organizationId: actor.organizationId,
-      actorUserId,
-    });
+    await transition.onTransition?.(
+      tx,
+      change,
+      { organizationId: actor.organizationId, actorUserId },
+      values,
+    );
   }
   return { change, actorUserId };
 }

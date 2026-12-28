@@ -9,7 +9,9 @@
     "approval-not-needed": "Twoje zatwierdzenie nie jest tu potrzebne",
     "record-changed": "Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie",
     "mail-setting-failed": "Nie udało się zapisać ustawienia",
-    "mail-setting-members-only": "Ten e-mail dostają tylko członkowie tej organizacji"
+    "mail-setting-members-only": "Ten e-mail dostają tylko członkowie tej organizacji",
+    "input-invalid": "Sprawdź wprowadzone dane",
+    "input-too-large": "Wprowadzone dane są za długie"
   },
   "change-status": "Zmień status",
   "change-status-of": "Zmień status: {record}",
@@ -18,6 +20,12 @@
   "toast-changed": "Status zmieniony",
   "reason-label": "Powód",
   "go-back": "Wróć",
+  "field-required": "To pole jest wymagane",
+  "field-invalid": "Sprawdź tę wartość",
+  "number-invalid": "Wpisz liczbę, na przykład 1,5",
+  "field-choose": "Wybierz",
+  "value-yes": "Tak",
+  "value-no": "Nie",
   "history-empty": "Brak historii",
   "history-created": "Utworzono",
   "history-changed-to": "zmieniono na",

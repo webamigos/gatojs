@@ -16,6 +16,7 @@ import {
   type RecordKey,
   type WorkflowRecord,
 } from "./status-model";
+import { assertCheckPasses } from "./transition-check";
 import { recordRefusal } from "./transition-rules";
 
 export interface AcceptedApproval {
@@ -78,6 +79,7 @@ export async function acceptApproval(
   const given = await approvalsOf(tx, workflow, record, round);
   const next = approvalBy(actor, needs);
   assertNotRefused(approvalRefusal(needs, given, next));
+  await assertCheckPasses(tx, workflow, name, actor, record, undefined);
   return {
     approval: { approvalRound: round, approvalFor: next.approvalFor },
     changesStatus: placesFilledBy(needs, [...given, next]) === needs.length,
