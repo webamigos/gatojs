@@ -1,20 +1,93 @@
-const REGULAR_EXPRESSION =
-  /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
-const TEXT_OR_COMMENT = new RegExp(
-  [
-    /\/\/[^\n]*/,
-    /\/\*[\s\S]*?\*\//,
-    REGULAR_EXPRESSION,
-    /"(?:\\.|[^"\\\n])*"/,
-    /'(?:\\.|[^'\\\n])*'/,
-    /`(?:\\[\s\S]|[^`\\])*`/,
-  ]
-    .map(({ source }) => source)
-    .join("|"),
-  "g",
-);
+const COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\//y;
+const TEXT = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y;
+const PATTERN = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//y;
+const SPACE = /\s+/y;
+const CODE = /[\w$]+|=>|[\s\S]/y;
+const TEMPLATE_PART = /`|\$\{|(?:\\[\s\S]|\$(?!\{)|[^`\\$])+|[\s\S]/y;
+const BEFORE_PATTERN = /^(?:[(,=:[!&|?{;]|=>|return)$/;
 
-const COMMENT_START = /^\/[/*]/;
+type TokenKind = "comment" | "text" | "pattern" | "space" | "code" | "template";
+
+type Token = { kind: TokenKind; text: string };
+
+function matchAt(expression: RegExp, source: string, index: number): string {
+  expression.lastIndex = index;
+  return expression.exec(source)?.[0] ?? "";
+}
+
+function readCodeToken(source: string, index: number, before: string): Token {
+  const kinds: [kind: TokenKind, expression: RegExp][] = [
+    ["comment", COMMENT],
+    ["text", TEXT],
+    ...(BEFORE_PATTERN.test(before)
+      ? [["pattern", PATTERN] as [TokenKind, RegExp]]
+      : []),
+    ["space", SPACE],
+  ];
+  for (const [kind, expression] of kinds) {
+    const text = matchAt(expression, source, index);
+    if (text !== "") {
+      return { kind, text };
+    }
+  }
+  return { kind: "code", text: matchAt(CODE, source, index) };
+}
+
+// WHY: a template holds code that can hold templates, so the open ones and their braces are kept in a stack.
+function readTokens(source: string): Token[] {
+  const tokens: Token[] = [];
+  const open: ("`" | "{")[] = [];
+  let before = "";
+  let index = 0;
+  while (index < source.length) {
+    const wasInTemplate = open.length > 0;
+    const inTemplateText = open.at(-1) === "`";
+    const token: Token = inTemplateText
+      ? { kind: "template", text: matchAt(TEMPLATE_PART, source, index) }
+      : readCodeToken(source, index, before);
+    const { kind, text } = token;
+    if (inTemplateText && text === "${") {
+      open.push("{");
+    } else if (inTemplateText ? text === "`" : wasInTemplate && text === "}") {
+      open.pop();
+    } else if (!inTemplateText && text === "`") {
+      open.push("`");
+    } else if (!inTemplateText && wasInTemplate && text === "{") {
+      open.push("{");
+    }
+    tokens.push(
+      wasInTemplate || open.length > 0 ? { kind: "template", text } : token,
+    );
+    if (kind !== "comment" && kind !== "space") {
+      before = text === "${" ? "{" : text;
+    }
+    index += text.length;
+  }
+  return tokens;
+}
+
+function mapTokens(
+  tokens: readonly Token[],
+  map: (token: Token) => string,
+): string {
+  return tokens.map(map).join("");
+}
+
+function filled(text: string, character: string): string {
+  return text.replaceAll(/[^\n]/g, character);
+}
+
+function codeOnly({ kind, text }: Token): string {
+  if (kind === "comment" || kind === "pattern") {
+    return filled(text, " ");
+  }
+  return kind === "text" || kind === "template" ? filled(text, '"') : text;
+}
+
+function commentless({ kind, text }: Token): string {
+  return kind === "comment" ? filled(text, " ") : text;
+}
+
 const PLAIN_SINGLE_QUOTED = /^'[^"\\]*'$/;
 const LONE_LINE_FEED = /(?<!\r)\n/;
 
@@ -39,22 +112,37 @@ export function editKeepingLineEnds(
 
 export type CodePart = { start: number; text: string };
 
-// WHY: brackets and commas inside text are not code; the same length keeps every index valid in the source.
-export function withoutText(source: string): string {
-  return source.replaceAll(TEXT_OR_COMMENT, (found) =>
-    found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"'),
-  );
+// WHY: every string has the length of the source, so an index found in one is valid in the others.
+export type SourceView = {
+  source: string;
+  code: string;
+  withoutComments: string;
+};
+
+export function viewSource(source: string): SourceView {
+  const tokens = readTokens(source);
+  return {
+    source,
+    code: mapTokens(tokens, codeOnly),
+    withoutComments: mapTokens(tokens, commentless),
+  };
 }
 
-export function withoutComments(source: string): string {
-  return source.replaceAll(TEXT_OR_COMMENT, (found) =>
-    COMMENT_START.test(found) ? found.replaceAll(/[^\n]/g, " ") : found,
+export function withoutText(source: string): string {
+  return mapTokens(readTokens(source), codeOnly);
+}
+
+export function withCommentsAsSpaces(source: string): string {
+  return mapTokens(readTokens(source), (token) =>
+    token.kind === "comment" ? " ".repeat(token.text.length) : codeOnly(token),
   );
 }
 
 export function withDoubleQuotes(source: string): string {
-  return source.replaceAll(TEXT_OR_COMMENT, (found) =>
-    PLAIN_SINGLE_QUOTED.test(found) ? `"${found.slice(1, -1)}"` : found,
+  return mapTokens(readTokens(source), ({ kind, text }) =>
+    kind === "text" && PLAIN_SINGLE_QUOTED.test(text)
+      ? `"${text.slice(1, -1)}"`
+      : text,
   );
 }
 

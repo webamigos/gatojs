@@ -1,10 +1,16 @@
 import {
+  hasUnnamedProperty,
   insertBeforeClosing,
   objectsOpenedBy,
   propertyNamed,
   type SourceObject,
 } from "../source-objects.js";
-import { editKeepingLineEnds, type FileEdit, mayBind } from "../source-text.js";
+import {
+  editKeepingLineEnds,
+  type FileEdit,
+  mayBind,
+  viewSource,
+} from "../source-text.js";
 import {
   importLine,
   importsName,
@@ -62,7 +68,7 @@ export type EventSchema =
 type NamedEventSchema = { name: string } & EventSchema;
 
 function readEvents(source: string): SourceObject | undefined {
-  return objectsOpenedBy(source, EVENTS_OPENING)[0];
+  return objectsOpenedBy(viewSource(source), EVENTS_OPENING)[0];
 }
 
 function withEvent(
@@ -89,6 +95,7 @@ ${EVENTS_END}
   if (
     events === undefined ||
     !events.endsWithComma ||
+    hasUnnamedProperty(events) ||
     !previous.startsWith(EVENTS_END, events.closing)
   ) {
     return { refusal: "unreadable" };

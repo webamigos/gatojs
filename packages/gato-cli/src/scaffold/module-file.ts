@@ -13,8 +13,8 @@ import {
 import {
   editKeepingLineEnds,
   type FileEdit,
-  withoutComments,
-  withoutText,
+  type SourceView,
+  viewSource,
 } from "./source-text.js";
 import {
   arrayProperty,
@@ -23,43 +23,59 @@ import {
 } from "./templates/print-width.js";
 
 const PROPERTY_INDENT = "  ";
-const EXPORTED_MODULE = /\bexport\s+default\s+defineModule\s*\(\s*\{/g;
-const ANY_MODULE = /\bdefineModule\s*\(\s*\{/g;
+const DEFINE_CALL = String.raw`defineModule\s*(?:<[^()]*>\s*)?\(\s*`;
+const EXPORTED_OBJECT = new RegExp(
+  String.raw`\bexport\s+default\s+(?:${DEFINE_CALL})?\{`,
+  "g",
+);
+const EXPORTED_NAME = new RegExp(
+  String.raw`\bexport\s+default\s+(?:${DEFINE_CALL})?([\w$]+)`,
+);
+const DEFINED_OBJECT = new RegExp(String.raw`\b${DEFINE_CALL}\{`, "g");
 const EDITABLE_MODULE = /^export default defineModule\(\{(?= *\n)/gm;
 const MODULE_END = /^\}(?: as const)?\)(?: as const)?;/;
 const MODULE_FORM =
   "write the module as export default defineModule({ … }) with one property on each line, then run the command again, or ";
 const COMMA_ENDING_LINE = /^\s*,[ \t]*(?:\/\/[^\n]*)?\n/;
 
-function readModule(source: string): SourceObject | null {
-  const [exported] = objectsOpenedBy(source, EXPORTED_MODULE);
+function onlyOne(objects: readonly SourceObject[]): SourceObject | null {
+  return objects.length === 1 ? objects[0] : null;
+}
+
+function objectOfConstant(view: SourceView, name: string): SourceObject | null {
+  const declaration = new RegExp(
+    String.raw`^(?:export\s+)?const\s+${name.replaceAll("$", String.raw`\$`)}\s*(?::[^=;]*)?=\s*(?:${DEFINE_CALL})?\{`,
+    "gm",
+  );
+  return onlyOne(objectsOpenedBy(view, declaration));
+}
+
+function readModule(view: SourceView): SourceObject | null {
+  const [exported] = objectsOpenedBy(view, EXPORTED_OBJECT);
   if (exported !== undefined) {
     return exported;
   }
-  const modules = objectsOpenedBy(source, ANY_MODULE);
-  return modules.length === 1 ? modules[0] : null;
-}
-
-function moduleProperty(
-  source: string,
-  name: string,
-): SourceProperty | undefined {
-  const module = readModule(source);
-  return module === null ? undefined : propertyNamed(module, name);
+  const name = EXPORTED_NAME.exec(view.code)?.[1];
+  const named = name === undefined ? null : objectOfConstant(view, name);
+  return named ?? onlyOne(objectsOpenedBy(view, DEFINED_OBJECT));
 }
 
 export function readRoutePrefixes(source: string): string[] | null {
-  const property = moduleProperty(source, "routePrefixes");
-  const list = property === undefined ? null : stringList(source, property);
+  const view = viewSource(source);
+  const module = readModule(view);
+  const property =
+    module === null ? undefined : propertyNamed(module, "routePrefixes");
+  const list = property === undefined ? null : stringList(view, property);
   return list?.items.map(({ value }) => value) ?? null;
 }
 
 function withArrayItem(
-  source: string,
+  view: SourceView,
   property: SourceProperty,
   item: string,
 ): string | null {
-  const list = stringList(source, property);
+  const { source } = view;
+  const list = stringList(view, property);
   if (list === null) {
     return null;
   }
@@ -72,7 +88,7 @@ function withArrayItem(
   if (
     lineStart === null ||
     closing + 1 !== end ||
-    withoutComments(source).slice(start, end) !== source.slice(start, end)
+    view.withoutComments.slice(start, end) !== source.slice(start, end)
   ) {
     return null;
   }
@@ -90,19 +106,30 @@ export function commandKeyProblem(key: string): string {
 
 export function addCommandKey(source: string, key: string): FileEdit {
   return editKeepingLineEnds(source, (unixSource) => {
-    const commands = moduleProperty(unixSource, "commands");
+    const view = viewSource(unixSource);
+    const problem = commandKeyProblem(key);
+    const module = readModule(view);
+    if (module === null) {
+      return { problem: `${MODULE_FORM}${problem}` };
+    }
+    const commands = propertyNamed(module, "commands");
     const next =
-      commands === undefined ? null : withArrayItem(unixSource, commands, key);
-    return next === null ? { problem: commandKeyProblem(key) } : { next };
+      commands === undefined ? null : withArrayItem(view, commands, key);
+    return next === null ? { problem } : { next };
   });
 }
 
 export function declaredPermissions(source: string): string[] | null {
-  const property = moduleProperty(source, "permissions");
+  const view = viewSource(source);
+  const module = readModule(view);
+  if (module === null) {
+    return null;
+  }
+  const property = propertyNamed(module, "permissions");
   if (property === undefined) {
     return [];
   }
-  const permissions = objectValue(source, property);
+  const permissions = objectValue(view, property);
   return permissions?.properties.flatMap(({ name }) => name ?? []) ?? null;
 }
 
@@ -110,11 +137,11 @@ export type PermissionEntries = Readonly<
   Record<string, { defaultRoles: readonly string[]; labelKey: string }>
 >;
 
-function readEditableModule(source: string): SourceObject | null {
-  const [module] = objectsOpenedBy(source, EDITABLE_MODULE);
+function readEditableModule(view: SourceView): SourceObject | null {
+  const [module] = objectsOpenedBy(view, EDITABLE_MODULE);
   return module !== undefined &&
-    lineStartBefore(source, module.closing, "") !== null &&
-    MODULE_END.test(withoutText(source).slice(module.closing))
+    lineStartBefore(view.source, module.closing, "") !== null &&
+    MODULE_END.test(view.code.slice(module.closing))
     ? module
     : null;
 }
@@ -122,14 +149,15 @@ function readEditableModule(source: string): SourceObject | null {
 function editModuleObject(
   source: string,
   problem: string,
-  edit: (unixSource: string, module: SourceObject) => string | null,
+  edit: (view: SourceView, module: SourceObject) => string | null,
 ): FileEdit {
   return editKeepingLineEnds(source, (unixSource) => {
-    const module = readEditableModule(unixSource);
+    const view = viewSource(unixSource);
+    const module = readEditableModule(view);
     if (module === null) {
       return { problem: `${MODULE_FORM}${problem}` };
     }
-    const next = edit(unixSource, module);
+    const next = edit(view, module);
     return next === null ? { problem } : { next };
   });
 }
@@ -157,10 +185,11 @@ function entriesText(permissions: PermissionEntries): string {
 }
 
 function withPermissions(
-  source: string,
+  view: SourceView,
   module: SourceObject,
   permissions: PermissionEntries,
 ): string | null {
+  const { source } = view;
   const property = propertyNamed(module, "permissions");
   if (property === undefined) {
     return hasUnnamedProperty(module)
@@ -172,7 +201,7 @@ function withPermissions(
           `  permissions: {\n${entriesText(permissions)}  },\n`,
         );
   }
-  const existing = objectValue(source, property);
+  const existing = objectValue(view, property);
   if (existing === null || hasUnnamedProperty(existing)) {
     return null;
   }
@@ -205,20 +234,20 @@ export function addPermissions(
   return editModuleObject(
     source,
     `add these lines to its permissions by hand:\n${entriesText(permissions).trimEnd()}`,
-    (unixSource, module) => withPermissions(unixSource, module, permissions),
+    (view, module) => withPermissions(view, module, permissions),
   );
 }
 
 export type ExistingPermission = { key: string; roles: string[] | null };
 
 function defaultRoles(
-  source: string,
+  view: SourceView,
   permission: SourceProperty,
 ): string[] | null {
-  const entry = objectValue(source, permission);
+  const entry = objectValue(view, permission);
   const property =
     entry === null ? undefined : propertyNamed(entry, "defaultRoles");
-  const roles = property === undefined ? null : stringList(source, property);
+  const roles = property === undefined ? null : stringList(view, property);
   return roles?.items.map(({ value }) => value) ?? null;
 }
 
@@ -226,9 +255,12 @@ export function existingPermissions(
   source: string,
   keys: readonly string[],
 ): ExistingPermission[] {
-  const property = moduleProperty(source, "permissions");
+  const view = viewSource(source);
+  const module = readModule(view);
+  const property =
+    module === null ? undefined : propertyNamed(module, "permissions");
   const permissions =
-    property === undefined ? null : objectValue(source, property);
+    property === undefined ? null : objectValue(view, property);
   if (permissions === null) {
     return [];
   }
@@ -236,18 +268,19 @@ export function existingPermissions(
     const permission = propertyNamed(permissions, key);
     return permission === undefined
       ? []
-      : [{ key, roles: defaultRoles(source, permission) }];
+      : [{ key, roles: defaultRoles(view, permission) }];
   });
 }
 
 function withRequirement(
-  source: string,
+  view: SourceView,
   module: SourceObject,
   required: string,
 ): string | null {
+  const { source } = view;
   const requires = propertyNamed(module, "requires");
   if (requires !== undefined) {
-    return withArrayItem(source, requires, required);
+    return withArrayItem(view, requires, required);
   }
   const key = propertyNamed(module, "key");
   if (
@@ -273,6 +306,6 @@ export function addRequirement(source: string, module: string): FileEdit {
   return editModuleObject(
     source,
     `add ${JSON.stringify(module)} to its requires array by hand`,
-    (unixSource, object) => withRequirement(unixSource, object, module),
+    (view, object) => withRequirement(view, object, module),
   );
 }

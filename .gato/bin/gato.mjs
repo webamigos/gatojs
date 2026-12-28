@@ -20643,31 +20643,31 @@ async function planFill(projectDir2, file2, overrides) {
       preview: [`would create ${file2.path}`]
     };
   }
-  const { messages, filled, stale } = fillMessages(
+  const { messages, filled: filled2, stale } = fillMessages(
     sourceMessages,
     parseTargetMessages(current, file2.path),
     parseMessages(previousSource ?? "{}", file2.source)
   );
-  if (filled.length === 0 && stale.length === 0) {
+  if (filled2.length === 0 && stale.length === 0) {
     return null;
   }
-  const noun = filled.length === 1 ? "key" : "keys";
+  const noun = filled2.length === 1 ? "key" : "keys";
   return {
     path: file2.path,
-    content: filled.length === 0 ? null : `${JSON.stringify(messages, null, 2)}
+    content: filled2.length === 0 ? null : `${JSON.stringify(messages, null, 2)}
 `,
     report: [
       ...keyLines(
-        `filled ${filled.length} ${noun} in ${file2.path}`,
-        filled,
+        `filled ${filled2.length} ${noun} in ${file2.path}`,
+        filled2,
         shortList
       ),
       ...keyLines(`old English in ${file2.path}`, stale, shortList)
     ],
     preview: [
       ...keyLines(
-        `would fill ${filled.length} ${noun} in ${file2.path}`,
-        filled,
+        `would fill ${filled2.length} ${noun} in ${file2.path}`,
+        filled2,
         fullList
       ),
       ...keyLines(`old English in ${file2.path}`, stale, fullList)
@@ -23712,8 +23712,8 @@ ${collisions.map((file2) => `  ${file2}`).join("\n")}`
     });
     throw error62;
   }
-  const filled = await applyLocaleFill(projectDir2, plannedFill);
-  filled.forEach((line) => log(line));
+  const filled2 = await applyLocaleFill(projectDir2, plannedFill);
+  filled2.forEach((line) => log(line));
   const { notes } = await generate(projectDir2);
   notes.forEach((note) => log(note));
   if (options.install) {
@@ -26127,9 +26127,9 @@ async function planUpdate(input2) {
 
 // src/update/summary.ts
 function updateSummary(input2) {
-  const { filled, breaking, releaseNotes, steps } = input2;
+  const { filled: filled2, breaking, releaseNotes, steps } = input2;
   return [
-    ...filled,
+    ...filled2,
     ...breaking,
     ...releaseNotes,
     ...steps.length > 0 ? ["Next steps:", ...steps] : []
@@ -26691,12 +26691,12 @@ async function update(options) {
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
-  const filled = filledReport(await applyLocaleFill(projectDir2, plannedFill));
+  const filled2 = filledReport(await applyLocaleFill(projectDir2, plannedFill));
   let notes;
   try {
     ({ notes } = await generate(projectDir2));
   } catch (error62) {
-    updateSummary({ filled, ...news, steps: [] }).forEach((line) => log(line));
+    updateSummary({ filled: filled2, ...news, steps: [] }).forEach((line) => log(line));
     const migrationLines = migrating ? [...await leftoverLines(projectDir2, GENERATED_FILES), ...undoLines] : [];
     throw new Error(
       [
@@ -26714,7 +26714,7 @@ async function update(options) {
     );
   }
   const summary2 = updateSummary({
-    filled,
+    filled: filled2,
     ...news,
     steps: [
       ...options.install ? [] : installLine,
@@ -26724,7 +26724,7 @@ async function update(options) {
         installed: modules,
         target: { ...target, manifests: targetManifests }
       }),
-      ...filled.length > 0 ? [TRANSLATE_HINT] : [],
+      ...filled2.length > 0 ? [TRANSLATE_HINT] : [],
       ...await allTestsHints(projectDir2)
     ]
   });
@@ -29748,19 +29748,76 @@ function topLevelNames(source) {
 }
 
 // src/scaffold/source-text.ts
-var REGULAR_EXPRESSION2 = /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
-var TEXT_OR_COMMENT = new RegExp(
-  [
-    /\/\/[^\n]*/,
-    /\/\*[\s\S]*?\*\//,
-    REGULAR_EXPRESSION2,
-    /"(?:\\.|[^"\\\n])*"/,
-    /'(?:\\.|[^'\\\n])*'/,
-    /`(?:\\[\s\S]|[^`\\])*`/
-  ].map(({ source }) => source).join("|"),
-  "g"
-);
-var COMMENT_START = /^\/[/*]/;
+var COMMENT = /\/\/[^\n]*|\/\*[\s\S]*?\*\//y;
+var TEXT = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/y;
+var PATTERN = /\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//y;
+var SPACE = /\s+/y;
+var CODE = /[\w$]+|=>|[\s\S]/y;
+var TEMPLATE_PART = /`|\$\{|(?:\\[\s\S]|\$(?!\{)|[^`\\$])+|[\s\S]/y;
+var BEFORE_PATTERN = /^(?:[(,=:[!&|?{;]|=>|return)$/;
+function matchAt2(expression, source, index) {
+  expression.lastIndex = index;
+  return expression.exec(source)?.[0] ?? "";
+}
+function readCodeToken(source, index, before) {
+  const kinds = [
+    ["comment", COMMENT],
+    ["text", TEXT],
+    ...BEFORE_PATTERN.test(before) ? [["pattern", PATTERN]] : [],
+    ["space", SPACE]
+  ];
+  for (const [kind, expression] of kinds) {
+    const text = matchAt2(expression, source, index);
+    if (text !== "") {
+      return { kind, text };
+    }
+  }
+  return { kind: "code", text: matchAt2(CODE, source, index) };
+}
+function readTokens(source) {
+  const tokens = [];
+  const open2 = [];
+  let before = "";
+  let index = 0;
+  while (index < source.length) {
+    const wasInTemplate = open2.length > 0;
+    const inTemplateText = open2.at(-1) === "`";
+    const token = inTemplateText ? { kind: "template", text: matchAt2(TEMPLATE_PART, source, index) } : readCodeToken(source, index, before);
+    const { kind, text } = token;
+    if (inTemplateText && text === "${") {
+      open2.push("{");
+    } else if (inTemplateText ? text === "`" : wasInTemplate && text === "}") {
+      open2.pop();
+    } else if (!inTemplateText && text === "`") {
+      open2.push("`");
+    } else if (!inTemplateText && wasInTemplate && text === "{") {
+      open2.push("{");
+    }
+    tokens.push(
+      wasInTemplate || open2.length > 0 ? { kind: "template", text } : token
+    );
+    if (kind !== "comment" && kind !== "space") {
+      before = text === "${" ? "{" : text;
+    }
+    index += text.length;
+  }
+  return tokens;
+}
+function mapTokens(tokens, map2) {
+  return tokens.map(map2).join("");
+}
+function filled(text, character) {
+  return text.replaceAll(/[^\n]/g, character);
+}
+function codeOnly({ kind, text }) {
+  if (kind === "comment" || kind === "pattern") {
+    return filled(text, " ");
+  }
+  return kind === "text" || kind === "template" ? filled(text, '"') : text;
+}
+function commentless({ kind, text }) {
+  return kind === "comment" ? filled(text, " ") : text;
+}
 var PLAIN_SINGLE_QUOTED = /^'[^"\\]*'$/;
 var LONE_LINE_FEED = /(?<!\r)\n/;
 function hasWindowsLineEnds(source) {
@@ -29773,22 +29830,27 @@ function editKeepingLineEnds(source, edit) {
   const result = edit(source.replaceAll("\r\n", "\n"));
   return "problem" in result ? result : { next: result.next.replaceAll("\n", "\r\n") };
 }
-function withoutText(source) {
-  return source.replaceAll(
-    TEXT_OR_COMMENT,
-    (found) => found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"')
-  );
+function viewSource(source) {
+  const tokens = readTokens(source);
+  return {
+    source,
+    code: mapTokens(tokens, codeOnly),
+    withoutComments: mapTokens(tokens, commentless)
+  };
 }
-function withoutComments(source) {
-  return source.replaceAll(
-    TEXT_OR_COMMENT,
-    (found) => COMMENT_START.test(found) ? found.replaceAll(/[^\n]/g, " ") : found
+function withoutText(source) {
+  return mapTokens(readTokens(source), codeOnly);
+}
+function withCommentsAsSpaces(source) {
+  return mapTokens(
+    readTokens(source),
+    (token) => token.kind === "comment" ? " ".repeat(token.text.length) : codeOnly(token)
   );
 }
 function withDoubleQuotes(source) {
-  return source.replaceAll(
-    TEXT_OR_COMMENT,
-    (found) => PLAIN_SINGLE_QUOTED.test(found) ? `"${found.slice(1, -1)}"` : found
+  return mapTokens(
+    readTokens(source),
+    ({ kind, text }) => kind === "text" && PLAIN_SINGLE_QUOTED.test(text) ? `"${text.slice(1, -1)}"` : text
   );
 }
 function mayBind(source, name) {
@@ -29821,13 +29883,14 @@ function splitUntilClosed(code, start, marks) {
 var TYPE_SUFFIX = /^(?:\s+(?:as|satisfies)\s[\s\S]*)?$/;
 var STRING_LITERAL = /^(?:"([^"\\\n]*)"|'([^'\\\n]*)')$/;
 var PROPERTY_KEY = /^("+|[\w$]+)\s*:\s*/;
+var UNNAMED_PROPERTY = /^(?:\.\.\.|\[[\s\S]*\]\s*[:(]|(?:get|set|async)\s|[\w$]+\s*\(|[#*])/;
 var SHORTHAND_OR_METHOD = /^(?:async\s+)?([\w$]+)\s*(?:\(|$)/;
 function trimmedRange({ start, text }) {
   const trimmedStart = start + text.length - text.trimStart().length;
   return { start: trimmedStart, end: trimmedStart + text.trim().length };
 }
-function readList(source, opening) {
-  const list2 = splitUntilClosed(withoutText(source), opening + 1, {
+function readList(view, opening) {
+  const list2 = splitUntilClosed(view.code, opening + 1, {
     separator: ",",
     opening: "([{",
     closing: ")]}"
@@ -29835,9 +29898,11 @@ function readList(source, opening) {
   if (list2 === null) {
     return null;
   }
-  const visible = withoutComments(source);
   const ranges = list2.parts.map(
-    ({ start, text }) => trimmedRange({ start, text: visible.slice(start, start + text.length) })
+    ({ start, text }) => trimmedRange({
+      start,
+      text: view.withoutComments.slice(start, start + text.length)
+    })
   );
   const last = ranges[ranges.length - 1];
   const hasLastItem = last.end > last.start;
@@ -29852,15 +29917,15 @@ function stringValue(text) {
   const literal2 = STRING_LITERAL.exec(text);
   return literal2 === null ? null : literal2[1] ?? literal2[2];
 }
-function readProperty(source, range) {
+function readProperty(view, range) {
   const { start, end } = range;
-  const code = withoutText(source).slice(start, end);
+  const code = view.code.slice(start, end);
   const key = PROPERTY_KEY.exec(code);
   if (key === null) {
     const name = SHORTHAND_OR_METHOD.exec(code)?.[1] ?? null;
     return { ...range, name, label: name ?? "", value: range };
   }
-  const label = source.slice(start, start + key[1].length);
+  const label = view.source.slice(start, start + key[1].length);
   return {
     ...range,
     name: key[1].startsWith('"') ? stringValue(label) : label,
@@ -29868,34 +29933,58 @@ function readProperty(source, range) {
     value: { start: start + key[0].length, end }
   };
 }
-function readObject(source, opening) {
-  const list2 = readList(source, opening);
+function openAngles(code) {
+  const angles = code.replaceAll(/=>|[<>]=/g, "");
+  return angles.split("<").length - angles.split(">").length;
+}
+function startsProperty(code) {
+  return PROPERTY_KEY.test(code) || UNNAMED_PROPERTY.test(code);
+}
+function propertyRanges({ code }, items) {
+  const ranges = [];
+  let index = 0;
+  while (index < items.length) {
+    const { start } = items[index];
+    let last = index;
+    let open2 = openAngles(code.slice(start, items[last].end));
+    while (open2 > 0 && last + 1 < items.length && !startsProperty(code.slice(items[last + 1].start, items[last + 1].end))) {
+      last += 1;
+      open2 += openAngles(code.slice(items[last].start, items[last].end));
+    }
+    const lastOfProperty = open2 > 0 ? index : last;
+    ranges.push({ start, end: items[lastOfProperty].end });
+    index = lastOfProperty + 1;
+  }
+  return ranges;
+}
+function readObject(view, opening) {
+  const list2 = readList(view, opening);
   return list2 === null ? null : {
     ...list2,
-    properties: list2.items.map((item) => readProperty(source, item))
+    properties: propertyRanges(view, list2.items).map(
+      (item) => readProperty(view, item)
+    )
   };
 }
-function hasOnlyTypeAfter(source, value, closing) {
-  return TYPE_SUFFIX.test(
-    withoutComments(source).slice(closing + 1, value.end)
+function hasOnlyTypeAfter(view, value, closing) {
+  return TYPE_SUFFIX.test(view.withoutComments.slice(closing + 1, value.end));
+}
+function objectsOpenedBy(view, opening) {
+  return [...view.code.matchAll(opening)].flatMap(
+    ({ index, 0: found }) => readObject(view, index + found.length - 1) ?? []
   );
 }
-function objectsOpenedBy(source, opening) {
-  return [...withoutText(source).matchAll(opening)].flatMap(
-    ({ index, 0: found }) => readObject(source, index + found.length - 1) ?? []
-  );
+function objectValue(view, { value }) {
+  const object2 = view.source[value.start] === "{" ? readObject(view, value.start) : null;
+  return object2 !== null && hasOnlyTypeAfter(view, value, object2.closing) ? object2 : null;
 }
-function objectValue(source, { value }) {
-  const object2 = source[value.start] === "{" ? readObject(source, value.start) : null;
-  return object2 !== null && hasOnlyTypeAfter(source, value, object2.closing) ? object2 : null;
-}
-function stringList(source, { value }) {
-  const list2 = source[value.start] === "[" ? readList(source, value.start) : null;
-  if (list2 === null || !hasOnlyTypeAfter(source, value, list2.closing)) {
+function stringList(view, { value }) {
+  const list2 = view.source[value.start] === "[" ? readList(view, value.start) : null;
+  if (list2 === null || !hasOnlyTypeAfter(view, value, list2.closing)) {
     return null;
   }
   const items = list2.items.flatMap(({ start, end }) => {
-    const text = source.slice(start, end);
+    const text = view.source.slice(start, end);
     const item = stringValue(text);
     return item === null ? [] : [{ text, value: item }];
   });
@@ -29978,31 +30067,48 @@ ${properties("    ")}
 
 // src/scaffold/module-file.ts
 var PROPERTY_INDENT = "  ";
-var EXPORTED_MODULE = /\bexport\s+default\s+defineModule\s*\(\s*\{/g;
-var ANY_MODULE = /\bdefineModule\s*\(\s*\{/g;
+var DEFINE_CALL = String.raw`defineModule\s*(?:<[^()]*>\s*)?\(\s*`;
+var EXPORTED_OBJECT = new RegExp(
+  String.raw`\bexport\s+default\s+(?:${DEFINE_CALL})?\{`,
+  "g"
+);
+var EXPORTED_NAME = new RegExp(
+  String.raw`\bexport\s+default\s+(?:${DEFINE_CALL})?([\w$]+)`
+);
+var DEFINED_OBJECT = new RegExp(String.raw`\b${DEFINE_CALL}\{`, "g");
 var EDITABLE_MODULE = /^export default defineModule\(\{(?= *\n)/gm;
 var MODULE_END = /^\}(?: as const)?\)(?: as const)?;/;
 var MODULE_FORM = "write the module as export default defineModule({ \u2026 }) with one property on each line, then run the command again, or ";
 var COMMA_ENDING_LINE = /^\s*,[ \t]*(?:\/\/[^\n]*)?\n/;
-function readModule(source) {
-  const [exported] = objectsOpenedBy(source, EXPORTED_MODULE);
+function onlyOne(objects) {
+  return objects.length === 1 ? objects[0] : null;
+}
+function objectOfConstant(view, name) {
+  const declaration = new RegExp(
+    String.raw`^(?:export\s+)?const\s+${name.replaceAll("$", String.raw`\$`)}\s*(?::[^=;]*)?=\s*(?:${DEFINE_CALL})?\{`,
+    "gm"
+  );
+  return onlyOne(objectsOpenedBy(view, declaration));
+}
+function readModule(view) {
+  const [exported] = objectsOpenedBy(view, EXPORTED_OBJECT);
   if (exported !== void 0) {
     return exported;
   }
-  const modules = objectsOpenedBy(source, ANY_MODULE);
-  return modules.length === 1 ? modules[0] : null;
-}
-function moduleProperty(source, name) {
-  const module = readModule(source);
-  return module === null ? void 0 : propertyNamed(module, name);
+  const name = EXPORTED_NAME.exec(view.code)?.[1];
+  const named = name === void 0 ? null : objectOfConstant(view, name);
+  return named ?? onlyOne(objectsOpenedBy(view, DEFINED_OBJECT));
 }
 function readRoutePrefixes(source) {
-  const property = moduleProperty(source, "routePrefixes");
-  const list2 = property === void 0 ? null : stringList(source, property);
+  const view = viewSource(source);
+  const module = readModule(view);
+  const property = module === null ? void 0 : propertyNamed(module, "routePrefixes");
+  const list2 = property === void 0 ? null : stringList(view, property);
   return list2?.items.map(({ value }) => value) ?? null;
 }
-function withArrayItem(source, property, item) {
-  const list2 = stringList(source, property);
+function withArrayItem(view, property, item) {
+  const { source } = view;
+  const list2 = stringList(view, property);
   if (list2 === null) {
     return null;
   }
@@ -30012,7 +30118,7 @@ function withArrayItem(source, property, item) {
   }
   const { start, end, label } = property;
   const lineStart = lineStartBefore(source, start, PROPERTY_INDENT);
-  if (lineStart === null || closing + 1 !== end || withoutComments(source).slice(start, end) !== source.slice(start, end)) {
+  if (lineStart === null || closing + 1 !== end || view.withoutComments.slice(start, end) !== source.slice(start, end)) {
     return null;
   }
   const texts = [...items.map(({ text }) => text), JSON.stringify(item)];
@@ -30027,30 +30133,42 @@ function commandKeyProblem(key) {
 }
 function addCommandKey(source, key) {
   return editKeepingLineEnds(source, (unixSource) => {
-    const commands = moduleProperty(unixSource, "commands");
-    const next = commands === void 0 ? null : withArrayItem(unixSource, commands, key);
-    return next === null ? { problem: commandKeyProblem(key) } : { next };
-  });
-}
-function declaredPermissions(source) {
-  const property = moduleProperty(source, "permissions");
-  if (property === void 0) {
-    return [];
-  }
-  const permissions = objectValue(source, property);
-  return permissions?.properties.flatMap(({ name }) => name ?? []) ?? null;
-}
-function readEditableModule(source) {
-  const [module] = objectsOpenedBy(source, EDITABLE_MODULE);
-  return module !== void 0 && lineStartBefore(source, module.closing, "") !== null && MODULE_END.test(withoutText(source).slice(module.closing)) ? module : null;
-}
-function editModuleObject(source, problem, edit) {
-  return editKeepingLineEnds(source, (unixSource) => {
-    const module = readEditableModule(unixSource);
+    const view = viewSource(unixSource);
+    const problem = commandKeyProblem(key);
+    const module = readModule(view);
     if (module === null) {
       return { problem: `${MODULE_FORM}${problem}` };
     }
-    const next = edit(unixSource, module);
+    const commands = propertyNamed(module, "commands");
+    const next = commands === void 0 ? null : withArrayItem(view, commands, key);
+    return next === null ? { problem } : { next };
+  });
+}
+function declaredPermissions(source) {
+  const view = viewSource(source);
+  const module = readModule(view);
+  if (module === null) {
+    return null;
+  }
+  const property = propertyNamed(module, "permissions");
+  if (property === void 0) {
+    return [];
+  }
+  const permissions = objectValue(view, property);
+  return permissions?.properties.flatMap(({ name }) => name ?? []) ?? null;
+}
+function readEditableModule(view) {
+  const [module] = objectsOpenedBy(view, EDITABLE_MODULE);
+  return module !== void 0 && lineStartBefore(view.source, module.closing, "") !== null && MODULE_END.test(view.code.slice(module.closing)) ? module : null;
+}
+function editModuleObject(source, problem, edit) {
+  return editKeepingLineEnds(source, (unixSource) => {
+    const view = viewSource(unixSource);
+    const module = readEditableModule(view);
+    if (module === null) {
+      return { problem: `${MODULE_FORM}${problem}` };
+    }
+    const next = edit(view, module);
     return next === null ? { problem } : { next };
   });
 }
@@ -30068,7 +30186,8 @@ ${indent2}},
 function entriesText(permissions) {
   return Object.entries(permissions).map(([key, entry2]) => permissionEntry(key, entry2)).join("");
 }
-function withPermissions(source, module, permissions) {
+function withPermissions(view, module, permissions) {
+  const { source } = view;
   const property = propertyNamed(module, "permissions");
   if (property === void 0) {
     return hasUnnamedProperty(module) ? null : insertBeforeClosing(
@@ -30080,7 +30199,7 @@ ${entriesText(permissions)}  },
 `
     );
   }
-  const existing = objectValue(source, property);
+  const existing = objectValue(view, property);
   if (existing === null || hasUnnamedProperty(existing)) {
     return null;
   }
@@ -30109,30 +30228,33 @@ function addPermissions(source, permissions) {
     source,
     `add these lines to its permissions by hand:
 ${entriesText(permissions).trimEnd()}`,
-    (unixSource, module) => withPermissions(unixSource, module, permissions)
+    (view, module) => withPermissions(view, module, permissions)
   );
 }
-function defaultRoles(source, permission) {
-  const entry2 = objectValue(source, permission);
+function defaultRoles(view, permission) {
+  const entry2 = objectValue(view, permission);
   const property = entry2 === null ? void 0 : propertyNamed(entry2, "defaultRoles");
-  const roles = property === void 0 ? null : stringList(source, property);
+  const roles = property === void 0 ? null : stringList(view, property);
   return roles?.items.map(({ value }) => value) ?? null;
 }
 function existingPermissions(source, keys) {
-  const property = moduleProperty(source, "permissions");
-  const permissions = property === void 0 ? null : objectValue(source, property);
+  const view = viewSource(source);
+  const module = readModule(view);
+  const property = module === null ? void 0 : propertyNamed(module, "permissions");
+  const permissions = property === void 0 ? null : objectValue(view, property);
   if (permissions === null) {
     return [];
   }
   return keys.flatMap((key) => {
     const permission = propertyNamed(permissions, key);
-    return permission === void 0 ? [] : [{ key, roles: defaultRoles(source, permission) }];
+    return permission === void 0 ? [] : [{ key, roles: defaultRoles(view, permission) }];
   });
 }
-function withRequirement(source, module, required2) {
+function withRequirement(view, module, required2) {
+  const { source } = view;
   const requires = propertyNamed(module, "requires");
   if (requires !== void 0) {
-    return withArrayItem(source, requires, required2);
+    return withArrayItem(view, requires, required2);
   }
   const key = propertyNamed(module, "key");
   if (key === void 0 || hasUnnamedProperty(module) || lineStartBefore(source, key.start, PROPERTY_INDENT) === null) {
@@ -30154,7 +30276,7 @@ function addRequirement(source, module) {
   return editModuleObject(
     source,
     `add ${JSON.stringify(module)} to its requires array by hand`,
-    (unixSource, object2) => withRequirement(unixSource, object2, module)
+    (view, object2) => withRequirement(view, object2, module)
   );
 }
 
@@ -31028,7 +31150,7 @@ var ID_SCHEMA_IMPORT = {
   name: "idSchema",
   from: "@/shared/lib/ids"
 };
-var LEADING_IMPORTS = /^(?:import\s+(?:[^;"=(]*?\bfrom\s*)?"+(?:\s*with\s*\{[^}]*\})?[^\n]*\n)*/;
+var LEADING_IMPORTS = /^(?:\s*(?=import\s))?(?:import\s+(?:[^;"=(]*?\bfrom\s*)?"+(?:\s*with\s*\{[^}]*\})?[^\n]*\n)*/;
 var IMPORT_STATEMENT = /^import\s+([^;"]*?)\s*from\s*("+)/gm;
 var NAMED_SPECIFIERS = /\{([^}]*)\}/;
 function rowTypeBlock(model) {
@@ -31092,7 +31214,7 @@ function importsName(source, wanted) {
 function withImports(source, imports) {
   const missing = imports.filter((entry2) => !importsName(source, entry2)).map((entry2) => `${importLine(entry2)}
 `);
-  const end = LEADING_IMPORTS.exec(withoutText(source))?.[0].length ?? 0;
+  const end = LEADING_IMPORTS.exec(withCommentsAsSpaces(source))?.[0].length ?? 0;
   return `${source.slice(0, end)}${missing.join("")}${source.slice(end)}`;
 }
 function addInputSchema(previous, input2) {
@@ -31164,7 +31286,7 @@ ${onNextLine}`
   );
 }
 function readEvents(source) {
-  return objectsOpenedBy(source, EVENTS_OPENING)[0];
+  return objectsOpenedBy(viewSource(source), EVENTS_OPENING)[0];
 }
 function withEvent(previous, input2) {
   const { name } = input2;
@@ -31181,7 +31303,7 @@ ${EVENTS_END}
     };
   }
   const events = readEvents(previous);
-  if (events === void 0 || !events.endsWithComma || !previous.startsWith(EVENTS_END, events.closing)) {
+  if (events === void 0 || !events.endsWithComma || hasUnnamedProperty(events) || !previous.startsWith(EVENTS_END, events.closing)) {
     return { refusal: "unreadable" };
   }
   if (propertyNamed(events, name) !== void 0) {

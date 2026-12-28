@@ -1,4 +1,4 @@
-import { withoutText } from "../source-text.js";
+import { withCommentsAsSpaces, withoutText } from "../source-text.js";
 import { firstFitting } from "./print-width.js";
 
 export type NamedImport = { name: string; from: string };
@@ -10,7 +10,7 @@ export const ID_SCHEMA_IMPORT: NamedImport = {
 };
 
 const LEADING_IMPORTS =
-  /^(?:import\s+(?:[^;"=(]*?\bfrom\s*)?"+(?:\s*with\s*\{[^}]*\})?[^\n]*\n)*/;
+  /^(?:\s*(?=import\s))?(?:import\s+(?:[^;"=(]*?\bfrom\s*)?"+(?:\s*with\s*\{[^}]*\})?[^\n]*\n)*/;
 const IMPORT_STATEMENT = /^import\s+([^;"]*?)\s*from\s*("+)/gm;
 const NAMED_SPECIFIERS = /\{([^}]*)\}/;
 
@@ -86,7 +86,8 @@ export function withImports(
   const missing = imports
     .filter((entry) => !importsName(source, entry))
     .map((entry) => `${importLine(entry)}\n`);
-  const end = LEADING_IMPORTS.exec(withoutText(source))?.[0].length ?? 0;
+  const end =
+    LEADING_IMPORTS.exec(withCommentsAsSpaces(source))?.[0].length ?? 0;
   return `${source.slice(0, end)}${missing.join("")}${source.slice(end)}`;
 }
 

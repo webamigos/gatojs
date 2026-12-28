@@ -1,8 +1,7 @@
 import {
   type CodePart,
+  type SourceView,
   splitUntilClosed,
-  withoutComments,
-  withoutText,
 } from "./source-text.js";
 
 export type SourceRange = { start: number; end: number };
@@ -30,6 +29,8 @@ export type StringList = {
 const TYPE_SUFFIX = /^(?:\s+(?:as|satisfies)\s[\s\S]*)?$/;
 const STRING_LITERAL = /^(?:"([^"\\\n]*)"|'([^'\\\n]*)')$/;
 const PROPERTY_KEY = /^("+|[\w$]+)\s*:\s*/;
+const UNNAMED_PROPERTY =
+  /^(?:\.\.\.|\[[\s\S]*\]\s*[:(]|(?:get|set|async)\s|[\w$]+\s*\(|[#*])/;
 const SHORTHAND_OR_METHOD = /^(?:async\s+)?([\w$]+)\s*(?:\(|$)/;
 
 function trimmedRange({ start, text }: CodePart): SourceRange {
@@ -37,8 +38,8 @@ function trimmedRange({ start, text }: CodePart): SourceRange {
   return { start: trimmedStart, end: trimmedStart + text.trim().length };
 }
 
-function readList(source: string, opening: number): SourceList | null {
-  const list = splitUntilClosed(withoutText(source), opening + 1, {
+function readList(view: SourceView, opening: number): SourceList | null {
+  const list = splitUntilClosed(view.code, opening + 1, {
     separator: ",",
     opening: "([{",
     closing: ")]}",
@@ -46,9 +47,11 @@ function readList(source: string, opening: number): SourceList | null {
   if (list === null) {
     return null;
   }
-  const visible = withoutComments(source);
   const ranges = list.parts.map(({ start, text }) =>
-    trimmedRange({ start, text: visible.slice(start, start + text.length) }),
+    trimmedRange({
+      start,
+      text: view.withoutComments.slice(start, start + text.length),
+    }),
   );
   const last = ranges[ranges.length - 1];
   const hasLastItem = last.end > last.start;
@@ -65,15 +68,15 @@ function stringValue(text: string): string | null {
   return literal === null ? null : (literal[1] ?? literal[2]);
 }
 
-function readProperty(source: string, range: SourceRange): SourceProperty {
+function readProperty(view: SourceView, range: SourceRange): SourceProperty {
   const { start, end } = range;
-  const code = withoutText(source).slice(start, end);
+  const code = view.code.slice(start, end);
   const key = PROPERTY_KEY.exec(code);
   if (key === null) {
     const name = SHORTHAND_OR_METHOD.exec(code)?.[1] ?? null;
     return { ...range, name, label: name ?? "", value: range };
   }
-  const label = source.slice(start, start + key[1].length);
+  const label = view.source.slice(start, start + key[1].length);
   return {
     ...range,
     name: key[1].startsWith('"') ? stringValue(label) : label,
@@ -82,58 +85,93 @@ function readProperty(source: string, range: SourceRange): SourceProperty {
   };
 }
 
-function readObject(source: string, opening: number): SourceObject | null {
-  const list = readList(source, opening);
+function openAngles(code: string): number {
+  const angles = code.replaceAll(/=>|[<>]=/g, "");
+  return angles.split("<").length - angles.split(">").length;
+}
+
+function startsProperty(code: string): boolean {
+  return PROPERTY_KEY.test(code) || UNNAMED_PROPERTY.test(code);
+}
+
+// WHY: the comma in Map<string, string> separates no properties, but a < b, c: 1 has a real one.
+function propertyRanges(
+  { code }: SourceView,
+  items: readonly SourceRange[],
+): SourceRange[] {
+  const ranges: SourceRange[] = [];
+  let index = 0;
+  while (index < items.length) {
+    const { start } = items[index];
+    let last = index;
+    let open = openAngles(code.slice(start, items[last].end));
+    while (
+      open > 0 &&
+      last + 1 < items.length &&
+      !startsProperty(code.slice(items[last + 1].start, items[last + 1].end))
+    ) {
+      last += 1;
+      open += openAngles(code.slice(items[last].start, items[last].end));
+    }
+    const lastOfProperty = open > 0 ? index : last;
+    ranges.push({ start, end: items[lastOfProperty].end });
+    index = lastOfProperty + 1;
+  }
+  return ranges;
+}
+
+function readObject(view: SourceView, opening: number): SourceObject | null {
+  const list = readList(view, opening);
   return list === null
     ? null
     : {
         ...list,
-        properties: list.items.map((item) => readProperty(source, item)),
+        properties: propertyRanges(view, list.items).map((item) =>
+          readProperty(view, item),
+        ),
       };
 }
 
 function hasOnlyTypeAfter(
-  source: string,
+  view: SourceView,
   value: SourceRange,
   closing: number,
 ): boolean {
-  return TYPE_SUFFIX.test(
-    withoutComments(source).slice(closing + 1, value.end),
-  );
+  return TYPE_SUFFIX.test(view.withoutComments.slice(closing + 1, value.end));
 }
 
 // WHY: `opening` ends with the bracket of the object and is searched in code, never in a comment or a text.
 export function objectsOpenedBy(
-  source: string,
+  view: SourceView,
   opening: RegExp,
 ): SourceObject[] {
-  return [...withoutText(source).matchAll(opening)].flatMap(
-    ({ index, 0: found }) => readObject(source, index + found.length - 1) ?? [],
+  return [...view.code.matchAll(opening)].flatMap(
+    ({ index, 0: found }) => readObject(view, index + found.length - 1) ?? [],
   );
 }
 
 export function objectValue(
-  source: string,
+  view: SourceView,
   { value }: SourceProperty,
 ): SourceObject | null {
   const object =
-    source[value.start] === "{" ? readObject(source, value.start) : null;
-  return object !== null && hasOnlyTypeAfter(source, value, object.closing)
+    view.source[value.start] === "{" ? readObject(view, value.start) : null;
+  return object !== null && hasOnlyTypeAfter(view, value, object.closing)
     ? object
     : null;
 }
 
 export function stringList(
-  source: string,
+  view: SourceView,
   { value }: SourceProperty,
 ): StringList | null {
   const list =
-    source[value.start] === "[" ? readList(source, value.start) : null;
-  if (list === null || !hasOnlyTypeAfter(source, value, list.closing)) {
+    view.source[value.start] === "[" ? readList(view, value.start) : null;
+  if (list === null || !hasOnlyTypeAfter(view, value, list.closing)) {
     return null;
   }
   const items = list.items.flatMap(({ start, end }) => {
-    const text = source.slice(start, end);
+    const text = view.source.slice(start, end);
     const item = stringValue(text);
     return item === null ? [] : [{ text, value: item }];
   });
