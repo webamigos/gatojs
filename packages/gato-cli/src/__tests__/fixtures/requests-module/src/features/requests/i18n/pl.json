@@ -1,5 +1,6 @@
 {
   "nav": "Wnioski",
+  "request": "Wniosek",
   "title": "Wnioski",
   "empty": "Nie ma aktywnych wniosków. Zarchiwizowane wnioski są w widoku archiwum.",
   "empty-archive": "W archiwum nie ma wniosków",

@@ -150,6 +150,24 @@ function messagesOf(schema: z.ZodType, value: unknown): string[] {
   );
 }
 
+describe("a required reason", () => {
+  it("is kept without the spaces around it", () => {
+    expect(requiredReasonSchema.parse("  Duplicate  ")).toBe("Duplicate");
+  });
+
+  it("can have 1,000 characters and spaces around them", () => {
+    expect(messagesOf(requiredReasonSchema, ` ${"x".repeat(1000)} `)).toEqual(
+      [],
+    );
+  });
+
+  it("is only missing, and not also too long, with 1,001 invisible characters", () => {
+    expect(messagesOf(requiredReasonSchema, "\u200b".repeat(1001))).toEqual([
+      "workflows.reason-required",
+    ]);
+  });
+});
+
 describe("the message of a refused reason", () => {
   it("is the code of a reason that is too long", () => {
     const reason = "x".repeat(1001);
@@ -171,6 +189,42 @@ describe("the message of a refused reason", () => {
     ]);
     expect(messagesOf(reasonSchema, reason)).toEqual([]);
   });
+
+  it.each([
+    "\u200b\u2060",
+    "\u200b",
+    " \u200b ",
+    "\u200b\n\u2060",
+    "\u00ad",
+    "\u3164",
+    "\u0007",
+  ])("is the code of a missing reason for the invisible %j", (reason) => {
+    expect(messagesOf(requiredReasonSchema, reason)).toEqual([
+      "workflows.reason-required",
+    ]);
+    expect(messagesOf(reasonSchema, reason)).toEqual([]);
+    expect(accepts({ reason })).toBe(true);
+  });
+
+  it.each([
+    "Dupli\u200bcate",
+    "\u200bDuplicate\u2060",
+    "\u{1f469}\u200d\u{1f4bb}",
+    "x",
+    ".",
+  ])("does not exist for %j, which is kept unchanged", (reason) => {
+    expect(requiredReasonSchema.parse(reason)).toBe(reason);
+    expect(reasonSchema.parse(reason)).toBe(reason);
+  });
+
+  test.prop([fc.stringMatching(/^[ \n\u200b\u2060]{0,40}$/)])(
+    "is never missing for a mix of spaces and invisible characters",
+    (reason) => {
+      expect(messagesOf(requiredReasonSchema, reason)).toEqual([
+        "workflows.reason-required",
+      ]);
+    },
+  );
 });
 
 describe("statusTransitionEvent", () => {

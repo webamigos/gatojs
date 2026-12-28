@@ -1,5 +1,6 @@
 {
   "nav": "Requests",
+  "request": "Request",
   "title": "Requests",
   "empty": "No active requests. Archived requests are in the archived view.",
   "empty-archive": "No archived requests",

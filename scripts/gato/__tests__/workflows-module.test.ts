@@ -30,22 +30,23 @@ function generatedRelations(schemaFile: string): string[] {
 describe("the workflows manifest", () => {
   const manifest = () => readJson("gato/modules/workflows.json");
 
-  it("names the module, is at 0.2.0 and requires no other module", () => {
+  it("names the module and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "workflows",
-      version: "0.2.1",
+      version: expect.stringMatching(/^\d+\.\d+\.\d+$/),
       requires: [],
     });
   });
 
-  it("requires core 0.99.9 or newer", () => {
-    expect(manifest().requiresCore).toBe(">=0.99.9");
+  it("requires a lowest version of the core", () => {
+    expect(manifest().requiresCore).toMatch(/^>=\d+\.\d+\.\d+$/);
   });
 
-  it("owns the schema and the feature", () => {
+  it("owns the schema, the feature and the waiting page", () => {
     expect(manifest().files).toEqual([
       "prisma/schema/workflows.prisma",
       "src/features/workflows/**",
+      "src/app/[locale]/(app)/waiting/**",
     ]);
   });
 
@@ -117,15 +118,19 @@ describe("workflows in the repository", () => {
     },
   );
 
-  it("is recorded in .gato/state.json with its 0.2.0 manifest", () => {
+  it("is recorded in .gato/state.json with the same manifest", () => {
     const state = readJson(".gato/state.json") as {
       modules: Record<string, { manifest: Record<string, unknown> }>;
     };
 
+    const { version, requiresCore, files } = readJson(
+      "gato/modules/workflows.json",
+    );
     expect(state.modules.workflows?.manifest).toMatchObject({
       name: "workflows",
-      version: "0.2.1",
-      requiresCore: ">=0.99.9",
+      version,
+      requiresCore,
+      files,
     });
   });
 

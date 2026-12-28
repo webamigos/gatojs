@@ -252,6 +252,35 @@ function choose(page: Page, title: string, transition: string): Promise<void> {
   return chooseIn(page, rowOf(page, title), transition);
 }
 
+interface Approval {
+  item: string;
+  amount: string;
+}
+
+// WHY: the menu item can have a count, the button of the dialog never has one.
+async function approveIn(
+  page: Page,
+  scope: Locator,
+  title: string,
+  { item, amount }: Approval,
+): Promise<void> {
+  await chooseIn(page, scope, item);
+  const dialog = page.getByRole("dialog", { name: item, exact: true });
+  await expect(dialog.getByText(title, { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByText(`Amount: ${amount}`, { exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
+}
+
+function approve(
+  page: Page,
+  title: string,
+  { item = "Approve", amount = "0" }: Partial<Approval> = {},
+): Promise<void> {
+  return approveIn(page, rowOf(page, title), title, { item, amount });
+}
+
 async function submittedByBasia(
   browser: Browser,
   title: string,
@@ -367,7 +396,7 @@ test.describe("requests with a workflow on the overlay build", () => {
     await submittedByBasia(browser, "Chair");
     const page = await openAs(browser, ANNA);
 
-    await choose(page, "Chair", "Approve");
+    await approve(page, "Chair");
     await expect(status(rowOf(page, "Chair"), "Approved")).toBeVisible();
 
     const history = await openHistory(page, "Chair");
@@ -390,7 +419,7 @@ test.describe("requests with a workflow on the overlay build", () => {
     await second.goto(REQUESTS);
     await expect(status(rowOf(second, "Lamp"), "Submitted")).toBeVisible();
 
-    await choose(first, "Lamp", "Approve");
+    await approve(first, "Lamp");
     await expect(status(rowOf(first, "Lamp"), "Approved")).toBeVisible();
 
     await choose(second, "Lamp", "Cancel request");
@@ -469,7 +498,7 @@ test.describe("requests with a workflow on the overlay build", () => {
     const page = await openAs(browser, SUPPORT);
     const serviceMode = page.getByRole("alertdialog", { name: "Service mode" });
 
-    await choose(page, "Clock", "Approve");
+    await approve(page, "Clock");
     await serviceMode
       .getByRole("button", { name: "Cancel", exact: true })
       .click();
@@ -477,7 +506,7 @@ test.describe("requests with a workflow on the overlay build", () => {
     await page.reload();
     await expect(status(rowOf(page, "Clock"), "Submitted")).toBeVisible();
 
-    await choose(page, "Clock", "Approve");
+    await approve(page, "Clock");
     await serviceMode
       .getByRole("button", { name: "Change", exact: true })
       .click();
@@ -537,7 +566,10 @@ test.describe("requests with a workflow on the overlay build", () => {
       shows: "Submitted · 0 of 2",
     });
     const hanna = await openAs(browser, HANNA);
-    await choose(hanna, "Server", "Approve (0 of 2)");
+    await approve(hanna, "Server", {
+      item: "Approve (0 of 2)",
+      amount: "12,000",
+    });
     await expect(
       hanna.getByText(APPROVAL_SAVED, { exact: true }),
     ).toBeVisible();
@@ -546,7 +578,10 @@ test.describe("requests with a workflow on the overlay build", () => {
     ).toBeVisible();
 
     const filip = await openAs(browser, FILIP);
-    await choose(filip, "Server", "Approve (1 of 2)");
+    await approve(filip, "Server", {
+      item: "Approve (1 of 2)",
+      amount: "12,000",
+    });
     await expect(status(rowOf(filip, "Server"), "Approved")).toBeVisible();
 
     const history = await openHistory(filip, "Server");
@@ -567,7 +602,10 @@ test.describe("requests with a workflow on the overlay build", () => {
       shows: "Submitted · 0 of 2",
     });
     const hanna = await openAs(browser, HANNA);
-    await choose(hanna, "Printer", "Approve (0 of 2)");
+    await approve(hanna, "Printer", {
+      item: "Approve (0 of 2)",
+      amount: "12,000",
+    });
     await expect(
       status(rowOf(hanna, "Printer"), "Submitted · 1 of 2"),
     ).toBeVisible();
@@ -587,7 +625,10 @@ test.describe("requests with a workflow on the overlay build", () => {
       status(basia.getByRole("main"), "Submitted · 0 of 2"),
     ).toBeVisible();
 
-    await chooseIn(filip, page, "Approve (1 of 2)");
+    await approveIn(filip, page, "Printer", {
+      item: "Approve (1 of 2)",
+      amount: "12,000",
+    });
     await expect(
       filip.getByText(VALUES_CHANGED, { exact: true }),
     ).toBeVisible();
@@ -603,6 +644,62 @@ test.describe("requests with a workflow on the overlay build", () => {
       .click();
     await expect(notice).toBeHidden();
     await expect(amountField(filip)).toHaveValue("13000");
+    await hanna.context().close();
+    await filip.context().close();
+    await basia.context().close();
+  });
+
+  test("a request waits for the head and finance until each of them approves it", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Projector", {
+      amount: "12000",
+      shows: "Submitted · 0 of 2",
+    });
+    const hanna = await openAs(browser, HANNA);
+    const number = await rowOf(hanna, "Projector")
+      .getByRole("link", { name: /^REQ\// })
+      .innerText();
+    const waitingRow = (page: Page) =>
+      page
+        .getByRole("table", { name: "Waiting for me" })
+        .getByRole("row")
+        .filter({
+          has: page.getByRole("link", { name: number, exact: true }),
+        });
+
+    await hanna.goto("/en/waiting");
+    await expect(waitingRow(hanna)).toContainText("Submitted · 0 of 2");
+    await waitingRow(hanna)
+      .getByRole("link", { name: number, exact: true })
+      .click();
+    await expect(heading(hanna, "Projector")).toBeVisible();
+    await approveIn(hanna, hanna.getByRole("main"), "Projector", {
+      item: "Approve (0 of 2)",
+      amount: "12,000",
+    });
+    await expect(
+      hanna.getByText(APPROVAL_SAVED, { exact: true }),
+    ).toBeVisible();
+    await hanna.goto("/en/waiting");
+    await expect(
+      hanna.getByRole("heading", {
+        level: 1,
+        name: "Waiting for me",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(waitingRow(hanna)).toHaveCount(0);
+
+    const filip = await openAs(browser, FILIP);
+    await filip.goto("/en/waiting");
+    await expect(waitingRow(filip)).toContainText("Submitted · 1 of 2");
+
+    const basia = await openAs(browser, BASIA);
+    await basia.goto("/en/waiting");
+    await expect(
+      basia.getByText("Nothing is waiting for you", { exact: true }),
+    ).toBeVisible();
     await hanna.context().close();
     await filip.context().close();
     await basia.context().close();

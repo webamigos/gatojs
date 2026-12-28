@@ -10,6 +10,7 @@ import type { RequestRow } from "../contracts/request.types";
 import { restoreRequestCommand } from "../services/commands/restore-request-command";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
 import { ArchiveRequestButton } from "./archive-request-button";
+import { RequestSummary } from "./request-summary";
 
 interface RequestColumnsOptions {
   archived: boolean;
@@ -88,7 +89,8 @@ function ActiveActionsCell({
   row: Row<RequestRow>;
   canArchive: boolean;
 }) {
-  const { id, number, status, transitions, openItems } = row.original;
+  const { id, number, title, amount, status, transitions, openItems } =
+    row.original;
   return (
     <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:justify-end">
       <TransitionActions
@@ -97,6 +99,7 @@ function ActiveActionsCell({
         recordLabel={number}
         status={status}
         transitions={transitions}
+        summary={<RequestSummary title={title} amount={amount} />}
       />
       {canArchive && (
         <ArchiveRequestButton

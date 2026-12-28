@@ -115,6 +115,9 @@ describe("renderRegistry: moduleMailTransports and mailTransportDescriptors", ()
       "export const signupHandlers: never[] = [];",
     );
     expect(lines[transportsAt + 4]).toBe(
+      "export const moduleWorkflows: never[] = [];",
+    );
+    expect(lines[transportsAt + 5]).toBe(
       "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
     );
   });

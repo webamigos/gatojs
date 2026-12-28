@@ -19,7 +19,7 @@ model Request {
 
   @@unique([organizationId, id])
   @@unique([organizationId, number])
-  @@index([organizationId, status])
+  @@index([organizationId, status, statusSince])
   @@map("requests")
 }
 

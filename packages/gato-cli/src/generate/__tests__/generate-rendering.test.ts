@@ -128,6 +128,7 @@ const EMPTY_JOB_LISTS = [
   "export const mailTransportDescriptors: never[] = [];",
   "export const signupFieldDefinitions: never[] = [];",
   "export const signupHandlers: never[] = [];",
+  "export const moduleWorkflows: never[] = [];",
 ];
 const ENV_EXPORT =
   "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });";
@@ -512,6 +513,7 @@ describe("generate: wykrywanie modułów w rejestrze", () => {
         "export const mailTransportDescriptors: never[] = [];",
         "export const signupFieldDefinitions: never[] = [];",
         "export const signupHandlers: never[] = [];",
+        "export const moduleWorkflows: never[] = [];",
         ...EMPTY_MESSAGE_BLOCK,
         ENV_EXPORT,
         "",

@@ -1,7 +1,8 @@
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
-import type {
-  StatusTransition,
-  TransitionInput,
+import {
+  hasVisibleText,
+  type StatusTransition,
+  type TransitionInput,
 } from "../contracts/transition.schemas";
 import type {
   Workflow,
@@ -50,9 +51,9 @@ function declaredTransition(
 
 function acceptedReason(
   { reason: rule }: WorkflowTransition,
-  text: string | undefined,
+  text = "",
 ): string | null {
-  const reason = text?.trim() || null;
+  const reason = hasVisibleText(text) ? text.trim() : null;
   if (rule === "required" && reason === null) {
     throw refusal("workflows.reason-required");
   }

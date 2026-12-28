@@ -21451,7 +21451,8 @@ var SUPPORTED_GATO_FORMATS = [
   24,
   25,
   26,
-  27
+  27,
+  28
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21480,7 +21481,8 @@ var SUPPORTED_BASE_FORMATS = [
   24,
   25,
   26,
-  27
+  27,
+  28
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21814,6 +21816,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
   const withSignup = modules.filter((m) => m.hasSignup === true);
   const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
+  const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
   const signupFieldEntries = withSignup.map(
     (m) => entry(m, identifier(m.name, "SignupFields"))
   );
@@ -21855,7 +21858,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21957,6 +21960,12 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
       "signupHandlers",
       withSignupServer.map(
         (m) => entry(m, identifier(m.name, "SignupHandler"))
+      )
+    ),
+    enabledModuleList(
+      "moduleWorkflows",
+      withWorkflows.map(
+        (m) => entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`)
       )
     ),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
@@ -22985,6 +22994,22 @@ async function detectAuth(base, name) {
   }
   return { hasAuth: true, hasAuthPlugins };
 }
+async function exportsWorkflows(base) {
+  const source = await readIfExists4(join10(base, "workflows.ts"));
+  return source !== null && exportsValue(tokenize(source), "workflows");
+}
+async function unregisteredWorkflowsNotes(projectDir2, features) {
+  const notes = [];
+  for (const { name, hasWorkflows } of features) {
+    const file2 = `src/features/${name}/workflows.ts`;
+    if (!hasWorkflows && await exists2(join10(projectDir2, file2))) {
+      notes.push(
+        `${file2} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`
+      );
+    }
+  }
+  return notes;
+}
 async function detectFeature(projectDir2, name, version2, configuredLocales) {
   const base = join10(projectDir2, "src", "features", name);
   const locales2 = [];
@@ -23015,6 +23040,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasMailTransport: await exists2(join10(base, "mail-transport.ts")),
     hasSignup: await exists2(join10(base, "signup.ts")),
     hasSignupServer: await exists2(join10(base, "signup.server.ts")),
+    hasWorkflows: await exportsWorkflows(base),
     version: version2,
     hasComponents: await exists2(join10(base, "components.ts")),
     locales: locales2
@@ -23142,7 +23168,10 @@ async function generate(projectDir2) {
   return {
     changed: changed.map((p) => p.file),
     skillLinks,
-    notes: navIcons.notes
+    notes: [
+      ...navIcons.notes,
+      ...await unregisteredWorkflowsNotes(projectDir2, features)
+    ]
   };
 }
 
@@ -32598,7 +32627,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.49.0"
+  version: "0.50.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

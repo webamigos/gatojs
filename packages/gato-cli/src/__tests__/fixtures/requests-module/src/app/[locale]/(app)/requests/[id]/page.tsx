@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArchiveRequestButton } from "@/features/requests/components/archive-request-button";
 import { ArchivedNotice } from "@/features/requests/components/archived-notice";
 import { EditRequestForm } from "@/features/requests/components/edit-request-form";
+import { RequestSummary } from "@/features/requests/components/request-summary";
 import { requestWorkflow } from "@/features/requests/request-workflow";
 import { restoreRequestCommand } from "@/features/requests/services/commands/restore-request-command";
 import { transitionRequestCommand } from "@/features/requests/services/commands/transition-request-command";
@@ -80,6 +81,12 @@ export default async function RequestPage({ params }: RequestPageProps) {
                   recordLabel={request.number}
                   status={request.status}
                   transitions={transitions}
+                  summary={
+                    <RequestSummary
+                      title={request.title}
+                      amount={request.amount}
+                    />
+                  }
                 />
               )}
               {canArchive && archivedAt === null && (
