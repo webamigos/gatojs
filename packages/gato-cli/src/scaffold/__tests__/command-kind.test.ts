@@ -678,8 +678,8 @@ describe("gato new command: refusals", () => {
 
   it("refuses an unknown command kind with the list of kinds and writes nothing", async () => {
     await expectRefusal(
-      ["command", "notes", "create-note", "--kind", "archive"],
-      '--kind "archive": use one of create, update, delete, custom',
+      ["command", "notes", "create-note", "--kind", "approve"],
+      '--kind "approve": use one of create, update, delete, archive, restore, custom',
     );
   });
 
@@ -704,7 +704,7 @@ describe("gato new command: refusals", () => {
 describe("usage of new command", () => {
   it("the usage lists the command kind with its options", () => {
     expect(usage().split("\n")).toContain(
-      "  npx gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
+      "  npx gato new command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]",
     );
   });
 

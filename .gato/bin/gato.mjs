@@ -21451,7 +21451,8 @@ var SUPPORTED_GATO_FORMATS = [
   24,
   25,
   26,
-  27
+  27,
+  28
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21480,7 +21481,8 @@ var SUPPORTED_BASE_FORMATS = [
   24,
   25,
   26,
-  27
+  27,
+  28
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21814,6 +21816,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
   const withSignup = modules.filter((m) => m.hasSignup === true);
   const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
+  const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
   const signupFieldEntries = withSignup.map(
     (m) => entry(m, identifier(m.name, "SignupFields"))
   );
@@ -21855,7 +21858,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21957,6 +21960,12 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
       "signupHandlers",
       withSignupServer.map(
         (m) => entry(m, identifier(m.name, "SignupHandler"))
+      )
+    ),
+    enabledModuleList(
+      "moduleWorkflows",
+      withWorkflows.map(
+        (m) => entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`)
       )
     ),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
@@ -22985,6 +22994,22 @@ async function detectAuth(base, name) {
   }
   return { hasAuth: true, hasAuthPlugins };
 }
+async function exportsWorkflows(base) {
+  const source = await readIfExists4(join10(base, "workflows.ts"));
+  return source !== null && exportsValue(tokenize(source), "workflows");
+}
+async function unregisteredWorkflowsNotes(projectDir2, features) {
+  const notes = [];
+  for (const { name, hasWorkflows } of features) {
+    const file2 = `src/features/${name}/workflows.ts`;
+    if (!hasWorkflows && await exists2(join10(projectDir2, file2))) {
+      notes.push(
+        `${file2} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`
+      );
+    }
+  }
+  return notes;
+}
 async function detectFeature(projectDir2, name, version2, configuredLocales) {
   const base = join10(projectDir2, "src", "features", name);
   const locales2 = [];
@@ -23015,6 +23040,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasMailTransport: await exists2(join10(base, "mail-transport.ts")),
     hasSignup: await exists2(join10(base, "signup.ts")),
     hasSignupServer: await exists2(join10(base, "signup.server.ts")),
+    hasWorkflows: await exportsWorkflows(base),
     version: version2,
     hasComponents: await exists2(join10(base, "components.ts")),
     locales: locales2
@@ -23142,7 +23168,10 @@ async function generate(projectDir2) {
   return {
     changed: changed.map((p) => p.file),
     skillLinks,
-    notes: navIcons.notes
+    notes: [
+      ...navIcons.notes,
+      ...await unregisteredWorkflowsNotes(projectDir2, features)
+    ]
   };
 }
 
@@ -29198,10 +29227,10 @@ function usage() {
     `  ${GATO_COMMAND} generate`,
     `  ${GATO_COMMAND} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${GATO_COMMAND} new feature <name> [--icon <lucide-name>] [--no-page]`,
-    `  ${GATO_COMMAND} new model <feature> <Name> [--table <name>]`,
+    `  ${GATO_COMMAND} new model <feature> <Name> [--table <name>] [--archivable] [--archive-reason]`,
     `  ${GATO_COMMAND} new page <feature> <path> [--query <name>]`,
     `  ${GATO_COMMAND} new query <feature> <name> [--kind list|get] [--model <Name>]`,
-    `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]`,
+    `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]`,
     `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
@@ -29685,6 +29714,30 @@ async function runNew(input2) {
   return outcome;
 }
 
+// src/scaffold/identifiers.ts
+import { Script } from "node:vm";
+var IMPORT_SPECIFIERS = /^import (?:type )?\{([^}]*)\} from /gm;
+var DECLARATION = /^(?:export )?(?:async )?(?:const|function|type) (\w+)/gm;
+function isDeclarable(name) {
+  try {
+    new Script(`"use strict"; async () => { let ${name}; };`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function importedNames(source) {
+  return [...source.matchAll(IMPORT_SPECIFIERS)].flatMap(
+    ([, specifiers]) => specifiers.split(",").flatMap((specifier) => specifier.trim().split(" ").slice(-1)).filter((name) => name !== "")
+  );
+}
+function topLevelNames(source) {
+  return [
+    ...importedNames(source),
+    ...[...source.matchAll(DECLARATION)].map(([, name]) => name)
+  ];
+}
+
 // src/scaffold/templates/print-width.ts
 var PRINT_WIDTH = 80;
 function fitsPrintWidth(text) {
@@ -29872,12 +29925,45 @@ function snakePlural(model) {
 function relationFieldName(model) {
   return modelCamel(pluralPascal(model));
 }
+var NAME_WIDTH = 14;
+var ORGANIZATION_COLUMN = [
+  "organizationId",
+  "String",
+  '@map("organization_id") @db.Uuid'
+];
+var COLUMNS = [
+  ["id", "String", "@id @default(uuid(7)) @db.Uuid"],
+  ORGANIZATION_COLUMN,
+  [
+    "createdAt",
+    "DateTime",
+    '@default(now()) @map("created_at") @db.Timestamptz'
+  ],
+  ["updatedAt", "DateTime", '@updatedAt @map("updated_at") @db.Timestamptz']
+];
+var ARCHIVE_COLUMNS = [
+  ["archivedAt", "DateTime?", '@map("archived_at") @db.Timestamptz'],
+  ["archivedById", "String?", '@map("archived_by_id") @db.Uuid']
+];
+var ARCHIVE_REASON_COLUMN = [
+  "archiveReason",
+  "String?",
+  '@map("archive_reason")'
+];
+function alignedColumns(columns) {
+  const typeWidth = Math.max(...columns.map(([, type]) => type.length));
+  return columns.map(
+    ([name, type, attributes]) => `  ${name.padEnd(NAME_WIDTH)} ${type.padEnd(typeWidth)} ${attributes}`
+  ).join("\n");
+}
 function modelTemplate(input2) {
+  const columns = [
+    ...COLUMNS,
+    ...input2.archivable === true ? ARCHIVE_COLUMNS : [],
+    ...input2.archiveReason === true ? [ARCHIVE_REASON_COLUMN] : []
+  ];
   return `model ${input2.model} {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+${alignedColumns(columns)}
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -29964,19 +30050,21 @@ function pagePathProblem(path2) {
 var EVENT_PARTICIPLES = {
   create: "created",
   update: "updated",
-  delete: "deleted"
+  delete: "deleted",
+  archive: "archived",
+  restore: "restored"
 };
+function modelEventName(feature, kind, model) {
+  const subject = modelKebab(model);
+  const participle = EVENT_PARTICIPLES[kind];
+  return [subject, `${subject}s`, `${subject}es`].includes(feature) ? `${feature}.${participle}` : `${feature}.${subject}-${participle}`;
+}
 function commandEventName(input2) {
   const { feature, kind, model, event } = input2;
   if (event !== void 0) {
     return event;
   }
-  if (kind === "custom" || model === null) {
-    return null;
-  }
-  const subject = modelKebab(model);
-  const participle = EVENT_PARTICIPLES[kind];
-  return [subject, `${subject}s`, `${subject}es`].includes(feature) ? `${feature}.${participle}` : `${feature}.${subject}-${participle}`;
+  return kind === "custom" || model === null ? null : modelEventName(feature, kind, model);
 }
 function eventNameProblem(feature, event) {
   const prefix = `${feature}.`;
@@ -30069,6 +30157,60 @@ function requiredColumns(block, knownModels) {
   return block.fields.filter(
     ({ name, type, attributes }) => !FIXED_COLUMNS.includes(name) && !type.endsWith("?") && !type.endsWith("[]") && !attributes.includes("@default") && !attributes.includes("@updatedAt") && !knownModels.includes(type)
   ).map(({ name }) => name);
+}
+function columnType(block, column) {
+  return block.fields.find(({ name }) => name === column)?.type ?? null;
+}
+function hasArchiveFilter(block) {
+  return columnType(block, "archivedAt") === "DateTime?" && columnType(block, "archivedById") !== null;
+}
+function missingArchiveColumns(block) {
+  return [ORGANIZATION_COLUMN, ...ARCHIVE_COLUMNS].filter(([name, type]) => columnType(block, name) !== type).map((column) => column.join(" "));
+}
+function hasArchiveReason(block) {
+  return columnType(block, "archiveReason") === "String?";
+}
+
+// src/scaffold/source-text.ts
+var REGULAR_EXPRESSION2 = /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
+var TEXT_OR_COMMENT = new RegExp(
+  [
+    /\/\/[^\n]*/,
+    /\/\*[\s\S]*?\*\//,
+    REGULAR_EXPRESSION2,
+    /"(?:\\.|[^"\\\n])*"/,
+    /'(?:\\.|[^'\\\n])*'/,
+    /`(?:\\[\s\S]|[^`\\])*`/
+  ].map(({ source }) => source).join("|"),
+  "g"
+);
+function withoutText(source) {
+  return source.replaceAll(
+    TEXT_OR_COMMENT,
+    (found) => found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"')
+  );
+}
+function splitUntilClosed(code, start, marks) {
+  const parts = [];
+  let depth = 0;
+  let partStart = start;
+  for (let index = start; index < code.length; index += 1) {
+    const character = code[index];
+    const closes = marks.closing.includes(character);
+    if (closes && depth === 0) {
+      parts.push({ start: partStart, text: code.slice(partStart, index) });
+      return { parts, end: index };
+    }
+    if (closes) {
+      depth -= 1;
+    } else if (marks.opening.includes(character)) {
+      depth += 1;
+    } else if (character === marks.separator && depth === 0) {
+      parts.push({ start: partStart, text: code.slice(partStart, index) });
+      partStart = index + 1;
+    }
+  }
+  return null;
 }
 
 // src/scaffold/templates/query.ts
@@ -30290,24 +30432,60 @@ ${notFound(key)}
 ${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: { id } };
   },`;
 }
-function deleteRun(model, { key, resultType, event }) {
+var ANY_ARCHIVE_STATE_WHERE = [
+  "where: {",
+  "  id,",
+  "  organizationId: context.organizationId,",
+  "  archivedAt: anyArchiveState,",
+  "},"
+];
+function deleteRun(model, archivable, { key, resultType, event }) {
   const parameters = ["{ id }", "context", ...emitParameter(event)];
   return `${runHead(parameters, resultType)}
-${awaitedCall("const { count }", `${prismaDelegate(model)}.deleteMany`, [
-    "where: { id, organizationId: context.organizationId },"
-  ])}
+${awaitedCall(
+    "const { count }",
+    `${prismaDelegate(model)}.deleteMany`,
+    archivable ? ANY_ARCHIVE_STATE_WHERE : ["where: { id, organizationId: context.organizationId },"]
+  )}
 ${notFound(key)}
 ${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: null };
   },`;
 }
-function runProperty(kind, model, names) {
+function runProperty({ kind, archivable = false }, model, names) {
   if (model === null) {
     return customRun(names);
   }
   if (kind === "create") {
     return createRun(model, names);
   }
-  return kind === "update" ? updateRun(model, names) : deleteRun(model, names);
+  return kind === "update" ? updateRun(model, names) : deleteRun(model, archivable, names);
+}
+function commandProperties(input2) {
+  const { feature, permission, event } = input2;
+  const key = `${feature}.${input2.name}`;
+  return [
+    `  key: "${key}",`,
+    `  module: "${feature}",`,
+    '  access: "module",',
+    ...permission === null ? [] : [stringProperty("permission", `"${permission}"`)],
+    `  input: ${input2.schema},`,
+    stringProperty("failureCode", `"${key}-failed"`),
+    stringProperty("deniedCode", `"${input2.deniedCode}"`),
+    firstFitting(
+      [`  invalidInputCode: () => "${input2.invalidInputCode}",`],
+      `  invalidInputCode: () =>
+    "${input2.invalidInputCode}",`
+    ),
+    ...event === null ? [] : [arrayProperty("events", [JSON.stringify(event)])]
+  ].join("\n");
+}
+function commandFunction(name, resultType) {
+  return `export async function ${commandExportName(name)}(
+  input: unknown,
+  confirmation?: unknown,
+): Promise<${resultType}> {
+${callStatement("  ", "return runCommand", [camelCase(name), "input", "confirmation"])}
+}`;
 }
 function commandTemplate(input2) {
   const names = {
@@ -30323,13 +30501,10 @@ function commandTemplate(input2) {
   const returnsId = model !== null && input2.kind !== "delete";
   const failureImport = findsRow ? 'import { failure } from "@/shared/lib/commands/command-errors";\n' : "";
   const prismaImport = model === null ? "" : 'import { prisma } from "@/shared/lib/prisma";\n';
-  const permission = input2.permission === null ? "" : `${stringProperty("permission", `"${input2.permission}"`)}
-`;
-  const events = input2.event === null ? "" : `${arrayProperty("events", [JSON.stringify(input2.event)])}
-`;
+  const archiveImport = input2.kind === "delete" && input2.archivable === true ? 'import { anyArchiveState } from "@/shared/lib/archive/archive-state";\n' : "";
   return `"use server";
 
-${failureImport}import { defineCommand } from "@/shared/lib/commands/define-command";
+${archiveImport}${failureImport}import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 ${prismaImport}import type { OperationResult } from "@/shared/types/common";
 import { ${schema} } from "../../contracts/${input2.feature}.schemas";
@@ -30337,69 +30512,148 @@ import { ${schema} } from "../../contracts/${input2.feature}.schemas";
 ${resultTypeAlias(resultType, returnsId)}
 
 const ${command} = defineCommand({
-  key: "${key}",
-  module: "${input2.feature}",
-  access: "module",
-${permission}  input: ${schema},
-${stringProperty("failureCode", `"${key}-failed"`)}
-${stringProperty("deniedCode", `"${key}-denied"`)}
-${firstFitting(
-    [`  invalidInputCode: () => "${key}-invalid",`],
-    `  invalidInputCode: () =>
-    "${key}-invalid",`
-  )}
-${events}${runProperty(input2.kind, model, names)}
+${commandProperties({
+    feature: input2.feature,
+    name: input2.name,
+    permission: input2.permission,
+    schema,
+    deniedCode: `${key}-denied`,
+    invalidInputCode: `${key}-invalid`,
+    event: input2.event
+  })}
+${runProperty(input2, model, names)}
 });
 
-export async function ${commandExportName(input2.name)}(
-  input: unknown,
-  confirmation?: unknown,
-): Promise<${resultType}> {
-${callStatement("  ", "return runCommand", [command, "input", "confirmation"])}
-}
+${commandFunction(input2.name, resultType)}
 `;
 }
 
-// src/scaffold/source-text.ts
-var REGULAR_EXPRESSION2 = /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
-var TEXT_OR_COMMENT = new RegExp(
-  [
-    /\/\/[^\n]*/,
-    /\/\*[\s\S]*?\*\//,
-    REGULAR_EXPRESSION2,
-    /"(?:\\.|[^"\\\n])*"/,
-    /'(?:\\.|[^'\\\n])*'/,
-    /`(?:\\[\s\S]|[^`\\])*`/
-  ].map(({ source }) => source).join("|"),
-  "g"
-);
-function withoutText(source) {
-  return source.replaceAll(
-    TEXT_OR_COMMENT,
-    (found) => found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"')
+// src/scaffold/templates/archive.ts
+var ARCHIVE_REASONS = ["required", "optional"];
+var ARCHIVE_EVENT_IMPORT = {
+  name: "archiveEvent",
+  from: "@/shared/lib/archive/archive.schemas"
+};
+var ARCHIVE_RUNNERS = {
+  archive: "runArchive",
+  restore: "runRestore"
+};
+var ARCHIVED_VIEW_ADVICE = "Lists leave out archived records: query them with archivedAt: archivedOnly from @/shared/lib/archive/archive-state and switch the view with ArchivedFilter from @/shared/components/archive/archived-filter";
+var REASON_PROPERTY = /\breason:\s*("+)/;
+function archiveDefinitionName(model) {
+  return `${modelCamel(model)}Archive`;
+}
+function archiveDefinitionFile(model) {
+  return `${modelKebab(model)}-archive`;
+}
+function archiveDefinitionTemplate(input2) {
+  const { feature, model, reason } = input2;
+  const head = `export const ${archiveDefinitionName(model)} =`;
+  const properties = [
+    `key: "${feature}.${modelKebab(model)}",`,
+    `model: "${model}",`,
+    ...reason === null ? [] : [`reason: "${reason}",`]
+  ];
+  const nested = indented(properties, "    ");
+  const call = `${head} defineArchive(`;
+  const broken = fitsPrintWidth(call) ? `${call}
+  {
+${nested}
+  },
+);` : `${head}
+  defineArchive({
+${nested}
+  });`;
+  const statement2 = fitsPrintWidth(`${call}{`) ? `${call}{
+${indented(properties, "  ")}
+});` : broken;
+  return `import { defineArchive } from "@/shared/lib/archive/define-archive";
+
+${statement2}
+`;
+}
+function definedArchiveReason(definition) {
+  const match = REASON_PROPERTY.exec(withoutText(definition));
+  if (match === null) {
+    return null;
+  }
+  const end = match.index + match[0].length;
+  const text = definition.slice(end - match[1].length + 1, end - 1);
+  return ARCHIVE_REASONS.find((reason) => reason === text) ?? null;
+}
+function emitArguments(event) {
+  return [JSON.stringify(event), "{ recordId }", "{ tx }"];
+}
+function emitCall(event, indent2) {
+  const [name, payload, options] = emitArguments(event);
+  return firstFitting(
+    [`${indent2}emit(${name}, ${payload}, ${options}),`],
+    `${indent2}emit(
+${indent2}  ${name},
+${indent2}  ${payload},
+${indent2}  ${options},
+${indent2}),`
   );
 }
-function splitUntilClosed(code, start, marks) {
-  const parts = [];
-  let depth = 0;
-  let partStart = start;
-  for (let index = start; index < code.length; index += 1) {
-    const character = code[index];
-    const closes = marks.closing.includes(character);
-    if (closes && depth === 0) {
-      parts.push({ start: partStart, text: code.slice(partStart, index) });
-      return { parts, end: index };
-    }
-    if (closes) {
-      depth -= 1;
-    } else if (marks.opening.includes(character)) {
-      depth += 1;
-    } else if (character === marks.separator && depth === 0) {
-      parts.push({ start: partStart, text: code.slice(partStart, index) });
-      partStart = index + 1;
-    }
+function archiveRun(kind, definition, event) {
+  const runner = ARCHIVE_RUNNERS[kind];
+  const callback = "(tx, { recordId }) =>";
+  const huggedHead = `    ${runner}(${definition}, context, input, ${callback}`;
+  const brokenHead = `    ${runner}(
+      ${definition},
+      context,
+      input,
+      ${callback}`;
+  const inlineEmit = `emit(${emitArguments(event).join(", ")}),`;
+  const call = fitsPrintWidth(huggedHead) ? `${huggedHead}
+${emitCall(event, "      ")}` : firstFitting(
+    [`${brokenHead} ${inlineEmit}`],
+    `${brokenHead}
+${emitCall(event, "        ")}`
+  );
+  return `  run: (input, context, emit) =>
+${call}
+    ),`;
+}
+function archiveCommandTemplate(input2) {
+  const { feature, name, kind, model, permission, event } = input2;
+  const definition = archiveDefinitionName(model);
+  const resultType = "OperationResult<ArchivedRecord>";
+  return `"use server";
+
+import {
+  archiveInputSchema,
+  type ArchivedRecord,
+} from "@/shared/lib/archive/archive.schemas";
+import { ${ARCHIVE_RUNNERS[kind]} } from "@/shared/lib/archive/run-archive";
+import { defineCommand } from "@/shared/lib/commands/define-command";
+import { runCommand } from "@/shared/lib/commands/run-command";
+import type { OperationResult } from "@/shared/types/common";
+import { ${definition} } from "../../${archiveDefinitionFile(model)}";
+
+const ${camelCase(name)} = defineCommand({
+${commandProperties({
+    feature,
+    name,
+    permission,
+    event,
+    schema: "archiveInputSchema",
+    deniedCode: "core.denied",
+    invalidInputCode: "core.invalid-input"
+  })}
+${archiveRun(kind, definition, event)}
+});
+
+${commandFunction(name, resultType)}
+`;
+}
+function archiveButtonStep(kind, name, reason) {
+  const action = `action={${commandExportName(name)}}`;
+  if (kind === "restore") {
+    return `Show RestoreButton from @/shared/components/archive/restore-button with ${action}. ${ARCHIVED_VIEW_ADVICE}`;
   }
-  return null;
+  const step = `Show ArchiveButton from @/shared/components/archive/archive-button with ${action}`;
+  return reason === null ? step : `${step} and reason="${reason}"`;
 }
 
 // src/scaffold/templates/contracts.ts
@@ -30477,9 +30731,6 @@ function withImports(source, imports) {
     (existing) => `${existing}${missing.join("")}`
   );
 }
-function withZodImport(source) {
-  return withImports(source, [ZOD_IMPORT]);
-}
 function addInputSchema(previous, input2) {
   const imports = input2.withId ? [ZOD_IMPORT, ID_SCHEMA_IMPORT] : [ZOD_IMPORT];
   const statement2 = schemaStatement(input2.schemaName, input2.withId);
@@ -30544,12 +30795,12 @@ ${onNextLine}`
   );
 }
 function addEventSchema(previous, input2) {
-  const { path: path2, name, fields } = input2;
+  const { path: path2, name } = input2;
   const key = `  ${JSON.stringify(name)}:`;
-  const entry2 = eventEntry(key, fields);
+  const [entry2, schemaImport] = "shared" in input2 ? [stringProperty(JSON.stringify(name), input2.shared.name), input2.shared] : [eventEntry(key, input2.fields), ZOD_IMPORT];
   if (previous === null) {
     return {
-      next: `import { z } from "zod";
+      next: `${importLine(schemaImport)}
 import { defineEvents } from "@/shared/lib/events/define-events";
 
 ${EVENTS_START}
@@ -30572,7 +30823,7 @@ ${EVENTS_END}
     };
   }
   lines2.splice(end, 0, entry2);
-  return { next: withZodImport(lines2.join("\n")) };
+  return { next: withImports(lines2.join("\n"), [schemaImport]) };
 }
 
 // src/scaffold/templates/extension-points.ts
@@ -30719,13 +30970,81 @@ async function bindModel(projectDir2, input2) {
   return { block: own2[0], knownModels };
 }
 
+// src/scaffold/kinds/archive-definition.ts
+function reasonOptionProblem(kind, reason) {
+  if (reason === void 0) {
+    return null;
+  }
+  if (kind !== "archive") {
+    return "--reason is only for --kind archive";
+  }
+  return ARCHIVE_REASONS.some((known) => known === reason) ? null : `--reason "${reason}": use one of ${ARCHIVE_REASONS.join(", ")}`;
+}
+async function planArchiveDefinition(projectDir2, input2) {
+  const { feature, block, reason } = input2;
+  const model = block.name;
+  const path2 = `src/features/${feature}/${archiveDefinitionFile(model)}.ts`;
+  const reasonColumn = hasArchiveReason(block);
+  if (reason !== void 0 && !reasonColumn) {
+    return {
+      problem: `Model ${model} has no column archiveReason; add archiveReason String? @map("archive_reason") to it`
+    };
+  }
+  const previous = await readOptional3(projectDir2, path2);
+  if (previous !== null) {
+    return reason === void 0 ? {
+      model,
+      reason: definedArchiveReason(previous),
+      change: fileChange(path2, previous, previous)
+    } : { problem: `${path2} already exists; set reason there` };
+  }
+  const written = reason ?? (reasonColumn ? "optional" : null);
+  return {
+    model,
+    reason: written,
+    change: fileChange(
+      path2,
+      null,
+      archiveDefinitionTemplate({ feature, model, reason: written })
+    )
+  };
+}
+
+// src/scaffold/kinds/command-name.ts
+var COMMAND_PARAMETERS = ["input", "confirmation"];
+function commandNameProblem(request, generated) {
+  const { feature, name, kind } = request;
+  const { model, names: generatedNames } = generated;
+  const constant = camelCase(name);
+  const names = [...generatedNames, ...COMMAND_PARAMETERS];
+  const taken = isDeclarable(constant) ? names.find((used, index) => names.indexOf(used) !== index) : constant;
+  if (taken === void 0) {
+    return null;
+  }
+  const suggestion = model === null ? `${name}-${feature}` : `${kind}-${modelKebab(model)}`;
+  return `Command name "${name}" clashes with ${taken}, which already has a meaning in the generated code; choose another name such as ${suggestion}`;
+}
+
 // src/scaffold/kinds/command.ts
-var COMMAND_KINDS = ["create", "update", "delete", "custom"];
+var COMMAND_KINDS = [
+  "create",
+  "update",
+  "delete",
+  "archive",
+  "restore",
+  "custom"
+];
 var SOURCE_LOCALE3 = "en";
 var SHORTENED_ENDING = "...";
+function isArchiveRequest(request) {
+  return request.kind === "archive" || request.kind === "restore";
+}
+function failedMessage(name) {
+  return { [`${name}-failed`]: `Could not ${name.replaceAll("-", " ")}` };
+}
 function errorMessages(request, model) {
   const messages = {
-    [`${request.name}-failed`]: `Could not ${request.name.replaceAll("-", " ")}`,
+    ...failedMessage(request.name),
     [`${request.name}-denied`]: "You do not have access to this action",
     [`${request.name}-invalid`]: "Check the entered data"
   };
@@ -30734,22 +31053,35 @@ function errorMessages(request, model) {
   }
   return messages;
 }
-async function resolveModel(facts, request) {
-  if (request.kind === "custom") {
-    return { model: null };
-  }
-  const binding = await bindModel(facts.projectDir, {
-    feature: request.feature,
-    requested: request.model,
-    noModelProblem: `Feature ${request.feature} has no model; run: ${GATO_COMMAND} new model ${request.feature} <Name>, or use --kind custom`
+function bindCommandModel(facts, { feature, model }) {
+  return bindModel(facts.projectDir, {
+    feature,
+    requested: model,
+    noModelProblem: `Feature ${feature} has no model; run: ${GATO_COMMAND} new model ${feature} <Name>, or use --kind custom`
   });
+}
+async function resolveRowModel(facts, request) {
+  if (request.kind === "custom") {
+    return { block: null };
+  }
+  const binding = await bindCommandModel(facts, request);
+  if ("problem" in binding || request.kind === "delete") {
+    return binding;
+  }
+  const { block, knownModels } = binding;
+  const required2 = requiredColumns(block, knownModels);
+  return required2.length === 0 ? { block } : {
+    problem: `Model ${block.name} has required columns: ${required2.join(", ")}. Use --kind custom, or write the command by hand`
+  };
+}
+async function resolveArchivableModel(facts, request) {
+  const binding = await bindCommandModel(facts, request);
   if ("problem" in binding) {
     return binding;
   }
-  const { name } = binding.block;
-  const required2 = request.kind === "delete" ? [] : requiredColumns(binding.block, binding.knownModels);
-  return required2.length === 0 ? { model: name } : {
-    problem: `Model ${name} has required columns: ${required2.join(", ")}. Use --kind custom, or write the command by hand`
+  const missing = missingArchiveColumns(binding.block);
+  return missing.length === 0 ? binding : {
+    problem: `Model ${binding.block.name} is not archivable; it needs ${missing.join(" and ")}`
   };
 }
 function shortened(description) {
@@ -30768,23 +31100,15 @@ function eventDescription(feature, model, name) {
     )
   );
 }
-async function planEvent(facts, request, model) {
-  const { feature, kind } = request;
-  const name = commandEventName({ feature, kind, model, event: request.event });
-  if (name === null) {
-    return null;
-  }
+async function planEvent(facts, input2) {
+  const { feature, name, model } = input2;
   const nameProblem = eventNameProblem(feature, name);
   if (nameProblem !== null) {
     return { problem: nameProblem };
   }
   const path2 = `src/features/${feature}/events.ts`;
   const previous = await readOptional3(facts.projectDir, path2);
-  const schema = addEventSchema(previous, {
-    path: path2,
-    name,
-    fields: model === null ? {} : { [eventIdField(model)]: "z.string()" }
-  });
+  const schema = addEventSchema(previous, { path: path2, name, ...input2.schema });
   return "problem" in schema ? schema : {
     name,
     description: eventDescription(feature, model, name),
@@ -30795,13 +31119,129 @@ async function planEvent(facts, request, model) {
 function commandsRefusal(modulePath, problem) {
   return `Cannot edit commands in ${modulePath}; ${problem}`;
 }
-function problemOf(result) {
-  return result !== null && "problem" in result ? String(result.problem) : null;
+function problemsOf(...results) {
+  return results.flatMap(
+    (result) => "problem" in result ? [String(result.problem)] : []
+  );
 }
-function customEventAdvice({ feature }) {
-  return [
-    `If the command writes data, declare an event in src/features/${feature}/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.`
-  ];
+function customEventAdvice(feature) {
+  return `If the command writes data, declare an event in src/features/${feature}/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.`;
+}
+function commandPath({ feature, name }) {
+  return `src/features/${feature}/services/commands/${name}-command.ts`;
+}
+async function planArchiveCommand(facts, request) {
+  const { feature, name, kind } = request;
+  const resolved = await resolveArchivableModel(facts, request);
+  if ("problem" in resolved) {
+    return { problems: [resolved.problem] };
+  }
+  const { block } = resolved;
+  const model = block.name;
+  const definition = await planArchiveDefinition(facts.projectDir, {
+    feature,
+    block,
+    reason: request.reason
+  });
+  const event = await planEvent(facts, {
+    feature,
+    name: request.event ?? modelEventName(feature, kind, model),
+    model,
+    schema: { shared: ARCHIVE_EVENT_IMPORT }
+  });
+  if ("problem" in definition || "problem" in event) {
+    return { problems: problemsOf(definition, event) };
+  }
+  const template = archiveCommandTemplate({
+    feature,
+    name,
+    kind,
+    model,
+    permission: request.permission ?? null,
+    event: event.name
+  });
+  const nameProblem = commandNameProblem(request, {
+    model,
+    names: topLevelNames(template)
+  });
+  if (nameProblem !== null) {
+    return { problems: [nameProblem] };
+  }
+  return {
+    event,
+    source: {
+      changes: [
+        fileChange(commandPath(request), null, template),
+        definition.change
+      ],
+      messages: failedMessage(name),
+      nextSteps: [archiveButtonStep(kind, name, definition.reason)]
+    }
+  };
+}
+async function planRowCommand(facts, request) {
+  const { feature, name, kind } = request;
+  const resolved = await resolveRowModel(facts, request);
+  if ("problem" in resolved) {
+    return { problems: [resolved.problem] };
+  }
+  const { block } = resolved;
+  const model = block?.name ?? null;
+  const eventName = commandEventName({
+    feature,
+    kind,
+    model,
+    event: request.event
+  });
+  const event = eventName === null ? null : await planEvent(facts, {
+    feature,
+    name: eventName,
+    model,
+    schema: {
+      fields: model === null ? {} : { [eventIdField(model)]: "z.string()" }
+    }
+  });
+  if (event !== null && "problem" in event) {
+    return { problems: [event.problem] };
+  }
+  const template = commandTemplate({
+    feature,
+    name,
+    kind,
+    model,
+    archivable: block !== null && hasArchiveFilter(block),
+    permission: request.permission ?? null,
+    event: event?.name ?? null
+  });
+  const nameProblem = commandNameProblem(request, {
+    model,
+    names: [...topLevelNames(template), ID_SCHEMA_IMPORT.name]
+  });
+  if (nameProblem !== null) {
+    return { problems: [nameProblem] };
+  }
+  const schemasPath = `src/features/${feature}/contracts/${feature}.schemas.ts`;
+  const previousSchemas = await readOptional3(facts.projectDir, schemasPath);
+  return {
+    event,
+    source: {
+      changes: [
+        fileChange(commandPath(request), null, template),
+        fileChange(
+          schemasPath,
+          previousSchemas,
+          addInputSchema(previousSchemas, {
+            schemaName: commandSchemaName(name),
+            withId: kind === "update" || kind === "delete"
+          })
+        )
+      ],
+      messages: errorMessages(request, model),
+      nextSteps: [
+        event === null ? customEventAdvice(feature) : `Add the fields a subscriber needs to ${event.name} in ${event.path}`
+      ]
+    }
+  };
 }
 async function localeChanges(facts, featureDir, messages) {
   const changes = [];
@@ -30822,21 +31262,24 @@ async function localeChanges(facts, featureDir, messages) {
 }
 var commandKind = {
   name: "command",
-  usage: "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
+  usage: "command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]",
   positionals: ["feature", "name"],
   options: {
     kind: { type: "string", default: "create" },
     model: { type: "string" },
     permission: { type: "string" },
-    event: { type: "string" }
+    event: { type: "string" },
+    reason: { type: "string" }
   },
   async plan({ facts, positionals, values }) {
     const [feature, name] = positionals;
     const kind = String(values.kind);
+    const reason = values.reason;
     const nameProblems = [
       await existingFeatureNameProblem(feature, facts),
       kebabNameProblem("Command", name),
-      kindProblem(kind, COMMAND_KINDS)
+      kindProblem(kind, COMMAND_KINDS),
+      reasonOptionProblem(kind, reason)
     ].filter((problem) => problem !== null);
     if (nameProblems.length > 0) {
       return { refused: nameProblems };
@@ -30847,7 +31290,8 @@ var commandKind = {
       kind,
       model: values.model,
       permission: values.permission,
-      event: values.event
+      event: values.event,
+      reason
     };
     const key = `${feature}.${name}`;
     const featureDir = `src/features/${feature}`;
@@ -30858,8 +31302,7 @@ var commandKind = {
         refused: [commandsRefusal(modulePath, commandKeyProblem(key))]
       };
     }
-    const resolved = await resolveModel(facts, request);
-    const event = "problem" in resolved ? null : await planEvent(facts, request, resolved.model);
+    const planned2 = isArchiveRequest(request) ? await planArchiveCommand(facts, request) : await planRowCommand(facts, request);
     const moduleEdit = addCommandKey(moduleSource, key);
     const permission = permissionProblem({
       feature,
@@ -30868,52 +31311,25 @@ var commandKind = {
       modulePath,
       subject: "command"
     });
-    if ("problem" in resolved || "problem" in moduleEdit || event !== null && "problem" in event || permission !== null) {
-      const moduleProblem = problemOf(moduleEdit);
+    if ("problems" in planned2 || "problem" in moduleEdit || permission !== null) {
       return {
         refused: [
-          permission,
-          problemOf(resolved),
-          moduleProblem === null ? null : commandsRefusal(modulePath, moduleProblem),
-          problemOf(event)
-        ].filter((problem) => problem !== null)
+          ...permission === null ? [] : [permission],
+          ..."problem" in moduleEdit ? [commandsRefusal(modulePath, moduleEdit.problem)] : [],
+          ..."problems" in planned2 ? planned2.problems : []
+        ]
       };
     }
-    const { model } = resolved;
-    const schemasPath = `${featureDir}/contracts/${feature}.schemas.ts`;
+    const { source, event } = planned2;
     const catalogPath = `${featureDir}/extension-points.json`;
-    const previousSchemas = await readOptional3(facts.projectDir, schemasPath);
     const previousCatalog = await readOptionalJson(
       facts.projectDir,
       catalogPath
     );
-    const locales2 = await localeChanges(
-      facts,
-      featureDir,
-      errorMessages(request, model)
-    );
+    const locales2 = await localeChanges(facts, featureDir, source.messages);
     const exportName = commandExportName(name);
     const { creates, edits } = mergeChanges([
-      fileChange(
-        `${featureDir}/services/commands/${name}-command.ts`,
-        null,
-        commandTemplate({
-          feature,
-          name,
-          kind: request.kind,
-          model,
-          permission: request.permission ?? null,
-          event: event?.name ?? null
-        })
-      ),
-      fileChange(
-        schemasPath,
-        previousSchemas,
-        addInputSchema(previousSchemas, {
-          schemaName: commandSchemaName(name),
-          withId: request.kind === "update" || request.kind === "delete"
-        })
-      ),
+      ...source.changes,
       ...event === null ? [] : [event.change],
       fileChange(modulePath, moduleSource, moduleEdit.next),
       fileChange(
@@ -30933,12 +31349,7 @@ var commandKind = {
       problems: [],
       skipped: locales2.skipped,
       toTranslate: locales2.toTranslate,
-      nextSteps: [
-        ...event === null ? customEventAdvice(request) : [
-          `Add the fields a subscriber needs to ${event.name} in ${event.path}`
-        ],
-        "npm run verify"
-      ],
+      nextSteps: [...source.nextSteps, "npm run verify"],
       tests: [
         isolationTestHint(feature, exportName),
         {
@@ -31026,21 +31437,12 @@ ${nav}  routePrefixes: ["/${input2.feature}"],
 }
 
 // src/scaffold/templates/page.ts
-import { Script } from "node:vm";
 var PRINT_WIDTH2 = 80;
 var LOCALE = "locale";
 var PARAMS = "params";
 var TRANSLATE = "t";
 var ROWS = "rows";
 var PAGE_LOCALS = [LOCALE, PARAMS, TRANSLATE, ROWS];
-function isDeclarable(name) {
-  try {
-    new Script(`"use strict"; async () => { let ${name}; };`);
-    return true;
-  } catch {
-    return false;
-  }
-}
 function safeLocalName(name, fallback, segments) {
   const taken = [...PAGE_LOCALS, ...segments.map(paramName)];
   return isDeclarable(name) && !taken.includes(name) ? name : fallback;
@@ -31901,23 +32303,30 @@ async function modelProblem(facts, model, table) {
 }
 var modelKind = {
   name: "model",
-  usage: "model <feature> <Name> [--table <name>]",
+  usage: "model <feature> <Name> [--table <name>] [--archivable] [--archive-reason]",
   positionals: ["feature", "Name"],
-  options: { table: { type: "string" } },
+  options: {
+    table: { type: "string" },
+    archivable: { type: "boolean" },
+    "archive-reason": { type: "boolean" }
+  },
   async plan({ facts, positionals, values }) {
     const [feature, model] = positionals;
     const table = typeof values.table === "string" ? values.table : snakePlural(model);
+    const archivable = values.archivable === true;
+    const archiveReason = values["archive-reason"] === true;
     const relationField = relationFieldName(model);
     const problems = [
       await existingFeatureNameProblem(feature, facts),
       await modelProblem(facts, model, table),
-      typeof values.table === "string" ? tableProblem(table) : null
+      typeof values.table === "string" ? tableProblem(table) : null,
+      archiveReason && !archivable ? "--archive-reason needs --archivable" : null
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
       return { refused: problems };
     }
     const file2 = `prisma/schema/${feature}.prisma`;
-    const block = modelTemplate({ model, table });
+    const block = modelTemplate({ model, table, archivable, archiveReason });
     const creates = [];
     const edits = [];
     if (existsSync14(join33(facts.projectDir, file2))) {
@@ -32218,7 +32627,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.48.0"
+  version: "0.50.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

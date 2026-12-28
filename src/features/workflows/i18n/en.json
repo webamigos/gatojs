@@ -27,5 +27,13 @@
   "action-approval-recorded": "Approval recorded",
   "approval-progress": "{given} of {needed}",
   "toast-approval-saved": "Approval saved. Others still have to approve",
-  "history-approval": "Approval given: {transition}"
+  "history-approval": "Approval given: {transition}",
+  "waiting-title": "Waiting for me",
+  "waiting-empty": "Nothing is waiting for you",
+  "waiting-kind": "Type",
+  "waiting-record": "Record",
+  "waiting-status": "Status",
+  "waiting-since": "Waiting since",
+  "waiting-limited": "The oldest records are shown. There may be more",
+  "waiting-incomplete": "Some records could not be loaded, so this list is not complete."
 }

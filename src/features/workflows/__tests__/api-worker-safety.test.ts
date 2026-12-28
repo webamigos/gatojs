@@ -52,6 +52,21 @@ describe("a worker file that imports the workflows API", () => {
     ).toEqual([]);
   });
 
+  it("reaches nothing from Next or React through the waiting records", () => {
+    expect(
+      fs.existsSync(
+        path.join(source, "features/workflows/services/waiting-records.ts"),
+      ),
+    ).toBe(true);
+    workerFileImporting("@/features/workflows/services/waiting-records");
+
+    expect(
+      findWorkerGraphViolations(root).filter((line) =>
+        line.startsWith("src/features/workflows-probe/"),
+      ),
+    ).toEqual([]);
+  });
+
   it("would be reported if it reached next-intl", () => {
     workerFileImporting("@/shared/lib/commands/command-errors");
 

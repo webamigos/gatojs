@@ -1,10 +1,14 @@
 {
   "name": "workflows",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Statuses and transitions of a record, described in code, with a history of every change",
-  "requiresCore": ">=0.99.9",
+  "requiresCore": ">=0.108.0",
   "requires": [],
-  "files": ["prisma/schema/workflows.prisma", "src/features/workflows/**"],
+  "files": [
+    "prisma/schema/workflows.prisma",
+    "src/features/workflows/**",
+    "src/app/[locale]/(app)/waiting/**"
+  ],
   "dependencies": {},
   "devDependencies": {},
   "env": [],

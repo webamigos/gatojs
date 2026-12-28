@@ -108,14 +108,14 @@ describe("update across the gatoFormat 27 bump", () => {
     expect(registry).not.toContain("mcpAuthPlugin }");
   });
 
-  it("a target on gatoFormat 28 is refused with the update gato-cli message and changes nothing", async () => {
-    const kitDir = await makeFormat26Kit(28);
+  it("a target on gatoFormat 29 is refused with the update gato-cli message and changes nothing", async () => {
+    const kitDir = await makeFormat26Kit(29);
     const dir = await createProjectFromTag(kitDir, "app", ["mcp"]);
     const before = await snapshotDir(dir, IGNORE);
 
     await expect(updateTo020(kitDir, dir)).rejects.toThrow(
       new Error(
-        "This project uses GatoJS format 28; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
+        "This project uses GatoJS format 29; update gato-cli (npm i -D gato-cli@latest) or run: npx --yes gato-cli@latest update <version>",
       ),
     );
 

@@ -1,8 +1,11 @@
 {
   "nav": "Wnioski",
+  "request": "Wniosek",
   "title": "Wnioski",
-  "empty": "Nie ma jeszcze wniosków",
+  "empty": "Nie ma aktywnych wniosków. Zarchiwizowane wnioski są w widoku archiwum.",
+  "empty-archive": "W archiwum nie ma wniosków",
   "search": "Szukaj po numerze lub tytule",
+  "search-archived": "Szukaj po numerze, tytule lub powodzie",
   "field-title": "Tytuł",
   "field-amount": "Kwota",
   "current-amount": "Kwota: {amount, number}",
@@ -17,11 +20,16 @@
   "field-status": "Status",
   "col-actions": "Akcje",
   "history": "Historia",
+  "field-archive-reason": "Powód",
+  "archived-on": "W archiwum od {date}",
+  "archived-reason": "Powód: {reason}",
+  "archive-items": "{count, plural, one {Do archiwum trafi też # otwarta pozycja} few {Do archiwum trafią też # otwarte pozycje} many {Do archiwum trafi też # otwartych pozycji} other {Do archiwum trafi też # otwartej pozycji}}",
   "permission-submit": "Składanie wniosków",
   "permission-approve": "Zatwierdzanie wniosków",
   "permission-approve-department": "Zatwierdzanie wniosków w imieniu działu",
   "permission-approve-finance": "Zatwierdzanie wniosków w imieniu finansów",
   "permission-cancel": "Anulowanie wniosków",
+  "permission-archive": "Archiwizowanie i przywracanie wniosków",
   "permission-delete": "Usuwanie wniosków",
   "status-draft": "Szkic",
   "status-submitted": "Złożony",
@@ -36,6 +44,8 @@
     "own-request": "Nie możesz zatwierdzić własnego wniosku",
     "amount-locked": "Nie można już zmienić kwoty",
     "transition-failed": "Nie udało się zmienić statusu",
+    "archive-failed": "Nie udało się przenieść wniosku do archiwum",
+    "restore-failed": "Nie udało się przywrócić wniosku",
     "delete-failed": "Nie udało się usunąć wniosku"
   }
 }

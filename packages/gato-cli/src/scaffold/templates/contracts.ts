@@ -91,10 +91,6 @@ export function withImports(
   );
 }
 
-export function withZodImport(source: string): string {
-  return withImports(source, [ZOD_IMPORT]);
-}
-
 export function addInputSchema(
   previous: string | null,
   input: { schemaName: string; withId: boolean },

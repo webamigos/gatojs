@@ -303,6 +303,61 @@ describe("withRelationCardinality", () => {
   );
 });
 
+describe("whether a field is optional", () => {
+  const MODEL: ScopeDataModel = {
+    Invoice: {
+      fields: [
+        { name: "archivedAt", kind: "scalar", type: "DateTime" },
+        { name: "customer", kind: "object", type: "Customer" },
+        { name: "lines", kind: "object", type: "InvoiceLine" },
+      ],
+    },
+  };
+
+  function isOptional(name: string, line: string): boolean {
+    const dataModel = withRelationCardinality(
+      MODEL,
+      `model Draft {\n  archivedAt DateTime\n}\n\nmodel Invoice {\n  id String @id\n  ${line}\n  note String?\n}`,
+    );
+    return fieldOf(dataModel, "Invoice", name)?.isOptional === true;
+  }
+
+  it.each([
+    ["archivedAt", "archivedAt DateTime?"],
+    ["archivedAt", "archivedAt   DateTime?   @db.Timestamptz"],
+    ["archivedAt", 'archivedAt DateTime? @map("archived_at")'],
+    ["archivedAt", "archivedAt /* DateTime */ DateTime?"],
+    ["customer", "customer Customer? @relation(fields: [a], references: [id])"],
+  ])("is read for %s from %s", (name, line) => {
+    expect(isOptional(name, line)).toBe(true);
+  });
+
+  it.each([
+    ["archivedAt", "archivedAt DateTime"],
+    ["archivedAt", "archivedAt DateTime @default(now())"],
+    ["archivedAt", "archivedAt DateTime // was DateTime?"],
+    ["archivedAt", 'archivedAt DateTime @map("archived?")'],
+    ["archivedAt", "// archivedAt DateTime?"],
+    ["customer", "customer Customer @relation(fields: [a], references: [id])"],
+    ["lines", "lines InvoiceLine[]"],
+  ])("is not claimed for %s from %s", (name, line) => {
+    expect(isOptional(name, line)).toBe(false);
+  });
+
+  it("keeps the name, the kind and the type of a scalar field", () => {
+    expect(
+      fieldOf(
+        withRelationCardinality(
+          MODEL,
+          "model Invoice {\n  archivedAt DateTime?\n}",
+        ),
+        "Invoice",
+        "archivedAt",
+      ),
+    ).toMatchObject({ name: "archivedAt", kind: "scalar", type: "DateTime" });
+  });
+});
+
 describe("the cardinality of the generated client", () => {
   function clientSeenByAnExtension(): unknown {
     let seen: unknown;

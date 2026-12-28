@@ -76,6 +76,7 @@ export const moduleMailTransports = enabledModuleEntries([{ module: "mail-resend
 export const mailTransportDescriptors = mailTransportDescriptorsOf([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);
 export const signupFieldDefinitions = enabledModuleEntries([{ module: "legal", value: legalSignupFields }], gatoConfig);
 export const signupHandlers = enabledModuleEntries([{ module: "legal", value: legalSignupHandler }], gatoConfig);
+export const moduleWorkflows: never[] = [];
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };
 export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {
   pl: () => import("@/app/messages/pl.json").then((m) => m.default),

@@ -18,8 +18,11 @@ function errorsOf(messages: Record<string, unknown>): Record<string, unknown> {
 }
 
 describe("core error codes", () => {
-  it("lists exactly the fourteen core codes", () => {
+  it("lists exactly the eighteen core codes", () => {
     expect([...CORE_ERROR_CODES].sort()).toEqual([
+      "core.already-archived",
+      "core.archive-reason-required",
+      "core.archive-reason-too-long",
       "core.denied",
       "core.external-bad-response",
       "core.external-busy",
@@ -30,6 +33,7 @@ describe("core error codes", () => {
       "core.external-unavailable",
       "core.impersonation-blocked",
       "core.invalid-input",
+      "core.not-archived",
       "core.record-changed",
       "core.record-not-found",
       "core.service-mode-confirmation-required",
@@ -126,6 +130,22 @@ describe("core error codes", () => {
       "Ktoś zapisał ten rekord wcześniej. Twoje zmiany nie są zapisane.",
     ],
     ["pl", "core.record-not-found", "Nie znaleziono rekordu"],
+    ["en", "core.already-archived", "This record is already archived"],
+    ["pl", "core.already-archived", "Ten rekord jest już w archiwum"],
+    ["en", "core.not-archived", "This record is not archived"],
+    ["pl", "core.not-archived", "Tego rekordu nie ma w archiwum"],
+    ["en", "core.archive-reason-required", "Enter a reason for archiving"],
+    ["pl", "core.archive-reason-required", "Podaj powód archiwizacji"],
+    [
+      "en",
+      "core.archive-reason-too-long",
+      "The reason for archiving can have at most 1,000 characters",
+    ],
+    [
+      "pl",
+      "core.archive-reason-too-long",
+      "Powód archiwizacji może mieć najwyżej 1000 znaków",
+    ],
   ])("%s message of %s is %s", (locale, code, text) => {
     const core = readJson(`src/app/messages/${locale}.json`).core as Record<
       string,

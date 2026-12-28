@@ -453,7 +453,7 @@ expect(runs).toEqual([
 
 **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker.** So do the files a
 job reaches. A file reachable from a module's `jobs.ts`, `subscribers.ts`, `events.ts`, `audit-sink.ts`,
-`command-hooks.ts`, `setup.ts`, `auth.ts` or `module.ts` must not import React, `next`, `next/*`, `next-intl` or
+`command-hooks.ts`, `setup.ts`, `auth.ts`, `workflows.ts` or `module.ts` must not import React, `next`, `next/*`, `next-intl` or
 `@/modules.generated` / `@/modules.client.generated`. Why: events emitted by a job, `jobs.failed`, `trackAudit` called in a
 job and commands a job runs all deliver to those files inside the worker process, which carries no Next.js server. The
 only React the worker loads is mail rendering reached through `src/app/emails/`, `src/features/<module>/emails/` and

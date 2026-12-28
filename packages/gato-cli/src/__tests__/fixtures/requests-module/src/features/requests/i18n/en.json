@@ -1,8 +1,11 @@
 {
   "nav": "Requests",
+  "request": "Request",
   "title": "Requests",
-  "empty": "No requests yet",
+  "empty": "No active requests. Archived requests are in the archived view.",
+  "empty-archive": "No archived requests",
   "search": "Search by number or title",
+  "search-archived": "Search by number, title or reason",
   "field-title": "Title",
   "field-amount": "Amount",
   "current-amount": "Amount: {amount, number}",
@@ -17,11 +20,16 @@
   "field-status": "Status",
   "col-actions": "Actions",
   "history": "History",
+  "field-archive-reason": "Reason",
+  "archived-on": "Archived on {date}",
+  "archived-reason": "Reason: {reason}",
+  "archive-items": "{count, plural, one {# open item is archived too} other {# open items are archived too}}",
   "permission-submit": "Submit requests",
   "permission-approve": "Approve requests",
   "permission-approve-department": "Approve requests for the department",
   "permission-approve-finance": "Approve requests for finance",
   "permission-cancel": "Cancel requests",
+  "permission-archive": "Archive and restore requests",
   "permission-delete": "Delete requests",
   "status-draft": "Draft",
   "status-submitted": "Submitted",
@@ -36,6 +44,8 @@
     "own-request": "You cannot approve your own request",
     "amount-locked": "The amount can no longer change",
     "transition-failed": "The status could not be changed",
+    "archive-failed": "The request could not be archived",
+    "restore-failed": "The request could not be restored",
     "delete-failed": "The request could not be deleted"
   }
 }

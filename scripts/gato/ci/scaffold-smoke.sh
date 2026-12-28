@@ -8,6 +8,8 @@ set -euo pipefail
 
 FIXTURE="$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-fixture/notes-isolation.integration.test.ts"
 FIXTURE_TARGET="src/features/notes/services/__tests__"
+ARCHIVE_FIXTURE="$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-fixture/shop-archive.integration.test.ts"
+ARCHIVE_FIXTURE_TARGET="src/features/shop/services/__tests__"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -40,6 +42,11 @@ npm run gato -- new command notes rename-note --kind update
 npm run gato -- new mcp-tool notes list
 npm run gato -- new mcp-tool notes get --kind get
 npm run gato -- new mcp-tool notes find --query get-note
+npm run gato -- new feature shop
+npm run gato -- new model shop Order --archivable --archive-reason
+npm run gato -- new command shop delete-order --kind delete
+npm run gato -- new command shop archive-order --kind archive --reason required
+npm run gato -- new command shop restore-order --kind restore
 
 # The project ran `prisma generate` on install, before Note existed.
 npx prisma generate
@@ -60,9 +67,11 @@ REPORT="$report" node -e '
 [ "$before_dry_run" == "$(tree_state)" ] || fail "the dry run changed the working tree"
 
 npx prettier --check src/features/notes "src/app/[locale]/(app)/notes"
+npx prettier --check src/features/shop "src/app/[locale]/(app)/shop"
 
-mkdir -p "$FIXTURE_TARGET"
+mkdir -p "$FIXTURE_TARGET" "$ARCHIVE_FIXTURE_TARGET"
 cp "$FIXTURE" "$FIXTURE_TARGET/"
+cp "$ARCHIVE_FIXTURE" "$ARCHIVE_FIXTURE_TARGET/"
 
 # The job's later `git diff --exit-code` compares the working tree with the index.
 git add -A

@@ -1,4 +1,4 @@
-import { Script } from "node:vm";
+import { isDeclarable } from "../identifiers.js";
 import { pascalCase } from "../names.js";
 
 const PRINT_WIDTH = 80;
@@ -7,16 +7,6 @@ const PARAMS = "params";
 const TRANSLATE = "t";
 const ROWS = "rows";
 const PAGE_LOCALS = [LOCALE, PARAMS, TRANSLATE, ROWS];
-
-function isDeclarable(name: string): boolean {
-  try {
-    // WHY: the parser knows every reserved word, strict-mode and async ones included.
-    new Script(`"use strict"; async () => { let ${name}; };`);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function safeLocalName(
   name: string,

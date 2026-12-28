@@ -29,6 +29,9 @@ A lesson from an earlier project: better-auth 1.4 → 1.7 passed the unit tests 
 
 **Prisma**: after the upgrade `npm run db:generate`, `npm run typecheck`, `npm run test:integration:all`. Check that `npx prisma migrate dev` creates no empty or unexpected migration.
 
+- Look in the changelog for a new operation, above all a new nested write (like `connectOrCreate`). The archive filter knows the operations by name (`src/shared/lib/archive/archive-filter.ts` and `src/shared/lib/archive/archive-writes.ts`), so a new one passes through without a filter or a refusal. `src/shared/lib/archive/__tests__/archive-filter-writes.test.ts` lists them by the types of Prisma, so `npm run typecheck` fails there on a new one: decide what the filter does with it, do not only add it to the list. Send the fix to the `webamigos/gatojs` repo.
+- The tenant guard and the archive filter read the internal fields `_runtimeDataModel` and `_engineConfig.inlineSchema` of the client. When one is missing, the app stops at start.
+
 ## Next.js
 
 - Upgrade with the codemod: `npx --yes @next/codemod@latest upgrade <version>`, then review the diff.

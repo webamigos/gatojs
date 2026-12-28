@@ -24,10 +24,25 @@ interface DateRange {
   lt: Date;
 }
 
+export interface WaitingFilter {
+  organizationId: string;
+  statuses: string[];
+  narrowedBy: object;
+}
+
 type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
 
 interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
+  findMany(args: {
+    where: Readonly<Record<string, unknown>>;
+    select: { id: true };
+    orderBy: Readonly<Record<string, "asc">>[];
+    take: number;
+  }): Promise<{ id: string }[]>;
+  findMany(args: {
+    where: Readonly<Record<string, unknown>>;
+  }): Promise<WorkflowRecord[]>;
   updateMany(args: {
     where: StatusCondition;
     data: Readonly<Record<string, string | Date>>;
@@ -36,12 +51,14 @@ interface StatusDelegate {
 
 type WorkflowColumn = Pick<Workflow, "model" | "field" | "since">;
 
+type Database = Omit<WorkflowTransaction, "$disconnect">;
+
 function delegateOf(
-  tx: WorkflowTransaction,
+  database: Database,
   { model }: WorkflowColumn,
 ): StatusDelegate {
   const name = model.charAt(0).toLowerCase() + model.slice(1);
-  return tx[name as keyof WorkflowTransaction] as unknown as StatusDelegate;
+  return database[name as keyof Database] as unknown as StatusDelegate;
 }
 
 // WHY: Prisma drops an undefined condition, so a missing id would match every record. Lower
@@ -73,6 +90,46 @@ export async function readRecord(
     throw refusal("workflows.record-not-found");
   }
   return record;
+}
+
+function waitingCondition(
+  { field }: WorkflowColumn,
+  { organizationId, statuses, narrowedBy }: WaitingFilter,
+): Readonly<Record<string, unknown>> {
+  return {
+    organizationId,
+    [field]: { in: statuses },
+    AND: [narrowedBy],
+  };
+}
+
+export async function readWaitingIds(
+  database: Database,
+  column: WorkflowColumn,
+  filter: WaitingFilter,
+  limit: number,
+): Promise<string[]> {
+  const found = await delegateOf(database, column).findMany({
+    where: waitingCondition(column, filter),
+    select: { id: true },
+    orderBy: [{ [column.since as string]: "asc" }, { id: "asc" }],
+    take: limit,
+  });
+  return found.map(({ id }) => id);
+}
+
+// WHY: a record can change after its id was read, so the block repeats the whole filter.
+export async function readWaitingBlock(
+  database: Database,
+  column: WorkflowColumn,
+  filter: WaitingFilter,
+  ids: string[],
+): Promise<WorkflowRecord[]> {
+  const found = await delegateOf(database, column).findMany({
+    where: { ...waitingCondition(column, filter), id: { in: ids } },
+  });
+  const byId = new Map(found.map((record) => [record.id, record]));
+  return ids.map((id) => byId.get(id)).filter((record) => record !== undefined);
 }
 
 function waitingFromNow({

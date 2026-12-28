@@ -73,6 +73,22 @@ describe("a transition with a required reason", () => {
     ["en", "nothing", "", "Change status", /^Reason/, "Enter a reason"],
     ["en", "only spaces", "   ", "Change status", /^Reason/, "Enter a reason"],
     ["pl", "nothing", "", "Zmień status", /^Powód/, "Podaj powód"],
+    [
+      "en",
+      "only invisible characters",
+      "\u200b\u2060",
+      "Change status",
+      /^Reason/,
+      "Enter a reason",
+    ],
+    [
+      "pl",
+      "only invisible characters",
+      "\u200b\u2060",
+      "Zmień status",
+      /^Powód/,
+      "Podaj powód",
+    ],
   ] as const)(
     "is not sent in %s with %s",
     async (locale, _what, reason, menu, field, message) => {
@@ -133,6 +149,20 @@ describe("a transition with a required reason", () => {
     await untilClosed();
     expect(action.mock.calls).toStrictEqual([
       [{ ...CANCEL_INPUT, reason: "a".repeat(1000) }],
+    ]);
+  });
+
+  it("sends visible text with its invisible characters", async () => {
+    const { user, action } = renderActions();
+    const dialog = await openDialog(user, "Cancel request");
+
+    await user.click(dialog.getByRole("textbox", { name: /^Reason/ }));
+    await user.paste("Dupli\u200bcate\u2060");
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...CANCEL_INPUT, reason: "Dupli\u200bcate\u2060" }],
     ]);
   });
 

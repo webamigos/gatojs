@@ -58,6 +58,19 @@
     "dialog-cancel": "Cancel",
     "dialog-confirm": "Change"
   },
+  "archive": {
+    "archive": "Archive",
+    "archive-of": "Archive: {record}",
+    "restore": "Restore",
+    "restore-of": "Restore: {record}",
+    "confirm-title": "Archive this record?",
+    "confirm-description": "The record disappears from the lists. You can restore it later.",
+    "toast-archived": "Archived",
+    "toast-restored": "Restored",
+    "reason-label": "Reason",
+    "filter-active": "Active",
+    "filter-archived": "Archived"
+  },
   "core": {
     "errors": {
       "service-mode-confirmation-required": "Confirm the change in service mode",
@@ -67,6 +80,10 @@
       "impersonation-blocked": "This action is not available while you act as another user. Return to your own account first.",
       "record-changed": "Somebody saved this record first. Your changes are not saved.",
       "record-not-found": "The record was not found",
+      "already-archived": "This record is already archived",
+      "not-archived": "This record is not archived",
+      "archive-reason-required": "Enter a reason for archiving",
+      "archive-reason-too-long": "The reason for archiving can have at most 1,000 characters",
       "external-unavailable": "The service is not available right now. Try again in a moment.",
       "external-timeout": "The service did not respond in time. Try again.",
       "external-busy": "The service is busy. Try again in a moment.",

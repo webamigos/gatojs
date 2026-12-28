@@ -102,24 +102,34 @@ async function modelProblem(
 
 export const modelKind: ScaffoldKind = {
   name: "model",
-  usage: "model <feature> <Name> [--table <name>]",
+  usage:
+    "model <feature> <Name> [--table <name>] [--archivable] [--archive-reason]",
   positionals: ["feature", "Name"],
-  options: { table: { type: "string" } },
+  options: {
+    table: { type: "string" },
+    archivable: { type: "boolean" },
+    "archive-reason": { type: "boolean" },
+  },
   async plan({ facts, positionals, values }) {
     const [feature, model] = positionals;
     const table =
       typeof values.table === "string" ? values.table : snakePlural(model);
+    const archivable = values.archivable === true;
+    const archiveReason = values["archive-reason"] === true;
     const relationField = relationFieldName(model);
     const problems = [
       await existingFeatureNameProblem(feature, facts),
       await modelProblem(facts, model, table),
       typeof values.table === "string" ? tableProblem(table) : null,
+      archiveReason && !archivable
+        ? "--archive-reason needs --archivable"
+        : null,
     ].filter((problem) => problem !== null);
     if (problems.length > 0) {
       return { refused: problems };
     }
     const file = `prisma/schema/${feature}.prisma`;
-    const block = modelTemplate({ model, table });
+    const block = modelTemplate({ model, table, archivable, archiveReason });
     const creates: PlannedCreate[] = [];
     const edits: PlannedEdit[] = [];
     if (existsSync(join(facts.projectDir, file))) {

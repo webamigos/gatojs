@@ -96,6 +96,7 @@ const EMPTY_JOB_LISTS = [
   "export const mailTransportDescriptors: never[] = [];",
   "export const signupFieldDefinitions: never[] = [];",
   "export const signupHandlers: never[] = [];",
+  "export const moduleWorkflows: never[] = [];",
 ];
 const BOTH = ["pl", "en"] as ("pl" | "en")[];
 
@@ -142,6 +143,7 @@ const moduleRecord = fc.record({
   hasMailAttachments: fc.boolean(),
   hasLogSink: fc.boolean(),
   hasMailTransport: fc.boolean(),
+  hasWorkflows: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.constant<string[]>([]),
 });
@@ -166,6 +168,7 @@ const moduleRecordWithLocales = fc.record({
   hasMailAttachments: fc.boolean(),
   hasLogSink: fc.boolean(),
   hasMailTransport: fc.boolean(),
+  hasWorkflows: fc.boolean(),
   version: fc.constant("1.0.0"),
   locales: fc.subarray(["pl", "en"]),
 });
@@ -368,6 +371,7 @@ describe("renderRegistry", () => {
         "export const mailTransportDescriptors: never[] = [];",
         "export const signupFieldDefinitions: never[] = [];",
         "export const signupHandlers: never[] = [];",
+        "export const moduleWorkflows: never[] = [];",
         MESSAGE_LOADER_TYPE,
         CORE_MESSAGES_OPEN,
         CORE_PL,
@@ -870,6 +874,7 @@ describe("renderRegistry: server registry of the GatoJS repository", () => {
       "export const mailTransportDescriptors: never[] = [];",
       "export const signupFieldDefinitions: never[] = [];",
       "export const signupHandlers: never[] = [];",
+      "export const moduleWorkflows: never[] = [];",
       MESSAGE_LOADER_TYPE,
       CORE_MESSAGES_OPEN,
       CORE_PL,
@@ -2162,11 +2167,14 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
       expect(lines[auditSinksAt + 13]).toMatch(
         /^export const signupHandlers\b/,
       );
-      expect(lines[auditSinksAt + 14]).toBe(MESSAGE_LOADER_TYPE);
-      expect(lines[auditSinksAt + 24]).toBe(OVERRIDES_NULL);
-      expect(lines[auditSinksAt + 25]).toBe(ENV_EXPORT);
-      expect(lines[auditSinksAt + 26]).toBe("");
-      expect(lines).toHaveLength(auditSinksAt + 27);
+      expect(lines[auditSinksAt + 14]).toMatch(
+        /^export const moduleWorkflows\b/,
+      );
+      expect(lines[auditSinksAt + 15]).toBe(MESSAGE_LOADER_TYPE);
+      expect(lines[auditSinksAt + 25]).toBe(OVERRIDES_NULL);
+      expect(lines[auditSinksAt + 26]).toBe(ENV_EXPORT);
+      expect(lines[auditSinksAt + 27]).toBe("");
+      expect(lines).toHaveLength(auditSinksAt + 28);
       for (const name of [
         "logSinks",
         "moduleSetups",
@@ -2180,6 +2188,7 @@ describe("renderRegistry: moduleEvents and moduleSubscribers", () => {
         "mailTransportDescriptors",
         "signupFieldDefinitions",
         "signupHandlers",
+        "moduleWorkflows",
       ]) {
         expect(
           lines.filter((line) => line.startsWith(`export const ${name}`)),
@@ -2484,6 +2493,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const mailTransportDescriptors: never[] = [];",
         "export const signupFieldDefinitions: never[] = [];",
         "export const signupHandlers: never[] = [];",
+        "export const moduleWorkflows: never[] = [];",
         ...MESSAGE_BLOCK_PL,
         ENV_EXPORT,
         "",
@@ -2558,6 +2568,7 @@ describe("renderRegistry: moduleJobs, moduleSchedules and jobRuntimes", () => {
         "export const mailTransportDescriptors: never[] = [];",
         "export const signupFieldDefinitions: never[] = [];",
         "export const signupHandlers: never[] = [];",
+        "export const moduleWorkflows: never[] = [];",
         ...MESSAGE_BLOCK_PL,
         ENV_EXPORT,
         "",

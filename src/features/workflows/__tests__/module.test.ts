@@ -19,11 +19,11 @@ function messages(locale: "pl" | "en"): unknown {
 }
 
 describe("the workflows module", () => {
-  it("has no navigation and no routes, and names its audit actions", () => {
+  it("owns the waiting page without a link in the menu, and names its audit actions", () => {
     expect(workflowsModule).toMatchObject({
       key: "workflows",
       nav: [],
-      routePrefixes: [],
+      routePrefixes: ["/waiting"],
       auditActions: [
         {
           action: "workflow.status_changed",
@@ -70,6 +70,13 @@ describe("the workflows module", () => {
       "toast-approval-saved":
         "Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby",
       "history-approval": "Zatwierdzenie: {transition}",
+      "waiting-title": "Czeka na mnie",
+      "waiting-empty": "Nic na Ciebie nie czeka",
+      "waiting-kind": "Rodzaj",
+      "waiting-record": "Rekord",
+      "waiting-status": "Status",
+      "waiting-since": "Czeka od",
+      "waiting-limited": "Pokazano najstarsze rekordy. Może być ich więcej",
     });
   });
 
@@ -101,6 +108,13 @@ describe("the workflows module", () => {
       "approval-progress": "{given} of {needed}",
       "toast-approval-saved": "Approval saved. Others still have to approve",
       "history-approval": "Approval given: {transition}",
+      "waiting-title": "Waiting for me",
+      "waiting-empty": "Nothing is waiting for you",
+      "waiting-kind": "Type",
+      "waiting-record": "Record",
+      "waiting-status": "Status",
+      "waiting-since": "Waiting since",
+      "waiting-limited": "The oldest records are shown. There may be more",
     });
   });
 

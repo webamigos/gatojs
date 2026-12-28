@@ -208,6 +208,8 @@ The runner works in the process of the script, inside the scopes of an organizat
 
 Each row has its own transaction. A failure stops the run and names the step and the source id. The next run continues, because existing rows are skipped.
 
+When the model can be archived, the lookup also says `archivedAt: anyArchiveState`. Without it an archived record is not found, and the import stops with `P2002` ([ADR-123](../adrs/123-archived-rows-are-hidden-by-a-filter-that-the-client-fills-in-and-a-delete-must-say-whether-it-means-them.md)).
+
 Alternatives: (b) `runForOrganization` in a script: it lifts the guard, and `importStatusHistory` refuses to work outside a job; (c) a queued job: needs the worker, a place for the source file and a page for the report, and the operator sees less; (d) only a page in the guide: every project would write the target check, the dry run and the side effect rules again.
 
 Recommendation: the small runner. `gato new import` can come later; the template is the compiled example of the fixture, and the guide shows the same text.

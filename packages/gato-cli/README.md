@@ -99,9 +99,9 @@ gato generate
 
 ```bash
 gato new feature <name> [--icon <lucide-name>] [--no-page]
-gato new model <feature> <Name> [--table <name>]
+gato new model <feature> <Name> [--table <name>] [--archivable] [--archive-reason]
 gato new query <feature> <name> [--kind list|get] [--model <Name>]
-gato new command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]
+gato new command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]
 gato new page <feature> <path> [--query <name>]
 gato new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]
 ```
@@ -110,6 +110,8 @@ gato new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <
 - `--no-generate` skips the `gato generate` run after a kind that changes the module registry.
 - `feature` writes the module, locale files, extension points file, the `projectModules` entry and a page; `model` writes a Prisma model with `organizationId`; `query` and `command` write a guarded read and a `"use server"` command; `page` writes a route with its heading messages.
 - `command` declares and emits an event after the write, with its schema in `events.ts`: `<feature>.created` when the model is the feature's own entity, `<feature>.<model>-created` otherwise (`updated`, `deleted` by `--kind`). `--event <feature>.<name>` overrides the name; `--kind custom` gets an event only with `--event`.
+- `model --archivable` adds the columns `archivedAt` and `archivedById`, so queries skip archived records unless they ask for them; `--archive-reason` next to it adds `archiveReason`. `--kind delete` for such a model deletes archived records too.
+- `command --kind archive` and `--kind restore` write the command, its event and, once, the definition `<model>-archive.ts` in the feature folder. `--reason required|optional` goes with `--kind archive` and needs the column `archiveReason`; without it a model with the column gets `optional`. When the definition exists, set the reason there.
 - `mcp-tool` writes a read-only tool for AI apps in the feature's `mcp-tools.ts`, with a new guarded query, and lists it in the extension points file. A new list reads one page at a time (`limit`, `offset`). `--query <name>` uses a query you already have, with the parameters `()`, `(limit)`, `(limit, offset)` or `(id)`; such a tool returns only `id` until you add fields. The tools reach AI apps through the `mcp` module.
 - Generators write no tests (the report lists the tests to write) and never overwrite a file: an existing file, a Gato file, a generated file or a path outside the project is refused and nothing is written.
 - It refuses inside the GatoJS repository itself.

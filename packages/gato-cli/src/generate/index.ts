@@ -113,6 +113,27 @@ async function detectAuth(
   return { hasAuth: true, hasAuthPlugins };
 }
 
+async function exportsWorkflows(base: string): Promise<boolean> {
+  const source = await readIfExists(join(base, "workflows.ts"));
+  return source !== null && exportsValue(tokenize(source), "workflows");
+}
+
+async function unregisteredWorkflowsNotes(
+  projectDir: string,
+  features: readonly RegistryModule[],
+): Promise<string[]> {
+  const notes: string[] = [];
+  for (const { name, hasWorkflows } of features) {
+    const file = `src/features/${name}/workflows.ts`;
+    if (!hasWorkflows && (await exists(join(projectDir, file)))) {
+      notes.push(
+        `${file} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`,
+      );
+    }
+  }
+  return notes;
+}
+
 async function detectFeature(
   projectDir: string,
   name: string,
@@ -148,6 +169,7 @@ async function detectFeature(
     hasMailTransport: await exists(join(base, "mail-transport.ts")),
     hasSignup: await exists(join(base, "signup.ts")),
     hasSignupServer: await exists(join(base, "signup.server.ts")),
+    hasWorkflows: await exportsWorkflows(base),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,
@@ -296,6 +318,9 @@ export async function generate(projectDir: string): Promise<{
   return {
     changed: changed.map((p) => p.file),
     skillLinks,
-    notes: navIcons.notes,
+    notes: [
+      ...navIcons.notes,
+      ...(await unregisteredWorkflowsNotes(projectDir, features)),
+    ],
   };
 }

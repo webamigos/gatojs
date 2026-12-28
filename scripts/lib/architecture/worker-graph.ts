@@ -6,7 +6,7 @@ import { resolvedPath } from "./import-specifiers";
 import { listFiles, readRepoFile } from "./repo-files";
 
 export const WORKER_ROOT_FILES =
-  /^src\/(server-registry\.generated\.ts|features\/[^/]+\/(jobs|subscribers|events|audit-sink|command-hooks|setup|auth|module|mail-transport|signup|signup\.server)\.ts)$/;
+  /^src\/(server-registry\.generated\.ts|features\/[^/]+\/(jobs|subscribers|events|audit-sink|command-hooks|setup|auth|module|mail-transport|signup|signup\.server|workflows)\.ts)$/;
 
 export const WORKER_SESSION_FILES = [
   "src/shared/lib/auth/org-context.ts",

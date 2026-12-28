@@ -23,6 +23,7 @@ export type RegistryModule = {
   hasMailTransport: boolean;
   hasSignup?: boolean;
   hasSignupServer?: boolean;
+  hasWorkflows?: boolean;
   version: string;
   hasComponents: boolean;
   locales: readonly string[];
@@ -322,6 +323,7 @@ export function renderRegistry(
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
   const withSignup = modules.filter((m) => m.hasSignup === true);
   const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
+  const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
   const signupFieldEntries = withSignup.map((m) =>
     entry(m, identifier(m.name, "SignupFields")),
   );
@@ -380,7 +382,8 @@ export function renderRegistry(
         withMailAttachments.length > 0 ||
         withMailTransport.length > 0 ||
         withSignup.length > 0 ||
-        withSignupServer.length > 0,
+        withSignupServer.length > 0 ||
+        withWorkflows.length > 0,
       gatoBrandingOf: false,
     }),
   );
@@ -495,6 +498,12 @@ export function renderRegistry(
       "signupHandlers",
       withSignupServer.map((m) =>
         entry(m, identifier(m.name, "SignupHandler")),
+      ),
+    ),
+    enabledModuleList(
+      "moduleWorkflows",
+      withWorkflows.map((m) =>
+        entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`),
       ),
     ),
     ...messageBlock(modules, locales, options.hasGatoMessages === true),

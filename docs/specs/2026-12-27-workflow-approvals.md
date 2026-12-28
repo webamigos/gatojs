@@ -361,6 +361,8 @@ The file is part of the worker, so it must not import Next.js or React. The exis
 
 A record waits for a person when it has a transition with `decision: true` or `approvals` that `availableTransitions` would offer to this person now. The list and the menu use the same function, so they cannot disagree. Without a mark, every draft would wait for its author, because "Submit" is possible.
 
+If a status has a transition with `approvals`, only those transitions put a record in the list; otherwise the transitions with `decision: true` do. A person who can only reject a record that waits for approvals does not see it.
+
 So the list leaves out: records the person already approved, their own when `refuse` says so, records whose place is already filled, other organizations, disabled modules, and archived records. The archive filter of the Prisma client hides those by itself. A project that archives in its own way uses `where`.
 
 #### D10. Live query or a table of open tasks?

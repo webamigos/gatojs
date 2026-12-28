@@ -378,6 +378,7 @@ describe("findWorkerGraphViolations", () => {
     "setup",
     "auth",
     "module",
+    "workflows",
   ])("treats src/features/x/%s.ts as a worker root", (name) => {
     write(
       `src/features/x/${name}.ts`,

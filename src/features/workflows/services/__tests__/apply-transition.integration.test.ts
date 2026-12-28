@@ -128,6 +128,10 @@ describe("applyTransition", () => {
     ["Looks good", "Looks good"],
     ["", null],
     [undefined, null],
+    ["\u200b\u2060", null],
+    [" \u200b ", null],
+    ["Dupli\u200bcate", "Dupli\u200bcate"],
+    ["\u200bDuplicate\u2060", "\u200bDuplicate\u2060"],
   ])("stores the optional reason %j as %j", async (reason, stored) => {
     await apply(
       { ...approve(), reason },
@@ -138,6 +142,19 @@ describe("applyTransition", () => {
       { toStatus: "approved", reason: stored },
     ]);
   });
+
+  it.each(["\u200b\u2060", "\u200b", " \u200b ", "\u00ad"])(
+    "refuses the invisible %j as a required reason and changes nothing",
+    async (reason) => {
+      await expect(
+        apply(
+          { ...approve(), reason },
+          { workflow: withApprove({ reason: "required" }) },
+        ),
+      ).rejects.toMatchObject({ code: "workflows.reason-required" });
+      await expectNothingChanged();
+    },
+  );
 
   it("drops a reason that the transition does not declare", async () => {
     expect(await apply({ ...approve(), reason: "Duplicate" })).toMatchObject({

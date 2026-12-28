@@ -1,5 +1,10 @@
-import { withZodImport } from "./contracts.js";
-import { firstFitting, indented } from "./print-width.js";
+import {
+  importLine,
+  type NamedImport,
+  withImports,
+  ZOD_IMPORT,
+} from "./contracts.js";
+import { firstFitting, indented, stringProperty } from "./print-width.js";
 
 const EVENTS_START = "export const events = defineEvents({";
 const EVENTS_END = "});";
@@ -38,20 +43,22 @@ function eventEntry(
   );
 }
 
+export type EventSchema =
+  { fields: Readonly<Record<string, string>> } | { shared: NamedImport };
+
 export function addEventSchema(
   previous: string | null,
-  input: {
-    path: string;
-    name: string;
-    fields: Readonly<Record<string, string>>;
-  },
+  input: { path: string; name: string } & EventSchema,
 ): { next: string } | { problem: string } {
-  const { path, name, fields } = input;
+  const { path, name } = input;
   const key = `  ${JSON.stringify(name)}:`;
-  const entry = eventEntry(key, fields);
+  const [entry, schemaImport] =
+    "shared" in input
+      ? [stringProperty(JSON.stringify(name), input.shared.name), input.shared]
+      : [eventEntry(key, input.fields), ZOD_IMPORT];
   if (previous === null) {
     return {
-      next: `import { z } from "zod";
+      next: `${importLine(schemaImport)}
 import { defineEvents } from "@/shared/lib/events/define-events";
 
 ${EVENTS_START}
@@ -74,5 +81,5 @@ ${EVENTS_END}
     };
   }
   lines.splice(end, 0, entry);
-  return { next: withZodImport(lines.join("\n")) };
+  return { next: withImports(lines.join("\n"), [schemaImport]) };
 }

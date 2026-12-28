@@ -3,7 +3,7 @@ import "server-only";
 import { getTranslations } from "next-intl/server";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { RecordOf, Workflow, WorkflowModel } from "../define-workflow";
-import { placesFilledBy } from "./approval-places";
+import { approvalCount } from "./approval-count";
 import { approvalsOfRecord, ownRecord, type Approvals } from "./load-approvals";
 import type { WorkflowRecord } from "./status-model";
 
@@ -18,12 +18,10 @@ export async function approvalProgress<Model extends WorkflowModel>(
     return null;
   }
   const ofRecord = await approvalsOfRecord(workflow, context, own, approvals);
-  const [first] = ofRecord.values();
-  if (!first || first.needs.length === 1) {
+  const count = approvalCount(ofRecord);
+  if (count === null) {
     return null;
   }
-  const { needs, given } = first;
-  const count = { given: placesFilledBy(needs, given), needed: needs.length };
   const t = await getTranslations("workflows");
   return { ...count, label: t("approval-progress", count) };
 }
