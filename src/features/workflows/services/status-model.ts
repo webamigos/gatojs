@@ -27,7 +27,7 @@ interface DateRange {
 export interface WaitingFilter {
   organizationId: string;
   statuses: string[];
-  narrowedBy: object;
+  narrowedBy: object[];
 }
 
 type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
@@ -99,7 +99,7 @@ function waitingCondition(
   return {
     organizationId,
     [field]: { in: statuses },
-    AND: [narrowedBy],
+    AND: narrowedBy,
   };
 }
 
