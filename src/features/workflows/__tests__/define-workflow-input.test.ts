@@ -120,6 +120,9 @@ describe("a schema that the dialog cannot show", () => {
     ["anything", z.unknown()],
     ["a date object", z.date()],
     ["a big whole number", z.bigint()],
+    ["a date with a time", z.iso.datetime()],
+    ["an optional date with a time", z.iso.datetime().optional()],
+    ["a list that can be null", z.array(z.string()).nullable()],
   ])("is refused for %s", (_what, schema) => {
     expect(errorOfInput(shown(schema, "lines"))).toBe(
       'workflow invoices.invoice: mark-paid cannot show field lines; use form: "custom"',
@@ -164,6 +167,7 @@ describe("a schema that the dialog can show", () => {
       { options: { transfer: "t", card: "c" } },
     ],
     ["a checkbox", z.boolean(), {}],
+    ["a date that can be null", z.iso.date().nullable(), {}],
     ["an amount as a text with a pattern", z.string().regex(/^\d+$/), {}],
     [
       "a date with a rule of the project",

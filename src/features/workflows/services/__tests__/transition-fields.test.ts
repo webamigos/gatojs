@@ -94,6 +94,43 @@ describe("transitionFields", () => {
     });
   });
 
+  it.each([
+    ["a text", z.string().nullable(), {}, "text"],
+    ["a long text", z.string().nullable(), { multiline: true }, "multiline"],
+    ["a number", z.number().nullable(), {}, "number"],
+    ["a date", z.iso.date().nullable(), {}, "date"],
+    ["a checkbox", z.boolean().nullable(), {}, "checkbox"],
+  ])(
+    "shows %s that can be null as its own kind, and its key must be sent",
+    (_what, schema, field, kind) => {
+      expect(fieldOf(schema, field)).toMatchObject({ kind, required: true });
+    },
+  );
+
+  it("keeps the options and the limits of a field that can be null", () => {
+    expect(
+      fieldOf(z.enum(["yes", "no"]).nullable(), {
+        options: { yes: "field-yes", no: "field-no" },
+      }),
+    ).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "choice",
+      required: true,
+      options: [
+        { value: "yes", labelKey: "field-yes" },
+        { value: "no", labelKey: "field-no" },
+      ],
+    });
+    expect(fieldOf(z.string().max(40).nullable().optional())).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "text",
+      required: false,
+      maxLength: 40,
+    });
+  });
+
   it("does not require a field with a default", () => {
     expect(fieldOf(z.string().default("none"))).toMatchObject({
       kind: "text",

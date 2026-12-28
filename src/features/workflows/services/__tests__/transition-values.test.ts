@@ -161,6 +161,9 @@ describe("a rule of the project in the schema", () => {
   it.each([
     "Too late",
     "other.code",
+    "core.denied",
+    "core.invalid-input",
+    "workflows.status-changed",
     "invoices.Too late",
     "invoices",
     "invoices.",
@@ -195,6 +198,12 @@ describe("the size of the values", () => {
     ).toEqual(REACHED);
     expect(
       await attempt({ note: "\n".repeat(4_995) }, { workflow: free }),
+    ).toEqual(TOO_LARGE);
+  });
+
+  it("is checked before the schema", async () => {
+    expect(
+      await attempt({ paidOn: "05.03.2027", extra: "x".repeat(10_000) }),
     ).toEqual(TOO_LARGE);
   });
 
@@ -280,6 +289,21 @@ describe("the order of the checks", () => {
 });
 
 describe("a transition without input", () => {
+  it.each([
+    ["a person", { ...payer, orgRole: "owner", memberRole: "owner" } as const],
+    ["a job", job],
+  ])("refuses values that are too large from %s", async (_who, actor) => {
+    const submit = {
+      actor,
+      input: { transition: "submit", from: "draft" },
+    };
+
+    expect(await attempt({ note: "x".repeat(9_989) }, submit)).toEqual(REACHED);
+    expect(await attempt({ note: "x".repeat(9_990) }, submit)).toEqual(
+      TOO_LARGE,
+    );
+  });
+
   it.each([{}, valid, { anything: ["goes"] }])(
     "ignores the values %j",
     async (values) => {
