@@ -10,7 +10,10 @@ import {
   applyTransitionWithActor,
   type TransitionCondition,
 } from "./apply-transition";
-import { auditAppliedTransition, type AuditChannel } from "./audit-transition";
+import {
+  auditAppliedTransition,
+  type TransitionAuditChannel,
+} from "./audit-transition";
 
 export type Announce<Result extends EmitResult | void> = (
   tx: WorkflowTransaction,
@@ -18,7 +21,7 @@ export type Announce<Result extends EmitResult | void> = (
 ) => Promise<Result>;
 
 export interface CommitOptions {
-  auditChannel?: AuditChannel;
+  auditChannel?: TransitionAuditChannel;
 }
 
 export async function commitTransition(

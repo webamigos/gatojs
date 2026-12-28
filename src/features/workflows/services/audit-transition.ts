@@ -1,5 +1,6 @@
 import {
   auditActor,
+  type AuditChannel,
   trackAudit,
   type OrganizationAuditEvent,
 } from "@/shared/lib/audit";
@@ -14,7 +15,7 @@ type AuditOrigin = Omit<
   "action" | "entityType" | "entityId" | "oldData" | "newData"
 >;
 
-export type AuditChannel = "SYSTEM";
+export type TransitionAuditChannel = Extract<AuditChannel, "SYSTEM">;
 
 function auditOrigin(
   actor: TransitionActor,
@@ -34,7 +35,7 @@ export async function auditAppliedTransition(
     change: { recordId, transition, from, to },
     actorUserId,
   }: AppliedTransition,
-  channel?: AuditChannel,
+  channel?: TransitionAuditChannel,
 ): Promise<void> {
   await trackAudit({
     ...auditOrigin(actor, actorUserId),

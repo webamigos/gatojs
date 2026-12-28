@@ -10,6 +10,7 @@ import {
   currentOrganizationScope,
   runInOrganizationScope,
 } from "@/shared/lib/tenant-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import { resolveTimezone } from "@/shared/lib/timezone";
 import type {
   StatusTransition,
@@ -30,7 +31,11 @@ export interface SeedMember {
 export type SeedTransitionInput = Omit<TransitionInput, "round">;
 
 function assertOutsideRequestsAndJobs(): void {
-  if (isInJobScope() || currentOrganizationScope() !== undefined) {
+  if (
+    isInJobScope() ||
+    currentOrganizationScope() !== undefined ||
+    currentRequestOrganization() !== undefined
+  ) {
     throw new Error(
       "seedTransition runs only in a script, outside a request, a command and a job",
     );
