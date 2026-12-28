@@ -44,6 +44,8 @@ const SERVER: RequestRow = {
       approval: { given: 1, needed: 2, round: ROUND },
     },
   ],
+  archiveReason: null,
+  openItems: 0,
 };
 
 function renderList(locale: PageLocale) {
@@ -63,7 +65,9 @@ function renderList(locale: PageLocale) {
           search: undefined,
           sortBy: "createdAt",
           sortDir: "desc",
+          archived: false,
         }}
+        canArchive={false}
       />
     </TestIntlProvider>,
   );
