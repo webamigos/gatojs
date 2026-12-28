@@ -126,34 +126,53 @@ async function settledWithin(started: Promise<string>): Promise<string> {
 
 const NATIVE_PAYMENT = "system: approved -> paid";
 
+async function datesOf({ id, organizationId }: RequestRow): Promise<Date[]> {
+  const rows = await prisma.statusChange.findMany({
+    where: { organizationId, recordId: id },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return rows.map(({ createdAt }) => createdAt);
+}
+
+async function expectImportedRowsBeforeThePayment(): Promise<void> {
+  expect(await stepsOf(record)).toEqual([
+    "import: null -> draft",
+    "import: draft -> submitted",
+    "import: submitted -> approved",
+    NATIVE_PAYMENT,
+  ]);
+  const [first, second, third, native] = await datesOf(record);
+  expect([first, second, third]).toEqual([
+    new Date("2020-01-02T00:00:00.000Z"),
+    new Date("2020-01-03T00:00:00.000Z"),
+    new Date("2020-01-05T00:00:00.000Z"),
+  ]);
+  expect(native!.getTime()).toBeGreaterThan(
+    new Date("2020-01-05T00:00:00.000Z").getTime(),
+  );
+}
+
 describe("an ordinary transition of a record whose history is being imported", () => {
-  it("waits for the import and then saves its row after the imported ones", async () => {
+  it("does not wait for the import and its row comes after the imported ones", async () => {
     const running = await holdImport();
-    const paid = paymentOutcome(record);
-    await running.untilItWaits(paid);
+
+    expect(await settledWithin(paymentOutcome(record))).toBe("done");
     await running.commit();
 
-    expect(await paid).toBe("done");
-    expect(await stepsOf(record)).toEqual([
-      "import: null -> draft",
-      "import: draft -> submitted",
-      "import: submitted -> approved",
-      NATIVE_PAYMENT,
-    ]);
+    await expectImportedRowsBeforeThePayment();
   });
 
-  it("waits for the import and saves only its own row when the import is rolled back", async () => {
+  it("does not wait for the import and keeps only its own row when the import is rolled back", async () => {
     const running = await holdImport();
-    const paid = paymentOutcome(record);
-    await running.untilItWaits(paid);
+
+    expect(await settledWithin(paymentOutcome(record))).toBe("done");
     await running.rollBack();
 
-    expect(await paid).toBe("done");
     expect(await stepsOf(record)).toEqual([NATIVE_PAYMENT]);
   });
 });
 
-describe("an import of a record whose ordinary transition commits first", () => {
+describe("an import of a record whose ordinary transition runs at the same moment", () => {
   it("is refused with history-exists after the transition committed", async () => {
     expect(await paymentOutcome(record)).toBe("done");
 
@@ -161,23 +180,21 @@ describe("an import of a record whose ordinary transition commits first", () => 
     expect(await stepsOf(record)).toEqual([NATIVE_PAYMENT]);
   });
 
-  it("waits for an open transition and is refused with history-exists when it commits", async () => {
+  it("does not wait for an open transition and its rows come before the transition's row", async () => {
     const payingNow = await holdPayment(record);
-    const imported = importOutcome(record);
-    await payingNow.untilItWaits(imported);
+
+    expect(await settledWithin(importOutcome(record))).toBe("done");
     await payingNow.commit();
 
-    expect(await imported).toBe("workflows.history-exists");
-    expect(await stepsOf(record)).toEqual([NATIVE_PAYMENT]);
+    await expectImportedRowsBeforeThePayment();
   });
 
-  it("waits for an open transition and saves the history when it is rolled back", async () => {
+  it("does not wait for an open transition and keeps only its rows when the transition is rolled back", async () => {
     const payingNow = await holdPayment(record);
-    const imported = importOutcome(record);
-    await payingNow.untilItWaits(imported);
+
+    expect(await settledWithin(importOutcome(record))).toBe("done");
     await payingNow.rollBack();
 
-    expect(await imported).toBe("done");
     expect(await stepsOf(record)).toEqual(THREE_IMPORTED_ROWS);
   });
 });
