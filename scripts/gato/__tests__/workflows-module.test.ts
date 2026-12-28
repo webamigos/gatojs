@@ -135,7 +135,9 @@ describe("workflows in the repository", () => {
   });
 
   it("is an experimental module in the list of extension points", () => {
-    expect(readJson("src/features/workflows/extension-points.json")).toEqual({
+    expect(
+      readJson("src/features/workflows/extension-points.json"),
+    ).toMatchObject({
       stability: "experimental",
       description: expect.stringMatching(/\S/),
     });

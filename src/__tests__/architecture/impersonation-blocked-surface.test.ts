@@ -145,6 +145,10 @@ const UNFLAGGED_COMMANDS = new Map([
     "webhooks.send-test",
     "sends a fixed text to an address the organization chose; reveals no signing secret",
   ],
+  [
+    "workflows.set-waiting-mail",
+    "a personal setting, like account.update-name; the event names the administrator",
+  ],
 ]);
 
 interface FoundCommand {
