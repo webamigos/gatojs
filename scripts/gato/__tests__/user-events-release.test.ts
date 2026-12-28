@@ -21,8 +21,8 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.106.1"],
-    ["audit-logs", "0.14.1"],
+    ["core", "0.107.0"],
+    ["audit-logs", "0.15.0"],
     ["api-keys", "0.10.6"],
     ["uploads", "0.14.3"],
     ["storage", "0.5.0"],
@@ -75,15 +75,15 @@ describe("the versions of the user events release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(27);
   });
 
-  it("has gato-cli at 0.48.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.48.0");
+  it("has gato-cli at 0.49.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.49.0");
   });
 
-  it("has create-gato-app at 0.6.29 pinning gato-cli 0.48.0", () => {
+  it("has create-gato-app at 0.6.30 pinning gato-cli 0.49.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.29");
+    expect(creator.version).toBe("0.6.30");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.48.0",
+      "0.49.0",
     );
   });
 
@@ -93,18 +93,18 @@ describe("the versions of the user events release", () => {
       { version: string; dependencies?: Record<string, string> }
     >;
     expect(packages["packages/env"].version).toBe("0.11.1");
-    expect(packages["packages/gato-cli"].version).toBe("0.48.0");
-    expect(packages["packages/create-gato-app"].version).toBe("0.6.29");
+    expect(packages["packages/gato-cli"].version).toBe("0.49.0");
+    expect(packages["packages/create-gato-app"].version).toBe("0.6.30");
     expect(
       packages["packages/create-gato-app"].dependencies?.["gato-cli"],
-    ).toBe("0.48.0");
+    ).toBe("0.49.0");
   });
 
-  it("bundles gato-cli 0.48.0 in .gato/bin/gato.mjs", () => {
+  it("bundles gato-cli 0.49.0 in .gato/bin/gato.mjs", () => {
     const bundle = fs.readFileSync(
       path.join(repoRoot, ".gato/bin/gato.mjs"),
       "utf8",
     );
-    expect(bundle.includes('version: "0.48.0"')).toBe(true);
+    expect(bundle.includes('version: "0.49.0"')).toBe(true);
   });
 });

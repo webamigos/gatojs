@@ -20,23 +20,23 @@ const releaseNote = (): string =>
   fs.readFileSync(path.join(repoRoot, releaseNotePath), "utf8");
 
 describe("the versions of the custom organization roles release", () => {
-  it("has core at 0.106.1", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.106.1");
+  it("has core at 0.107.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.107.0");
   });
 
-  it("records core 0.106.1 in the repository's state", () => {
-    expect(moduleVersions().core.version).toBe("0.106.1");
+  it("records core 0.107.0 in the repository's state", () => {
+    expect(moduleVersions().core.version).toBe("0.107.0");
   });
 
-  it("has gato-cli at 0.48.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.48.0");
+  it("has gato-cli at 0.49.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.49.0");
   });
 
-  it("has create-gato-app at 0.6.29 pinning gato-cli 0.48.0", () => {
+  it("has create-gato-app at 0.6.30 pinning gato-cli 0.49.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.6.29");
+    expect(creator.version).toBe("0.6.30");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.48.0",
+      "0.49.0",
     );
   });
 
@@ -54,7 +54,7 @@ describe("the versions of the custom organization roles release", () => {
     expect(json("gato/modules/jobs.json").version).toBe("0.15.16");
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.6");
     expect(json("gato/modules/uploads.json").version).toBe("0.14.3");
-    expect(json("gato/modules/audit-logs.json").version).toBe("0.14.1");
+    expect(json("gato/modules/audit-logs.json").version).toBe("0.15.0");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.1");
   });
 });

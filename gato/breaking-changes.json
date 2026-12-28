@@ -22,5 +22,11 @@
     "module": "storage",
     "change": "`listObjects` and `listPrefixes` take the cursor in an object.",
     "action": "Write `listObjects(scope, namespace, { cursor })`. An own `ObjectStorage` takes `options?: { cursor?: string }` in `list` and `listPrefixes`, and returns `size` for each file."
+  },
+  {
+    "release": "next",
+    "module": "core",
+    "change": "A model with the columns `organizationId`, `archivedAt` and `archivedById` can be archived: its queries leave out rows with `archivedAt` set.",
+    "action": "If a model already has these three columns, say `archivedAt` in its queries: `anyArchiveState` where you want all rows. A delete or an upsert without `archivedAt` is refused."
   }
 ]

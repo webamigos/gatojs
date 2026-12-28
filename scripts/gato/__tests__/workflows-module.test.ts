@@ -33,7 +33,7 @@ describe("the workflows manifest", () => {
   it("names the module, is at 0.2.0 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "workflows",
-      version: "0.2.0",
+      version: "0.2.1",
       requires: [],
     });
   });
@@ -124,7 +124,7 @@ describe("workflows in the repository", () => {
 
     expect(state.modules.workflows?.manifest).toMatchObject({
       name: "workflows",
-      version: "0.2.0",
+      version: "0.2.1",
       requiresCore: ">=0.99.9",
     });
   });
