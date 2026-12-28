@@ -1,6 +1,6 @@
 # Import of an existing app and related features: spec
 
-Date: 2026-12-27 · Status: draft, waits for the owner
+Date: 2026-12-27 · Status: accepted
 
 Base: main at `ad88c1ffa` (GatoJS 0.147.1). Task mode: strict.
 
@@ -428,6 +428,6 @@ Decided by:
 
 ## Open questions
 
-1. [open] Does `defineDataScope` belong in 1.0, although a forgotten query is found by a test and not refused at run time? Recommendation: yes, as `experimental`, last, and dropped first when time is short.
-2. [open] May the old change log stay out of the audit log, in a table of the project? Recommendation: yes. The audit log then contains only what GatoJS saw itself.
-3. [open] May the file make owners of an organization with `--allow-owners`? Recommendation: yes, because a new organization needs its real owners, and the flag and the dry run make it visible.
+1. [answered: yes] Does `defineDataScope` belong in 1.0, although a forgotten query is found by a test and not refused at run time? Recommendation: yes, as `experimental`, last, and dropped first when time is short.
+2. [answered: yes] May the old change log stay out of the audit log, in a table of the project? Recommendation: yes. The audit log then contains only what GatoJS saw itself.
+3. [answered: yes] May the file make owners of an organization with `--allow-owners`? Recommendation: yes, because a new organization needs its real owners, and the flag and the dry run make it visible.

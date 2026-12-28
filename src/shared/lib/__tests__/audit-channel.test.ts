@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
+import { runInImportScope } from "@/shared/lib/import/import-scope";
 import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import {
   trackAudit,
@@ -97,6 +98,71 @@ describe("trackAudit channel", () => {
     };
     expect(first.events[0]).toEqual(expected);
     expect(second.events[0]).toEqual(expected);
+  });
+
+  it("defaults the channel to SYSTEM inside an import that is not a job", async () => {
+    const { sink, events } = recordingSink();
+
+    await runInImportScope({ dryRun: false }, () => trackAudit(EVENT, [sink]));
+
+    expect(events).toEqual([
+      {
+        organizationId: "o1",
+        actorUserId: "u1",
+        action: "member.invited",
+        entityType: "invitation",
+        channel: "SYSTEM",
+      },
+    ]);
+  });
+
+  it("defaults the channel of an account entry to SYSTEM inside an import that is not a job", async () => {
+    const { sink, events } = recordingSink();
+
+    await runInImportScope({ dryRun: false }, () =>
+      trackAudit(
+        {
+          organizationId: null,
+          subjectUserId: "u2",
+          actorUserId: "u1",
+          action: "account.imported",
+        },
+        [sink],
+      ),
+    );
+
+    expect(events).toEqual([
+      {
+        organizationId: null,
+        subjectUserId: "u2",
+        actorUserId: "u1",
+        action: "account.imported",
+        channel: "SYSTEM",
+      },
+    ]);
+  });
+
+  it.each(["API", "WEB"] as const)(
+    "keeps an explicit %s channel inside an import that is not a job",
+    async (channel) => {
+      const { sink, events } = recordingSink();
+
+      await runInImportScope({ dryRun: false }, () =>
+        trackAudit({ ...EVENT, channel }, [sink]),
+      );
+
+      expect(events.map((event) => event.channel)).toEqual([channel]);
+    },
+  );
+
+  it("leaves the channel undefined after an import", async () => {
+    const { sink, events } = recordingSink();
+    await runInImportScope({ dryRun: false }, async () => undefined);
+
+    await trackAudit(EVENT, [sink]);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]?.channel).toBeUndefined();
   });
 
   it("accepts SYSTEM as an AuditChannel value", () => {
