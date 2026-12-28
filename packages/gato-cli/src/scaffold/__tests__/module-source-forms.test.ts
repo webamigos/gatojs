@@ -1,6 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { removeTempDirs, snapshotDir } from "../../__tests__/helpers.js";
-import { read, run, runGenerate, runOk } from "./archive-runner.js";
+import {
+  expectNothingWritten,
+  read,
+  run,
+  runGenerate,
+  runOk,
+} from "./archive-runner.js";
 import { writeProjectFile } from "./fixture-project.js";
 import { makeWorkflowProject } from "./workflow-project.js";
 
@@ -902,6 +908,635 @@ export const events = defineEvents({
   "invoices.created": z.string().transform(() => { count(); }),
   "invoices.invoice-transitioned": statusTransitionEvent,
 });
+`,
+    );
+  });
+});
+
+const BY_HAND = {
+  requires: 'add "workflows" to its requires array by hand',
+  commands: 'add "invoices.transition-invoice" to its commands array by hand',
+  permissions: `add these lines to its permissions by hand:
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },`,
+};
+const OTHER_FORM =
+  "write the module as export default defineModule({ … }) with one property on each line, then run the command again, or ";
+
+describe("gato new workflow: a module it cannot edit safely", () => {
+  type Part = keyof typeof BY_HAND;
+
+  async function expectParts(
+    source: string,
+    problems: readonly string[],
+  ): Promise<void> {
+    const dir = await makeWorkflowProject({ files: { [MODULE]: source } });
+
+    await expectNothingWritten(
+      dir,
+      NEW_INVOICE,
+      `Nothing was written:\n${problems.map((problem) => `- ${problem}\n`).join("")}`,
+    );
+  }
+
+  it.each<[string, Part, string]>([
+    [
+      "commands with another indentation",
+      "commands",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+    commands: [],
+});
+`,
+    ],
+    [
+      "commands with a type behind the list",
+      "commands",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [] as string[],
+});
+`,
+    ],
+    [
+      "commands with a comment in the list",
+      "commands",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [
+    // none yet
+  ],
+});
+`,
+    ],
+    [
+      "a module without a key",
+      "requires",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  commands: [],
+});
+`,
+    ],
+    [
+      "a key with another indentation",
+      "requires",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+    key: "invoices",
+  commands: [],
+});
+`,
+    ],
+    [
+      "a key that shares its line",
+      "requires",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices", nav: [],
+  commands: [],
+});
+`,
+    ],
+    [
+      "permissions given by a variable of that name",
+      "permissions",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions,
+});
+`,
+    ],
+    [
+      "such a variable after a comparison",
+      "permissions",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  low: count < 5,
+  permissions,
+});
+`,
+    ],
+    [
+      "permissions chosen from an object",
+      "permissions",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: {
+    eu: {},
+  }[region],
+});
+`,
+    ],
+    [
+      "permissions on one line",
+      "permissions",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: { "invoices.view": { defaultRoles: ["owner"], labelKey: "v" }, },
+});
+`,
+    ],
+    [
+      "empty permissions with another indentation",
+      "permissions",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+    permissions: {},
+});
+`,
+    ],
+  ])("refuses %s and names only %s", async (_name, part, source) => {
+    await expectParts(source, [
+      `Cannot edit ${part} in ${MODULE}; ${BY_HAND[part]}`,
+    ]);
+  });
+
+  it.each<[string, readonly Part[], string]>([
+    [
+      "ends too early",
+      ["requires", "commands", "permissions"],
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+`,
+    ],
+    [
+      "defines two modules",
+      ["requires", "commands", "permissions"],
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+const small = defineModule({
+  key: "invoices",
+  commands: [],
+});
+const large = defineModule({
+  key: "invoices",
+  commands: [],
+});
+
+export default pick(small, large);
+`,
+    ],
+    [
+      "has no module",
+      ["requires", "commands", "permissions"],
+      `export const invoices = 1;
+`,
+    ],
+    [
+      "closes the module behind a property",
+      ["requires", "permissions"],
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [], });
+`,
+    ],
+  ])(
+    "refuses a file that %s and names the form to use",
+    async (_name, parts, source) => {
+      await expectParts(
+        source,
+        parts.map(
+          (part) =>
+            `Cannot edit ${part} in ${MODULE}; ${OTHER_FORM}${BY_HAND[part]}`,
+        ),
+      );
+    },
+  );
+
+  it("refuses an events file whose map closes behind an entry", async () => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [EVENTS]: `import { z } from "zod";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.created": z.object({}), });
+`,
+      },
+    });
+
+    await expectNothingWritten(
+      dir,
+      NEW_INVOICE,
+      `Nothing was written:
+- Cannot edit events in src/features/invoices/events.ts; add these lines by hand, with a comma after the entry before them, and run the command again:
+import { statusTransitionEvent } from "@/features/workflows/contracts/transition.schemas";
+  "invoices.invoice-transitioned": statusTransitionEvent,
+`,
+    );
+  });
+});
+
+describe("gato new workflow: properties that are hard to tell apart", () => {
+  it.each([
+    [
+      "a comparison beside a type with a comma",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  cache: size >= 2 ? new Map<string, string>() : null,
+  commands: [],
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  cache: size >= 2 ? new Map<string, string>() : null,
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+});
+`,
+    ],
+    [
+      "a comparison in the last property",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  short: name.length < 5,
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  commands: ["invoices.transition-invoice"],
+  short: name.length < 5,
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+});
+`,
+    ],
+    [
+      "permissions between two comparisons",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  low: count < 5,
+  permissions: {
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+  high: count > 9,
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  commands: ["invoices.transition-invoice"],
+  low: count < 5,
+  permissions: {
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner"],
+      labelKey: "permission-decide-invoice",
+    },
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+  },
+  high: count > 9,
+});
+`,
+    ],
+    [
+      "permissions that hold only a comment",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: {
+    // none yet
+  },
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    // none yet
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+});
+`,
+    ],
+    [
+      "permissions without a comma behind them",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: {
+    "invoices.view": {
+      defaultRoles: ["owner"],
+      labelKey: "permission-view",
+    },
+  }
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    "invoices.view": {
+      defaultRoles: ["owner"],
+      labelKey: "permission-view",
+    },
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  }
+});
+`,
+    ],
+    [
+      "complete permissions whose last entry has no comma",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner"],
+      labelKey: "permission-decide-invoice",
+    }
+  },
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner"],
+      labelKey: "permission-decide-invoice",
+    }
+  },
+});
+`,
+    ],
+    [
+      "objects and a backtick in the code of a template",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  marks: \`\${[{ mark: 1 }, { mark: "\`" }].length} marks\`,
+  commands: [],
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  marks: \`\${[{ mark: 1 }, { mark: "\`" }].length} marks\`,
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+});
+`,
+    ],
+    [
+      "a regular expression in the code of a template",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  mark: \`\${/[\`"{]/.test(name) ? "a" : "b"}\`,
+  commands: [],
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  mark: \`\${/[\`"{]/.test(name) ? "a" : "b"}\`,
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+});
+`,
+    ],
+    [
+      "two divisions on one line",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  ratio: (width / (height / 2)),
+  commands: [],
+});
+`,
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  requires: ["workflows"],
+  ratio: (width / (height / 2)),
+  commands: ["invoices.transition-invoice"],
+  permissions: {
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },
+  },
+});
+`,
+    ],
+  ])("reads %s", async (_name, source, expected) => {
+    await expectEdited(MODULE, source, expected);
+  });
+
+  it.each([
+    [
+      "a constant",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: {
+    "invoices.decide-invoice": DECIDE,
+  },
+});
+`,
+    ],
+    [
+      "an entry whose roles are the constant R",
+      `import { defineModule } from "@/shared/lib/modules/define-module";
+
+export default defineModule({
+  key: "invoices",
+  commands: [],
+  permissions: {
+    "invoices.decide-invoice": {
+      labelKey: "permission-decide-invoice",
+      defaultRoles: R
+    },
+  },
+});
+`,
+    ],
+  ])("does not guess the roles of %s", async (_name, source) => {
+    const dir = await makeWorkflowProject({ files: { [MODULE]: source } });
+    const { skipped } = await runOk(dir, NEW_INVOICE);
+
+    expect(skipped).toEqual([
+      {
+        path: MODULE,
+        reason:
+          "permission invoices.decide-invoice already exists: kept its default roles as they are written there",
+      },
+    ]);
+  });
+
+  it("finds the model of another workflow in a template", async () => {
+    await expectRefused(
+      "src/features/billing/approval.ts",
+      "export const approvalWorkflow = defineWorkflow({ model: `Invoice` });\n",
+      ["Model Invoice already has a workflow in"],
+    );
+  });
+});
+
+describe("gato new command: a file without a module", () => {
+  it("does not call the permission undeclared and names the form to use", async () => {
+    const dir = await makeWorkflowProject({
+      files: { [MODULE]: "export const invoices = 1;\n" },
+    });
+
+    await expectNothingWritten(
+      dir,
+      [
+        "command",
+        "invoices",
+        "export-list",
+        "--kind",
+        "custom",
+        "--permission",
+        "invoices.read",
+      ],
+      `Nothing was written:
+- Cannot read permissions in src/features/invoices/module.ts; write the command's permission by hand
+- Cannot edit commands in src/features/invoices/module.ts; write the module as export default defineModule({ … }) with one property on each line, then run the command again, or add "invoices.export-list" to its commands array by hand
 `,
     );
   });

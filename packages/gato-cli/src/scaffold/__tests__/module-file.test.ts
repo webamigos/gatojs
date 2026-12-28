@@ -1,6 +1,10 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { readRoutePrefixes } from "../module-file.js";
+import {
+  declaredPermissions,
+  existingPermissions,
+  readRoutePrefixes,
+} from "../module-file.js";
 
 function moduleSource(routePrefixesLine: string): string {
   return `import { defineModule } from "@/shared/lib/modules/define-module";
@@ -77,5 +81,69 @@ describe("readRoutePrefixes", () => {
     expect(
       readRoutePrefixes(moduleSource(`  routePrefixes: [${items}],`)),
     ).toEqual(prefixes);
+  });
+});
+
+describe("the module a file exports", () => {
+  it.each([
+    [
+      "a constant with a dollar sign",
+      `const $notes = {
+  routePrefixes: ["/notes"],
+} satisfies ModuleDef;
+
+export default $notes;
+`,
+    ],
+    [
+      "a module on one line",
+      'export default defineModule({routePrefixes:["/notes"],commands:[]});\n',
+    ],
+    [
+      "the only module of a file without a default export",
+      `export const notes = defineModule({
+  routePrefixes: ["/notes"],
+});
+`,
+    ],
+  ])("is read from %s", (_name, source) => {
+    expect(readRoutePrefixes(source)).toEqual(["/notes"]);
+  });
+
+  it.each([
+    ["a file without a module", "export const notes = 1;\n"],
+    ["a call that gives the module", "export default createNotes();\n"],
+    [
+      "a file with two modules",
+      `const a = defineModule({ routePrefixes: ["/a"], permissions: {} });
+const b = defineModule({ routePrefixes: ["/b"], permissions: {} });
+
+export default pick(a, b);
+`,
+    ],
+  ])("is not guessed from %s", (_name, source) => {
+    expect(readRoutePrefixes(source)).toBeNull();
+    expect(declaredPermissions(source)).toBeNull();
+    expect(existingPermissions(source, ["notes.manage"])).toEqual([]);
+  });
+
+  it("has no route prefixes to read when they are the constant R", () => {
+    expect(
+      readRoutePrefixes(
+        "export default defineModule({\n  routePrefixes: R\n});\n",
+      ),
+    ).toBeNull();
+  });
+
+  it("declares the permissions written in it, without those of a spread", () => {
+    expect(
+      declaredPermissions(`export default defineModule({
+  permissions: {
+    ...shared,
+    "notes.manage": MANAGE,
+  },
+});
+`),
+    ).toEqual(["notes.manage"]);
   });
 });
