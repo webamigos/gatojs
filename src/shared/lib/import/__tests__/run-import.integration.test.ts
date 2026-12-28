@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 
 import { trackAudit } from "@/shared/lib/audit";
+import { codedError } from "@/shared/lib/commands/command-errors";
 import { emitEvent } from "@/shared/lib/events";
 import {
   enqueueJob,
@@ -729,6 +730,29 @@ describe("the code of a database error", () => {
   });
 });
 
+describe("the code of a domain error", () => {
+  it.each([true, false])(
+    "is shown for a step that throws a declared code (dry run: %s)",
+    async (dryRun) => {
+      const definition = savedThen(async () => {
+        throw codedError("workflows.history-exists");
+      });
+
+      const report = await runImport(definition, {
+        ...intoA({ setups: [THREE_ROWS[0]] }),
+        dryRun,
+      });
+
+      expect(report.failure).toEqual({
+        step: "setups",
+        row: 1,
+        sourceId: "17",
+        error: "DomainError workflows.history-exists",
+      });
+    },
+  );
+});
+
 describe("two rows of one step with the same id", () => {
   it.each([true, false])(
     "are a problem of the later row, found before anything is written (dry run: %s)",
@@ -796,6 +820,20 @@ describe("the values of the rows", () => {
       () =>
         stepThat(async (_tx, row) => {
           throw Object.assign(new Error("boom"), { code: row.title });
+        }),
+    ],
+    [
+      "a domain error with the value in its code",
+      () =>
+        stepThat(async (_tx, row) => {
+          throw codedError(row.title);
+        }),
+    ],
+    [
+      "a domain error with the value after the prefix of its code",
+      () =>
+        stepThat(async (_tx, row) => {
+          throw codedError(`workflows.${row.title}`);
         }),
     ],
     [
