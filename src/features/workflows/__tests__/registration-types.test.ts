@@ -1,7 +1,10 @@
 import { describe, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import type { coreEvents } from "@/shared/lib/events/core-events";
-import type { KnownEvents } from "@/shared/lib/events/define-events";
+import type {
+  KnownEvents,
+  UserEventSchema,
+} from "@/shared/lib/events/define-events";
 import { statusTransitionEvent } from "../contracts/transition.schemas";
 import { defineWorkflow } from "../define-workflow";
 import {
@@ -43,6 +46,17 @@ describe("the events of a registration at compile time", () => {
     expectTypeOf<TransitionEventOf<ProjectEvents>>().toEqualTypeOf<
       "invoices.invoice-transitioned" | "requests.request-transitioned"
     >();
+  });
+
+  it("leave out an event about a user, because a transition belongs to an organization", () => {
+    expectTypeOf<
+      TransitionEventOf<{
+        "invoices.invoice-transitioned": typeof statusTransitionEvent;
+        "account.status-transitioned": UserEventSchema<
+          typeof statusTransitionEvent
+        >;
+      }>
+    >().toEqualTypeOf<"invoices.invoice-transitioned">();
   });
 
   it("come from the events that the modules declare", () => {
@@ -132,6 +146,48 @@ describe("what registered accepts at compile time", () => {
         where: () => ({ amonut: 1 }),
       }),
     ).toBeFunction();
+  });
+
+  it("refuses an unknown field in where next to a known one", () => {
+    expectTypeOf(() =>
+      registered({
+        ...accepted,
+        describe: describeInvoice,
+        // @ts-expect-error the model has no field amonut
+        where: () => ({ email: "a", amonut: 1 }),
+      }),
+    ).toBeFunction();
+  });
+
+  it("accepts nested, combined and conditional filters in where", () => {
+    expectTypeOf(() => [
+      registered({
+        ...accepted,
+        describe: describeInvoice,
+        where: ({ userId }) => ({
+          status: { in: ["submitted", "approved"] },
+          OR: [{ email: { contains: "acme" } }, { role: "member" }],
+          NOT: { inviterId: userId ?? "nobody" },
+          organization: { name: "ACME" },
+        }),
+      }),
+      registered({
+        ...accepted,
+        describe: describeInvoice,
+        where: ({ userId }) =>
+          userId === null ? {} : { inviterId: { not: userId } },
+      }),
+      registered({
+        ...accepted,
+        describe: describeInvoice,
+        where: ({ userId }) => {
+          if (userId === null) {
+            return { status: "submitted" };
+          }
+          return { inviterId: userId, email: "a" };
+        },
+      }),
+    ]).returns.toEqualTypeOf<RegisteredWorkflow[]>();
   });
 
   it("refuses a value of another type in where", () => {
