@@ -2682,3 +2682,153 @@ export const EVENT_FILES: [EventSchemaInput, string][] = [
     'import { z } from "zod";\nimport { defineEvents } from "@/shared/lib/events/define-events";\n\nexport const events = defineEvents({\n  "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrst.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqrstuvwx-created":\n    z.object({\n      abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrstuvwxId: z.string(),\n    }),\n});\n',
   ],
 ];
+
+type WorkflowNamesInput = [feature: string, name: string];
+
+export const WORKFLOW_DEFINITION_LAYOUTS: [
+  WorkflowNamesInput,
+  { start: string; end: string },
+][] = [
+  [
+    [
+      "regional-customer-invoices",
+      "supplementary-credit-note-correction-approval",
+    ],
+    {
+      start: `export const supplementaryCreditNoteCorrectionApprovalWorkflow = defineWorkflow(
+  {
+    key: "regional-customer-invoices.supplementary-credit-note-correction-approval",
+    model: "CreditNote",
+    field: "status",
+`,
+      end: `      withdraw: {
+        from: ["submitted"],
+        to: "draft",
+        permission:
+          "regional-customer-invoices.submit-supplementary-credit-note-correction-approval",
+        labelKey: "transition-withdraw",
+      },
+    },
+  },
+);
+`,
+    },
+  ],
+  [
+    ["invoices", "supplementary-credit-note-correction-approvals"],
+    {
+      start: `export const supplementaryCreditNoteCorrectionApprovalsWorkflow =
+  defineWorkflow({
+    key: "invoices.supplementary-credit-note-correction-approvals",
+    model: "CreditNote",
+    field: "status",
+`,
+      end: `      withdraw: {
+        from: ["submitted"],
+        to: "draft",
+        permission:
+          "invoices.submit-supplementary-credit-note-correction-approvals",
+        labelKey: "transition-withdraw",
+      },
+    },
+  });
+`,
+    },
+  ],
+];
+
+export const TRANSITION_RUN_LAYOUTS: [WorkflowNamesInput, string][] = [
+  [
+    ["regional-customer-invoices", "credit-note"],
+    `  run: (input, context, emit) =>
+    runTransition(creditNoteWorkflow, context, input, (tx, change) =>
+      emit("regional-customer-invoices.credit-note-transitioned", change, {
+        tx,
+      }),
+    ),
+});
+`,
+  ],
+  [
+    ["invoices", "credit-note-early-approval"],
+    `  run: (input, context, emit) =>
+    runTransition(
+      creditNoteEarlyApprovalWorkflow,
+      context,
+      input,
+      (tx, change) =>
+        emit("invoices.credit-note-early-approval-transitioned", change, {
+          tx,
+        }),
+    ),
+});
+`,
+  ],
+  [
+    ["invoices", "credit-note-second-regional-approval"],
+    `  run: (input, context, emit) =>
+    runTransition(
+      creditNoteSecondRegionalApprovalWorkflow,
+      context,
+      input,
+      (tx, change) =>
+        emit(
+          "invoices.credit-note-second-regional-approval-transitioned",
+          change,
+          { tx },
+        ),
+    ),
+});
+`,
+  ],
+];
+
+export const REGISTRATION_ENTRIES: [WorkflowNamesInput, string][] = [
+  [
+    ["quarterly-regional-customer-invoices", "credit-note-second-approval"],
+    `  registered({
+    workflow: creditNoteSecondApprovalWorkflow,
+    labelKey: "workflow-credit-note-second-approval",
+    event:
+      "quarterly-regional-customer-invoices.credit-note-second-approval-transitioned",
+    describe: ({ id }) => ({
+      label: id,
+      href: "/quarterly-regional-customer-invoices",
+    }),
+  }),
+`,
+  ],
+];
+
+export const WIRING_TEST_LAYOUTS: [WorkflowNamesInput, string][] = [
+  [
+    ["invoices", "credit-note-approval"],
+    `  (_file, texts) => {
+    expect(missingWorkflowMessages(creditNoteApprovalWorkflow, texts)).toEqual(
+      [],
+    );
+    expect(missingWorkflowMessages(otherLabels, texts)).toEqual([]);
+`,
+  ],
+  [
+    ["invoices", "credit-note-early-approval"],
+    `  (_file, texts) => {
+    expect(
+      missingWorkflowMessages(creditNoteEarlyApprovalWorkflow, texts),
+    ).toEqual([]);
+    expect(missingWorkflowMessages(otherLabels, texts)).toEqual([]);
+`,
+  ],
+  [
+    ["invoices", "supplementary-credit-note-correction-approval"],
+    `  (_file, texts) => {
+    expect(
+      missingWorkflowMessages(
+        supplementaryCreditNoteCorrectionApprovalWorkflow,
+        texts,
+      ),
+    ).toEqual([]);
+    expect(missingWorkflowMessages(otherLabels, texts)).toEqual([]);
+`,
+  ],
+];

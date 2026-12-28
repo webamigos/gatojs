@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { removeTempDirs, snapshotDir } from "../../__tests__/helpers.js";
 import { usage } from "../../cli.js";
+import { readWorkflowDefinitions } from "../workflow-definitions.js";
 import {
   expectNothingWritten,
   expectRefusal,
@@ -15,6 +16,9 @@ import { writeProjectFile } from "./fixture-project.js";
 import {
   CREDIT_NOTE_BLOCK,
   INVOICE_BLOCK,
+  INVOICE_DEFINITION,
+  INVOICE_REGISTRATIONS,
+  INVOICE_WIRING_TEST,
   INVOICE_WITH_STATUS_BLOCK,
   INVOICES_EVENTS,
   INVOICES_MODULE,
@@ -1147,6 +1151,513 @@ describe("usage of new workflow", () => {
   it("lists the kind with its option", () => {
     expect(usage().split("\n")).toContain(
       "  npx gato new workflow <feature> <name> [--model <Name>]",
+    );
+  });
+});
+
+describe("gato new workflow: the exact content", () => {
+  it("writes the definition, the registration and the wiring test", async () => {
+    await runOk(projectDir, NEW_INVOICE);
+
+    expect(await read(projectDir, DEFINITION)).toBe(INVOICE_DEFINITION);
+    expect(await read(projectDir, WORKFLOWS)).toBe(INVOICE_REGISTRATIONS);
+    expect(await read(projectDir, WIRING_TEST)).toBe(INVOICE_WIRING_TEST);
+  });
+
+  it("writes the words of the name in every text", async () => {
+    const dir = await makeWorkflowProject({ prisma: CREDIT_NOTE_BLOCK });
+    await runOk(dir, NEW_CREDIT_NOTE);
+
+    expect(await readJson(dir, EN)).toEqual({
+      nav: "Invoices",
+      title: "Invoices",
+      "workflow-credit-note": "Credit note",
+      ...LABELS,
+      "permission-submit-credit-note": "Submit or withdraw: credit note",
+      "permission-decide-credit-note": "Approve or reject: credit note",
+      errors: {
+        "transition-credit-note-failed": "Could not change the status",
+      },
+    });
+  });
+
+  it("describes each entry of the catalogue with the words of the name and the default roles", async () => {
+    const dir = await makeWorkflowProject({ prisma: CREDIT_NOTE_BLOCK });
+    await runOk(dir, NEW_CREDIT_NOTE);
+
+    expect(await readJson(dir, CATALOG)).toEqual({
+      stability: "experimental",
+      description: "Invoices",
+      events: {
+        "invoices.credit-note-transitioned": {
+          stability: "experimental",
+          description: "The status changed: credit note",
+        },
+      },
+      commands: {
+        "invoices.transition-credit-note": {
+          stability: "experimental",
+          description: "Change the status: credit note",
+        },
+      },
+      permissions: {
+        "invoices.submit-credit-note": {
+          stability: "experimental",
+          description:
+            "Submit or withdraw: credit note (default: owner, admin, member)",
+        },
+        "invoices.decide-credit-note": {
+          stability: "experimental",
+          description: "Approve or reject: credit note (default: owner, admin)",
+        },
+      },
+    });
+  });
+
+  it.each([
+    ["the first route prefix", '["/bills", "/invoices"]', "/bills"],
+    ["the feature when the list of prefixes is empty", "[]", "/invoices"],
+    [
+      "the feature when the prefixes are a constant",
+      "ROUTE_PREFIXES",
+      "/invoices",
+    ],
+  ])("links a record to %s", async (_name, prefixes, href) => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [MODULE]: INVOICES_MODULE.replace(
+          'routePrefixes: ["/invoices"]',
+          `routePrefixes: ${prefixes}`,
+        ),
+      },
+    });
+    await runOk(dir, NEW_INVOICE);
+
+    expect(await read(dir, WORKFLOWS)).toContain(
+      `    describe: ({ id }) => ({ label: id, href: "${href}" }),\n`,
+    );
+  });
+});
+
+describe("gato new workflow: the exact refusal", () => {
+  it("names only the definition that exists", async () => {
+    const dir = await makeWorkflowProject({
+      files: { [DEFINITION]: "export const mine = 1;\n" },
+    });
+
+    await expectRefusal(
+      dir,
+      NEW_INVOICE,
+      "Workflow invoice already exists: src/features/invoices/invoice-workflow.ts",
+    );
+  });
+
+  it("lists the three parts of a module in another form, and nothing else", async () => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [MODULE]: `import { defineModule } from "@/shared/lib/modules/define-module";
+
+const invoices = defineModule({
+  key: "invoices",
+  commands: COMMANDS,
+});
+
+export default invoices;
+`,
+      },
+    });
+
+    await expectRefusal(
+      dir,
+      NEW_INVOICE,
+      `Cannot edit requires in src/features/invoices/module.ts; write the module as export default defineModule({ … }) with one property on each line, then run the command again, or add "workflows" to its requires array by hand
+- Cannot edit commands in src/features/invoices/module.ts; add "invoices.transition-invoice" to its commands array by hand
+- Cannot edit permissions in src/features/invoices/module.ts; write the module as export default defineModule({ … }) with one property on each line, then run the command again, or add these lines to its permissions by hand:
+    "invoices.submit-invoice": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-invoice",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-decide-invoice",
+    },`,
+    );
+  });
+
+  it("names the event that has another payload", async () => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [EVENTS]: INVOICES_EVENTS.replace(
+          ": statusTransitionEvent,",
+          ": z.object({}),",
+        ),
+      },
+    });
+
+    await expectRefusal(
+      dir,
+      NEW_INVOICE,
+      "Event invoices.invoice-transitioned is already declared in src/features/invoices/events.ts with another payload; use another workflow name",
+    );
+  });
+
+  it("gives the lines for an events file built elsewhere", async () => {
+    const dir = await makeWorkflowProject({
+      files: { [EVENTS]: "export const events = buildEvents();\n" },
+    });
+
+    await expectRefusal(
+      dir,
+      NEW_INVOICE,
+      `Cannot edit events in src/features/invoices/events.ts; add these lines by hand, with a comma after the entry before them, and run the command again:
+import { statusTransitionEvent } from "@/features/workflows/contracts/transition.schemas";
+  "invoices.invoice-transitioned": statusTransitionEvent,`,
+    );
+  });
+
+  it("gives the lines for a Windows file too", async () => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [MODULE]: withWindowsLineEnds(
+          INVOICES_MODULE.replace(
+            '  key: "invoices",\n',
+            '  key: "invoices",\n  requires: REQUIRED,\n',
+          ),
+        ),
+      },
+    });
+
+    await expectRefusal(
+      dir,
+      NEW_INVOICE,
+      'Cannot edit requires in src/features/invoices/module.ts; add "workflows" to its requires array by hand',
+    );
+  });
+});
+
+describe("gato new workflow: files a person changed", () => {
+  it("leaves the state file alone when it already requires workflows", async () => {
+    await runOk(projectDir, NEW_INVOICE);
+    const state = `${JSON.stringify(await readJson(projectDir, STATE), null, 4)}\n`;
+    const dir = await makeWorkflowProject({ files: { [STATE]: state } });
+    const report = await runOk(dir, NEW_INVOICE);
+
+    expect(report.updated).not.toContain(STATE);
+    expect(await read(dir, STATE)).toBe(state);
+  });
+
+  it("creates the text file a language does not have yet", async () => {
+    const dir = await makeWorkflowProject({ locales: ["en", "de"] });
+    await rm(join(dir, DE));
+    const report = await runOk(dir, NEW_INVOICE);
+
+    expect(report.created).toContain(DE);
+    expect(report.toTranslate).toHaveLength(1);
+    expect(report.toTranslate[0].keys).toHaveLength(12);
+    expect(await read(dir, DE)).toBe(`{
+  "workflow-invoice": "Invoice",
+  "status-draft": "Draft",
+  "status-submitted": "Submitted",
+  "status-approved": "Approved",
+  "status-rejected": "Rejected",
+  "transition-submit": "Submit",
+  "transition-approve": "Approve",
+  "transition-reject": "Reject",
+  "transition-withdraw": "Withdraw",
+  "permission-submit-invoice": "Submit or withdraw: invoice",
+  "permission-decide-invoice": "Approve or reject: invoice",
+  "errors": {
+    "transition-invoice-failed": "Could not change the status"
+  }
+}
+`);
+  });
+
+  it("asks to translate only the texts it added", async () => {
+    const dir = await makeWorkflowProject({
+      locales: ["en", "de"],
+      files: {
+        [DE]: JSON.stringify({
+          "status-draft": "Entwurf",
+          errors: { "transition-invoice-failed": "Fehler" },
+        }),
+      },
+    });
+    const report = await runOk(dir, NEW_INVOICE);
+
+    expect(report.toTranslate).toEqual([
+      {
+        path: DE,
+        keys: [
+          "workflow-invoice",
+          "status-submitted",
+          "status-approved",
+          "status-rejected",
+          "transition-submit",
+          "transition-approve",
+          "transition-reject",
+          "transition-withdraw",
+          "permission-submit-invoice",
+          "permission-decide-invoice",
+        ],
+      },
+    ]);
+  });
+
+  it("writes Unix line ends into a text file that was one line", async () => {
+    const dir = await makeWorkflowProject({
+      files: { [EN]: '{"nav":"Invoices"}' },
+    });
+    await runOk(dir, NEW_INVOICE);
+    const source = await read(dir, EN);
+
+    expect(source.startsWith('{\n  "nav": "Invoices",\n')).toBe(true);
+    expect(source).not.toContain("\r");
+  });
+
+  it("adds the event when the same line is only in a comment after the map", async () => {
+    const withComment = (events: string) => `import { z } from "zod";
+import { statusTransitionEvent } from "@/features/workflows/contracts/transition.schemas";
+import { defineEvents } from "@/shared/lib/events/define-events";
+
+export const events = defineEvents({
+  "invoices.created": z.object({}),
+${events}});
+
+/*
+  "invoices.invoice-transitioned": statusTransitionEvent,
+*/
+`;
+    const dir = await makeWorkflowProject({
+      files: { [EVENTS]: withComment("") },
+    });
+    await runOk(dir, NEW_INVOICE);
+
+    expect(await read(dir, EVENTS)).toBe(
+      withComment(
+        '  "invoices.invoice-transitioned": statusTransitionEvent,\n',
+      ),
+    );
+  });
+});
+
+describe("gato new workflow: workflows of other models", () => {
+  it("reads no definitions in a project without features", async () => {
+    const dir = await makeWorkflowProject();
+    await rm(join(dir, "src"), { recursive: true });
+
+    expect(await readWorkflowDefinitions(dir)).toEqual([]);
+  });
+
+  const definitionOf = (constant: string, body: string) =>
+    `export const ${constant} = defineWorkflow({${body}});\n`;
+
+  it("takes a constant that only another feature uses", async () => {
+    const dir = await makeWorkflowProject({
+      files: {
+        "src/features/billing/invoice-workflow.ts": definitionOf(
+          "invoiceWorkflow",
+          ' model: "BillingInvoice" ',
+        ),
+      },
+    });
+    const report = await runOk(dir, NEW_INVOICE);
+
+    expect(report.created).toContain(DEFINITION);
+  });
+
+  it.each([
+    [
+      "before",
+      `export const invoiceArchive = defineArchive({ model: "Invoice" });\n${definitionOf("creditNoteWorkflow", ' model: "CreditNote" ')}`,
+    ],
+    [
+      "after",
+      `${definitionOf("creditNoteWorkflow", ' model: "CreditNote" ')}export const invoiceArchive = defineArchive({ model: "Invoice" });\n`,
+    ],
+  ])(
+    "does not take the archive of the model %s another workflow for its workflow",
+    async (_where, source) => {
+      const dir = await makeWorkflowProject({
+        files: { "src/features/billing/definitions.ts": source },
+      });
+      const report = await runOk(dir, NEW_INVOICE);
+
+      expect(report.created).toContain(DEFINITION);
+    },
+  );
+
+  it.each([
+    [
+      "after nested objects",
+      definitionOf(
+        "approvalWorkflow",
+        ' statuses: { draft: { labels: ["a"] } }, model: "Invoice" ',
+      ),
+    ],
+    [
+      "in a call that is not closed",
+      'export const approvalWorkflow = defineWorkflow({ model: "Invoice"\n',
+    ],
+  ])("finds the model %s", async (_where, source) => {
+    const path = "src/features/billing/approval.ts";
+    const dir = await makeWorkflowProject({ files: { [path]: source } });
+
+    expect(await refusedText(dir, NEW_INVOICE)).toContain(
+      `Model Invoice already has a workflow in ${path};`,
+    );
+  });
+
+  it("names the first definition by path when the model has two", async () => {
+    const source = definitionOf("approvalWorkflow", ' model: "Invoice" ');
+    const dir = await makeWorkflowProject({
+      files: {
+        "src/features/zebra/a.ts": source,
+        "src/features/billing/services/z.ts": source,
+        "src/features/billing/b.ts": source,
+      },
+    });
+
+    expect(await refusedText(dir, NEW_INVOICE)).toContain(
+      "Model Invoice already has a workflow in src/features/billing/b.ts;",
+    );
+  });
+});
+
+describe("gato new workflow: the roles of a permission that exists", () => {
+  const moduleWith = (permissions: string, after = "") =>
+    `${INVOICES_MODULE.replace(
+      "  commands: [],\n",
+      `  commands: [],\n  permissions: {\n${permissions}  },\n`,
+    )}${after}`;
+  const DECIDE_WITH_SPREAD = `    "invoices.decide-invoice": {
+      ...DECIDE,
+    },
+`;
+  const KEPT_AS_WRITTEN = {
+    path: MODULE,
+    reason:
+      "permission invoices.decide-invoice already exists: kept its default roles as they are written there",
+  };
+
+  it.each([
+    ["Unix", (source: string) => source],
+    ["Windows", withWindowsLineEnds],
+  ])("reports and describes them in a %s file", async (_name, lineEnds) => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [MODULE]: lineEnds(
+          moduleWith(`    "invoices.manage": {
+      defaultRoles: ["admin"],
+      labelKey: "permission-manage",
+    },
+    "invoices.decide-invoice": {
+      defaultRoles: ["owner", "accountant"],
+      labelKey: "permission-decide-invoice",
+    },
+`),
+        ),
+      },
+    });
+    const { skipped } = await runOk(dir, NEW_INVOICE);
+    const { permissions } = await readJson(dir, CATALOG);
+
+    expect(skipped).toEqual([
+      {
+        path: MODULE,
+        reason:
+          "permission invoices.decide-invoice already exists: kept its default roles owner, accountant",
+      },
+    ]);
+    expect(permissions).toEqual({
+      "invoices.submit-invoice": {
+        stability: "experimental",
+        description:
+          "Submit or withdraw: invoice (default: owner, admin, member)",
+      },
+      "invoices.decide-invoice": {
+        stability: "experimental",
+        description: "Approve or reject: invoice (default: owner, accountant)",
+      },
+    });
+  });
+
+  it.each([
+    [
+      "the next permission",
+      moduleWith(`${DECIDE_WITH_SPREAD}    "invoices.view": {
+      defaultRoles: ["guest"],
+      labelKey: "permission-view",
+    },
+`),
+    ],
+    [
+      "the code after the permissions",
+      moduleWith(
+        DECIDE_WITH_SPREAD,
+        '\nexport const GUESTS = { defaultRoles: ["guest"] };\n',
+      ),
+    ],
+  ])("does not read the roles of %s for its own", async (_name, source) => {
+    const dir = await makeWorkflowProject({ files: { [MODULE]: source } });
+    const { skipped } = await runOk(dir, NEW_INVOICE);
+    const { permissions } = await readJson(dir, CATALOG);
+
+    expect(skipped).toEqual([KEPT_AS_WRITTEN]);
+    expect(permissions["invoices.decide-invoice"].description).toBe(
+      "Approve or reject: invoice",
+    );
+  });
+
+  it("names no default roles when the permission has none", async () => {
+    const dir = await makeWorkflowProject({
+      files: {
+        [MODULE]: moduleWith(`    "invoices.decide-invoice": {
+      defaultRoles: [],
+      labelKey: "permission-decide-invoice",
+    },
+`),
+      },
+    });
+    await runOk(dir, NEW_INVOICE);
+    const { permissions } = await readJson(dir, CATALOG);
+
+    expect(permissions["invoices.decide-invoice"].description).toBe(
+      "Approve or reject: invoice",
+    );
+  });
+});
+
+describe("gato new workflow: the first steps", () => {
+  it("starts with the migration and the client when the model changes", async () => {
+    const { nextSteps } = await runOk(projectDir, NEW_INVOICE);
+
+    expect(nextSteps.slice(0, 2)).toEqual([
+      "npx prisma migrate dev --name add-invoice-workflow",
+      "npm run db:generate",
+    ]);
+    expect(nextSteps[2]).toContain("startWorkflow(tx, invoiceWorkflow,");
+    expect(nextSteps).toHaveLength(9);
+  });
+
+  it("names no migration when the model has every field", async () => {
+    const dir = await makeWorkflowProject({
+      prisma: INVOICE_WITH_STATUS_BLOCK,
+    });
+    const { nextSteps } = await runOk(dir, NEW_INVOICE);
+
+    expect(nextSteps[0]).toContain("startWorkflow(tx, invoiceWorkflow,");
+    expect(nextSteps).toHaveLength(7);
+  });
+
+  it("says where to set the label of a record and how to show its status", async () => {
+    const { nextSteps } = await runOk(projectDir, NEW_INVOICE);
+
+    expect(nextSteps).toContain(
+      "Set the label and the link of a record in describe in src/features/invoices/workflows.ts; until then the label is the id",
+    );
+    expect(nextSteps).toContain(
+      'Show the status and its buttons on a page with StatusBadge and TransitionActions: skill gato-new-module, "A record with a status"',
     );
   });
 });

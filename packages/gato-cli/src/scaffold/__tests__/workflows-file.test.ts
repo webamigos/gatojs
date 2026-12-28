@@ -183,3 +183,52 @@ describe("addWorkflow", () => {
     expectRefused(source);
   });
 });
+
+describe("addWorkflow with a file it must not damage", () => {
+  const LINES_BY_HAND = `Cannot edit workflows in src/features/invoices/workflows.ts; add these lines by hand and run the command again:
+import { registered } from "@/features/workflows/register";
+import { creditNoteWorkflow } from "./credit-note-workflow";
+  registered({
+    workflow: creditNoteWorkflow,
+    labelKey: "credit-note",
+    event: "invoices.credit-note-transitioned",
+    describe: ({ id }) => ({ label: id, href: "/invoices" }),
+  }),`;
+
+  it.each([
+    ["a last entry without a comma", ONE.replace("  }),\n]);", "  })\n]);")],
+    ["a second argument", ONE.replace("\n]);\n", "\n], OPTIONS);\n")],
+    [
+      "a file that starts with another list",
+      `export const invoices = defineWorkflows([
+${INVOICE_ENTRY}]);
+
+${REGISTER_IMPORT}${INVOICE_IMPORT}`,
+    ],
+    [
+      "an entry whose definition is not imported",
+      fileWith(REGISTER_IMPORT, CREDIT_NOTE_ENTRY),
+    ],
+  ])("refuses %s with the exact lines to add", (_name, source) => {
+    expect(addCreditNote(source)).toEqual({ problem: LINES_BY_HAND });
+  });
+
+  it("gives the exact entry when the workflow has other values", () => {
+    expect(
+      addCreditNote(
+        fileWith(
+          `${REGISTER_IMPORT}${CREDIT_NOTE_IMPORT}`,
+          CREDIT_NOTE_ENTRY.replace('"credit-note"', '"note"'),
+        ),
+      ),
+    ).toEqual({
+      problem: `creditNoteWorkflow is already registered in src/features/invoices/workflows.ts with other values; change the entry to these lines and run the command again:
+  registered({
+    workflow: creditNoteWorkflow,
+    labelKey: "credit-note",
+    event: "invoices.credit-note-transitioned",
+    describe: ({ id }) => ({ label: id, href: "/invoices" }),
+  }),`,
+    });
+  });
+});

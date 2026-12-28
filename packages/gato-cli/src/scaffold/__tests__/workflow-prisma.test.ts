@@ -157,3 +157,135 @@ describe("addStatusFields", () => {
     },
   );
 });
+
+describe("addStatusFields with an unusual schema", () => {
+  it("reads a model whose first and last line end with a space", () => {
+    const spaced = (block: string) =>
+      block
+        .replace("model Invoice {\n", "model Invoice { \n")
+        .replace(/\n\}\n$/, "\n} \n");
+
+    expect(nextOf(`${spaced(INVOICE_BLOCK)}\n${CREDIT_NOTE_BLOCK}`)).toBe(
+      `${spaced(INVOICE_WITH_STATUS_BLOCK)}\n${CREDIT_NOTE_BLOCK}`,
+    );
+  });
+
+  it.each([
+    ["is not in the file", CREDIT_NOTE_BLOCK],
+    ["is not closed", INVOICE_BLOCK.replace(/\}\n$/, "")],
+  ])("refuses a model that %s", (_name, source) => {
+    expect(addStatusFields(source, "Invoice")).toEqual({
+      problem: "Cannot read model Invoice",
+    });
+  });
+
+  it("names both fields when it can use neither", () => {
+    expect(
+      addStatusFields(
+        withField("  status Int\n  statusSince DateTime?\n"),
+        "Invoice",
+      ),
+    ).toEqual({
+      problem:
+        'Model Invoice already has a field the workflow cannot use; it needs status String @default("draft") and statusSince DateTime @default(now()). Change the field, or write the workflow by hand',
+    });
+  });
+
+  it("does not take a default that is only in a comment", () => {
+    expect(
+      addStatusFields(
+        withField('  status String // was @default("draft")\n'),
+        "Invoice",
+      ),
+    ).toEqual({
+      problem:
+        'Model Invoice already has a field the workflow cannot use; it needs status String @default("draft"). Change the field, or write the workflow by hand',
+    });
+  });
+
+  it.each([
+    ["optional", "  note           String?\n"],
+    ["followed by a comment", "  note           String // for the customer\n"],
+  ])("adds the fields after a last field that is %s", (_name, line) => {
+    expect(nextOf(withField(line))).toBe(
+      INVOICE_WITH_STATUS_BLOCK.replace(STATUS, `${line}${STATUS}`),
+    );
+  });
+
+  it("puts the index before the attributes of a model without an index", () => {
+    const withoutIndex = INVOICE_BLOCK.replace(
+      "  @@index([organizationId])\n",
+      "",
+    );
+
+    expect(nextOf(withoutIndex)).toBe(
+      INVOICE_WITH_STATUS_BLOCK.replace("  @@index([organizationId])\n", ""),
+    );
+  });
+
+  it("puts the index after a blank line in a model without attributes", () => {
+    const attributes = '\n  @@index([organizationId])\n  @@map("invoices")\n';
+    const withoutAttributes = INVOICE_BLOCK.replace(attributes, "");
+
+    expect(nextOf(withoutAttributes)).toBe(
+      INVOICE_WITH_STATUS_BLOCK.replace(
+        `\n  @@index([organizationId])\n${INDEX}  @@map("invoices")\n`,
+        `\n${INDEX}`,
+      ),
+    );
+  });
+
+  it("finds a status on the last line of a model without attributes", () => {
+    const source = `model Invoice {
+  id             String   @id @db.Uuid
+  organizationId String   @db.Uuid
+  statusSince    DateTime @default(now())
+  status         String   @default("draft")
+}
+`;
+
+    expect(nextOf(source)).toBe(`model Invoice {
+  id             String   @id @db.Uuid
+  organizationId String   @db.Uuid
+  statusSince    DateTime @default(now())
+  status         String   @default("draft")
+
+  @@index([organizationId, status, statusSince])
+}
+`);
+  });
+
+  it("adds fields to a model nobody formatted", () => {
+    expect(
+      nextOf(`model Invoice {
+id String @id @db.Uuid
+organizationId String @db.Uuid
+}
+`),
+    ).toBe(`model Invoice {
+id String @id @db.Uuid
+organizationId String @db.Uuid
+  status String @default("draft")
+  statusSince DateTime @default(now()) @map("status_since") @db.Timestamptz
+
+  @@index([organizationId, status, statusSince])
+}
+`);
+  });
+
+  it("aligns the fields with organizationId, not with the first field", () => {
+    const id = "  id             String   @id @default(uuid(7)) @db.Uuid\n";
+    const narrow = "  id String @id @default(uuid(7)) @db.Uuid\n";
+
+    expect(nextOf(INVOICE_BLOCK.replace(id, narrow))).toBe(
+      INVOICE_WITH_STATUS_BLOCK.replace(id, narrow),
+    );
+  });
+
+  it("keeps every line end of a file with mixed line ends", () => {
+    const mixed = (block: string) =>
+      `// from Windows\r\n${CREDIT_NOTE_BLOCK}\n${block}`;
+
+    expect(nextOf(mixed(INVOICE_BLOCK))).toBe(mixed(INVOICE_WITH_STATUS_BLOCK));
+  });
+});

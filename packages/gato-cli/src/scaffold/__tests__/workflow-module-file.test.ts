@@ -278,3 +278,103 @@ describe("addManifestEntries with requires", () => {
     ).toEqual(["workflows"]);
   });
 });
+
+describe("a module file it must not damage", () => {
+  const REQUIRE_BY_HAND = 'add "workflows" to its requires array by hand';
+  const MODULE_FORM =
+    "write the module as export default defineModule({ … }) with one property on each line, then run the command again, or ";
+  const MANAGE_BY_HAND = `add these lines to its permissions by hand:
+    "notes.manage": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-manage",
+    },`;
+
+  it.each([
+    [
+      "is exported by name",
+      FEATURE_MODULE.replace(
+        "export default defineModule({",
+        "const notes = defineModule({",
+      ).concat("\nexport default notes;\n"),
+    ],
+    [
+      "ends in another way",
+      FEATURE_MODULE.replace(/\}\);\n$/, "} satisfies ModuleInput);\n"),
+    ],
+  ])("refuses a module that %s", (_name, source) => {
+    expect(addRequirement(source, "workflows")).toEqual({
+      problem: `${MODULE_FORM}${REQUIRE_BY_HAND}`,
+    });
+    expect(addPermissions(source, MANAGE)).toEqual({
+      problem: `${MODULE_FORM}${MANAGE_BY_HAND}`,
+    });
+  });
+
+  it("leaves an object above the module alone", () => {
+    const withPreset = (source: string) =>
+      source.replace(
+        "export default",
+        'const HOME = {\n  key: "home",\n};\n\nexport default',
+      );
+
+    expect(
+      nextOf(addRequirement(withPreset(FEATURE_MODULE), "workflows")),
+    ).toBe(withPreset(moduleRequiring('  requires: ["workflows"],\n')));
+  });
+
+  it("fills an empty permissions object", () => {
+    expect(
+      nextOf(
+        addPermissions(
+          FEATURE_MODULE.replace("});\n", "  permissions: {},\n});\n"),
+          MANAGE,
+        ),
+      ),
+    ).toBe(MODULE_WITH_PERMISSION);
+  });
+
+  it.each([
+    [
+      "the last property",
+      FEATURE_MODULE.replace("  commands: [],\n", "  commands: []\n"),
+    ],
+    [
+      "the last permission",
+      MODULE_WITH_PERMISSION.replace("    },\n  },\n});", "    }\n  },\n});"),
+    ],
+  ])("refuses when %s has no comma after it", (_name, source) => {
+    expect(addPermissions(source, SUBMIT)).toEqual({
+      problem: `add these lines to its permissions by hand:
+    "notes.submit-note": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-submit-note",
+    },`,
+    });
+  });
+
+  it("puts the object of a permission with a very long key on its own line", () => {
+    const key =
+      "quarterly-regional-customer-service-invoices.submit-credit-note-correction";
+
+    expect(
+      nextOf(
+        addPermissions(FEATURE_MODULE, {
+          [key]: { defaultRoles: ["owner"], labelKey: "permission-submit" },
+        }),
+      ),
+    ).toBe(
+      FEATURE_MODULE.replace(
+        "});\n",
+        `  permissions: {
+    "quarterly-regional-customer-service-invoices.submit-credit-note-correction":
+      {
+        defaultRoles: ["owner"],
+        labelKey: "permission-submit",
+      },
+  },
+});
+`,
+      ),
+    );
+  });
+});

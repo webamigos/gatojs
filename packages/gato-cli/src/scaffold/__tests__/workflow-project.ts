@@ -214,3 +214,89 @@ export async function makeWorkflowProject(
   }
   return dir;
 }
+
+export const INVOICE_DEFINITION = `import { defineWorkflow } from "@/features/workflows/define-workflow";
+
+export const invoiceWorkflow = defineWorkflow({
+  key: "invoices.invoice",
+  model: "Invoice",
+  field: "status",
+  since: "statusSince",
+  initial: "draft",
+  statuses: {
+    draft: { labelKey: "status-draft", badge: "secondary" },
+    submitted: { labelKey: "status-submitted", badge: "info" },
+    approved: { labelKey: "status-approved", badge: "success" },
+    rejected: { labelKey: "status-rejected", badge: "destructive" },
+  },
+  transitions: {
+    submit: {
+      from: ["draft", "rejected"],
+      to: "submitted",
+      permission: "invoices.submit-invoice",
+      labelKey: "transition-submit",
+    },
+    approve: {
+      from: ["submitted"],
+      to: "approved",
+      permission: "invoices.decide-invoice",
+      labelKey: "transition-approve",
+      decision: true,
+    },
+    reject: {
+      from: ["submitted"],
+      to: "rejected",
+      permission: "invoices.decide-invoice",
+      labelKey: "transition-reject",
+      decision: true,
+      reason: "required",
+      destructive: true,
+    },
+    withdraw: {
+      from: ["submitted"],
+      to: "draft",
+      permission: "invoices.submit-invoice",
+      labelKey: "transition-withdraw",
+    },
+  },
+});
+`;
+
+export const INVOICE_REGISTRATIONS = `import { defineWorkflows, registered } from "@/features/workflows/register";
+import { invoiceWorkflow } from "./invoice-workflow";
+
+export const workflows = defineWorkflows([
+  registered({
+    workflow: invoiceWorkflow,
+    labelKey: "workflow-invoice",
+    event: "invoices.invoice-transitioned",
+    describe: ({ id }) => ({ label: id, href: "/invoices" }),
+  }),
+]);
+`;
+
+export const INVOICE_WIRING_TEST = `import { expect, it } from "vitest";
+import { missingWorkflowMessages } from "@/features/workflows/testing";
+import { invoiceWorkflow } from "../invoice-workflow";
+import featureModule from "../module";
+import { workflows } from "../workflows";
+
+const otherLabels = {
+  statuses: featureModule.permissions,
+  transitions: Object.fromEntries(
+    workflows.map(({ workflow, labelKey }) => [workflow.key, { labelKey }]),
+  ),
+};
+const messages = import.meta.glob<Record<string, unknown>>("../i18n/*.json", {
+  eager: true,
+  import: "default",
+});
+
+it.each(Object.entries(messages))(
+  "%s has a text for every status, transition, permission and kind of record",
+  (_file, texts) => {
+    expect(missingWorkflowMessages(invoiceWorkflow, texts)).toEqual([]);
+    expect(missingWorkflowMessages(otherLabels, texts)).toEqual([]);
+  },
+);
+`;
