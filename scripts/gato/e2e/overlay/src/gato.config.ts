@@ -6,5 +6,17 @@ export default defineGatoConfig({
     magicLink: true,
     twoFactor: true,
   },
+  organizationRoles: {
+    head: {
+      base: "member",
+      label: { en: "Head of department", pl: "Kierownik działu" },
+      permissions: ["requests.approve", "requests.approve-department"],
+    },
+    finance: {
+      base: "member",
+      label: { en: "Finance", pl: "Finanse" },
+      permissions: ["requests.approve", "requests.approve-finance"],
+    },
+  },
   security: { requestTenantGuard: "error" },
 });

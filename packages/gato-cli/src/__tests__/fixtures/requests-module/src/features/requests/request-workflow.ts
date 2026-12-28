@@ -1,9 +1,12 @@
 import { defineWorkflow } from "@/features/workflows/define-workflow";
 
+const LARGEST_AMOUNT_WITHOUT_FINANCE = 10_000;
+
 export const requestWorkflow = defineWorkflow({
   key: "requests.request",
   model: "Request",
   field: "status",
+  since: "statusSince",
   initial: "draft",
   statuses: {
     draft: { labelKey: "status-draft", badge: "secondary" },
@@ -23,6 +26,13 @@ export const requestWorkflow = defineWorkflow({
       to: "approved",
       permission: "requests.approve",
       labelKey: "transition-approve",
+      approvals: {
+        covers: ["amount"],
+        needs: ({ amount }) =>
+          amount > LARGEST_AMOUNT_WITHOUT_FINANCE
+            ? ["requests.approve-department", "requests.approve-finance"]
+            : ["requests.approve-department"],
+      },
       refuse: (request, { userId }) =>
         userId !== null && request.createdById === userId
           ? "requests.own-request"

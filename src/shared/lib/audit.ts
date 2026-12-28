@@ -2,8 +2,10 @@ import { auditSinks } from "@/server-registry.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { currentRequestPrincipal } from "@/shared/lib/auth/request-principal";
 import type { UserDomainEvent } from "@/shared/lib/events/define-events";
+import { collectAudit, currentImport } from "@/shared/lib/import/import-scope";
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import { logger } from "@/shared/lib/logger";
+import { storableData } from "@/shared/lib/storable-data";
 
 export type AuditChannel = "WEB" | "API" | "SYSTEM" | "MCP";
 
@@ -105,21 +107,30 @@ function withDefaultOrigin(event: AuditEvent): AuditEvent {
   }
   const origin = principalAuditOrigin();
   if (origin.channel === undefined) {
-    return isInJobScope() ? { ...event, channel: "SYSTEM" } : event;
+    return isInJobScope() || currentImport() !== undefined
+      ? { ...event, channel: "SYSTEM" }
+      : event;
   }
   return isAccountAuditEvent(event)
     ? { ...event, channel: origin.channel }
     : { ...event, ...origin };
 }
 
-export async function trackAudit(
+function withStorableData(event: AuditEvent): AuditEvent {
+  const oldData = storableData(event.oldData);
+  const newData = storableData(event.newData);
+  return Object.is(oldData, event.oldData) && Object.is(newData, event.newData)
+    ? event
+    : { ...event, oldData, newData };
+}
+
+async function writeToSinks(
   event: AuditEvent,
-  sinks: readonly AuditSink[] = auditSinks,
+  sinks: readonly AuditSink[],
 ): Promise<void> {
-  const delivered = withDefaultOrigin(event);
   for (const sink of sinks) {
     try {
-      await sink(delivered);
+      await sink(withStorableData(event));
     } catch (error) {
       logger.error("trackAudit failed", {
         action: event.action,
@@ -128,4 +139,16 @@ export async function trackAudit(
       });
     }
   }
+}
+
+export async function trackAudit(
+  event: AuditEvent,
+  sinks: readonly AuditSink[] = auditSinks,
+): Promise<void> {
+  const delivered = withDefaultOrigin(event);
+  const runningImport = currentImport();
+  if (runningImport === undefined) {
+    return writeToSinks(delivered, sinks);
+  }
+  collectAudit(runningImport, () => writeToSinks(delivered, sinks));
 }

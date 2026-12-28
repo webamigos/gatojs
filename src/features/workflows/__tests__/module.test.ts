@@ -19,7 +19,7 @@ function messages(locale: "pl" | "en"): unknown {
 }
 
 describe("the workflows module", () => {
-  it("has no navigation and no routes, and names its audit action", () => {
+  it("has no navigation and no routes, and names its audit actions", () => {
     expect(workflowsModule).toMatchObject({
       key: "workflows",
       nav: [],
@@ -28,6 +28,10 @@ describe("the workflows module", () => {
         {
           action: "workflow.status_changed",
           labelKey: "action-status-changed",
+        },
+        {
+          action: "workflow.approval_recorded",
+          labelKey: "action-approval-recorded",
         },
       ],
     });
@@ -46,6 +50,10 @@ describe("the workflows module", () => {
         "transition-not-allowed":
           "Tej zmiany nie można wykonać w obecnym statusie",
         "reason-required": "Podaj powód",
+        "already-approved": "Już to zatwierdzono z Twojego konta",
+        "approval-not-needed": "Twoje zatwierdzenie nie jest tu potrzebne",
+        "record-changed":
+          "Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie",
       },
       "change-status": "Zmień status",
       "toast-changed": "Status zmieniony",
@@ -57,6 +65,11 @@ describe("the workflows module", () => {
       "actor-deleted": "Usunięte konto",
       "support-badge": "Wsparcie",
       "action-status-changed": "Zmiana statusu",
+      "action-approval-recorded": "Zapisano zatwierdzenie",
+      "approval-progress": "{given} z {needed}",
+      "toast-approval-saved":
+        "Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby",
+      "history-approval": "Zatwierdzenie: {transition}",
     });
   });
 
@@ -69,6 +82,10 @@ describe("the workflows module", () => {
         "transition-not-allowed":
           "This change is not possible in the current status",
         "reason-required": "Enter a reason",
+        "already-approved": "You have already approved this",
+        "approval-not-needed": "Your approval is not needed here",
+        "record-changed":
+          "The record has changed in the meantime. Check it and try again",
       },
       "change-status": "Change status",
       "toast-changed": "Status changed",
@@ -80,6 +97,10 @@ describe("the workflows module", () => {
       "actor-deleted": "Deleted account",
       "support-badge": "Support",
       "action-status-changed": "Status changed",
+      "action-approval-recorded": "Approval recorded",
+      "approval-progress": "{given} of {needed}",
+      "toast-approval-saved": "Approval saved. Others still have to approve",
+      "history-approval": "Approval given: {transition}",
     });
   });
 

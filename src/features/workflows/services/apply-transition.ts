@@ -9,13 +9,16 @@ import type {
   WorkflowTransition,
 } from "../define-workflow";
 import { isJob, type TransitionActor } from "./actor";
-import { refusal } from "./refusal";
+import { approvalRound, assertSameRound } from "./approval-round";
+import { acceptApproval, type AcceptedApproval } from "./record-approval";
+import { assertNotRefused, refusal } from "./refusal";
 import { addStatusChange } from "./status-history";
 import {
   moveStatus,
   readRecord,
   recordKey,
-  type WorkflowRecord,
+  type RecordFields,
+  type RecordKey,
 } from "./status-model";
 import { actorRefusal, recordRefusal, startsFrom } from "./transition-rules";
 
@@ -23,6 +26,8 @@ export interface AppliedTransition {
   change: StatusTransition;
   actorUserId: string | null;
 }
+
+const ordinaryChange: AcceptedApproval = { approval: {}, changesStatus: true };
 
 // WHY: a job skips the permission check, so a request must not get in with a made-up context.
 function assertJobContextInJob(actor: TransitionActor): void {
@@ -43,12 +48,6 @@ function declaredTransition(
   return transitions[name];
 }
 
-function assertNotRefused(code: string | null): void {
-  if (code !== null) {
-    throw refusal(code);
-  }
-}
-
 function acceptedReason(
   { reason: rule }: WorkflowTransition,
   text: string | undefined,
@@ -60,12 +59,12 @@ function acceptedReason(
   return rule === undefined ? null : reason;
 }
 
-function lastChange(
-  record: WorkflowRecord | undefined,
-): Readonly<Record<string, unknown>> {
-  return record !== undefined && "updatedAt" in record
-    ? { updatedAt: record.updatedAt }
-    : {};
+function datesBefore(record: RecordFields, { since }: Workflow): RecordFields {
+  return Object.fromEntries(
+    Object.entries(record).filter(
+      ([field]) => field === "updatedAt" || field === since,
+    ),
+  );
 }
 
 async function moveRecord(
@@ -73,27 +72,37 @@ async function moveRecord(
   workflow: Workflow,
   transition: WorkflowTransition,
   actor: TransitionActor,
-  { recordId, from }: TransitionInput,
+  key: RecordKey,
+  input: TransitionInput,
 ): Promise<void> {
-  const key = recordKey(actor, recordId);
-  // WHY: the update below sets an @updatedAt field, so refuse would see the time of this change.
-  const before = transition.refuse && (await readRecord(tx, workflow, key));
+  const { from } = input;
+  // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of
+  // this change, and it requires the since read here, so a restart of the waiting stops it.
+  const needsRecordBefore =
+    workflow.since !== undefined || transition.refuse !== undefined;
+  const before = needsRecordBefore ? await readRecord(tx, workflow, key) : {};
   const moved = await moveStatus(tx, workflow, key, {
     from,
     to: transition.to,
+    before,
   });
   const record = await readRecord(tx, workflow, key);
   if (!moved) {
     throw refusal("workflows.status-changed");
   }
   // WHY: asked after the update, because only then is the row locked against other changes.
-  assertNotRefused(
-    recordRefusal(
-      transition,
-      { ...record, ...lastChange(before), [workflow.field]: from },
-      actor,
-    ),
-  );
+  const recordBefore = {
+    ...record,
+    ...datesBefore(before, workflow),
+    [workflow.field]: from,
+  };
+  assertNotRefused(recordRefusal(transition, recordBefore, actor));
+  if (transition.approvals !== undefined) {
+    assertSameRound(
+      approvalRound(workflow, input.transition, recordBefore),
+      input,
+    );
+  }
 }
 
 export async function applyTransitionWithActor(
@@ -103,33 +112,49 @@ export async function applyTransitionWithActor(
   input: TransitionInput,
 ): Promise<AppliedTransition> {
   assertJobContextInJob(actor);
-  const { recordId, transition: name, from } = input;
+  const { transition: name, from } = input;
   const transition = declaredTransition(workflow, name);
   assertNotRefused(actorRefusal(transition, actor));
   const reason = acceptedReason(transition, input.reason);
   if (!startsFrom(transition, from)) {
     throw refusal("workflows.transition-not-allowed");
   }
-  await moveRecord(tx, workflow, transition, actor, input);
-  const { to } = transition;
+  const key = recordKey(actor, input.recordId);
+  const { approval, changesStatus } =
+    transition.approvals === undefined
+      ? ordinaryChange
+      : await acceptApproval(tx, workflow, actor, key, input);
+  if (changesStatus) {
+    await moveRecord(tx, workflow, transition, actor, key, input);
+  }
+  const to = changesStatus ? transition.to : from;
   const { id: statusChangeId, actorUserId } = await addStatusChange(
     tx,
     workflow,
     actor,
-    { recordId, transition: name, fromStatus: from, toStatus: to, reason },
+    {
+      recordId: key.id,
+      transition: name,
+      fromStatus: from,
+      toStatus: to,
+      reason,
+      ...approval,
+    },
   );
   const change = {
     workflow: workflow.key,
-    recordId,
+    recordId: key.id,
     statusChangeId,
     transition: name,
     from,
     to,
   };
-  await transition.onTransition?.(tx, change, {
-    organizationId: actor.organizationId,
-    actorUserId,
-  });
+  if (changesStatus) {
+    await transition.onTransition?.(tx, change, {
+      organizationId: actor.organizationId,
+      actorUserId,
+    });
+  }
   return { change, actorUserId };
 }
 

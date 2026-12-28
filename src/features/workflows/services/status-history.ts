@@ -7,7 +7,12 @@ export async function addStatusChange(
   { key }: Workflow,
   actor: TransitionActor,
   change: Pick<StatusChange, "recordId" | "toStatus"> &
-    Partial<Pick<StatusChange, "transition" | "fromStatus" | "reason">>,
+    Partial<
+      Pick<
+        StatusChange,
+        "transition" | "fromStatus" | "reason" | "approvalRound" | "approvalFor"
+      >
+    >,
 ): Promise<Pick<StatusChange, "id" | "actorUserId">> {
   const { organizationId, serviceMode } = actor;
   const origin = isJob(actor)

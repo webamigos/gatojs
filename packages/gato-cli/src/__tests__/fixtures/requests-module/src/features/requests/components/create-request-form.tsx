@@ -9,6 +9,7 @@ import { useRouter } from "@/i18n/routing";
 import { BusyButton } from "@/shared/components/busy-button";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
 import {
+  AMOUNT_MAX,
   TITLE_MAX_LENGTH,
   type CreateRequestInput,
 } from "../contracts/request.schemas";
@@ -29,6 +30,7 @@ export function CreateRequestForm({
   const { run, dialog } = useServiceModeAction();
   const id = useId();
   const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("0");
   const [number, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +47,7 @@ export function CreateRequestForm({
       t("created-success", { number: result.data?.number ?? number }),
     );
     setTitle("");
+    setAmount("0");
     setNumber("");
     router.refresh();
   }
@@ -53,7 +56,11 @@ export function CreateRequestForm({
     event.preventDefault();
     setBusy(true);
     try {
-      await save({ title, number: number.trim() || undefined });
+      await save({
+        title,
+        amount: Number(amount),
+        number: number.trim() || undefined,
+      });
     } catch {
       toast.error(te("connection"));
     } finally {
@@ -71,6 +78,19 @@ export function CreateRequestForm({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={TITLE_MAX_LENGTH}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-amount`}>{t("field-amount")}</Label>
+          <Input
+            id={`${id}-amount`}
+            type="number"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            min={0}
+            max={AMOUNT_MAX}
+            step={1}
             required
           />
         </div>

@@ -12,11 +12,31 @@ model StatusChange {
   serviceMode    Boolean  @default(false) @map("service_mode")
   impersonatedBy String?  @map("impersonated_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  approvalRound  String?  @map("approval_round")
+  approvalFor    String[] @default([]) @map("approval_for")
+  keptValues     Json?    @map("kept_values")
+  importedAuthor String?  @map("imported_author")
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
+  @@unique([organizationId, approvalRound, actorUserId])
   @@index([organizationId, workflow, recordId, createdAt])
   @@index([actorUserId])
   @@map("status_changes")
+}
+
+model WorkflowMailSetting {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  enabled        Boolean   @default(true)
+  lastSentAt     DateTime? @map("last_sent_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("workflow_mail_settings")
 }

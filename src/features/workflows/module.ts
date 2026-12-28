@@ -6,5 +6,9 @@ export default defineModule({
   routePrefixes: [],
   auditActions: [
     { action: "workflow.status_changed", labelKey: "action-status-changed" },
+    {
+      action: "workflow.approval_recorded",
+      labelKey: "action-approval-recorded",
+    },
   ],
 });

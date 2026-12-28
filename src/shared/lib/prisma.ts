@@ -19,10 +19,11 @@ function parsePoolMax(): number {
 }
 
 function createPrismaClients() {
+  const clientDatabaseUrl = process.env.DATABASE_URL;
   // WHY: given pool options instead of a Pool, the adapter owns the pool and $disconnect() ends it,
   // so scripts such as admin:create exit right away instead of waiting for idleTimeoutMillis.
   const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: clientDatabaseUrl,
     max: parsePoolMax(),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
@@ -34,6 +35,7 @@ function createPrismaClients() {
     authPrisma: base
       .$extends(authTenantScopeExtension)
       .$extends(userProfileExtension),
+    clientDatabaseUrl,
   };
 }
 
@@ -67,8 +69,10 @@ function createBaseClient(adapter: PrismaPg) {
 type PrismaClients = ReturnType<typeof createPrismaClients>;
 
 function cachedPrismaClients(): PrismaClients | undefined {
-  const { prisma, authPrisma } = globalForPrisma;
-  return prisma && authPrisma ? { prisma, authPrisma } : undefined;
+  const { prisma, authPrisma, clientDatabaseUrl } = globalForPrisma;
+  return prisma && authPrisma
+    ? { prisma, authPrisma, clientDatabaseUrl }
+    : undefined;
 }
 
 function closeInBackground({ prisma }: PrismaClients): void {
@@ -101,5 +105,7 @@ const clients =
 export const prisma = clients.prisma;
 
 export const authPrisma = clients.authPrisma;
+
+export const clientDatabaseUrl = clients.clientDatabaseUrl;
 
 Object.assign(globalForPrisma, clients);

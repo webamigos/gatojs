@@ -28,6 +28,7 @@ model Organization {
   webhookDeliveries WebhookDelivery[]
   webhookAttempts WebhookAttempt[]
   statusChanges StatusChange[]
+  workflowMailSettings WorkflowMailSetting[]
   // gato:relations:end
 
   @@map("organizations")

@@ -56,8 +56,12 @@ async function load(nodeEnv: string, generated: object) {
     Prisma: { ...generated },
     PrismaClient: mocks.PrismaClient,
   }));
-  const { prisma, authPrisma } = await import("../prisma");
-  return { prisma: prisma as unknown, authPrisma: authPrisma as unknown };
+  const { prisma, authPrisma, clientDatabaseUrl } = await import("../prisma");
+  return {
+    prisma: prisma as unknown,
+    authPrisma: authPrisma as unknown,
+    clientDatabaseUrl,
+  };
 }
 
 beforeEach(() => {
@@ -174,6 +178,60 @@ describe("the database client when the module loads again outside development", 
       expect(second.authPrisma).toBe(first.authPrisma);
       expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
       expect(disconnectCalls()).toEqual([0]);
+    },
+  );
+});
+
+describe("the address of the database client", () => {
+  const FIRST = "postgresql://first.example.com:5432/app";
+  const SECOND = "postgresql://second.example.com:5432/app";
+
+  it.each(["development", "production", "test"])(
+    "is the one the client was created with in %s, also after DATABASE_URL changes",
+    async (nodeEnv) => {
+      vi.stubEnv("DATABASE_URL", FIRST);
+      const first = await load(nodeEnv, ITEM);
+      vi.stubEnv("DATABASE_URL", SECOND);
+      const second = await load(nodeEnv, ITEM);
+
+      expect(first.clientDatabaseUrl).toBe(
+        "postgresql://first.example.com:5432/app",
+      );
+      expect(second.prisma).toBe(first.prisma);
+      expect(second.clientDatabaseUrl).toBe(
+        "postgresql://first.example.com:5432/app",
+      );
+    },
+  );
+
+  it("is the new one when the client is replaced in development, and stays so", async () => {
+    vi.stubEnv("DATABASE_URL", FIRST);
+    await load("development", ITEM);
+    vi.stubEnv("DATABASE_URL", SECOND);
+    const replaced = await load("development", ITEM_AND_LOAN);
+    vi.stubEnv("DATABASE_URL", FIRST);
+    const cached = await load("development", ITEM_AND_LOAN);
+
+    expect(replaced.prisma).toMatchObject({ label: "app 2" });
+    expect(replaced.clientDatabaseUrl).toBe(
+      "postgresql://second.example.com:5432/app",
+    );
+    expect(cached.prisma).toBe(replaced.prisma);
+    expect(cached.clientDatabaseUrl).toBe(
+      "postgresql://second.example.com:5432/app",
+    );
+  });
+
+  it.each(["development", "production"])(
+    "stays undefined in %s when DATABASE_URL is set only after the client was created",
+    async (nodeEnv) => {
+      vi.stubEnv("DATABASE_URL", undefined);
+      await load(nodeEnv, ITEM);
+      vi.stubEnv("DATABASE_URL", SECOND);
+      const second = await load(nodeEnv, ITEM);
+
+      expect(mocks.PrismaClient).toHaveBeenCalledTimes(1);
+      expect(second).toHaveProperty("clientDatabaseUrl", undefined);
     },
   );
 });

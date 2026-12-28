@@ -1,4 +1,5 @@
 import { moduleEvents, moduleSubscribers } from "@/server-registry.generated";
+import { currentImport } from "@/shared/lib/import/import-scope";
 import { enqueueJob } from "@/shared/lib/jobs/enqueue-job";
 import { coreEvents } from "./core-events";
 import type {
@@ -9,6 +10,7 @@ import type {
 } from "./define-events";
 import {
   createEventBus,
+  NOTHING_AFTER_COMMIT,
   type EmitOptions,
   type EmitResult,
   type EventBus,
@@ -35,6 +37,11 @@ export async function emitEvent<N extends EventName>(
   payload: EventPayload<N>,
   options?: EmitOptions,
 ): Promise<EmitResult> {
+  const runningImport = currentImport();
+  if (runningImport !== undefined) {
+    runningImport.eventsDropped += 1;
+    return NOTHING_AFTER_COMMIT;
+  }
   return bus().emit(origin, name, payload, options);
 }
 
