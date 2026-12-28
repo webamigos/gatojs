@@ -24,12 +24,10 @@ interface DateRange {
   lt: Date;
 }
 
-interface WaitingBlock {
+interface WaitingFilter {
   organizationId: string;
   statuses: string[];
   narrowedBy: object;
-  after: string | undefined;
-  size: number;
 }
 
 type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
@@ -38,10 +36,12 @@ interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
   findMany(args: {
     where: Readonly<Record<string, unknown>>;
+    select: { id: true };
     orderBy: Readonly<Record<string, "asc">>[];
     take: number;
-    cursor?: { id: string };
-    skip?: number;
+  }): Promise<{ id: string }[]>;
+  findMany(args: {
+    where: Readonly<Record<string, unknown>>;
   }): Promise<WorkflowRecord[]>;
   updateMany(args: {
     where: StatusCondition;
@@ -92,23 +92,44 @@ export async function readRecord(
   return record;
 }
 
-// WHY: Postgres compares the date of the cursor in microseconds, and a date read here has only
-// milliseconds, so a block that starts at a date would skip or repeat a record.
+function waitingCondition(
+  { field }: WorkflowColumn,
+  { organizationId, statuses, narrowedBy }: WaitingFilter,
+): Readonly<Record<string, unknown>> {
+  return {
+    organizationId,
+    [field]: { in: statuses },
+    AND: [narrowedBy],
+  };
+}
+
+export async function readWaitingIds(
+  database: Database,
+  column: WorkflowColumn,
+  filter: WaitingFilter,
+  limit: number,
+): Promise<string[]> {
+  const found = await delegateOf(database, column).findMany({
+    where: waitingCondition(column, filter),
+    select: { id: true },
+    orderBy: [{ [column.since as string]: "asc" }, { id: "asc" }],
+    take: limit,
+  });
+  return found.map(({ id }) => id);
+}
+
+// WHY: a record can change after its id was read, so the block repeats the whole filter.
 export async function readWaitingBlock(
   database: Database,
   column: WorkflowColumn,
-  { organizationId, statuses, narrowedBy, after, size }: WaitingBlock,
+  filter: WaitingFilter,
+  ids: string[],
 ): Promise<WorkflowRecord[]> {
-  return delegateOf(database, column).findMany({
-    where: {
-      organizationId,
-      [column.field]: { in: statuses },
-      AND: [narrowedBy],
-    },
-    orderBy: [{ [column.since as string]: "asc" }, { id: "asc" }],
-    take: size,
-    ...(after !== undefined && { cursor: { id: after }, skip: 1 }),
+  const found = await delegateOf(database, column).findMany({
+    where: { ...waitingCondition(column, filter), id: { in: ids } },
   });
+  const byId = new Map(found.map((record) => [record.id, record]));
+  return ids.map((id) => byId.get(id)).filter((record) => record !== undefined);
 }
 
 function waitingFromNow({

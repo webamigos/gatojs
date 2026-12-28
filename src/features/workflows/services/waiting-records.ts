@@ -11,7 +11,11 @@ import { approvalCount } from "./approval-count";
 import { loadApprovals, ownRecord, type Approvals } from "./load-approvals";
 import { offeredTransitions } from "./offered-transitions";
 import { registeredWorkflows } from "./registry";
-import { readWaitingBlock, type WorkflowRecord } from "./status-model";
+import {
+  readWaitingBlock,
+  readWaitingIds,
+  type WorkflowRecord,
+} from "./status-model";
 import { actorRefusal, startsFrom } from "./transition-rules";
 
 const BLOCK_SIZE = 100;
@@ -116,30 +120,32 @@ async function waitingInWorkflow(
     return { rows, limited: false };
   }
   const { organizationId, userId } = context;
-  const narrowedBy = entry.where?.({ userId }) ?? {};
-  let read = 0;
-  let after: string | undefined;
-  while (rows.length <= limit && read < MAX_RECORDS_READ) {
-    const block = await readWaitingBlock(prisma, workflow, {
-      organizationId,
-      statuses,
-      narrowedBy,
-      after,
-      size: BLOCK_SIZE,
-    });
+  const filter = {
+    organizationId,
+    statuses,
+    narrowedBy: entry.where?.({ userId }) ?? {},
+  };
+  // WHY: with ids read once, a record that leaves the list between two blocks hides no other one.
+  const ids = await readWaitingIds(prisma, workflow, filter, MAX_RECORDS_READ);
+  for (
+    let start = 0;
+    start < ids.length && rows.length <= limit;
+    start += BLOCK_SIZE
+  ) {
+    const block = await readWaitingBlock(
+      prisma,
+      workflow,
+      filter,
+      ids.slice(start, start + BLOCK_SIZE),
+    );
     const approvals = await loadApprovals(workflow, context, block);
     rows.push(
       ...block
         .map((record) => waitingRecord(context, entry, record, approvals))
         .filter((row) => row !== null),
     );
-    read += block.length;
-    after = block.at(-1)?.id;
-    if (block.length < BLOCK_SIZE) {
-      break;
-    }
   }
-  return { rows, limited: read >= MAX_RECORDS_READ };
+  return { rows, limited: ids.length === MAX_RECORDS_READ };
 }
 
 function byWaitingTime(first: WaitingRecord, second: WaitingRecord): number {
