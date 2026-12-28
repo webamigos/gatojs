@@ -231,7 +231,6 @@ describe("saveUpload in a dry run of an import", () => {
       { dryRun: true },
     );
 
-    expect(saveUpload).toBeTypeOf("function");
     expect(calls).toEqual(["called"]);
     expect(await allUploads()).toEqual([]);
     expect(world.storage.keys()).toEqual([]);
@@ -250,9 +249,10 @@ describe("saveUpload in a real run of an import", () => {
       uploadedById: world.anna,
       fileName: "invoice.pdf",
     });
-    const key = `orgs/${ORG_A}/document/${row?.id}.pdf`;
-    expect(world.storage.keys()).toEqual([key]);
-    expect(await storedText(world.storage, key)).toBe("%PDF-1.7\ninvoice 17");
+    expect(world.storage.keys()).toEqual([row?.key]);
+    expect(await storedText(world.storage, row?.key ?? "")).toBe(
+      "%PDF-1.7\ninvoice 17",
+    );
     expect(audited).toMatchObject([
       { action: "upload.created", entityId: row?.id, channel: "SYSTEM" },
     ]);
@@ -374,7 +374,6 @@ describe("deleteUpload in a dry run of an import", () => {
       { dryRun: true },
     );
 
-    expect(deleteUpload).toBeTypeOf("function");
     expect(calls).toEqual(["called"]);
     expect(await allUploads()).toMatchObject([{ id: file.id }]);
     expect(world.storage.keys()).toEqual([file.key]);

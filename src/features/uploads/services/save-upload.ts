@@ -1,9 +1,9 @@
 import { saveUploadSchema } from "../contracts/server-upload.schemas";
 import type {
   SaveUploadInput,
+  SaveUploadOptions,
   SaveUploadResult,
   ServerUploadContext,
-  ServerUploadOptions,
 } from "../contracts/server-upload.types";
 import { storeUpload, storeUploadWithId } from "./store-upload";
 import { contentOfBody, contentOfBytes } from "./upload-content";
@@ -11,7 +11,7 @@ import { contentOfBody, contentOfBytes } from "./upload-content";
 export async function saveUpload(
   context: ServerUploadContext,
   input: SaveUploadInput,
-  { tx }: ServerUploadOptions = {},
+  { tx }: SaveUploadOptions = {},
 ): Promise<SaveUploadResult> {
   const parsed = saveUploadSchema.safeParse(input);
   if (!parsed.success) {

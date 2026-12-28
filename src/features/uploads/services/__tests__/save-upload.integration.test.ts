@@ -38,6 +38,7 @@ import {
   allUploads,
   bytesOf,
   closeStorage,
+  filesOfRows,
   inRequestOf,
   INVOICE,
   INVOICE_SIZE,
@@ -48,14 +49,16 @@ import {
   OTHER_INVOICE,
   pdfOfSize,
   personOf,
-  storedText,
   streamOf,
   type UploadWorld,
 } from "./server-upload-world.fixture";
 
 const FILE_ID = "5b6f9c1e-3f0a-5c7d-9e21-0a4f6d2b8c11";
-const KEY_IN_A = `orgs/${ORG_A}/document/${FILE_ID}.pdf`;
-const KEY_IN_B = `orgs/${ORG_B}/document/${FILE_ID}.pdf`;
+const FIRST_FILE = {
+  id: FILE_ID,
+  fileName: "invoice.pdf",
+  text: "%PDF-1.7\ninvoice 17",
+};
 
 let world: UploadWorld;
 
@@ -199,9 +202,13 @@ describe("saveUpload as a person", () => {
 
     expect(saved.ok).toBe(true);
     expect(await allUploads()).toMatchObject([
-      { organizationId: ORG_A, uploadedById: world.anna, key: KEY_IN_A },
+      { organizationId: ORG_A, uploadedById: world.anna },
     ]);
-    expect(world.storage.keys()).toEqual([KEY_IN_A]);
+    expect(world.storage.keys()).toEqual([
+      expect.stringMatching(
+        /^orgs\/0190a000-0000-7000-8000-00000000a001\/document\//,
+      ),
+    ]);
     expect(audited).toMatchObject([{ organizationId: ORG_A }]);
     expect(delivered).toMatchObject([{ organizationId: ORG_A }]);
   });
@@ -224,12 +231,13 @@ describe("saveUpload as a person", () => {
       ok: true,
       upload: { mimeType: "image/jpeg", fileName: "anna.png" },
     });
-    expect(await allUploads()).toMatchObject([
-      { mimeType: "image/jpeg", visibility: "PUBLIC" },
-    ]);
-    const stored = await world.storage.get(
-      `orgs/${ORG_A}/avatar/${FILE_ID}.jpg`,
-    );
+    const [row] = await allUploads();
+    expect(row).toMatchObject({
+      mimeType: "image/jpeg",
+      visibility: "PUBLIC",
+      key: expect.stringMatching(/\.jpg$/),
+    });
+    const stored = await world.storage.get(row?.key ?? "");
     const { width, format } = await sharp(stored?.body).metadata();
     expect({ width, format }).toEqual({ width: 100, format: "jpeg" });
   });
@@ -255,11 +263,9 @@ describe("saveUpload with a stream", () => {
       },
     });
     expect(await allUploads()).toMatchObject([
-      { id: FILE_ID, uploadedById: world.anna, key: KEY_IN_A, size: 19 },
+      { id: FILE_ID, uploadedById: world.anna, size: 19 },
     ]);
-    expect(await storedText(world.storage, KEY_IN_A)).toBe(
-      "%PDF-1.7\ninvoice 17",
-    );
+    expect(await filesOfRows(world.storage)).toEqual([FIRST_FILE]);
     expect(audited).toHaveLength(1);
     expect(delivered).toHaveLength(1);
   });
@@ -275,7 +281,8 @@ describe("saveUpload with a stream", () => {
     });
 
     expect(saved).toMatchObject({ ok: true, upload: { size: 2_500_000 } });
-    const stored = await world.storage.get(`orgs/${ORG_A}/scan/${FILE_ID}.pdf`);
+    const [row] = await allUploads();
+    const stored = await world.storage.get(row?.key ?? "");
     expect(stored?.body.byteLength).toBe(2_500_000);
   });
 
@@ -437,13 +444,8 @@ describe("the same id twice", () => {
     });
 
     expect(second).toEqual({ ok: false, code: "uploads.exists" });
-    expect(await allUploads()).toMatchObject([
-      { id: FILE_ID, fileName: "invoice.pdf", size: 19 },
-    ]);
-    expect(world.storage.keys()).toEqual([KEY_IN_A]);
-    expect(await storedText(world.storage, KEY_IN_A)).toBe(
-      "%PDF-1.7\ninvoice 17",
-    );
+    expect(await filesOfRows(world.storage)).toEqual([FIRST_FILE]);
+    expect(world.storage.keys()).toHaveLength(1);
     expect(audited).toHaveLength(1);
     expect(delivered).toHaveLength(1);
   });
@@ -454,8 +456,9 @@ describe("the same id twice", () => {
     const second = await save({ id: FILE_ID, purpose: "scan" });
 
     expect(second).toEqual({ ok: false, code: "uploads.exists" });
-    expect(await allUploads()).toMatchObject([{ purpose: "document" }]);
-    expect(world.storage.keys()).toEqual([KEY_IN_A]);
+    const rows = await allUploads();
+    expect(rows).toMatchObject([{ purpose: "document" }]);
+    expect(world.storage.keys()).toEqual([rows[0]?.key]);
   });
 
   it("keeps the file of another organization", async () => {
@@ -470,10 +473,8 @@ describe("the same id twice", () => {
     expect(await allUploads()).toMatchObject([
       { organizationId: ORG_A, uploadedById: world.anna },
     ]);
-    expect(await storedText(world.storage, KEY_IN_A)).toBe(
-      "%PDF-1.7\ninvoice 17",
-    );
-    expect(await storedText(world.storage, KEY_IN_B)).toBeNull();
+    expect(await filesOfRows(world.storage)).toEqual([FIRST_FILE]);
+    expect(world.storage.keys()).toHaveLength(1);
   });
 
   it("at the same moment saves one of them, with its own file", async () => {
@@ -504,14 +505,15 @@ describe("the same id twice", () => {
       code: "uploads.exists",
     });
     expect([first.ok, second.ok]).toContain(true);
-    const [row] = await allUploads();
-    expect({
-      fileName: row?.fileName,
-      content: await storedText(memory, KEY_IN_A),
-    }).toEqual(
+    expect(await filesOfRows(memory)).toEqual([
       first.ok
-        ? { fileName: "first.pdf", content: "%PDF-1.7\ninvoice 17" }
-        : { fileName: "second.pdf", content: "%PDF-1.7\nanother file" },
-    );
+        ? { id: FILE_ID, fileName: "first.pdf", text: "%PDF-1.7\ninvoice 17" }
+        : {
+            id: FILE_ID,
+            fileName: "second.pdf",
+            text: "%PDF-1.7\nanother file",
+          },
+    ]);
+    expect(memory.keys()).toHaveLength(1);
   });
 });

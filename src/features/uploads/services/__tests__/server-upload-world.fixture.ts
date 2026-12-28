@@ -5,8 +5,10 @@ import {
   type ImportWorld,
 } from "@/shared/lib/import/__tests__/import-world.fixture";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
 import {
+  runInOrganizationScope,
   runInRequestOrganization,
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
@@ -21,6 +23,7 @@ import type {
   ServerUploadContext,
   UploadStream,
 } from "../../contracts/server-upload.types";
+import { deleteOrphanedUploads } from "../jobs/delete-orphaned-uploads";
 import { forgetAnnouncements } from "./server-upload-registry.fixture";
 
 export { ORG_A, ORG_B };
@@ -108,6 +111,125 @@ export function streamOf(
   };
 }
 
+export interface WatchedStream {
+  content: UploadStream;
+  pulls(): number;
+  cancellations(): number;
+}
+
+// WHY: without a queue the stream is pulled only when somebody reads it.
+export function watchedStream(
+  chunks: readonly Uint8Array[],
+  size: number,
+): WatchedStream {
+  let pulls = 0;
+  let cancellations = 0;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const chunk = chunks[pulls];
+        pulls += 1;
+        if (chunk === undefined) {
+          controller.close();
+        } else {
+          controller.enqueue(chunk);
+        }
+      },
+      cancel() {
+        cancellations += 1;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return {
+    content: { stream, size },
+    pulls: () => pulls,
+    cancellations: () => cancellations,
+  };
+}
+
+export interface StalledStream {
+  content: UploadStream;
+  stalled: Promise<void>;
+  release(): void;
+  cancellations(): number;
+}
+
+const stalledStreams: StalledStream[] = [];
+
+export function releaseStalledStreams(): void {
+  for (const { release } of stalledStreams.splice(0)) {
+    release();
+  }
+}
+
+function signalled(): { done: Promise<void>; finish(): void } {
+  let finish: () => void = () => undefined;
+  const done = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  return { done, finish };
+}
+
+export const STALLED_SIZE = 1_048_676;
+
+// WHY: the type check reads 1 MB, so a read after that comes from the write to the storage.
+export function stalledStream(
+  where: "in the type check" | "in the write" = "in the write",
+): StalledStream {
+  const start = pdfOfSize(1_048_576);
+  const rest = new Uint8Array(100).fill(32);
+  const stalled = signalled();
+  const released = signalled();
+  const stallsAt = where === "in the write" ? 1 : 0;
+  let pulls = 0;
+  let cancellations = 0;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        const pull = pulls;
+        pulls += 1;
+        if (pull === stallsAt) {
+          stalled.finish();
+          await released.done;
+        }
+        if (cancellations > 0) {
+          return;
+        }
+        if (pull > 1) {
+          controller.close();
+        } else {
+          controller.enqueue(pull === 0 ? start : rest);
+        }
+      },
+      cancel() {
+        cancellations += 1;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const file: StalledStream = {
+    content: { stream, size: STALLED_SIZE },
+    stalled: stalled.done,
+    release: released.finish,
+    cancellations: () => cancellations,
+  };
+  stalledStreams.push(file);
+  return file;
+}
+
+export function cleanUpAfter(hours: number): Promise<void> {
+  return runInOrganizationScope(ORG_A, () =>
+    deleteOrphanedUploads(
+      { graceHours: 24, maxObjectsPerRun: 100 },
+      createTestJobContext({
+        organizationId: ORG_A,
+        enqueuedAt: new Date(Date.now() + hours * 3_600_000),
+      }),
+    ),
+  );
+}
+
 export async function storedText(
   storage: InMemoryStorage,
   key: string,
@@ -119,6 +241,17 @@ export async function storedText(
 export function allUploads() {
   return withoutTenantScope("test: the files of every organization", () =>
     prisma.upload.findMany({ orderBy: { createdAt: "asc" } }),
+  );
+}
+
+export async function filesOfRows(storage: InMemoryStorage) {
+  const rows = await allUploads();
+  return Promise.all(
+    rows.map(async ({ id, fileName, key }) => ({
+      id,
+      fileName,
+      text: await storedText(storage, key),
+    })),
   );
 }
 

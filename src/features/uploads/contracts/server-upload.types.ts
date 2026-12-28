@@ -31,6 +31,10 @@ export interface ServerUploadOptions {
   tx?: UploadTransaction;
 }
 
+export interface SaveUploadOptions extends ServerUploadOptions {
+  signal?: AbortSignal;
+}
+
 export type SaveUploadErrorCode =
   | "uploads.invalid-input"
   | "uploads.unknown-purpose"

@@ -4,6 +4,7 @@ export type {
   OpenUploadResult,
   SaveUploadErrorCode,
   SaveUploadInput,
+  SaveUploadOptions,
   SaveUploadResult,
   ServerUploadContext,
   ServerUploadOptions,

@@ -23,21 +23,20 @@ vi.mock("@/modules.data.generated", async (importOriginal) => {
   );
 });
 
-import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
-import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
 import { deleteUpload, saveUpload } from "../../api";
 import type {
   SaveUploadInput,
   SaveUploadResult,
   UploadTransaction,
 } from "../../contracts/server-upload.types";
-import { deleteOrphanedUploads } from "../jobs/delete-orphaned-uploads";
 import { audited, delivered } from "./server-upload-registry.fixture";
 import {
   allUploads,
   bytesOf,
+  cleanUpAfter,
   closeStorage,
+  filesOfRows,
   inRequestOf,
   INVOICE,
   openWorld,
@@ -46,14 +45,11 @@ import {
   pdfOfSize,
   personOf,
   rolledBack,
-  storedText,
   streamOf,
   type UploadWorld,
 } from "./server-upload-world.fixture";
 
 const FILE_ID = "5b6f9c1e-3f0a-5c7d-9e21-0a4f6d2b8c11";
-const KEY = `orgs/${ORG_A}/document/${FILE_ID}.pdf`;
-const HOUR = 3_600_000;
 
 let world: UploadWorld;
 
@@ -76,18 +72,6 @@ function saveIn(
 
 function inRequest<T>(run: () => Promise<T>): Promise<T> {
   return inRequestOf(personOf(world.anna), run);
-}
-
-function cleanUpAfter(hours: number): Promise<void> {
-  return runInOrganizationScope(ORG_A, () =>
-    deleteOrphanedUploads(
-      { graceHours: 24, maxObjectsPerRun: 100 },
-      createTestJobContext({
-        organizationId: ORG_A,
-        enqueuedAt: new Date(Date.now() + hours * HOUR),
-      }),
-    ),
-  );
 }
 
 beforeEach(async () => {
@@ -114,9 +98,11 @@ describe("saveUpload in a transaction that is committed", () => {
     );
 
     expect(await allUploads()).toMatchObject([
-      { id: FILE_ID, uploadedById: world.anna, key: KEY },
+      { id: FILE_ID, uploadedById: world.anna },
     ]);
-    expect(await storedText(world.storage, KEY)).toBe("%PDF-1.7\ninvoice 17");
+    expect(await filesOfRows(world.storage)).toEqual([
+      { id: FILE_ID, fileName: "invoice.pdf", text: "%PDF-1.7\ninvoice 17" },
+    ]);
     expect(delivered).toEqual([]);
     expect(audited).toEqual([]);
 
@@ -149,7 +135,12 @@ describe("saveUpload in a transaction that is committed", () => {
       { ok: true },
     ]);
     expect(await allUploads()).toHaveLength(2);
-    expect(await storedText(world.storage, KEY)).toBe("%PDF-1.7\ninvoice 17");
+    expect(await filesOfRows(world.storage)).toContainEqual({
+      id: FILE_ID,
+      fileName: "invoice.pdf",
+      text: "%PDF-1.7\ninvoice 17",
+    });
+    expect(world.storage.keys()).toHaveLength(2);
   });
 
   it("leaves no row of a stream that ends too early, also when the caller commits", async () => {
@@ -182,7 +173,7 @@ describe("saveUpload in a transaction that is rolled back", () => {
     expect(await allUploads()).toEqual([]);
     expect(delivered).toEqual([]);
     expect(audited).toEqual([]);
-    expect(world.storage.keys()).toEqual([KEY]);
+    expect(world.storage.keys()).toHaveLength(1);
   });
 
   it("leaves a file that the cleanup keeps after 23 hours and deletes after 24", async () => {
@@ -193,7 +184,7 @@ describe("saveUpload in a transaction that is rolled back", () => {
     );
 
     await cleanUpAfter(23);
-    expect(world.storage.keys()).toEqual([KEY]);
+    expect(world.storage.keys()).toHaveLength(1);
 
     await cleanUpAfter(24.1);
     expect(world.storage.keys()).toEqual([]);
@@ -211,8 +202,9 @@ describe("saveUpload in a transaction that is rolled back", () => {
     );
 
     expect(saved).toMatchObject({ ok: true, upload: { id: FILE_ID } });
-    expect(await allUploads()).toMatchObject([{ id: FILE_ID }]);
-    expect(await storedText(world.storage, KEY)).toBe("%PDF-1.7\nanother file");
+    expect(await filesOfRows(world.storage)).toEqual([
+      { id: FILE_ID, fileName: "invoice.pdf", text: "%PDF-1.7\nanother file" },
+    ]);
   });
 });
 
@@ -242,12 +234,32 @@ describe("a file replaced under its own id in one transaction", () => {
         }
       });
 
-      expect(await allUploads()).toMatchObject([
-        { id: FILE_ID, fileName: "new.pdf", key: KEY },
+      expect(await filesOfRows(world.storage)).toEqual([
+        { id: FILE_ID, fileName: "new.pdf", text: "%PDF-1.7\nanother file" },
       ]);
-      expect(await storedText(world.storage, KEY)).toBe(
-        "%PDF-1.7\nanother file",
-      );
+      expect(world.storage.keys()).toHaveLength(1);
     },
   );
+
+  it("is the old file with the old content after a rollback", async () => {
+    const results: { ok: boolean }[] = [];
+    await inRequest(() => saveIn(undefined));
+
+    await inRequest(() =>
+      rolledBack(async (tx) => {
+        results.push(
+          await deleteUpload(personOf(world.anna), FILE_ID, { tx }),
+          await saveIn(tx, {
+            fileName: "new.pdf",
+            content: bytesOf(OTHER_INVOICE),
+          }),
+        );
+      }),
+    );
+
+    expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await filesOfRows(world.storage)).toEqual([
+      { id: FILE_ID, fileName: "invoice.pdf", text: "%PDF-1.7\ninvoice 17" },
+    ]);
+  });
 });
