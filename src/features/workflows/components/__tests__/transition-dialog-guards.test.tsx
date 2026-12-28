@@ -13,6 +13,7 @@ vi.mock("sonner", () => ({ toast }));
 
 import type { OperationResult } from "@/shared/types/common";
 import { focusLikeABrowser } from "@/test/browser-focus";
+import { finishAnimationsAfter } from "@/test/slow-animations";
 import type { TransitionView } from "../../contracts/status-view.types";
 import type { StatusTransition } from "../../contracts/transition.schemas";
 import {
@@ -57,6 +58,8 @@ const CODE: NonNullable<TransitionView["fields"]>[number] = {
 };
 
 const A_WHILE_MS = 50;
+
+const MENU_FADES_OUT_MS = 300;
 
 let stopFocusing: () => void;
 
@@ -141,7 +144,65 @@ describe("the second click of a double click on the menu", () => {
   });
 });
 
+describe("a fast double click on the menu", () => {
+  let endAnimations: () => void;
+
+  beforeEach(() => {
+    endAnimations = finishAnimationsAfter(MENU_FADES_OUT_MS);
+  });
+
+  afterEach(() => {
+    endAnimations();
+  });
+
+  // WHY: a closing menu gives the focus back to its button when nothing has it, so the second
+  // press has to come before the end of the animation, and the check after it.
+  it.each([
+    ["with only a reason", CANCEL, "Reason"],
+    ["with fields", MARK_PAID, "Payment date"],
+  ] satisfies [string, TransitionView, string][])(
+    "leaves the focus in the dialog of a transition %s, and the menu closed",
+    async (_what, transition, firstField) => {
+      const { user, action } = renderPayment(transition);
+      const dialog = await openDialog(user, transition.label);
+      const field = control(dialog, firstField);
+      await waitFor(() => expect(field).toHaveFocus());
+      expect(
+        document.querySelector('[data-slot="dropdown-menu-content"]'),
+      ).not.toBeNull();
+
+      await user.click(backdrop());
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-slot="dropdown-menu-content"]'),
+        ).toBeNull(),
+      );
+      await afterAWhile();
+
+      expect(field).toHaveFocus();
+      await user.keyboard("{Enter}");
+      await afterAWhile();
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(action).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("a click outside of the dialog", () => {
+  it("leaves the focus in the field, so the person can go on typing", async () => {
+    const { user } = renderPayment(withFields(NOTE, CODE));
+    const dialog = await openPayment(user);
+    const code = control(dialog, "Code");
+    await user.type(code, "A");
+
+    await user.click(backdrop());
+    await afterAWhile();
+    expect(code).toHaveFocus();
+
+    await user.keyboard("1");
+    expect(code).toHaveValue("A1");
+  });
+
   it("keeps the dialog and the values", async () => {
     const { user, action } = renderPayment(MARK_PAID);
     const dialog = await openPayment(user);

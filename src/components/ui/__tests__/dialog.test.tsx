@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import corePl from "@/app/messages/pl.json";
 import coreEn from "@/app/messages/en.json";
@@ -146,5 +148,91 @@ describe("DialogContent above the open dev console", () => {
 
     expect(popup.style.top).toBe("");
     expect(popup.style.maxHeight).toBe("");
+  });
+});
+
+describe("a press on the overlay", () => {
+  function DialogOverAForm({ staysOpen }: { staysOpen: boolean }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <input aria-label="Behind" />
+        <Dialog
+          open={open}
+          onOpenChange={setOpen}
+          disablePointerDismissal={staysOpen}
+        >
+          <DialogContent>
+            <DialogTitle>Title</DialogTitle>
+            <input aria-label="First" />
+            <input aria-label="Second" />
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  function overlay(): HTMLElement {
+    const element = document.querySelector<HTMLElement>(
+      '[data-slot="dialog-overlay"]',
+    );
+    if (element === null) {
+      throw new Error("the dialog has no overlay");
+    }
+    return element;
+  }
+
+  async function openOverAForm(staysOpen: boolean) {
+    const user = userEvent.setup();
+    inLocale("en", <DialogOverAForm staysOpen={staysOpen} />);
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "First" })).toHaveFocus(),
+    );
+    return user;
+  }
+
+  it.each([
+    ["left", "[MouseLeft>]", "[/MouseLeft]"],
+    ["right", "[MouseRight>]", "[/MouseRight]"],
+  ])(
+    "with the %s button leaves the focus in the field of a dialog that stays open",
+    async (_button, down, up) => {
+      const user = await openOverAForm(true);
+      const second = screen.getByRole("textbox", { name: "Second" });
+      await user.click(second);
+
+      await user.pointer({ keys: down, target: overlay() });
+      expect(second).toHaveFocus();
+      await user.pointer({ keys: up, target: overlay() });
+      expect(second).toHaveFocus();
+
+      await user.keyboard("abc");
+      expect(second).toHaveValue("abc");
+      expect(screen.getByRole("dialog", { name: "Title" })).toHaveAttribute(
+        "data-open",
+      );
+    },
+  );
+
+  it("leaves the focus on a button of a dialog that stays open", async () => {
+    const user = await openOverAForm(true);
+    await user.tab();
+    await user.tab();
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close).toHaveFocus();
+
+    await user.click(overlay());
+    expect(close).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("still closes a dialog without disablePointerDismissal", async () => {
+    const user = await openOverAForm(false);
+
+    await user.click(overlay());
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
