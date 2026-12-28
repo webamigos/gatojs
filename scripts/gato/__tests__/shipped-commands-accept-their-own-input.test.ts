@@ -130,6 +130,10 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     output: { deliveryId: ID },
   },
   "webhooks.send-test": { input: { id: UPPER_ID }, output: { id: ID } },
+  "workflows.set-waiting-mail": {
+    input: { enabled: false },
+    output: { enabled: false },
+  },
 };
 
 function inputOf(key: string): CommandSchema {

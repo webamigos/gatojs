@@ -292,4 +292,33 @@ describe("branding in the email layout", () => {
     expect(capture.sent[0]?.html).toContain("#1a1a2e");
     expect(capture.sent[0]?.html).toContain("Northwind Mail Test");
   });
+
+  it("keeps the padding of EmailButton inside its full width, so it does not stick out of the mail", async () => {
+    const custom = mail.defineEmail({
+      id: "test.custom",
+      props: z.object({}),
+      subject: () => "Custom",
+      render: ({ locale }) => (
+        <layout.EmailLayout preview="Custom" locale={locale}>
+          <layout.EmailButton href="https://shop.example.com/go">
+            Go now
+          </layout.EmailButton>
+        </layout.EmailLayout>
+      ),
+    });
+
+    await mail.sendEmail({
+      template: custom,
+      to: "ann@example.com",
+      props: {},
+      locale: "en",
+    });
+
+    const [button] =
+      capture.sent[0]?.html.match(
+        /<a [^>]*href="https:\/\/shop\.example\.com\/go"[^>]*>/,
+      ) ?? [];
+    expect(button).toContain("width:100%");
+    expect(button).toContain("box-sizing:border-box");
+  });
 });

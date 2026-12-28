@@ -158,6 +158,12 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `emails.waiting-digest.days` | {days, plural, =0 {since today} one {for # day} other {for # days}} | {days, plural, =0 {od dziś} one {od # dnia} other {od # dni}} | T7 |
 | `emails.waiting-digest.more` | and {count} more | i jeszcze {count} | T7 |
 | `emails.waiting-digest.cta` | Open the list | Otwórz listę | T7 |
+| `emails.waiting-digest.subject-limited` | Records are waiting for you | Rekordy czekają na Ciebie | T7 |
+| `emails.waiting-digest.intro` | These records are waiting for your decision: | Te rekordy czekają na Twoją decyzję: | T7 |
+| `emails.waiting-digest.turn-off` | You can turn this e-mail off at the top of the list. | Ten e-mail możesz wyłączyć u góry listy. | T7 |
+| `emails.waiting-digest.more-limited` | There may be more | Może być ich więcej | T7 |
+| `emails.waiting-digest.incomplete` | Some records could not be loaded. Open the list to check. | Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić. | T7 |
+| `errors.mail-setting-members-only` | Only members of this organization get this e-mail | Ten e-mail dostają tylko członkowie tej organizacji | T7 |
 
 The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Mail texts support plurals (`src/shared/lib/mail/email-messages.ts:40`).
 
@@ -433,11 +439,13 @@ Seams:
 - `jobs.ts` (new): job `workflows.waiting-digest` (scope `organization`), schedule `workflows.waiting-digest-daily`: `0 8 * * 1-5`, timezone `organization`, `enabledByDefault: false`. Handlers load lazily, as in `src/features/webhooks/jobs.ts:12`.
 - `services/jobs/send-waiting-digests.ts`, `services/digest-window.ts` (pure): `reminderWindow(days, lastSentAt, now, timezone): { from: Date | null; before: Date }`, with `calendarDayInTimeZone` and `startOfDayInTimeZone`.
 - `emails/waiting-digest.tsx`, `contracts/waiting-digest.schemas.ts`.
-- `services/commands/set-waiting-mail-command.ts`: command `workflows.set-waiting-mail`, input `{ enabled: boolean }`, access `module`, event `workflows.waiting-mail-changed`. The person comes from the context, never from the input.
-- The switch on `/waiting`, only when a job runtime is installed.
-- `src/features/workflows/__tests__/registered-deadlines.test.ts`: the shipped check of D16.
+- `services/commands/set-waiting-mail-command.ts`: command `workflows.set-waiting-mail`, input `{ enabled: boolean }`, access `module`, event `workflows.waiting-mail-changed` with the payload `{ enabled }`. The input is strict: an unknown field is refused. The person comes from the context, never from the input. An impersonated session may change it, as with `account.update-name`; the event says who did it. A superadmin without a membership gets `workflows.mail-setting-members-only`.
+- `components/waiting-mail-switch.tsx`: `WaitingMailSwitch({ enabled })` on `/waiting`. It is shown only when a job runtime is installed, the schedule is on in the project, and the person is a member.
+- `src/features/workflows/__tests__/registered-deadlines.project.test.ts`: the shipped check of D16. The name must end with `.project.test.ts`: other shipped tests run without the config and the modules of the project, so they would always pass. The rule is in `testing.ts`: `silentDeadlines({ workflows, config, hasJobRuntime }): string[]`, with lines such as `invoices.invoice: workflows.waiting-digest-daily`. An entry without `enabled` counts as missing, because the schedule stays off.
 
 For each member: skip suspended accounts (`activeUserWhere`) and people who turned it off; build a context with the member's role and the global role `user`; ask `waitingRecords` for the period. In one transaction: move `last_sent_at` with a condition on the old value, then `sendEmail` with `tx`.
+
+The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is new when `lastSentAt < since <= until`, and `until` is 60 seconds before the run. `last_sent_at` moves to `until`, not to the time of the run. A status change that is saved while the job reads is then found by the next run. The previous run was 60 seconds after `last_sent_at`: the reminder window uses that time, otherwise a run just after midnight sends the same reminder twice.
 
 ### Behaviors
 
@@ -459,12 +467,27 @@ For each member: skip suspended accounts (`activeUserWhere`) and people who turn
 16. `set-waiting-mail` with `{ enabled: false }` → one row for this person and organization. Input with a `userId` of somebody else → that person's setting stays.
 17. A workflow with `remindAfterDays` in a project without `jobs`, or without an entry for the schedule → the shipped test fails and names the workflow and the schedule. `enabled: false` → it passes.
 18. A digest with 10 items in `pl` and `en` renders without a missing key. The mail has the label, the kind, the days and links, but no reason and no amount.
+19. A record that started to wait 30 seconds before the run → not in this mail, but in the next one. Exactly 60 seconds → only in this one.
+20. More than 500 new records → the subject and the text give no number, and the mail says "There may be more".
+21. The mail is turned on after a pause → `last_sent_at` is that moment, so the records of the pause are not new. Turned on while it is on → the date stays.
+22. A label with HTML or a new line → it is escaped, and the subject stays as it is.
+23. The schedule is off, or there are no jobs → no switch. The command fails → the switch goes back.
+24. Some records could not be read (`incomplete`) and others wait → the mail lists the others and says "Some records could not be loaded. Open the list to check."; `last_sent_at` moves as usual. Nothing readable is left → no mail, and the date stays.
+25. Every digest starts with "These records are waiting for your decision:" before the list and ends, under the button, with "You can turn this e-mail off at the top of the list."
+26. The button of every mail (`EmailButton`) has `box-sizing: border-box`, so its padding does not make it wider than the mail.
+27. The project closes the module `workflows` to a role → a member with this role gets no mail, and the date stays.
+28. A label longer than 200 characters → the mail shows at most 200, the last one is "…", and an emoji is never cut in half. The page shows the whole label. Ten labels of 2,500 two-byte characters → the mail is sent.
+29. A mail is refused → the log entry `WORKFLOW_DIGEST_FAILED` also has the code of the result, such as `mail.invalid-recipient`, but no address and no label.
+30. 500 records were read and none is left for the person → no mail, the date stays, and one warning `WORKFLOW_DIGEST_LIMIT_REACHED` with the organization id and the user id. No warning when a mail goes out.
 
 ### Mutations to kill
 
 - The condition on the old `last_sent_at` removed; `sendEmail` without `tx`; `last_sent_at` moved without a mail.
 - Suspended people not skipped; the global role taken from the user.
 - `<` and `<=` swapped at both ends of the period; the server's timezone used.
+- The 60 seconds removed; `last_sent_at` moved to the time of the run.
+- The line about missing records removed, or shown in every mail; a mail sent, or `last_sent_at` moved, when no record could be read.
+- The check of the module `workflows` removed; the label not cut, or cut through a surrogate pair; the code of the result missing in the log; the warning about the limit removed, or logged with every limited mail.
 
 ## T8. Automatic transition
 
@@ -727,6 +750,9 @@ Seams:
 - A record that starts to wait for a person because somebody else left or lost a role is mailed with the reminder, not at once.
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
 - The mail uses the default language of the project.
+- Lowering `remindAfterDays` skips the reminders whose day has already passed. These records stay on the page.
+- A person who is removed or suspended while the job runs can still get that mail.
+- With more than 10 records, the mail shows the oldest first, so a new record can be only in the number of the others.
 
 ## Questions for the owner
 

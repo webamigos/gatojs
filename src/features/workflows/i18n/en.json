@@ -7,7 +7,9 @@
     "reason-too-long": "The reason can have at most 1,000 characters",
     "already-approved": "You have already approved this",
     "approval-not-needed": "Your approval is not needed here",
-    "record-changed": "The record has changed in the meantime. Check it and try again"
+    "record-changed": "The record has changed in the meantime. Check it and try again",
+    "mail-setting-failed": "The setting could not be saved",
+    "mail-setting-members-only": "Only members of this organization get this e-mail"
   },
   "change-status": "Change status",
   "change-status-of": "Change status: {record}",
@@ -35,5 +37,19 @@
   "waiting-status": "Status",
   "waiting-since": "Waiting since",
   "waiting-limited": "The oldest records are shown. There may be more",
-  "waiting-incomplete": "Some records could not be loaded, so this list is not complete."
+  "waiting-incomplete": "Some records could not be loaded, so this list is not complete.",
+  "waiting-mail": "E-mail me when something new is waiting",
+  "emails": {
+    "waiting-digest": {
+      "subject": "{count, plural, one {# record is waiting for you} other {# records are waiting for you}}",
+      "subject-limited": "Records are waiting for you",
+      "days": "{days, plural, =0 {since today} one {for # day} other {for # days}}",
+      "intro": "These records are waiting for your decision:",
+      "turn-off": "You can turn this e-mail off at the top of the list.",
+      "more": "and {count} more",
+      "more-limited": "There may be more",
+      "incomplete": "Some records could not be loaded. Open the list to check.",
+      "cta": "Open the list"
+    }
+  }
 }
