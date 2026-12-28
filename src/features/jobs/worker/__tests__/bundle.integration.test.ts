@@ -5,10 +5,12 @@ import {
   type SpawnSyncReturns,
 } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Queue } from "bullmq";
+import { build as bundle, type Metafile } from "esbuild";
 import { Redis } from "ioredis";
 import { Client } from "pg";
 import {
@@ -21,8 +23,17 @@ import {
   it,
 } from "vitest";
 import { prisma } from "@/shared/lib/prisma";
-import { resetDatabase } from "@/test/integration/database";
+import {
+  createOrganization,
+  createUser,
+  resetDatabase,
+} from "@/test/integration/database";
+import { checkWorkerMetafile } from "../bundle-check";
+import { workerBuildOptions } from "../esbuild-options";
 
+const uploadsInstalled = existsSync(
+  path.join(process.cwd(), "src/features/uploads/module.ts"),
+);
 const root = process.cwd();
 const TSX = path.join(root, "node_modules", ".bin", "tsx");
 const BUILD = path.join(root, "src/features/jobs/worker/build.ts");
@@ -357,5 +368,162 @@ describe.skipIf(!redisUrl)("worker bundle as a child process", () => {
 
     expect(response.status).toBe(200);
     expect(body.queues.map((entry) => entry.name)).toContain(PRUNE);
+  });
+});
+
+const SAVE_IN_JOB = `
+import { modules } from "@/modules.data.generated";
+import * as uploads from "@/features/uploads/api";
+import { runInJobScope } from "@/shared/lib/jobs";
+import { createTestJobContext } from "@/shared/lib/jobs/testing";
+import { prisma } from "@/shared/lib/prisma";
+import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
+
+const purpose = {
+  key: "test-photo",
+  mimeTypes: ["image/png"],
+  maxBytes: 1048576,
+  visibility: "organization",
+};
+(modules as unknown[]).push({
+  key: "test-files",
+  nav: [],
+  routePrefixes: [],
+  uploadPurposes: [
+    purpose,
+    { ...purpose, key: "test-thumbnail", resizeImage: { maxWidth: 100 } },
+  ],
+});
+
+const [organizationId, actorUserId, purposeKey] = process.argv.slice(2);
+const context = createTestJobContext({
+  organizationId: String(organizationId),
+  actorUserId,
+});
+const saved = await runInOrganizationScope(context.organizationId, () =>
+  runInJobScope(() =>
+    uploads.saveUpload(context, {
+      purpose: String(purposeKey),
+      fileName: "pixel.png",
+      content: new Uint8Array(
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      ),
+    }),
+  ),
+);
+if (saved.ok) {
+  await saved.afterCommit();
+}
+await prisma.$disconnect();
+process.stdout.write("RESULT " + JSON.stringify(saved));
+`;
+
+describe.skipIf(!uploadsInstalled)("a file saved in the worker bundle", () => {
+  // WHY: Node looks for packages next to the bundle, so it runs outside the repository, where
+  // sharp is missing as in the worker image.
+  let directory: string;
+  let outfile: string;
+  let storagePath: string;
+  let metafile: Metafile | undefined;
+  let organizationId: string;
+  let annaId: string;
+
+  function saveInWorker(purpose: string) {
+    const run = spawnSync(
+      process.execPath,
+      [outfile, organizationId, annaId, purpose],
+      {
+        cwd: directory,
+        env: {
+          ...process.env,
+          STORAGE_PROVIDER: "local",
+          STORAGE_LOCAL_PATH: storagePath,
+        },
+        encoding: "utf8",
+        timeout: 30_000,
+      },
+    );
+    const result = run.stdout.split("RESULT ")[1];
+    return result === undefined ? run.stderr : JSON.parse(result);
+  }
+
+  // WHY: raw SQL, because a project may have the jobs module without the uploads model.
+  function savedRows() {
+    return prisma.$queryRaw<{ author: string; key: string; size: number }[]>`
+      SELECT uploaded_by_id::text AS author, key, size
+      FROM uploads WHERE organization_id = ${organizationId}::uuid`;
+  }
+
+  beforeAll(async () => {
+    directory = mkdtempSync(path.join(os.tmpdir(), "worker-uploads-"));
+    outfile = path.join(directory, "save-in-job.mjs");
+    storagePath = path.join(directory, "files");
+    ({ metafile } = await bundle({
+      ...workerBuildOptions({ root, outfile }),
+      entryPoints: undefined,
+      stdin: {
+        contents: SAVE_IN_JOB,
+        resolveDir: root,
+        sourcefile: "save-in-job.ts",
+        loader: "ts",
+      },
+      logLevel: "silent",
+    }));
+  });
+
+  beforeEach(async () => {
+    await resetDatabase();
+    ({ id: annaId } = await createUser({ email: "anna@example.com" }));
+    ({ id: organizationId } = await createOrganization({
+      name: "Acme",
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      members: [{ userId: annaId, role: "owner" }],
+    }));
+  });
+
+  afterAll(() => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  it("is stored for a purpose without resizeImage", async () => {
+    const saved = saveInWorker("test-photo");
+
+    expect(saved).toMatchObject({
+      ok: true,
+      upload: { mimeType: "image/png", size: 70 },
+    });
+    const [row] = await savedRows();
+    expect(row).toMatchObject({ author: annaId, size: 70 });
+    expect(row?.key).toBe(
+      `orgs/${organizationId}/test-photo/${saved.upload.id}.png`,
+    );
+    expect(
+      readFileSync(path.join(storagePath, row?.key ?? "")).byteLength,
+    ).toBe(70);
+  });
+
+  it("is refused with uploads.resize-unavailable for a purpose with resizeImage", async () => {
+    const saved = saveInWorker("test-thumbnail");
+
+    expect(saved).toEqual({
+      ok: false,
+      code: "uploads.resize-unavailable",
+    });
+    expect(await savedRows()).toEqual([]);
+    expect(
+      existsSync(
+        path.join(storagePath, "orgs", organizationId, "test-thumbnail"),
+      ),
+    ).toBe(false);
+  });
+
+  it("needs nothing that the worker may not import", () => {
+    expect(metafile && checkWorkerMetafile(metafile)).toEqual([]);
+    expect(Object.keys(metafile?.inputs ?? {})).toContain(
+      "src/features/uploads/services/store-upload.ts",
+    );
   });
 });
