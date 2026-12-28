@@ -429,3 +429,65 @@ test("the CLI blocks a test edit outside every project when the repository root 
     assert.equal(blocked.status, 2);
     assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
   }));
+
+const withRepoPhaseOutsideSession = (run) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "protect tests ")));
+  const repo = join(root, "repo");
+  const frontend = join(repo, "frontend");
+  const elsewhere = join(root, "elsewhere");
+  try {
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    mkdirSync(join(frontend, ".gato"), { recursive: true });
+    mkdirSync(elsewhere, { recursive: true });
+    writeFileSync(
+      join(frontend, ".gato", "state.json"),
+      JSON.stringify({ modules: { core: { version: "0.109.4", files: {} } } }),
+    );
+    run({ repo, frontend, elsewhere });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+test("the CLI blocks a test edit in a subfolder project when the git root has .gato/phase = implement and the session started elsewhere", () =>
+  withRepoPhaseOutsideSession(({ repo, frontend, elsewhere }) => {
+    enterImplementPhase(repo, NEW_PHASE);
+    const blocked = runHook({
+      sessionDir: elsewhere,
+      cwd: elsewhere,
+      filePath: join(frontend, "src/x/__tests__/a.test.ts"),
+    });
+    assert.equal(blocked.status, 2);
+    assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+  }));
+
+test("the CLI blocks a test edit in a subfolder project when the git root has only the legacy .superpowers/phase = implement and the session started elsewhere", () =>
+  withRepoPhaseOutsideSession(({ repo, frontend, elsewhere }) => {
+    enterImplementPhase(repo, LEGACY_PHASE);
+    const blocked = runHook({
+      sessionDir: elsewhere,
+      cwd: elsewhere,
+      filePath: join(frontend, "src/x/__tests__/a.test.ts"),
+    });
+    assert.equal(blocked.status, 2);
+    assert.ok(
+      blocked.stderr
+        .toString()
+        .startsWith(
+          "Blocked: implementation phase (.superpowers/phase = implement)",
+        ),
+      blocked.stderr.toString(),
+    );
+  }));
+
+test("the CLI allows a production edit in a subfolder project when the git root has .gato/phase = implement and the session started elsewhere", () =>
+  withRepoPhaseOutsideSession(({ repo, frontend, elsewhere }) => {
+    enterImplementPhase(repo, NEW_PHASE);
+    const result = runHook({
+      sessionDir: elsewhere,
+      cwd: elsewhere,
+      filePath: join(frontend, "src/x/a.ts"),
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr.toString(), "");
+  }));

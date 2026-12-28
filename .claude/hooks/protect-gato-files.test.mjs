@@ -1173,3 +1173,35 @@ test("the CLI ignores a state above the git root", () =>
       );
     }
   }));
+
+for (const content of ["null", "[]", '"x"']) {
+  test(`the CLI asks with the reason when the subfolder project's state holds ${content}, which is not an object`, () =>
+    withSubfolderRepo(({ repo, frontend }) => {
+      writeFile(frontend, ".gato/state.json", content);
+      const result = runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(frontend, "src/shared/lib/audit.ts"),
+      });
+      assert.equal(result.status, 0);
+      assert.equal(result.stderr.toString(), "");
+      const output = JSON.parse(result.stdout.toString());
+      assert.equal(output.hookSpecificOutput.permissionDecision, "ask");
+      assert.equal(
+        output.hookSpecificOutput.permissionDecisionReason,
+        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+      );
+    }));
+}
+
+test("the CLI allows an edit silently when the subfolder project's state is an object without modules", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    writeFile(frontend, ".gato/state.json", "{}");
+    assertAllowedSilently(
+      runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(frontend, "src/shared/lib/audit.ts"),
+      }),
+    );
+  }));
