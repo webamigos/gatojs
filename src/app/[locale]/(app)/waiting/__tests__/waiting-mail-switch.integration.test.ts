@@ -26,6 +26,7 @@ import {
 import { saveSetting } from "@/features/workflows/__tests__/mail-setting-rows-fixture";
 import type { TestLocale } from "@/features/workflows/__tests__/request-intl-fixture";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type * as RequestAuthModule from "@/shared/lib/auth/request-auth";
 import { prisma } from "@/shared/lib/prisma";
 
 const ON: ProjectState = { hasJobRuntime: true, schedule: { enabled: true } };
@@ -69,6 +70,15 @@ function mockProject(state: ProjectState): void {
     const { probe } =
       await import("@/features/workflows/__tests__/requests-module-fixture");
     return { auth: { api: { getSession: async () => probe.session } } };
+  });
+  // WHY: request-auth imports auth on each read, and vitest gives the real module to parallel imports.
+  vi.doMock("@/shared/lib/auth/request-auth", async (importOriginal) => {
+    const { probe } =
+      await import("@/features/workflows/__tests__/requests-module-fixture");
+    return {
+      ...(await importOriginal<typeof RequestAuthModule>()),
+      readAuthoritativeSession: async () => probe.session,
+    };
   });
 }
 

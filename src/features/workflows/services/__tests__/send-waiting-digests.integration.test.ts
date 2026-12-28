@@ -35,6 +35,8 @@ import { createMemoryJobRuntime } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { createUser } from "@/test/integration/database";
+import { captureLogs, type LogCapture } from "@/test/logs";
+import { withInvoiceApprove } from "../../__tests__/invoice-workflow-fixture";
 import { mailQueue } from "../../__tests__/digest-registry-fixture";
 import { takeMails } from "../../__tests__/queued-mails-fixture";
 import {
@@ -58,7 +60,11 @@ import {
   registerEverything,
   registerOnly,
 } from "../../__tests__/waiting-registry-fixture";
-import { seedRecord } from "../../__tests__/waiting-rows-fixture";
+import {
+  minuteOf,
+  seedMany,
+  seedRecord,
+} from "../../__tests__/waiting-rows-fixture";
 import { waitingRecords } from "../waiting-records";
 
 const MONDAY_10 = "2027-03-01T10:00:00.000Z";
@@ -797,5 +803,126 @@ describe("a failure for one person", () => {
       { job: "workflows.waiting-digest", status: "completed", attempts: 2 },
     ]);
     expect(await recipients()).toEqual(EVERYBODY);
+  });
+});
+
+describe("the log of a run", () => {
+  let logs: LogCapture;
+
+  beforeEach(async () => {
+    await onlyMembers(world.head);
+    logs = captureLogs();
+  });
+
+  afterEach(() => {
+    logs.restore();
+  });
+
+  function entriesWith(code: string) {
+    return logs.records.filter(({ attributes }) => attributes?.code === code);
+  }
+
+  it.each([
+    [
+      "mail.invalid-recipient",
+      () =>
+        prisma.user.update({
+          where: { id: world.head.userId },
+          data: { email: "head@intranet" },
+        }),
+    ],
+    [
+      "mail.queue-failed",
+      async () => mailQueue.failsFor.add("head@example.com"),
+    ],
+  ])(
+    "has the reason %s of a refused mail, without an address or a name",
+    async (reason, prepare) => {
+      await prepare();
+      await submit("500");
+
+      await expect(run(TUESDAY)).rejects.toThrow();
+
+      const entries = entriesWith("WORKFLOW_DIGEST_FAILED");
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        level: "error",
+        attributes: {
+          userId: world.head.userId,
+          err: "DigestNotQueuedError",
+        },
+      });
+      expect(Object.values(entries[0]?.attributes ?? {})).toContain(reason);
+      expect(JSON.stringify(entries)).not.toMatch(
+        /head@|intranet|example\.com|FV 500/,
+      );
+    },
+  );
+
+  function registerRefusing(): void {
+    registerOnly({
+      invoices: [
+        invoices({
+          workflow: withInvoiceApprove({
+            refuse: ({ email }) =>
+              email === "shown@example.com" ? null : "invoices.hidden",
+          }),
+        }),
+      ],
+    });
+  }
+
+  function seedHidden(count: number, shownAt?: number) {
+    return seedMany(world.anna, count, (index) => ({
+      amount: "500",
+      since: minuteOf("2027-03-01", index),
+      email: index === shownAt ? "shown@example.com" : "hidden@example.com",
+    }));
+  }
+
+  it.each([
+    ["no earlier mail", undefined, null],
+    ["an earlier mail", "2027-02-28T06:59:00.000Z", "2027-02-28T06:59:00.000Z"],
+  ])(
+    "warns once when the 500 records that were read leave nothing for a person with %s",
+    async (_name, lastSentAt, kept) => {
+      if (lastSentAt !== undefined) {
+        await saveSetting(world.head, { enabled: true, lastSentAt });
+      }
+      registerRefusing();
+      await seedHidden(501);
+
+      expect(await run(TUESDAY)).toEqual({ sent: 0 });
+
+      expect(entriesWith("WORKFLOW_DIGEST_LIMIT_REACHED")).toMatchObject([
+        {
+          level: "warn",
+          attributes: {
+            organizationId: world.orgA,
+            userId: world.head.userId,
+          },
+        },
+      ]);
+      expect(await recipients()).toEqual([]);
+      expect(await lastSentOf(world.head)).toBe(kept);
+    },
+  );
+
+  it("has no such warning when a mail goes out", async () => {
+    registerRefusing();
+    await seedHidden(501, 3);
+
+    expect(await run(TUESDAY)).toEqual({ sent: 1 });
+
+    expect(entriesWith("WORKFLOW_DIGEST_LIMIT_REACHED")).toEqual([]);
+  });
+
+  it("has no such warning when all records were read", async () => {
+    registerRefusing();
+    await seedHidden(499);
+
+    expect(await run(TUESDAY)).toEqual({ sent: 0 });
+
+    expect(entriesWith("WORKFLOW_DIGEST_LIMIT_REACHED")).toEqual([]);
   });
 });

@@ -475,6 +475,10 @@ The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is ne
 24. Some records could not be read (`incomplete`) and others wait → the mail lists the others and says "Some records could not be loaded. Open the list to check."; `last_sent_at` moves as usual. Nothing readable is left → no mail, and the date stays.
 25. Every digest starts with "These records are waiting for your decision:" before the list and ends, under the button, with "You can turn this e-mail off at the top of the list."
 26. The button of every mail (`EmailButton`) has `box-sizing: border-box`, so its padding does not make it wider than the mail.
+27. The project closes the module `workflows` to a role → a member with this role gets no mail, and the date stays.
+28. A label longer than 200 characters → the mail shows at most 200, the last one is "…", and an emoji is never cut in half. The page shows the whole label. Ten labels of 2,500 two-byte characters → the mail is sent.
+29. A mail is refused → the log entry `WORKFLOW_DIGEST_FAILED` also has the code of the result, such as `mail.invalid-recipient`, but no address and no label.
+30. 500 records were read and none is left for the person → no mail, the date stays, and one warning `WORKFLOW_DIGEST_LIMIT_REACHED` with the organization id and the user id. No warning when a mail goes out.
 
 ### Mutations to kill
 
@@ -483,6 +487,7 @@ The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is ne
 - `<` and `<=` swapped at both ends of the period; the server's timezone used.
 - The 60 seconds removed; `last_sent_at` moved to the time of the run.
 - The line about missing records removed, or shown in every mail; a mail sent, or `last_sent_at` moved, when no record could be read.
+- The check of the module `workflows` removed; the label not cut, or cut through a surrogate pair; the code of the result missing in the log; the warning about the limit removed, or logged with every limited mail.
 
 ## T8. Automatic transition
 
@@ -745,6 +750,9 @@ Seams:
 - A record that starts to wait for a person because somebody else left or lost a role is mailed with the reminder, not at once.
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
 - The mail uses the default language of the project.
+- Lowering `remindAfterDays` skips the reminders whose day has already passed. These records stay on the page.
+- A person who is removed or suspended while the job runs can still get that mail.
+- With more than 10 records, the mail shows the oldest first, so a new record can be only in the number of the others.
 
 ## Questions for the owner
 

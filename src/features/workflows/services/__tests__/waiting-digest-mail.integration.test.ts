@@ -431,3 +431,52 @@ describe("a mail without the records that could not be read", () => {
     expect(mail?.text.replaceAll(/\s+/g, " ")).toContain(INCOMPLETE);
   });
 });
+
+describe("a long name of a record", () => {
+  const named = (label: string) =>
+    registerOnly({
+      invoices: [
+        invoices({
+          describe: ({ id }) => ({ label, href: `/invoices/${id}` }),
+        }),
+      ],
+    });
+
+  async function mailedLabel(label: string): Promise<string | undefined> {
+    named(label);
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+    const { html } = await mailToHead();
+    return html.match(/x{100,}[xy…\uD800-\uDFFF\uFFFD]*/)?.[0];
+  }
+
+  it("is whole up to 200 characters", async () => {
+    expect(await mailedLabel(`${"x".repeat(199)}y`)).toBe(
+      `${"x".repeat(199)}y`,
+    );
+  });
+
+  it("is cut to 200 characters with an ellipsis as the last one", async () => {
+    expect(await mailedLabel(`${"x".repeat(200)}y`)).toBe(
+      `${"x".repeat(199)}…`,
+    );
+  });
+
+  it("is not cut through the middle of an emoji", async () => {
+    const label = await mailedLabel(`${"x".repeat(198)}😀${"y".repeat(20)}`);
+
+    expect([`${"x".repeat(198)}…`, `${"x".repeat(198)}😀…`]).toContain(label);
+  });
+
+  it("does not stop a mail with ten names of 2,500 two-byte characters", async () => {
+    named("ż".repeat(2_500));
+    await seedInvoices(10);
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("10 rekordów czeka na Ciebie");
+    expect(linksIn(mail)).toHaveLength(10);
+  });
+});

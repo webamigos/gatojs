@@ -1,7 +1,11 @@
 import { z } from "zod";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
-import type { JobOutboxEntry, JobRuntime } from "@/shared/lib/jobs/runtime";
+import {
+  JobPayloadError,
+  type JobOutboxEntry,
+  type JobRuntime,
+} from "@/shared/lib/jobs/runtime";
 import type { WorkflowTransaction } from "../define-workflow";
 import { MESSAGES } from "./request-intl-fixture";
 import { waitingConfig } from "./waiting-access-fixture";
@@ -36,6 +40,8 @@ function mailOf({ organizationId, envelope }: JobOutboxEntry): QueuedMail {
   return { organizationId, to, subject, html, text } as QueuedMail;
 }
 
+const MAX_ENVELOPE_BYTES = 65_536;
+
 // WHY: the mail is a row written with the given transaction, as in the outbox of the jobs module,
 // so a mail of a transaction that is rolled back disappears here too.
 export const mailRuntime: JobRuntime = {
@@ -45,6 +51,11 @@ export const mailRuntime: JobRuntime = {
       throw new Error("the mail must join the transaction");
     }
     const mail = mailOf(entry);
+    if (
+      Buffer.byteLength(JSON.stringify(entry.envelope)) > MAX_ENVELOPE_BYTES
+    ) {
+      throw new JobPayloadError("the mail is too large", "too-large");
+    }
     await mailQueue.beforeMail();
     if (
       mailQueue.failsFor.has(mail.to) ||
