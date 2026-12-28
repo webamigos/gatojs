@@ -5,13 +5,9 @@ import {
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
 import { readOrgContextForApi } from "./api-org-context";
-import { logger } from "@/shared/lib/logger";
+import { openStoredObject, type StoredUpload } from "./stored-object";
 import {
   downloadHeaders,
-  InvalidStorageKeyError,
-  openObject,
-  organizationScope,
-  StorageScopeError,
   type StoredObjectStream,
 } from "@/features/storage/api";
 
@@ -23,37 +19,8 @@ export type ReadUploadResult =
 
 const NOT_FOUND: ReadUploadResult = { status: 404 };
 
-interface UploadLocation {
-  id: string;
-  organizationId: string;
-  key: string;
-}
-
-async function openStoredObject(
-  upload: UploadLocation,
-): Promise<StoredObjectStream | null> {
-  try {
-    return await openObject(
-      organizationScope({ organizationId: upload.organizationId }),
-      upload.key,
-    );
-  } catch (error) {
-    if (
-      error instanceof StorageScopeError ||
-      error instanceof InvalidStorageKeyError
-    ) {
-      logger.error("upload key rejected by storage scope", {
-        err: error,
-        uploadId: upload.id,
-      });
-      return null;
-    }
-    throw error;
-  }
-}
-
 async function openOrganizationObject(
-  upload: UploadLocation,
+  upload: StoredUpload,
 ): Promise<StoredObjectStream | null> {
   const access = await readOrgContextForApi();
   if (!access.ok || access.context.organizationId !== upload.organizationId) {
