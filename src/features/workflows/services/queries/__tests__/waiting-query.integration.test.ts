@@ -42,7 +42,12 @@ import {
 import { requestLocale } from "../../../__tests__/request-intl-fixture";
 import { probe } from "../../../__tests__/requests-module-fixture";
 import type { RequestRow } from "../../../__tests__/transition-world-fixture";
-import { registerEverything } from "../../../__tests__/waiting-registry-fixture";
+import {
+  invoices,
+  orders,
+  registerEverything,
+  registerOnly,
+} from "../../../__tests__/waiting-registry-fixture";
 import { seedRecord } from "../../../__tests__/waiting-rows-fixture";
 import { signInTo } from "../../../__tests__/waiting-session-fixture";
 import { getWaitingQuery } from "../../../server";
@@ -111,6 +116,7 @@ describe("the rows of the waiting list", () => {
           },
         ],
         limited: false,
+        incomplete: false,
       });
     },
   );
@@ -131,6 +137,28 @@ describe("the rows of the waiting list", () => {
 
     expect(await getWaitingQuery()).toMatchObject({
       rows: [{ label: "FV 12000" }, { label: "PO 7" }],
+    });
+  });
+});
+
+describe("the waiting list with a broken registration", () => {
+  it("has the rows of the others and says that it is not complete", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          where: () => {
+            throw new RangeError("no department");
+          },
+        }),
+      ],
+      requests: [orders()],
+    });
+    signInTo(world.ola);
+
+    expect(await getWaitingQuery()).toMatchObject({
+      rows: [{ label: "PO 7" }],
+      limited: false,
+      incomplete: true,
     });
   });
 });

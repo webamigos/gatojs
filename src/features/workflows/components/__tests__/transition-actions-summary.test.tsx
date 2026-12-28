@@ -202,17 +202,21 @@ describe("a transition without approvals on the same page", () => {
 });
 
 describe("an approval on a page without a summary", () => {
-  it.each([undefined, null])(
-    "is sent at once, also when the summary is %s",
-    async (summary) => {
-      const { user, action } = renderActions({ transitions: [LAST], summary });
+  it.each([
+    ["undefined", undefined],
+    ["null", null],
+    ["false", false],
+    ["true", true],
+    ["an empty text", ""],
+    ["an empty list", []],
+  ])("is sent at once, also when the summary is %s", async (_name, summary) => {
+    const { user, action } = renderActions({ transitions: [LAST], summary });
 
-      await choose(user, "Approve (1 of 2)");
+    await choose(user, "Approve (1 of 2)");
 
-      await waitFor(() =>
-        expect(action.mock.calls).toStrictEqual([[APPROVE_INPUT]]),
-      );
-      expect(screen.queryByRole("dialog")).toBeNull();
-    },
-  );
+    await waitFor(() =>
+      expect(action.mock.calls).toStrictEqual([[APPROVE_INPUT]]),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

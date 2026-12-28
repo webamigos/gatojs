@@ -150,6 +150,24 @@ function messagesOf(schema: z.ZodType, value: unknown): string[] {
   );
 }
 
+describe("a required reason", () => {
+  it("is kept without the spaces around it", () => {
+    expect(requiredReasonSchema.parse("  Duplicate  ")).toBe("Duplicate");
+  });
+
+  it("can have 1,000 characters and spaces around them", () => {
+    expect(messagesOf(requiredReasonSchema, ` ${"x".repeat(1000)} `)).toEqual(
+      [],
+    );
+  });
+
+  it("is only missing, and not also too long, with 1,001 invisible characters", () => {
+    expect(messagesOf(requiredReasonSchema, "\u200b".repeat(1001))).toEqual([
+      "workflows.reason-required",
+    ]);
+  });
+});
+
 describe("the message of a refused reason", () => {
   it("is the code of a reason that is too long", () => {
     const reason = "x".repeat(1001);

@@ -54,6 +54,8 @@ import {
   within,
 } from "@/features/workflows/__tests__/waiting-page-fixture";
 import {
+  invoices,
+  orders,
   registerEverything,
   registerOnly,
 } from "@/features/workflows/__tests__/waiting-registry-fixture";
@@ -168,6 +170,47 @@ describe("the page of the records that wait for me", () => {
 
     expect((await openPage()).getByText(EMPTY)).toBeDefined();
   });
+
+  it.each([
+    [
+      "en",
+      "Some records could not be loaded, so this list is not complete.",
+      EMPTY,
+    ],
+    [
+      "pl",
+      "Nie udało się wczytać części rekordów, więc ta lista jest niepełna.",
+      "Nic na Ciebie nie czeka",
+    ],
+  ] as const)(
+    "says in %s that records are missing when a workflow is broken, with and without a row",
+    async (locale, notice, empty) => {
+      registerOnly({
+        invoices: [
+          invoices({
+            where: () => {
+              throw new RangeError("no department");
+            },
+          }),
+        ],
+        requests: [orders()],
+      });
+      signInTo(world.ola);
+
+      const withoutRow = await openPage(locale);
+      expect(withoutRow.getByText(notice)).toBeDefined();
+      expect(withoutRow.queryByText(empty)).toBeNull();
+
+      await seedRecord(world.anna, {
+        amount: "7",
+        since: "2027-03-01T10:00:00.000Z",
+        status: "open",
+      });
+      const withRow = await openPage(locale);
+      expect(withRow.getByText(notice)).toBeDefined();
+      expect(withRow.getByRole("link", { name: "PO 7" })).toBeDefined();
+    },
+  );
 
   it("sends a visitor without a session to the sign-in page", async () => {
     await expect(openPage()).rejects.toThrow(

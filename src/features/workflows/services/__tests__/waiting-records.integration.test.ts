@@ -44,9 +44,12 @@ import {
   type InvoiceWorld,
 } from "../../__tests__/invoice-world-fixture";
 import {
+  DECIDE,
+  invoiceWorkflow,
   withInvoiceApprove,
   withInvoiceNeeds,
 } from "../../__tests__/invoice-workflow-fixture";
+import { orderWorkflow } from "../../__tests__/order-workflow-fixture";
 import { probe } from "../../__tests__/requests-module-fixture";
 import {
   invoices,
@@ -146,6 +149,7 @@ describe("the records that wait for a person", () => {
         },
       ],
       limited: false,
+      incomplete: false,
     });
   });
 
@@ -158,6 +162,7 @@ describe("the records that wait for a person", () => {
     expect(await waitingFor(world.anna)).toStrictEqual({
       rows: [],
       limited: false,
+      incomplete: false,
     });
   });
 
@@ -270,6 +275,65 @@ describe("a transition that is neither a decision nor has approvals", () => {
   });
 });
 
+describe("a decision in another status than the one with approvals", () => {
+  it("puts its records in the list", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          workflow: {
+            ...invoiceWorkflow,
+            transitions: {
+              ...invoiceWorkflow.transitions,
+              reopen: {
+                from: ["rejected"],
+                to: "submitted",
+                permission: DECIDE,
+                labelKey: "transition-submit",
+                decision: true,
+              },
+            },
+          },
+        }),
+      ],
+    });
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+      status: "rejected",
+    });
+
+    expect(await labelsFor(world.head)).toEqual(["FV 500"]);
+  });
+});
+
+describe("a workflow of a module that the project does not have", () => {
+  it("is left out, also for an owner, and the others stay", async () => {
+    registerOnly({
+      invoices: [invoices()],
+      removed: [
+        orders({
+          workflow: {
+            ...orderWorkflow,
+            key: "removed.order",
+            module: "removed",
+          },
+        }),
+      ],
+    });
+    await seedSmall();
+    await seedRecord(world.anna, {
+      amount: "7",
+      since: "2027-03-01T10:00:00.000Z",
+      status: "open",
+    });
+
+    expect(await waitingFor(world.ola)).toMatchObject({
+      rows: [{ label: "FV 500" }],
+      limited: false,
+    });
+  });
+});
+
 describe("the records of several workflows", () => {
   beforeEach(async () => {
     await seedRecord(world.anna, {
@@ -306,6 +370,7 @@ describe("the records of several workflows", () => {
       expect(await waitingFor(world.head)).toStrictEqual({
         rows: [],
         limited: false,
+        incomplete: false,
       }),
     );
 
@@ -335,6 +400,23 @@ describe("records that wait since the same moment", () => {
     });
 
     expect(await labelsFor(world.ola)).toEqual(["FV 1", "PO 2", "FV 3"]);
+  });
+
+  it("are the ones with the lowest ids when there are more than the limit", async () => {
+    await seedMany(world.anna, 300, (index) => {
+      const number = 300 - index;
+      return {
+        id: `00000000-0000-4000-8000-${String(number).padStart(12, "0")}`,
+        amount: String(number),
+        since: "2027-03-01T10:00:00.000Z",
+      };
+    });
+
+    const { rows } = await waitingFor(world.head);
+
+    expect(rows).toHaveLength(50);
+    expect(rows[0]?.label).toBe("FV 1");
+    expect(rows[49]?.label).toBe("FV 50");
   });
 
   it("are neither skipped nor repeated when they are read in several blocks", async () => {
@@ -503,6 +585,7 @@ describe("the reading of many records", () => {
     expect(await waitingFor(world.head)).toStrictEqual({
       rows: [],
       limited: true,
+      incomplete: false,
     });
     expect(seen.size).toBe(500);
   });
@@ -551,6 +634,7 @@ describe("the reading of many records", () => {
     expect(await waitingFor(world.head)).toStrictEqual({
       rows: [],
       limited: false,
+      incomplete: false,
     });
   });
 
@@ -588,6 +672,52 @@ describe("the reading of many records", () => {
     expect(rows[49]?.label).toBe("FV 50");
     expect(limited).toBe(true);
     expect(seen.size).toBe(100);
+  });
+
+  it("still finds the one record too many in the next block when the first one fills the list", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          workflow: withInvoiceApprove({
+            refuse: ({ email }) =>
+              email === "shown@example.com" ? null : "invoices.hidden",
+          }),
+        }),
+      ],
+    });
+    await seedMany(world.anna, 101, (index) => ({
+      amount: "500",
+      since: minuteOf("2027-03-01", index),
+      email:
+        index < 50 || index === 100
+          ? "shown@example.com"
+          : "hidden@example.com",
+    }));
+
+    const { rows, limited } = await waitingFor(world.head);
+
+    expect(rows).toHaveLength(50);
+    expect(limited).toBe(true);
+  });
+
+  it("asks in each block only for the records of this block", async () => {
+    await seedHidden(250);
+    const query = vi.spyOn(Client.prototype, "query");
+
+    await waitingFor(world.head);
+    const idsInReads = query.mock.calls
+      .map((call) => JSON.stringify(call))
+      .filter((call) => call.includes("invitations"))
+      .map((call) => new Set(call.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g)).size);
+    query.mockRestore();
+
+    expect(idsInReads).toEqual([1, 101, 101, 51]);
+  });
+
+  it("asks only for the ids when no record waits", async () => {
+    const sql = await sqlOf(() => waitingFor(world.head));
+
+    expect(readsOf("invitations", sql)).toBe(1);
   });
 
   it("asks once for the ids, once for the records and once for the approvals of a block", async () => {
@@ -651,6 +781,7 @@ describe("the reading of many records", () => {
       expect(await waitingFor(world.ola)).toStrictEqual({
         rows: [],
         limited: false,
+        incomplete: false,
       }),
     );
 

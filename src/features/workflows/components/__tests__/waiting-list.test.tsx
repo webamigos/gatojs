@@ -40,13 +40,18 @@ function renderList(
   rows: WaitingRow[],
   {
     limited = false,
+    incomplete = false,
     locale = "en",
-  }: { limited?: boolean; locale?: WorkflowLocale } = {},
+  }: {
+    limited?: boolean;
+    incomplete?: boolean;
+    locale?: WorkflowLocale;
+  } = {},
 ) {
   return render(
     <TestIntlProvider locale={locale} messages={workflowMessages[locale]}>
       <TimezoneProvider timezone="Asia/Tokyo">
-        <WaitingList rows={rows} limited={limited} />
+        <WaitingList rows={rows} limited={limited} incomplete={incomplete} />
       </TimezoneProvider>
     </TestIntlProvider>,
   );
@@ -147,5 +152,65 @@ describe("the list of records that wait for me", () => {
       screen.getByText("The oldest records are shown. There may be more"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Nothing is waiting for you")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+const INCOMPLETE =
+  "Some records could not be loaded, so this list is not complete.";
+
+describe("a list without the records that could not be loaded", () => {
+  it.each([
+    ["en", INCOMPLETE],
+    [
+      "pl",
+      "Nie udało się wczytać części rekordów, więc ta lista jest niepełna.",
+    ],
+  ] as const)("says so in %s above the other records", (locale, text) => {
+    renderList([INVOICE], { locale, incomplete: true });
+
+    const position = screen
+      .getByText(text)
+      .compareDocumentPosition(screen.getByRole("table"));
+
+    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBe(4);
+    expect(screen.getByRole("link", { name: "FV/2027/03/1" })).toBeVisible();
+  });
+
+  it.each([
+    ["en", INCOMPLETE, "Nothing is waiting for you"],
+    [
+      "pl",
+      "Nie udało się wczytać części rekordów, więc ta lista jest niepełna.",
+      "Nic na Ciebie nie czeka",
+    ],
+  ] as const)(
+    "does not say in %s that nothing waits when no record is left",
+    (locale, text, empty) => {
+      renderList([], { locale, incomplete: true });
+
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText(empty)).toBeNull();
+      expect(screen.queryByRole("table")).toBeNull();
+    },
+  );
+
+  it("can also say that there may be more", () => {
+    renderList([INVOICE], { incomplete: true, limited: true });
+
+    expect(screen.getByText(INCOMPLETE)).toBeInTheDocument();
+    expect(
+      screen.getByText("The oldest records are shown. There may be more"),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["with a record", [INVOICE], false],
+    ["with a record and a limit", [INVOICE], true],
+    ["without a record", [], false],
+  ])("is not a complete list %s", (_name, rows, limited) => {
+    renderList(rows, { limited });
+
+    expect(screen.queryByText(INCOMPLETE)).toBeNull();
   });
 });

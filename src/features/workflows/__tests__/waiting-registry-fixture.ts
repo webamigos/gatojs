@@ -15,6 +15,7 @@ const EVENT = "requests.request-transitioned" as never;
 const waiting = {
   invoices: [] as readonly RegisteredWorkflow[],
   requests: [] as readonly RegisteredWorkflow[],
+  removed: [] as readonly RegisteredWorkflow[],
 };
 
 export function invoices(
@@ -50,12 +51,15 @@ export function orders(
 export function registerOnly({
   invoices: ofInvoices = [],
   requests: ofRequests = [],
+  removed: ofRemoved = [],
 }: {
   invoices?: RegisteredWorkflow[];
   requests?: RegisteredWorkflow[];
+  removed?: RegisteredWorkflow[];
 }): void {
   waiting.invoices = defineWorkflows(ofInvoices);
   waiting.requests = defineWorkflows(ofRequests);
+  waiting.removed = defineWorkflows(ofRemoved);
 }
 
 export function registerEverything(): void {
@@ -73,6 +77,10 @@ export function waitingRegistry() {
       {
         module: "invoices",
         value: { load: async () => ({ workflows: waiting.invoices }) },
+      },
+      {
+        module: "removed",
+        value: { load: async () => ({ workflows: waiting.removed }) },
       },
     ],
   };
