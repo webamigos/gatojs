@@ -7,6 +7,7 @@ import {
 } from "../contracts/imported-change.schemas";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
 import { existingUserId } from "./actor";
+import { datedChanges, type DatedChange } from "./dated-changes";
 import { lockRecord } from "./record-lock";
 import { refusal } from "./refusal";
 import { readRecord, recordKey, type RecordKey } from "./status-model";
@@ -19,10 +20,6 @@ export interface ImportedChange {
   reason?: string;
   at: Date;
   author: string | null;
-}
-
-interface DatedChange extends ParsedImportedChange {
-  storedAt: Date;
 }
 
 function importInvalid(): Error {
@@ -58,22 +55,6 @@ function fitsAfter(
     Object.hasOwn(workflow.statuses, change.to) &&
     describesChange(workflow, change)
   );
-}
-
-// WHY: changes of one day often share a date without a time, so each later one gets a
-// millisecond more and the history keeps its order.
-function datedChanges(changes: readonly ParsedImportedChange[]): DatedChange[] {
-  const dated: DatedChange[] = [];
-  for (const change of changes) {
-    const previous = dated.at(-1)?.storedAt.getTime();
-    const at = change.at.getTime();
-    const storedAt =
-      previous !== undefined && at <= previous
-        ? new Date(previous + 1)
-        : change.at;
-    dated.push({ ...change, storedAt });
-  }
-  return dated;
 }
 
 function validHistory(
