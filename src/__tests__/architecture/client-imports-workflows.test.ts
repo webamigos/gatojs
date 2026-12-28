@@ -98,6 +98,17 @@ describe("the check of the client files in a project", () => {
     ]);
   });
 
+  it("names a component that loads the workflows of its feature with a relative dynamic import", () => {
+    write(
+      "src/features/invoices/components/waiting.tsx",
+      client('export const load = () => import("../workflows");'),
+    );
+
+    expect(checkClientBundles(root)).toEqual([
+      "src/features/invoices/components/waiting.tsx: ../workflows",
+    ]);
+  });
+
   it("allows a server file to import them", () => {
     write(
       "src/features/invoices/services/list.ts",

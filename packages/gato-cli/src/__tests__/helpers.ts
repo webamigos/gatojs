@@ -61,7 +61,7 @@ export async function snapshotDir(
   return snapshot;
 }
 
-async function commitAll(dir: string, message: string): Promise<void> {
+export async function commitAll(dir: string, message: string): Promise<void> {
   await run("git", ["-C", dir, "add", "-A"]);
   await run("git", ["-C", dir, "commit", "-q", "--no-verify", "-m", message]);
 }

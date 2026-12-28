@@ -14,7 +14,10 @@ import { registeredWorkflows } from "../registry";
 const { registry } = vi.hoisted(() => ({
   registry: {
     loads: 0,
-    entries: [] as { module: string; value: readonly unknown[] }[],
+    entries: [] as {
+      module: string;
+      value: { load: () => Promise<{ workflows: readonly unknown[] }> };
+    }[],
   },
 }));
 
@@ -53,12 +56,16 @@ function requestEntry(): RegisteredWorkflow {
   });
 }
 
+function loaded(entries: readonly RegisteredWorkflow[]) {
+  return { load: async () => ({ workflows: entries }) };
+}
+
 async function keysOf(
   features: Record<string, () => RegisteredWorkflow[]>,
 ): Promise<string[]> {
   registry.entries = Object.entries(features).map(([module, entries]) => ({
     module,
-    value: defineWorkflows(entries()),
+    value: loaded(defineWorkflows(entries())),
   }));
   return (await registeredWorkflows()).map(({ workflow }) => workflow.key);
 }
@@ -93,10 +100,50 @@ describe("the list of registered workflows", () => {
     ).toEqual(["requests.sample", "invoices.invoice", "invoices.credit-note"]);
   });
 
+  it("keeps the order of the registry when the first feature loads last", async () => {
+    let finishRequests = () => {};
+    const requestsAreLoaded = new Promise<void>((resolve) => {
+      finishRequests = resolve;
+    });
+    registry.entries = [
+      {
+        module: "requests",
+        value: {
+          load: async () => {
+            await requestsAreLoaded;
+            return { workflows: [requestEntry()] };
+          },
+        },
+      },
+      { module: "invoices", value: loaded([invoiceEntry()]) },
+    ];
+    const list = registeredWorkflows();
+    setTimeout(finishRequests, 5);
+
+    expect((await list).map(({ workflow }) => workflow.key)).toEqual([
+      "requests.sample",
+      "invoices.invoice",
+    ]);
+  });
+
+  it("fails with the error of a registration that cannot load", async () => {
+    registry.entries = [
+      { module: "invoices", value: loaded([invoiceEntry()]) },
+      {
+        module: "requests",
+        value: { load: () => Promise.reject(new Error("requests are broken")) },
+      },
+    ];
+
+    await expect(registeredWorkflows()).rejects.toThrow(
+      new Error("requests are broken"),
+    );
+  });
+
   it("keeps everything that the feature registered", async () => {
     registry.entries = [
-      { module: "invoices", value: defineWorkflows([invoiceEntry()]) },
-      { module: "requests", value: defineWorkflows([requestEntry()]) },
+      { module: "invoices", value: loaded(defineWorkflows([invoiceEntry()])) },
+      { module: "requests", value: loaded(defineWorkflows([requestEntry()])) },
     ];
     const [invoice, request] = await registeredWorkflows();
 
@@ -178,7 +225,9 @@ describe("a wrong registration", () => {
   });
 
   it("is refused again on the next read", async () => {
-    registry.entries = [{ module: "requests", value: [invoiceEntry()] }];
+    registry.entries = [
+      { module: "requests", value: loaded([invoiceEntry()]) },
+    ];
 
     await expect(registeredWorkflows()).rejects.toThrow(
       "workflow invoices.invoice is registered by requests",

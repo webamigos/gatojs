@@ -38,6 +38,22 @@ describe("worker graph roots for workflows.ts", () => {
     ]);
   });
 
+  it("names a workflows.ts that the server registry loads with a dynamic import", () => {
+    write(
+      "src/server-registry.generated.ts",
+      'export const moduleWorkflows = [{ module: "invoices", value: { load: () => import("@/features/invoices/workflows") } }];\n',
+    );
+    write(
+      WORKFLOWS,
+      'import { redirect } from "next/navigation";\nexport const workflows = [redirect];\n',
+    );
+
+    expect(findWorkerGraphViolations(root).sort()).toEqual([
+      "src/features/invoices/workflows.ts reaches next/navigation via src/features/invoices/workflows.ts",
+      "src/server-registry.generated.ts reaches next/navigation via src/server-registry.generated.ts → src/features/invoices/workflows.ts",
+    ]);
+  });
+
   it("names a workflows.ts that reaches react through the definition it registers", () => {
     write(
       WORKFLOWS,

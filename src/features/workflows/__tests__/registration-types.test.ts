@@ -65,6 +65,12 @@ describe("the events of a registration at compile time", () => {
     >();
   });
 
+  it("keep their names in the list of registered workflows", () => {
+    expectTypeOf<
+      RegisteredWorkflow["event"]
+    >().toEqualTypeOf<TransitionEventName>();
+  });
+
   it("refuse an event with another payload", () => {
     expectTypeOf(() =>
       registered({

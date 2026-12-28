@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readServerRegistry } from "../../__tests__/auth-plugins-kit.js";
 import {
+  commitAll,
   createProjectFromTag,
   IGNORE,
   makeTaggedKit,
@@ -11,6 +12,7 @@ import {
   snapshotDir,
   writeKitModule,
 } from "../../__tests__/helpers.js";
+import { addProjectModule } from "../../__tests__/nav-icons-kit.js";
 import { generate } from "../../generate/index.js";
 import { spawnRunner } from "../../process/runner.js";
 import { cloneSourceVersion } from "../../source/fetch.js";
@@ -19,9 +21,8 @@ import { update } from "../update.js";
 vi.setConfig({ testTimeout: 30_000 });
 
 const EMPTY_LIST = "export const moduleWorkflows: never[] = [];\n";
-const INVOICES_IMPORT =
-  'import { workflows as invoicesWorkflows } from "@/features/invoices/workflows";\n';
-const INVOICES_ENTRY = '{ module: "invoices", value: invoicesWorkflows }';
+const INVOICES_LIST =
+  'export const moduleWorkflows = enabledModuleEntries([{ module: "invoices", value: { load: () => import("@/features/invoices/workflows") } }], gatoConfig);\n';
 const MODULE_FILE = {
   "src/features/invoices/module.ts": 'export default { key: "invoices" };\n',
 };
@@ -75,7 +76,11 @@ async function cloneTag(kitDir: string, version: string): Promise<string> {
   });
 }
 
-async function updateTo020(kitDir: string, dir: string) {
+async function updateTo020(
+  kitDir: string,
+  dir: string,
+  log: (line: string) => void = () => {},
+) {
   return update({
     projectDir: dir,
     version: "0.2.0",
@@ -84,7 +89,7 @@ async function updateTo020(kitDir: string, dir: string) {
     dryRun: false,
     install: false,
     runner: async () => {},
-    log: () => {},
+    log,
   });
 }
 
@@ -105,8 +110,7 @@ describe("update across the gatoFormat 28 bump", () => {
 
     expect(await readGatoFormat(dir)).toBe(28);
     const registry = await readServerRegistry(dir);
-    expect(registry).toContain(INVOICES_IMPORT);
-    expect(registry).toContain(INVOICES_ENTRY);
+    expect(registry).toContain(INVOICES_LIST);
     expect((await generate(dir)).changed).toEqual([]);
   });
 
@@ -119,6 +123,35 @@ describe("update across the gatoFormat 28 bump", () => {
     expect(await readGatoFormat(dir)).toBe(28);
     expect(await readServerRegistry(dir)).toContain(EMPTY_LIST);
     expect((await generate(dir)).changed).toEqual([]);
+  });
+
+  it("a project with its own workflows.ts that registers nothing ends on 28 and is told what the file needs", async () => {
+    const kitDir = await makeFormat27Kit(28);
+    const dir = await createProjectFromTag(kitDir, "app", []);
+    await addProjectModule(
+      dir,
+      "requests",
+      'export default { key: "requests" };\n',
+    );
+    const file = join(dir, "src/features/requests/workflows.ts");
+    await writeFile(file, "export const requestSteps = [];\n");
+    await commitAll(dir, "add requests");
+    const lines: string[] = [];
+
+    expect(
+      await updateTo020(kitDir, dir, (line) => {
+        lines.push(line);
+      }),
+    ).toEqual({ exitCode: 0 });
+
+    expect(await readGatoFormat(dir)).toBe(28);
+    expect(await readServerRegistry(dir)).toContain(EMPTY_LIST);
+    expect(await readFile(file, "utf8")).toBe(
+      "export const requestSteps = [];\n",
+    );
+    expect(lines).toContain(
+      "src/features/requests/workflows.ts is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.",
+    );
   });
 
   it("a target on gatoFormat 29 is refused with the update gato-cli message and changes nothing", async () => {
