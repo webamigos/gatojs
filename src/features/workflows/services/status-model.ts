@@ -7,25 +7,34 @@ import type {
 import type { TransitionActor } from "./actor";
 import { refusal } from "./refusal";
 
+export type RecordFields = Readonly<Record<string, unknown>>;
+
 export type WorkflowRecord = Parameters<
   NonNullable<WorkflowTransition["refuse"]>
 >[0] &
-  Readonly<Record<string, unknown>>;
+  RecordFields;
 
-interface RecordKey {
+export interface RecordKey {
   id: string;
   organizationId: string;
 }
 
+interface DateRange {
+  gte: Date;
+  lt: Date;
+}
+
+type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
+
 interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
   updateMany(args: {
-    where: RecordKey;
-    data: Readonly<Record<string, string>>;
+    where: StatusCondition;
+    data: Readonly<Record<string, string | Date>>;
   }): Promise<{ count: number }>;
 }
 
-type WorkflowColumn = Pick<Workflow, "model" | "field">;
+type WorkflowColumn = Pick<Workflow, "model" | "field" | "since">;
 
 function delegateOf(
   tx: WorkflowTransaction,
@@ -35,12 +44,13 @@ function delegateOf(
   return tx[name as keyof WorkflowTransaction] as unknown as StatusDelegate;
 }
 
-// WHY: Prisma drops an undefined condition, so a missing id would match every record.
+// WHY: Prisma drops an undefined condition, so a missing id would match every record. Lower
+// case, because the lock of the approvals compares text, not a UUID.
 export function findRecordKey(
   { organizationId }: Pick<TransitionActor, "organizationId">,
   id: string,
 ): RecordKey | null {
-  return isId(id) ? { id, organizationId } : null;
+  return isId(id) ? { id: id.toLowerCase(), organizationId } : null;
 }
 
 export function recordKey(actor: TransitionActor, id: string): RecordKey {
@@ -65,15 +75,53 @@ export async function readRecord(
   return record;
 }
 
+function waitingFromNow({
+  since,
+}: WorkflowColumn): Readonly<Record<string, Date>> {
+  return since === undefined ? {} : { [since]: new Date() };
+}
+
+// WHY: Postgres stores microseconds and JavaScript reads milliseconds, so equality would miss.
+function sameMillisecond(date: Date): DateRange {
+  return { gte: date, lt: new Date(date.getTime() + 1) };
+}
+
+function stillWaitingSince(
+  { since }: WorkflowColumn,
+  before: RecordFields,
+): Readonly<Record<string, DateRange>> {
+  return since === undefined
+    ? {}
+    : { [since]: sameMillisecond(before[since] as Date) };
+}
+
 export async function moveStatus(
   tx: WorkflowTransaction,
   column: WorkflowColumn,
   { id, organizationId }: RecordKey,
-  { from, to }: { from: string; to: string },
+  { from, to, before }: { from: string; to: string; before: RecordFields },
+): Promise<boolean> {
+  const { count } = await delegateOf(tx, column).updateMany({
+    where: {
+      id,
+      organizationId,
+      [column.field]: from,
+      ...stillWaitingSince(column, before),
+    },
+    data: { [column.field]: to, ...waitingFromNow(column) },
+  });
+  return count === 1;
+}
+
+export async function restartSince(
+  tx: WorkflowTransaction,
+  column: WorkflowColumn,
+  { id, organizationId }: RecordKey,
+  from: string,
 ): Promise<boolean> {
   const { count } = await delegateOf(tx, column).updateMany({
     where: { id, organizationId, [column.field]: from },
-    data: { [column.field]: to },
+    data: waitingFromNow(column),
   });
   return count === 1;
 }

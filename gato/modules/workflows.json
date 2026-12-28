@@ -1,6 +1,6 @@
 {
   "name": "workflows",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Statuses and transitions of a record, described in code, with a history of every change",
   "requiresCore": ">=0.99.9",
   "requires": [],
@@ -10,7 +10,12 @@
   "env": [],
   "schemaRelations": [
     { "model": "Organization", "field": "statusChanges StatusChange[]" },
-    { "model": "User", "field": "statusChanges StatusChange[]" }
+    { "model": "User", "field": "statusChanges StatusChange[]" },
+    {
+      "model": "Organization",
+      "field": "workflowMailSettings WorkflowMailSetting[]"
+    },
+    { "model": "User", "field": "workflowMailSettings WorkflowMailSetting[]" }
   ],
   "compose": null,
   "workspaces": []

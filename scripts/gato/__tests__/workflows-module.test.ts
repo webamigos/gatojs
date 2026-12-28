@@ -30,10 +30,10 @@ function generatedRelations(schemaFile: string): string[] {
 describe("the workflows manifest", () => {
   const manifest = () => readJson("gato/modules/workflows.json");
 
-  it("names the module, is at 0.1.0 and requires no other module", () => {
+  it("names the module, is at 0.2.0 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "workflows",
-      version: "0.1.0",
+      version: "0.2.0",
       requires: [],
     });
   });
@@ -49,16 +49,21 @@ describe("the workflows manifest", () => {
     ]);
   });
 
-  it("adds the history to an organization and to its actor", () => {
+  it("adds the history and the mail settings to an organization and to a user", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "statusChanges StatusChange[]" },
       { model: "User", field: "statusChanges StatusChange[]" },
+      {
+        model: "Organization",
+        field: "workflowMailSettings WorkflowMailSetting[]",
+      },
+      { model: "User", field: "workflowMailSettings WorkflowMailSetting[]" },
     ]);
   });
 });
 
 describe("workflows in the repository", () => {
-  it("has a history that goes with the organization and outlives the actor", () => {
+  it("has a history that outlives the actor and a mail setting that goes with the person", () => {
     expect(schemaLines(readText("prisma/schema/workflows.prisma"))).toEqual([
       "model StatusChange {",
       "id String @id @default(uuid(7)) @db.Uuid",
@@ -74,32 +79,52 @@ describe("workflows in the repository", () => {
       'serviceMode Boolean @default(false) @map("service_mode")',
       'impersonatedBy String? @map("impersonated_by") @db.Uuid',
       'createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz',
+      'approvalRound String? @map("approval_round")',
+      'approvalFor String[] @default([]) @map("approval_for")',
+      'keptValues Json? @map("kept_values")',
+      'importedAuthor String? @map("imported_author")',
       "organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)",
       "actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)",
+      "@@unique([organizationId, approvalRound, actorUserId])",
       "@@index([organizationId, workflow, recordId, createdAt])",
       "@@index([actorUserId])",
       '@@map("status_changes")',
+      "}",
+      "model WorkflowMailSetting {",
+      "id String @id @default(uuid(7)) @db.Uuid",
+      'organizationId String @map("organization_id") @db.Uuid',
+      'userId String @map("user_id") @db.Uuid',
+      "enabled Boolean @default(true)",
+      'lastSentAt DateTime? @map("last_sent_at") @db.Timestamptz',
+      "organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)",
+      "user User @relation(fields: [userId], references: [id], onDelete: Cascade)",
+      "@@unique([organizationId, userId])",
+      "@@index([userId])",
+      '@@map("workflow_mail_settings")',
       "}",
     ]);
   });
 
   it.each(["prisma/schema/organizations.prisma", "prisma/schema/auth.prisma"])(
-    "has the generated relation in %s",
+    "has the generated relations in %s",
     (schemaFile) => {
-      expect(generatedRelations(schemaFile)).toContain(
-        "statusChanges StatusChange[]",
+      expect(generatedRelations(schemaFile)).toEqual(
+        expect.arrayContaining([
+          "statusChanges StatusChange[]",
+          "workflowMailSettings WorkflowMailSetting[]",
+        ]),
       );
     },
   );
 
-  it("is recorded in .gato/state.json with its 0.1.0 manifest", () => {
+  it("is recorded in .gato/state.json with its 0.2.0 manifest", () => {
     const state = readJson(".gato/state.json") as {
       modules: Record<string, { manifest: Record<string, unknown> }>;
     };
 
     expect(state.modules.workflows?.manifest).toMatchObject({
       name: "workflows",
-      version: "0.1.0",
+      version: "0.2.0",
       requiresCore: ">=0.99.9",
     });
   });

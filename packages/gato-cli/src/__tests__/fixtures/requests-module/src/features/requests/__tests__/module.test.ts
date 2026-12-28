@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import en from "../i18n/en.json";
+import pl from "../i18n/pl.json";
 import requestsModule from "../module";
 
 describe("the requests module", () => {
@@ -21,10 +23,32 @@ describe("the requests module", () => {
     ["requests.set-number", ["owner", "admin"]],
     ["requests.submit", ["owner", "admin", "member"]],
     ["requests.approve", ["owner", "admin"]],
+    ["requests.approve-department", ["owner", "admin"]],
+    ["requests.approve-finance", ["owner", "admin"]],
     ["requests.cancel", ["owner", "admin", "member"]],
   ])("gives %s to %j by default", (permission, defaultRoles) => {
     expect(requestsModule.permissions).toMatchObject({
       [permission]: { defaultRoles },
+    });
+  });
+
+  it("has different texts for the two approvals in both languages", () => {
+    expect(requestsModule.permissions).toMatchObject({
+      "requests.approve-department": {
+        labelKey: "permission-approve-department",
+      },
+      "requests.approve-finance": { labelKey: "permission-approve-finance" },
+    });
+    expect(en).toMatchObject({
+      "field-amount": "Amount",
+      "permission-approve-department": "Approve requests for the department",
+      "permission-approve-finance": "Approve requests for finance",
+    });
+    expect(pl).toMatchObject({
+      "field-amount": "Kwota",
+      "permission-approve-department":
+        "Zatwierdzanie wniosków w imieniu działu",
+      "permission-approve-finance": "Zatwierdzanie wniosków w imieniu finansów",
     });
   });
 });

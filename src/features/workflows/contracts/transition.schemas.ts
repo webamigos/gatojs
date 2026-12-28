@@ -5,6 +5,8 @@ export const REASON_MAX_LENGTH = 1_000;
 
 const MAX_NAME_LENGTH = 64;
 
+const MAX_ROUND_LENGTH = 64;
+
 const nameSchema = z.string().max(MAX_NAME_LENGTH);
 
 export const reasonSchema = z
@@ -22,6 +24,7 @@ export const transitionInputSchema = z.object({
   transition: nameSchema,
   from: nameSchema,
   reason: reasonSchema.optional(),
+  round: z.string().max(MAX_ROUND_LENGTH).optional(),
 });
 
 export type TransitionInput = z.infer<typeof transitionInputSchema>;

@@ -13,6 +13,7 @@ vi.mock(
 import { prisma } from "@/shared/lib/prisma";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
 import {
+  approvalOf,
   createWorld,
   historyOf,
   seedRequest,
@@ -184,9 +185,10 @@ describe("requests.transition", () => {
 
   it("refuses the second of two equal calls", async () => {
     await signInAs(world.anna, world.orgA);
+    const input = await approvalOf(submitted);
 
-    const first = await transitionRequestCommand(approve(submitted));
-    const second = await transitionRequestCommand(approve(submitted));
+    const first = await transitionRequestCommand(input);
+    const second = await transitionRequestCommand(input);
 
     expect(first.success).toBe(true);
     expect(second).toEqual(STATUS_CHANGED);
@@ -195,7 +197,7 @@ describe("requests.transition", () => {
 
   it("refuses a cancel by a person who still sees the old status", async () => {
     await signInAs(world.anna, world.orgA);
-    await transitionRequestCommand(approve(submitted));
+    await transitionRequestCommand(await approvalOf(submitted));
 
     expect(
       await transitionRequestCommand(
@@ -225,7 +227,7 @@ describe("requests.transition in two organizations", () => {
   it("leaves the request with the same number in the other organization alone", async () => {
     await signInAs(world.anna, world.orgA);
 
-    const result = await transitionRequestCommand(approve(submitted));
+    const result = await transitionRequestCommand(await approvalOf(submitted));
 
     expect(result.success).toBe(true);
     expect(await statusOf(submitted)).toBe("approved");
@@ -243,9 +245,10 @@ describe("requests.transition in two organizations", () => {
         status: "submitted",
         createdById: world.basia.id,
       });
+      const approval = await approvalOf(request);
 
       const [approved, cancelled] = await Promise.all([
-        transitionRequestCommand(approve(request)),
+        transitionRequestCommand(approval),
         transitionRequestCommand(cancel(request, "submitted", "Duplicate")),
       ]);
 
@@ -284,13 +287,16 @@ describe("requests.transition in service mode", () => {
     ],
   ])("refuses %s", async (_kind, confirmation) => {
     expect(
-      await transitionRequestCommand(approve(submitted), confirmation()),
+      await transitionRequestCommand(
+        await approvalOf(submitted),
+        confirmation(),
+      ),
     ).toEqual(CONFIRMATION_REQUIRED);
     await expectNothingChanged();
   });
 
   it("approves with the confirmation and marks the row of history", async () => {
-    const result = await transitionRequestCommand(approve(submitted), {
+    const result = await transitionRequestCommand(await approvalOf(submitted), {
       serviceModeConfirmed: true,
       organizationId: world.orgA,
     });

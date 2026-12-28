@@ -14,6 +14,7 @@ export const ORGANIZATION_ID = "01a27925-0900-7000-8000-00000000000a";
 
 export const APPROVE: TransitionView = {
   name: "approve",
+  to: "approved",
   label: "Approve",
   reason: null,
   destructive: false,
@@ -21,6 +22,7 @@ export const APPROVE: TransitionView = {
 
 export const CANCEL: TransitionView = {
   name: "cancel",
+  to: "cancelled",
   label: "Cancel request",
   reason: "required",
   destructive: true,
@@ -28,6 +30,7 @@ export const CANCEL: TransitionView = {
 
 export const RETURN: TransitionView = {
   name: "return",
+  to: "draft",
   label: "Return to author",
   reason: "optional",
   destructive: false,
@@ -35,6 +38,7 @@ export const RETURN: TransitionView = {
 
 export const DISCARD: TransitionView = {
   name: "discard",
+  to: "cancelled",
   label: "Discard",
   reason: null,
   destructive: true,
@@ -103,6 +107,8 @@ export function renderActions({
     container,
     showStatus: (next: string) => rerender(page(next)),
     showNoTransitions: () => rerender(page(status, RECORD_ID, [])),
+    showTransitions: (next: TransitionView[]) =>
+      rerender(page(status, RECORD_ID, next)),
     showRecord: (next: string) => rerender(page(status, next)),
     user: userEvent.setup(),
   };

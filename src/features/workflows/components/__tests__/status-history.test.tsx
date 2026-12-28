@@ -248,6 +248,71 @@ describe("a row of the history", () => {
   });
 });
 
+const approval: Partial<StatusHistoryRow> = {
+  transition: "approve",
+  fromStatus: "submitted",
+  toStatus: "submitted",
+  reason: null,
+  actor: { kind: "user", name: "Head" },
+};
+
+describe("an approval that did not change the status", () => {
+  it.each([
+    ["en", "Approval given: Approve"],
+    ["pl", "Zatwierdzenie: Zatwierdź"],
+  ] as const)(
+    "is in %s an approval by a person and not a change",
+    async (locale, text) => {
+      state.locale = locale;
+
+      const row = await renderRow(approval);
+
+      expect(row).toHaveTextContent(text);
+      expect(row).toHaveTextContent("Head");
+      expect(row).not.toHaveTextContent(/Submitted|Złożony/);
+      expect(row).not.toHaveTextContent(/changed to|zmieniono na/);
+      expect(row).not.toHaveTextContent(/Created|Utworzono/);
+      expect(emptyElementsOf(row)).toEqual([]);
+    },
+  );
+
+  it.each(["countersign", "constructor", "toString", "__proto__", "<b>x</b>"])(
+    "shows the raw name of the removed transition %s",
+    async (transition) => {
+      const row = await renderRow({ ...approval, transition });
+
+      expect(row).toHaveTextContent(`Approval given: ${transition}`);
+      expect(row.querySelector("b")).toBeNull();
+    },
+  );
+
+  it("keeps its time, its reason and the support badge", async () => {
+    const row = await renderRow({
+      ...approval,
+      reason: "Checked with the supplier",
+      support: true,
+    });
+
+    expect(row.querySelector("time")).toHaveTextContent(/^1\/5\/27, 10:00 AM$/);
+    expect(row).toHaveTextContent("Checked with the supplier");
+    expect(within(row).getAllByText("Support")).toHaveLength(1);
+  });
+
+  it("stays after the account of the person was deleted", async () => {
+    const row = await renderRow({ ...approval, actor: { kind: "deleted" } });
+
+    expect(row).toHaveTextContent("Approval given: Approve");
+    expect(row).toHaveTextContent("Deleted account");
+  });
+
+  it("does not change the row of the last approval", async () => {
+    const row = await renderRow({ ...approval, toStatus: "approved" });
+
+    expect(row).toHaveTextContent(/Submitted\s*changed to Approved/);
+    expect(row).not.toHaveTextContent("Approval given");
+  });
+});
+
 describe("the actor of a row", () => {
   it.each([
     ["en", { kind: "deleted" }, "Deleted account"],

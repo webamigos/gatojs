@@ -26,7 +26,7 @@ const createRequest = defineCommand({
   invalidInputCode: () => "core.invalid-input",
   events: ["requests.created"],
   run: async (
-    { title, number: manualNumber },
+    { title, amount, number: manualNumber },
     context,
     emit,
   ): Promise<OperationResult<CreatedRequest>> => {
@@ -45,6 +45,7 @@ const createRequest = defineCommand({
             createdById: context.userId,
             number,
             title,
+            amount,
           },
           select: { id: true, number: true },
         });

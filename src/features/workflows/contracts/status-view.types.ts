@@ -3,9 +3,11 @@ import type { WorkflowBadge } from "../define-workflow";
 
 export interface TransitionView {
   name: string;
+  to: string;
   label: string;
   reason: "required" | "optional" | null;
   destructive: boolean;
+  approval?: { given: number; needed: number; round: string };
 }
 
 export interface StatusView {

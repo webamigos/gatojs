@@ -46,11 +46,19 @@ describe("the menu of a record with a label", () => {
 
 describe("the place of a menu that has nothing left", () => {
   it.each([
-    ["en", undefined, "No more status changes"],
-    ["pl", undefined, "Brak dalszych zmian statusu"],
-    ["en", "REQ/1/01/2027", "No more status changes: REQ/1/01/2027"],
-    ["pl", "REQ/1/01/2027", "Brak dalszych zmian statusu: REQ/1/01/2027"],
-    ["en", "{REQ} <b>1</b>", "No more status changes: {REQ} <b>1</b>"],
+    ["en", undefined, "Nothing more to do here right now"],
+    ["pl", undefined, "Nie masz tu teraz nic więcej do zrobienia"],
+    ["en", "REQ/1/01/2027", "Nothing more to do here right now: REQ/1/01/2027"],
+    [
+      "pl",
+      "REQ/1/01/2027",
+      "Nie masz tu teraz nic więcej do zrobienia: REQ/1/01/2027",
+    ],
+    [
+      "en",
+      "{REQ} <b>1</b>",
+      "Nothing more to do here right now: {REQ} <b>1</b>",
+    ],
   ] as const)(
     "says so to a screen reader in %s with the label %s",
     (locale, recordLabel, text) => {
