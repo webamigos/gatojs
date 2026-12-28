@@ -37,10 +37,11 @@ const SERVER_MODULES = [
   "@/server-registry.generated",
   "@/mcp-tools.generated",
   "@/shared/lib/mcp-tools",
+  "@/features/workflows/register",
 ];
 
 const MODULE_SERVER_FILE =
-  /^@\/features\/[^/]+\/(events|subscribers|slots|command-hooks|setup|mcp-tools)$/;
+  /^@\/features\/[^/]+\/(events|subscribers|slots|command-hooks|setup|mcp-tools|workflows)$/;
 const FEATURE_SERVICES = /^@\/features\/[^/]+\/services(\/|$)/;
 const FEATURE_COMMANDS = /^@\/features\/[^/]+\/services\/commands(\/|$)/;
 const RELATIVE_SPECIFIER = /^\.\.?\//;

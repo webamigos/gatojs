@@ -21402,7 +21402,8 @@ var SUPPORTED_GATO_FORMATS = [
   24,
   25,
   26,
-  27
+  27,
+  28
 ];
 var SUPPORTED_BASE_FORMATS = [
   1,
@@ -21431,7 +21432,8 @@ var SUPPORTED_BASE_FORMATS = [
   24,
   25,
   26,
-  27
+  27,
+  28
 ];
 function assertSupportedGatoFormat(format, supported = SUPPORTED_GATO_FORMATS) {
   if (!supported.includes(format)) {
@@ -21765,6 +21767,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withMailTransport = modules.filter((m) => m.hasMailTransport);
   const withSignup = modules.filter((m) => m.hasSignup === true);
   const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
+  const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
   const signupFieldEntries = withSignup.map(
     (m) => entry(m, identifier(m.name, "SignupFields"))
   );
@@ -21806,7 +21809,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -21857,6 +21860,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ...signupFieldImports,
     ...withSignupServer.map(
       (m) => `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`
+    ),
+    ...withWorkflows.map(
+      (m) => `import { workflows as ${identifier(m.name, "Workflows")} } from "@/features/${m.name}/workflows";`
     ),
     "",
     "export { modules };",
@@ -21909,6 +21915,10 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
       withSignupServer.map(
         (m) => entry(m, identifier(m.name, "SignupHandler"))
       )
+    ),
+    enabledModuleList(
+      "moduleWorkflows",
+      withWorkflows.map((m) => entry(m, identifier(m.name, "Workflows")))
     ),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
@@ -22966,6 +22976,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasMailTransport: await exists2(join10(base, "mail-transport.ts")),
     hasSignup: await exists2(join10(base, "signup.ts")),
     hasSignupServer: await exists2(join10(base, "signup.server.ts")),
+    hasWorkflows: await exists2(join10(base, "workflows.ts")),
     version: version2,
     hasComponents: await exists2(join10(base, "components.ts")),
     locales: locales2
