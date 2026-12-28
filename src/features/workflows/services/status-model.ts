@@ -30,7 +30,15 @@ export interface WaitingFilter {
   narrowedBy: object[];
 }
 
-type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
+type StatusCondition = RecordKey &
+  Readonly<Record<string, string | DateRange | object[]>>;
+
+interface StatusMove {
+  from: string;
+  to: string;
+  before: RecordFields;
+  narrowedBy?: object[];
+}
 
 interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
@@ -118,6 +126,25 @@ export async function readWaitingIds(
   return found.map(({ id }) => id);
 }
 
+export async function readIdsAfter(
+  database: Database,
+  column: WorkflowColumn,
+  filter: WaitingFilter,
+  lastId: string | null,
+  limit: number,
+): Promise<string[]> {
+  const found = await delegateOf(database, column).findMany({
+    where: {
+      ...waitingCondition(column, filter),
+      ...(lastId !== null && { id: { gt: lastId } }),
+    },
+    select: { id: true },
+    orderBy: [{ id: "asc" }],
+    take: limit,
+  });
+  return found.map(({ id }) => id);
+}
+
 // WHY: a record can change after its id was read, so the block repeats the whole filter.
 export async function readWaitingBlock(
   database: Database,
@@ -156,7 +183,7 @@ export async function moveStatus(
   tx: WorkflowTransaction,
   column: WorkflowColumn,
   { id, organizationId }: RecordKey,
-  { from, to, before }: { from: string; to: string; before: RecordFields },
+  { from, to, before, narrowedBy }: StatusMove,
 ): Promise<boolean> {
   const { count } = await delegateOf(tx, column).updateMany({
     where: {
@@ -164,6 +191,7 @@ export async function moveStatus(
       organizationId,
       [column.field]: from,
       ...stillWaitingSince(column, before),
+      ...(narrowedBy !== undefined && { AND: narrowedBy }),
     },
     data: { [column.field]: to, ...waitingFromNow(column) },
   });

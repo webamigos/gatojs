@@ -31,14 +31,15 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | T2 | The approval engine | T1 | L | done |
 | T3 | Reads and screens: menu, badge note, history | T2 | M | done |
 | T4 | Fixture with approvals, browser test, ADR, release | T3 | M | done |
-| T5 | File kind `workflows.ts` and the registration | T1 | M | todo |
-| T6 | "Waiting for me": query and page | T3, T5 | M | todo |
+| T5 | File kind `workflows.ts` and the registration | T1 | M | done |
+| T6 | "Waiting for me": query and page | T3, T5 | M | done |
 | T7 | Digest with reminders, personal switch | T6 | L | todo |
 | T8 | Automatic transition | T5 | M | todo |
 | T9 | `npx gato new workflow` | T5 | L | todo |
 | T10 | Generated project, documentation, release | T4, T7, T8, T9, T12 | M | todo |
 | T11 | Engine: `input`, `check`, imported history | T2 | L | todo |
 | T12 | Screens: fields in the dialog, kept values, imported rows | T3, T11 | M | todo |
+| T13 | Trial: a short `AGENTS.md` inside the module | T11 | S | todo |
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
@@ -48,6 +49,7 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | 4 | T4, T12, T6 | T12 and T4 need T3. T6 needs the screens of T3 |
 | 5 | T7 | |
 | 6 | T10 | |
+| any, after T11 | T13 | Does not block T10 or a release |
 
 The archive plan of the same day changes the same fixture (`requests-module`), the scaffold templates and `gato-cli`. Whoever merges second rebuilds the CLI bundle and takes the next version number. Neither plan needs code of the other.
 
@@ -499,8 +501,10 @@ Seams:
 
 - Job `workflows.expire` (scope `organization`); schedule `workflows.expire-overdue`: `20 */6 * * *`, timezone `organization`, `enabledByDefault: false`.
 - `services/overdue-before.ts` (pure): `overdueBefore(days, now, timezone): Date`, the start of the local day `today - days`. Records with `since` before it are overdue.
-- `services/jobs/expire-overdue.ts`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
+- `services/jobs/expire-overdue.ts`: `expireOverdue(payload, ctx): Promise<{ expired: number; refused: number }>`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
 - `commit-transition.ts` and `status-model.ts`: an internal condition `since < overdueBefore` in the update.
+- `testing.ts`: `silentDeadlines` also checks `afterDays`, with lines such as `invoices.invoice: workflows.expire-overdue`. Each kind of deadline counts only its own schedule.
+- Log: `WORKFLOW_EXPIRE_FAILED` (error, one per failed record: workflow, organization id, record id, name of the error) and `WORKFLOW_EXPIRE_REFUSED` (info, one per workflow with the number in `refused` and the distinct error codes, sorted, in `codes`; none for zero). No text of the record, also not in the error of the job.
 
 ### Behaviors
 
@@ -517,13 +521,29 @@ Seams:
 11. The worker stops during a run → the loop ends after the current record, and the next run goes on.
 12. A person calls the command with `expire` → `invoices.only-automatic`.
 13. `EXPLAIN` on 200,000 rows with the index → no sequential scan. The result goes into the PR, not into a test.
-14. `afterDays` without `jobs` or without a schedule entry → the shipped test of T7 fails. If T8 comes first, it brings the test.
+14. `afterDays` without `jobs` or without a schedule entry → the shipped test of T7 fails. If T8 comes first, it brings the test. The schedule of the digest is not enough, and the other way round.
+15. Two automatic transitions from one status are both overdue → the one with fewer days wins. Equal days → the first one in the definition. This is decided for each status.
+16. A record that was refused or failed is not read again in the same run, also not for another transition. The next record goes on.
+17. A record that was changed, deleted or archived after the search → it stays as it is. It is not an error, and it counts neither as expired nor as refused.
+18. A record goes one step in a run: a status that it enters automatically starts its own full period.
+19. `since` is empty (old data) → the record never expires.
+20. An archived record is not touched. After a restore the next run expires it when it is overdue, unless the restore called `restartWaiting`.
+21. The record has 1 of 2 approvals → it expires as usual. The approval stays in the history, and the history can be read.
+22. `where` is asked with `userId: null`. Its conditions are added to those of the job and never replace them.
+23. An expired record is not on `/waiting` and not in the next digest.
+24. The event cannot be saved → the status, the history and the audit do not change either.
+25. `where` of a workflow throws, or its records cannot be read → one `WORKFLOW_EXPIRE_FAILED` with the workflow and without a record id. The other workflows are done, and the job ends as failed.
+26. `onTransition` throws a `DomainError` → the same as a refusal by `refuse`: the record stays, it counts as refused, and nothing of that transition is saved.
+27. A person started the job by hand → the history, the audit and the event still name no person.
+28. A record stops matching `where` after the search → it stays, as in 17. With two workflows on one status field, the wrong one does not move it.
 
 ### Mutations to kill
 
 - The `since` condition in the update removed; `organizationId` or `where` removed from the search.
 - A refused record ends the loop; an error that is not a `DomainError` is swallowed.
 - `today - days` changed by one day.
+- The event sent outside the transaction; the wrong event for a workflow; the schedule of the digest accepted for `afterDays`.
+- The order by days removed; a failed record that does not fail the job; the stop signal ignored.
 
 ## T9. `npx gato new workflow`
 
@@ -713,6 +733,40 @@ Seams:
 - Kept values shown without the check of the organization; the date formatted in the timezone of the server.
 - The person who ran the import shown as the author.
 
+## T13. Trial: a short `AGENTS.md` inside the module
+
+**Branch** `docs/workflows-agents-file` · Depends on: T11, so that the functions the file names no longer change · Status: todo · S
+
+**Why.** An agent that works on a record with a workflow can make mistakes that the code does not show: it writes the status with a plain update, or forgets `startWorkflow`. `EXTENSION_POINTS.md` lists what a module has, not what to avoid, and the main `AGENTS.md` has no room left. A file for each module costs time to keep true, and an outdated one is worse than none. So we try one module and measure before we decide about the others.
+
+**What.**
+
+- `src/features/workflows/AGENTS.md`, at most 40 lines: what the module is for, what not to do, which file to open first, and a link to https://docs.gatojs.com. No lists that `EXTENSION_POINTS.md` already has.
+- `src/features/workflows/CLAUDE.md` with one line, `@AGENTS.md`, because Claude Code reads that name.
+- Both belong to the module, so `gato add` and `gato update` bring them to a project.
+
+**Rules the file must have.**
+
+- A status changes only through a transition. A plain update leaves no history and skips approvals.
+- The create command calls `startWorkflow`, the delete command calls `deleteStatusHistory`.
+- Two workflows on one status field each need a `where`.
+- A workflow is registered in `workflows.ts`, otherwise it is missing on "Waiting for me", in the digest and in the automatic transition.
+
+### Behaviors
+
+1. The file has 41 lines → the test fails and names the limit.
+2. The file names a path that does not exist, or a function that the module does not export → the test fails and names it.
+3. `gato add workflows` in a project → both files are there. `gato update` → an unchanged file is updated.
+
+### The measurement
+
+1. Take three tasks in a generated project, written before the file exists: add a status to a workflow, create records from an import, delete a record that has a history.
+2. Run each task three times with the file and three times without it, each time with a fresh agent and the same prompt and model.
+3. Count broken rules from the list above, failed tests at the first `npm run verify`, and tokens used. Someone who does not know which runs had the file does the counting.
+4. Write the numbers under this task. 18 runs show a large difference, not a small one.
+
+**Decision.** Clearly fewer broken rules with the file → propose the same for `webhooks`, `jobs`, `uploads` and `mcp`, each as its own task. No clear difference → remove the file and write the reason here. The owner decides.
+
 ## Versions
 
 | Release after | Bumped | Stays |
@@ -750,6 +804,9 @@ Seams:
 - A record that starts to wait for a person because somebody else left or lost a role is mailed with the reminder, not at once.
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
 - The mail uses the default language of the project.
+- With two automatic transitions from one status, the one with fewer days always wins, also when it refuses, so the longer one never happens from that status.
+- A transition with `afterDays`, `permission: null` and no `refuse` can also be started by every member at any time.
+- When `where` filters on a related record, an edit of that related record that is saved while the job waits for the row lock is not seen, so the record still moves.
 - Lowering `remindAfterDays` skips the reminders whose day has already passed. These records stay on the page.
 - A person who is removed or suspended while the job runs can still get that mail.
 - With more than 10 records, the mail shows the oldest first, so a new record can be only in the number of the others.

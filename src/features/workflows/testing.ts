@@ -2,9 +2,11 @@ import type { GatoConfig } from "@/shared/lib/modules/gato-config";
 import type { Workflow } from "./define-workflow";
 import {
   DIGEST_SCHEDULE,
-  digestOverride,
-  isDigestSent,
-} from "./services/digest-schedule";
+  EXPIRY_SCHEDULE,
+  isRunning,
+  isTurnedOff,
+  type DeadlineSchedule,
+} from "./services/deadline-schedules";
 import { messageAt } from "./services/message-at";
 
 interface Labelled {
@@ -29,32 +31,46 @@ export function missingWorkflowMessages(
     .sort();
 }
 
+type WorkflowDeadlines = Pick<Workflow, "key" | "statuses" | "transitions">;
+
 interface ProjectDeadlines {
-  readonly workflows: readonly Pick<Workflow, "key" | "statuses">[];
+  readonly workflows: readonly WorkflowDeadlines[];
   readonly config: GatoConfig;
   readonly hasJobRuntime: boolean;
 }
 
-function hasReminder({ statuses }: Pick<Workflow, "statuses">): boolean {
+function hasReminder({ statuses }: WorkflowDeadlines): boolean {
   return Object.values(statuses).some(
     ({ remindAfterDays }) => remindAfterDays !== undefined,
   );
 }
 
-function isTurnedOff(config: GatoConfig): boolean {
-  const override = digestOverride(config);
-  return override === null || override?.enabled === false;
+function hasAutomaticTransition({ transitions }: WorkflowDeadlines): boolean {
+  return Object.values(transitions).some(
+    ({ afterDays }) => afterDays !== undefined,
+  );
 }
+
+const deadlines: readonly {
+  schedule: DeadlineSchedule;
+  isUsedBy: (workflow: WorkflowDeadlines) => boolean;
+}[] = [
+  { schedule: DIGEST_SCHEDULE, isUsedBy: hasReminder },
+  { schedule: EXPIRY_SCHEDULE, isUsedBy: hasAutomaticTransition },
+];
 
 export function silentDeadlines({
   workflows,
   config,
   hasJobRuntime,
 }: ProjectDeadlines): string[] {
-  if (isTurnedOff(config) || isDigestSent({ config, hasJobRuntime })) {
-    return [];
-  }
-  return workflows
-    .filter(hasReminder)
-    .map(({ key }) => `${key}: ${DIGEST_SCHEDULE}`);
+  return deadlines
+    .filter(
+      ({ schedule }) =>
+        !isTurnedOff(schedule, config) &&
+        !isRunning(schedule, { config, hasJobRuntime }),
+    )
+    .flatMap(({ schedule, isUsedBy }) =>
+      workflows.filter(isUsedBy).map(({ key }) => `${key}: ${schedule}`),
+    );
 }

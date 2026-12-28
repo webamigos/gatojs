@@ -222,6 +222,7 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `webhooks.fan-out` | webhooks | experimental | Stores an event and creates one delivery per subscribed endpoint; 5 attempts, a failed job is kept 14 days for a retry by a global admin |
 | `webhooks.prune` | webhooks | experimental | Deletes webhook events, deliveries and attempts older than the given days and clears expired previous secrets |
 | `webhooks.recover` | webhooks | experimental | Enqueues again the pending deliveries whose attempt was lost |
+| `workflows.expire` | workflows | experimental | Makes the automatic transition of every record that waits longer than afterDays, each in its own transaction and with its event |
 | `workflows.waiting-digest` | workflows | experimental | Queues one mail per member with the records that started to wait since the last mail and the reminders that are due |
 
 ## Schedules
@@ -236,6 +237,7 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
 | `webhooks.prune-daily` | webhooks | experimental | Runs webhooks.prune every day at 03:45 with 30 days, enabled by default |
 | `webhooks.recover-stalled` | webhooks | experimental | Runs webhooks.recover every 5 minutes for deliveries overdue by 10 minutes, enabled by default |
+| `workflows.expire-overdue` | workflows | experimental | Runs workflows.expire four times a day in the organization's timezone, off by default |
 | `workflows.waiting-digest-daily` | workflows | experimental | Runs workflows.waiting-digest at 8:00 on working days in the organization's timezone, off by default |
 
 ## Mail

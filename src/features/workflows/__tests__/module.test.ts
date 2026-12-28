@@ -157,12 +157,18 @@ describe("the workflows module", () => {
     });
   });
 
-  it("lists its command, event, job, schedule and mail as extension points", () => {
+  it("lists its command, event, jobs, schedules and mail as extension points", () => {
     expect(extensionPoints).toMatchObject({
       commands: { "workflows.set-waiting-mail": listed },
       events: { "workflows.waiting-mail-changed": listed },
-      jobs: { "workflows.waiting-digest": listed },
-      schedules: { "workflows.waiting-digest-daily": listed },
+      jobs: {
+        "workflows.waiting-digest": listed,
+        "workflows.expire": listed,
+      },
+      schedules: {
+        "workflows.waiting-digest-daily": listed,
+        "workflows.expire-overdue": listed,
+      },
       emails: { "workflows.waiting-digest": listed },
     });
   });
