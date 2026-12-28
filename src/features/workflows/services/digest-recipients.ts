@@ -5,6 +5,7 @@ import { resolveMemberRole } from "@/shared/lib/auth/role-catalog";
 import { USER_ROLES } from "@/shared/lib/auth/roles";
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import { prisma } from "@/shared/lib/prisma";
+import { canOpenModule } from "./module-access";
 
 export interface DigestRecipient {
   email: string;
@@ -54,5 +55,6 @@ export async function digestRecipients(
       email: member.user.email,
       lastSentAt: settingOf.get(member.userId)?.lastSentAt ?? null,
       context: memberContext(job, member),
-    }));
+    }))
+    .filter(({ context }) => canOpenModule(context, "workflows"));
 }

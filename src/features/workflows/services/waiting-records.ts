@@ -1,6 +1,4 @@
-import { env } from "@/env";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
-import { canAccessModule, moduleByKey } from "@/shared/lib/auth/permissions";
 import { errorNameOf } from "@/shared/lib/error-name";
 import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
@@ -11,6 +9,7 @@ import { approvalCount } from "./approval-count";
 import type { EnteredWindow } from "./digest-window";
 import { enteredConditions } from "./entered-conditions";
 import { loadApprovals, ownRecord, type Approvals } from "./load-approvals";
+import { canOpenModule } from "./module-access";
 import { offeredTransitions } from "./offered-transitions";
 import { registeredWorkflows } from "./registry";
 import {
@@ -63,14 +62,6 @@ function statusesDecidedBy(context: OrgContext, workflow: Workflow): string[] {
     decidingTransitions(workflow, status).some((transition) =>
       allowed.includes(transition),
     ),
-  );
-}
-
-function canOpen(context: OrgContext, { module }: Workflow): boolean {
-  const moduleDef = moduleByKey(module);
-  return (
-    moduleDef !== null &&
-    canAccessModule(moduleDef, { ...context, multiOrg: env.MULTI_ORG })
   );
 }
 
@@ -197,7 +188,7 @@ async function waitingInWorkflow(
   { limit, enteredWithin }: WaitingOptions,
 ): Promise<WaitingRecords> {
   const nothing = { rows: [], limited: false, incomplete: false };
-  if (!canOpen(context, entry.workflow)) {
+  if (!canOpenModule(context, entry.workflow.module)) {
     return nothing;
   }
   let filter: WaitingFilter | null;

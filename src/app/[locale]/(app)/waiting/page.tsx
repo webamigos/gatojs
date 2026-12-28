@@ -17,10 +17,10 @@ export default async function WaitingPage({ params }: WaitingPageProps) {
   setRequestLocale(locale);
   await requireModuleAccess("workflows");
 
-  const mail = await getWaitingMailQuery();
-  const [t, waiting] = await Promise.all([
+  const [t, waiting, mail] = await Promise.all([
     getTranslations("workflows"),
     getWaitingQuery(),
+    getWaitingMailQuery(),
   ]);
 
   return (

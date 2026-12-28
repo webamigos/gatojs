@@ -1,7 +1,7 @@
 import { defaultLocale } from "@/i18n/config";
 import { errorNameOf } from "@/shared/lib/error-name";
 import { JobFailure, type OrganizationJobContext } from "@/shared/lib/jobs";
-import { sendEmail } from "@/shared/lib/mail";
+import { sendEmail, type MailErrorCode } from "@/shared/lib/mail";
 import { prisma } from "@/shared/lib/prisma";
 import type { WaitingDigestProps } from "../../contracts/waiting-digest.schemas";
 import { waitingDigestEmail } from "../../emails/waiting-digest";
@@ -19,6 +19,10 @@ const MAX_COUNTED = 500;
 
 class DigestNotQueuedError extends Error {
   name = "DigestNotQueuedError";
+
+  constructor(readonly reason: MailErrorCode) {
+    super(reason);
+  }
 }
 
 function queueDigest(
@@ -47,6 +51,7 @@ function queueDigest(
 
 async function sendDigest(
   recipient: DigestRecipient,
+  { log }: OrganizationJobContext,
   now: Date,
   kinds: WorkflowKinds,
 ): Promise<boolean> {
@@ -56,10 +61,21 @@ async function sendDigest(
     limit: MAX_COUNTED,
     enteredWithin: window,
   });
-  return (
-    waiting.rows.length > 0 &&
-    queueDigest(recipient, window, digestContent(waiting, window, kinds))
-  );
+  if (waiting.rows.length > 0) {
+    return queueDigest(
+      recipient,
+      window,
+      digestContent(waiting, window, kinds),
+    );
+  }
+  if (waiting.limited) {
+    log.warn("The records that were read leave nothing for a person", {
+      code: "WORKFLOW_DIGEST_LIMIT_REACHED",
+      organizationId: context.organizationId,
+      userId: context.userId,
+    });
+  }
+  return false;
 }
 
 export async function sendWaitingDigests(
@@ -74,13 +90,14 @@ export async function sendWaitingDigests(
   for (const recipient of recipients) {
     job.signal.throwIfAborted();
     try {
-      sent += (await sendDigest(recipient, now, kinds)) ? 1 : 0;
+      sent += (await sendDigest(recipient, job, now, kinds)) ? 1 : 0;
     } catch (error) {
       failed += 1;
       job.log.error("A waiting digest was not sent", {
         code: "WORKFLOW_DIGEST_FAILED",
         userId: recipient.context.userId,
         err: errorNameOf(error),
+        ...(error instanceof DigestNotQueuedError && { reason: error.reason }),
       });
     }
   }

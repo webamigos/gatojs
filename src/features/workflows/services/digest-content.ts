@@ -10,6 +10,7 @@ import { registeredWorkflows } from "./registry";
 import type { WaitingRecords } from "./waiting-records";
 
 const MAX_LISTED = 10;
+const MAX_LABEL_LENGTH = 200;
 
 export type WorkflowKinds = ReadonlyMap<string, string>;
 
@@ -34,6 +35,14 @@ export async function workflowKinds(): Promise<WorkflowKinds> {
   );
 }
 
+function shortLabel(label: string): string {
+  if (label.length <= MAX_LABEL_LENGTH) {
+    return label;
+  }
+  const kept = label.slice(0, MAX_LABEL_LENGTH - 1);
+  return `${kept.replace(/[\uD800-\uDBFF]$/, "")}…`;
+}
+
 function absoluteUrl(path: string): string {
   return `${env.APP_URL.replace(/\/$/, "")}${path}`;
 }
@@ -49,7 +58,7 @@ export function digestContent(
       .slice(0, MAX_LISTED)
       .map(({ workflow, label, href, since }) => ({
         kind: kinds.get(workflow) ?? workflow,
-        label,
+        label: shortLabel(label),
         days: waitingDays(since, now, timezone),
         url: absoluteUrl(href),
       })),
