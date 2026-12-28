@@ -31,6 +31,7 @@ export const waitingDigestEmail = defineEmail({
     const more = moreText(props, t);
     return (
       <EmailLayout preview={subjectOf(props, t)} locale={locale}>
+        <EmailText>{t("intro")}</EmailText>
         {props.records.map(({ kind, label, days, url }) => (
           <EmailText key={url}>
             <a
@@ -54,6 +55,7 @@ export const waitingDigestEmail = defineEmail({
           <EmailText tone="muted">{t("incomplete")}</EmailText>
         )}
         <EmailButton href={props.listUrl}>{t("cta")}</EmailButton>
+        <EmailText tone="muted">{t("turn-off")}</EmailText>
       </EmailLayout>
     );
   },

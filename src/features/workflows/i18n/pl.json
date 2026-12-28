@@ -44,6 +44,8 @@
       "subject": "{count, plural, one {# rekord czeka na Ciebie} few {# rekordy czekają na Ciebie} many {# rekordów czeka na Ciebie} other {# rekordu czeka na Ciebie}}",
       "subject-limited": "Rekordy czekają na Ciebie",
       "days": "{days, plural, =0 {od dziś} one {od # dnia} other {od # dni}}",
+      "intro": "Te rekordy czekają na Twoją decyzję:",
+      "turn-off": "Ten e-mail możesz wyłączyć u góry listy.",
       "more": "i jeszcze {count}",
       "more-limited": "Może być ich więcej",
       "incomplete": "Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić.",

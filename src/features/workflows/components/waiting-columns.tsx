@@ -20,7 +20,7 @@ function RecordCell({ row: { original } }: CellProps) {
     <Link
       href={original.href}
       title={original.label}
-      className="line-clamp-2 max-w-72 min-w-26 font-medium whitespace-normal wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="line-clamp-3 sm:line-clamp-2 max-w-72 min-w-26 font-medium whitespace-normal wrap-anywhere underline decoration-muted-foreground/50 underline-offset-4 outline-none hover:decoration-current focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {original.label}
     </Link>

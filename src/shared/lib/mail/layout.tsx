@@ -118,6 +118,7 @@ export function EmailButton({
       href={href}
       style={{
         display: "block",
+        boxSizing: "border-box",
         width: "100%",
         padding: "10px",
         borderRadius: 5,
