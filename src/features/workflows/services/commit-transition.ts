@@ -10,12 +10,16 @@ import {
   applyTransitionWithActor,
   type TransitionCondition,
 } from "./apply-transition";
-import { auditAppliedTransition } from "./audit-transition";
+import { auditAppliedTransition, type AuditChannel } from "./audit-transition";
 
 export type Announce<Result extends EmitResult | void> = (
   tx: WorkflowTransaction,
   change: StatusTransition,
 ) => Promise<Result>;
+
+export interface CommitOptions {
+  auditChannel?: AuditChannel;
+}
 
 export async function commitTransition(
   workflow: Workflow,
@@ -23,6 +27,7 @@ export async function commitTransition(
   input: TransitionInput,
   announce: Announce<void> | Announce<EmitResult>,
   condition: TransitionCondition = {},
+  { auditChannel }: CommitOptions = {},
 ): Promise<StatusTransition> {
   const { applied, announced } = await prisma.$transaction(async (tx) => {
     const applied = await applyTransitionWithActor(
@@ -39,7 +44,7 @@ export async function commitTransition(
     return { applied, announced };
   });
   // WHY: the change is saved, so a query that fails here must not stop afterCommit.
-  await auditAppliedTransition(workflow, actor, applied);
+  await auditAppliedTransition(workflow, actor, applied, auditChannel);
   if (announced !== undefined) {
     await announced.afterCommit();
   }
