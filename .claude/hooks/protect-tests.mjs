@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { phaseDirOf } from "./project-dir.mjs";
 
 export const PHASE_FILE = join(".gato", "phase");
 export const LEGACY_PHASE_FILE = join(".superpowers", "phase");
@@ -24,25 +25,6 @@ export function isBlocked({ tool_input }, phase) {
   return phase === IMPLEMENT_PHASE && isTestPath(tool_input?.file_path ?? "");
 }
 
-function findUp(path, matches) {
-  let dir = path;
-  while (!matches(dir)) {
-    if (dir === dirname(dir)) {
-      return null;
-    }
-    dir = dirname(dir);
-  }
-  return dir;
-}
-
-function workingCopyOf(path) {
-  const existingDir = findUp(dirname(resolve(path)), existsSync);
-  return (
-    existingDir &&
-    findUp(realpathSync(existingDir), (dir) => existsSync(join(dir, ".git")))
-  );
-}
-
 const isEntrypoint =
   process.argv[1] &&
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
@@ -52,7 +34,7 @@ if (isEntrypoint) {
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
   const phaseDirs = [
-    workingCopyOf(input.tool_input?.file_path ?? "") ?? sessionDir,
+    phaseDirOf(input.tool_input?.file_path ?? "") ?? sessionDir,
     sessionDir,
   ];
   const lockingPhaseFile = PHASE_FILES.find((phaseFile) =>
