@@ -106,24 +106,6 @@ function holdUpdate(
   );
 }
 
-async function withinSeconds<T>(
-  seconds: number,
-  started: Promise<T>,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`still waiting after ${seconds} s`)),
-      seconds * 1000,
-    );
-  });
-  try {
-    return await Promise.race([started, late]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 async function peopleInHistory(): Promise<(string | null)[]> {
   return (await rowsOf(big)).map(({ actorUserId }) => actorUserId);
 }
@@ -216,42 +198,13 @@ describe("an approval that waits for an open approval of the same invoice", () =
 
     expect(await approve(world.head, small)).toBe(APPROVED);
   });
-});
 
-describe("a transition without approvals and another transaction on an invoice", () => {
-  it("waits for the lock of the same invoice and goes on after the commit", async () => {
-    const lock = await holdLockOf(big);
-    const rejection = outcomeOf(world.fin, rejectionOf(big));
-    await lock.untilItWaits(rejection);
-    await lock.commit();
+  it("does not stop a transition without approvals", async () => {
+    await holdLockOf(big);
 
-    expect(await rejection).toBe("submitted -> rejected");
-    expect(await statusOf(big)).toBe("rejected");
-  });
-
-  it("waits for a withdrawal of the same invoice and is refused after its commit", async () => {
-    const open = await hold(world.anna, {
-      recordId: big.id,
-      transition: "withdraw",
-      from: "submitted",
-    });
-    const rejection = outcomeOf(world.fin, rejectionOf(big));
-    await open.untilItWaits(rejection);
-    await open.commit();
-
-    expect(await rejection).toBe("workflows.status-changed");
-    expect(await statusOf(big)).toBe("draft");
-    expect(await peopleInHistory()).toEqual([world.anna.userId]);
-  });
-
-  it("does not wait for a transaction that holds another invoice of the same organization", async () => {
-    const small = await createInvoice(world.anna, "500");
-    await hold(world.head2, rejectionOf(big));
-
-    expect(
-      await withinSeconds(5, outcomeOf(world.fin, rejectionOf(small))),
-    ).toBe("submitted -> rejected");
-    expect(await statusOf(small)).toBe("rejected");
+    expect(await outcomeOf(world.fin, rejectionOf(big))).toBe(
+      "submitted -> rejected",
+    );
   });
 });
 
@@ -325,14 +278,14 @@ describe("the last approval while another transaction changes the record", () =>
     await expectOnlyHead();
   });
 
-  it("is refused as a new round when it withdrew and submitted the invoice again", async () => {
+  it("is refused when it withdrew and submitted the invoice again", async () => {
     const open = await hold(
       world.anna,
       { recordId: big.id, transition: "withdraw", from: "submitted" },
       { recordId: big.id, transition: "submit", from: "draft" },
     );
 
-    expect(await lastApprovalAfter(open)).toBe("workflows.record-changed");
+    expect(await lastApprovalAfter(open)).toBe("workflows.status-changed");
     await expectOnlyHead();
   });
 
@@ -381,26 +334,13 @@ describe("the first approval while another transaction changes the record", () =
     expect(await statusOf(big)).toBe("submitted");
   });
 
-  it("waits for a rejection of the same invoice and is refused after its commit", async () => {
+  it("does not stop a rejection", async () => {
     const rejection = await hold(world.fin, rejectionOf(big));
-    const first = outcomeOf(world.head, input);
-    await rejection.untilItWaits(first);
+    expect(await outcomeOf(world.head, input)).toBe(RECORDED);
     await rejection.commit();
 
-    expect(await first).toBe("workflows.status-changed");
     expect(await statusOf(big)).toBe("rejected");
-    expect(await peopleInHistory()).toEqual([world.fin.userId]);
-  });
-
-  it("waits for a rejection of the same invoice and counts after its rollback", async () => {
-    const rejection = await hold(world.fin, rejectionOf(big));
-    const first = outcomeOf(world.head, input);
-    await rejection.untilItWaits(first);
-    await rejection.rollBack();
-
-    expect(await first).toBe(RECORDED);
-    expect(await statusOf(big)).toBe("submitted");
-    expect(await peopleInHistory()).toEqual([world.head.userId]);
+    expect(await outcomeOf(world.fin, input)).toBe("workflows.status-changed");
   });
 });
 

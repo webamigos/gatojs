@@ -3,10 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/gato.config", () => ({ default: {} }));
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
-import {
-  RECORD_LOCK_SQL,
-  recordingLock,
-} from "../../__tests__/record-lock-fixture";
 import { applyTransition } from "../../api";
 import {
   defineWorkflow,
@@ -42,12 +38,9 @@ function matches(where: Row): boolean {
   );
 }
 
-const lock = recordingLock(() => table.steps.push("lock"));
-
 // WHY: like Prisma, updateMany sets the @updatedAt field, and like Postgres it waits for a
 // transaction that changed the row. No core model has a status and @updatedAt.
 const transaction = {
-  $executeRaw: lock.$executeRaw,
   invitation: {
     findFirst: async ({ where }: { where: Row }) => {
       table.steps.push("read");
@@ -122,7 +115,6 @@ beforeEach(() => {
   };
   table.steps = [];
   table.changedByOthers = {};
-  lock.taken.length = 0;
   refuse.mockReset();
   refuse.mockImplementation(() => {
     table.steps.push("refuse");
@@ -146,7 +138,6 @@ describe("the place of check in a transition", () => {
     await apply("approve");
 
     expect(table.steps).toEqual([
-      "lock",
       "read",
       "update",
       "read",
@@ -155,15 +146,6 @@ describe("the place of check in a transition", () => {
       "check ends",
       "history",
       "onTransition",
-    ]);
-    expect(lock.taken).toEqual([
-      {
-        sql: RECORD_LOCK_SQL,
-        values: [
-          "workflow:requests.checked:01a27925-0900-7000-8000-000000000001",
-          "01a27925-0900-7000-8000-00000000000a",
-        ],
-      },
     ]);
   });
 });
@@ -229,7 +211,7 @@ describe("the answer of check", () => {
       message: "requests.over-budget",
       code: "requests.over-budget",
     });
-    expect(table.steps).toEqual(["lock", "read", "update", "read", "refuse"]);
+    expect(table.steps).toEqual(["read", "update", "read", "refuse"]);
   });
 
   it.each([
@@ -253,6 +235,6 @@ describe("the answer of check", () => {
       message:
         "workflow requests.checked: check of approve must return an error code or null",
     });
-    expect(table.steps).toEqual(["lock", "read", "update", "read", "refuse"]);
+    expect(table.steps).toEqual(["read", "update", "read", "refuse"]);
   });
 });

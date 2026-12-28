@@ -375,9 +375,8 @@ async function verbsOf(work: () => Promise<unknown>): Promise<string[]> {
     return query.mock.calls.map(([statement]) => {
       const { text = statement } = statement as unknown as { text?: unknown };
       const sql = String(text);
-      const table = /"public"\."(\w+)"|(pg_advisory_xact_lock)\(/.exec(sql);
-      const target = table?.[1] ?? table?.[2];
-      return [sql.split(/\s/, 1)[0], target].filter(Boolean).join(" ");
+      const table = /"public"\."(\w+)"/.exec(sql)?.[1];
+      return [sql.split(/\s/, 1)[0], table].filter(Boolean).join(" ");
     });
   } finally {
     query.mockRestore();
@@ -399,7 +398,6 @@ describe("the queries of a transition", () => {
       ),
     ).toEqual([
       "BEGIN",
-      "SELECT pg_advisory_xact_lock",
       "SELECT invitations",
       "UPDATE invitations",
       "SELECT invitations",

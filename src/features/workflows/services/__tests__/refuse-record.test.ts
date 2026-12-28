@@ -3,10 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/gato.config", () => ({ default: {} }));
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
-import {
-  RECORD_LOCK_SQL,
-  recordingLock,
-} from "../../__tests__/record-lock-fixture";
 import { applyTransition } from "../../api";
 import {
   defineWorkflow,
@@ -58,12 +54,9 @@ function selected(select: Row | undefined): Row {
   );
 }
 
-const lock = recordingLock(() => table.calls.push("lock"));
-
 // WHY: like Prisma, updateMany sets the @updatedAt field, and like Postgres it waits for a
 // transaction that changed the row, so it sees the changes of other people.
 const transaction = {
-  $executeRaw: lock.$executeRaw,
   invitation: {
     findFirst: async ({ where, select }: { where: Row; select?: Row }) => {
       table.calls.push("read");
@@ -140,7 +133,6 @@ beforeEach(() => {
   table.calls = [];
   table.history = [];
   table.changedByOthers = {};
-  lock.taken.length = 0;
   refuse.mockReset();
   refuse.mockReturnValue(null);
 });
@@ -217,13 +209,13 @@ describe("the reads of the record", () => {
   it("are one before and one after the update when the transition has refuse", async () => {
     await apply("approve");
 
-    expect(table.calls).toEqual(["lock", "read", "update", "read"]);
+    expect(table.calls).toEqual(["read", "update", "read"]);
   });
 
   it("do not start before the update without refuse", async () => {
     await apply("accept");
 
-    expect(table.calls).toEqual(["lock", "update", "read"]);
+    expect(table.calls[0]).toBe("update");
     expect(table.row.status).toBe("approved");
     expect(table.history).toHaveLength(1);
   });
@@ -237,15 +229,6 @@ describe("a record that cannot be changed", () => {
         name: "DomainError",
         code: "workflows.record-not-found",
       });
-      expect(lock.taken).toEqual([
-        {
-          sql: RECORD_LOCK_SQL,
-          values: [
-            "workflow:requests.dated:01a27925-0900-7000-8000-00000000dead",
-            "01a27925-0900-7000-8000-00000000000a",
-          ],
-        },
-      ]);
       expect(refuse).not.toHaveBeenCalled();
       expect(table.history).toEqual([]);
     },

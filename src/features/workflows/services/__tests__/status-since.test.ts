@@ -4,10 +4,6 @@ vi.mock("@/gato.config", () => ({ default: {} }));
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { requestWorkflow } from "../../__tests__/request-workflow-fixture";
-import {
-  RECORD_LOCK_SQL,
-  recordingLock,
-} from "../../__tests__/record-lock-fixture";
 import { setupWorkflow } from "../../__tests__/setup-workflow-fixture";
 import { applyTransition, restartWaiting } from "../../api";
 import {
@@ -45,10 +41,7 @@ function modelWith(record: object) {
 
 const history = { count: 0 };
 
-const lock = recordingLock();
-
 const transaction = {
-  $executeRaw: lock.$executeRaw,
   invitation: modelWith({ id: RECORD_ID, status: "draft" }),
   organizationModuleSetup: modelWith({
     id: RECORD_ID,
@@ -76,7 +69,6 @@ beforeEach(() => {
   written.length = 0;
   updated.count = 1;
   history.count = 0;
-  lock.taken.length = 0;
   vi.useFakeTimers({
     toFake: ["Date"],
     now: new Date("2027-03-01T10:00:00.000Z"),
@@ -99,15 +91,6 @@ describe("the update of the status", () => {
   it("writes only the status when the workflow has no since", async () => {
     await submit(requestWorkflow);
 
-    expect(lock.taken).toEqual([
-      {
-        sql: RECORD_LOCK_SQL,
-        values: [
-          "workflow:requests.sample:01a27925-0900-7000-8000-000000000001",
-          "01a27925-0900-7000-8000-00000000000a",
-        ],
-      },
-    ]);
     expect(written).toStrictEqual([
       {
         where: {
