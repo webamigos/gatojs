@@ -51,7 +51,7 @@ import {
   untilWaiting,
   type RequestRow,
 } from "../../__tests__/transition-world-fixture";
-import { registerOnly } from "../../__tests__/waiting-registry-fixture";
+import { orders, registerOnly } from "../../__tests__/waiting-registry-fixture";
 import { seedRecord } from "../../__tests__/waiting-rows-fixture";
 import { applyTransition } from "../../api";
 
@@ -208,6 +208,122 @@ describe("a record that changes after the search", () => {
     expect(await statusesIn(world.orgA)).toEqual({ "500": status });
     expect(await historyOf(world.orgA)).toMatchObject([{ transition }]);
     expect(problems()).toEqual([]);
+  });
+});
+
+describe("a record that leaves the where of its workflow after the search", () => {
+  const isInvoice = () => ({ email: "supplier@example.com" });
+  const isOrder = () => ({ email: "order@example.com" });
+
+  it.each<[string, () => object, () => object]>([
+    [
+      "a field of the record",
+      isInvoice,
+      () => ({ email: "order@example.com" }),
+    ],
+    [
+      "a field of a related record",
+      () => ({ inviter: { email: "anna@example.com" } }),
+      () => ({ inviterId: world.head.userId }),
+    ],
+  ])(
+    "stays, counts as nothing, and the ones after it are done: %s",
+    async (_name, where, change) => {
+      registerOnly({ invoices: [expiringInvoices(withExpiry(), { where })] });
+      await seed(1, "1");
+      const second = await seed(2, "2");
+      await seed(3, "3");
+      probe.onEvent = async () => {
+        probe.onEvent = async () => undefined;
+        await changeInvoice(second, change());
+      };
+
+      expect(await run()).toEqual({ expired: 2, refused: 0 });
+
+      expect(await statusesIn(world.orgA)).toEqual({
+        "1": "expired",
+        "2": "submitted",
+        "3": "expired",
+      });
+      const changed = (await historyOf(world.orgA)).map(
+        ({ recordId }) => recordId,
+      );
+      expect(changed.toSorted()).toEqual([orderedId(1), orderedId(3)]);
+      expect(probe.events).toHaveLength(2);
+      expect(probe.audits).toMatchObject([
+        { entityId: orderedId(1) },
+        { entityId: orderedId(3) },
+      ]);
+      expect(problems()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["stays when the other value is saved first", "commit", 0, "submitted"],
+    ["expires when the other value is not saved", "rollBack", 1, "expired"],
+  ] as const)("%s", async (_name, end, expired, status) => {
+    registerOnly({
+      invoices: [expiringInvoices(withExpiry(), { where: isInvoice })],
+    });
+    const { id, organizationId } = await seed(1, "1");
+    const edit = await holdTransaction((tx) =>
+      tx.invitation.updateMany({
+        where: { id, organizationId },
+        data: { email: "order@example.com" },
+      }),
+    );
+    const started = run();
+    await edit.untilItWaits(started);
+    await edit[end]();
+
+    expect(await started).toEqual({ expired, refused: 0 });
+    expect(await statusesIn(world.orgA)).toEqual({ "1": status });
+    expect(problems()).toEqual([]);
+  });
+
+  it("is moved only by the other workflow of the same status field, on the day of that one", async () => {
+    registerOnly({
+      invoices: [expiringInvoices(withExpiry(), { where: isInvoice })],
+      requests: [
+        orders({
+          workflow: {
+            ...withExpiry({ afterDays: 60 }),
+            key: "requests.order",
+            module: "requests",
+          },
+          where: isOrder,
+        }),
+      ],
+    });
+    await seed(1, "1");
+    const second = await seed(2, "2");
+    probe.onEvent = async () => {
+      probe.onEvent = async () => undefined;
+      await changeInvoice(second, { email: "order@example.com" });
+    };
+
+    expect(await run()).toEqual({ expired: 1, refused: 0 });
+    expect(await statusesIn(world.orgA)).toEqual({
+      "1": "expired",
+      "2": "submitted",
+    });
+
+    expect(
+      await runExpiry({
+        organizationId: world.orgA,
+        at: "2027-04-30T22:20:00.000Z",
+      }),
+    ).toEqual({ expired: 1, refused: 0 });
+    expect(probe.events).toMatchObject([
+      {
+        name: "invoices.invoice-transitioned",
+        payload: { workflow: "invoices.invoice", recordId: orderedId(1) },
+      },
+      {
+        name: "requests.request-transitioned",
+        payload: { workflow: "requests.order", recordId: orderedId(2) },
+      },
+    ]);
   });
 });
 

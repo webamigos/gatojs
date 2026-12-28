@@ -233,6 +233,75 @@ describe("records that refuse to expire", () => {
     expect(entriesWith("WORKFLOW_EXPIRE_FAILED")).toEqual([]);
   });
 
+  it("are logged with their distinct codes, sorted, for each workflow", async () => {
+    registerOnly({
+      invoices: [
+        expiringInvoices(
+          withExpiry({
+            refuse: ({ role }) =>
+              role === "locked" ? "invoices.locked" : null,
+            onTransition: async () => {
+              throw new DomainError("Supplier Kowalski has no owner", {
+                code: "invoices.no-owner",
+              });
+            },
+          }),
+        ),
+      ],
+      requests: [
+        orders({
+          workflow: withOrderExpiry({ refuse: () => "requests.kept" }),
+        }),
+      ],
+    });
+    await seed(1, "ownerless");
+    await seed(2, "locked");
+    await seed(3, "locked");
+    await seed(4, "4", "open");
+
+    expect(await run()).toEqual({ expired: 0, refused: 4 });
+
+    const entries = entriesWith("WORKFLOW_EXPIRE_REFUSED");
+    expect(entries).toHaveLength(2);
+    expect(
+      Object.fromEntries(
+        entries.map(({ attributes }) => [
+          attributes?.workflow,
+          { refused: attributes?.refused, codes: attributes?.codes },
+        ]),
+      ),
+    ).toEqual({
+      "invoices.invoice": {
+        refused: 3,
+        codes: ["invoices.locked", "invoices.no-owner"],
+      },
+      "requests.order": { refused: 1, codes: ["requests.kept"] },
+    });
+    expect(JSON.stringify(logs.records)).not.toMatch(SECRETS);
+  });
+
+  it("are logged without the message when the error has no code", async () => {
+    registerOnly({
+      invoices: [
+        expiringInvoices(
+          withExpiry({
+            onTransition: async () => {
+              throw new DomainError("Supplier Kowalski has no owner");
+            },
+          }),
+        ),
+      ],
+    });
+    await seed(1, "1");
+
+    expect(await run()).toEqual({ expired: 0, refused: 1 });
+
+    const entries = entriesWith("WORKFLOW_EXPIRE_REFUSED");
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.attributes).toMatchObject({ refused: 1, codes: [] });
+    expect(JSON.stringify(logs.records)).not.toMatch(SECRETS);
+  });
+
   it("have no log entry when there are none", async () => {
     await seed(1, "1");
 

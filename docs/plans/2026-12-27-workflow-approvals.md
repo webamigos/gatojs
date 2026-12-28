@@ -502,7 +502,7 @@ Seams:
 - `services/jobs/expire-overdue.ts`: `expireOverdue(payload, ctx): Promise<{ expired: number; refused: number }>`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
 - `commit-transition.ts` and `status-model.ts`: an internal condition `since < overdueBefore` in the update.
 - `testing.ts`: `silentDeadlines` also checks `afterDays`, with lines such as `invoices.invoice: workflows.expire-overdue`. Each kind of deadline counts only its own schedule.
-- Log: `WORKFLOW_EXPIRE_FAILED` (error, one per failed record: workflow, organization id, record id, name of the error) and `WORKFLOW_EXPIRE_REFUSED` (info, one per workflow with the number in `refused`, none for zero). No text of the record, also not in the error of the job.
+- Log: `WORKFLOW_EXPIRE_FAILED` (error, one per failed record: workflow, organization id, record id, name of the error) and `WORKFLOW_EXPIRE_REFUSED` (info, one per workflow with the number in `refused` and the distinct error codes, sorted, in `codes`; none for zero). No text of the record, also not in the error of the job.
 
 ### Behaviors
 
@@ -533,6 +533,7 @@ Seams:
 25. `where` of a workflow throws, or its records cannot be read → one `WORKFLOW_EXPIRE_FAILED` with the workflow and without a record id. The other workflows are done, and the job ends as failed.
 26. `onTransition` throws a `DomainError` → the same as a refusal by `refuse`: the record stays, it counts as refused, and nothing of that transition is saved.
 27. A person started the job by hand → the history, the audit and the event still name no person.
+28. A record stops matching `where` after the search → it stays, as in 17. With two workflows on one status field, the wrong one does not move it.
 
 ### Mutations to kill
 
@@ -768,6 +769,7 @@ Seams:
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
 - The mail uses the default language of the project.
 - With two automatic transitions from one status, the one with fewer days always wins, also when it refuses, so the longer one never happens from that status.
+- A transition with `afterDays`, `permission: null` and no `refuse` can also be started by every member at any time.
 - Lowering `remindAfterDays` skips the reminders whose day has already passed. These records stay on the page.
 - A person who is removed or suspended while the job runs can still get that mail.
 - With more than 10 records, the mail shows the oldest first, so a new record can be only in the number of the others.
