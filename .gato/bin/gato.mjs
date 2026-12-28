@@ -4101,8 +4101,8 @@ var $ZodXor = /* @__PURE__ */ $constructor("$ZodXor", (inst, def) => {
     });
   };
 });
-function getDiscriminatedOption(union2, value) {
-  const internals = union2._zod;
+function getDiscriminatedOption(union3, value) {
+  const internals = union3._zod;
   let map2 = internals.bag.optionsMap;
   if (!map2) {
     map2 = discriminatorMap(internals.def);
@@ -16144,12 +16144,12 @@ function foldIntersection(json2) {
   if (!unions.length) {
     folded = foldObjects(allOf);
   } else {
-    const union2 = unions[0];
-    const keyword = UNION_KEYS.find((k) => Array.isArray(union2[k]));
-    if (Object.keys(union2).length !== 1)
+    const union3 = unions[0];
+    const keyword = UNION_KEYS.find((k) => Array.isArray(union3[k]));
+    if (Object.keys(union3).length !== 1)
       return;
-    const rest = allOf.filter((m) => m !== union2);
-    const branches = union2[keyword].map((branch) => foldObjects([...rest, branch]));
+    const rest = allOf.filter((m) => m !== union3);
+    const branches = union3[keyword].map((branch) => foldObjects([...rest, branch]));
     if (branches.some((b) => !b))
       return;
     folded = { [keyword]: branches };
@@ -29232,6 +29232,7 @@ function usage() {
     `  ${GATO_COMMAND} new query <feature> <name> [--kind list|get] [--model <Name>]`,
     `  ${GATO_COMMAND} new command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]`,
     `  ${GATO_COMMAND} new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]`,
+    `  ${GATO_COMMAND} new workflow <feature> <name> [--model <Name>]`,
     `  ${GATO_COMMAND} locales [<codes>] [--default <code>]`,
     `  ${GATO_COMMAND} locales fill <code>`,
     `  ${GATO_COMMAND} doctor [--files | --jobs | --agents]`,
@@ -29318,6 +29319,7 @@ import { dirname as dirname12, join as join26 } from "node:path";
 // src/scaffold/paths.ts
 import { lstat as lstat4, realpath as realpath3 } from "node:fs/promises";
 import { dirname as dirname11, isAbsolute, join as join25, relative as relative5, resolve as resolve9, sep as sep5 } from "node:path";
+var WIRING_TEST_PATH = /^src\/features\/[a-z][a-z0-9-]*\/__tests__\/[a-z][a-z0-9-]*-workflow\.test\.ts$/;
 var TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 function isTestPath(path2) {
   return TEST_PATH.test(path2.replaceAll("\\", "/"));
@@ -29351,7 +29353,10 @@ async function resolvedTarget(absolute) {
 function toPosix(path2) {
   return path2.split(sep5).join("/");
 }
-function ownershipProblem(facts, candidates, path2) {
+function isWiringTest(path2, wiringTest) {
+  return path2 === wiringTest && WIRING_TEST_PATH.test(path2);
+}
+function ownershipProblem(facts, candidates, path2, wiringTest) {
   for (const candidate of candidates) {
     const owner = facts.gatoFiles.get(candidate);
     if (owner !== void 0) {
@@ -29363,13 +29368,13 @@ function ownershipProblem(facts, candidates, path2) {
     if (REGION_FILES.includes(candidate)) {
       return `Refusing to write a file with GatoJS regions: ${path2} (run npx gato generate instead)`;
     }
-    if (isTestPath(candidate)) {
+    if (isTestPath(candidate) && !isWiringTest(candidate, wiringTest)) {
       return `Refusing to write a test file: ${path2} (tests are written by the test-writer)`;
     }
   }
   return null;
 }
-async function targetProblems(facts, path2) {
+async function targetProblems(facts, path2, options = {}) {
   const projectDir2 = resolve9(facts.projectDir);
   const absolute = resolve9(projectDir2, path2);
   if (leavesDirectory(relative5(projectDir2, absolute))) {
@@ -29390,7 +29395,7 @@ async function targetProblems(facts, path2) {
     toPosix(relative5(projectDir2, absolute)),
     toPosix(realRelative)
   ];
-  const problem = ownershipProblem(facts, candidates, path2);
+  const problem = ownershipProblem(facts, candidates, path2, options.wiringTest);
   return problem === null ? [] : [problem];
 }
 
@@ -29413,7 +29418,11 @@ async function validatePlan(facts, plan, fs) {
     problems.push(...pathProblems, ...problem === null ? [] : [problem]);
   }
   for (const create2 of plan.creates) {
-    problems.push(...await targetProblems(facts, create2.path));
+    problems.push(
+      ...await targetProblems(facts, create2.path, {
+        wiringTest: plan.wiringTest
+      })
+    );
     if (existsSync8(join26(facts.projectDir, create2.path))) {
       problems.push(`File exists: ${create2.path}`);
     }
@@ -29738,6 +29747,51 @@ function topLevelNames(source) {
   ];
 }
 
+// src/scaffold/source-text.ts
+var REGULAR_EXPRESSION2 = /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
+var TEXT_OR_COMMENT = new RegExp(
+  [
+    /\/\/[^\n]*/,
+    /\/\*[\s\S]*?\*\//,
+    REGULAR_EXPRESSION2,
+    /"(?:\\.|[^"\\\n])*"/,
+    /'(?:\\.|[^'\\\n])*'/,
+    /`(?:\\[\s\S]|[^`\\])*`/
+  ].map(({ source }) => source).join("|"),
+  "g"
+);
+function withoutText(source) {
+  return source.replaceAll(
+    TEXT_OR_COMMENT,
+    (found) => found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"')
+  );
+}
+function mayBind(source, name) {
+  return new RegExp(`\\b${name}\\b(?!\\s*\\.)`).test(withoutText(source));
+}
+function splitUntilClosed(code, start, marks) {
+  const parts = [];
+  let depth = 0;
+  let partStart = start;
+  for (let index = start; index < code.length; index += 1) {
+    const character = code[index];
+    const closes = marks.closing.includes(character);
+    if (closes && depth === 0) {
+      parts.push({ start: partStart, text: code.slice(partStart, index) });
+      return { parts, end: index };
+    }
+    if (closes) {
+      depth -= 1;
+    } else if (marks.opening.includes(character)) {
+      depth += 1;
+    } else if (character === marks.separator && depth === 0) {
+      parts.push({ start: partStart, text: code.slice(partStart, index) });
+      partStart = index + 1;
+    }
+  }
+  return null;
+}
+
 // src/scaffold/templates/print-width.ts
 var PRINT_WIDTH = 80;
 function fitsPrintWidth(text) {
@@ -29760,15 +29814,15 @@ ${indented(
 ${indent2});`
   );
 }
-function arrayProperty(key, items) {
+function arrayProperty(key, items, indent2 = "  ") {
   return firstFitting(
-    [`  ${key}: [${items.join(", ")}],`],
-    `  ${key}: [
+    [`${indent2}${key}: [${items.join(", ")}],`],
+    `${indent2}${key}: [
 ${indented(
       items.map((item) => `${item},`),
-      "    "
+      `${indent2}  `
     )}
-  ],`
+${indent2}],`
   );
 }
 function stringProperty(key, value, indent2 = "  ") {
@@ -29777,6 +29831,22 @@ function stringProperty(key, value, indent2 = "  ") {
     `${indent2}${key}:
 ${indent2}  ${value},`
   );
+}
+function definedConstant(declaration, callee, properties) {
+  const call = `${declaration} = ${callee}(`;
+  if (fitsPrintWidth(`${call}{`)) {
+    return `${call}{
+${properties("  ")}
+});`;
+  }
+  return fitsPrintWidth(call) ? `${call}
+  {
+${properties("    ")}
+  },
+);` : `${declaration} =
+  ${callee}({
+${properties("    ")}
+  });`;
 }
 
 // src/scaffold/module-file.ts
@@ -29802,6 +29872,10 @@ var COMMANDS_ARRAY = /^ {2}commands: \[([^\]]*)\],$/m;
 var PERMISSIONS_START = /^ {2}permissions: (.*)$/m;
 var PERMISSIONS_END = "  },";
 var PERMISSION_KEY = /^ {4}"([^"]+)":/;
+function arrayItems(list2) {
+  const items = list2?.split(",").map((item) => item.trim()).filter((item) => item !== "");
+  return items?.every((item) => STRING_LITERAL.test(item)) ? items : null;
+}
 function commandKeyProblem(key) {
   return `add "${key}" to its commands array by hand`;
 }
@@ -29811,8 +29885,8 @@ function addCommandKey(source, key) {
   if (match === null) {
     return refusal;
   }
-  const items = match[1].split(",").map((item) => item.trim()).filter((item) => item !== "");
-  if (!items.every((item) => STRING_LITERAL.test(item))) {
+  const items = arrayItems(match[1]);
+  if (items === null) {
     return refusal;
   }
   const quoted = JSON.stringify(key);
@@ -29840,6 +29914,106 @@ function declaredPermissions(source) {
     const key = PERMISSION_KEY.exec(line);
     return key === null ? [] : [key[1]];
   });
+}
+var MODULE_START = "\nexport default defineModule({\n";
+var MODULE_END = "\n});";
+var KEY_PROPERTY = /^ {2}key: "[^"\\\n]*",\n/m;
+var REQUIRES_PROPERTY = /^ {2}requires\b/m;
+var REQUIRES_ARRAY = /^ {2}requires: \[([^\]]*)\],$/m;
+var PERMISSIONS_PROPERTY = /^ {2}permissions\b/m;
+var PERMISSIONS_BLOCK = /^ {2}permissions: \{\n([\s\S]*?)^ {2}\},$/m;
+var EMPTY_PERMISSIONS = /^ {2}permissions: \{\},$/m;
+var COMPUTED_ENTRY = /^ {4}(?:\.\.\.|\[)/m;
+function moduleBody(source) {
+  const code = withoutText(source);
+  const start = `
+${code}`.indexOf(MODULE_START);
+  if (start === -1) {
+    return null;
+  }
+  const bodyStart = start + MODULE_START.length - 1;
+  const end = code.indexOf(MODULE_END, bodyStart);
+  return end === -1 ? null : {
+    before: source.slice(0, bodyStart),
+    body: source.slice(bodyStart, end + 1),
+    after: source.slice(end + 1)
+  };
+}
+function editBody(source, edit) {
+  const parts = moduleBody(source);
+  const next = parts === null ? null : edit(parts.body);
+  return parts === null || next === null ? null : `${parts.before}${next}${parts.after}`;
+}
+function permissionEntry(key, { defaultRoles, labelKey }) {
+  const roles = defaultRoles.map((role) => JSON.stringify(role)).join(", ");
+  const name = `    ${JSON.stringify(key)}:`;
+  const [head, indent2] = fitsPrintWidth(`${name} {`) ? [`${name} {`, "    "] : [`${name}
+      {`, "      "];
+  return `${head}
+${indent2}  defaultRoles: [${roles}],
+${stringProperty("labelKey", JSON.stringify(labelKey), `${indent2}  `)}
+${indent2}},
+`;
+}
+function entriesText(permissions) {
+  return Object.entries(permissions).map(([key, entry2]) => permissionEntry(key, entry2)).join("");
+}
+function withPermissions(body, permissions) {
+  const block = (entries) => `  permissions: {
+${entries}  },`;
+  if (EMPTY_PERMISSIONS.test(body)) {
+    return body.replace(
+      EMPTY_PERMISSIONS,
+      () => block(entriesText(permissions))
+    );
+  }
+  if (!PERMISSIONS_PROPERTY.test(body)) {
+    return body.endsWith(",\n") ? `${body}${block(entriesText(permissions))}
+` : null;
+  }
+  const existing = PERMISSIONS_BLOCK.exec(body)?.[1];
+  if (existing === void 0 || !existing.endsWith(",\n") || COMPUTED_ENTRY.test(existing)) {
+    return null;
+  }
+  const declared = existing.split("\n").flatMap((line) => PERMISSION_KEY.exec(line)?.[1] ?? []);
+  const missing = Object.fromEntries(
+    Object.entries(permissions).filter(([key]) => !declared.includes(key))
+  );
+  return body.replace(
+    PERMISSIONS_BLOCK,
+    () => block(`${existing}${entriesText(missing)}`)
+  );
+}
+function addPermissions(source, permissions) {
+  const next = editBody(source, (body) => withPermissions(body, permissions));
+  return next === null ? {
+    problem: `add these lines to its permissions by hand:
+${entriesText(permissions).trimEnd()}`
+  } : { next };
+}
+function withRequirement(body, module) {
+  const quoted = JSON.stringify(module);
+  if (!REQUIRES_PROPERTY.test(body)) {
+    return KEY_PROPERTY.test(body) ? body.replace(
+      KEY_PROPERTY,
+      (key) => `${key}${arrayProperty("requires", [quoted])}
+`
+    ) : null;
+  }
+  const items = arrayItems(REQUIRES_ARRAY.exec(body)?.[1]);
+  if (items === null) {
+    return null;
+  }
+  return items.includes(quoted) ? body : body.replace(
+    REQUIRES_ARRAY,
+    () => arrayProperty("requires", [...items, quoted])
+  );
+}
+function addRequirement(source, module) {
+  const next = editBody(source, (body) => withRequirement(body, module));
+  return next === null ? {
+    problem: `add ${JSON.stringify(module)} to its requires array by hand`
+  } : { next };
 }
 
 // src/scaffold/names.ts
@@ -30170,47 +30344,90 @@ function missingArchiveColumns(block) {
 function hasArchiveReason(block) {
   return columnType(block, "archiveReason") === "String?";
 }
-
-// src/scaffold/source-text.ts
-var REGULAR_EXPRESSION2 = /(?<=(?:[(,=:[!&|?{;]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\[\n])+\//;
-var TEXT_OR_COMMENT = new RegExp(
-  [
-    /\/\/[^\n]*/,
-    /\/\*[\s\S]*?\*\//,
-    REGULAR_EXPRESSION2,
-    /"(?:\\.|[^"\\\n])*"/,
-    /'(?:\\.|[^'\\\n])*'/,
-    /`(?:\\[\s\S]|[^`\\])*`/
-  ].map(({ source }) => source).join("|"),
-  "g"
-);
-function withoutText(source) {
-  return source.replaceAll(
-    TEXT_OR_COMMENT,
-    (found) => found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"')
-  );
-}
-function splitUntilClosed(code, start, marks) {
-  const parts = [];
-  let depth = 0;
-  let partStart = start;
-  for (let index = start; index < code.length; index += 1) {
-    const character = code[index];
-    const closes = marks.closing.includes(character);
-    if (closes && depth === 0) {
-      parts.push({ start: partStart, text: code.slice(partStart, index) });
-      return { parts, end: index };
-    }
-    if (closes) {
-      depth -= 1;
-    } else if (marks.opening.includes(character)) {
-      depth += 1;
-    } else if (character === marks.separator && depth === 0) {
-      parts.push({ start: partStart, text: code.slice(partStart, index) });
-      partStart = index + 1;
-    }
+var SCALAR_TYPES2 = [
+  "String",
+  "DateTime",
+  "Boolean",
+  "Int",
+  "BigInt",
+  "Float",
+  "Decimal",
+  "Json",
+  "Bytes"
+];
+var STATUS_FIELDS = [
+  { name: "status", type: "String", needs: '@default("draft")', more: "" },
+  {
+    name: "statusSince",
+    type: "DateTime",
+    needs: "@default(now())",
+    more: ' @map("status_since") @db.Timestamptz'
   }
-  return null;
+];
+var STATUS_INDEX = "  @@index([organizationId, status, statusSince])";
+var STATUS_INDEX_LINE = /^@@index\(\[organizationId,\s*status,\s*statusSince\]/;
+var FIELD_COLUMNS = /^\s+(\S+\s+)(\S+\s+)/;
+function modelLines(lines2, model) {
+  const start = lines2.findIndex(
+    (line) => MODEL_START.exec(line.trim())?.[1] === model
+  );
+  const end = lines2.findIndex(
+    (line, index) => index > start && line.trim() === "}"
+  );
+  return start === -1 || end === -1 ? null : lines2.slice(start, end + 1).map((line, offset) => ({ index: start + offset, text: line.trim() }));
+}
+function fieldLine(columns, { name, type, needs, more }) {
+  const [nameWidth, typeWidth] = columns.map(({ length }) => length);
+  return `  ${`${name} `.padEnd(nameWidth)}${`${type} `.padEnd(typeWidth)}${needs}${more}`;
+}
+function lastIndex(lines2) {
+  return lines2.at(-1)?.index;
+}
+function addStatusFields(source, model) {
+  const lines2 = source.split("\n");
+  const block = modelLines(lines2, model);
+  if (block === null) {
+    return { problem: `Cannot read model ${model}` };
+  }
+  const fields = block.slice(1, -1).filter(({ text }) => isFieldLine(text)).map((line) => ({
+    ...line,
+    ...parseField(line.text.replace(/\s\/\/.*$/, ""))
+  }));
+  const unusable = STATUS_FIELDS.filter(
+    (wanted) => fields.some(
+      ({ name, type, attributes: attributes2 }) => name === wanted.name && (type !== wanted.type || !attributes2.includes(wanted.needs))
+    )
+  );
+  if (unusable.length > 0) {
+    const needed = unusable.map(({ name, type, needs }) => `${name} ${type} ${needs}`).join(" and ");
+    return {
+      problem: `Model ${model} already has a field the workflow cannot use; it needs ${needed}. Change the field, or write the workflow by hand`
+    };
+  }
+  const columns = FIELD_COLUMNS.exec(
+    lines2[fields.find(({ name }) => name === "organizationId")?.index ?? -1]
+  )?.slice(1) ?? [];
+  const missing = STATUS_FIELDS.filter(
+    (wanted) => !fields.some(({ name }) => name === wanted.name)
+  ).map((wanted) => fieldLine(columns, wanted));
+  const scalars = fields.filter(
+    ({ type }) => SCALAR_TYPES2.includes(type.replace(/\?$/, ""))
+  );
+  const attributes = block.filter(({ text }) => text.startsWith("@@"));
+  const indexes = attributes.filter(({ text }) => text.startsWith("@@index"));
+  const [first] = block;
+  const last = block[block.length - 1];
+  const afterFields = lastIndex(scalars) ?? first.index;
+  const beforeAttributes = (attributes[0] ?? last).index - 1;
+  const afterIndexes = lastIndex(indexes) ?? beforeAttributes;
+  const index = indexes.some(({ text }) => STATUS_INDEX_LINE.test(text)) ? [] : [...attributes.length === 0 ? [""] : [], STATUS_INDEX];
+  return {
+    next: lines2.flatMap((line, position) => [
+      line,
+      ...position === afterFields ? missing : [],
+      ...position === afterIndexes ? index : []
+    ]).join("\n")
+  };
 }
 
 // src/scaffold/templates/query.ts
@@ -30460,23 +30677,24 @@ function runProperty({ kind, archivable = false }, model, names) {
   }
   return kind === "update" ? updateRun(model, names) : deleteRun(model, archivable, names);
 }
-function commandProperties(input2) {
+function commandProperties(input2, indent2 = "  ") {
   const { feature, permission, event } = input2;
   const key = `${feature}.${input2.name}`;
+  const code = (property, value) => stringProperty(property, `"${value}"`, indent2);
   return [
-    `  key: "${key}",`,
-    `  module: "${feature}",`,
-    '  access: "module",',
-    ...permission === null ? [] : [stringProperty("permission", `"${permission}"`)],
-    `  input: ${input2.schema},`,
-    stringProperty("failureCode", `"${key}-failed"`),
-    stringProperty("deniedCode", `"${input2.deniedCode}"`),
+    `${indent2}key: "${key}",`,
+    `${indent2}module: "${feature}",`,
+    `${indent2}access: "module",`,
+    ...permission === null ? [] : [code("permission", permission)],
+    `${indent2}input: ${input2.schema},`,
+    code("failureCode", `${key}-failed`),
+    code("deniedCode", input2.deniedCode),
     firstFitting(
-      [`  invalidInputCode: () => "${input2.invalidInputCode}",`],
-      `  invalidInputCode: () =>
-    "${input2.invalidInputCode}",`
+      [`${indent2}invalidInputCode: () => "${input2.invalidInputCode}",`],
+      `${indent2}invalidInputCode: () =>
+${indent2}  "${input2.invalidInputCode}",`
     ),
-    ...event === null ? [] : [arrayProperty("events", [JSON.stringify(event)])]
+    ...event === null ? [] : [arrayProperty("events", [JSON.stringify(event)], indent2)]
   ].join("\n");
 }
 function commandFunction(name, resultType) {
@@ -30751,6 +30969,10 @@ ${statement2}
 // src/scaffold/templates/events.ts
 var EVENTS_START = "export const events = defineEvents({";
 var EVENTS_END = "});";
+var TRANSITION_EVENT_IMPORT = {
+  name: "statusTransitionEvent",
+  from: "@/features/workflows/contracts/transition.schemas"
+};
 function emptyEntry(key) {
   return firstFitting(
     [`${key} z.object({}),`, `${key} z.object(
@@ -30794,8 +31016,8 @@ ${indented(lines2, "      ")}
 ${onNextLine}`
   );
 }
-function addEventSchema(previous, input2) {
-  const { path: path2, name } = input2;
+function withEvent(previous, input2) {
+  const { name } = input2;
   const key = `  ${JSON.stringify(name)}:`;
   const [entry2, schemaImport] = "shared" in input2 ? [stringProperty(JSON.stringify(name), input2.shared.name), input2.shared] : [eventEntry(key, input2.fields), ZOD_IMPORT];
   if (previous === null) {
@@ -30813,22 +31035,48 @@ ${EVENTS_END}
   const start = lines2.indexOf(EVENTS_START);
   const end = lines2.indexOf(EVENTS_END, start);
   if (start === -1 || lines2[end - 1]?.endsWith(",") !== true) {
-    return {
-      problem: `Cannot edit events in ${path2}; add ${name} by hand`
-    };
+    return { refusal: "unreadable" };
   }
   if (lines2.slice(start, end).some((line) => line.startsWith(key))) {
-    return {
-      problem: `Event ${name} is already declared in ${path2}; pass --event <name>`
-    };
+    return { refusal: "declared" };
   }
   lines2.splice(end, 0, entry2);
   return { next: withImports(lines2.join("\n"), [schemaImport]) };
 }
+function addEventSchema(previous, input2) {
+  const { path: path2, name } = input2;
+  const result = withEvent(previous, input2);
+  if ("next" in result) {
+    return result;
+  }
+  return {
+    problem: result.refusal === "declared" ? `Event ${name} is already declared in ${path2}; pass --event <name>` : `Cannot edit events in ${path2}; add ${name} by hand`
+  };
+}
+function addTransitionEvent(previous, { path: path2, name }) {
+  const result = withEvent(previous, {
+    name,
+    shared: TRANSITION_EVENT_IMPORT
+  });
+  if ("next" in result) {
+    return result;
+  }
+  return {
+    problem: result.refusal === "declared" ? `Event ${name} is already declared in ${path2}; use another workflow name` : `Cannot edit events in ${path2}; add these lines by hand:
+${importLine(TRANSITION_EVENT_IMPORT)}
+  ${JSON.stringify(name)}: ${TRANSITION_EVENT_IMPORT.name},`
+  };
+}
 
 // src/scaffold/templates/extension-points.ts
 var NEW_ENTRY_STABILITY = "experimental";
-var SECTIONS3 = ["nav", "events", "commands", "mcpTools"];
+var SECTIONS3 = [
+  "nav",
+  "events",
+  "commands",
+  "permissions",
+  "mcpTools"
+];
 function withEntries(section2, descriptions) {
   const entries = { ...section2 };
   for (const [id, description] of Object.entries(descriptions)) {
@@ -31384,17 +31632,16 @@ function addProjectModule(state, entry2) {
 function sameRelation(a, b) {
   return a.model === b.model && a.field === b.field;
 }
+function union2(known, added) {
+  return [.../* @__PURE__ */ new Set([...known, ...added])];
+}
 function addManifestEntries(state, feature, add2) {
   const entry2 = state.projectModules[feature];
   if (entry2 === void 0) {
     throw new Error(`Feature ${feature} is not in projectModules`);
   }
-  const files = [...entry2.manifest.files];
-  for (const file2 of add2.files ?? []) {
-    if (!files.includes(file2)) {
-      files.push(file2);
-    }
-  }
+  const files = union2(entry2.manifest.files, add2.files ?? []);
+  const requires = union2(entry2.manifest.requires, add2.requires ?? []);
   const schemaRelations = [...entry2.manifest.schemaRelations];
   for (const relation of add2.schemaRelations ?? []) {
     if (!schemaRelations.some((known) => sameRelation(known, relation))) {
@@ -31405,7 +31652,9 @@ function addManifestEntries(state, feature, add2) {
     ...state,
     projectModules: {
       ...state.projectModules,
-      [feature]: { manifest: { ...entry2.manifest, files, schemaRelations } }
+      [feature]: {
+        manifest: { ...entry2.manifest, requires, files, schemaRelations }
+      }
     }
   };
 }
@@ -31912,9 +32161,6 @@ function isImported(source, feature, { name, from }) {
     (path2) => importsName(source, { name, from: path2 })
   );
 }
-function mayBind(source, name) {
-  return new RegExp(`\\b${name}\\b(?!\\s*\\.)`).test(withoutText(source));
-}
 function addTool(source, input2) {
   const { feature, path: path2, key, entry: entry2, imports } = input2;
   const cannotEdit = {
@@ -31977,12 +32223,12 @@ function mayReturnRows(afterParameters, parameters) {
   if (promise2 === null) {
     return true;
   }
-  const union2 = splitUntilClosed(afterParameters, promise2[0].length, {
+  const union3 = splitUntilClosed(afterParameters, promise2[0].length, {
     separator: "|",
     opening: "([{<",
     closing: ")]}>"
   });
-  const types = (union2?.parts ?? []).map(({ text }) => text.trim()).filter((type) => type !== "");
+  const types = (union3?.parts ?? []).map(({ text }) => text.trim()).filter((type) => type !== "");
   return parameters === "id" ? mayBeRecordOrNull(types) : types.length > 0 && types.every(mayBeList);
 }
 function readQuerySignature(source, exportName) {
@@ -32590,6 +32836,562 @@ var queryKind = {
   }
 };
 
+// src/scaffold/workflows-file.ts
+var WORKFLOWS_START = "export const workflows = defineWorkflows([";
+var WORKFLOWS_END = "]);";
+var REGISTERED_CALL = /^\s*registered\(/;
+function readRegistrations(source) {
+  const code = withoutText(source);
+  const callStart = code.indexOf(WORKFLOWS_START);
+  if (callStart === -1) {
+    return null;
+  }
+  const list2 = splitUntilClosed(code, callStart + WORKFLOWS_START.length, {
+    separator: ",",
+    opening: "([{",
+    closing: ")]}"
+  });
+  if (list2 === null || !code.startsWith(`
+${WORKFLOWS_END}`, list2.end - 1)) {
+    return null;
+  }
+  const entries = list2.parts.slice(0, -1).map(({ text }) => text);
+  const afterLastComma = list2.parts.slice(-1)[0].text;
+  return entries.every((entry2) => REGISTERED_CALL.test(entry2)) && afterLastComma.trim() === "" ? { entries, insertAt: list2.end } : null;
+}
+function addWorkflow(source, input2) {
+  const { path: path2, workflow, entry: entry2, imports } = input2;
+  const cannotEdit = {
+    problem: `Cannot edit workflows in ${path2}; add these lines by hand:
+${imports.map(importLine).join("\n")}
+${entry2.trimEnd()}`
+  };
+  const registrations = readRegistrations(source);
+  if (registrations === null) {
+    return cannotEdit;
+  }
+  const { entries, insertAt } = registrations;
+  const registration = new RegExp(`\\bworkflow:\\s*${workflow}\\b`);
+  if (entries.some((text) => registration.test(text))) {
+    return { problem: `${workflow} is already registered in ${path2}` };
+  }
+  const missing = imports.filter((wanted) => !importsName(source, wanted));
+  if (missing.some(({ name }) => mayBind(source, name))) {
+    return cannotEdit;
+  }
+  return {
+    next: withImports(
+      `${source.slice(0, insertAt)}${entry2}${source.slice(insertAt)}`,
+      missing
+    )
+  };
+}
+
+// src/scaffold/templates/workflow.ts
+var REGISTER_PATH = "@/features/workflows/register";
+var RESULT_TYPE = "OperationResult<StatusTransition>";
+function workflowNames(feature, name) {
+  return {
+    feature,
+    name,
+    constant: `${camelCase(name)}Workflow`,
+    command: `transition-${name}`,
+    event: `${feature}.${name}-transitioned`,
+    submitPermission: `${feature}.submit-${name}`,
+    decidePermission: `${feature}.decide-${name}`,
+    // WHY: the prefix keeps a workflow named "errors" or "title" away from texts the feature has.
+    labelKey: `workflow-${name}`
+  };
+}
+function workflowPermissions(names) {
+  const { name, submitPermission, decidePermission } = names;
+  return {
+    [submitPermission]: {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: `permission-submit-${name}`
+    },
+    [decidePermission]: {
+      defaultRoles: ["owner", "admin"],
+      labelKey: `permission-decide-${name}`
+    }
+  };
+}
+function permissionTexts(name) {
+  const words = name.replaceAll("-", " ");
+  return {
+    submit: `Submit or withdraw: ${words}`,
+    decide: `Approve or reject: ${words}`
+  };
+}
+function workflowMessages({
+  name,
+  command,
+  labelKey
+}) {
+  const { submit, decide } = permissionTexts(name);
+  return {
+    [labelKey]: displayName2(name),
+    "status-draft": "Draft",
+    "status-submitted": "Submitted",
+    "status-approved": "Approved",
+    "status-rejected": "Rejected",
+    "transition-submit": "Submit",
+    "transition-approve": "Approve",
+    "transition-reject": "Reject",
+    "transition-withdraw": "Withdraw",
+    [`permission-submit-${name}`]: submit,
+    [`permission-decide-${name}`]: decide,
+    errors: { [`${command}-failed`]: "Could not change the status" }
+  };
+}
+function workflowCatalog(names) {
+  const { feature, name, command, event } = names;
+  const words = name.replaceAll("-", " ");
+  const { submit, decide } = permissionTexts(name);
+  return {
+    feature,
+    commands: { [`${feature}.${command}`]: `Change the status: ${words}` },
+    events: { [event]: `The status changed: ${words}` },
+    permissions: {
+      [names.submitPermission]: `${submit} (default: owner, admin, member)`,
+      [names.decidePermission]: `${decide} (default: owner, admin)`
+    }
+  };
+}
+function definitionBody(names, model, indent2) {
+  const permission = (value) => stringProperty("permission", JSON.stringify(value), `${indent2}    `);
+  const submit = permission(names.submitPermission);
+  const decide = permission(names.decidePermission);
+  return `${indent2}key: "${names.feature}.${names.name}",
+${indent2}model: "${model}",
+${indent2}field: "status",
+${indent2}since: "statusSince",
+${indent2}initial: "draft",
+${indent2}statuses: {
+${indent2}  draft: { labelKey: "status-draft", badge: "secondary" },
+${indent2}  submitted: { labelKey: "status-submitted", badge: "info" },
+${indent2}  approved: { labelKey: "status-approved", badge: "success" },
+${indent2}  rejected: { labelKey: "status-rejected", badge: "destructive" },
+${indent2}},
+${indent2}transitions: {
+${indent2}  submit: {
+${indent2}    from: ["draft", "rejected"],
+${indent2}    to: "submitted",
+${submit}
+${indent2}    labelKey: "transition-submit",
+${indent2}  },
+${indent2}  approve: {
+${indent2}    from: ["submitted"],
+${indent2}    to: "approved",
+${decide}
+${indent2}    labelKey: "transition-approve",
+${indent2}    decision: true,
+${indent2}  },
+${indent2}  reject: {
+${indent2}    from: ["submitted"],
+${indent2}    to: "rejected",
+${decide}
+${indent2}    labelKey: "transition-reject",
+${indent2}    decision: true,
+${indent2}    reason: "required",
+${indent2}    destructive: true,
+${indent2}  },
+${indent2}  withdraw: {
+${indent2}    from: ["submitted"],
+${indent2}    to: "draft",
+${submit}
+${indent2}    labelKey: "transition-withdraw",
+${indent2}  },
+${indent2}},`;
+}
+function definitionTemplate(names, model) {
+  return `import { defineWorkflow } from "@/features/workflows/define-workflow";
+
+${definedConstant(
+    `export const ${names.constant}`,
+    "defineWorkflow",
+    (indent2) => definitionBody(names, model, indent2)
+  )}
+`;
+}
+function emitCall2(event, indent2) {
+  const name = JSON.stringify(event);
+  return firstFitting(
+    [
+      `${indent2}emit(${name}, change, { tx }),`,
+      `${indent2}emit(${name}, change, {
+${indent2}  tx,
+${indent2}}),`
+    ],
+    `${indent2}emit(
+${indent2}  ${name},
+${indent2}  change,
+${indent2}  { tx },
+${indent2}),`
+  );
+}
+function runProperty2({ constant, event }, indent2) {
+  const head = `${indent2}  runTransition(${constant}, context, input, (tx, change) =>`;
+  const call = fitsPrintWidth(head) ? `${head}
+${emitCall2(event, `${indent2}    `)}` : `${indent2}  runTransition(
+${indent2}    ${constant},
+${indent2}    context,
+${indent2}    input,
+${indent2}    (tx, change) =>
+${emitCall2(event, `${indent2}      `)}`;
+  return `${indent2}run: (input, context, emit) =>
+${call}
+${indent2}  ),`;
+}
+function transitionCommandTemplate(names) {
+  const { feature, name, constant, command, event } = names;
+  return `"use server";
+
+import { runTransition } from "@/features/workflows/api";
+import {
+  transitionInputSchema,
+  type StatusTransition,
+} from "@/features/workflows/contracts/transition.schemas";
+import { defineCommand } from "@/shared/lib/commands/define-command";
+import { runCommand } from "@/shared/lib/commands/run-command";
+import type { OperationResult } from "@/shared/types/common";
+import { ${constant} } from "../../${name}-workflow";
+
+${definedConstant(
+    `const ${camelCase(command)}`,
+    "defineCommand",
+    (indent2) => `${commandProperties(
+      {
+        feature,
+        name: command,
+        permission: null,
+        schema: "transitionInputSchema",
+        deniedCode: "core.denied",
+        invalidInputCode: "core.invalid-input",
+        event
+      },
+      indent2
+    )}
+${runProperty2(names, indent2)}`
+  )}
+
+${commandFunction(command, RESULT_TYPE)}
+`;
+}
+function registrationImports({
+  name,
+  constant
+}) {
+  return [
+    { name: "registered", from: REGISTER_PATH },
+    { name: constant, from: `./${name}-workflow` }
+  ];
+}
+function registrationEntry(names, href) {
+  const link = `href: ${JSON.stringify(href)}`;
+  const describe3 = "    describe: ({ id }) => (";
+  return `  registered({
+    workflow: ${names.constant},
+    labelKey: "${names.labelKey}",
+${stringProperty("event", JSON.stringify(names.event), "    ")}
+${firstFitting(
+    [`${describe3}{ label: id, ${link} }),`],
+    `${describe3}{
+      label: id,
+      ${link},
+    }),`
+  )}
+  }),
+`;
+}
+function registrationsTemplate({ name, constant }, entry2) {
+  return `import { defineWorkflows, registered } from "${REGISTER_PATH}";
+${importLine({ name: constant, from: `./${name}-workflow` })}
+
+${WORKFLOWS_START}
+${entry2}${WORKFLOWS_END}
+`;
+}
+function noMissingTexts(constant) {
+  const call = `missingWorkflowMessages(${constant}, texts)`;
+  return firstFitting(
+    [
+      `    expect(${call}).toEqual([]);`,
+      `    expect(${call}).toEqual(
+      [],
+    );`,
+      `    expect(
+      ${call},
+    ).toEqual([]);`
+    ],
+    `    expect(
+      missingWorkflowMessages(
+        ${constant},
+        texts,
+      ),
+    ).toEqual([]);`
+  );
+}
+function wiringTestTemplate({ name, constant }) {
+  return `import { expect, it } from "vitest";
+import { missingWorkflowMessages } from "@/features/workflows/testing";
+import { ${constant} } from "../${name}-workflow";
+
+const messages = import.meta.glob<Record<string, unknown>>("../i18n/*.json", {
+  eager: true,
+  import: "default",
+});
+
+it.each(Object.entries(messages))(
+  "%s has a text for every status and transition",
+  (_file, texts) => {
+${noMissingTexts(constant)}
+  },
+);
+`;
+}
+
+// src/scaffold/kinds/workflow.ts
+var WORKFLOWS_MODULE = "workflows";
+var SOURCE_LOCALE6 = "en";
+function pathsOf2({ feature, name, command }) {
+  const featureDir = `src/features/${feature}`;
+  return {
+    module: `${featureDir}/module.ts`,
+    definition: `${featureDir}/${name}-workflow.ts`,
+    command: `${featureDir}/services/commands/${command}-command.ts`,
+    registrations: `${featureDir}/workflows.ts`,
+    wiringTest: `${featureDir}/__tests__/${name}-workflow.test.ts`
+  };
+}
+function clashProblem({ name }, model, sources) {
+  const taken = sources.map(topLevelNames).flatMap(
+    (names) => names.filter((used, index) => names.indexOf(used) !== index)
+  )[0];
+  return taken === void 0 ? null : `Workflow name "${name}" clashes with ${taken}, which already has a meaning in the generated code; choose another name such as ${modelKebab(model)}-approval`;
+}
+async function bindWorkflowModel(facts, feature, requested) {
+  const binding = await bindModel(facts.projectDir, {
+    feature,
+    requested,
+    noModelProblem: `Feature ${feature} has no model; run: ${GATO_COMMAND} new model ${feature} <Name>`
+  });
+  if ("problem" in binding) {
+    return binding;
+  }
+  const { block } = binding;
+  return block.fields.some(
+    ({ name, type }) => name === "organizationId" && type === "String"
+  ) ? binding : {
+    problem: `Model ${block.name} needs a required organizationId String; a workflow works only on records of one organization`
+  };
+}
+function editModule(source, names, path2) {
+  const steps = [
+    ["requires", (current) => addRequirement(current, WORKFLOWS_MODULE)],
+    [
+      "commands",
+      (current) => addCommandKey(current, `${names.feature}.${names.command}`)
+    ],
+    [
+      "permissions",
+      (current) => addPermissions(current, workflowPermissions(names))
+    ]
+  ];
+  const problems = [];
+  let next = source;
+  for (const [part, edit] of steps) {
+    const result = edit(next);
+    if ("problem" in result) {
+      problems.push(`Cannot edit ${part} in ${path2}; ${result.problem}`);
+    } else {
+      next = result.next;
+    }
+  }
+  return { next, problems };
+}
+function newKeys(previous, messages) {
+  return Object.entries(messages).flatMap(([key, text]) => {
+    if (typeof text === "string") {
+      return Object.hasOwn(previous, key) ? [] : [key];
+    }
+    const group = previous[key];
+    return newKeys(group ?? {}, text).map((nested) => `${key}.${nested}`);
+  });
+}
+async function localeChanges2(facts, names) {
+  const messages = workflowMessages(names);
+  const changes = [];
+  const skipped = [];
+  const toTranslate = [];
+  for (const locale of facts.state.locales) {
+    const path2 = `src/features/${names.feature}/i18n/${locale}.json`;
+    const previous = await readOptionalJson(facts.projectDir, path2);
+    const added = addMessages(previous, path2, messages);
+    changes.push(fileChange(path2, previous, added.next));
+    skipped.push(...added.skipped);
+    if (locale !== SOURCE_LOCALE6) {
+      const keys = newKeys(JSON.parse(previous ?? "{}"), messages);
+      toTranslate.push({ path: path2, keys });
+    }
+  }
+  return { changes, skipped, toTranslate };
+}
+async function stateChange(facts, feature) {
+  const { requires } = facts.state.projectModules[feature].manifest;
+  const previous = await readOptional3(facts.projectDir, GATO_STATE_PATH);
+  if (requires.includes(WORKFLOWS_MODULE)) {
+    return { creates: [], edits: [] };
+  }
+  return fileChange(
+    GATO_STATE_PATH,
+    previous,
+    renderState(
+      addManifestEntries(facts.state, feature, {
+        requires: [WORKFLOWS_MODULE]
+      })
+    )
+  );
+}
+function nextSteps4(input2) {
+  const { names, paths, model, migrates } = input2;
+  const { feature, name, constant } = names;
+  return [
+    ...migrates ? [
+      `npx prisma migrate dev --name add-${name}-workflow`,
+      "npm run db:generate"
+    ] : [],
+    `In each command that creates ${model}, after the insert and with the same tx: await startWorkflow(tx, ${constant}, context, id)`,
+    `In the command that deletes ${model}, after the delete and with the same tx: await deleteStatusHistory(tx, ${constant}, context, id)`,
+    `Anyone with ${names.decidePermission} can decide on their own record; to stop that, add refuse to approve and reject in ${paths.definition}`,
+    `Set the label and the link of a record in describe in ${paths.registrations}; until then the label is the id`,
+    `Show the status and its buttons on a page with StatusBadge and TransitionActions: skill gato-new-module, "A record with a status"`,
+    `Once per project, link the list of waiting records: add { id: "${feature}.waiting", href: "/waiting", labelKey: "waiting", icon: "inbox", order: 110 } to nav in ${paths.module}, the text "waiting" to each i18n file and "${feature}.waiting" under nav in extension-points.json`,
+    "npm run verify"
+  ];
+}
+async function planWorkflow(facts, names, requestedModel) {
+  const { projectDir: projectDir2 } = facts;
+  const { feature, name } = names;
+  const paths = pathsOf2(names);
+  if (await readOptional3(projectDir2, paths.definition) !== null) {
+    return {
+      refused: [`Workflow ${name} already exists: ${paths.definition}`]
+    };
+  }
+  const moduleSource = await readOptional3(projectDir2, paths.module);
+  if (moduleSource === null) {
+    return { refused: [`Module file not found: ${paths.module}`] };
+  }
+  const binding = await bindWorkflowModel(facts, feature, requestedModel);
+  if ("problem" in binding) {
+    return { refused: [binding.problem] };
+  }
+  const { name: model, file: schemaPath } = binding.block;
+  const [href = `/${feature}`] = readRoutePrefixes(moduleSource) ?? [];
+  const entry2 = registrationEntry(names, href);
+  const definition = definitionTemplate(names, model);
+  const command = transitionCommandTemplate(names);
+  const wiringTest = wiringTestTemplate(names);
+  const registrations = registrationsTemplate(names, entry2);
+  const eventsPath = `src/features/${feature}/events.ts`;
+  const previousSchema = await readOptional3(projectDir2, schemaPath) ?? "";
+  const previousEvents = await readOptional3(projectDir2, eventsPath);
+  const previousRegistrations = await readOptional3(
+    projectDir2,
+    paths.registrations
+  );
+  const schema = addStatusFields(previousSchema, model);
+  const events = addTransitionEvent(previousEvents, {
+    path: eventsPath,
+    name: names.event
+  });
+  const registered = previousRegistrations === null ? { next: registrations } : addWorkflow(previousRegistrations, {
+    path: paths.registrations,
+    workflow: names.constant,
+    entry: entry2,
+    imports: registrationImports(names)
+  });
+  const moduleEdit = editModule(moduleSource, names, paths.module);
+  const clash = clashProblem(names, model, [
+    definition,
+    command,
+    registrations,
+    wiringTest
+  ]);
+  if (clash !== null || "problem" in schema || "problem" in events || "problem" in registered || moduleEdit.problems.length > 0) {
+    return {
+      refused: [
+        ...clash === null ? [] : [clash],
+        ...[schema, events, registered].flatMap(
+          (edit) => "problem" in edit ? [edit.problem] : []
+        ),
+        ...moduleEdit.problems
+      ]
+    };
+  }
+  const catalogPath = `src/features/${feature}/extension-points.json`;
+  const previousCatalog = await readOptionalJson(projectDir2, catalogPath);
+  const locales2 = await localeChanges2(facts, names);
+  const exportName = commandExportName(names.command);
+  return {
+    ...mergeChanges([
+      fileChange(paths.definition, null, definition),
+      fileChange(paths.command, null, command),
+      fileChange(paths.registrations, previousRegistrations, registered.next),
+      fileChange(eventsPath, previousEvents, events.next),
+      fileChange(paths.wiringTest, null, wiringTest),
+      fileChange(paths.module, moduleSource, moduleEdit.next),
+      fileChange(
+        catalogPath,
+        previousCatalog,
+        addCatalogEntries(previousCatalog, workflowCatalog(names))
+      ),
+      ...locales2.changes,
+      fileChange(schemaPath, previousSchema, schema.next),
+      await stateChange(facts, feature)
+    ]),
+    problems: [],
+    skipped: locales2.skipped,
+    toTranslate: locales2.toTranslate,
+    nextSteps: nextSteps4({
+      names,
+      paths,
+      model,
+      migrates: schema.next !== previousSchema
+    }),
+    tests: [
+      isolationTestHint(feature, exportName),
+      {
+        kind: "unit",
+        path: `src/features/${feature}/services/commands/__tests__/${names.command}-command.test.ts`,
+        subjects: [exportName]
+      }
+    ],
+    generate: true,
+    wiringTest: paths.wiringTest
+  };
+}
+var workflowKind = {
+  name: "workflow",
+  usage: "workflow <feature> <name> [--model <Name>]",
+  positionals: ["feature", "name"],
+  options: { model: { type: "string" } },
+  async plan({ facts, positionals, values }) {
+    const [feature, name] = positionals;
+    const problems = [
+      await existingFeatureNameProblem(feature, facts),
+      kebabNameProblem("Workflow", name),
+      Object.hasOwn(facts.state.modules, WORKFLOWS_MODULE) ? null : `Module ${WORKFLOWS_MODULE} is not installed; run: ${GATO_COMMAND} add ${WORKFLOWS_MODULE}`
+    ].filter((problem) => problem !== null);
+    return problems.length > 0 ? { refused: problems } : planWorkflow(
+      facts,
+      workflowNames(feature, name),
+      values.model
+    );
+  }
+};
+
 // src/scaffold/kinds/index.ts
 var SCAFFOLD_KINDS = [
   featureKind,
@@ -32597,7 +33399,8 @@ var SCAFFOLD_KINDS = [
   pageKind,
   queryKind,
   commandKind,
-  mcpToolKind
+  mcpToolKind,
+  workflowKind
 ];
 
 // src/manifest/project-dir.ts

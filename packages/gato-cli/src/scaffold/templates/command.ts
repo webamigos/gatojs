@@ -196,34 +196,37 @@ function runProperty(
     : deleteRun(model, archivable, names);
 }
 
-export function commandProperties(input: {
-  feature: string;
-  name: string;
-  permission: string | null;
-  schema: string;
-  deniedCode: string;
-  invalidInputCode: string;
-  event: string | null;
-}): string {
+export function commandProperties(
+  input: {
+    feature: string;
+    name: string;
+    permission: string | null;
+    schema: string;
+    deniedCode: string;
+    invalidInputCode: string;
+    event: string | null;
+  },
+  indent = "  ",
+): string {
   const { feature, permission, event } = input;
   const key = `${feature}.${input.name}`;
+  const code = (property: string, value: string) =>
+    stringProperty(property, `"${value}"`, indent);
   return [
-    `  key: "${key}",`,
-    `  module: "${feature}",`,
-    '  access: "module",',
-    ...(permission === null
-      ? []
-      : [stringProperty("permission", `"${permission}"`)]),
-    `  input: ${input.schema},`,
-    stringProperty("failureCode", `"${key}-failed"`),
-    stringProperty("deniedCode", `"${input.deniedCode}"`),
+    `${indent}key: "${key}",`,
+    `${indent}module: "${feature}",`,
+    `${indent}access: "module",`,
+    ...(permission === null ? [] : [code("permission", permission)]),
+    `${indent}input: ${input.schema},`,
+    code("failureCode", `${key}-failed`),
+    code("deniedCode", input.deniedCode),
     firstFitting(
-      [`  invalidInputCode: () => "${input.invalidInputCode}",`],
-      `  invalidInputCode: () =>\n    "${input.invalidInputCode}",`,
+      [`${indent}invalidInputCode: () => "${input.invalidInputCode}",`],
+      `${indent}invalidInputCode: () =>\n${indent}  "${input.invalidInputCode}",`,
     ),
     ...(event === null
       ? []
-      : [arrayProperty("events", [JSON.stringify(event)])]),
+      : [arrayProperty("events", [JSON.stringify(event)], indent)]),
   ].join("\n");
 }
 

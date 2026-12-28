@@ -3,6 +3,8 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { REGION_FILES } from "../generate/targets.js";
 import type { ProjectFacts } from "./types.js";
 
+const WIRING_TEST_PATH =
+  /^src\/features\/[a-z][a-z0-9-]*\/__tests__\/[a-z][a-z0-9-]*-workflow\.test\.ts$/;
 const TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 export function isTestPath(path: string): boolean {
@@ -43,10 +45,15 @@ function toPosix(path: string): string {
   return path.split(sep).join("/");
 }
 
+function isWiringTest(path: string, wiringTest: string | undefined): boolean {
+  return path === wiringTest && WIRING_TEST_PATH.test(path);
+}
+
 function ownershipProblem(
   facts: ProjectFacts,
   candidates: readonly string[],
   path: string,
+  wiringTest: string | undefined,
 ): string | null {
   for (const candidate of candidates) {
     const owner = facts.gatoFiles.get(candidate);
@@ -59,7 +66,7 @@ function ownershipProblem(
     if (REGION_FILES.includes(candidate)) {
       return `Refusing to write a file with GatoJS regions: ${path} (run npx gato generate instead)`;
     }
-    if (isTestPath(candidate)) {
+    if (isTestPath(candidate) && !isWiringTest(candidate, wiringTest)) {
       return `Refusing to write a test file: ${path} (tests are written by the test-writer)`;
     }
   }
@@ -69,11 +76,7 @@ function ownershipProblem(
 export async function targetProblems(
   facts: ProjectFacts,
   path: string,
-  options?: { wiringTest?: string },
-): Promise<string[]>;
-export async function targetProblems(
-  facts: ProjectFacts,
-  path: string,
+  options: { wiringTest?: string } = {},
 ): Promise<string[]> {
   const projectDir = resolve(facts.projectDir);
   const absolute = resolve(projectDir, path);
@@ -95,6 +98,6 @@ export async function targetProblems(
     toPosix(relative(projectDir, absolute)),
     toPosix(realRelative),
   ];
-  const problem = ownershipProblem(facts, candidates, path);
+  const problem = ownershipProblem(facts, candidates, path, options.wiringTest);
   return problem === null ? [] : [problem];
 }

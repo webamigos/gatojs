@@ -8,6 +8,10 @@ import { firstFitting, indented, stringProperty } from "./print-width.js";
 
 const EVENTS_START = "export const events = defineEvents({";
 const EVENTS_END = "});";
+const TRANSITION_EVENT_IMPORT: NamedImport = {
+  name: "statusTransitionEvent",
+  from: "@/features/workflows/contracts/transition.schemas",
+};
 
 function emptyEntry(key: string): string {
   return firstFitting(
@@ -46,11 +50,13 @@ function eventEntry(
 export type EventSchema =
   { fields: Readonly<Record<string, string>> } | { shared: NamedImport };
 
-export function addEventSchema(
+type NamedEventSchema = { name: string } & EventSchema;
+
+function withEvent(
   previous: string | null,
-  input: { path: string; name: string } & EventSchema,
-): { next: string } | { problem: string } {
-  const { path, name } = input;
+  input: NamedEventSchema,
+): { next: string } | { refusal: "unreadable" | "declared" } {
+  const { name } = input;
   const key = `  ${JSON.stringify(name)}:`;
   const [entry, schemaImport] =
     "shared" in input
@@ -71,15 +77,49 @@ ${EVENTS_END}
   const start = lines.indexOf(EVENTS_START);
   const end = lines.indexOf(EVENTS_END, start);
   if (start === -1 || lines[end - 1]?.endsWith(",") !== true) {
-    return {
-      problem: `Cannot edit events in ${path}; add ${name} by hand`,
-    };
+    return { refusal: "unreadable" };
   }
   if (lines.slice(start, end).some((line) => line.startsWith(key))) {
-    return {
-      problem: `Event ${name} is already declared in ${path}; pass --event <name>`,
-    };
+    return { refusal: "declared" };
   }
   lines.splice(end, 0, entry);
   return { next: withImports(lines.join("\n"), [schemaImport]) };
+}
+
+export function addEventSchema(
+  previous: string | null,
+  input: { path: string } & NamedEventSchema,
+): { next: string } | { problem: string } {
+  const { path, name } = input;
+  const result = withEvent(previous, input);
+  if ("next" in result) {
+    return result;
+  }
+  return {
+    problem:
+      result.refusal === "declared"
+        ? `Event ${name} is already declared in ${path}; pass --event <name>`
+        : `Cannot edit events in ${path}; add ${name} by hand`,
+  };
+}
+
+export function addTransitionEvent(
+  previous: string | null,
+  { path, name }: { path: string; name: string },
+): { next: string } | { problem: string } {
+  const result = withEvent(previous, {
+    name,
+    shared: TRANSITION_EVENT_IMPORT,
+  });
+  if ("next" in result) {
+    return result;
+  }
+  return {
+    problem:
+      result.refusal === "declared"
+        ? `Event ${name} is already declared in ${path}; use another workflow name`
+        : `Cannot edit events in ${path}; add these lines by hand:
+${importLine(TRANSITION_EVENT_IMPORT)}
+  ${JSON.stringify(name)}: ${TRANSITION_EVENT_IMPORT.name},`,
+  };
 }

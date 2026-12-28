@@ -24,6 +24,10 @@ function sameRelation(a: SchemaRelation, b: SchemaRelation): boolean {
   return a.model === b.model && a.field === b.field;
 }
 
+function union(known: readonly string[], added: readonly string[]): string[] {
+  return [...new Set([...known, ...added])];
+}
+
 export function addManifestEntries(
   state: GatoState,
   feature: string,
@@ -37,12 +41,8 @@ export function addManifestEntries(
   if (entry === undefined) {
     throw new Error(`Feature ${feature} is not in projectModules`);
   }
-  const files = [...entry.manifest.files];
-  for (const file of add.files ?? []) {
-    if (!files.includes(file)) {
-      files.push(file);
-    }
-  }
+  const files = union(entry.manifest.files, add.files ?? []);
+  const requires = union(entry.manifest.requires, add.requires ?? []);
   const schemaRelations = [...entry.manifest.schemaRelations];
   for (const relation of add.schemaRelations ?? []) {
     if (!schemaRelations.some((known) => sameRelation(known, relation))) {
@@ -53,7 +53,9 @@ export function addManifestEntries(
     ...state,
     projectModules: {
       ...state.projectModules,
-      [feature]: { manifest: { ...entry.manifest, files, schemaRelations } },
+      [feature]: {
+        manifest: { ...entry.manifest, requires, files, schemaRelations },
+      },
     },
   };
 }

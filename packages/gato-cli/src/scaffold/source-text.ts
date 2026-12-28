@@ -23,6 +23,11 @@ export function withoutText(source: string): string {
   );
 }
 
+// WHY: only a use such as z.object is followed by a dot; every other place may bind the name.
+export function mayBind(source: string, name: string): boolean {
+  return new RegExp(`\\b${name}\\b(?!\\s*\\.)`).test(withoutText(source));
+}
+
 export function splitUntilClosed(
   code: string,
   start: number,
