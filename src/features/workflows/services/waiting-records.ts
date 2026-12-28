@@ -8,6 +8,8 @@ import type { WaitingRecord } from "../contracts/waiting.types";
 import type { Workflow, WorkflowTransition } from "../define-workflow";
 import type { RegisteredWorkflow } from "../register";
 import { approvalCount } from "./approval-count";
+import type { EnteredWindow } from "./digest-window";
+import { enteredConditions } from "./entered-conditions";
 import { loadApprovals, ownRecord, type Approvals } from "./load-approvals";
 import { offeredTransitions } from "./offered-transitions";
 import { registeredWorkflows } from "./registry";
@@ -22,7 +24,14 @@ import { actorRefusal, startsFrom } from "./transition-rules";
 const BLOCK_SIZE = 100;
 const MAX_RECORDS_READ = 500;
 
-interface WaitingRecords {
+export type { EnteredWindow };
+
+interface WaitingOptions {
+  limit: number;
+  enteredWithin?: EnteredWindow;
+}
+
+export interface WaitingRecords {
   rows: WaitingRecord[];
   limited: boolean;
   incomplete: boolean;
@@ -132,12 +141,22 @@ function checkedRecord(
 function waitingFilter(
   context: OrgContext,
   { workflow, where }: RegisteredWorkflow,
+  enteredWithin: EnteredWindow | undefined,
 ): WaitingFilter | null {
   const { organizationId, userId } = context;
   const statuses = statusesDecidedBy(context, workflow);
-  return statuses.length === 0
-    ? null
-    : { organizationId, statuses, narrowedBy: where?.({ userId }) ?? {} };
+  if (statuses.length === 0) {
+    return null;
+  }
+  const entered =
+    enteredWithin === undefined
+      ? []
+      : enteredConditions(workflow, enteredWithin);
+  return {
+    organizationId,
+    statuses,
+    narrowedBy: [where?.({ userId }) ?? {}, ...entered],
+  };
 }
 
 async function readWaiting(
@@ -175,7 +194,7 @@ async function readWaiting(
 async function waitingInWorkflow(
   context: OrgContext,
   entry: RegisteredWorkflow,
-  limit: number,
+  { limit, enteredWithin }: WaitingOptions,
 ): Promise<WaitingRecords> {
   const nothing = { rows: [], limited: false, incomplete: false };
   if (!canOpen(context, entry.workflow)) {
@@ -183,7 +202,7 @@ async function waitingInWorkflow(
   }
   let filter: WaitingFilter | null;
   try {
-    filter = waitingFilter(context, entry);
+    filter = waitingFilter(context, entry, enteredWithin);
   } catch (error) {
     logger.error("A workflow is left out of the waiting list", {
       code: "WORKFLOW_WAITING_FAILED",
@@ -205,11 +224,12 @@ function byWaitingTime(first: WaitingRecord, second: WaitingRecord): number {
 
 export async function waitingRecords(
   context: OrgContext,
-  { limit }: { limit: number },
+  options: WaitingOptions,
 ): Promise<WaitingRecords> {
+  const { limit } = options;
   const entries = await registeredWorkflows();
   const found = await Promise.all(
-    entries.map((entry) => waitingInWorkflow(context, entry, limit)),
+    entries.map((entry) => waitingInWorkflow(context, entry, options)),
   );
   const rows = found.flatMap((ofWorkflow) => ofWorkflow.rows);
   return {

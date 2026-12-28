@@ -1,4 +1,34 @@
 {
   "stability": "experimental",
-  "description": "Statuses and transitions of a record, described in code, with a history of every change"
+  "description": "Statuses and transitions of a record, described in code, with a history of every change",
+  "events": {
+    "workflows.waiting-mail-changed": {
+      "stability": "experimental",
+      "description": "A person turned the mail about waiting records on or off for themselves in the organization; carries only the new setting"
+    }
+  },
+  "commands": {
+    "workflows.set-waiting-mail": {
+      "stability": "experimental",
+      "description": "Turn the mail about waiting records on or off for the signed-in member in the active organization"
+    }
+  },
+  "jobs": {
+    "workflows.waiting-digest": {
+      "stability": "experimental",
+      "description": "Queues one mail per member with the records that started to wait since the last mail and the reminders that are due"
+    }
+  },
+  "schedules": {
+    "workflows.waiting-digest-daily": {
+      "stability": "experimental",
+      "description": "Runs workflows.waiting-digest at 8:00 on working days in the organization's timezone, off by default"
+    }
+  },
+  "emails": {
+    "workflows.waiting-digest": {
+      "stability": "experimental",
+      "description": "Lists up to 10 records that wait for the person, with links and the number of the others"
+    }
+  }
 }

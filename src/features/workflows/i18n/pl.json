@@ -7,7 +7,9 @@
     "reason-too-long": "Powód może mieć najwyżej 1000 znaków",
     "already-approved": "Już to zatwierdzono z Twojego konta",
     "approval-not-needed": "Twoje zatwierdzenie nie jest tu potrzebne",
-    "record-changed": "Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie"
+    "record-changed": "Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie",
+    "mail-setting-failed": "Nie udało się zapisać ustawienia",
+    "mail-setting-members-only": "Ten e-mail dostają tylko członkowie tej organizacji"
   },
   "change-status": "Zmień status",
   "change-status-of": "Zmień status: {record}",
@@ -35,5 +37,17 @@
   "waiting-status": "Status",
   "waiting-since": "Czeka od",
   "waiting-limited": "Pokazano najstarsze rekordy. Może być ich więcej",
-  "waiting-incomplete": "Nie udało się wczytać części rekordów, więc ta lista jest niepełna."
+  "waiting-incomplete": "Nie udało się wczytać części rekordów, więc ta lista jest niepełna.",
+  "waiting-mail": "Wysyłaj mi e-mail, gdy czeka coś nowego",
+  "emails": {
+    "waiting-digest": {
+      "subject": "{count, plural, one {# rekord czeka na Ciebie} few {# rekordy czekają na Ciebie} many {# rekordów czeka na Ciebie} other {# rekordu czeka na Ciebie}}",
+      "subject-limited": "Rekordy czekają na Ciebie",
+      "days": "{days, plural, =0 {od dziś} one {od # dnia} other {od # dni}}",
+      "more": "i jeszcze {count}",
+      "more-limited": "Może być ich więcej",
+      "incomplete": "Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić.",
+      "cta": "Otwórz listę"
+    }
+  }
 }
