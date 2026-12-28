@@ -1,8 +1,13 @@
 "use client";
 
-import { useId, type ReactNode, type RefObject, type SubmitEvent } from "react";
-import { useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import {
+  useState,
+  type ReactNode,
+  type RefObject,
+  type SubmitEvent,
+} from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,25 +17,28 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FormError, FormField, FormLabel } from "@/components/ui/form";
-import { Textarea } from "@/components/ui/textarea";
 import { BusyButton } from "@/shared/components/busy-button";
 import type { TransitionView } from "../contracts/status-view.types";
-import {
-  checkTransitionReason,
-  REASON_MAX_LENGTH,
-} from "../contracts/transition-reason";
+import { checkTransitionReason } from "../contracts/transition-reason";
+import type { TransitionInput } from "../contracts/transition.schemas";
+import { initialValue, sentValues, type FieldProblem } from "./field-values";
+import { ReasonField } from "./reason-field";
+import { TransitionFields, type TransitionAnswer } from "./transition-fields";
+import type { TransitionForm } from "./transition-forms";
+
+type ConfirmedAnswer = Pick<TransitionInput, "reason" | "values">;
 
 interface TransitionReasonDialogProps {
   transition: TransitionView;
   title: string;
   recordLabel?: string;
   summary: ReactNode;
+  form: TransitionForm | null;
   open: boolean;
   busy: boolean;
   menuButton: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
-  onConfirm: (reason: string | null) => Promise<void>;
+  onConfirm: (answer: ConfirmedAnswer) => Promise<void>;
 }
 
 export function TransitionReasonDialog({
@@ -38,6 +46,7 @@ export function TransitionReasonDialog({
   title,
   recordLabel,
   summary,
+  form: CustomForm,
   open,
   busy,
   menuButton,
@@ -45,28 +54,36 @@ export function TransitionReasonDialog({
   onConfirm,
 }: TransitionReasonDialogProps) {
   const t = useTranslations("workflows");
-  const te = useTranslations("core.errors");
-  const fieldId = useId();
-  const errorId = useId();
+  const locale = useLocale();
+  const { fields = [] } = transition;
   const {
     register,
     handleSubmit,
     control,
     formState: { errors },
-  } = useForm({ defaultValues: { reason: "" } });
-  const reasonLength = useWatch({ control, name: "reason" }).trim().length;
-  const errorCode = errors.reason?.message;
+  } = useForm<TransitionAnswer>({
+    defaultValues: { reason: "", fields: fields.map(initialValue) },
+  });
+  const [customValues, setCustomValues] = useState<Record<string, unknown>>({});
   const rule = transition.reason ?? undefined;
 
-  const messages = new Map([
-    ["workflows.reason-required", t("errors.reason-required")],
-    ["workflows.reason-too-long", t("errors.reason-too-long")],
-  ]);
+  function valuesOf(answer: TransitionAnswer): ConfirmedAnswer {
+    if (CustomForm !== null) {
+      return { values: customValues };
+    }
+    return fields.length > 0
+      ? { values: sentValues(fields, answer.fields, locale) }
+      : {};
+  }
 
-  async function submit({ reason: text }: { reason: string }): Promise<void> {
-    const checked = checkTransitionReason(rule, text);
+  async function submit(answer: TransitionAnswer): Promise<void> {
+    const checked = checkTransitionReason(rule, answer.reason);
     if ("reason" in checked) {
-      await onConfirm(checked.reason);
+      const { reason } = checked;
+      await onConfirm({
+        ...(reason !== null && { reason }),
+        ...valuesOf(answer),
+      });
     }
   }
 
@@ -101,37 +118,29 @@ export function TransitionReasonDialog({
           </DialogHeader>
           <div className="space-y-4 py-4">
             {summary && <div className="text-sm wrap-anywhere">{summary}</div>}
-            {transition.reason !== null && (
-              <FormField>
-                <FormLabel
-                  htmlFor={fieldId}
-                  required={transition.reason === "required"}
-                >
-                  {t("reason-label")}
-                </FormLabel>
-                <Textarea
-                  id={fieldId}
-                  className="max-h-60 wrap-anywhere"
-                  aria-required={transition.reason === "required"}
-                  aria-invalid={errorCode !== undefined}
-                  aria-describedby={errorCode && errorId}
-                  {...register("reason", {
-                    validate: (text) => {
-                      const checked = checkTransitionReason(rule, text);
-                      return "code" in checked ? checked.code : true;
-                    },
-                  })}
-                />
-                <div className="flex justify-between gap-2">
-                  <FormError id={errorId}>
-                    {errorCode &&
-                      (messages.get(errorCode) ?? te("invalid-input"))}
-                  </FormError>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {reasonLength}/{REASON_MAX_LENGTH}
-                  </span>
-                </div>
-              </FormField>
+            <TransitionFields
+              fields={fields}
+              problems={fields.map(
+                (_field, index) =>
+                  errors.fields?.[index]?.message as FieldProblem | undefined,
+              )}
+              register={register}
+              control={control}
+            />
+            {CustomForm !== null && (
+              <CustomForm
+                values={customValues}
+                onChange={setCustomValues}
+                disabled={busy}
+              />
+            )}
+            {rule !== undefined && (
+              <ReasonField
+                rule={rule}
+                errorCode={errors.reason?.message}
+                register={register}
+                control={control}
+              />
             )}
           </div>
           <DialogFooter>

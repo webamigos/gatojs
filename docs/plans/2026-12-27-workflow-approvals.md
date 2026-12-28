@@ -700,7 +700,7 @@ The codes `workflows.history-exists` and `workflows.import-invalid` are for the 
 
 ## T12. Screens: fields, kept values, imported rows
 
-**Branch** `feat/workflow-transition-fields` · Depends on: T3, T11 · Status: todo · M · D21, D22, D25
+**Branch** `feat/workflow-transition-input`, together with T11 · Depends on: T3, T11 · Status: done except behavior 13 (imported rows), which comes with `importStatusHistory` · M · D21, D22, D25
 
 Versions: `workflows` patch.
 
@@ -734,6 +734,19 @@ Seams:
 - Values cleared after a refusal; empty text sent as `""`; the local check skipped.
 - Kept values shown without the check of the organization; the date formatted in the timezone of the server.
 - The person who ran the import shown as the author.
+
+### Decisions made in T12
+
+- **Texts on the server.** Labels, options and kept values are translated and formatted in the queries. The browser never gets the schema, and a page never gets the raw `kept_values`.
+- **One dialog.** The fields come first, the reason after them. Both are checked at once, and the focus goes to the first wrong field.
+- **A date in the history is a day, not a moment.** It is formatted in UTC ("Mar 5, 2027") and does not follow the timezone of the organization.
+- **A half-typed date** shows "Check this value", also in an optional field. The browser gives an empty text for it, so without `validity.badInput` it would be dropped without a word.
+- **A number is a text input** with only the decimal separator of the page language: `1,234` is refused in English instead of guessed. A number too large to be exact is refused too.
+- **A checkbox** is never marked as required, and an untouched one sends `false`: no is an answer.
+- **Text is trimmed**, and an empty optional field sends no key.
+- **A forgotten custom form** throws in development and hides the action in production, so the other actions of the page keep working.
+- **Order in the history:** the order of the definition, then the fields that it no longer has, with their raw names.
+
 
 ## T13. Trial: a short `AGENTS.md` inside the module
 
@@ -798,6 +811,9 @@ Seams:
 
 - One transition cannot have both `input` and `approvals`.
 - The menu and "Waiting for me" do not know the result of `check`.
+- The dialog knows only what is required, the lengths, and an inclusive `min` and `max` of a number. A whole number, `positive()` and other exclusive limits, a pattern, a checkbox that must be checked and the limits of a date are checked on the server and come back as a toast that does not name the field. The engine could describe whole numbers and date limits later.
+- A default of the schema is applied by the server, but the dialog does not show it: the field is empty and optional.
+- A date from a `form: "custom"` is shown in the history as it was saved, and a list or an object as JSON, because the definition has no kind for them.
 - **Order of locks.** A project that approves and edits the same record in its own transaction must approve first and edit the row after it (`restartWaiting` is an edit too). In the other order this transaction and another approval can wait for each other. Postgres then stops one of them, and that person gets a general failure and must try again.
 - **The `since` column** needs `@db.Timestamptz` with its full precision (microseconds). A column with less precision, such as `@db.Timestamptz(0)`, rounds the date.
 - **Isolation level.** The engine expects the default of Postgres, READ COMMITTED. Under REPEATABLE READ the second of two approvals does not see the first one, so a record can stay waiting with all places filled.
