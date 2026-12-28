@@ -18,7 +18,7 @@ export interface UploadOrigin {
   >;
 }
 
-function isJob(
+export function isJob(
   context: ServerUploadContext,
 ): context is OrganizationJobContext {
   return Object.hasOwn(context, "jobId");

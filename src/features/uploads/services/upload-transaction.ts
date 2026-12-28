@@ -17,18 +17,17 @@ export function isDryRun(): boolean {
 export async function inUploadTransaction<T>(
   callerTx: UploadTransaction | undefined,
   work: (tx: UploadTransaction) => Promise<T>,
-  options?: { timeout: number },
 ): Promise<T> {
   if (callerTx !== undefined) {
     return work(callerTx);
   }
   if (!isDryRun()) {
-    return prisma.$transaction(work, options);
+    return prisma.$transaction(work);
   }
   try {
     return await prisma.$transaction(async (tx) => {
       throw new DryRunEnd(await work(tx));
-    }, options);
+    });
   } catch (error) {
     if (error instanceof DryRunEnd) {
       return error.result as T;

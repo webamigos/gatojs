@@ -8,6 +8,7 @@ import { readOrgContextForApi } from "./api-org-context";
 import { openStoredObject, type StoredUpload } from "./stored-object";
 import {
   downloadHeaders,
+  organizationScope,
   type StoredObjectStream,
 } from "@/features/storage/api";
 
@@ -27,7 +28,7 @@ async function openOrganizationObject(
     return null;
   }
   return runInRequestOrganization(access.context, () =>
-    openStoredObject(upload),
+    openStoredObject(organizationScope(upload), upload),
   );
 }
 
@@ -46,7 +47,7 @@ export async function readUploadForDownload(
   }
   const isPublic = upload.visibility === "PUBLIC";
   const stored = isPublic
-    ? await openStoredObject(upload)
+    ? await openStoredObject(organizationScope(upload), upload)
     : await openOrganizationObject(upload);
   if (!stored) {
     return NOT_FOUND;

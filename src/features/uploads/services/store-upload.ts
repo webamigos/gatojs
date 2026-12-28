@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   organizationScope,
   putObject,
@@ -34,8 +35,6 @@ import {
   validateUpload,
 } from "./validate-upload";
 
-const OWN_ID_TIMEOUT_MS = 10 * 60 * 1000;
-
 const REFUSAL_CODES: Record<UploadRefusal["error"], SaveUploadErrorCode> = {
   empty: "uploads.empty",
   too_large: "uploads.too-large",
@@ -46,7 +45,8 @@ type AcceptedType = Extract<UploadValidation, { ok: true }>;
 type Refused = Extract<SaveUploadResult, { ok: false }>;
 type Recorded = Extract<SaveUploadResult, { ok: true }>;
 
-export interface IncomingUpload {
+interface IncomingUpload {
+  id?: string;
   fileName: string;
   purpose: string;
   content: UploadContent;
@@ -144,9 +144,15 @@ async function checkContent(
     : refused(REFUSAL_CODES[type.error]);
 }
 
+// WHY: an id from the caller can come back after a deletion or a rollback, and then the key of the
+// older file must not be the key of the new one.
+function objectOf({ id: ownId }: IncomingUpload): { id: string; name: string } {
+  const id = ownId ?? newId();
+  return { id, name: ownId === undefined ? id : `${id}-${randomUUID()}` };
+}
+
 async function prepareUpload(
   { organizationId }: ServerUploadContext,
-  id: string,
   incoming: IncomingUpload,
   signal?: AbortSignal,
 ): Promise<PreparedUpload | Refused> {
@@ -182,7 +188,8 @@ async function prepareUpload(
     return object;
   }
   const scope = organizationScope({ organizationId });
-  const key = storageKey(scope, purpose.key, `${id}.${object.extension}`);
+  const { id, name } = objectOf(incoming);
+  const key = storageKey(scope, purpose.key, `${name}.${object.extension}`);
   const { fileName } = incoming;
   return { id, organizationId, key, purpose, fileName, object };
 }
@@ -273,25 +280,23 @@ async function announceIn(
   };
 }
 
-function logFailedRecord(
-  { id, organizationId }: PreparedUpload,
-  error: unknown,
-): void {
-  logger.error("upload record create failed", {
-    organizationId,
-    uploadId: id,
-    err: error,
-  });
-}
-
-async function announceOwnCommit(
-  result: SaveUploadResult,
-  callerTx: UploadTransaction | undefined,
+async function recordIn(
+  tx: UploadTransaction,
+  context: ServerUploadContext,
+  upload: PreparedUpload,
+  hasOwnId: boolean,
 ): Promise<SaveUploadResult> {
-  if (result.ok && callerTx === undefined) {
-    await result.afterCommit();
+  const origin = await resolveUploadOrigin(tx, context);
+  const data = rowOf(upload, origin);
+  if (!hasOwnId) {
+    await tx.upload.create({ data });
+    return announceIn(tx, upload, origin);
   }
-  return result;
+  // WHY: a unique error would break the transaction of the caller.
+  const { count } = await tx.upload.createMany({ data, skipDuplicates: true });
+  return count === 0
+    ? refused("uploads.exists")
+    : announceIn(tx, upload, origin);
 }
 
 export async function storeUpload(
@@ -299,7 +304,7 @@ export async function storeUpload(
   { signal, beforeRecord, ...incoming }: RequestedUpload,
   callerTx?: UploadTransaction,
 ): Promise<SaveUploadResult> {
-  const upload = await prepareUpload(context, newId(), incoming, signal);
+  const upload = await prepareUpload(context, incoming, signal);
   if ("ok" in upload) {
     return upload;
   }
@@ -313,79 +318,27 @@ export async function storeUpload(
     await removeWrittenObject(upload);
     throw error;
   }
-  let recorded: Recorded;
+  let recorded: SaveUploadResult;
   try {
-    recorded = await inUploadTransaction(callerTx, async (tx) => {
-      const origin = await resolveUploadOrigin(tx, context);
-      await tx.upload.create({ data: rowOf(upload, origin) });
-      return announceIn(tx, upload, origin);
-    });
-  } catch (error) {
-    logFailedRecord(upload, error);
-    if (callerTx !== undefined) {
-      throw error;
-    }
-    await removeWrittenObject(upload);
-    return refused("uploads.storage-failed");
-  }
-  return announceOwnCommit(recorded, callerTx);
-}
-
-// WHY: the key follows from the id, so two saves with one id would write the same object. The
-// row comes first: its unique id makes the second save wait, and then answer uploads.exists.
-export async function storeUploadWithId(
-  context: ServerUploadContext,
-  { id, ...incoming }: IncomingUpload & { id: string },
-  callerTx?: UploadTransaction,
-): Promise<SaveUploadResult> {
-  const upload = await prepareUpload(context, id, incoming);
-  if ("ok" in upload) {
-    return upload;
-  }
-  let result: SaveUploadResult;
-  try {
-    result = await inUploadTransaction(
-      callerTx,
-      (tx) => claimAndWrite(tx, context, upload, callerTx === undefined),
-      { timeout: OWN_ID_TIMEOUT_MS },
+    recorded = await inUploadTransaction(callerTx, (tx) =>
+      recordIn(tx, context, upload, incoming.id !== undefined),
     );
   } catch (error) {
-    logFailedRecord(upload, error);
+    logger.error("upload record create failed", {
+      organizationId: upload.organizationId,
+      uploadId: upload.id,
+      err: error,
+    });
     // WHY: an error result would let the caller commit a row that nobody was told about.
     if (callerTx !== undefined) {
       throw error;
     }
-    return refused("uploads.storage-failed");
+    recorded = refused("uploads.storage-failed");
   }
-  return announceOwnCommit(result, callerTx);
-}
-
-async function claimAndWrite(
-  tx: UploadTransaction,
-  context: ServerUploadContext,
-  upload: PreparedUpload,
-  ownTransaction: boolean,
-): Promise<SaveUploadResult> {
-  const { id, organizationId } = upload;
-  const origin = await resolveUploadOrigin(tx, context);
-  const { count } = await tx.upload.createMany({
-    data: [rowOf(upload, origin)],
-    skipDuplicates: true,
-  });
-  if (count === 0) {
-    return refused("uploads.exists");
+  if (!recorded.ok) {
+    await removeWrittenObject(upload);
+  } else if (callerTx === undefined) {
+    await recorded.afterCommit();
   }
-  const failedWrite = await writeObject(upload);
-  if (failedWrite) {
-    await tx.upload.deleteMany({ where: { id, organizationId } });
-    return failedWrite;
-  }
-  try {
-    return await announceIn(tx, upload, origin);
-  } catch (error) {
-    if (ownTransaction) {
-      await removeWrittenObject(upload);
-    }
-    throw error;
-  }
+  return recorded;
 }

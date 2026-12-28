@@ -3,7 +3,6 @@ import {
   deleteObject,
   InvalidStorageKeyError,
   openObject,
-  organizationScope,
   StorageScopeError,
   type StorageScope,
   type StoredObjectStream,
@@ -49,10 +48,11 @@ export function isKeyInScope(
 }
 
 export async function openStoredObject(
+  scope: StorageScope,
   upload: StoredUpload,
 ): Promise<StoredObjectStream | null> {
   try {
-    return await openObject(organizationScope(upload), upload.key);
+    return await openObject(scope, upload.key);
   } catch (error) {
     if (isRejectedKey(upload, error)) {
       return null;
