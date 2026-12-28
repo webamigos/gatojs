@@ -39,7 +39,7 @@ describe("the versions of the user events release", () => {
   it.each([
     ["audit-logs", ">=0.92.0"],
     ["api-keys", ">=0.102.0"],
-    ["uploads", ">=0.93.0"],
+    ["uploads", ">=0.106.0"],
     ["storage", ">=0.93.0"],
     ["jobs", ">=0.104.0"],
     ["legal", ">=0.91.2"],
