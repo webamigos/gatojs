@@ -17,7 +17,7 @@ function importedNames(source: string): string[] {
   return [...source.matchAll(IMPORT_SPECIFIERS)].flatMap(([, specifiers]) =>
     specifiers
       .split(",")
-      .map((specifier) => specifier.trim().replace(/^type /, ""))
+      .flatMap((specifier) => specifier.trim().split(" ").slice(-1))
       .filter((name) => name !== ""),
   );
 }

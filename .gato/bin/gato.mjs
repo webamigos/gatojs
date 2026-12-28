@@ -29685,6 +29685,30 @@ async function runNew(input2) {
   return outcome;
 }
 
+// src/scaffold/identifiers.ts
+import { Script } from "node:vm";
+var IMPORT_SPECIFIERS = /^import (?:type )?\{([^}]*)\} from /gm;
+var DECLARATION = /^(?:export )?(?:async )?(?:const|function|type) (\w+)/gm;
+function isDeclarable(name) {
+  try {
+    new Script(`"use strict"; async () => { let ${name}; };`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+function importedNames(source) {
+  return [...source.matchAll(IMPORT_SPECIFIERS)].flatMap(
+    ([, specifiers]) => specifiers.split(",").flatMap((specifier) => specifier.trim().split(" ").slice(-1)).filter((name) => name !== "")
+  );
+}
+function topLevelNames(source) {
+  return [
+    ...importedNames(source),
+    ...[...source.matchAll(DECLARATION)].map(([, name]) => name)
+  ];
+}
+
 // src/scaffold/templates/print-width.ts
 var PRINT_WIDTH = 80;
 function fitsPrintWidth(text) {
@@ -30957,41 +30981,13 @@ async function planArchiveDefinition(projectDir2, input2) {
   };
 }
 
-// src/scaffold/identifiers.ts
-import { Script } from "node:vm";
-var IMPORT_SPECIFIERS = /^import (?:type )?\{([^}]*)\} from /gm;
-var DECLARATION = /^(?:export )?(?:async )?(?:const|function|type) (\w+)/gm;
-function isDeclarable(name) {
-  try {
-    new Script(`"use strict"; async () => { let ${name}; };`);
-    return true;
-  } catch {
-    return false;
-  }
-}
-function importedNames(source) {
-  return [...source.matchAll(IMPORT_SPECIFIERS)].flatMap(
-    ([, specifiers]) => specifiers.split(",").map((specifier) => specifier.trim().replace(/^type /, "")).filter((name) => name !== "")
-  );
-}
-function topLevelNames(source) {
-  return [
-    ...importedNames(source),
-    ...[...source.matchAll(DECLARATION)].map(([, name]) => name)
-  ];
-}
-
 // src/scaffold/kinds/command-name.ts
 var COMMAND_PARAMETERS = ["input", "confirmation"];
 function commandNameProblem(request, generated) {
   const { feature, name, kind } = request;
-  const { model, source, namesNextToSchema } = generated;
+  const { model, names: generatedNames } = generated;
   const constant = camelCase(name);
-  const names = [
-    ...topLevelNames(source),
-    ...COMMAND_PARAMETERS,
-    ...namesNextToSchema
-  ];
+  const names = [...generatedNames, ...COMMAND_PARAMETERS];
   const taken = isDeclarable(constant) ? names.find((used, index) => names.indexOf(used) !== index) : constant;
   if (taken === void 0) {
     return null;
@@ -31137,8 +31133,7 @@ async function planArchiveCommand(facts, request) {
   });
   const nameProblem = commandNameProblem(request, {
     model,
-    source: template,
-    namesNextToSchema: []
+    names: topLevelNames(template)
   });
   if (nameProblem !== null) {
     return { problems: [nameProblem] };
@@ -31191,8 +31186,7 @@ async function planRowCommand(facts, request) {
   });
   const nameProblem = commandNameProblem(request, {
     model,
-    source: template,
-    namesNextToSchema: [ID_SCHEMA_IMPORT.name]
+    names: [...topLevelNames(template), ID_SCHEMA_IMPORT.name]
   });
   if (nameProblem !== null) {
     return { problems: [nameProblem] };

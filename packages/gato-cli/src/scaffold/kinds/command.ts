@@ -1,5 +1,6 @@
 import { GATO_COMMAND } from "../../cli.js";
 import { MAX_DESCRIPTION_LENGTH } from "../../generate/extension-points.js";
+import { topLevelNames } from "../identifiers.js";
 import { addCommandKey, commandKeyProblem } from "../module-file.js";
 import {
   commandEventName,
@@ -281,8 +282,7 @@ async function planArchiveCommand(
   });
   const nameProblem = commandNameProblem(request, {
     model,
-    source: template,
-    namesNextToSchema: [],
+    names: topLevelNames(template),
   });
   if (nameProblem !== null) {
     return { problems: [nameProblem] };
@@ -343,8 +343,7 @@ async function planRowCommand(
   });
   const nameProblem = commandNameProblem(request, {
     model,
-    source: template,
-    namesNextToSchema: [ID_SCHEMA_IMPORT.name],
+    names: [...topLevelNames(template), ID_SCHEMA_IMPORT.name],
   });
   if (nameProblem !== null) {
     return { problems: [nameProblem] };
