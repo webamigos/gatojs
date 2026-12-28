@@ -1,7 +1,10 @@
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { migrateCliDependency } from "../cli-dependency.js";
+import {
+  cliVersionForUpdate,
+  migrateCliDependency,
+} from "../cli-dependency.js";
 
 describe("migrateCliDependency (M4)", () => {
   it("raises a range that excludes the running version to a caret on it", () => {
@@ -375,4 +378,64 @@ describe("migrateCliDependency (M4)", () => {
       changed: false,
     });
   });
+});
+
+describe("cliVersionForUpdate", () => {
+  it.each([
+    ["0.47.1", "0.48.0", "0.48.0"],
+    ["0.47.1", "0.47.2", "0.47.2"],
+    ["0.47.1", "1.0.0", "1.0.0"],
+    ["0.9.0", "0.10.0", "0.10.0"],
+    ["0.48.0", "0.47.1", "0.48.0"],
+    ["0.10.0", "0.9.0", "0.10.0"],
+    ["1.0.0", "0.48.0", "1.0.0"],
+    ["0.47.1", "0.47.1", "0.47.1"],
+  ])(
+    "for the running %s and the target %s is %s",
+    (running, target, expected) => {
+      expect(
+        cliVersionForUpdate(
+          running,
+          `{ "name": "gato-cli", "version": "${target}" }`,
+        ),
+      ).toBe(expected);
+    },
+  );
+
+  it.each([
+    ["there is no file", null],
+    ["the file is empty", ""],
+    ["the file is not JSON", "{ version: 0.48.0 }"],
+    ["the file is a list", '["0.48.0"]'],
+    ["the file is null", "null"],
+    ["there is no version", '{ "name": "gato-cli" }'],
+    ["the version is a number", '{ "version": 1 }'],
+    ["the version is a prerelease", '{ "version": "0.48.0-beta.1" }'],
+    ["the version has two parts", '{ "version": "0.48" }'],
+    ["the version has a prefix", '{ "version": "v0.48.0" }'],
+  ])("is the running version when %s in the target", (_name, target) => {
+    expect(cliVersionForUpdate("0.47.1", target)).toBe("0.47.1");
+  });
+
+  it.each(["dev", "0.0.0-test"])(
+    "stays the running version %s, which is not x.y.z",
+    (running) => {
+      expect(cliVersionForUpdate(running, '{ "version": "0.48.0" }')).toBe(
+        running,
+      );
+    },
+  );
+
+  const part = fc.integer({ min: 0, max: 120 });
+
+  test.prop([fc.tuple(part, part, part), fc.tuple(part, part, part)])(
+    "is one of the two versions, and the same one when they change places",
+    (first, second) => {
+      const [a, b] = [first.join("."), second.join(".")];
+      const chosen = cliVersionForUpdate(a, `{ "version": "${b}" }`);
+
+      expect([a, b]).toContain(chosen);
+      expect(cliVersionForUpdate(b, `{ "version": "${a}" }`)).toBe(chosen);
+    },
+  );
 });

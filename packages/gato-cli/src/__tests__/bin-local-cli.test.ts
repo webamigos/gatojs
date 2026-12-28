@@ -204,6 +204,47 @@ describe("the bundled CLI: update in a project without gato-cli", () => {
   });
 });
 
+describe("the bundled CLI: update to a GatoJS version with a newer CLI", () => {
+  async function kitWithNewerCli(): Promise<string> {
+    return makeTaggedKit(async (kitDir) => {
+      await bundleCli({
+        outfile: join(kitDir, ".gato/bin/gato.mjs"),
+        distribution: "bundle",
+        version: "0.43.0",
+      });
+      await mkdir(join(kitDir, "packages/gato-cli"), { recursive: true });
+      await writeFile(
+        join(kitDir, "packages/gato-cli/package.json"),
+        '{ "name": "gato-cli", "version": "0.43.0" }\n',
+      );
+    });
+  }
+
+  it.each([
+    ["it hands over to the target bundle", false],
+    ["it updates by itself with --from-source", true],
+  ])("asks for the newer gato-cli when %s", async (_name, byItself) => {
+    const kitDir = await kitWithNewerCli();
+    dir = await createProjectFromTag(kitDir, "app", []);
+    const outcome = await cli([
+      "update",
+      "0.2.0",
+      ...(byItself ? ["--from-source", kitDir] : []),
+      "--source",
+      kitDir,
+      "--no-install",
+    ]);
+    expect(outcome.code, outcome.stderr).toBe(0);
+    const packageJson = JSON.parse(
+      await readFile(join(dir, "package.json"), "utf8"),
+    ) as { devDependencies: Record<string, string> };
+    expect(packageJson.devDependencies).toEqual({ "gato-cli": "^0.43.0" });
+    expect(outputLines(outcome)).toContain(
+      "Run npm install: package.json now asks for gato-cli ^0.43.0 and package-lock.json does not yet",
+    );
+  });
+});
+
 describe("the bundled CLI: update that merges package.json", () => {
   const RESOLVE_LINE =
     "Resolve the conflicts, then run: npm run gato -- generate && npm install";
