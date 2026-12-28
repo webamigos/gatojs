@@ -367,6 +367,7 @@ describe("generate", () => {
         "export const mailTransportDescriptors: never[] = [];",
         "export const signupFieldDefinitions: never[] = [];",
         "export const signupHandlers: never[] = [];",
+        "export const moduleWorkflows: never[] = [];",
         "export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };",
         "export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {",
         '  pl: () => import("@/app/messages/pl.json").then((m) => m.default),',

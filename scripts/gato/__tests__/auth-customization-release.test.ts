@@ -41,9 +41,9 @@ describe("the versions of the auth customization release", () => {
     );
   });
 
-  it("declares gatoFormat 27 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(27);
-    expect(json(".gato/state.json").gatoFormat).toBe(27);
+  it("declares gatoFormat 28 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(28);
+    expect(json(".gato/state.json").gatoFormat).toBe(28);
   });
 
   it("records core 0.105.1 and legal 0.3.3 in the repository's state", () => {

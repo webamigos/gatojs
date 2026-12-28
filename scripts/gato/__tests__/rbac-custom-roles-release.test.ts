@@ -40,9 +40,9 @@ describe("the versions of the custom organization roles release", () => {
     );
   });
 
-  it("declares gatoFormat 27 in gato/gato.json and in .gato/state.json", () => {
-    expect(json("gato/gato.json").gatoFormat).toBe(27);
-    expect(json(".gato/state.json").gatoFormat).toBe(27);
+  it("declares gatoFormat 28 in gato/gato.json and in .gato/state.json", () => {
+    expect(json("gato/gato.json").gatoFormat).toBe(28);
+    expect(json(".gato/state.json").gatoFormat).toBe(28);
   });
 
   it("has @gatojs/env at 0.11.1", () => {
