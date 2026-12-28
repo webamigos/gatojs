@@ -11,6 +11,7 @@ import { emitEvent } from "@/shared/lib/events";
 import { newId } from "@/shared/lib/ids";
 import { logger } from "@/shared/lib/logger";
 import type { ModuleUploadPurpose } from "@/shared/lib/modules/define-module";
+import { prisma } from "@/shared/lib/prisma";
 import type {
   SaveUploadErrorCode,
   SaveUploadResult,
@@ -299,6 +300,74 @@ async function recordIn(
     : announceIn(tx, upload, origin);
 }
 
+async function isRecorded({
+  id,
+  key,
+  organizationId,
+}: PreparedUpload): Promise<boolean> {
+  const row = await prisma.upload.findFirst({
+    where: { id, key, organizationId },
+    select: { id: true },
+  });
+  return row !== null;
+}
+
+// WHY: the connection can break after Postgres has committed and before it answers. Then the row
+// exists, and it must keep its file.
+async function resultOfUnclearCommit(
+  upload: PreparedUpload,
+  built: Recorded,
+): Promise<SaveUploadResult> {
+  try {
+    if (await isRecorded(upload)) {
+      return built;
+    }
+  } catch (error) {
+    logger.error("upload row could not be checked, so its file stays", {
+      organizationId: upload.organizationId,
+      uploadId: upload.id,
+      err: error,
+    });
+    return refused("uploads.storage-failed");
+  }
+  await removeWrittenObject(upload);
+  return refused("uploads.storage-failed");
+}
+
+async function recordUpload(
+  context: ServerUploadContext,
+  upload: PreparedUpload,
+  hasOwnId: boolean,
+  callerTx: UploadTransaction | undefined,
+): Promise<SaveUploadResult> {
+  let built: SaveUploadResult | undefined;
+  let result: SaveUploadResult;
+  try {
+    result = await inUploadTransaction(callerTx, async (tx) => {
+      built = await recordIn(tx, context, upload, hasOwnId);
+      return built;
+    });
+  } catch (error) {
+    logger.error("upload record create failed", {
+      organizationId: upload.organizationId,
+      uploadId: upload.id,
+      err: error,
+    });
+    // WHY: an error result would let the caller commit a row that nobody was told about.
+    if (callerTx !== undefined) {
+      throw error;
+    }
+    if (built?.ok) {
+      return resultOfUnclearCommit(upload, built);
+    }
+    result = refused("uploads.storage-failed");
+  }
+  if (!result.ok) {
+    await removeWrittenObject(upload);
+  }
+  return result;
+}
+
 export async function storeUpload(
   context: ServerUploadContext,
   { signal, beforeRecord, ...incoming }: RequestedUpload,
@@ -318,27 +387,14 @@ export async function storeUpload(
     await removeWrittenObject(upload);
     throw error;
   }
-  let recorded: SaveUploadResult;
-  try {
-    recorded = await inUploadTransaction(callerTx, (tx) =>
-      recordIn(tx, context, upload, incoming.id !== undefined),
-    );
-  } catch (error) {
-    logger.error("upload record create failed", {
-      organizationId: upload.organizationId,
-      uploadId: upload.id,
-      err: error,
-    });
-    // WHY: an error result would let the caller commit a row that nobody was told about.
-    if (callerTx !== undefined) {
-      throw error;
-    }
-    recorded = refused("uploads.storage-failed");
+  const result = await recordUpload(
+    context,
+    upload,
+    incoming.id !== undefined,
+    callerTx,
+  );
+  if (result.ok && callerTx === undefined) {
+    await result.afterCommit();
   }
-  if (!recorded.ok) {
-    await removeWrittenObject(upload);
-  } else if (callerTx === undefined) {
-    await recorded.afterCommit();
-  }
-  return recorded;
+  return result;
 }
