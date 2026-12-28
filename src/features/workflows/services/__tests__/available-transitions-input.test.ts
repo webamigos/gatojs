@@ -173,6 +173,34 @@ describe("the view of a transition with fields", () => {
   });
 });
 
+describe("the view of a field with one fixed text", () => {
+  it("is a choice with the text of its only option", async () => {
+    const [view] = await offered(
+      withMarkPaid({
+        input: {
+          schema: z.object({ method: z.literal("transfer") }),
+          fields: {
+            method: {
+              labelKey: "field-method",
+              options: { transfer: "method-transfer" },
+            },
+          },
+        },
+      }),
+    );
+
+    expect(view?.fields).toStrictEqual([
+      {
+        name: "method",
+        label: "Method",
+        kind: "choice",
+        required: true,
+        options: [{ value: "transfer", label: "Transfer" }],
+      },
+    ]);
+  });
+});
+
 describe("the view of a transition with a form of the project", () => {
   it("says only that there is such a form", async () => {
     expect(

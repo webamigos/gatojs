@@ -182,6 +182,37 @@ describe("a schema that the dialog can show", () => {
   });
 });
 
+describe("a field with one fixed value", () => {
+  it("is accepted for a text with its label", () => {
+    expect(
+      errorOfInput(
+        shown(z.literal("yes"), "value", { options: { yes: "field-yes" } }),
+      ),
+    ).toBe("accepted");
+  });
+
+  it.each([
+    ["a number", z.literal(1), {}],
+    ["yes", z.literal(true), {}],
+    ["a text without a label", z.literal("yes"), {}],
+  ])("is refused for %s", (_what, schema, field) => {
+    expect(errorOfInput(shown(schema, "confirmed", field))).toBe(
+      'workflow invoices.invoice: mark-paid cannot show field confirmed; use form: "custom"',
+    );
+  });
+});
+
+describe("a choice of texts that are not known when it is written", () => {
+  it.each([
+    ["two texts", z.enum(["transfer", "card"] as string[])],
+    ["no texts", z.enum([] as string[])],
+  ])("is refused, because its options have no labels: %s", (_what, schema) => {
+    expect(errorOfInput(shown(schema, "method"))).toBe(
+      'workflow invoices.invoice: mark-paid cannot show field method; use form: "custom"',
+    );
+  });
+});
+
 describe("a default of the schema", () => {
   it.each([
     ["a text", z.string().default("none"), {}],
