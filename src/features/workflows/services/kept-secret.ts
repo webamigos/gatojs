@@ -8,7 +8,8 @@ const ORDINARY_WORDS =
 const DEFINITION_PREFIX = "#/$defs/";
 
 // WHY: these words contain "pass" or "secret". A log can hide too much, but a field that cannot
-// be kept has no way out. The underscore keeps the words around them apart.
+// be kept has no way out. `isRedactedKey` drops `_`, so the underscore only keeps the words apart
+// for the `key` and `id` endings.
 function looksLikeSecret(name: string): boolean {
   return isRedactedKey(name.replace(ORDINARY_WORDS, "_"));
 }
@@ -90,7 +91,7 @@ export function keptSecret({
   keep = [],
 }: Pick<TransitionInputDefinition, "schema" | "keep">): string | undefined {
   const secret = keep.find(looksLikeSecret);
-  if (secret !== undefined || keep.length === 0) {
+  if (secret !== undefined) {
     return secret;
   }
   // WHY: a transform hides the names of its result, and then the names before it are the only hint.
