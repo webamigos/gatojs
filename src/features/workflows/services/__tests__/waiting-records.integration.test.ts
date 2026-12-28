@@ -32,7 +32,10 @@ vi.mock("next-intl/server", () => {
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { prisma } from "@/shared/lib/prisma";
-import { TenantScopeError } from "@/shared/lib/tenant-scope";
+import {
+  TenantScopeError,
+  withoutTenantScope,
+} from "@/shared/lib/tenant-scope";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
   approve,
@@ -587,7 +590,7 @@ describe("the reading of many records", () => {
     expect(seen.size).toBe(100);
   });
 
-  it("asks once for the records and once for the approvals of a block", async () => {
+  it("asks once for the ids, once for the records and once for the approvals of a block", async () => {
     await seedMany(world.anna, 60, (index) => ({
       amount: "12000",
       since: minuteOf("2027-03-01", index),
@@ -595,8 +598,41 @@ describe("the reading of many records", () => {
 
     const sql = await sqlOf(() => waitingFor(world.head));
 
-    expect(readsOf("invitations", sql)).toBe(1);
+    expect(readsOf("invitations", sql)).toBe(2);
     expect(readsOf("status_changes", sql)).toBe(1);
+  });
+
+  it("asks once for the ids of all blocks, and once for the records of each block", async () => {
+    await seedHidden(250);
+
+    const sql = await sqlOf(() => waitingFor(world.head));
+
+    expect(seen.size).toBe(250);
+    expect(readsOf("invitations", sql)).toBe(4);
+  });
+
+  it("reads no content of a record together with the ids", async () => {
+    await seedHidden(1);
+
+    const sql = await sqlOf(() => waitingFor(world.head));
+    const selected = sql
+      .filter((statement) => statement.includes("invitations"))
+      .map((statement) => statement.split(" FROM ")[0]);
+
+    expect(selected).toHaveLength(2);
+    expect(selected[0]).not.toContain("email");
+    expect(selected[1]).toContain("email");
+  });
+
+  it("does not ask for the records of a later block when it already has enough", async () => {
+    await seedMany(world.anna, 300, (index) => ({
+      amount: "500",
+      since: minuteOf("2027-03-01", index),
+    }));
+
+    const sql = await sqlOf(() => waitingFor(world.head));
+
+    expect(readsOf("invitations", sql)).toBe(2);
   });
 
   it("does not ask for records when the person decides about nothing", async () => {
@@ -619,6 +655,186 @@ describe("the reading of many records", () => {
     );
 
     expect(readsOf("invitations", sql)).toBe(0);
+  });
+});
+
+describe("a change between the reading of two blocks", () => {
+  const original = Client.prototype.query as (...args: unknown[]) => unknown;
+  const read: string[] = [];
+  let firstBlockRead = false;
+
+  function invoiceAt(place: number): RequestRow {
+    return {
+      id: `00000000-0000-4000-8000-${String(1_000 - place).padStart(12, "0")}`,
+      organizationId: world.orgA,
+    };
+  }
+
+  function seedPlaces(count: number, shown: readonly number[]): Promise<void> {
+    return seedMany(world.anna, count, (index) => ({
+      id: invoiceAt(index + 1).id,
+      amount: String(index + 1),
+      since: minuteOf("2027-03-01", index),
+      email: shown.includes(index + 1)
+        ? "shown@example.com"
+        : "hidden@example.com",
+    }));
+  }
+
+  async function waitingWhile(
+    change: () => Promise<unknown>,
+  ): Promise<{ labels: string[]; limited: boolean; changes: number }> {
+    let changes = 0;
+    let failure: unknown;
+    const query = vi
+      .spyOn(Client.prototype, "query")
+      .mockImplementation(async function (this: Client, ...args: unknown[]) {
+        if (
+          firstBlockRead &&
+          changes === 0 &&
+          JSON.stringify(args[0]).includes("invitations")
+        ) {
+          changes += 1;
+          await change().catch((error: unknown) => {
+            failure = error;
+          });
+        }
+        return original.apply(this, args);
+      } as never);
+    try {
+      const { rows, limited } = await waitingFor(world.head);
+      expect(failure).toBeUndefined();
+      return { labels: rows.map(({ label }) => label), limited, changes };
+    } finally {
+      query.mockRestore();
+    }
+  }
+
+  function remove({ id, organizationId }: RequestRow) {
+    return prisma.invitation.deleteMany({ where: { id, organizationId } });
+  }
+
+  beforeEach(() => {
+    read.length = 0;
+    firstBlockRead = false;
+    registerOnly({
+      invoices: [
+        invoices({
+          where: () => ({ expiresAt: null }),
+          workflow: withInvoiceApprove({
+            refuse: ({ role, email }) => {
+              read.push(role);
+              firstBlockRead ||= role === "100";
+              return email === "shown@example.com" ? null : "invoices.hidden";
+            },
+          }),
+        }),
+      ],
+    });
+  });
+
+  it.each([
+    ["is deleted", () => remove(invoiceAt(100))],
+    [
+      "gets another status",
+      () => changeInvoice(invoiceAt(100), { status: "approved" }),
+    ],
+  ])(
+    "loses no other record when the last one of the first block %s",
+    async (_name, change) => {
+      await seedPlaces(250, [1, 99, 101, 102, 200, 201, 250]);
+
+      expect(await waitingWhile(change)).toStrictEqual({
+        labels: [
+          "FV 1",
+          "FV 99",
+          "FV 101",
+          "FV 102",
+          "FV 200",
+          "FV 201",
+          "FV 250",
+        ],
+        limited: false,
+        changes: 1,
+      });
+      expect(new Set(read).size).toBe(250);
+    },
+  );
+
+  it.each([
+    ["is deleted", () => remove(invoiceAt(150))],
+    [
+      "gets another status",
+      () => changeInvoice(invoiceAt(150), { status: "approved" }),
+    ],
+    [
+      "leaves the where of the registration",
+      () =>
+        changeInvoice(invoiceAt(150), {
+          expiresAt: new Date("2027-04-01T00:00:00.000Z"),
+        }),
+    ],
+    [
+      "moves to another organization",
+      () =>
+        withoutTenantScope("a record moves to another organization", () =>
+          changeInvoice(invoiceAt(150), { organizationId: world.orgB }),
+        ),
+    ],
+  ])(
+    "leaves out only the record of the next block that %s",
+    async (_name, change) => {
+      await seedPlaces(250, [149, 150, 151, 201]);
+
+      expect(await waitingWhile(change)).toStrictEqual({
+        labels: ["FV 149", "FV 151", "FV 201"],
+        limited: false,
+        changes: 1,
+      });
+    },
+  );
+
+  it("still reads the third block when nothing is left of the second one", async () => {
+    await seedPlaces(250, [101, 200, 201, 250]);
+
+    expect(
+      await waitingWhile(() =>
+        prisma.invitation.deleteMany({
+          where: {
+            organizationId: world.orgA,
+            createdAt: {
+              gte: new Date("2027-03-01T01:40:00.000Z"),
+              lt: new Date("2027-03-01T03:20:00.000Z"),
+            },
+          },
+        }),
+      ),
+    ).toStrictEqual({
+      labels: ["FV 201", "FV 250"],
+      limited: false,
+      changes: 1,
+    });
+  });
+
+  it("still says that there may be more after 500 ids, when a record of them is gone", async () => {
+    await seedPlaces(501, [500, 501]);
+
+    expect(await waitingWhile(() => remove(invoiceAt(150)))).toStrictEqual({
+      labels: ["FV 500"],
+      limited: true,
+      changes: 1,
+    });
+    expect(new Set(read).size).toBe(499);
+  });
+
+  it("does not say that there may be more after 499 ids", async () => {
+    await seedPlaces(499, [499]);
+
+    expect(await waitingWhile(() => remove(invoiceAt(150)))).toStrictEqual({
+      labels: ["FV 499"],
+      limited: false,
+      changes: 1,
+    });
   });
 });
 

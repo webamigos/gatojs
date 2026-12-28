@@ -1,8 +1,4 @@
-import { within } from "@testing-library/dom";
-// @ts-expect-error jsdom ships no types and the project does not install them
-import { JSDOM } from "jsdom";
-import { createElement, type ComponentProps } from "react";
-import { prerender } from "react-dom/static";
+import type { ComponentProps } from "react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/gato.config", async () => {
@@ -49,11 +45,14 @@ import {
   type InvoiceWorld,
 } from "@/features/workflows/__tests__/invoice-world-fixture";
 import {
-  MESSAGES,
   requestLocale,
   type TestLocale,
 } from "@/features/workflows/__tests__/request-intl-fixture";
 import { probe } from "@/features/workflows/__tests__/requests-module-fixture";
+import {
+  shownPage,
+  within,
+} from "@/features/workflows/__tests__/waiting-page-fixture";
 import {
   registerEverything,
   registerOnly,
@@ -65,7 +64,6 @@ import {
 } from "@/features/workflows/__tests__/waiting-rows-fixture";
 import { signInTo } from "@/features/workflows/__tests__/waiting-session-fixture";
 import { prisma } from "@/shared/lib/prisma";
-import { TestIntlProvider } from "@/test/intl";
 import WaitingPage from "../page";
 
 let world: InvoiceWorld;
@@ -83,15 +81,10 @@ afterAll(async () => {
 
 async function openPage(locale: TestLocale = "en") {
   requestLocale.value = locale;
-  const props: ComponentProps<typeof TestIntlProvider> = {
+  return shownPage(
+    await WaitingPage({ params: Promise.resolve({ locale }) }),
     locale,
-    timeZone: "UTC",
-    messages: MESSAGES[locale],
-    children: await WaitingPage({ params: Promise.resolve({ locale }) }),
-  };
-  const { prelude } = await prerender(createElement(TestIntlProvider, props));
-  const html = await new Response(prelude).text();
-  return within(new JSDOM(html).window.document.body as HTMLElement);
+  );
 }
 
 const LIMITED = "The oldest records are shown. There may be more";
