@@ -93,6 +93,8 @@ describe("the workflows module", () => {
           "subject-limited": "Rekordy czekają na Ciebie",
           more: "i jeszcze {count}",
           "more-limited": "Może być ich więcej",
+          incomplete:
+            "Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić.",
           cta: "Otwórz listę",
         },
       },
@@ -143,6 +145,8 @@ describe("the workflows module", () => {
           "subject-limited": "Records are waiting for you",
           more: "and {count} more",
           "more-limited": "There may be more",
+          incomplete:
+            "Some records could not be loaded. Open the list to check.",
           cta: "Open the list",
         },
       },

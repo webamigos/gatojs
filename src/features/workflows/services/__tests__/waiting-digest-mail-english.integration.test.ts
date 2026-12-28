@@ -122,6 +122,34 @@ describe("the mail of a project whose default language is English", () => {
     expect((await mailToHead()).subject).toBe("1 record is waiting for you");
   });
 
+  it("says that records are missing", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          describe: ({ id, role }) => {
+            if (role === "500") {
+              throw new Error("Supplier Kowalski has no name");
+            }
+            return { label: `FV ${role}`, href: `/invoices/${id}` };
+          },
+        }),
+      ],
+    });
+    for (const amount of ["500", "600"]) {
+      await seedRecord(world.anna, {
+        amount,
+        since: "2027-03-01T10:00:00.000Z",
+      });
+    }
+
+    const { subject, text } = await mailToHead();
+
+    expect(subject).toBe("1 record is waiting for you");
+    expect(text).toContain(
+      "Some records could not be loaded. Open the list to check.",
+    );
+  });
+
   it.each([
     [10, "10 records are waiting for you", null],
     [12, "12 records are waiting for you", "and 2 more"],

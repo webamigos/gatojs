@@ -638,6 +638,67 @@ describe("two runs", () => {
   });
 });
 
+describe("records that could not be read", () => {
+  const registerUnnamed = () =>
+    registerOnly({
+      invoices: [
+        invoices({
+          describe: ({ id, role }) => {
+            if (role === "500") {
+              throw new Error("Supplier Kowalski has no name");
+            }
+            return { label: `FV ${role}`, href: `/invoices/${id}` };
+          },
+        }),
+      ],
+    });
+
+  beforeEach(async () => {
+    await onlyMembers(world.head);
+    registerUnnamed();
+  });
+
+  it("do not stop the mail about the others, and the date moves as usual", async () => {
+    await submit("500");
+    await submit("600");
+
+    expect(await run(TUESDAY)).toEqual({ sent: 1 });
+    expect(subjectsTo(await takeMails())).toEqual({
+      "head@example.com": "1 rekord czeka na Ciebie",
+    });
+    expect(await lastSentOf(world.head)).toBe("2027-03-02T06:59:00.000Z");
+
+    registerOnly({ invoices: [invoices()] });
+    expect(await mailedAt(WEDNESDAY)).toEqual([]);
+    expect(await lastSentOf(world.head)).toBe("2027-03-02T06:59:00.000Z");
+  });
+
+  it.each([
+    ["stays empty", undefined, null],
+    [
+      "stays at the last mail",
+      "2027-03-01T06:59:00.000Z",
+      "2027-03-01T06:59:00.000Z",
+    ],
+  ])(
+    "send no mail when nothing else waits, and the date %s until they can be read",
+    async (_name, lastSentAt, kept) => {
+      if (lastSentAt !== undefined) {
+        await saveSetting(world.head, { enabled: true, lastSentAt });
+      }
+      await submit("500");
+
+      expect(await run(TUESDAY)).toEqual({ sent: 0 });
+      expect(await recipients()).toEqual([]);
+      expect(await lastSentOf(world.head)).toBe(kept);
+
+      registerOnly({ invoices: [invoices()] });
+      expect(await mailedAt(WEDNESDAY)).toEqual(["head@example.com"]);
+      expect(await lastSentOf(world.head)).toBe("2027-03-03T06:59:00.000Z");
+    },
+  );
+});
+
 describe("a failure for one person", () => {
   it.each([
     ["head@example.com", () => world.head],

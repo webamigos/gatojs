@@ -50,6 +50,8 @@ import {
 } from "../../__tests__/waiting-rows-fixture";
 
 const TUESDAY = "2027-03-02T07:00:00.000Z";
+const INCOMPLETE =
+  "Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić.";
 const DAYS = /od dziś|od \d+ dni\p{L}*/gu;
 
 let world: InvoiceWorld;
@@ -260,6 +262,7 @@ describe("the length of the mail", () => {
     );
     expect(mail.text).not.toContain("i jeszcze");
     expect(mail.text).not.toContain("Może być ich więcej");
+    expect(mail.text).not.toContain(INCOMPLETE);
   });
 
   it.each([
@@ -318,5 +321,89 @@ describe("the length of the mail", () => {
     expect(mail.subject).toBe("Rekordy czekają na Ciebie");
     expect(linksIn(mail)).toHaveLength(1);
     expect(mail.text).toContain("Może być ich więcej");
+  });
+});
+
+describe("a mail without the records that could not be read", () => {
+  const unnamed = () =>
+    invoices({
+      describe: ({ id, role }) => {
+        if (role === "500") {
+          throw new Error("Supplier Kowalski has no name");
+        }
+        return { label: `FV ${role}`, href: `/invoices/${id}` };
+      },
+    });
+
+  it("says so, and counts and links only the others", async () => {
+    registerOnly({ invoices: [unnamed()] });
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T09:00:00.000Z",
+    });
+    const { id } = await seedRecord(world.anna, {
+      amount: "600",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("1 rekord czeka na Ciebie");
+    expect(linksIn(mail)).toEqual([`http://localhost:3000/invoices/${id}`]);
+    expect(mail.text.split(INCOMPLETE)).toHaveLength(2);
+    expect(mail.text).not.toContain("FV 500");
+    expect(mail.text).not.toContain("Kowalski");
+  });
+
+  it("says so next to the number of the records that are not listed", async () => {
+    registerOnly({ invoices: [unnamed()] });
+    await seedMany(world.anna, 12, (index) => ({
+      amount: index === 0 ? "500" : "600",
+      since: minuteOf("2027-03-01", index),
+    }));
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("11 rekordów czeka na Ciebie");
+    expect(mail.text).toMatch(/i jeszcze 1(?!\d)/);
+    expect(mail.text).toContain(INCOMPLETE);
+  });
+
+  it("says so when there may be more records too", async () => {
+    registerOnly({ invoices: [unnamed()] });
+    await seedMany(world.anna, 501, (index) => ({
+      amount: index === 0 ? "500" : "600",
+      since: minuteOf("2027-03-01", index),
+    }));
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("Rekordy czekają na Ciebie");
+    expect(mail.text).toContain("Może być ich więcej");
+    expect(mail.text).toContain(INCOMPLETE);
+  });
+
+  it("says so when a whole workflow could not be read", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          where: () => {
+            throw new Error("no filter");
+          },
+        }),
+      ],
+      requests: [orders()],
+    });
+    await seedRecord(world.anna, {
+      amount: "7",
+      since: "2027-03-01T10:00:00.000Z",
+      status: "open",
+    });
+    await runDigest({ organizationId: world.orgA, at: TUESDAY });
+
+    const mail = (await takeMails()).find(({ to }) => to === "ola@example.com");
+
+    expect(mail?.subject).toBe("1 rekord czeka na Ciebie");
+    expect(mail?.text.replaceAll(/\s+/g, " ")).toContain(INCOMPLETE);
   });
 });

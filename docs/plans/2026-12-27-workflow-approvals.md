@@ -160,6 +160,7 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `emails.waiting-digest.cta` | Open the list | Otwórz listę | T7 |
 | `emails.waiting-digest.subject-limited` | Records are waiting for you | Rekordy czekają na Ciebie | T7 |
 | `emails.waiting-digest.more-limited` | There may be more | Może być ich więcej | T7 |
+| `emails.waiting-digest.incomplete` | Some records could not be loaded. Open the list to check. | Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić. | T7 |
 | `errors.mail-setting-members-only` | Only members of this organization get this e-mail | Ten e-mail dostają tylko członkowie tej organizacji | T7 |
 
 The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Mail texts support plurals (`src/shared/lib/mail/email-messages.ts:40`).
@@ -469,6 +470,7 @@ The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is ne
 21. The mail is turned on after a pause → `last_sent_at` is that moment, so the records of the pause are not new. Turned on while it is on → the date stays.
 22. A label with HTML or a new line → it is escaped, and the subject stays as it is.
 23. The schedule is off, or there are no jobs → no switch. The command fails → the switch goes back.
+24. Some records could not be read (`incomplete`) and others wait → the mail lists the others and says "Some records could not be loaded. Open the list to check."; `last_sent_at` moves as usual. Nothing readable is left → no mail, and the date stays.
 
 ### Mutations to kill
 
@@ -476,6 +478,7 @@ The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is ne
 - Suspended people not skipped; the global role taken from the user.
 - `<` and `<=` swapped at both ends of the period; the server's timezone used.
 - The 60 seconds removed; `last_sent_at` moved to the time of the run.
+- The line about missing records removed, or shown in every mail; a mail sent, or `last_sent_at` moved, when no record could be read.
 
 ## T8. Automatic transition
 
