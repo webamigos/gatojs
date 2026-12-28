@@ -41,6 +41,7 @@ import {
 import { prisma } from "@/shared/lib/prisma";
 import { deleteUpload, saveUpload } from "../../api";
 import type { UploadTransaction } from "../../contracts/server-upload.types";
+import { endDatabaseOutage, loseNextCommit } from "./lost-commit.fixture";
 import { audited } from "./server-upload-registry.fixture";
 import {
   allUploads,
@@ -85,7 +86,10 @@ beforeEach(async () => {
   world = await openWorld();
 });
 
-afterEach(closeStorage);
+afterEach(() => {
+  endDatabaseOutage();
+  closeStorage();
+});
 
 afterAll(async () => {
   if (jobsInstalled) {
@@ -113,6 +117,21 @@ describe.skipIf(!jobsInstalled)("a queued subscriber of saveUpload", () => {
     expect(await writingTransaction("uploads", FILE_ID)).toBe(
       outbox[0]?.transaction,
     );
+  });
+
+  it("is written once when the answer to the commit is lost", async () => {
+    const outage = loseNextCommit({ committed: true });
+
+    const saved = await inRequest(() => saveIn());
+
+    expect(outage.commitsLost()).toBe(1);
+    expect(await outboxRows()).toMatchObject([
+      { organizationId: ORG_A, payload: { subject: FILE_ID } },
+    ]);
+    expect(saved.ok).toBe(true);
+    expect(queuedProbe.inserted).toBe(1);
+    expect(queuedProbe.delivered).toHaveLength(1);
+    expect(audited).toHaveLength(1);
   });
 
   it("is not written when the caller rolls back", async () => {
