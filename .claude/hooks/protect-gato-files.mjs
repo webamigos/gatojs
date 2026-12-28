@@ -91,13 +91,18 @@ export function hookOutput({ action, message }) {
   return { status: 0, stdout: "", stderr: "" };
 }
 
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function readState(projectDir) {
   const file = join(projectDir, STATE_FILE);
   if (!existsSync(file)) {
     return null;
   }
   try {
-    return JSON.parse(readFileSync(file, "utf8"));
+    const state = JSON.parse(readFileSync(file, "utf8"));
+    return isPlainObject(state) ? state : { unreadable: true };
   } catch (error) {
     if (error instanceof SyntaxError) {
       return { unreadable: true };

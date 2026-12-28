@@ -3,7 +3,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { phaseDirOf } from "./project-dir.mjs";
+import { gitRootOf, phaseDirOf } from "./project-dir.mjs";
 
 export const PHASE_FILE = join(".gato", "phase");
 export const LEGACY_PHASE_FILE = join(".superpowers", "phase");
@@ -33,10 +33,12 @@ if (isEntrypoint) {
   const input = JSON.parse(readFileSync(0, "utf8"));
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
+  const filePath = input.tool_input?.file_path ?? "";
   const phaseDirs = [
-    phaseDirOf(input.tool_input?.file_path ?? "") ?? sessionDir,
+    phaseDirOf(filePath),
+    gitRootOf(filePath),
     sessionDir,
-  ];
+  ].filter((dir) => dir !== null);
   const lockingPhaseFile = PHASE_FILES.find((phaseFile) =>
     phaseDirs.some((dir) => isBlocked(input, readPhase(dir, phaseFile))),
   );
