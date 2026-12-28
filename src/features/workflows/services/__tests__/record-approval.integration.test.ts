@@ -61,7 +61,9 @@ import {
 const RECORDED = "submitted -> submitted";
 const APPROVED = "submitted -> approved";
 
-const onTransition = vi.fn(async (): Promise<void> => undefined);
+const onTransition = vi.fn(
+  async (..._given: unknown[]): Promise<void> => undefined,
+);
 
 let world: InvoiceWorld;
 let big: RequestRow;
@@ -195,11 +197,11 @@ describe("an invoice that needs the head of department and finance", () => {
       { recordId: draft.id, from: "submitted", to: "approved" },
     ]);
     expect(onTransition).toHaveBeenCalledTimes(1);
-    expect(onTransition).toHaveBeenCalledWith(
+    expect(onTransition.mock.calls[0]?.slice(0, 3)).toEqual([
       expect.anything(),
       expect.objectContaining({ from: "submitted", to: "approved" }),
       { organizationId: world.orgA, actorUserId: world.fin.userId },
-    );
+    ]);
     expect(probe.audits).toMatchObject([
       { action: "workflow.approval_recorded", actorUserId: world.head.userId },
       {

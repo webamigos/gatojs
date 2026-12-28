@@ -236,6 +236,98 @@ describe("a transition that is refused before the first query", () => {
   });
 });
 
+const RULED = [
+  ["required", "release"],
+  ["optional", "comment"],
+] as const;
+
+describe("the reason of a transition, with the rules of the archive", () => {
+  it.each([
+    "\u200b",
+    "\u200b\u2060",
+    " \u200b ",
+    "\u200b\n\u2060",
+    "\u00ad",
+    "\u3164",
+    "\u0007",
+    " ".repeat(1001),
+    "\u200b".repeat(1001),
+  ])("is missing when it is only %j", async (reason) => {
+    const input = { from: "submitted", reason };
+
+    expect(
+      await attempt(guardedWorkflow, anna, { ...input, transition: "release" }),
+    ).toEqual(refusal("workflows.reason-required"));
+    expect(
+      await attempt(guardedWorkflow, anna, { ...input, transition: "comment" }),
+    ).toEqual(REACHED);
+  });
+
+  it.each(RULED)(
+    "has at most 1,000 characters without the spaces around it when it is %s",
+    async (_rule, transition) => {
+      const withReason = (reason: string) =>
+        attempt(guardedWorkflow, anna, {
+          transition,
+          from: "submitted",
+          reason,
+        });
+      const tooLong = refusal("workflows.reason-too-long");
+
+      expect(await withReason("x".repeat(1000))).toEqual(REACHED);
+      expect(await withReason(` ${"x".repeat(1000)} `)).toEqual(REACHED);
+      expect(await withReason("x".repeat(1001))).toEqual(tooLong);
+      expect(await withReason(` ${"x".repeat(1001)} `)).toEqual(tooLong);
+      expect(await withReason("\u{1f600}".repeat(500))).toEqual(REACHED);
+      expect(await withReason("\u{1f600}".repeat(501))).toEqual(tooLong);
+    },
+  );
+
+  it.each(RULED)(
+    "is refused when it is %s and Postgres cannot store it",
+    async (_rule, transition) => {
+      const withReason = (reason: string) =>
+        attempt(guardedWorkflow, anna, {
+          transition,
+          from: "submitted",
+          reason,
+        });
+      const invalid = refusal("core.invalid-input");
+
+      expect(await withReason("a\u0000b")).toEqual(invalid);
+      expect(await withReason("x\ud800")).toEqual(invalid);
+      expect(await withReason("\ude00x")).toEqual(invalid);
+      expect(await withReason("Sold \u{1f600}")).toEqual(REACHED);
+    },
+  );
+
+  it.each([
+    ["x".repeat(1001), "workflows.reason-too-long"],
+    ["a\u0000b", "core.invalid-input"],
+  ])("follows the same rules in a job (case %#)", async (reason, code) => {
+    expect(
+      await attempt(guardedWorkflow, job, {
+        transition: "release",
+        from: "submitted",
+        reason,
+      }),
+    ).toEqual(refusal(code));
+  });
+
+  it.each(["x".repeat(1001), "a\u0000b", "x\ud800"])(
+    "is ignored when the transition has none (case %#)",
+    async (reason) => {
+      expect(
+        await attempt(requestWorkflow, anna, {
+          transition: "approve",
+          from: "submitted",
+          reason,
+        }),
+      ).toEqual(REACHED);
+    },
+  );
+});
+
 describe("the context of a job outside a job", () => {
   it("is refused before the first query", async () => {
     const { refused, touched } = await attemptHere(requestWorkflow, job, {
@@ -276,6 +368,18 @@ describe("the order of the refusals", () => {
       anna,
       { transition: "release", from: "approved" },
       "workflows.reason-required",
+    ],
+    [
+      "the permission comes before the length of the reason",
+      basia,
+      { transition: "release", from: "submitted", reason: "x".repeat(1001) },
+      "core.denied",
+    ],
+    [
+      "the length of the reason comes before the status",
+      anna,
+      { transition: "release", from: "approved", reason: "x".repeat(1001) },
+      "workflows.reason-too-long",
     ],
     [
       "the status comes last",
