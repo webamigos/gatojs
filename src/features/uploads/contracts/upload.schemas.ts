@@ -4,14 +4,14 @@ const MAX_FILE_NAME_LENGTH = 255;
 
 const NAME_WITHOUT_CONTROL_CHARACTERS = /^\P{Cc}+$/u;
 
-const fileNameSchema = z
+export const fileNameSchema = z
   .string()
   .regex(NAME_WITHOUT_CONTROL_CHARACTERS)
   // WHY: max() of Zod counts characters outside the BMP once, the limit counts
   // them as length does.
   .refine((name) => name.length <= MAX_FILE_NAME_LENGTH);
 
-const purposeSchema = z.string().min(1);
+export const purposeSchema = z.string().min(1);
 
 export const uploadFormSchema = z.object({
   file: z

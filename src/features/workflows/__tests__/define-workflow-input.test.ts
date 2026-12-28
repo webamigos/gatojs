@@ -121,6 +121,8 @@ describe("a schema that the dialog cannot show", () => {
     ["anything", z.unknown()],
     ["a date object", z.date()],
     ["a big whole number", z.bigint()],
+    ["a choice of numbers", z.literal([1, 2])],
+    ["a choice of yes and no", z.literal([true, false])],
     ["a date with a time", z.iso.datetime()],
     ["an optional date with a time", z.iso.datetime().optional()],
     ["a list that can be null", z.array(z.string()).nullable()],
@@ -177,6 +179,37 @@ describe("a schema that the dialog can show", () => {
     ],
   ])("is accepted for %s", (_what, schema, field) => {
     expect(errorOfInput(shown(schema, "value", field))).toBe("accepted");
+  });
+});
+
+describe("a field with one fixed value", () => {
+  it("is accepted for a text with its label", () => {
+    expect(
+      errorOfInput(
+        shown(z.literal("yes"), "value", { options: { yes: "field-yes" } }),
+      ),
+    ).toBe("accepted");
+  });
+
+  it.each([
+    ["a number", z.literal(1), {}],
+    ["yes", z.literal(true), {}],
+    ["a text without a label", z.literal("yes"), {}],
+  ])("is refused for %s", (_what, schema, field) => {
+    expect(errorOfInput(shown(schema, "confirmed", field))).toBe(
+      'workflow invoices.invoice: mark-paid cannot show field confirmed; use form: "custom"',
+    );
+  });
+});
+
+describe("a choice of texts that are not known when it is written", () => {
+  it.each([
+    ["two texts", z.enum(["transfer", "card"] as string[])],
+    ["no texts", z.enum([] as string[])],
+  ])("is refused, because its options have no labels: %s", (_what, schema) => {
+    expect(errorOfInput(shown(schema, "method"))).toBe(
+      'workflow invoices.invoice: mark-paid cannot show field method; use form: "custom"',
+    );
   });
 });
 
@@ -363,6 +396,7 @@ describe("the kept values", () => {
     "passphrase",
     "sessionToken",
     "passportToken",
+    "passportKey",
     "passedSecret",
     "secretaryPassword",
   ])("cannot be %s, which looks like a secret", (name) => {
@@ -450,6 +484,19 @@ describe("a name inside a kept object or list", () => {
     ],
     ["a schema with an id", withToken.meta({ id: "Card" }), "payment.apiToken"],
     ["an object that contains itself", treeWith, "payment.apiToken"],
+    [
+      "an object that is transformed",
+      withToken.transform((card) => card),
+      "payment.apiToken",
+    ],
+    [
+      "the result of a transform",
+      z
+        .string()
+        .transform((apiToken) => ({ net: 1, apiToken }))
+        .pipe(withToken),
+      "payment.apiToken",
+    ],
   ])("is refused with its path in %s", (_what, value, path) => {
     expect(errorOfKept(value)).toBe(
       `workflow invoices.invoice: mark-paid cannot keep ${path}: ${SECRET}`,

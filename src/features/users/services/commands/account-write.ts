@@ -39,6 +39,7 @@ export async function applyBan(input: {
   now: Date;
   actorIsSuperadmin: boolean;
   targetIsGlobalAdmin: boolean;
+  replacesTimedBan?: boolean;
   onApplied?: OnApplied;
 }): Promise<BanOutcome> {
   return prisma.$transaction(async (tx) => {
@@ -58,7 +59,11 @@ export async function applyBan(input: {
         OR: [
           { banned: false },
           { banned: null },
-          { banExpires: { lt: input.now } },
+          {
+            banExpires: input.replacesTimedBan
+              ? { not: null }
+              : { lt: input.now },
+          },
         ],
         ...(input.actorIsSuperadmin
           ? {}

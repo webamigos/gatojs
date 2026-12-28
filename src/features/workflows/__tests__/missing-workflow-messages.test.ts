@@ -125,8 +125,8 @@ describe("missingWorkflowMessages for the fields of a transition", () => {
     },
   );
 
-  it("lists a missing label of a custom form", () => {
-    const custom = defineWorkflow({
+  function withCustomForm(labels: { lines?: string }) {
+    return defineWorkflow({
       key: "requests.custom",
       model: "Invitation",
       field: "status",
@@ -144,15 +144,29 @@ describe("missingWorkflowMessages for the fields of a transition", () => {
           input: {
             schema: z.object({ lines: z.array(z.string()) }),
             form: "custom",
-            labels: { lines: "field-lines" },
+            labels,
             keep: ["lines"],
           },
         },
       },
     });
+  }
 
-    expect(missingWorkflowMessages(custom, PAYMENT_MESSAGES)).toEqual([
-      "field-lines",
-    ]);
+  it("lists a missing label of a custom form", () => {
+    expect(
+      missingWorkflowMessages(
+        withCustomForm({ lines: "field-lines" }),
+        PAYMENT_MESSAGES,
+      ),
+    ).toEqual(["field-lines"]);
+  });
+
+  it("does not ask for a text when a label of a custom form is left out", () => {
+    expect(
+      missingWorkflowMessages(
+        withCustomForm({ lines: undefined }),
+        PAYMENT_MESSAGES,
+      ),
+    ).toEqual([]);
   });
 });

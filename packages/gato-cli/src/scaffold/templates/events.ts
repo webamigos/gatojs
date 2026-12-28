@@ -1,5 +1,19 @@
 import {
+  hasUnnamedProperty,
+  insertBeforeClosing,
+  objectsOpenedBy,
+  propertyNamed,
+  type SourceObject,
+} from "../source-objects.js";
+import {
+  editKeepingLineEnds,
+  type FileEdit,
+  mayBind,
+  viewSource,
+} from "../source-text.js";
+import {
   importLine,
+  importsName,
   type NamedImport,
   withImports,
   ZOD_IMPORT,
@@ -8,6 +22,11 @@ import { firstFitting, indented, stringProperty } from "./print-width.js";
 
 const EVENTS_START = "export const events = defineEvents({";
 const EVENTS_END = "});";
+const EVENTS_OPENING = /^export const events = defineEvents\(\{(?= *\n)/gm;
+const TRANSITION_EVENT_IMPORT: NamedImport = {
+  name: "statusTransitionEvent",
+  from: "@/features/workflows/contracts/transition.schemas",
+};
 
 function emptyEntry(key: string): string {
   return firstFitting(
@@ -46,16 +65,21 @@ function eventEntry(
 export type EventSchema =
   { fields: Readonly<Record<string, string>> } | { shared: NamedImport };
 
-export function addEventSchema(
+type NamedEventSchema = { name: string } & EventSchema;
+
+function readEvents(source: string): SourceObject | undefined {
+  return objectsOpenedBy(viewSource(source), EVENTS_OPENING)[0];
+}
+
+function withEvent(
   previous: string | null,
-  input: { path: string; name: string } & EventSchema,
-): { next: string } | { problem: string } {
-  const { path, name } = input;
-  const key = `  ${JSON.stringify(name)}:`;
+  input: NamedEventSchema,
+): { next: string } | { refusal: "unreadable" | "declared" } {
+  const { name } = input;
   const [entry, schemaImport] =
     "shared" in input
       ? [stringProperty(JSON.stringify(name), input.shared.name), input.shared]
-      : [eventEntry(key, input.fields), ZOD_IMPORT];
+      : [eventEntry(`  ${JSON.stringify(name)}:`, input.fields), ZOD_IMPORT];
   if (previous === null) {
     return {
       next: `${importLine(schemaImport)}
@@ -67,19 +91,90 @@ ${EVENTS_END}
 `,
     };
   }
-  const lines = previous.split("\n");
-  const start = lines.indexOf(EVENTS_START);
-  const end = lines.indexOf(EVENTS_END, start);
-  if (start === -1 || lines[end - 1]?.endsWith(",") !== true) {
+  const events = readEvents(previous);
+  if (
+    events === undefined ||
+    !events.endsWithComma ||
+    hasUnnamedProperty(events) ||
+    !previous.startsWith(EVENTS_END, events.closing)
+  ) {
+    return { refusal: "unreadable" };
+  }
+  if (propertyNamed(events, name) !== undefined) {
+    return { refusal: "declared" };
+  }
+  const next = insertBeforeClosing(previous, events, "", `${entry}\n`);
+  return next === null
+    ? { refusal: "unreadable" }
+    : { next: withImports(next, [schemaImport]) };
+}
+
+export function addEventSchema(
+  previous: string | null,
+  input: { path: string } & NamedEventSchema,
+): { next: string } | { problem: string } {
+  const { path, name } = input;
+  const result = withEvent(previous, input);
+  if ("next" in result) {
+    return result;
+  }
+  return {
+    problem:
+      result.refusal === "declared"
+        ? `Event ${name} is already declared in ${path}; pass --event <name>`
+        : `Cannot edit events in ${path}; add ${name} by hand`,
+  };
+}
+
+function transitionEventEntry(name: string): string {
+  return stringProperty(JSON.stringify(name), TRANSITION_EVENT_IMPORT.name);
+}
+
+function declaresTransitionEvent(source: string, name: string): boolean {
+  const events = readEvents(source);
+  const declared =
+    events === undefined ? undefined : propertyNamed(events, name);
+  return (
+    declared !== undefined &&
+    source.slice(declared.value.start, declared.value.end) ===
+      TRANSITION_EVENT_IMPORT.name
+  );
+}
+
+function withTransitionEvent(
+  source: string,
+  { path, name }: { path: string; name: string },
+): FileEdit {
+  const imported = importsName(source, TRANSITION_EVENT_IMPORT);
+  if (!imported && mayBind(source, TRANSITION_EVENT_IMPORT.name)) {
     return {
-      problem: `Cannot edit events in ${path}; add ${name} by hand`,
+      problem: `Cannot edit events in ${path}; its ${TRANSITION_EVENT_IMPORT.name} is not the one of the module workflows. Rename it, or import it with: ${importLine(TRANSITION_EVENT_IMPORT)}`,
     };
   }
-  if (lines.slice(start, end).some((line) => line.startsWith(key))) {
-    return {
-      problem: `Event ${name} is already declared in ${path}; pass --event <name>`,
-    };
+  if (declaresTransitionEvent(source, name)) {
+    return { next: source };
   }
-  lines.splice(end, 0, entry);
-  return { next: withImports(lines.join("\n"), [schemaImport]) };
+  const result = withEvent(source, { name, shared: TRANSITION_EVENT_IMPORT });
+  if ("next" in result) {
+    return result;
+  }
+  return {
+    problem:
+      result.refusal === "declared"
+        ? `Event ${name} is already declared in ${path} with another payload; use another workflow name`
+        : `Cannot edit events in ${path}; add these lines by hand, with a comma after the entry before them, and run the command again:
+${importLine(TRANSITION_EVENT_IMPORT)}
+${transitionEventEntry(name)}`,
+  };
+}
+
+export function addTransitionEvent(
+  previous: string | null,
+  input: { path: string; name: string },
+): FileEdit {
+  return previous === null
+    ? addEventSchema(null, { ...input, shared: TRANSITION_EVENT_IMPORT })
+    : editKeepingLineEnds(previous, (source) =>
+        withTransitionEvent(source, input),
+      );
 }

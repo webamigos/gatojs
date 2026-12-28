@@ -81,7 +81,7 @@ A script, `npm run admin:import-users`, in `scripts/admin-import-users.ts` with 
 }
 ```
 
-`status`, `emailVerified` and `role` are required and have no default. A missing `status` must never mean "active".
+`status`, `emailVerified` and `role` are required and have no default. A missing `status` must never mean "active". Only `passwordHash` and `createdAt` may be left out. Without `createdAt` the account gets the time of the import. An empty list of users is a problem of the file.
 
 Alternatives: (b) the import runner of D5 for people too: an organization job may not write User rows, and that rule should stay; (c) a page for administrators: hashes would pass through a browser; (d) only a guide with SQL: it goes around the gate.
 
@@ -95,8 +95,10 @@ The script creates each person with `auth.api.createUser`, the path that ADR-104
 
 - The shape has no key for a global role. A row with `globalRole` or another unknown key is refused.
 - `role` is an organization role that the project declares. `admin`, `superadmin` as a global role cannot be expressed. The organization role `admin` can, and the dry run counts people per role.
-- `owner` is refused unless the operator adds `--allow-owners`. The dry run then lists each owner by email.
+- `owner` is refused unless the operator adds `--allow-owners`, also in a row with `status: "blocked"`. The dry run then lists each active owner by email.
 - `--actor <email>` is required and must be an active administrator of the app or an owner of the organization. The audit entries name that person.
+- An owner may not block a person who is also a member of another organization. That needs an active administrator of the app. Nobody can block a global administrator or the person who runs the import with a file. Each of these is a problem of the row.
+- The audit entry `user.imported` is written right after the person is complete, also for a person whom a later run finishes. A person blocked by a later file gets `user.suspended`.
 
 A superadmin is still made only with `admin:create --role superadmin`.
 
@@ -127,14 +129,26 @@ Decided by:
 | In the file       | In the app                                     | Result                                          |
 | ----------------- | ---------------------------------------------- | ----------------------------------------------- |
 | active            | nobody                                         | created, then the hash, and the membership last |
-| active            | imported before, unfinished                    | finished                                        |
+| active            | imported before, not a member                  | listed, not changed                             |
+| active            | the same, with `--add-memberships`             | finished: membership, hash only if never used   |
 | active            | imported before, member                        | skipped, nothing changes, also not the role     |
 | active            | imported before, blocked                       | stays blocked, reported                         |
+| active            | imported before, its suspension has ended      | as a person who is not blocked                  |
 | blocked           | nobody                                         | created blocked                                 |
 | blocked           | imported before, active                        | blocked, sessions ended                         |
+| blocked           | imported before, suspended with an end date    | blocked without an end date, sessions ended     |
+| blocked           | imported before, blocked without an end date   | skipped                                         |
+| active or blocked | the id has another email, the run would write  | a problem, the run stops                        |
+| active or blocked | the id has another email, nothing to write     | a warning, nothing changes                      |
 | active or blocked | an account with this email that no import made | a problem, the run stops                        |
 
-"Imported before" means that the account has the id of D6. The import never unblocks a person. All rows are checked first: with one problem in the file, nothing is written, and all problems are printed with their row numbers. Two rows with the same email after lowercasing are a problem.
+"Imported before" means that the account has the id of D6. The import never unblocks a person. A person who was removed from the organization in the app looks the same as a person whose import was interrupted. So the import adds nobody by itself: the report lists the emails, and `--add-memberships` adds these people. The same flag is needed for a second organization.
+
+An old id can come from another app with the same source name. So an account whose email differs from the row is never added or blocked. The check is repeated in the transaction that writes. A hash is written to an account that exists only when it has no account row of any provider and no membership in any organization. Everybody else is added without a password from the file, and the report lists the rows (`hashesIgnored`). The report also names the existing people that the run adds or blocks, and counts new blocked people apart from active ones.
+
+SIGINT and SIGTERM stop the run after the current person and the audit entry. The same command continues later. If an audit entry cannot be written, the run says so and ends with exit code 1.
+
+All rows are checked first: with one problem in the file, nothing is written, and all problems are printed with their row numbers. Two rows with the same email after lowercasing are a problem.
 
 Alternatives: (b) leave out blocked people always: with open sign-up, a former employee could register the same address again; (c) join an existing account with the same email: the file would give access to an account it does not own.
 
@@ -240,6 +254,8 @@ An import scope (`AsyncLocalStorage`, like the job scope) is active in both scri
 | `trackAudit`                                 | works with `--apply`, counted only in a dry run |
 
 Events are dropped instead of refused, because useful functions (`saveUpload`, `createUser`) emit them. So webhooks and subscribers hear nothing about old records.
+
+One event is an exception: `users.banned`, when a file blocks an account that already exists. This is a security action of today, not old data. The script delivers the event after the write, outside the import scope, so connected AI apps lose access and the account audit log has its entry. A person who is created as blocked causes no event.
 
 Alternatives: (b) a flag on each function: every caller must remember it; (c) an empty mail provider for the time of the import: does not stop webhooks and jobs, and a wrong variable sends mail to everybody.
 

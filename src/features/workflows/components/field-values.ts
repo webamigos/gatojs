@@ -12,8 +12,6 @@ const FIRST_YEAR = "1000";
 
 type SentValue = string | number | boolean | undefined;
 
-type CheckedValue = { value: SentValue } | { problem: FieldProblem };
-
 export function initialValue({ kind }: TransitionFieldView): EnteredValue {
   if (kind === "checkbox") {
     return false;
@@ -84,21 +82,19 @@ function isWithinLimits(
     : true;
 }
 
-export function checkedValue(
+export function fieldProblem(
   field: TransitionFieldView,
   entered: EnteredValue,
   locale: string,
-): CheckedValue {
+): FieldProblem | undefined {
   const value = readValue(field, entered, locale);
   if (value === undefined) {
-    return field.required ? { problem: "field-required" } : { value };
+    return field.required ? "field-required" : undefined;
   }
   if (Number.isNaN(value)) {
-    return { problem: "number-invalid" };
+    return "number-invalid";
   }
-  return isWithinLimits(field, value)
-    ? { value }
-    : { problem: "field-invalid" };
+  return isWithinLimits(field, value) ? undefined : "field-invalid";
 }
 
 export function sentValues(

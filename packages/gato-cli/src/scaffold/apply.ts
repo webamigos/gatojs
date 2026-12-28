@@ -42,7 +42,11 @@ async function validatePlan(
     problems.push(...pathProblems, ...(problem === null ? [] : [problem]));
   }
   for (const create of plan.creates) {
-    problems.push(...(await targetProblems(facts, create.path)));
+    problems.push(
+      ...(await targetProblems(facts, create.path, {
+        wiringTest: plan.wiringTest,
+      })),
+    );
     if (existsSync(join(facts.projectDir, create.path))) {
       problems.push(`File exists: ${create.path}`);
     }

@@ -147,4 +147,74 @@ describe("transitionFields", () => {
       required: false,
     });
   });
+
+  it("describes a text with a fixed pattern as a text without options", () => {
+    expect(
+      fieldOf(z.templateLiteral(["INV-", z.int()]), { options: {} }),
+    ).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "text",
+      required: true,
+    });
+  });
+
+  it("names a field that the dialog cannot show", () => {
+    expect(() =>
+      transitionFields({
+        schema: z.object({ note: z.string(), lines: z.array(z.string()) }),
+        fields: {
+          note: { labelKey: "field-note" },
+          lines: { labelKey: "field-lines" },
+        },
+      }),
+    ).toThrow('cannot show field lines; use form: "custom"');
+  });
+});
+
+describe("a field with one fixed text", () => {
+  it("is a choice of that one text with its label", () => {
+    expect(
+      fieldOf(z.literal("yes"), { options: { yes: "field-yes" } }),
+    ).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "choice",
+      required: true,
+      options: [{ value: "yes", labelKey: "field-yes" }],
+    });
+  });
+
+  it("is an optional choice when it may be left out", () => {
+    expect(
+      fieldOf(z.literal("yes").optional(), { options: { yes: "field-yes" } }),
+    ).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "choice",
+      required: false,
+      options: [{ value: "yes", labelKey: "field-yes" }],
+    });
+  });
+
+  it.each([
+    ["a number", z.literal(1), {}],
+    ["yes", z.literal(true), {}],
+    ["a text without a label", z.literal("yes"), {}],
+  ])("is refused for %s", (_what, schema, field) => {
+    expect(() => fieldOf(schema, field)).toThrow(
+      'cannot show field value; use form: "custom"',
+    );
+  });
+});
+
+describe("a choice of texts that are not known when it is written", () => {
+  it.each([
+    ["two texts", z.enum(["transfer", "card"] as string[])],
+    ["no texts", z.enum([] as string[])],
+  ])("is refused, because its options have no labels: %s", (_what, schema) => {
+    expect(() => fieldOf(schema)).toThrow(
+      'cannot show field value; use form: "custom"',
+    );
+  });
 });

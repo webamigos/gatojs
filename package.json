@@ -35,6 +35,7 @@
     "prepare": "husky",
     "admin:create": "tsx scripts/admin-create.ts",
     "admin:remove": "tsx scripts/admin-remove.ts",
+    "admin:import-users": "tsx scripts/admin-import-users.ts",
     "admin:reset-two-factor": "tsx scripts/admin-reset-two-factor.ts",
     "dev:local": "tsx scripts/dev-local.ts",
     "task:mode": "tsx scripts/task-mode.ts",

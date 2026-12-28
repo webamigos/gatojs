@@ -1,6 +1,6 @@
 ---
 name: gato-extend
-description: Change how GatoJS behaves in a project without editing Gato files - find the extension point in `EXTENSION_POINTS.md` (project config, nav item, slot, component handle, event, queued subscriber, command hook, better-auth hook, permission, organization setup, job, schedule, import from another app), and eject a file with a reason only when none fits. Use before editing a file owned by a GatoJS module, when the protect-gato-files hook blocks an edit, or when asked to change, hide, replace, disable, react to or block core behaviour. Triggers - "change the dashboard", "hide the menu item", "replace the invite dialog", "when a member is removed", "block deleting a file", "disable api keys", "zmień zachowanie rdzenia", "podmień komponent", "ukryj moduł".
+description: Change how GatoJS behaves in a project without editing Gato files - find the extension point in `EXTENSION_POINTS.md` (project config, nav item, slot, component handle, event, queued subscriber, command hook, better-auth hook, permission, organization setup, job, schedule, import from another app, file saved from server code), and eject a file with a reason only when none fits. Use before editing a file owned by a GatoJS module, when the protect-gato-files hook blocks an edit, or when asked to change, hide, replace, disable, react to or block core behaviour. Triggers - "change the dashboard", "hide the menu item", "replace the invite dialog", "when a member is removed", "block deleting a file", "disable api keys", "zmień zachowanie rdzenia", "podmień komponent", "ukryj moduł".
 ---
 
 # Extending GatoJS without editing Gato files
@@ -293,6 +293,70 @@ void main();
 - `sendEmail`, `enqueueJob` and `ctx.job.enqueue` throw. Events reach no subscriber and no webhook. Audit entries are written after the row is saved. Nothing stops a `fetch` to another service, so do not call one.
 - The report has no values of rows. Set `createdAt` and `updatedAt` from the source, and sort lists by `createdAt`, because imported ids are not ordered by time.
 - Run the whole import on a copy of the database before the real day.
+
+## Save, open and delete a file from server code
+
+`@/features/uploads/api` (`uploads` module) works in a command, a job, an import step and an `apiKeyRoute` handler. The first argument is the context you already have: from `getOrgContext()`, the `ctx` of an organization job, `ctx.job` in an import step, or the API key context.
+
+In a route, `context` is that first argument and `request` is the request:
+
+```ts
+import { saveUpload } from "@/features/uploads/api";
+
+const saved = await saveUpload(
+  context,
+  { purpose: "invoice-pdf", fileName: "invoice.pdf", content: pdf },
+  { signal: request.signal },
+);
+if (!saved.ok) {
+  return Response.json({ error: saved.code }, { status: 422 });
+}
+```
+
+With a transaction, for example in a command, the file and your record are saved together:
+
+```ts
+const saved = await prisma.$transaction(async (tx) => {
+  const file = await saveUpload(context, input, { tx });
+  if (!file.ok) {
+    throw codedError(file.code);
+  }
+  await tx.invoice.create({
+    data: { organizationId, number, uploadId: file.upload.id },
+  });
+  return file;
+});
+await saved.afterCommit();
+```
+
+In an import step (`write: async (tx, row, ctx) => …`) the runner owns the transaction, so `afterCommit()` is called in the step, and its work waits for the commit:
+
+```ts
+const file = await saveUpload(
+  ctx.job,
+  { id: ctx.id("file", row.id), purpose: "invoice-pdf", fileName, content },
+  { tx },
+);
+if (!file.ok) {
+  if (file.code === "uploads.exists") {
+    return "skipped";
+  }
+  throw codedError(file.code);
+}
+await file.afterCommit();
+return "created";
+```
+
+- **The functions check no permissions.** Check them first. The organization comes only from the context, never from input; `openUpload(ctx, id)` and `deleteUpload(ctx, id)` answer `uploads.not-found` for a file of another organization.
+- `content` is a `Uint8Array` or `{ stream, size }` with the exact size. The purpose is declared in `uploadPurposes` of your `module.ts`; its size and type rules hold for the real bytes. A refusal is `{ ok: false, code }`, and the stream is cancelled.
+- **Without `tx`** the file is written first and the row after it, in a short transaction. The event and the audit entry are done when the call returns. Use this for slow content, such as the body of a request or a download. To link the file to a record, write the record next, and call `deleteUpload` when that fails.
+- **The process stops half-way** (without `tx`). Between the file and its row in `uploads`: the daily cleanup removes the file, as below. Between that row and your record: the file has a row, so the cleanup never removes it, and it stays until somebody calls `deleteUpload`. Use `{ tx }` when that must not happen, or save with your own `id`, so that a retry finds the file (`uploads.exists`) and only writes the record.
+- **With `{ tx }`** the row belongs to your transaction. Call `await saved.afterCommit()` after the commit, never before it; only in an import step call it inside the step. The transaction holds a database connection during the whole write and Prisma ends it after 5 seconds by default, so pass only small content that is already in memory. An error is thrown when the row cannot be written: let it roll back the transaction.
+- **`afterCommit()` forgotten**: no event for ordinary subscribers and no audit entry. After `deleteUpload` the file also stays in the storage until the daily cleanup. It is a schedule of the `jobs` module, and it removes files that have no row and are older than 24 hours, for the purposes that a module still declares. After a rollback do not call it: a saved file is left to the same cleanup, a deleted one stays with its row.
+- `signal` stops a save: the promise rejects with `signal.reason`, and no row and no file stay. In a job the signal of the job counts too, so a timeout ends the save. A stop that comes while the row is being written is too late. A stream stops at once; a write of bytes or of a resized image ends first, and then the promise rejects.
+- `id` (a UUID) is for imports and retries: `ctx.id("file", row.id)`. A taken id gives `uploads.exists`. Of two saves at the same moment the one that finishes first wins. A save waits while another open transaction has the same id, for up to 30 seconds, and can then answer `uploads.storage-failed`; a retry with the same id answers `uploads.exists` when the other one was committed. Read the storage key from the row, never build it from the id. Do not replace a public file under its old id: browsers keep `/api/uploads/<id>` for a year.
+- A purpose with `resizeImage` gives `uploads.resize-unavailable` in the worker, because the worker has no `sharp`. Save such images in the app or in a script.
+- `openUpload` throws when the storage does not answer. It does not see a row of a transaction that is still open.
 
 ## Change a message or email text
 

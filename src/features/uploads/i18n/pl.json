@@ -14,6 +14,17 @@
   "errors": {
     "delete-failed": "Nie udało się usunąć pliku",
     "delete-denied": "Brak uprawnień do usunięcia pliku",
-    "unknown_purpose": "Nieznany cel przesyłania pliku"
+    "unknown_purpose": "Nieznany cel przesyłania pliku",
+    "not-found": "Nie znaleziono pliku",
+    "invalid-input": "Nieprawidłowe dane pliku",
+    "unknown-purpose": "Nieznany cel przesyłania pliku",
+    "empty": "Plik jest pusty",
+    "too-large": "Plik jest za duży",
+    "unsupported-type": "Nieobsługiwany typ pliku",
+    "invalid-image": "Nie można odczytać tego obrazu",
+    "incomplete": "Plik nie dotarł w całości",
+    "exists": "Ten plik jest już zapisany",
+    "resize-unavailable": "Tu nie można zmniejszyć obrazu",
+    "storage-failed": "Nie udało się zapisać pliku"
   }
 }

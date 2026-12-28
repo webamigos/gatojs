@@ -42,12 +42,19 @@ function withoutNull(property: JsonSchema): JsonSchema {
     : property;
 }
 
+// WHY: Zod writes a literal as `const`; it is shown as a choice of its one value.
+function withChoices(property: JsonSchema): JsonSchema {
+  return property.const === undefined
+    ? property
+    : { ...property, enum: [property.const] };
+}
+
 function textKind(
   { enum: choices, format }: JsonSchema,
-  multiline: boolean | undefined,
+  { multiline, options }: TransitionFieldDefinition,
 ): TransitionField["kind"] | null {
   if (choices !== undefined) {
-    return "choice";
+    return options === undefined ? null : "choice";
   }
   if (format === "date") {
     return "date";
@@ -60,10 +67,10 @@ function textKind(
 
 function kindOf(
   property: JsonSchema,
-  { multiline }: TransitionFieldDefinition,
+  definition: TransitionFieldDefinition,
 ): TransitionField["kind"] | null {
   if (property.type === "string") {
-    return textKind(property, multiline);
+    return textKind(property, definition);
   }
   if (property.enum !== undefined) {
     return null;
@@ -110,7 +117,9 @@ function describedFields({
 }: ShownInput): { name: string; field: TransitionField | null }[] {
   const { properties = {}, required = [] } = jsonSchemaOf(schema, "input");
   return Object.entries(fields).map(([name, definition]) => {
-    const property = withoutNull((properties[name] ?? {}) as JsonSchema);
+    const property = withChoices(
+      withoutNull((properties[name] ?? {}) as JsonSchema),
+    );
     const kind = kindOf(property, definition);
     if (kind === null) {
       return { name, field: null };

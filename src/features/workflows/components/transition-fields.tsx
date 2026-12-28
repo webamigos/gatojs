@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/shared/lib/utils";
 import type { TransitionFieldView } from "../contracts/status-view.types";
 import {
-  checkedValue,
+  fieldProblem,
   type EnteredValue,
   type FieldProblem,
 } from "./field-values";
@@ -58,10 +58,7 @@ function useFieldCheck(
   field: TransitionFieldView,
 ): (entered: EnteredValue) => FieldProblem | true {
   const locale = useLocale();
-  return (entered) => {
-    const checked = checkedValue(field, entered, locale);
-    return "problem" in checked ? checked.problem : true;
-  };
+  return (entered) => fieldProblem(field, entered, locale) ?? true;
 }
 
 function TextControl({
@@ -83,7 +80,7 @@ function TextControl({
       />
     );
   }
-  const hasNumberKeyboard = field.kind === "number" && (field.min ?? -1) >= 0;
+  const hasNumberKeyboard = (field.min ?? -1) >= 0;
   return (
     <Input
       type="text"

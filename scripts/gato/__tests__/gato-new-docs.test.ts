@@ -41,6 +41,7 @@ describe("the Steps section of the gato-new-module skill", () => {
     "npx gato new command",
     "npx gato new page",
     "npx gato new mcp-tool",
+    "npx gato new workflow",
     "--dry-run",
     "--json",
     "What each command writes",
@@ -83,6 +84,20 @@ describe("the section of the gato-extend skill on MCP tools", () => {
   });
 });
 
+describe("the section of the gato-new-module skill on a record with a status", () => {
+  it("starts with the command that writes a workflow", () => {
+    const section = sectionOf(
+      read(".agents/skills/gato-new-module/SKILL.md"),
+      /^## A record with a status$/,
+      "##",
+    );
+    const command = section.indexOf("npx gato new workflow <x> <name>");
+
+    expect(command).toBeGreaterThan(-1);
+    expect(command).toBeLessThan(section.indexOf("```ts"));
+  });
+});
+
 describe("AGENTS.md", () => {
   const agents = read("AGENTS.md");
   const row =
@@ -99,6 +114,10 @@ describe("AGENTS.md", () => {
   it("still points the row at the skill and the guides", () => {
     expect(row).toContain("skill `gato-new-module`");
     expect(row).toContain("https://docs.gatojs.com/guides/build-a-feature");
+  });
+
+  it("lists the workflow kind in the row", () => {
+    expect(row).toContain("workflow");
   });
 
   it("lists gato new in the Commands block", () => {
@@ -127,6 +146,7 @@ describe("the gato-cli README", () => {
     "gato new command",
     "gato new page",
     "gato new mcp-tool",
+    "gato new workflow",
     "--dry-run",
     "--json",
   ])("documents %s under Commands inside a project", (needle) => {
@@ -160,6 +180,14 @@ describe("ADR 105", () => {
   it("states that generators write no tests and never overwrite files", () => {
     expect(adr).toMatch(/no tests/i);
     expect(adr).toMatch(/never overwrite/i);
+  });
+
+  it("names the workflow kind and its one exception to the ban on tests", () => {
+    const decision = sectionOf(adr, /^## Decision$/, "##");
+
+    expect(decision).toContain("`workflow`");
+    expect(decision).toMatch(/exception/i);
+    expect(decision).toContain("__tests__/<name>-workflow.test.ts");
   });
 
   it("is indexed in docs/adrs/README.md", () => {
