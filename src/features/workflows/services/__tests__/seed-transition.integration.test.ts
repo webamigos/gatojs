@@ -44,7 +44,11 @@ vi.mock("@/modules.data.generated", async () => {
 import { seedTransition } from "@/features/workflows/seed";
 import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { prisma } from "@/shared/lib/prisma";
-import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
+import {
+  runInOrganizationScope,
+  runInRequestOrganization,
+} from "@/shared/lib/tenant-scope";
+import { runCommandInOrganization } from "@/shared/lib/tenant-scope/command-organization";
 import { DomainError } from "@/shared/utils/error-handling";
 import {
   createOrganization,
@@ -419,6 +423,29 @@ describe("seedTransition outside a seed script", () => {
       ),
     ).rejects.toThrow(new Error(OUTSIDE_A_SCRIPT));
     expect(await allChanges()).toEqual([]);
+    expect(probe.audits).toEqual([]);
+  });
+
+  it("refuses to run inside the organization of a request", async () => {
+    await expect(
+      runInRequestOrganization({ organizationId: world.orgA }, () =>
+        approveAs(world.orgA, world.head),
+      ),
+    ).rejects.toThrow(new Error(OUTSIDE_A_SCRIPT));
+    expect(await allChanges()).toEqual([]);
+    expect(await statusOf(invoice)).toBe("submitted");
+    expect(probe.audits).toEqual([]);
+  });
+
+  it("refuses to run inside the organization of a command", async () => {
+    await expect(
+      runCommandInOrganization(
+        { command: "requests.transition", organizationId: world.orgA },
+        () => approveAs(world.orgA, world.head),
+      ),
+    ).rejects.toThrow(new Error(OUTSIDE_A_SCRIPT));
+    expect(await allChanges()).toEqual([]);
+    expect(await statusOf(invoice)).toBe("submitted");
     expect(probe.audits).toEqual([]);
   });
 });
