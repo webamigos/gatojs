@@ -180,6 +180,64 @@ describe("the author of a file saved in a job", () => {
   });
 });
 
+describe("a job of a person whose account was deleted since", () => {
+  async function expectOneFileOfNobody(): Promise<void> {
+    const rows = await allUploads();
+    expect(rows).toMatchObject([
+      { organizationId: ORG_A, uploadedById: null, fileName: "invoice.pdf" },
+    ]);
+    expect(world.storage.keys()).toEqual([
+      `orgs/${ORG_A}/document/${rows[0]?.id}.pdf`,
+    ]);
+    expect(delivered).toMatchObject([
+      { name: "uploads.created", organizationId: ORG_A, actorUserId: null },
+    ]);
+    expect(audited).toMatchObject([
+      {
+        organizationId: ORG_A,
+        actorUserId: null,
+        action: "upload.created",
+        entityId: rows[0]?.id,
+        channel: "SYSTEM",
+      },
+    ]);
+  }
+
+  beforeEach(async () => {
+    await prisma.user.delete({ where: { id: world.marek } });
+  });
+
+  it("saves the file without an author", async () => {
+    const runs = await runJob(world.marek, (ctx) =>
+      saveAndAnnounce(saveUpload(ctx, invoice())),
+    );
+
+    expect(runs).toMatchObject([{ status: "completed", error: null }]);
+    await expectOneFileOfNobody();
+  });
+
+  it("saves the file without an author in a transaction that stays usable", async () => {
+    const counts: number[] = [];
+
+    const runs = await runJob(world.marek, async (ctx) => {
+      const saved = await prisma.$transaction(async (tx) => {
+        const result = await saveUpload(ctx, invoice(), { tx });
+        counts.push(
+          await tx.upload.count({ where: { organizationId: ORG_A } }),
+        );
+        return result;
+      });
+      if (saved.ok) {
+        await saved.afterCommit();
+      }
+    });
+
+    expect(runs).toMatchObject([{ status: "completed", error: null }]);
+    expect(counts).toEqual([1]);
+    await expectOneFileOfNobody();
+  });
+});
+
 describe("the author of a file saved with an API key", () => {
   it("is nobody, and the audit entry has the key", async () => {
     const id = await inRequestOf(KEY_OF_A, (context) =>
