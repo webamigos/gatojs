@@ -12,7 +12,9 @@ const schema = readFileSync(
 );
 
 it("the example requests have one index, for the oldest records of a status", () => {
-  expect(schema.match(/@@index\(.*\)/g)).toEqual([
+  const [requestModel] = schema.match(/^model Request \{[^}]*^\}/m) ?? [""];
+
+  expect(requestModel.match(/@@index\(.*\)/g)).toEqual([
     "@@index([organizationId, status, statusSince])",
   ]);
 });
