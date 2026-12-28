@@ -1,10 +1,8 @@
 "use client";
 
 import { useId, type ReactNode, type RefObject, type SubmitEvent } from "react";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,15 +15,11 @@ import {
 import { FormError, FormField, FormLabel } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
 import { BusyButton } from "@/shared/components/busy-button";
-import {
-  REASON_MAX_LENGTH,
-  reasonSchema,
-  requiredReasonSchema,
-} from "../contracts/transition.schemas";
 import type { TransitionView } from "../contracts/status-view.types";
-
-const optionalReasonForm = z.object({ reason: reasonSchema });
-const requiredReasonForm = z.object({ reason: requiredReasonSchema });
+import {
+  checkTransitionReason,
+  REASON_MAX_LENGTH,
+} from "../contracts/transition-reason";
 
 interface TransitionReasonDialogProps {
   transition: TransitionView;
@@ -36,7 +30,7 @@ interface TransitionReasonDialogProps {
   busy: boolean;
   menuButton: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
-  onConfirm: (reason: string) => Promise<void>;
+  onConfirm: (reason: string | null) => Promise<void>;
 }
 
 export function TransitionReasonDialog({
@@ -51,6 +45,7 @@ export function TransitionReasonDialog({
   onConfirm,
 }: TransitionReasonDialogProps) {
   const t = useTranslations("workflows");
+  const te = useTranslations("core.errors");
   const fieldId = useId();
   const errorId = useId();
   const {
@@ -58,20 +53,26 @@ export function TransitionReasonDialog({
     handleSubmit,
     control,
     formState: { errors },
-  } = useForm({
-    resolver: zodResolver(
-      transition.reason === "required"
-        ? requiredReasonForm
-        : optionalReasonForm,
-    ),
-    defaultValues: { reason: "" },
-  });
-  const reasonLength = useWatch({ control, name: "reason" }).length;
-  const reasonError = errors.reason;
+  } = useForm({ defaultValues: { reason: "" } });
+  const reasonLength = useWatch({ control, name: "reason" }).trim().length;
+  const errorCode = errors.reason?.message;
+  const rule = transition.reason ?? undefined;
+
+  const messages = new Map([
+    ["workflows.reason-required", t("errors.reason-required")],
+    ["workflows.reason-too-long", t("errors.reason-too-long")],
+  ]);
+
+  async function submit({ reason: text }: { reason: string }): Promise<void> {
+    const checked = checkTransitionReason(rule, text);
+    if ("reason" in checked) {
+      await onConfirm(checked.reason);
+    }
+  }
 
   function submitWhileOpen(event: SubmitEvent<HTMLFormElement>): void {
     if (open) {
-      void handleSubmit(({ reason }) => onConfirm(reason))(event);
+      void handleSubmit(submit)(event);
     } else {
       event.preventDefault();
     }
@@ -112,18 +113,19 @@ export function TransitionReasonDialog({
                   id={fieldId}
                   className="max-h-60 wrap-anywhere"
                   aria-required={transition.reason === "required"}
-                  aria-invalid={reasonError !== undefined}
-                  aria-describedby={reasonError && errorId}
-                  {...register("reason")}
+                  aria-invalid={errorCode !== undefined}
+                  aria-describedby={errorCode && errorId}
+                  {...register("reason", {
+                    validate: (text) => {
+                      const checked = checkTransitionReason(rule, text);
+                      return "code" in checked ? checked.code : true;
+                    },
+                  })}
                 />
                 <div className="flex justify-between gap-2">
                   <FormError id={errorId}>
-                    {reasonError &&
-                      t(
-                        reasonError.type === "too_big"
-                          ? "errors.reason-too-long"
-                          : "errors.reason-required",
-                      )}
+                    {errorCode &&
+                      (messages.get(errorCode) ?? te("invalid-input"))}
                   </FormError>
                   <span className="ml-auto text-xs text-muted-foreground">
                     {reasonLength}/{REASON_MAX_LENGTH}

@@ -225,9 +225,12 @@ Statuses with rules (who may approve, from which status, with what reason) and a
 
    - The part of `key` before the dot is the key of your module. A mistake there gives a 404 in `StatusHistory`.
    - `refuse` returns an error code of your module or `null`. It has no side effects: the page calls it too. It sees the current record with the old status and the old `since`. When it needs the date of the last change, name that field `updatedAt`: another `@updatedAt` field shows the time of this change.
-   - More options: `reason: "required"` or `"optional"`, `destructive`, `blockedWhenImpersonating`, and `onTransition(tx, change, { organizationId, actorUserId })` for writes that must succeed together with the status.
+   - More options: `reason: "required"` or `"optional"`, `destructive`, `blockedWhenImpersonating`, and `onTransition(tx, change, { organizationId, actorUserId }, input)` for writes that must succeed together with the status.
+   - Values from the person, such as a payment date: `input: { schema, fields, keep }`. `schema` is a `z.object`, `fields` has a `labelKey` for each of its keys (plus `options` for a `z.enum`, `multiline` for a long text), and the caller sends `values`. `check` and `onTransition` get the cleaned values. A rule with a code of your module as its message shows that text. A schema that the field kinds do not cover (a list, a file) needs `form: "custom"`. Not together with `approvals` or `afterDays`: put `input` on the step before or after.
+   - `keep` names the fields to store in the history, which everyone with access to the module reads. Leave out free text; save the rest in your own model in `onTransition`.
+   - A condition that needs a query: `check: async (tx, { record, input, organizationId, userId }) => code or null`. It only reads, and the page does not call it, so the action stays visible.
 
-4. **Event:** `"requests.request-transitioned": statusTransitionEvent` in `events.ts`, from `@/features/workflows/contracts/transition.schemas`. It has no reason, because a reason can hold personal data.
+4. **Event:** `"requests.request-transitioned": statusTransitionEvent` in `events.ts`, from `@/features/workflows/contracts/transition.schemas`. It has no reason and no values, because they can hold personal data.
 5. **Commands**, with functions from `@/features/workflows/api`:
    - Create: after the insert, `await startWorkflow(tx, requestWorkflow, context, id)` with the same `tx`. Do the same for an import.
    - Change the status: `input: transitionInputSchema`, no `permission` on the command, and return the result of the engine:
@@ -249,7 +252,7 @@ Statuses with rules (who may approve, from which status, with what reason) and a
    - `StatusBadge`, `TransitionActions` (`recordLabel` with the number or the name of the record) and `StatusHistory`.
    - When a change can take the row off a list (a status filter), give `rowMayLeave` from `useRowFocus(ids)` to `RowMayLeaveProvider` (`@/shared/hooks/use-row-focus`) around the table, and the focus moves to the next row.
    - Everyone with access to the module can read the history and its reasons. When some records are hidden from some members, check the record first.
-8. **Tests:** a person without the permission, `refuse`, two changes at once, a record of another organization, the delete command, and `missingWorkflowMessages(requestWorkflow, messages)` from `@/features/workflows/testing` gives `[]` for every locale.
+8. **Tests:** a person without the permission, `refuse`, `check`, wrong values, two changes at once, a record of another organization, the delete command, and `missingWorkflowMessages(requestWorkflow, messages)` from `@/features/workflows/testing` gives `[]` for every locale.
 
 A new label needs only a new text. A new name of a status needs a migration of the record table and of `from_status` and `to_status` in `status_changes`. To retire a status that records still have, set `retired: true`.
 

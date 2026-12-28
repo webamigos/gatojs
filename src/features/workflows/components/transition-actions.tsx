@@ -249,7 +249,7 @@ export function TransitionActions({
                 recordId: asked.recordId,
                 from: asked.from,
                 ...chosen(asked.transition),
-                ...(reason !== "" && { reason }),
+                ...(reason !== null && { reason }),
               },
               asked.transition.to,
             )

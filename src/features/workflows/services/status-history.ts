@@ -1,4 +1,4 @@
-import type { StatusChange } from "@/generated/prisma/client";
+import type { Prisma, StatusChange } from "@/generated/prisma/client";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
 import { existingUserId, isJob, type TransitionActor } from "./actor";
 
@@ -12,7 +12,7 @@ export async function addStatusChange(
         StatusChange,
         "transition" | "fromStatus" | "reason" | "approvalRound" | "approvalFor"
       >
-    >,
+    > & { keptValues?: Prisma.InputJsonObject },
 ): Promise<Pick<StatusChange, "id" | "actorUserId">> {
   const { organizationId, serviceMode } = actor;
   const origin = isJob(actor)
