@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { addWorkflow } from "../workflows-file.js";
+
+const PATH = "src/features/invoices/workflows.ts";
+
+const REGISTER_IMPORT =
+  'import { defineWorkflows, registered } from "@/features/workflows/register";\n';
+const INVOICE_IMPORT =
+  'import { invoiceWorkflow } from "./invoice-workflow";\n';
+const CREDIT_NOTE_IMPORT =
+  'import { creditNoteWorkflow } from "./credit-note-workflow";\n';
+
+const INVOICE_ENTRY = `  registered({
+    workflow: invoiceWorkflow,
+    labelKey: "invoice",
+    event: "invoices.invoice-transitioned",
+    describe: ({ id, number }) => ({ label: number, href: \`/invoices/\${id}\` }),
+  }),
+`;
+const CREDIT_NOTE_ENTRY = `  registered({
+    workflow: creditNoteWorkflow,
+    labelKey: "credit-note",
+    event: "invoices.credit-note-transitioned",
+    describe: ({ id }) => ({ label: id, href: "/invoices" }),
+  }),
+`;
+
+function fileWith(imports: string, entries: string): string {
+  return `${imports}
+export const workflows = defineWorkflows([
+${entries}]);
+`;
+}
+
+const ONE = fileWith(`${REGISTER_IMPORT}${INVOICE_IMPORT}`, INVOICE_ENTRY);
+
+function addCreditNote(source: string) {
+  return addWorkflow(source, {
+    path: PATH,
+    workflow: "creditNoteWorkflow",
+    entry: CREDIT_NOTE_ENTRY,
+    imports: [
+      { name: "registered", from: "@/features/workflows/register" },
+      { name: "creditNoteWorkflow", from: "./credit-note-workflow" },
+    ],
+  });
+}
+
+function expectRefused(source: string): void {
+  const result = addCreditNote(source);
+
+  expect(result).not.toHaveProperty("next");
+  expect(result).toEqual({ problem: expect.stringContaining(PATH) });
+  expect(result).toEqual({
+    problem: expect.stringContaining("workflow: creditNoteWorkflow,"),
+  });
+  expect(result).toEqual({
+    problem: expect.stringContaining(
+      'event: "invoices.credit-note-transitioned",',
+    ),
+  });
+}
+
+describe("addWorkflow", () => {
+  it("adds the entry after the others and imports only the new definition", () => {
+    expect(addCreditNote(ONE)).toEqual({
+      next: fileWith(
+        `${REGISTER_IMPORT}${INVOICE_IMPORT}${CREDIT_NOTE_IMPORT}`,
+        `${INVOICE_ENTRY}${CREDIT_NOTE_ENTRY}`,
+      ),
+    });
+  });
+
+  it("does not import a definition the file already imports", () => {
+    const imports = `${REGISTER_IMPORT}${INVOICE_IMPORT}${CREDIT_NOTE_IMPORT}`;
+
+    expect(addCreditNote(fileWith(imports, INVOICE_ENTRY))).toEqual({
+      next: fileWith(imports, `${INVOICE_ENTRY}${CREDIT_NOTE_ENTRY}`),
+    });
+  });
+
+  it("reads code, not a call or a bracket in a comment or a text", () => {
+    const imports = `${REGISTER_IMPORT}${INVOICE_IMPORT}`;
+    const entry = INVOICE_ENTRY.replace(
+      "    labelKey",
+      '    // WHY: export const workflows = defineWorkflows([ ]) was here\n    note: "]);",\n    labelKey',
+    );
+
+    expect(addCreditNote(fileWith(imports, entry))).toEqual({
+      next: fileWith(
+        `${imports}${CREDIT_NOTE_IMPORT}`,
+        `${entry}${CREDIT_NOTE_ENTRY}`,
+      ),
+    });
+  });
+
+  it("keeps the code after the call byte for byte", () => {
+    const rest = "\nexport const names  =  ['invoice'];\n";
+    const result = addCreditNote(`${ONE}${rest}`);
+
+    expect(result).toEqual({ next: expect.stringMatching(/'invoice'\];\n$/) });
+    expect(result).toEqual({
+      next: expect.stringContaining(`${CREDIT_NOTE_ENTRY}]);\n${rest}`),
+    });
+  });
+
+  it("refuses a workflow that is already registered", () => {
+    const registeredTwice = fileWith(
+      `${REGISTER_IMPORT}${CREDIT_NOTE_IMPORT}`,
+      CREDIT_NOTE_ENTRY,
+    );
+    const result = addCreditNote(registeredTwice);
+
+    expect(result).not.toHaveProperty("next");
+    expect(result).toEqual({
+      problem: expect.stringContaining("creditNoteWorkflow"),
+    });
+  });
+
+  it.each([
+    ["an empty file", ""],
+    ["a list without the call", "export const workflows = [];\n"],
+    [
+      "a list kept in a variable",
+      `${REGISTER_IMPORT}import { list } from "./list";\n\nexport const workflows = defineWorkflows(list);\n`,
+    ],
+    [
+      "a spread list",
+      ONE.replace("  registered({", "  ...others,\n  registered({"),
+    ],
+    [
+      "a list under another name",
+      ONE.replace("const workflows", "const invoiceWorkflows"),
+    ],
+    ["a call that never ends", ONE.replace(/\]\);\n$/, "")],
+    [
+      "a call that is only in a comment",
+      `/*\n${ONE}*/\nexport const workflows = load();\n`,
+    ],
+    [
+      "another value with the name of the definition",
+      ONE.replace(
+        "\nexport",
+        '\nconst creditNoteWorkflow = "credit-note";\n\nexport',
+      ),
+    ],
+  ])("refuses %s and gives the lines to add", (_name, source) => {
+    expectRefused(source);
+  });
+});

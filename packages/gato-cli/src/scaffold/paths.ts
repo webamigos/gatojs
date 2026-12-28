@@ -69,6 +69,11 @@ function ownershipProblem(
 export async function targetProblems(
   facts: ProjectFacts,
   path: string,
+  options?: { wiringTest?: string },
+): Promise<string[]>;
+export async function targetProblems(
+  facts: ProjectFacts,
+  path: string,
 ): Promise<string[]> {
   const projectDir = resolve(facts.projectDir);
   const absolute = resolve(projectDir, path);

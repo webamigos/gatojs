@@ -132,3 +132,8 @@ export function missingArchiveColumns(block: PrismaModelBlock): string[] {
 export function hasArchiveReason(block: PrismaModelBlock): boolean {
   return columnType(block, "archiveReason") === "String?";
 }
+
+export declare function addStatusFields(
+  source: string,
+  model: string,
+): { next: string } | { problem: string };

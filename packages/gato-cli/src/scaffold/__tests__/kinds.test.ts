@@ -1,9 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { SCAFFOLD_KINDS } from "../kinds/index.js";
 
-const KIND_NAMES = ["feature", "model", "query", "command", "page", "mcp-tool"];
+const KIND_NAMES = [
+  "feature",
+  "model",
+  "query",
+  "command",
+  "page",
+  "mcp-tool",
+  "workflow",
+];
 
 describe("SCAFFOLD_KINDS", () => {
+  it("offers the workflow kind", () => {
+    expect(SCAFFOLD_KINDS).toContainEqual(
+      expect.objectContaining({
+        name: "workflow",
+        usage: "workflow <feature> <name> [--model <Name>]",
+        positionals: ["feature", "name"],
+      }),
+    );
+  });
+
   it("holds only kind objects with a known name, usage, positionals and a plan", () => {
     for (const kind of SCAFFOLD_KINDS) {
       expect(typeof kind).toBe("object");

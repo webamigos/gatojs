@@ -27,7 +27,11 @@ function sameRelation(a: SchemaRelation, b: SchemaRelation): boolean {
 export function addManifestEntries(
   state: GatoState,
   feature: string,
-  add: { files?: string[]; schemaRelations?: SchemaRelation[] },
+  add: {
+    files?: string[];
+    schemaRelations?: SchemaRelation[];
+    requires?: string[];
+  },
 ): GatoState {
   const entry = state.projectModules[feature];
   if (entry === undefined) {

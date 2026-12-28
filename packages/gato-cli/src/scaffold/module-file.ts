@@ -75,3 +75,17 @@ export function declaredPermissions(source: string): string[] | null {
     return key === null ? [] : [key[1]];
   });
 }
+
+export type PermissionEntries = Readonly<
+  Record<string, { defaultRoles: readonly string[]; labelKey: string }>
+>;
+
+export declare function addPermissions(
+  source: string,
+  permissions: PermissionEntries,
+): { next: string } | { problem: string };
+
+export declare function addRequirement(
+  source: string,
+  module: string,
+): { next: string } | { problem: string };
