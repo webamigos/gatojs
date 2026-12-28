@@ -285,6 +285,52 @@ describe("the fields while the change is saved", () => {
     await waitFor(() => expect(code).not.toHaveAttribute("readonly"));
     expect(code).toHaveFocus();
   });
+
+  it.each([
+    [
+      "alone",
+      CANCEL,
+      { recordId: RECORD_ID, transition: "cancel", from: "approved" },
+    ],
+    [
+      "next to a field",
+      { ...withFields(CODE), reason: "optional" },
+      { ...PAY_INPUT, values: {} },
+    ],
+  ] satisfies [string, TransitionView, object][])(
+    "keep the reason that was sent, %s, until a refusal",
+    async (_what, transition, sent) => {
+      const { user, action } = renderPayment(transition);
+      const answer = Promise.withResolvers<OperationResult<StatusTransition>>();
+      action.mockReturnValueOnce(answer.promise);
+      const dialog = await openDialog(user, transition.label);
+      const reason = control(dialog, "Reason");
+      await user.type(reason, "Duplicate");
+      expect(reason).not.toHaveAttribute("readonly");
+      await user.click(dialog.getByRole("button", { name: transition.label }));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+
+      expect(reason).toHaveAttribute("readonly");
+      expect(isOff(reason)).toBe(false);
+      await user.type(reason, " changed");
+      expect(reason).toHaveValue("Duplicate");
+      expect(reason).toHaveFocus();
+
+      await act(async () =>
+        answer.resolve(
+          refusal("workflows.input-invalid", "Check the entered data"),
+        ),
+      );
+      await waitFor(() => expect(reason).not.toHaveAttribute("readonly"));
+      await user.type(reason, " order");
+      await user.click(dialog.getByRole("button", { name: transition.label }));
+      await untilClosed();
+      expect(action.mock.calls).toStrictEqual([
+        [{ ...sent, reason: "Duplicate" }],
+        [{ ...sent, reason: "Duplicate order" }],
+      ]);
+    },
+  );
 });
 
 describe("the year of a date", () => {

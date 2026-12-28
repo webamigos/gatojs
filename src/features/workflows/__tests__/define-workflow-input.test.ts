@@ -212,6 +212,30 @@ describe("a default of the schema", () => {
       z.iso.date().default(() => "2027-03-05"),
       {},
     ],
+    ["the start of a pipe", z.string().default("a").pipe(z.string()), {}],
+    [
+      "the end of a pipe",
+      z.string().optional().pipe(z.string().default("a")),
+      {},
+    ],
+    [
+      "a value that is transformed",
+      z
+        .string()
+        .default("a")
+        .transform((text) => text.trim()),
+      {},
+    ],
+    [
+      "the first part of a union",
+      z.union([z.string().default("a"), z.null()]),
+      {},
+    ],
+    [
+      "the last part of a union",
+      z.union([z.null(), z.string().default("a")]),
+      {},
+    ],
   ])(
     "is refused for %s, because the person would not see it",
     (_what, schema, field) => {
@@ -248,6 +272,70 @@ describe("a default of the schema", () => {
     expect(errorOfInput(shown(z.string().optional(), "default"))).toBe(
       "accepted",
     );
+  });
+});
+
+describe("a fallback of the schema", () => {
+  it.each([
+    ["a text", z.string().catch("none"), {}],
+    ["a number", z.number().catch(0), {}],
+    ["a checkbox", z.boolean().catch(false), {}],
+    [
+      "a choice",
+      z.enum(["transfer", "card"]).catch("transfer"),
+      { options: { transfer: "t", card: "c" } },
+    ],
+    ["an optional field", z.string().catch("none").optional(), {}],
+    ["a fallback of an optional field", z.string().optional().catch("a"), {}],
+    ["a field that can be null", z.string().catch("none").nullable(), {}],
+    [
+      "a fallback that is made at the time of the change",
+      z.iso.date().catch(() => "2027-03-05"),
+      {},
+    ],
+    ["the start of a pipe", z.string().catch("a").pipe(z.string()), {}],
+    ["the end of a pipe", z.string().pipe(z.string().catch("a")), {}],
+    ["a part of a union", z.union([z.null(), z.string().catch("a")]), {}],
+  ])(
+    "is refused for %s, because it would replace what the person entered",
+    (_what, schema, field) => {
+      expect(errorOfInput(shown(schema, "method", field))).toBe(
+        'workflow invoices.invoice: mark-paid cannot use the fallback of field method, because the dialog does not show it; use form: "custom"',
+      );
+    },
+  );
+
+  it("is named also when it is not of the first field", () => {
+    expect(
+      errorOfInput({
+        schema: z.object({ note: z.string(), fee: z.number().catch(1) }),
+        fields: { note: { labelKey: "field" }, fee: { labelKey: "field" } },
+      }),
+    ).toBe(
+      'workflow invoices.invoice: mark-paid cannot use the fallback of field fee, because the dialog does not show it; use form: "custom"',
+    );
+  });
+
+  it("is accepted in a custom form", () => {
+    expect(
+      errorOfInput({
+        schema: z.object({
+          method: z.enum(["transfer", "card"]).catch("transfer"),
+          note: z.string().catch("none").optional(),
+        }),
+        form: "custom",
+      }),
+    ).toBe("accepted");
+  });
+});
+
+describe("a pipe, a transform and a union without a default", () => {
+  it.each([
+    ["a pipe", z.string().pipe(z.string().max(5))],
+    ["a transform", z.string().transform((text) => text.trim())],
+    ["a union with null", z.union([z.string(), z.null()])],
+  ])("are accepted: %s", (_what, schema) => {
+    expect(errorOfInput(shown(schema, "method"))).toBe("accepted");
   });
 });
 
