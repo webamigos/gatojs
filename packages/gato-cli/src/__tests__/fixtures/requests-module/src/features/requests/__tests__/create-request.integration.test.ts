@@ -22,6 +22,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { createRequestCommand } from "../services/commands/create-request-command";
 import {
+  amountOf,
   countersOf,
   createWorld,
   historyOf,
@@ -330,6 +331,33 @@ describe("requests.create with a number entered by hand", () => {
       }),
     ).toEqual(saved("REQ/10001/01/2027"));
   });
+});
+
+describe("requests.create with an amount", () => {
+  it.each([
+    ["the amount that was sent", { amount: 12_000 }, 12_000],
+    ["0 when no amount was sent", {}, 0],
+  ])("saves %s", async (_kind, input, amount) => {
+    await signInAs(world.basia, world.orgA);
+
+    const { data } = await createRequestCommand({ title: "Desk", ...input });
+
+    expect(await amountOf(data?.id ?? "")).toBe(amount);
+  });
+
+  it.each([-1, 1.5, "12000", null, 2_147_483_648])(
+    "refuses the amount %j",
+    async (amount) => {
+      await signInAs(world.basia, world.orgA);
+
+      expect(await createRequestCommand({ title: "Desk", amount })).toEqual({
+        success: false,
+        code: "core.invalid-input",
+        error: "Invalid data",
+      });
+      expect(await savedNumbers(world.orgA)).toEqual([]);
+    },
+  );
 });
 
 describe("requests.create in service mode", () => {

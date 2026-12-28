@@ -35,7 +35,8 @@ export async function auditAppliedTransition(
 ): Promise<void> {
   await trackAudit({
     ...auditOrigin(actor, actorUserId),
-    action: "workflow.status_changed",
+    action:
+      from === to ? "workflow.approval_recorded" : "workflow.status_changed",
     entityType: key,
     entityId: recordId,
     oldData: { status: from },

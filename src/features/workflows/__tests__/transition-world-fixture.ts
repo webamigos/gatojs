@@ -92,7 +92,14 @@ export async function statusOf({
 export function historyOf(organizationId: string) {
   return prisma.statusChange.findMany({
     where: { organizationId },
-    omit: { organizationId: true, createdAt: true },
+    omit: {
+      organizationId: true,
+      createdAt: true,
+      approvalRound: true,
+      approvalFor: true,
+      keptValues: true,
+      importedAuthor: true,
+    },
     orderBy: { toStatus: "asc" },
   });
 }

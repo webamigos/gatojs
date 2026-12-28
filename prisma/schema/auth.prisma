@@ -35,6 +35,7 @@ model User {
   createdWebhookEndpoints WebhookEndpoint[]
   createdWebhookDeliveries WebhookDelivery[]
   statusChanges StatusChange[]
+  workflowMailSettings WorkflowMailSetting[]
   // gato:relations:end
 
   @@map("users")

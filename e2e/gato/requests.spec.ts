@@ -17,6 +17,10 @@ const STATUS_CHANGED =
 const RECORD_CHANGED =
   "Somebody saved this record first. Your changes are not saved.";
 
+const APPROVAL_SAVED = "Approval saved. Others still have to approve";
+const VALUES_CHANGED =
+  "The record has changed in the meantime. Check it and try again";
+
 interface Person {
   name: string;
   email: string;
@@ -29,6 +33,14 @@ const ANNA: Person = {
 const BASIA: Person = {
   name: "Basia Member",
   email: `basia-${SUFFIX}@test.pl`,
+};
+const HANNA: Person = {
+  name: "Hanna Head",
+  email: `hanna-${SUFFIX}@test.pl`,
+};
+const FILIP: Person = {
+  name: "Filip Finance",
+  email: `filip-${SUFFIX}@test.pl`,
 };
 const SUPPORT: Person = {
   name: "Sven Service",
@@ -75,7 +87,7 @@ async function addPerson(
 
 async function addMember(
   person: Person,
-  role: "owner" | "member",
+  role: "owner" | "member" | "head" | "finance",
 ): Promise<void> {
   const userId = await addPerson(person, "user");
   await withDb(async (db) => {
@@ -96,7 +108,7 @@ async function removeEverything(): Promise<void> {
     );
     await db.query(`delete from requests`);
     await db.query(`delete from users where email = any($1)`, [
-      [ANNA.email, BASIA.email, SUPPORT.email],
+      [ANNA, BASIA, HANNA, FILIP, SUPPORT].map(({ email }) => email),
     ]);
   });
 }
@@ -143,42 +155,58 @@ async function typeNewTitle(page: Page, title: string): Promise<void> {
   }).toPass({ timeout: 15_000 });
 }
 
-async function createRequest(page: Page, title: string): Promise<void> {
+async function createRequest(
+  page: Page,
+  title: string,
+  amount?: string,
+): Promise<void> {
   await typeNewTitle(page, title);
+  if (amount !== undefined) {
+    await amountField(page).fill(amount);
+  }
   await page.getByRole("button", { name: "Add request", exact: true }).click();
   await expect(status(rowOf(page, title), "Draft")).toBeVisible();
 }
 
 // WHY: a click before the page is hydrated opens nothing, so the click is repeated.
-async function openMenu(page: Page, title: string): Promise<Locator> {
+async function openMenuIn(page: Page, scope: Locator): Promise<Locator> {
   const menu = page.getByRole("menu");
   await expect(async () => {
     if (!(await menu.isVisible())) {
-      await changeStatus(rowOf(page, title)).click({ timeout: 1_000 });
+      await changeStatus(scope).click({ timeout: 1_000 });
     }
     await expect(menu).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
   return menu;
 }
 
-async function choose(
+function openMenu(page: Page, title: string): Promise<Locator> {
+  return openMenuIn(page, rowOf(page, title));
+}
+
+async function chooseIn(
   page: Page,
-  title: string,
+  scope: Locator,
   transition: string,
 ): Promise<void> {
-  const menu = await openMenu(page, title);
+  const menu = await openMenuIn(page, scope);
   await menu.getByRole("menuitem", { name: transition, exact: true }).click();
   await expect(menu).toBeHidden();
+}
+
+function choose(page: Page, title: string, transition: string): Promise<void> {
+  return chooseIn(page, rowOf(page, title), transition);
 }
 
 async function submittedByBasia(
   browser: Browser,
   title: string,
+  { amount, shows = "Submitted" }: { amount?: string; shows?: string } = {},
 ): Promise<void> {
   const page = await openAs(browser, BASIA);
-  await createRequest(page, title);
+  await createRequest(page, title, amount);
   await choose(page, title, "Submit");
-  await expect(status(rowOf(page, title), "Submitted")).toBeVisible();
+  await expect(status(rowOf(page, title), shows)).toBeVisible();
   await page.context().close();
 }
 
@@ -191,6 +219,10 @@ async function openHistory(page: Page, title: string): Promise<Locator> {
     .getByRole("main")
     .getByRole("listitem")
     .filter({ has: page.locator("time") });
+}
+
+function amountField(page: Page): Locator {
+  return page.getByRole("main").getByLabel("Amount", { exact: true });
 }
 
 function titleField(page: Page): Locator {
@@ -225,8 +257,10 @@ test.describe("requests with a workflow on the overlay build", () => {
     test.setTimeout(120_000);
     await addMember(ANNA, "owner");
     await addMember(BASIA, "member");
+    await addMember(HANNA, "head");
+    await addMember(FILIP, "finance");
     await addPerson(SUPPORT, "superadmin");
-    for (const person of [ANNA, BASIA, SUPPORT]) {
+    for (const person of [ANNA, BASIA, HANNA, FILIP, SUPPORT]) {
       const context = await browser.newContext();
       const page = await context.newPage();
       await signInThroughApi(page, baseURL!, person.email, E2E_ADMIN.password);
@@ -438,6 +472,85 @@ test.describe("requests with a workflow on the overlay build", () => {
     await anna.reload();
     await expect(heading(anna, "Sofa of Basia")).toBeVisible();
     await anna.context().close();
+    await basia.context().close();
+  });
+
+  test("a request for 12,000 needs the head and finance, and the history shows both", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Server", {
+      amount: "12000",
+      shows: "Submitted · 0 of 2",
+    });
+    const hanna = await openAs(browser, HANNA);
+    await choose(hanna, "Server", "Approve (0 of 2)");
+    await expect(
+      hanna.getByText(APPROVAL_SAVED, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      status(rowOf(hanna, "Server"), "Submitted · 1 of 2"),
+    ).toBeVisible();
+
+    const filip = await openAs(browser, FILIP);
+    await choose(filip, "Server", "Approve (1 of 2)");
+    await expect(status(rowOf(filip, "Server"), "Approved")).toBeVisible();
+
+    const history = await openHistory(filip, "Server");
+    await expect(history).toHaveCount(4);
+    await expect(history.nth(0)).toContainText("Approved");
+    await expect(history.nth(0)).toContainText("Filip Finance");
+    await expect(history.nth(1)).toContainText("Approval given: Approve");
+    await expect(history.nth(1)).toContainText("Hanna Head");
+    await hanna.context().close();
+    await filip.context().close();
+  });
+
+  test("a new amount starts the approvals again, and finance cannot approve the old one", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Printer", {
+      amount: "12000",
+      shows: "Submitted · 0 of 2",
+    });
+    const hanna = await openAs(browser, HANNA);
+    await choose(hanna, "Printer", "Approve (0 of 2)");
+    await expect(
+      status(rowOf(hanna, "Printer"), "Submitted · 1 of 2"),
+    ).toBeVisible();
+    const filip = await openAs(browser, FILIP);
+    await openRequest(filip, "Printer");
+    const page = filip.getByRole("main");
+    const notice = page.getByRole("alert").filter({ hasText: RECORD_CHANGED });
+    await expect(amountField(filip)).toHaveValue("12000");
+    await expect(status(page, "Submitted · 1 of 2")).toBeVisible();
+
+    const basia = await openAs(browser, BASIA);
+    await typeNewTitle(basia, "Only to see that the page is ready");
+    await openRequest(basia, "Printer");
+    await amountField(basia).fill("13000");
+    await basia.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      status(basia.getByRole("main"), "Submitted · 0 of 2"),
+    ).toBeVisible();
+
+    await chooseIn(filip, page, "Approve (1 of 2)");
+    await expect(
+      filip.getByText(VALUES_CHANGED, { exact: true }),
+    ).toBeVisible();
+    await expect(status(page, "Submitted · 0 of 2")).toBeVisible();
+    await expect(
+      page.getByText("Amount: 13,000", { exact: true }),
+    ).toBeVisible();
+    await expect(notice).toBeVisible();
+    await expect(amountField(filip)).toHaveValue("12000");
+
+    await notice
+      .getByRole("button", { name: "Load the current version", exact: true })
+      .click();
+    await expect(notice).toBeHidden();
+    await expect(amountField(filip)).toHaveValue("13000");
+    await hanna.context().close();
+    await filip.context().close();
     await basia.context().close();
   });
 });

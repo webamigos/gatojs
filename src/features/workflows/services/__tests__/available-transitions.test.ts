@@ -97,13 +97,20 @@ beforeEach(() => {
 });
 
 describe("the view of a transition", () => {
-  it("has only a name, a label, the reason rule and the destructive flag", async () => {
+  it("has only a name, the next status, a label, the reason rule and the destructive flag", async () => {
     expect(
       await availableTransitions(requestWorkflow, anna, submitted),
     ).toStrictEqual([
-      { name: "approve", label: "Approve", reason: null, destructive: false },
+      {
+        name: "approve",
+        to: "approved",
+        label: "Approve",
+        reason: null,
+        destructive: false,
+      },
       {
         name: "cancel",
+        to: "cancelled",
         label: "Cancel",
         reason: "required",
         destructive: true,
@@ -129,7 +136,13 @@ describe("the view of a transition", () => {
     expect(
       await availableTransitions(paymentWorkflow, basia, submitted),
     ).toStrictEqual([
-      { name: "pay", label: "Pay", reason: "optional", destructive: false },
+      {
+        name: "pay",
+        to: "approved",
+        label: "Pay",
+        reason: "optional",
+        destructive: false,
+      },
     ]);
   });
 });

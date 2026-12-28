@@ -5,12 +5,13 @@ import pl from "../i18n/pl.json";
 import { requestWorkflow } from "../request-workflow";
 
 describe("the workflow of requests", () => {
-  it("is kept in Request.status and starts as a draft", () => {
+  it("is kept in Request.status, starts as a draft and knows since when", () => {
     expect(requestWorkflow).toMatchObject({
       key: "requests.request",
       module: "requests",
       model: "Request",
       field: "status",
+      since: "statusSince",
       initial: "draft",
     });
   });
@@ -38,6 +39,7 @@ describe("the workflow of requests", () => {
         permission: "requests.approve",
         labelKey: "transition-approve",
         refuse: expect.any(Function),
+        approvals: { covers: ["amount"], needs: expect.any(Function) },
       },
       cancel: {
         from: ["draft", "submitted", "approved"],
@@ -54,6 +56,31 @@ describe("the workflow of requests", () => {
 const AUTHOR_ID = "0190a000-0000-7000-8000-00000000000a";
 const OTHER_ID = "0190a000-0000-7000-8000-00000000000b";
 
+const DESK = {
+  id: "0190a000-0000-7000-8000-000000000001",
+  organizationId: "0190a000-0000-7000-8000-0000000000aa",
+  number: "REQ/1/01/2027",
+  title: "Desk",
+  amount: 500,
+  status: "submitted",
+  statusSince: new Date("2027-01-06T10:00:00.000Z"),
+  createdById: AUTHOR_ID,
+  createdAt: new Date("2027-01-05T10:00:00.000Z"),
+  updatedAt: new Date("2027-01-06T10:00:00.000Z"),
+};
+
+describe("the people who must approve a request", () => {
+  it.each([
+    [0, ["requests.approve-department"]],
+    [10_000, ["requests.approve-department"]],
+    [10_001, ["requests.approve-department", "requests.approve-finance"]],
+  ])("for the amount %i are %j", (amount, needs) => {
+    expect(
+      requestWorkflow.transitions.approve.approvals?.needs({ ...DESK, amount }),
+    ).toEqual(needs);
+  });
+});
+
 describe("the approval of an own request", () => {
   it.each([
     ["refused to the author", AUTHOR_ID, AUTHOR_ID, "requests.own-request"],
@@ -64,16 +91,7 @@ describe("the approval of an own request", () => {
   ])("is %s", (_what, createdById, userId, refusal) => {
     expect(
       requestWorkflow.transitions.approve.refuse?.(
-        {
-          id: "0190a000-0000-7000-8000-000000000001",
-          organizationId: "0190a000-0000-7000-8000-0000000000aa",
-          number: "REQ/1/01/2027",
-          title: "Desk",
-          status: "submitted",
-          createdById,
-          createdAt: new Date("2027-01-05T10:00:00.000Z"),
-          updatedAt: new Date("2027-01-06T10:00:00.000Z"),
-        },
+        { ...DESK, createdById },
         { userId },
       ),
     ).toBe(refusal);
@@ -115,11 +133,13 @@ describe("the texts of the workflow", () => {
   it("explain in both languages why a change did not happen", () => {
     expect(en.errors).toMatchObject({
       "own-request": "You cannot approve your own request",
+      "amount-locked": "The amount can no longer change",
       "transition-failed": "The status could not be changed",
       "delete-failed": "The request could not be deleted",
     });
     expect(pl.errors).toMatchObject({
       "own-request": "Nie możesz zatwierdzić własnego wniosku",
+      "amount-locked": "Nie można już zmienić kwoty",
       "transition-failed": "Nie udało się zmienić statusu",
       "delete-failed": "Nie udało się usunąć wniosku",
     });

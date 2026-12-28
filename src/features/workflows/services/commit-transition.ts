@@ -22,7 +22,11 @@ export async function commitTransition(
 ): Promise<StatusTransition> {
   const { applied, announced } = await prisma.$transaction(async (tx) => {
     const applied = await applyTransitionWithActor(tx, workflow, actor, input);
-    return { applied, announced: await announce(tx, applied.change) };
+    const { change } = applied;
+    // WHY: an approval that is not the last one changes no status, so nobody is told.
+    const announced =
+      change.from === change.to ? undefined : await announce(tx, change);
+    return { applied, announced };
   });
   // WHY: the change is saved, so a query that fails here must not stop afterCommit.
   await auditAppliedTransition(workflow, actor, applied);

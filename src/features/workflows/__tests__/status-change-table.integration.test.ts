@@ -88,6 +88,10 @@ describe("the status_changes table", () => {
       serviceMode: false,
       impersonatedBy: null,
       createdAt: expect.any(Date),
+      approvalRound: null,
+      approvalFor: [],
+      keptValues: null,
+      importedAuthor: null,
     });
   });
 

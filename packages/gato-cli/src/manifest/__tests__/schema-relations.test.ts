@@ -511,6 +511,14 @@ describe("shipped module manifests", () => {
         [
           { model: "Organization", field: "statusChanges StatusChange[]" },
           { model: "User", field: "statusChanges StatusChange[]" },
+          {
+            model: "Organization",
+            field: "workflowMailSettings WorkflowMailSetting[]",
+          },
+          {
+            model: "User",
+            field: "workflowMailSettings WorkflowMailSetting[]",
+          },
         ],
       ],
     ]);

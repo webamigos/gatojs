@@ -4,6 +4,8 @@
   "empty": "Nie ma jeszcze wniosków",
   "search": "Szukaj po numerze lub tytule",
   "field-title": "Tytuł",
+  "field-amount": "Kwota",
+  "current-amount": "Kwota: {amount, number}",
   "field-number": "Numer",
   "field-created": "Utworzono",
   "number-hint": "Zostaw puste, aby użyć następnego numeru: {number}. Może się on zmienić, zanim zapiszesz.",
@@ -17,6 +19,8 @@
   "history": "Historia",
   "permission-submit": "Składanie wniosków",
   "permission-approve": "Zatwierdzanie wniosków",
+  "permission-approve-department": "Zatwierdzanie wniosków w imieniu działu",
+  "permission-approve-finance": "Zatwierdzanie wniosków w imieniu finansów",
   "permission-cancel": "Anulowanie wniosków",
   "permission-delete": "Usuwanie wniosków",
   "status-draft": "Szkic",
@@ -30,6 +34,7 @@
     "create-failed": "Nie udało się zapisać wniosku",
     "update-failed": "Nie udało się zapisać zmian",
     "own-request": "Nie możesz zatwierdzić własnego wniosku",
+    "amount-locked": "Nie można już zmienić kwoty",
     "transition-failed": "Nie udało się zmienić statusu",
     "delete-failed": "Nie udało się usunąć wniosku"
   }
