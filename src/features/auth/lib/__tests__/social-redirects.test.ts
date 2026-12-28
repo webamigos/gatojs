@@ -6,6 +6,14 @@ vi.mock("@/gato.config", () => ({ default: {} }));
 import { socialCallbackUrls } from "../social-redirects";
 
 const INV_A = "11111111-1111-4111-8111-111111111111";
+const HAS_OWN_LOCALE = /^\/(?:en|pl)(?:[/?#]|$)/i;
+
+const anyNext = fc.oneof(
+  fc.string(),
+  fc
+    .tuple(fc.constantFrom("/pl", "/pL", "/en", "/EN"), fc.string())
+    .map(([locale, rest]) => `${locale}${rest}`),
+);
 
 describe("socialCallbackUrls", () => {
   it("prefixes a non-default locale on both urls for sign-in", () => {
@@ -161,7 +169,7 @@ describe("socialCallbackUrls", () => {
     ).toBe("/dashboard");
   });
 
-  test.prop([fc.string()])(
+  test.prop([anyNext])(
     "keeps the callback url on the app's own origin for any next",
     (next) => {
       const { callbackURL } = socialCallbackUrls({
@@ -172,7 +180,9 @@ describe("socialCallbackUrls", () => {
         provider: "google",
       });
 
-      expect(callbackURL.startsWith("/en/")).toBe(true);
+      expect(callbackURL).toMatch(
+        HAS_OWN_LOCALE.test(next) ? /^\/(?:en|pl)\// : /^\/en\//,
+      );
       expect(callbackURL.includes("\\")).toBe(false);
       expect(new URL(callbackURL, "https://app.test").origin).toBe(
         "https://app.test",
@@ -180,7 +190,7 @@ describe("socialCallbackUrls", () => {
     },
   );
 
-  test.prop([fc.string()])(
+  test.prop([anyNext])(
     "keeps the callback url on the app's own origin without a locale prefix",
     (next) => {
       const { callbackURL } = socialCallbackUrls({
@@ -278,6 +288,7 @@ describe("socialCallbackUrls with a locale in the next path", () => {
     ["en", "/pl/invoices?page=2", "/pl/invoices?page=2"],
     ["en", "/en", "/en/dashboard"],
     ["en", "/pl", "/pl/dashboard"],
+    ["en", "/pL", "/pl/dashboard"],
     ["en", "/english-course", "/en/english-course"],
     ["en", "/enough", "/en/enough"],
     ["en", "/plan", "/en/plan"],

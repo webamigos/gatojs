@@ -37,6 +37,8 @@ const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 const UNDO_PREFIX = "To undo the migration too";
 const LEFTOVERS_HEADER =
   "These files still mention the .wa/ layout; update them by hand:";
+const NOTES_LINE =
+  "Release notes: https://github.com/webamigos/gatojs/releases";
 const INSTALL_LINE =
   "Run npm install: package.json now asks for gato-cli ^0.21.0 and package-lock.json does not yet";
 const MOVE_STEP = "migrate: move .wa/kit.json to .gato/state.json";
@@ -290,12 +292,32 @@ describe("leftovers on a successful migration", () => {
   it("lists a project file that still mentions npm run wa, then the undo lines", async () => {
     const dir = await makeLegacyProject(legacyMention);
     expect(await runUpdate(dir)).toEqual({ exitCode: 0 });
-    expect(lines().slice(-5)).toEqual([
+    expect(lines().slice(-7)).toEqual([
       LEFTOVERS_HEADER,
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
+      NOTES_LINE,
+      "Next steps:",
       INSTALL_LINE,
+    ]);
+  });
+
+  it("prints the leftovers and the undo lines before npm install, and the summary after it", async () => {
+    const dir = await makeLegacyProject(legacyMention);
+    runner.mockImplementation(async () => {
+      log("NPM");
+    });
+
+    expect(await runUpdate(dir, { install: true })).toEqual({ exitCode: 0 });
+
+    expect(lines().slice(-6)).toEqual([
+      LEFTOVERS_HEADER,
+      "  NOTES.md",
+      UNDO_LINE,
+      "To undo the migration too: rm -f .gato/state.json .gato/bin/gato.mjs && rmdir .gato/bin",
+      "NPM",
+      NOTES_LINE,
     ]);
   });
 
@@ -380,11 +402,13 @@ describe("a half-migrated project still runs the checks after writing", () => {
     await trackCurrentState(dir);
     expect(await runUpdate(dir)).toEqual({ exitCode: 0 });
     expect(existsSync(join(dir, ".wa/kit.json"))).toBe(false);
-    expect(lines().slice(-5)).toEqual([
+    expect(lines().slice(-7)).toEqual([
       LEFTOVERS_HEADER,
       "  NOTES.md",
       UNDO_LINE,
       "To undo the migration too: rm -f .gato/bin/gato.mjs && rmdir .gato/bin",
+      NOTES_LINE,
+      "Next steps:",
       INSTALL_LINE,
     ]);
   });

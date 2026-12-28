@@ -22,9 +22,9 @@ Then scaffold the boilerplate with `gato new` and write the logic by hand:
 
 ```bash
 npx gato new feature <x> [--icon <lucide-name>] [--no-page]
-npx gato new model <x> <Name> [--table <name>]
+npx gato new model <x> <Name> [--table <name>] [--archivable] [--archive-reason]
 npx gato new query <x> <name> [--kind list|get] [--model <Name>]
-npx gato new command <x> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]
+npx gato new command <x> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]
 npx gato new page <x> <path> [--query <name>]
 npx gato new mcp-tool <x> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]
 ```
@@ -37,9 +37,10 @@ npx gato new mcp-tool <x> <name> [--kind list|get] [--model <Name>] [--query <na
 What each command writes:
 
 - `new feature`: `src/features/<x>/module.ts`, `src/features/<x>/i18n/<locale>.json` for every locale in `.gato/state.json`, `src/features/<x>/extension-points.json`, a `projectModules` entry, and (without `--no-page`) `src/app/[locale]/(app)/<x>/page.tsx` guarded by `requireModuleAccess`; then `gato generate`.
-- `new model`: a Prisma model in `prisma/schema/<x>.prisma` (native uuid id, `organizationId`, the index and the `Organization` relation) and the matching `schemaRelations` and `files` entries in the manifest. Run the migration yourself: `npx prisma migrate dev --name <name>`, then `npm run db:generate`.
+- `new model`: a Prisma model in `prisma/schema/<x>.prisma` (native uuid id, `organizationId`, the index and the `Organization` relation) and the matching `schemaRelations` and `files` entries in the manifest. Run the migration yourself: `npx prisma migrate dev --name <name>`, then `npm run db:generate`. `--archivable` adds `archivedAt` and `archivedById`: queries then return only active records unless the `where` mentions `archivedAt`. `--archive-reason` next to it adds `archiveReason`.
 - `new query`: `src/features/<x>/services/queries/<name>-query.ts` guarded by `requireModuleAccess("<x>")`, filtered by `organizationId`, and the row type in `contracts/`.
 - `new command`: `src/features/<x>/services/commands/<name>-command.ts` with `"use server"`: a command built with `defineCommand` and exported through `runCommand`, registered in the `commands` array of `module.ts` and in `extension-points.json`, with a Zod schema in `contracts/` and the error messages in every locale file. It declares and emits an event after the write (`<x>.created`, or `<x>.<model>-created` when the model is not the feature's own entity) with its schema in `src/features/<x>/events.ts`; add the fields a subscriber needs. `--event <x>.<name>` overrides the name; `--kind custom` gets an event only with `--event`. A command that writes and emits no event fails `src/__tests__/command-events-guard.test.ts`; a write that is not a domain change gets an entry with a reason in `command-events.project.json` (`{ "commandsWithoutEvents": { "<command key>": "<reason>" } }`).
+- `new command --kind archive` and `--kind restore` (an archivable model only): the command through `runArchive` or `runRestore`, the event `<x>.<model>-archived` or `-restored`, and the definition `src/features/<x>/<model>-archive.ts`, written once. `--reason required|optional` (only with `--kind archive`, needs `archiveReason`) says whether the person must give a reason; without it a model with the column gets `optional`, and an existing definition is edited by hand. The report names the button to show. `--kind delete` for an archivable model deletes archived records too.
 - `new page`: `src/app/[locale]/(app)/<path>/page.tsx` for a route inside the feature, with the heading message in every locale file; `--query` binds it to an existing query.
 - `new mcp-tool`: a read-only tool for AI apps, `<x>.<name>`, in `src/features/<x>/mcp-tools.ts` and in `extension-points.json`, with a new query `<name>-query.ts` (a list takes `limit` and `offset`; `--kind get` takes an `id`); then `gato generate`. `--query <name>` uses an existing query with the parameters `()`, `(limit: number)`, `(limit: number, offset: number)` or `(id: string)` instead; the tool then returns only `id`. Edit the title, the description and the output fields: an AI app reads everything `output` lists. Without `--permission <key>` every member can use the tool; with it, call `requirePermission("<key>")` in the query too. AI apps reach the tools when the project has the `mcp` module (`npx gato add mcp`); the rules are in the skill `gato-extend`.
 - No command writes tests. Each report lists the tests to write (an isolation test for a query, a command or an MCP tool, a page test, a unit test); they come from `test-writer`, below. Generated messages are placeholders in every locale; the report lists the keys under `toTranslate` for you to translate.
@@ -251,6 +252,65 @@ Statuses with rules (who may approve, from which status, with what reason) and a
 8. **Tests:** a person without the permission, `refuse`, two changes at once, a record of another organization, the delete command, and `missingWorkflowMessages(requestWorkflow, messages)` from `@/features/workflows/testing` gives `[]` for every locale.
 
 A new label needs only a new text. A new name of a status needs a migration of the record table and of `from_status` and `to_status` in `status_changes`. To retire a status that records still have, set `retired: true`.
+
+## A record that can be archived
+
+Archive instead of delete is in core, without a module. A model with `organizationId`, a nullable `archivedAt` and `archivedById` is archivable, and every query through `prisma` then hides its archived rows by itself. Why it works this way: ADR-123. What a query can say:
+
+| In `where`                          | Rows     | Meaning                        |
+| ----------------------------------- | -------- | ------------------------------ |
+| nothing, or `archivedAt: undefined` | active   | the default                    |
+| `archivedAt: null`                  | active   | the same, written out          |
+| `archivedAt: archivedOnly`          | archived | the "Archived" view            |
+| `archivedAt: anyArchiveState`       | both     | one record by its id, a delete |
+
+Both constants come from `@/shared/lib/archive/archive-state`. A mention counts only for its own level: a list in `include`, `select`, `_count` or `some` gets its own filter. `delete`, `deleteMany` and `upsert` must mention `archivedAt`, or they throw `ArchiveFilterError`. A single relation (`invoice.customer`) is never hidden, and raw SQL is not filtered: write `archived_at IS NULL` there.
+
+1. **Model:** `npx gato new model <x> <Name> --archivable`, with `--archive-reason` when people should say why. For a model you already have, add the lines and run a migration:
+
+   ```prisma
+   archivedAt    DateTime? @map("archived_at") @db.Timestamptz
+   archivedById  String?   @map("archived_by_id") @db.Uuid
+   archiveReason String?   @map("archive_reason")
+   ```
+
+   Then look for each `delete`, `deleteMany` and `upsert` of the model.
+
+2. **Commands:** `npx gato new command <x> archive-<name> --kind archive`, then `restore-<name>` with `--kind restore`. Declare one permission in `module.ts` and give it to both with `--permission`. `reason: "required"` or `"optional"` in the definition asks for a reason.
+3. **Children** are not archived by themselves. Do it in the callback of `runArchive`, in the same transaction and with the same time:
+
+   ```ts
+   run: (input, context, emit) =>
+     runArchive(
+       requestArchive,
+       context,
+       input,
+       async (tx, { recordId, archivedAt }) => {
+         await tx.requestItem.updateMany({
+           where: {
+             organizationId: context.organizationId,
+             requestId: recordId,
+           },
+           data: { archivedAt, archivedById: context.userId },
+         });
+         await emit("requests.archived", { recordId }, { tx });
+       },
+     ),
+   ```
+
+   In `runRestore` find them with `archivedAt: withinMillisecond(archivedAt)` (`@/shared/lib/commands/record-version`) and set both columns to `null`. A child that somebody archived earlier stays archived.
+
+4. **List:** add `archived: readArchivedFilter(input)` (`@/shared/lib/list/archived-filter`) to the filters and `archivedAt: archived ? archivedOnly : null` to the `where`. With a reason, search in `archiveReason` too when `archived` is true. Show `ArchivedFilter` above the table.
+5. **Page of one record:** read it with `anyArchiveState`, or a link from the "Archived" view gives a 404. For an archived record show the date, the reason and `RestoreButton`, and hide the edit form and the status menu.
+6. **Buttons:** `ArchiveButton` and `RestoreButton` from `@/shared/components/archive/`. `description` tells the person what else is archived, for example "3 open items". `reason` of the button only draws the field; the server decides.
+7. **Adding a child:** read the parent first. The default filter gives `null` for an archived one; the foreign key alone accepts it.
+8. **Delete for good**, for example an erasure: `deleteMany` with `archivedAt: anyArchiveState`. A reason stays in the audit log, so an erasure looks there too.
+9. **Tests:** two organizations; an archived record is gone from the list, the total and the search; archive twice; an edit of an archived record changes nothing; restore brings back the right children; the delete removes an archived record.
+
+- An archived record keeps its number, email and status. A new record with the same number is refused as taken.
+- The reason is not in the event, because it can hold personal data. A restore clears the column, and only the `audit-logs` module keeps the text.
+- In an import `runArchive` and `runRestore` throw: see "Import data from another app" in the skill `gato-extend`.
+- A list where most rows are archived can get slow. Add a partial index in a migration: `CREATE INDEX … ON "<table>" ("organization_id", "created_at") WHERE "archived_at" IS NULL`.
 
 ## Extending the user
 

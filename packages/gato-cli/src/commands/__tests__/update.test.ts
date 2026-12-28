@@ -47,6 +47,8 @@ const exec = promisify(execFile);
 const RESOLVE_LINE =
   "Resolve the conflicts, then run: npm run gato -- generate && npm install";
 const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
+const NOTES_LINE =
+  "Release notes: https://github.com/webamigos/wa-kit/releases";
 const STALE_REGISTRY = "export const stale = true;\n";
 const AUTH_MODULE = "src/features/auth/module.ts";
 const PROJECT_CONFIG = "src/shared/config/project.ts";
@@ -335,6 +337,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
     const state = await rawState(setup.dir);
     expect(state.gatoVersion).toBe("0.2.0");
@@ -456,6 +459,7 @@ describe("update: kit zmienił plik, projekt nie", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  no file changes",
+      NOTES_LINE,
     ]);
     expect((await rawState(setup.dir)).gatoVersion).toBe("0.2.0");
   });
@@ -607,6 +611,7 @@ describe("update: scalanie", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  merged         src/shared/config/project.ts",
+      NOTES_LINE,
     ]);
     const state = await rawState(setup.dir);
     expect(state.gatoVersion).toBe("0.2.0");
@@ -672,6 +677,7 @@ describe("update: konflikty", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  conflict       src/features/auth/module.ts",
+      NOTES_LINE,
       RESOLVE_LINE,
       UNDO_LINE,
     ]);
@@ -728,6 +734,7 @@ describe("update: konflikty", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  conflict       package.json",
+      NOTES_LINE,
       RESOLVE_LINE,
       UNDO_LINE,
     ]);
@@ -767,6 +774,7 @@ describe("update: pliki dodane i usunięte w kicie", () => {
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  added          src/shared/lib/rate-limit.sh",
       "  removed        src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
     const files = (await rawState(setup.dir)).modules.core?.files ?? {};
     expect(files["src/shared/lib/rate-limit.sh"]).toBe(
@@ -844,6 +852,7 @@ describe("update: pliki dodane i usunięte w kicie", () => {
       "  added          src/shared/lib/a.ts",
       "  added          src/shared/lib/b.ts",
       "  removed        .gato/bin/gato.mjs",
+      NOTES_LINE,
     ]);
   });
 });
@@ -873,6 +882,8 @@ describe("update: regiony i podpowiedzi", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        .env.example",
+      NOTES_LINE,
+      "Next steps:",
       "New variables in .env.example: ALPHA_KEY, DEMO_EXTRA; add them to .env",
     ]);
     const state = await rawState(setup.dir);
@@ -908,6 +919,7 @@ describe("update: regiony i podpowiedzi", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        .env.example",
+      NOTES_LINE,
     ]);
     expect(runner).toHaveBeenCalledWith("npm", ["install"], setup.dir);
   });
@@ -930,6 +942,8 @@ describe("update: regiony i podpowiedzi", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        prisma/schema/auth.prisma",
+      NOTES_LINE,
+      "Next steps:",
       "npx prisma migrate dev --name gatojs-0.2.0",
     ]);
   });
@@ -988,6 +1002,7 @@ describe("update: the advice to create a migration", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  no file changes",
+      NOTES_LINE,
     ]);
     expect(existsSync(join(setup.dir, WORKFLOWS_SCHEMA))).toBe(false);
     expect(await read(setup.dir, "prisma/schema/auth.prisma")).not.toContain(
@@ -1037,6 +1052,7 @@ describe("update --dry-run", () => {
       "Update plan for GatoJS 0.1.0 → 0.2.0 (project not changed)",
       "  added          src/shared/lib/a.ts",
       "  conflict       src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
     expect(await snapshotDir(setup.dir, IGNORE)).toEqual(before);
     expect(runner).not.toHaveBeenCalled();
@@ -1687,6 +1703,7 @@ describe("update: kitFormat, ejected and seed files", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
   });
 
@@ -1734,6 +1751,7 @@ describe("update: kitFormat, ejected and seed files", () => {
     expect(lines()).toEqual([
       "Updating GatoJS 0.1.0 → 0.2.0",
       "  updated        src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
   });
 

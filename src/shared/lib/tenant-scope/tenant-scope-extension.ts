@@ -210,7 +210,7 @@ export function readScopeDataModel(client: unknown): ScopeDataModel {
   return models as ScopeDataModel;
 }
 
-function readInlineSchema(client: unknown): string {
+export function readInlineSchema(client: unknown): string {
   const schema = readField(readField(client, "_engineConfig"), "inlineSchema");
   if (typeof schema !== "string") {
     throw new Error("tenant-scope needs the schema text of the Prisma client");

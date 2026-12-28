@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { defaultLocale, locales, type Locale } from "@/i18n/config";
 import { appName } from "@/shared/lib/app/identity";
+import { refuseInImport } from "@/shared/lib/import/import-side-effect-error";
 import { logger } from "@/shared/lib/logger";
 import { gatoBrandingOf } from "@/shared/lib/modules/gato-config";
 import {
@@ -587,6 +588,7 @@ async function deliverDirectly(
 export async function sendEmail<S extends z.ZodType>(
   input: SendEmailInput<S>,
 ): Promise<SendEmailResult> {
+  refuseInImport("sendEmail");
   const locale = input.locale ?? defaultLocale;
   assertKnownLocale(locale);
   if ("html" in input) {

@@ -22,7 +22,9 @@ import { auth } from "@/shared/lib/auth";
 import { recordVersion } from "@/shared/lib/commands/record-version";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { archiveRequestCommand } from "../services/commands/archive-request-command";
 import { deleteRequestCommand } from "../services/commands/delete-request-command";
+import { restoreRequestCommand } from "../services/commands/restore-request-command";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
 import { updateRequestCommand } from "../services/commands/update-request-command";
 import { getRequestQuery } from "../services/queries/get-request-query";
@@ -341,6 +343,52 @@ describe("two people who edit one request", () => {
       title: "Seeded",
       status: "submitted",
     });
+  });
+});
+
+describe("an edit form that was open before the archive", () => {
+  it.each([
+    ["loaded before it", () => Promise.resolve(VERSION)],
+    ["of the archived request", () => loadedVersion(request)],
+  ])(
+    "does not change the archived request with the version %s",
+    async (_which, versionToSend) => {
+      expect(await archiveRequestCommand({ recordId: request })).toMatchObject({
+        success: true,
+      });
+      const before = await storedRequest(request);
+      const version = await versionToSend();
+
+      expect(
+        await updateRequestCommand({ id: request, title: "Second", version }),
+      ).toEqual(NOT_FOUND);
+      expect(await storedRequest(request)).toEqual(before);
+      expect(before).toMatchObject({ title: "Seeded", status: "draft" });
+    },
+  );
+
+  it("is refused after the restore, and saves with the version loaded then", async () => {
+    await archiveRequestCommand({ recordId: request });
+    expect(await restoreRequestCommand({ recordId: request })).toMatchObject({
+      success: true,
+    });
+
+    expect(
+      await updateRequestCommand({
+        id: request,
+        title: "Second",
+        version: VERSION,
+      }),
+    ).toEqual(CHANGED);
+    expect(await titleOf(request)).toBe("Seeded");
+    expect(
+      await updateRequestCommand({
+        id: request,
+        title: "Second",
+        version: await loadedVersion(request),
+      }),
+    ).toMatchObject({ success: true });
+    expect(await titleOf(request)).toBe("Second");
   });
 });
 

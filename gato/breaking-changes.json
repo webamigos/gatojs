@@ -1,0 +1,32 @@
+[
+  {
+    "release": "0.114.0",
+    "module": "core",
+    "change": "Id columns change from text to uuid.",
+    "action": "There is no migration: an existing database must be reset, which deletes its data."
+  },
+  {
+    "release": "0.119.0",
+    "module": "core",
+    "change": "Resend is no longer part of core, and `env.RESEND_API_KEY` is no longer in the core env.",
+    "action": "If you use RESEND_API_KEY or MAIL_PROVIDER=resend, run `npx gato add mail-resend`."
+  },
+  {
+    "release": "0.135.0",
+    "module": "core",
+    "change": "`getUserAccountsQuery()` and `getOrganizationMembersQuery()` are removed.",
+    "action": "For a page use `listUserAccountsQuery(searchParams)` or `listOrganizationMembersQuery(searchParams)`. For a select write your own query: these two return one page."
+  },
+  {
+    "release": "0.148.0",
+    "module": "storage",
+    "change": "`listObjects` and `listPrefixes` take the cursor in an object.",
+    "action": "Write `listObjects(scope, namespace, { cursor })`. An own `ObjectStorage` takes `options?: { cursor?: string }` in `list` and `listPrefixes`, and returns `size` for each file."
+  },
+  {
+    "release": "next",
+    "module": "core",
+    "change": "A model with the columns `organizationId`, `archivedAt` and `archivedById` can be archived: its queries leave out rows with `archivedAt` set.",
+    "action": "If a model already has these three columns, say `archivedAt` in its queries: `anyArchiveState` where you want all rows. A delete or an upsert without `archivedAt` is refused."
+  }
+]

@@ -11,7 +11,8 @@ import { update } from "../update.js";
 // passes the default 5 s, so this file raises its own limit instead of the global one.
 vi.setConfig({ testTimeout: 30_000 });
 
-const ADVICE = "Run npm run test:all once: it also runs the tests of GatoJS";
+const ADVICE =
+  "Run npm run test:all once: it also runs the tests of GatoJS and can take 20 minutes";
 const AUTH_MODULE = "src/features/auth/module.ts";
 
 type Scripts = Record<string, string>;

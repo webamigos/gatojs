@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { archiveExtension } from "@/shared/lib/archive/archive-extension";
 import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { logger } from "@/shared/lib/logger";
 import { prismaFingerprint } from "@/shared/lib/prisma-fingerprint";
@@ -19,10 +20,11 @@ function parsePoolMax(): number {
 }
 
 function createPrismaClients() {
+  const clientDatabaseUrl = process.env.DATABASE_URL;
   // WHY: given pool options instead of a Pool, the adapter owns the pool and $disconnect() ends it,
   // so scripts such as admin:create exit right away instead of waiting for idleTimeoutMillis.
   const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: clientDatabaseUrl,
     max: parsePoolMax(),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
@@ -30,10 +32,14 @@ function createPrismaClients() {
   });
   const base = createBaseClient(adapter);
   return {
-    prisma: base.$extends(tenantScopeExtension).$extends(userProfileExtension),
+    prisma: base
+      .$extends(archiveExtension)
+      .$extends(tenantScopeExtension)
+      .$extends(userProfileExtension),
     authPrisma: base
       .$extends(authTenantScopeExtension)
       .$extends(userProfileExtension),
+    clientDatabaseUrl,
   };
 }
 
@@ -67,8 +73,10 @@ function createBaseClient(adapter: PrismaPg) {
 type PrismaClients = ReturnType<typeof createPrismaClients>;
 
 function cachedPrismaClients(): PrismaClients | undefined {
-  const { prisma, authPrisma } = globalForPrisma;
-  return prisma && authPrisma ? { prisma, authPrisma } : undefined;
+  const { prisma, authPrisma, clientDatabaseUrl } = globalForPrisma;
+  return prisma && authPrisma
+    ? { prisma, authPrisma, clientDatabaseUrl }
+    : undefined;
 }
 
 function closeInBackground({ prisma }: PrismaClients): void {
@@ -101,5 +109,7 @@ const clients =
 export const prisma = clients.prisma;
 
 export const authPrisma = clients.authPrisma;
+
+export const clientDatabaseUrl = clients.clientDatabaseUrl;
 
 Object.assign(globalForPrisma, clients);

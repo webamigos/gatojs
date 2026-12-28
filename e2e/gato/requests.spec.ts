@@ -18,6 +18,8 @@ const RECORD_CHANGED =
   "Somebody saved this record first. Your changes are not saved.";
 
 const APPROVAL_SAVED = "Approval saved. Others still have to approve";
+const ALREADY_ARCHIVED = "This record is already archived";
+const DENIED = "You do not have permission";
 const VALUES_CHANGED =
   "The record has changed in the meantime. Check it and try again";
 
@@ -101,6 +103,20 @@ async function addMember(
   });
 }
 
+async function setMemberRole(
+  { email }: Person,
+  role: "admin" | "member",
+): Promise<void> {
+  await withDb(async (db) => {
+    const { rowCount } = await db.query(
+      `update members set role = $1
+        where user_id = (select id from users where email = $2)`,
+      [role, email],
+    );
+    expect(rowCount).toBe(1);
+  });
+}
+
 async function removeEverything(): Promise<void> {
   await withDb(async (db) => {
     await db.query(
@@ -144,6 +160,44 @@ function status(scope: Locator, label: string): Locator {
 
 function changeStatus(scope: Locator): Locator {
   return scope.getByRole("button", { name: /^Change status/ });
+}
+
+function numberIn(row: Locator): Locator {
+  return row.getByRole("link", { name: /^REQ\// });
+}
+
+function archiveButton(scope: Locator): Locator {
+  return scope.getByRole("button", { name: /^Archive: REQ\// });
+}
+
+function restoreButton(scope: Locator): Locator {
+  return scope.getByRole("button", { name: /^Restore: REQ\// });
+}
+
+// WHY: a click before the page is hydrated does nothing, so the click is repeated.
+async function openArchiveDialog(page: Page, title: string): Promise<Locator> {
+  const dialog = page.getByRole("dialog", { name: "Archive this record?" });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) {
+      await archiveButton(rowOf(page, title)).click({ timeout: 1_000 });
+    }
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return dialog;
+}
+
+async function confirmArchive(dialog: Locator): Promise<void> {
+  await dialog.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function showArchived(page: Page): Promise<void> {
+  await expect(async () => {
+    await page
+      .getByRole("button", { name: "Archived", exact: true })
+      .click({ timeout: 1_000 });
+    await expect(page).toHaveURL(/[?&]archived=true/, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 
 async function typeNewTitle(page: Page, title: string): Promise<void> {
@@ -649,5 +703,118 @@ test.describe("requests with a workflow on the overlay build", () => {
     await hanna.context().close();
     await filip.context().close();
     await basia.context().close();
+  });
+
+  test("Anna archives a request with a reason, and finds it by the reason in the archived view", async ({
+    browser,
+  }) => {
+    const page = await openAs(browser, ANNA);
+    const number = await numberIn(rowOf(page, "Desk")).innerText();
+    const dialog = await openArchiveDialog(page, "Desk");
+    await dialog.getByRole("textbox", { name: /^Reason/ }).fill("Duplicate");
+    await confirmArchive(dialog);
+    await expect(rowOf(page, "Desk")).toHaveCount(0);
+
+    await showArchived(page);
+    const row = rowOf(page, "Desk");
+    const reason = row.getByRole("cell", { name: "Duplicate", exact: true });
+    await expect(reason).toBeVisible();
+    await expect(numberIn(row)).toHaveText(number);
+
+    const search = page.getByRole("searchbox", {
+      name: "Search by number, title or reason",
+      exact: true,
+    });
+    await search.fill("dupl");
+    await search.press("Enter");
+    await expect(page).toHaveURL(/[?&]search=dupl/);
+    await expect(reason).toBeVisible();
+
+    await numberIn(row).click();
+    await expect(heading(page, "Desk")).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(
+      main.getByText("Reason: Duplicate", { exact: true }),
+    ).toBeVisible();
+    await expect(restoreButton(main)).toBeVisible();
+    await expect(changeStatus(main)).toHaveCount(0);
+    await page.context().close();
+  });
+
+  test("Anna restores it with its number and status, and only the audit log keeps the reason", async ({
+    browser,
+  }) => {
+    const page = await openAs(browser, ANNA);
+    await showArchived(page);
+    const row = rowOf(page, "Desk");
+    const number = await numberIn(row).innerText();
+
+    await restoreButton(row).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole("button", { name: "Active", exact: true }).click();
+    await expect(numberIn(row)).toHaveText(number);
+    await expect(status(row, "Submitted")).toBeVisible();
+
+    await openRequest(page, "Desk");
+    const main = page.getByRole("main");
+    await expect(archiveButton(main)).toBeVisible();
+    await expect(changeStatus(main)).toBeVisible();
+    await expect(main.getByText(/Duplicate/)).toHaveCount(0);
+
+    const id = new URL(page.url()).pathname.split("/").at(-1);
+    await page.goto(
+      `/en/audit-log?action=record.archived&entityId=${encodeURIComponent(id!)}`,
+    );
+    const entry = page.getByRole("row").filter({ hasText: "Record archived" });
+    await expect(entry).toContainText("Anna Owner");
+    await expect(async () => {
+      if ((await entry.getAttribute("aria-expanded")) !== "true") {
+        await entry.click({ timeout: 1_000 });
+      }
+      await expect(entry).toHaveAttribute("aria-expanded", "true", {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 15_000 });
+    await expect(page.getByText('"reason": "Duplicate"')).toBeVisible();
+    await page.context().close();
+  });
+
+  test("a second tab that still shows the request cannot archive it again", async ({
+    browser,
+  }) => {
+    const first = await openAs(browser, ANNA);
+    const second = await first.context().newPage();
+    await second.goto(REQUESTS);
+    await expect(rowOf(second, "Chair")).toBeVisible();
+
+    await confirmArchive(await openArchiveDialog(first, "Chair"));
+    await expect(rowOf(first, "Chair")).toHaveCount(0);
+
+    await confirmArchive(await openArchiveDialog(second, "Chair"));
+    await expect(
+      second.getByText(ALREADY_ARCHIVED, { exact: true }),
+    ).toBeVisible();
+    await expect(rowOf(second, "Chair")).toHaveCount(0);
+    await first.context().close();
+  });
+
+  test("Basia has no Archive button, and the command refuses her when her page still has one", async ({
+    browser,
+  }) => {
+    const page = await openAs(browser, BASIA);
+    const row = rowOf(page, "Table");
+    await expect(changeStatus(row)).toBeVisible();
+    await expect(archiveButton(page.getByRole("main"))).toHaveCount(0);
+
+    await setMemberRole(BASIA, "admin");
+    await page.reload();
+    const dialog = await openArchiveDialog(page, "Table");
+    await setMemberRole(BASIA, "member");
+    await confirmArchive(dialog);
+
+    await expect(page.getByText(DENIED, { exact: true })).toBeVisible();
+    await expect(archiveButton(row)).toHaveCount(0);
+    await expect(status(row, "Submitted")).toBeVisible();
+    await page.context().close();
   });
 });

@@ -23,6 +23,12 @@ const fixturePath = path.join(repoRoot, fixtureRelative);
 const copiedFixture =
   "src/features/notes/services/__tests__/notes-isolation.integration.test.ts";
 
+const archiveFixtureRelative =
+  "scripts/gato/ci/scaffold-fixture/shop-archive.integration.test.ts";
+const archiveFixturePath = path.join(repoRoot, archiveFixtureRelative);
+const copiedArchiveFixture =
+  "src/features/shop/services/__tests__/shop-archive.integration.test.ts";
+
 interface Step {
   name?: string;
   if?: string;
@@ -90,6 +96,14 @@ const TOOL_COMMAND_LINES = [
   "npm run gato -- new mcp-tool notes list",
   "npm run gato -- new mcp-tool notes get --kind get",
   "npm run gato -- new mcp-tool notes find --query get-note",
+];
+
+const ARCHIVE_COMMAND_LINES = [
+  "npm run gato -- new feature shop",
+  "npm run gato -- new model shop Order --archivable --archive-reason",
+  "npm run gato -- new command shop delete-order --kind delete",
+  "npm run gato -- new command shop archive-order --kind archive --reason required",
+  "npm run gato -- new command shop restore-order --kind restore",
 ];
 
 describe("gatojs.yml Assemble job: Scaffold every kind", () => {
@@ -217,6 +231,23 @@ describe("scaffold-smoke.sh text", () => {
     expect(positions[2]).toBeLessThan(lastLineIndex("npx prisma generate"));
   });
 
+  it("has the archivable model with its three commands in order, after the mcp-tool lines and before npx prisma generate", () => {
+    const positions = ARCHIVE_COMMAND_LINES.map((line) =>
+      scriptLines().indexOf(line),
+    );
+
+    expect(positions[0]).toBeGreaterThan(
+      scriptLines().indexOf(
+        "npm run gato -- new mcp-tool notes find --query get-note",
+      ),
+    );
+    expect(positions[1]).toBeGreaterThan(positions[0]);
+    expect(positions[2]).toBeGreaterThan(positions[1]);
+    expect(positions[3]).toBeGreaterThan(positions[2]);
+    expect(positions[4]).toBeGreaterThan(positions[3]);
+    expect(positions[4]).toBeLessThan(lastLineIndex("npx prisma generate"));
+  });
+
   it("does not dry-run a command named rename-note, which the update line already created", () => {
     expect(readScript()).not.toContain("rename-note --kind custom");
   });
@@ -308,30 +339,54 @@ describe("scaffold-fixture notes isolation test", () => {
     expect(comments).toEqual([]);
   });
 
-  it("is not collected by the repository's own integration run", async () => {
-    vi.stubEnv(
-      "INTEGRATION_DATABASE_URL",
-      "postgresql://127.0.0.1:1/shop_test",
-    );
-    vi.stubEnv("INTEGRATION_REDIS_URL", "redis://127.0.0.1:1/15");
-    const { default: loadConfig } =
-      await import("../../../vitest.integration.config");
-    const config = await loadConfig({ command: "serve", mode: "test" });
-    const projects = (config.test?.projects ?? []) as TestProject[];
-    const matchesFixture = (pattern: string) =>
-      path.posix.matchesGlob(fixtureRelative, pattern);
-    const collecting = projects.filter(
-      ({ test }) =>
-        test.include.some(matchesFixture) && !test.exclude.some(matchesFixture),
-    );
+  it.each([fixtureRelative, archiveFixtureRelative])(
+    "%s is not collected by the repository's own integration run",
+    async (relative) => {
+      vi.stubEnv(
+        "INTEGRATION_DATABASE_URL",
+        "postgresql://127.0.0.1:1/shop_test",
+      );
+      vi.stubEnv("INTEGRATION_REDIS_URL", "redis://127.0.0.1:1/15");
+      const { default: loadConfig } =
+        await import("../../../vitest.integration.config");
+      const config = await loadConfig({ command: "serve", mode: "test" });
+      const projects = (config.test?.projects ?? []) as TestProject[];
+      const matchesFixture = (pattern: string) =>
+        path.posix.matchesGlob(relative, pattern);
+      const collecting = projects.filter(
+        ({ test }) =>
+          test.include.some(matchesFixture) &&
+          !test.exclude.some(matchesFixture),
+      );
 
-    expect(existsSync(fixturePath)).toBe(true);
-    expect(projects.map(({ test }) => test.name)).toEqual([
-      "integration",
-      "integration-alone",
-    ]);
-    expect(collecting.map(({ test }) => test.name)).toEqual([]);
-  }, 20_000);
+      expect(existsSync(path.join(repoRoot, relative))).toBe(true);
+      expect(projects.map(({ test }) => test.name)).toEqual([
+        "integration",
+        "integration-alone",
+      ]);
+      expect(collecting.map(({ test }) => test.name)).toEqual([]);
+    },
+    20_000,
+  );
+});
+
+describe("scaffold-fixture shop archive test", () => {
+  const fixture = readFileSync(archiveFixturePath, "utf8");
+
+  it.each([
+    "@/features/shop/services/commands/archive-order-command",
+    "@/features/shop/services/commands/delete-order-command",
+    "@/features/shop/services/commands/restore-order-command",
+  ])("imports %s", (specifier) => {
+    expect(fixture).toContain(`from "${specifier}";`);
+  });
+
+  it.each(["Gato Project", "gato-project", "gato_project"])(
+    "does not contain the placeholder %s",
+    (placeholder) => {
+      expect(fixture).not.toContain(placeholder);
+    },
+  );
 });
 
 describe("packages/gato-cli mutation gate", () => {
@@ -354,7 +409,7 @@ const args = process.argv.slice(2);
 appendFileSync(process.env.FAKE_LOG, JSON.stringify(["gato", ...args]) + "\\n");
 if (args[0] !== "new") process.exit(0);
 
-const valued = new Set(["--kind", "--query", "--icon", "--permission"]);
+const valued = new Set(["--kind", "--query", "--icon", "--permission", "--reason"]);
 const positionals = [];
 for (let index = 1; index < args.length; index += 1) {
   if (valued.has(args[index])) { index += 1; continue; }
@@ -617,6 +672,27 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     ]);
   }, 90_000);
 
+  it("runs the archivable model with its delete, archive and restore commands next", () => {
+    const { calls } = runSmoke();
+
+    expect(gatoNewCalls(calls).slice(12, 17)).toEqual([
+      ["new", "feature", "shop"],
+      ["new", "model", "shop", "Order", "--archivable", "--archive-reason"],
+      ["new", "command", "shop", "delete-order", "--kind", "delete"],
+      [
+        "new",
+        "command",
+        "shop",
+        "archive-order",
+        "--kind",
+        "archive",
+        "--reason",
+        "required",
+      ],
+      ["new", "command", "shop", "restore-order", "--kind", "restore"],
+    ]);
+  }, 90_000);
+
   it("runs the refusal checks and the dry-run JSON check after the twelve commands", () => {
     const { calls } = runSmoke();
 
@@ -670,6 +746,16 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     ).toBeGreaterThanOrEqual(0);
   }, 90_000);
 
+  it("checks formatting of the archivable feature and its pages with prettier", () => {
+    const { calls } = runSmoke();
+    const checked = calls
+      .filter(([tool, name]) => tool === "npx" && name === "prettier")
+      .flat();
+
+    expect(checked).toContain("src/features/shop");
+    expect(checked).toContain("src/app/[locale]/(app)/shop");
+  }, 90_000);
+
   it("runs git add -A after npx prisma generate", () => {
     const { calls } = runSmoke();
     const generate = lastIndexOfCall(calls, ["npx", "prisma", "generate"]);
@@ -685,6 +771,15 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
 
     expect(readFileSync(path.join(project, copiedFixture), "utf8")).toBe(
       readFileSync(fixturePath, "utf8"),
+    );
+  }, 90_000);
+
+  it("copies the archive fixture into the shop feature unchanged", () => {
+    const { project } = runSmoke();
+
+    expect(existsSync(path.join(project, copiedArchiveFixture))).toBe(true);
+    expect(readFileSync(path.join(project, copiedArchiveFixture), "utf8")).toBe(
+      readFileSync(archiveFixturePath, "utf8"),
     );
   }, 90_000);
 
@@ -704,8 +799,10 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     ).toEqual([
       ".gato/state.json",
       "prisma/schema/notes.prisma",
+      "prisma/schema/shop.prisma",
       "src/app/[locale]/(app)/notes/[id]/page.tsx",
       "src/app/[locale]/(app)/notes/page.tsx",
+      "src/app/[locale]/(app)/shop/page.tsx",
       "src/features/notes/mcp-tools.ts",
       "src/features/notes/module.ts",
       "src/features/notes/services/__tests__/notes-isolation.integration.test.ts",
@@ -715,6 +812,11 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
       "src/features/notes/services/commands/rename-note-command.ts",
       "src/features/notes/services/queries/get-note-query.ts",
       "src/features/notes/services/queries/list-notes-query.ts",
+      "src/features/shop/module.ts",
+      "src/features/shop/services/__tests__/shop-archive.integration.test.ts",
+      "src/features/shop/services/commands/archive-order-command.ts",
+      "src/features/shop/services/commands/delete-order-command.ts",
+      "src/features/shop/services/commands/restore-order-command.ts",
     ]);
   }, 90_000);
 
@@ -743,6 +845,16 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
   it("fails and stops before prisma generate when an mcp-tool command fails", () => {
     const { status, calls } = runSmoke({
       FAKE_GATO_FAIL_KEY: "mcp-tool notes find",
+    });
+
+    expect(ranTheEight(calls)).toBe(true);
+    expect(status).not.toBe(0);
+    expect(indexOfCall(calls, ["npx", "prisma", "generate"])).toBe(-1);
+  }, 90_000);
+
+  it("fails and stops before prisma generate when the archive command fails", () => {
+    const { status, calls } = runSmoke({
+      FAKE_GATO_FAIL_KEY: "command shop archive-order",
     });
 
     expect(ranTheEight(calls)).toBe(true);

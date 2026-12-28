@@ -471,9 +471,14 @@ async function execute(
     : executeInOrganization(command, input, confirmation, trace);
 }
 
+const REFUSED_QUERY_ERRORS: readonly string[] = [
+  "TenantScopeError",
+  "ArchiveFilterError",
+];
+
 // WHY: production can load the guard in two copies, so instanceof misses the error of the other one.
 function isRefusedQuery(error: unknown): boolean {
-  return error instanceof Error && error.name === "TenantScopeError";
+  return error instanceof Error && REFUSED_QUERY_ERRORS.includes(error.name);
 }
 
 async function runWithErrorHandling(

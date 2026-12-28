@@ -1,6 +1,6 @@
 ---
 name: gato-extend
-description: Change how GatoJS behaves in a project without editing Gato files - find the extension point in `EXTENSION_POINTS.md` (project config, nav item, slot, component handle, event, queued subscriber, command hook, better-auth hook, permission, organization setup, job, schedule), and eject a file with a reason only when none fits. Use before editing a file owned by a GatoJS module, when the protect-gato-files hook blocks an edit, or when asked to change, hide, replace, disable, react to or block core behaviour. Triggers - "change the dashboard", "hide the menu item", "replace the invite dialog", "when a member is removed", "block deleting a file", "disable api keys", "zmień zachowanie rdzenia", "podmień komponent", "ukryj moduł".
+description: Change how GatoJS behaves in a project without editing Gato files - find the extension point in `EXTENSION_POINTS.md` (project config, nav item, slot, component handle, event, queued subscriber, command hook, better-auth hook, permission, organization setup, job, schedule, import from another app), and eject a file with a reason only when none fits. Use before editing a file owned by a GatoJS module, when the protect-gato-files hook blocks an edit, or when asked to change, hide, replace, disable, react to or block core behaviour. Triggers - "change the dashboard", "hide the menu item", "replace the invite dialog", "when a member is removed", "block deleting a file", "disable api keys", "zmień zachowanie rdzenia", "podmień komponent", "ukryj moduł".
 ---
 
 # Extending GatoJS without editing Gato files
@@ -211,6 +211,88 @@ export const mcpTools = defineMcpTools("invoices", {
 - Tests: a unit test of the input, the permission and the fields, and an isolation test that calls the tool with `callAs` from `src/shared/lib/mcp-tools/__tests__/tool-caller-fixture.ts`.
 - Without the scaffold, add each key under `mcpTools` in the module's `extension-points.json`; `npx gato generate` writes `src/mcp-tools.generated.ts`. A wrong declaration fails the project's tests.
 - Never import `mcp-tools.ts` yourself: it must stay out of the worker and the client bundle.
+
+## Import data from another app
+
+An import is a script, not a page (ADR-120). Write the steps in your module, for example in src/features/requests/services/old-app-import.ts:
+
+```ts
+import {
+  defineImport,
+  defineImportStep,
+} from "@/shared/lib/import/define-import";
+import { oldRequestSchema } from "../contracts/old-request.schemas";
+
+export const requestsImport = defineImport({
+  key: "old-app",
+  steps: [
+    defineImportStep({
+      name: "requests",
+      row: oldRequestSchema,
+      write: async (tx, row, ctx) => {
+        const id = ctx.id("request", row.id);
+        const { organizationId } = ctx;
+        const existing = await tx.request.findFirst({
+          where: { id, organizationId },
+          select: { id: true },
+        });
+        if (existing) {
+          return "skipped";
+        }
+        await tx.request.create({
+          data: {
+            id,
+            organizationId,
+            title: row.title,
+            createdById: ctx.userId(row.authorId),
+            createdAt: row.createdAt,
+          },
+        });
+        return "created";
+      },
+    }),
+  ],
+});
+```
+
+Then a script, for example scripts/import-old-app.ts:
+
+```ts
+import dotenv from "dotenv";
+
+dotenv.config({ path: [".env.local", ".env"], quiet: true });
+
+async function main(): Promise<void> {
+  const { importCommand } = await import("./lib/import-cli");
+  const { requestsImport } =
+    await import("@/features/requests/services/old-app-import");
+  const { readOldRequests } = await import("./read-old-requests");
+  const { prisma } = await import("@/shared/lib/prisma");
+  try {
+    process.exitCode = await importCommand(process.argv.slice(2), {
+      definition: requestsImport,
+      readRows: async () => ({ requests: await readOldRequests() }),
+      log: (line) => process.stdout.write(`${line}\n`),
+      error: (line) => process.stderr.write(`${line}\n`),
+    });
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+void main();
+```
+
+- Run it with `npx tsx`, `--organization <id>` and `--actor <user id>` (an owner or administrator of that organization). Without `--apply` it is a dry run: it saves nothing and prints the counts, the bad rows and the address of the database that the client uses. `--apply` needs `--target <host>:<port>/<database>`, equal to that address.
+- `readRows` returns an object: the name of a step and its rows. Two rows of one step with the same `id` are a problem. Steps run in their order in `steps`, so a parent goes before its children, and `ctx.id("request", row.requestId)` gives the id of the parent.
+- Return `"skipped"` for a row that exists. After an error correct the source and run the script again: saved rows stay and are skipped.
+- **An archivable model** (it has `archivedAt`): add `archivedAt: anyArchiveState` from `@/shared/lib/archive/archive-state` to the `where` of `existing`. Without it the step does not see an archived record, creates it again and stops with `P2002`. For a record that was archived in the old app write `archivedAt`, `archivedById` and `archiveReason` in `create`, with the same time for a parent and its children: `runArchive` and `runRestore` throw in an import.
+- `ctx.userId(oldId)` reads the JSON file of `--users` (old id to user id). An unknown person is `null` and counted as `unknownAuthors`.
+- Write only through `tx`. A file with `defineImport` or `defineImportStep` must not import `@/shared/lib/prisma`; the architecture test `import-steps-write-through-tx` names it.
+- A step runs under the rules of an organization job: no other organization, no User rows, no raw SQL.
+- `sendEmail`, `enqueueJob` and `ctx.job.enqueue` throw. Events reach no subscriber and no webhook. Audit entries are written after the row is saved. Nothing stops a `fetch` to another service, so do not call one.
+- The report has no values of rows. Set `createdAt` and `updatedAt` from the source, and sort lists by `createdAt`, because imported ids are not ordered by time.
+- Run the whole import on a copy of the database before the real day.
 
 ## Change a message or email text
 

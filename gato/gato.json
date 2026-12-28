@@ -1,5 +1,5 @@
 {
-  "version": "0.150.0",
+  "version": "0.151.0",
   "repo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 28,
   "gatoOnly": [
@@ -16,6 +16,7 @@
     ".gato/state.json",
     ".superpowers/**",
     ".claude/handoffs/**",
+    ".github/workflows/breaking-change-note.yml",
     ".github/workflows/gatojs.yml",
     ".github/workflows/gatojs-mutation.yml",
     ".github/workflows/packages.yml",

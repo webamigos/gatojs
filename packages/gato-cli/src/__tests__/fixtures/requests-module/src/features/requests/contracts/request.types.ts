@@ -13,6 +13,8 @@ export interface RequestRow {
   statusView: StatusView;
   approvalNote?: string;
   transitions: TransitionView[];
+  archiveReason: string | null;
+  openItems: number;
 }
 
 export interface CreatedRequest {

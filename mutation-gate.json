@@ -2,6 +2,7 @@
   "critical": [
     "src/shared/lib/auth/",
     "src/shared/lib/tenant-scope/",
+    "src/shared/lib/archive/",
     "src/features/account/services/",
     "src/features/auth/services/",
     "src/features/organizations/services/",
@@ -47,7 +48,10 @@
     "src/features/mcp/env.ts",
     "src/app/api/mcp/route.ts",
     "src/shared/lib/mcp-tools/",
-    "src/shared/lib/list/"
+    "src/shared/lib/list/",
+    "src/shared/lib/import/import-scope.ts",
+    "src/shared/lib/import/import-target.ts",
+    "src/shared/lib/import/run-import.ts"
   ],
   "allowed": [
     {

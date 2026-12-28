@@ -9,14 +9,19 @@ import {
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { RequestRow } from "../contracts/request.types";
 import { requestWorkflow } from "../request-workflow";
+import { countOpenItems } from "./open-items";
 
 export async function requestRows(
   context: OrgContext,
   requests: readonly Request[],
 ): Promise<RequestRow[]> {
-  const [views, approvals] = await Promise.all([
+  const [views, approvals, openItems] = await Promise.all([
     getStatusViews(requestWorkflow),
     loadApprovals(requestWorkflow, context, requests),
+    countOpenItems(
+      context,
+      requests.map(({ id }) => id),
+    ),
   ]);
   return Promise.all(
     requests.map(async (request) => {
@@ -34,6 +39,8 @@ export async function requestRows(
         statusView: statusView(views, request.status),
         approvalNote: progress?.label,
         transitions,
+        archiveReason: request.archiveReason,
+        openItems: openItems.get(request.id) ?? 0,
       };
     }),
   );

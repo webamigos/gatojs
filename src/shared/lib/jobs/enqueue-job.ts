@@ -1,3 +1,4 @@
+import { refuseInImport } from "@/shared/lib/import/import-side-effect-error";
 import { createJobEnqueuer, type EnqueueJob } from "./enqueue";
 import { createJobRegistry, type JobRegistry } from "./registry";
 import type { JobRuntime } from "./runtime";
@@ -24,6 +25,7 @@ export const enqueueJob: EnqueueJob = async (
   payload,
   options,
 ) => {
+  refuseInImport("enqueueJob");
   const { registry: jobRegistry, runtimes } = await serverJobs();
   const enqueue = createJobEnqueuer({
     registry: () => jobRegistry,

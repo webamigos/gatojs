@@ -33,6 +33,8 @@
   "badge-api": "API",
   "badge-mcp": "AI app",
   "badge-system": "System",
+  "action-record-archived": "Record archived",
+  "action-record-restored": "Record restored",
   "action-audit-log-pruned": "Old audit log entries deleted",
   "source-system": "System",
   "description": "History of changes in the organization.",

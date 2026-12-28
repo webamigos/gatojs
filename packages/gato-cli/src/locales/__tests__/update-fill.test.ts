@@ -50,8 +50,10 @@ const HEADER = "Updating GatoJS 0.1.0 → 0.2.0";
 const RESOLVE_LINE =
   "Resolve the conflicts, then run: npm run gato -- generate && npm install";
 const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
+const NOTES_LINE =
+  "Release notes: https://github.com/webamigos/wa-kit/releases";
 const AUTH_MODULE = "src/features/auth/module.ts";
-const FILLED_HEADING = "Filled from English:";
+const FILLED_HEADING = "Texts to translate:";
 const AUTH_DE_FILLED = `{
   "sign-in-title": "Anmelden",
   "sign-in-description": "Melden Sie sich an",
@@ -156,7 +158,7 @@ describe("gato update fills project-supplied locales from English", () => {
     expect(await read(setup.dir, CORE_DE_PATH)).toBe(CORE_DE);
   });
 
-  it("lists the filled file under a Filled from English section of the report", async () => {
+  it("lists the filled file under a Texts to translate section of the report", async () => {
     const setup = await prepare({
       kit: addNewAuthKey,
       project: useGermanLocale,
@@ -166,13 +168,15 @@ describe("gato update fills project-supplied locales from English", () => {
 
     const report = lines().map((line) => line.trim());
     expect(report).toContain(FILLED_HEADING);
-    expect(report).toContain("filled 1 key in src/features/auth/i18n/de.json");
+    expect(report).toContain(
+      "filled 1 key in src/features/auth/i18n/de.json: new-key",
+    );
     expect(report.indexOf(FILLED_HEADING)).toBeLessThan(
-      report.indexOf("filled 1 key in src/features/auth/i18n/de.json"),
+      report.indexOf("filled 1 key in src/features/auth/i18n/de.json: new-key"),
     );
     expect(report.indexOf(HEADER)).toBeLessThan(report.indexOf(FILLED_HEADING));
     expect(fillLines()).toEqual([
-      "filled 1 key in src/features/auth/i18n/de.json",
+      "filled 1 key in src/features/auth/i18n/de.json: new-key",
     ]);
   });
 
@@ -197,7 +201,7 @@ describe("gato update fills project-supplied locales from English", () => {
 
     expect(await read(setup.dir, AUTH_DE_PATH)).toBe(AUTH_DE);
     expect(fillLines()).toEqual([
-      "would fill 1 key in src/features/auth/i18n/de.json",
+      "would fill 1 key in src/features/auth/i18n/de.json: new-key",
     ]);
   });
 
@@ -224,12 +228,13 @@ describe("gato update fills project-supplied locales from English", () => {
       HEADER,
       "  updated        src/features/auth/i18n/en.json",
       "  conflict       src/features/auth/module.ts",
+      NOTES_LINE,
       RESOLVE_LINE,
       UNDO_LINE,
     ]);
   });
 
-  it("with nothing to fill prints no Filled from English section", async () => {
+  it("with nothing to fill prints no Texts to translate section", async () => {
     const setup = await prepare({
       kit: changeAuthModule,
       project: useGermanLocale,
@@ -240,11 +245,12 @@ describe("gato update fills project-supplied locales from English", () => {
     expect(lines()).toEqual([
       HEADER,
       "  updated        src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
     expect(await read(setup.dir, AUTH_DE_PATH)).toBe(AUTH_DE);
   });
 
-  it("in a pl,en project fills nothing and prints exactly what it printed before", async () => {
+  it("in a pl,en project fills nothing and prints only the plan and the release notes", async () => {
     const setup = await prepare({
       kit: addNewAuthKey,
       project: async (dir) => {
@@ -258,12 +264,13 @@ describe("gato update fills project-supplied locales from English", () => {
     expect(lines()).toEqual([
       HEADER,
       "  updated        src/features/auth/i18n/en.json",
+      NOTES_LINE,
     ]);
     expect(await readOrNull(setup.dir, NOTES_PL_PATH)).toBeNull();
     expect(await read(setup.dir, AUTH_PL_PATH)).toBe(AUTH_PL);
   });
 
-  it("in a pl,en project --dry-run prints exactly what it printed before", async () => {
+  it("in a pl,en project --dry-run prints only the plan and the release notes", async () => {
     const setup = await prepare({
       kit: addNewAuthKey,
       project: async (dir) => {
@@ -277,6 +284,7 @@ describe("gato update fills project-supplied locales from English", () => {
     expect(lines()).toEqual([
       "Update plan for GatoJS 0.1.0 → 0.2.0 (project not changed)",
       "  updated        src/features/auth/i18n/en.json",
+      NOTES_LINE,
     ]);
   });
 
@@ -317,6 +325,7 @@ describe("gato update fills project-supplied locales from English", () => {
       "Update plan for GatoJS 0.1.0 → 0.2.0 (project not changed)",
       "  updated        src/features/auth/i18n/en.json",
       "  conflict       src/features/auth/module.ts",
+      NOTES_LINE,
     ]);
     expect(await read(setup.dir, AUTH_DE_PATH)).toBe(AUTH_DE);
   });
@@ -350,7 +359,9 @@ describe("gato update fills project-supplied locales from English", () => {
     expect(await run(setup)).toEqual({ exitCode: 0 });
 
     expect(await read(setup.dir, DEMO_DE_PATH)).toBe(DEMO_EN);
-    expect(fillLines()).toEqual(["created src/features/demo/i18n/de.json"]);
+    expect(fillLines()).toEqual([
+      "created src/features/demo/i18n/de.json: translate the whole file",
+    ]);
   });
 
   it("with --dry-run reports the core de.json it would create when core messages are new upstream", async () => {

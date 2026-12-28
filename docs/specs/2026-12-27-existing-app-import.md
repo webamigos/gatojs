@@ -1,6 +1,6 @@
 # Import of an existing app and related features: spec
 
-Date: 2026-12-27 · Status: draft, waits for the owner
+Date: 2026-12-27 · Status: accepted
 
 Base: main at `ad88c1ffa` (GatoJS 0.147.1). Task mode: strict.
 
@@ -193,6 +193,8 @@ export const requestsImport = defineImport({
 The runner works in the process of the script, inside the scopes of an organization job (`runInJobScope` and `runInOrganizationScope`), with a full `OrganizationJobContext`. So the import is held by the rules of a job: no other organization, no User rows, no raw SQL. `importStatusHistory` works unchanged, and no Redis or worker is needed.
 
 Each row has its own transaction. A failure stops the run and names the step and the source id. The next run continues, because existing rows are skipped.
+
+When the model can be archived, the lookup also says `archivedAt: anyArchiveState`. Without it an archived record is not found, and the import stops with `P2002` ([ADR-123](../adrs/123-archived-rows-are-hidden-by-a-filter-that-the-client-fills-in-and-a-delete-must-say-whether-it-means-them.md)).
 
 Alternatives: (b) `runForOrganization` in a script: it lifts the guard, and `importStatusHistory` refuses to work outside a job; (c) a queued job: needs the worker, a place for the source file and a page for the report, and the operator sees less; (d) only a page in the guide: every project would write the target check, the dry run and the side effect rules again.
 
@@ -428,6 +430,6 @@ Decided by:
 
 ## Open questions
 
-1. [open] Does `defineDataScope` belong in 1.0, although a forgotten query is found by a test and not refused at run time? Recommendation: yes, as `experimental`, last, and dropped first when time is short.
-2. [open] May the old change log stay out of the audit log, in a table of the project? Recommendation: yes. The audit log then contains only what GatoJS saw itself.
-3. [open] May the file make owners of an organization with `--allow-owners`? Recommendation: yes, because a new organization needs its real owners, and the flag and the dry run make it visible.
+1. [answered: yes] Does `defineDataScope` belong in 1.0, although a forgotten query is found by a test and not refused at run time? Recommendation: yes, as `experimental`, last, and dropped first when time is short.
+2. [answered: yes] May the old change log stay out of the audit log, in a table of the project? Recommendation: yes. The audit log then contains only what GatoJS saw itself.
+3. [answered: yes] May the file make owners of an organization with `--allow-owners`? Recommendation: yes, because a new organization needs its real owners, and the flag and the dry run make it visible.

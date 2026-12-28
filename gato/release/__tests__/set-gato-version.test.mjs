@@ -342,3 +342,212 @@ describe("set-gato-version.mjs on a repository", () => {
     assert.equal(readGato(), gatoJson);
   });
 });
+
+const breakingChanges = `[
+  {
+    "release": "0.148.0",
+    "module": "storage",
+    "change": "A changed.",
+    "action": "Do B."
+  },
+  {
+    "release": "next",
+    "module": "core",
+    "change": "next",
+    "action": "Write \\"release\\": \\"next\\" — once."
+  },
+  { "action": "Do next.", "module": "next",   "release": "next", "change": "C" }
+]
+
+`;
+
+const breakingChangesAt0150 = `[
+  {
+    "release": "0.148.0",
+    "module": "storage",
+    "change": "A changed.",
+    "action": "Do B."
+  },
+  {
+    "release": "0.150.0",
+    "module": "core",
+    "change": "next",
+    "action": "Write \\"release\\": \\"next\\" — once."
+  },
+  { "action": "Do next.", "module": "next",   "release": "0.150.0", "change": "C" }
+]
+
+`;
+
+const gatoJsonAt0150 = `{
+  "version": "0.150.0",
+  "repo": "https://github.com/webamigos/gatojs.git",
+  "gatoFormat": 13,
+  "gatoOnly": ["gato/**"],
+  "modules": {
+    "core": { "version": "0.59.0" }
+  }
+}
+`;
+
+describe("set-gato-version.mjs with gato/breaking-changes.json", () => {
+  let tempDir;
+
+  beforeEach(() => {
+    tempDir = mkdtempSync(join(tmpdir(), "set-gato-version-breaking-"));
+    mkdirSync(join(tempDir, "gato"));
+  });
+
+  afterEach(() => {
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  function write(name, text) {
+    writeFileSync(join(tempDir, "gato", name), text);
+  }
+
+  function read(name) {
+    return readFileSync(join(tempDir, "gato", name), "utf8");
+  }
+
+  function runCli(args) {
+    return spawnSync(process.execPath, [scriptPath, ...args], {
+      cwd: tempDir,
+      encoding: "utf8",
+      timeout: 5_000,
+    });
+  }
+
+  it("writes the number into every unreleased entry and leaves every other byte", () => {
+    write("gato.json", gatoJson);
+    write("breaking-changes.json", breakingChanges);
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(read("breaking-changes.json"), breakingChangesAt0150);
+    assert.equal(read("gato.json"), gatoJsonAt0150);
+  });
+
+  it("writes the number also into an entry without spaces", () => {
+    write("gato.json", gatoJson);
+    write(
+      "breaking-changes.json",
+      '[{"release":"next","module":"core","change":"next","action":"B"}]',
+    );
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      read("breaking-changes.json"),
+      '[{"release":"0.150.0","module":"core","change":"next","action":"B"}]',
+    );
+  });
+
+  it("leaves the file as it is when every entry has a number", () => {
+    write("gato.json", gatoJson);
+    write("breaking-changes.json", breakingChangesAt0150);
+
+    const result = runCli(["0.151.0"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(read("breaking-changes.json"), breakingChangesAt0150);
+    assert.equal(JSON.parse(read("gato.json")).version, "0.151.0");
+  });
+
+  it("changes only gato/gato.json when the file does not exist, and does not create it", () => {
+    write("gato.json", gatoJson);
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(read("gato.json"), gatoJsonAt0150);
+    assert.equal(
+      existsSync(join(tempDir, "gato", "breaking-changes.json")),
+      false,
+    );
+  });
+
+  for (const args of [["v0.150.0"], ["next"], []]) {
+    it(`changes neither file for the arguments ${JSON.stringify(args)}`, () => {
+      write("gato.json", gatoJson);
+      write("breaking-changes.json", breakingChanges);
+
+      const result = runCli(args);
+
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /^Invalid version: /);
+      assert.equal(read("gato.json"), gatoJson);
+      assert.equal(read("breaking-changes.json"), breakingChanges);
+    });
+  }
+
+  it("changes neither file when gato/gato.json has no version", () => {
+    write("gato.json", '{ "gatoFormat": 13 }');
+    write("breaking-changes.json", breakingChanges);
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.status, 1);
+    assert.equal(read("gato.json"), '{ "gatoFormat": 13 }');
+    assert.equal(read("breaking-changes.json"), breakingChanges);
+  });
+
+  it("numbers an entry that follows a text with an escaped quote, and ends", () => {
+    write("gato.json", gatoJson);
+    write(
+      "breaking-changes.json",
+      String.raw`[
+  { "release": "0.148.0", "module": "core", "change": "Say \" once.", "action": "End with \\" },
+  { "release": "next", "module": "core", "change": "C", "action": "D" }
+]
+`,
+    );
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      read("breaking-changes.json"),
+      String.raw`[
+  { "release": "0.148.0", "module": "core", "change": "Say \" once.", "action": "End with \\" },
+  { "release": "0.150.0", "module": "core", "change": "C", "action": "D" }
+]
+`,
+    );
+  });
+
+  it("numbers only a release that is a text, and ends", () => {
+    write("gato.json", gatoJson);
+    write(
+      "breaking-changes.json",
+      '[{ "module": "core", "release": 1 }, { "release": null, "module": "next" }, { "release": "next" }]',
+    );
+
+    const result = runCli(["0.150.0"]);
+
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      read("breaking-changes.json"),
+      '[{ "module": "core", "release": 1 }, { "release": null, "module": "next" }, { "release": "0.150.0" }]',
+    );
+  });
+
+  it("changes neither file when gato/breaking-changes.json is not a list", () => {
+    const notAList = '{ "entries": { "release": "next" } }';
+    write("gato.json", gatoJson);
+    write("breaking-changes.json", notAList);
+
+    const result = runCli(["0.150.0"]);
+
+    assert.deepEqual(
+      { status: result.status, stderr: result.stderr },
+      { status: 1, stderr: "gato/breaking-changes.json must be a list\n" },
+    );
+    assert.equal(read("gato.json"), gatoJson);
+    assert.equal(read("breaking-changes.json"), notAList);
+  });
+});

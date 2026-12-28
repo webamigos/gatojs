@@ -205,7 +205,7 @@ describe("gato locales: default, shipped locales and generate output", () => {
 
     expect(await showLocales(dir)).toContain("shipped by GatoJS: en, pl");
     await expect(setLocales(dir, ["de", "en"], "de")).resolves.toContain(
-      "created src/app/messages/de.json",
+      "created src/app/messages/de.json: translate the whole file",
     );
   });
 });

@@ -82,10 +82,18 @@ describe("gato locales <codes> [--default <code>]", () => {
     expect(await read(dir, "src/features/auth/i18n/de.json")).toBe(AUTH_EN);
     expect(await read(dir, "src/features/demo/i18n/de.json")).toBe(DEMO_EN);
     expect(await read(dir, "src/features/notes/i18n/de.json")).toBe(NOTES_EN);
-    expect(output).toContain("created src/app/messages/de.json");
-    expect(output).toContain("created src/features/auth/i18n/de.json");
-    expect(output).toContain("created src/features/demo/i18n/de.json");
-    expect(output).toContain("created src/features/notes/i18n/de.json");
+    expect(output).toContain(
+      "created src/app/messages/de.json: translate the whole file",
+    );
+    expect(output).toContain(
+      "created src/features/auth/i18n/de.json: translate the whole file",
+    );
+    expect(output).toContain(
+      "created src/features/demo/i18n/de.json: translate the whole file",
+    );
+    expect(output).toContain(
+      "created src/features/notes/i18n/de.json: translate the whole file",
+    );
     expect(
       output.filter((line) => line.includes("run: npm run gato -- generate")),
     ).toEqual([]);
@@ -316,6 +324,16 @@ describe("gato locales (no arguments)", () => {
 });
 
 describe("gato locales fill <code>", () => {
+  it("does not name a text that equals the English one, and changes nothing", async () => {
+    const dir = await makeLocaleProject();
+    await setLocales(dir, ["de", "en"], "de");
+
+    const output = await fillLocaleFiles(dir, "de");
+
+    expect(output).toEqual(["de: nothing to fill"]);
+    expect(await read(dir, "src/features/auth/i18n/de.json")).toBe(AUTH_EN);
+  });
+
   it("restores a removed auth key with the English text and reports it", async () => {
     const dir = await makeLocaleProject();
     await setLocales(dir, ["de", "en"], "de");
@@ -330,7 +348,9 @@ describe("gato locales fill <code>", () => {
 
     const output = await fillLocaleFiles(dir, "de");
 
-    expect(output).toContain("filled 1 key in src/features/auth/i18n/de.json");
+    expect(output).toContain(
+      "filled 1 key in src/features/auth/i18n/de.json: sign-in-title",
+    );
     expect(await read(dir, "src/features/auth/i18n/de.json")).toBe(`{
   "sign-in-title": "Sign in",
   "sign-in-description": "Melde dich an"
