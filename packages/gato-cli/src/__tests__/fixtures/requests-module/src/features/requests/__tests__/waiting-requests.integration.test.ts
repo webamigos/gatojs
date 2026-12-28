@@ -18,6 +18,8 @@ import { waitingRecords } from "@/features/workflows/services/waiting-records";
 import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { prisma } from "@/shared/lib/prisma";
 import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
+import { archiveRequestCommand } from "../services/commands/archive-request-command";
+import { restoreRequestCommand } from "../services/commands/restore-request-command";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
 import { shownPage, type Shown } from "./page-fixture";
 import {
@@ -79,6 +81,54 @@ async function submittedRequest(
     }),
   ).toMatchObject({ success: true });
   return id;
+}
+
+async function requestWaitingSince(
+  number: string,
+  statusSince: string,
+): Promise<string> {
+  const { id } = await prisma.request.create({
+    data: {
+      organizationId: world.orgA,
+      number,
+      title: "Seeded",
+      status: "submitted",
+      statusSince: new Date(statusSince),
+      createdById: world.basia.id,
+    },
+    select: { id: true },
+  });
+  return id;
+}
+
+async function archiveAsAnna(recordId: string): Promise<void> {
+  await signInAs(world.anna, world.orgA);
+  expect(await archiveRequestCommand({ recordId })).toEqual({
+    success: true,
+    data: { recordId },
+  });
+}
+
+async function restoreAsAnna(recordId: string): Promise<void> {
+  await signInAs(world.anna, world.orgA);
+  expect(await restoreRequestCommand({ recordId })).toEqual({
+    success: true,
+    data: { recordId },
+  });
+}
+
+async function waitingForHead(limit: number) {
+  await signInAs(head, world.orgA);
+  const context = await getOrgContext();
+  const { rows, limited, incomplete } = await runInRequestOrganization(
+    context,
+    () => waitingRecords(context, { limit }),
+  );
+  return {
+    rows: rows.map(({ label, since }) => ({ label, since })),
+    limited,
+    incomplete,
+  };
 }
 
 beforeEach(async () => {
@@ -156,5 +206,75 @@ describe("the requests that wait for a person", () => {
       "REQ/101",
     ]);
     expect(limited).toBe(false);
+  });
+});
+
+describe("an archived request", () => {
+  it("is not in the list, and comes back with the same date when it is restored", async () => {
+    const first = await requestWaitingSince(
+      "REQ/1/03/2027",
+      "2027-03-01T10:00:00.000Z",
+    );
+    await requestWaitingSince("REQ/2/03/2027", "2027-03-02T10:00:00.000Z");
+    const both = {
+      rows: [
+        { label: "REQ/1/03/2027", since: new Date("2027-03-01T10:00:00.000Z") },
+        { label: "REQ/2/03/2027", since: new Date("2027-03-02T10:00:00.000Z") },
+      ],
+      limited: false,
+      incomplete: false,
+    };
+    expect(await waitingForHead(50)).toEqual(both);
+
+    await archiveAsAnna(first);
+    expect(await waitingForHead(50)).toEqual({
+      rows: [
+        { label: "REQ/2/03/2027", since: new Date("2027-03-02T10:00:00.000Z") },
+      ],
+      limited: false,
+      incomplete: false,
+    });
+
+    await restoreAsAnna(first);
+    expect(await waitingForHead(50)).toEqual(both);
+  });
+
+  it("takes no place in a full list and does not make it limited", async () => {
+    const first = await requestWaitingSince(
+      "REQ/1/03/2027",
+      "2027-03-01T10:00:00.000Z",
+    );
+    await requestWaitingSince("REQ/2/03/2027", "2027-03-02T10:00:00.000Z");
+    await requestWaitingSince("REQ/3/03/2027", "2027-03-03T10:00:00.000Z");
+    expect(await waitingForHead(2)).toMatchObject({
+      rows: [{ label: "REQ/1/03/2027" }, { label: "REQ/2/03/2027" }],
+      limited: true,
+    });
+
+    await archiveAsAnna(first);
+
+    expect(await waitingForHead(2)).toMatchObject({
+      rows: [{ label: "REQ/2/03/2027" }, { label: "REQ/3/03/2027" }],
+      limited: false,
+    });
+  });
+
+  it("keeps the approval it had when it comes back to the list", async () => {
+    const big = await submittedRequest("REQ/1/03/2027", 12_000);
+    await signInAs(head, world.orgA);
+    expect(await transitionRequestCommand(await approvalOf(big))).toMatchObject(
+      { success: true },
+    );
+
+    await archiveAsAnna(big);
+    expect(await namesFor(finance)).toEqual([]);
+    await restoreAsAnna(big);
+
+    const ofFinance = await waitingPageOf(finance);
+    expect(
+      ofFinance.getByRole("link", { name: "REQ/1/03/2027" }),
+    ).toBeDefined();
+    expect(ofFinance.getByText("Submitted · 1 of 2")).toBeDefined();
+    expect(await namesFor(head)).toEqual([]);
   });
 });
