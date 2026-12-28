@@ -74,6 +74,41 @@ describe("the size of an imported history", () => {
   });
 });
 
+describe("blank and padded text of an imported change", () => {
+  it("stores a blank author as empty", () => {
+    expect(importedChangeSchema.parse({ ...change, author: "  " }).author).toBe(
+      null,
+    );
+  });
+
+  it("stores a blank reason as empty", () => {
+    expect(importedChangeSchema.parse({ ...change, reason: "  " }).reason).toBe(
+      null,
+    );
+  });
+
+  it("drops the spaces around an author", () => {
+    expect(
+      importedChangeSchema.parse({ ...change, author: "  A. Jones  " }).author,
+    ).toBe("A. Jones");
+  });
+
+  it("drops the spaces around a reason", () => {
+    expect(
+      importedChangeSchema.parse({ ...change, reason: "  paid late  " }).reason,
+    ).toBe("paid late");
+  });
+
+  it("accepts an author of 200 characters inside spaces", () => {
+    expect(
+      importedChangeSchema.parse({
+        ...change,
+        author: `  ${"a".repeat(200)}  `,
+      }).author,
+    ).toHaveLength(200);
+  });
+});
+
 describe("the author of an imported change", () => {
   it.each([
     ["a new line", "A.\nJones"],
