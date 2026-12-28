@@ -10,6 +10,8 @@ FIXTURE="$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-fixture/notes-isolation.inte
 FIXTURE_TARGET="src/features/notes/services/__tests__"
 ARCHIVE_FIXTURE="$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-fixture/shop-archive.integration.test.ts"
 ARCHIVE_FIXTURE_TARGET="src/features/shop/services/__tests__"
+WORKFLOW_FIXTURE="$GITHUB_WORKSPACE/scripts/gato/ci/scaffold-fixture/invoice-transition.integration.test.ts"
+WORKFLOW_FIXTURE_TARGET="src/features/invoices/services/__tests__"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -47,12 +49,18 @@ npm run gato -- new model shop Order --archivable --archive-reason
 npm run gato -- new command shop delete-order --kind delete
 npm run gato -- new command shop archive-order --kind archive --reason required
 npm run gato -- new command shop restore-order --kind restore
+npm run gato -- add workflows --source "$GITHUB_WORKSPACE"
+npm run gato -- new feature invoices
+npm run gato -- new model invoices Invoice
+npm run gato -- new command invoices create-invoice
+npm run gato -- new workflow invoices invoice
 
 # The project ran `prisma generate` on install, before Note existed.
 npx prisma generate
 
 expect_refusal new feature notes
 expect_refusal new query notes list-notes --dry-run
+expect_refusal new workflow invoices invoice
 
 before_dry_run=$(tree_state)
 report=$(npm run --silent gato -- new command notes tag-note --kind custom --dry-run --json)
@@ -68,10 +76,12 @@ REPORT="$report" node -e '
 
 npx prettier --check src/features/notes "src/app/[locale]/(app)/notes"
 npx prettier --check src/features/shop "src/app/[locale]/(app)/shop"
+npx prettier --check src/features/invoices "src/app/[locale]/(app)/invoices"
 
-mkdir -p "$FIXTURE_TARGET" "$ARCHIVE_FIXTURE_TARGET"
+mkdir -p "$FIXTURE_TARGET" "$ARCHIVE_FIXTURE_TARGET" "$WORKFLOW_FIXTURE_TARGET"
 cp "$FIXTURE" "$FIXTURE_TARGET/"
 cp "$ARCHIVE_FIXTURE" "$ARCHIVE_FIXTURE_TARGET/"
+cp "$WORKFLOW_FIXTURE" "$WORKFLOW_FIXTURE_TARGET/"
 
 # The job's later `git diff --exit-code` compares the working tree with the index.
 git add -A

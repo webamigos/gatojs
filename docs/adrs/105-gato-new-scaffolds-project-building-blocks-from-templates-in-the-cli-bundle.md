@@ -10,13 +10,14 @@ A new feature in a GatoJS project meant copying a module, a model, a query, a co
 
 ## Decision
 
-`gato new <kind> <args>` creates the building blocks of a project feature from templates that live in the CLI bundle (`packages/gato-cli/src/scaffold/`), so `.gato/bin/gato.mjs` carries them to every project and `gato update` delivers new templates with the bundle. The kinds are `feature`, `model`, `query`, `command`, `page` and, since `gato-cli` 0.42.0, `mcp-tool`.
+`gato new <kind> <args>` creates the building blocks of a project feature from templates that live in the CLI bundle (`packages/gato-cli/src/scaffold/`), so `.gato/bin/gato.mjs` carries them to every project and `gato update` delivers new templates with the bundle. The kinds are `feature`, `model`, `query`, `command`, `page`, since `gato-cli` 0.42.0 `mcp-tool`, and `workflow` (added 2026-12-28).
 
 - **No tests.** Generators write no tests. A test written by the code's author reproduces the author's assumptions, so tests come from `test-writer` before the logic (`AGENTS.md`, "Tests that try to break the code"). Each report lists the tests the new code needs, an isolation test for every query, command and MCP tool among them.
+- **One exception to "no tests".** `workflow` writes `src/features/<feature>/__tests__/<name>-workflow.test.ts`. It checks that every status, transition, permission and kind of record has a text in every language file. It repeats no assumption of the template: it compares files that people edit later, and a missing text does not stop the build. The plan marks this one file as `wiringTest`, `paths.ts` accepts only a path of this form, and an existing file is never replaced or edited. Tests of permissions, `refuse` and isolation stay hints for `test-writer`.
 - **Never overwrite.** A generator never overwrites a file. An existing file, a Gato file, a generated file, a test path or a path outside the project is refused. The plan is applied all or nothing: when anything is refused, nothing is written.
 - **Preview and report.** `--dry-run` prints the plan and writes nothing; `--json` prints the same report for a tool; `--no-generate` skips the `gato generate` run.
 - **Strict names.** Names are validated before any path is built, so a name cannot walk out of `src/features/<x>/`.
-- **Project only.** The command refuses inside the GatoJS repository. Generated code follows the project rules: queries are guarded by `requireModuleAccess(<feature>)` with an `organizationId` filter, commands are built with `defineCommand`, exported through `runCommand` and registered in the `commands` array of `module.ts` and in `extension-points.json`, messages exist in every locale of the project. An MCP tool is added to the feature's `mcp-tools.ts` and `extension-points.json`; a `mcp-tools.ts` that the command cannot read safely is refused, not rewritten.
+- **Project only.** The command refuses inside the GatoJS repository. Generated code follows the project rules: queries are guarded by `requireModuleAccess(<feature>)` with an `organizationId` filter, commands are built with `defineCommand`, exported through `runCommand` and registered in the `commands` array of `module.ts` and in `extension-points.json`, messages exist in every locale of the project. An MCP tool is added to the feature's `mcp-tools.ts` and `extension-points.json`; a `mcp-tools.ts` that the command cannot read safely is refused, not rewritten. A workflow is registered in `workflows.ts` in the same way, and the refusal prints the lines to add.
 - **Release.** Core 0.75.0, `gato-cli` 0.36.0 and `create-gato-app` 0.6.1 move together, so the skill and the router that name the commands ship with the bundle that has them. `gatoFormat` does not change.
 
 ## Rejected alternatives
@@ -24,7 +25,7 @@ A new feature in a GatoJS project meant copying a module, a model, a query, a co
 - Templates in core as files under `src/`: they would be Gato files, hashed and protected, and projects could not change them without an eject.
 - A generator that also writes tests: the tests would restate the template's assumptions and pass trivially.
 - Overwriting with a merge or a `--force` flag: a silent change of hand-written code is worse than a refusal the developer can read.
-- A generic plugin system for kinds: no second user yet; six built-in kinds are enough, and a registry can come when one is needed.
+- A generic plugin system for kinds: no second user yet; seven built-in kinds are enough, and a registry can come when one is needed.
 - Copying the example by hand with a longer guide: it is what produced the drift this ADR removes.
 
 ## Consequences
@@ -43,4 +44,5 @@ A new feature in a GatoJS project meant copying a module, a model, a query, a co
 ## Sources
 
 - `docs/plans/2026-12-18-gato-new-scaffolding.md`
+- `docs/specs/2026-12-27-workflow-approvals.md`, D17 and D18, for the kind `workflow` and its test
 - [ADR-62](62-gato-commands-run-through-define-command-with-before-hooks-only.md) for hookable commands and [ADR-98](98-database-ids-are-native-uuids.md) for the model template's ids.

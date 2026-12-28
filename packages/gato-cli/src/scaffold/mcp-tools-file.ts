@@ -1,4 +1,4 @@
-import { splitUntilClosed, withoutText } from "./source-text.js";
+import { mayBind, splitUntilClosed, withoutText } from "./source-text.js";
 import {
   importsName,
   type NamedImport,
@@ -63,11 +63,6 @@ function isImported(
   return [from, aliasPath].some((path) =>
     importsName(source, { name, from: path }),
   );
-}
-
-// WHY: only a use such as z.object is followed by a dot; every other place may bind the name.
-function mayBind(source: string, name: string): boolean {
-  return new RegExp(`\\b${name}\\b(?!\\s*\\.)`).test(withoutText(source));
 }
 
 export function addTool(

@@ -40,7 +40,7 @@ gato remove <module>          remove a module's files and unused deps, regenerat
 gato list                     installed modules, modules available in GatoJS, project modules
 gato update <version>         move core and GatoJS modules to tag v<version>, merging local changes
 gato generate                 rewrite generated files and gato:* regions from .gato/state.json
-gato new <kind> <args>        scaffold a feature, model, query, command, page or MCP tool (--dry-run, --json)
+gato new <kind> <args>        scaffold a feature, model, query, command, page, MCP tool or workflow (--dry-run, --json)
 gato locales [<codes>]        list or change the project's languages; gato locales fill <code> fills missing texts
 gato doctor                   check the GatoJS files, the agent setup and, with --jobs, Redis and the worker
 gato eject <file> --reason "<why>"  take over a GatoJS file; --undo restores it
@@ -104,6 +104,7 @@ gato new query <feature> <name> [--kind list|get] [--model <Name>]
 gato new command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]
 gato new page <feature> <path> [--query <name>]
 gato new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <name>] [--permission <key>]
+gato new workflow <feature> <name> [--model <Name>]
 ```
 
 - `--dry-run` prints what would be written and changes nothing; `--json` prints the report as JSON.
@@ -113,7 +114,8 @@ gato new mcp-tool <feature> <name> [--kind list|get] [--model <Name>] [--query <
 - `model --archivable` adds the columns `archivedAt` and `archivedById`, so queries skip archived records unless they ask for them; `--archive-reason` next to it adds `archiveReason`. `--kind delete` for such a model deletes archived records too.
 - `command --kind archive` and `--kind restore` write the command, its event and, once, the definition `<model>-archive.ts` in the feature folder. `--reason required|optional` goes with `--kind archive` and needs the column `archiveReason`; without it a model with the column gets `optional`. When the definition exists, set the reason there.
 - `mcp-tool` writes a read-only tool for AI apps in the feature's `mcp-tools.ts`, with a new guarded query, and lists it in the extension points file. A new list reads one page at a time (`limit`, `offset`). `--query <name>` uses a query you already have, with the parameters `()`, `(limit)`, `(limit, offset)` or `(id)`; such a tool returns only `id` until you add fields. The tools reach AI apps through the `mcp` module.
-- Generators write no tests (the report lists the tests to write) and never overwrite a file: an existing file, a Gato file, a generated file or a path outside the project is refused and nothing is written.
+- `workflow` gives a model statuses with rules: draft, submitted, approved and rejected. It needs the module `workflows` (`gato add workflows`). It writes the definition, the command that changes the status, its event, two permissions, the registration in `workflows.ts` and the texts, and adds `status`, `statusSince` and an index to the model when they are missing. The `id` of the model must be a UUID. A model that already has a workflow is refused. The report lists the steps left for you, the migration first.
+- Generators write no tests (the report lists the tests to write), except one that `workflow` writes: every status, transition, permission and kind of record has a text in every language. They never overwrite a file: an existing file, a Gato file, a generated file or a path outside the project is refused and nothing is written.
 - It refuses inside the GatoJS repository itself.
 
 After `add` and `remove` the database schema changes: create and commit a migration. `add` does not

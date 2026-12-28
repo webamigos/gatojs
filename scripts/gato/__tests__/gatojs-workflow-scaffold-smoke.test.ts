@@ -29,6 +29,12 @@ const archiveFixturePath = path.join(repoRoot, archiveFixtureRelative);
 const copiedArchiveFixture =
   "src/features/shop/services/__tests__/shop-archive.integration.test.ts";
 
+const transitionFixtureRelative =
+  "scripts/gato/ci/scaffold-fixture/invoice-transition.integration.test.ts";
+const transitionFixturePath = path.join(repoRoot, transitionFixtureRelative);
+const copiedTransitionFixture =
+  "src/features/invoices/services/__tests__/invoice-transition.integration.test.ts";
+
 interface Step {
   name?: string;
   if?: string;
@@ -104,6 +110,14 @@ const ARCHIVE_COMMAND_LINES = [
   "npm run gato -- new command shop delete-order --kind delete",
   "npm run gato -- new command shop archive-order --kind archive --reason required",
   "npm run gato -- new command shop restore-order --kind restore",
+];
+
+const WORKFLOW_COMMAND_LINES = [
+  'npm run gato -- add workflows --source "$GITHUB_WORKSPACE"',
+  "npm run gato -- new feature invoices",
+  "npm run gato -- new model invoices Invoice",
+  "npm run gato -- new command invoices create-invoice",
+  "npm run gato -- new workflow invoices invoice",
 ];
 
 describe("gatojs.yml Assemble job: Scaffold every kind", () => {
@@ -248,6 +262,23 @@ describe("scaffold-smoke.sh text", () => {
     expect(positions[4]).toBeLessThan(lastLineIndex("npx prisma generate"));
   });
 
+  it("adds the module workflows, then a feature with a model, a command and a workflow, after the archive commands and before npx prisma generate", () => {
+    const positions = WORKFLOW_COMMAND_LINES.map((line) =>
+      scriptLines().indexOf(line),
+    );
+
+    expect(positions[0]).toBeGreaterThan(
+      scriptLines().indexOf(
+        "npm run gato -- new command shop restore-order --kind restore",
+      ),
+    );
+    expect(positions[1]).toBeGreaterThan(positions[0]);
+    expect(positions[2]).toBeGreaterThan(positions[1]);
+    expect(positions[3]).toBeGreaterThan(positions[2]);
+    expect(positions[4]).toBeGreaterThan(positions[3]);
+    expect(positions[4]).toBeLessThan(lastLineIndex("npx prisma generate"));
+  });
+
   it("does not dry-run a command named rename-note, which the update line already created", () => {
     expect(readScript()).not.toContain("rename-note --kind custom");
   });
@@ -339,7 +370,7 @@ describe("scaffold-fixture notes isolation test", () => {
     expect(comments).toEqual([]);
   });
 
-  it.each([fixtureRelative, archiveFixtureRelative])(
+  it.each([fixtureRelative, archiveFixtureRelative, transitionFixtureRelative])(
     "%s is not collected by the repository's own integration run",
     async (relative) => {
       vi.stubEnv(
@@ -379,6 +410,23 @@ describe("scaffold-fixture shop archive test", () => {
     "@/features/shop/services/commands/restore-order-command",
   ])("imports %s", (specifier) => {
     expect(fixture).toContain(`from "${specifier}";`);
+  });
+
+  it.each(["Gato Project", "gato-project", "gato_project"])(
+    "does not contain the placeholder %s",
+    (placeholder) => {
+      expect(fixture).not.toContain(placeholder);
+    },
+  );
+});
+
+describe("scaffold-fixture invoice transition test", () => {
+  const fixture = readFileSync(transitionFixturePath, "utf8");
+
+  it("imports the generated command", () => {
+    expect(fixture).toContain(
+      'from "@/features/invoices/services/commands/transition-invoice-command";',
+    );
   });
 
   it.each(["Gato Project", "gato-project", "gato_project"])(
@@ -446,6 +494,7 @@ const targets = {
   command: ["src/features/" + feature + "/services/commands/" + name + "-command.ts"],
   page: ["src/app/[locale]/(app)/" + name + "/page.tsx"],
   "mcp-tool": ["src/features/" + feature + "/mcp-tools.ts"],
+  workflow: ["src/features/" + feature + "/" + name + "-workflow.ts", "src/features/" + feature + "/__tests__/" + name + "-workflow.test.ts"],
 }[kind] ?? [];
 
 if (dryRun) {
@@ -693,6 +742,28 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     ]);
   }, 90_000);
 
+  it("adds the module workflows and runs the feature, model, command and workflow last", () => {
+    const { calls } = runSmoke();
+
+    expect(gatoNewCalls(calls).slice(17, 21)).toEqual([
+      ["new", "feature", "invoices"],
+      ["new", "model", "invoices", "Invoice"],
+      ["new", "command", "invoices", "create-invoice"],
+      ["new", "workflow", "invoices", "invoice"],
+    ]);
+    const added = indexOfCall(calls, [
+      "gato",
+      "add",
+      "workflows",
+      "--source",
+      repoRoot,
+    ]);
+    expect(added).toBeGreaterThanOrEqual(0);
+    expect(added).toBeLessThan(
+      indexOfCall(calls, ["gato", "new", "feature", "invoices"]),
+    );
+  }, 90_000);
+
   it("runs the refusal checks and the dry-run JSON check after the twelve commands", () => {
     const { calls } = runSmoke();
 
@@ -700,6 +771,7 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
       expect.arrayContaining([
         ["new", "feature", "notes"],
         ["new", "query", "notes", "list-notes", "--dry-run"],
+        ["new", "workflow", "invoices", "invoice"],
         [
           "new",
           "command",
@@ -756,6 +828,16 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     expect(checked).toContain("src/app/[locale]/(app)/shop");
   }, 90_000);
 
+  it("checks formatting of the feature with a workflow and its pages with prettier", () => {
+    const { calls } = runSmoke();
+    const checked = calls
+      .filter(([tool, name]) => tool === "npx" && name === "prettier")
+      .flat();
+
+    expect(checked).toContain("src/features/invoices");
+    expect(checked).toContain("src/app/[locale]/(app)/invoices");
+  }, 90_000);
+
   it("runs git add -A after npx prisma generate", () => {
     const { calls } = runSmoke();
     const generate = lastIndexOfCall(calls, ["npx", "prisma", "generate"]);
@@ -783,6 +865,15 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     );
   }, 90_000);
 
+  it("copies the transition fixture into the invoices feature unchanged", () => {
+    const { project } = runSmoke();
+
+    expect(existsSync(path.join(project, copiedTransitionFixture))).toBe(true);
+    expect(
+      readFileSync(path.join(project, copiedTransitionFixture), "utf8"),
+    ).toBe(readFileSync(transitionFixturePath, "utf8"));
+  }, 90_000);
+
   it("leaves the working tree equal to the index, so the job's git diff --exit-code passes", () => {
     const { project, status } = runSmoke();
 
@@ -798,11 +889,18 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
       git(project, "diff", "--cached", "--name-only").split("\n").sort(),
     ).toEqual([
       ".gato/state.json",
+      "prisma/schema/invoices.prisma",
       "prisma/schema/notes.prisma",
       "prisma/schema/shop.prisma",
+      "src/app/[locale]/(app)/invoices/page.tsx",
       "src/app/[locale]/(app)/notes/[id]/page.tsx",
       "src/app/[locale]/(app)/notes/page.tsx",
       "src/app/[locale]/(app)/shop/page.tsx",
+      "src/features/invoices/__tests__/invoice-workflow.test.ts",
+      "src/features/invoices/invoice-workflow.ts",
+      "src/features/invoices/module.ts",
+      "src/features/invoices/services/__tests__/invoice-transition.integration.test.ts",
+      "src/features/invoices/services/commands/create-invoice-command.ts",
       "src/features/notes/mcp-tools.ts",
       "src/features/notes/module.ts",
       "src/features/notes/services/__tests__/notes-isolation.integration.test.ts",
@@ -860,6 +958,28 @@ describe("scaffold-smoke.sh run in a project with a stubbed CLI", () => {
     expect(ranTheEight(calls)).toBe(true);
     expect(status).not.toBe(0);
     expect(indexOfCall(calls, ["npx", "prisma", "generate"])).toBe(-1);
+  }, 90_000);
+
+  it("fails and stops before prisma generate when the workflow command fails", () => {
+    const { status, calls } = runSmoke({
+      FAKE_GATO_FAIL_KEY: "workflow invoices invoice",
+    });
+
+    expect(ranTheEight(calls)).toBe(true);
+    expect(
+      indexOfCall(calls, ["gato", "new", "workflow", "invoices", "invoice"]),
+    ).toBeGreaterThanOrEqual(0);
+    expect(status).not.toBe(0);
+    expect(indexOfCall(calls, ["npx", "prisma", "generate"])).toBe(-1);
+  }, 90_000);
+
+  it("fails when a second new workflow invoices invoice is accepted", () => {
+    const { status, calls } = runSmoke({
+      FAKE_GATO_ACCEPT_DUPLICATE_KEY: "workflow invoices invoice",
+    });
+
+    expect(ranTheEight(calls)).toBe(true);
+    expect(status).not.toBe(0);
   }, 90_000);
 
   it("fails when a second new feature notes is accepted", () => {

@@ -5,6 +5,7 @@ import { mcpToolKind } from "./mcp-tool.js";
 import { modelKind } from "./model.js";
 import { pageKind } from "./page.js";
 import { queryKind } from "./query.js";
+import { workflowKind } from "./workflow.js";
 
 export const SCAFFOLD_KINDS: readonly ScaffoldKind[] = [
   featureKind,
@@ -13,4 +14,5 @@ export const SCAFFOLD_KINDS: readonly ScaffoldKind[] = [
   queryKind,
   commandKind,
   mcpToolKind,
+  workflowKind,
 ];

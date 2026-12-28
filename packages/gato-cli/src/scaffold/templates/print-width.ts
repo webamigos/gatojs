@@ -29,13 +29,17 @@ export function callStatement(
   );
 }
 
-export function arrayProperty(key: string, items: readonly string[]): string {
+export function arrayProperty(
+  key: string,
+  items: readonly string[],
+  indent = "  ",
+): string {
   return firstFitting(
-    [`  ${key}: [${items.join(", ")}],`],
-    `  ${key}: [\n${indented(
+    [`${indent}${key}: [${items.join(", ")}],`],
+    `${indent}${key}: [\n${indented(
       items.map((item) => `${item},`),
-      "    ",
-    )}\n  ],`,
+      `${indent}  `,
+    )}\n${indent}],`,
   );
 }
 
@@ -48,4 +52,18 @@ export function stringProperty(
     [`${indent}${key}: ${value},`],
     `${indent}${key}:\n${indent}  ${value},`,
   );
+}
+
+export function definedConstant(
+  declaration: string,
+  callee: string,
+  properties: (indent: string) => string,
+): string {
+  const call = `${declaration} = ${callee}(`;
+  if (fitsPrintWidth(`${call}{`)) {
+    return `${call}{\n${properties("  ")}\n});`;
+  }
+  return fitsPrintWidth(call)
+    ? `${call}\n  {\n${properties("    ")}\n  },\n);`
+    : `${declaration} =\n  ${callee}({\n${properties("    ")}\n  });`;
 }
