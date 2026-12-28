@@ -6,20 +6,28 @@ import { resolveMemberRole } from "@/shared/lib/auth/role-catalog";
 import { isGlobalAdmin, ORG_ROLES } from "@/shared/lib/auth/roles";
 import { importErrorName } from "@/shared/lib/import/import-error-name";
 import { ImportRefusedError } from "@/shared/lib/import/import-refused-error";
-import {
-  runInImportScope,
-  writeCollectedAudit,
-} from "@/shared/lib/import/import-scope";
 import { prisma } from "@/shared/lib/prisma";
-import { checkPeopleFile, type PeopleProblem } from "./admin-import-users-file";
+import { checkPeopleFile } from "./admin-import-users-file";
 import {
   planPeople,
   type PeopleImport,
-  type PersonAction,
   type PlannedPerson,
 } from "./admin-import-users-plan";
+import {
+  countPerson,
+  reportWith,
+  type PeopleReport,
+} from "./admin-import-users-report";
 import { writePerson } from "./admin-import-users-write";
 import { ImportCommandError } from "./import-command";
+
+const PEOPLE_PER_PROGRESS_LINE = 500;
+
+export interface ImportWatch {
+  stopRequested(): boolean;
+  onProgress(done: number, total: number): void;
+  onAuditLost(row: number, error: unknown): void;
+}
 
 export interface ImportPeopleInput {
   content: unknown;
@@ -28,20 +36,7 @@ export interface ImportPeopleInput {
   allowOwners: boolean;
   addMemberships: boolean;
   dryRun: boolean;
-}
-
-export interface PeopleReport {
-  created: number;
-  finished: number;
-  skipped: number;
-  blocked: number;
-  stillBlocked: number;
-  roles: Record<string, number>;
-  owners: string[];
-  stillBlockedEmails: string[];
-  notMembers: string[];
-  problems: PeopleProblem[];
-  users: Record<string, string>;
+  watch?: ImportWatch;
 }
 
 type Actor = PeopleImport["actor"];
@@ -94,67 +89,6 @@ async function readActor(
   );
 }
 
-function reportWith(problems: PeopleProblem[]): PeopleReport {
-  return {
-    created: 0,
-    finished: 0,
-    skipped: 0,
-    blocked: 0,
-    stillBlocked: 0,
-    roles: {},
-    owners: [],
-    stillBlockedEmails: [],
-    notMembers: [],
-    problems: problems.toSorted((left, right) => left.row - right.row),
-    users: {},
-  };
-}
-
-function countAccess(
-  report: PeopleReport,
-  { person, account }: PlannedPerson,
-): void {
-  const { role, status, email } = person;
-  if (status === "blocked") {
-    return;
-  }
-  report.roles[role] = (report.roles[role] ?? 0) + 1;
-  if (role === ORG_ROLES.OWNER) {
-    report.owners.push(account?.email ?? email);
-  }
-}
-
-function countPerson(
-  report: PeopleReport,
-  planned: PlannedPerson,
-  action: PersonAction,
-): void {
-  const email = planned.account?.email ?? planned.person.email;
-  switch (action) {
-    case "create":
-      report.created += 1;
-      countAccess(report, planned);
-      break;
-    case "finish":
-      report.finished += 1;
-      countAccess(report, planned);
-      break;
-    case "block":
-      report.blocked += 1;
-      break;
-    case "skip":
-      report.skipped += 1;
-      break;
-    case "still-blocked":
-      report.stillBlocked += 1;
-      report.stillBlockedEmails.push(email);
-      break;
-    case "not-member":
-      report.notMembers.push(email);
-      break;
-  }
-}
-
 // WHY: the message of the first error can quote the person, so only its name is kept, without a cause.
 function stoppedAt(row: number, error: unknown): ImportCommandError {
   return new ImportCommandError(
@@ -165,12 +99,36 @@ function stoppedAt(row: number, error: unknown): ImportCommandError {
 async function writeOrStop(
   planned: PlannedPerson,
   context: PeopleImport,
-): Promise<PersonAction> {
+): Promise<PlannedPerson> {
   try {
     return await writePerson(planned, context);
   } catch (error) {
     throw stoppedAt(planned.person.row, error);
   }
+}
+
+function stoppedBySignal(done: number, total: number): ImportCommandError {
+  return new ImportCommandError(
+    `Stopped: ${done} of ${total} people are done, and each of them is complete. Run the same command again to continue. It skips the people who are done.`,
+  );
+}
+
+async function writePeople(
+  planned: readonly PlannedPerson[],
+  context: PeopleImport,
+  watch: ImportWatch | undefined,
+): Promise<PlannedPerson[]> {
+  const outcomes: PlannedPerson[] = [];
+  for (const next of planned) {
+    if (watch?.stopRequested()) {
+      throw stoppedBySignal(outcomes.length, planned.length);
+    }
+    outcomes.push(await writeOrStop(next, context));
+    if (outcomes.length % PEOPLE_PER_PROGRESS_LINE === 0) {
+      watch?.onProgress(outcomes.length, planned.length);
+    }
+  }
+  return outcomes;
 }
 
 export async function importPeople({
@@ -180,6 +138,7 @@ export async function importPeople({
   allowOwners,
   addMemberships,
   dryRun,
+  watch,
 }: ImportPeopleInput): Promise<PeopleReport> {
   const organizationId = await readOrganizationId(organizationSlug);
   const context: PeopleImport = {
@@ -187,6 +146,7 @@ export async function importPeople({
     actor: await readActor(organizationId, actorEmail),
     addMemberships,
     sessionsCanEnd: !(await hasSecondaryStorage()),
+    onAuditLost: watch?.onAuditLost,
   };
   const file = checkPeopleFile(content, { allowOwners });
   const plan = await planPeople(file.people, context);
@@ -194,15 +154,10 @@ export async function importPeople({
   if (report.problems.length > 0) {
     return report;
   }
-  await runInImportScope({ dryRun }, async (scope) => {
-    for (const planned of plan.planned) {
-      const action = dryRun
-        ? planned.action
-        : await writeOrStop(planned, context);
-      await writeCollectedAudit(scope);
-      countPerson(report, planned, action);
-    }
-  });
+  const outcomes = dryRun
+    ? plan.planned
+    : await writePeople(plan.planned, context, watch);
+  outcomes.forEach((outcome) => countPerson(report, outcome));
   report.users = Object.fromEntries(
     file.people.map(({ sourceId, id }) => [sourceId, id]),
   );

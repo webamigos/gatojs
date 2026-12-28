@@ -44,11 +44,18 @@ export interface CheckedPeople {
 
 type Issue = z.core.$ZodIssue;
 
+// WHY: "17 " and "17" would become two people, and "old-app " would be another app than "old-app".
+function exactText(message: string) {
+  return z
+    .string(message)
+    .refine((text) => text !== "" && text.trim() === text, message);
+}
+
 const fileSchema = z.strictObject(
   {
-    source: z
-      .string("must be the name of the old app")
-      .min(1, "must be the name of the old app"),
+    source: exactText(
+      "must be the name of the old app, without spaces at either end",
+    ),
     users: z
       .array(z.unknown(), "must be a list of people")
       .min(1, "must have at least one person"),
@@ -100,9 +107,9 @@ function createdAtSchema() {
 function rowSchema(allowOwners: boolean) {
   return z.strictObject(
     {
-      sourceId: z
-        .string("must be a text")
-        .min(1, "must have at least one character"),
+      sourceId: exactText(
+        "must be a text that is not empty, without spaces at either end",
+      ),
       email: z
         .email("must be an email address")
         .max(EMAIL_MAX_LENGTH, `is longer than ${EMAIL_MAX_LENGTH} characters`)

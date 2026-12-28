@@ -1,12 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { openMapFile, type MapFile } from "./admin-import-users-map";
-import type { PeopleProblem } from "./admin-import-users-file";
+import { importErrorName } from "@/shared/lib/import/import-error-name";
+import { openMapFile } from "./admin-import-users-map";
 import {
-  importPeople,
-  type ImportPeopleInput,
-  type PeopleReport,
-} from "./admin-import-users-run";
+  lostAuditLines,
+  problemLines,
+  reportLines,
+} from "./admin-import-users-output";
+import type { PeopleReport } from "./admin-import-users-report";
+import { importPeople, type ImportWatch } from "./admin-import-users-run";
+import { listenForStop } from "./admin-import-users-stop";
 import {
   checkedDatabase,
   ImportCommandError,
@@ -76,48 +79,6 @@ async function readContent(file: string): Promise<unknown> {
   }
 }
 
-function indented(emails: readonly string[]): string[] {
-  return emails.map((email) => `  ${email}`);
-}
-
-function listLines(title: string, emails: readonly string[]): string[] {
-  return emails.length === 0 ? [] : [title, ...indented(emails)];
-}
-
-function reportLines(report: PeopleReport): string[] {
-  const { created, finished, skipped, blocked, stillBlocked } = report;
-  const counts = {
-    created,
-    finished,
-    skipped,
-    blocked,
-    stillBlocked,
-    notMembers: report.notMembers.length,
-  };
-  return [
-    ...Object.entries(counts).map(([name, count]) => `${name}: ${count}`),
-    ...Object.entries(report.roles).map(
-      ([role, count]) => `new members with the role ${role}: ${count}`,
-    ),
-    ...listLines("New owners of the organization:", report.owners),
-    ...listLines(
-      "These people stay blocked. An import never unblocks a person, do it in the app:",
-      report.stillBlockedEmails,
-    ),
-    ...listLines(
-      "These people have an account, but are not members of this organization. Nothing changes for them without --add-memberships:",
-      report.notMembers,
-    ),
-  ];
-}
-
-function problemLine({ row, field, message }: PeopleProblem): string {
-  const place = row === 0 ? "the file" : `row ${row}`;
-  return field === ""
-    ? `${place}: ${message}`
-    : `${place}, ${field}: ${message}`;
-}
-
 function lastLine(
   { apply, map }: PeopleArguments,
   database: string,
@@ -130,56 +91,88 @@ function lastLine(
     : "The file of --map has the new id of every person.";
 }
 
-async function importWithMap(
-  input: ImportPeopleInput,
-  map: MapFile | null,
+async function importFrom(
+  args: PeopleArguments,
+  watch?: ImportWatch,
 ): Promise<PeopleReport> {
+  return importPeople({
+    content: await readContent(args.file),
+    organizationSlug: args.organization,
+    actorEmail: args.actor,
+    allowOwners: args.allowOwners,
+    addMemberships: args.addMemberships,
+    dryRun: !args.apply,
+    watch,
+  });
+}
+
+async function importWithMap(
+  args: PeopleArguments,
+  watch: ImportWatch,
+): Promise<PeopleReport> {
+  if (args.map === undefined) {
+    return importFrom(args, watch);
+  }
+  const map = await openMapFile(args.map);
   try {
-    const report = await importPeople(input);
+    const report = await importFrom(args, watch);
     if (report.problems.length === 0) {
-      await map?.save(report.users);
+      await map.save(report.users);
     }
     return report;
   } finally {
-    await map?.discard();
+    await map.discard();
+  }
+}
+
+function printReport(
+  report: PeopleReport,
+  { log, error }: ImportOutput,
+): number {
+  if (report.problems.length > 0) {
+    problemLines(report.problems).forEach((line) => error(line));
+    return 1;
+  }
+  reportLines(report).forEach((line) => log(line));
+  return 0;
+}
+
+async function applyImport(
+  args: PeopleArguments,
+  output: ImportOutput,
+): Promise<number> {
+  const { log, error } = output;
+  const lostAudit = new Map<number, string>();
+  const stop = listenForStop(log);
+  try {
+    const report = await importWithMap(args, {
+      stopRequested: stop.received,
+      onProgress: (done, total) => log(`${done} of ${total}`),
+      onAuditLost: (row, cause) => lostAudit.set(row, importErrorName(cause)),
+    });
+    const exitCode = printReport(report, output);
+    return lostAudit.size > 0 ? 1 : exitCode;
+  } finally {
+    stop.ignore();
+    lostAuditLines(lostAudit).forEach((line) => error(line));
   }
 }
 
 async function runCommandLine(
   argv: string[],
-  { log, error }: ImportOutput,
+  output: ImportOutput,
 ): Promise<number> {
   const args = parsePeopleArguments(argv);
   const database = checkedDatabase(args);
-  introductionLines(database, args.apply).forEach((line) => log(line));
-  const content = await readContent(args.file);
-  const map =
-    args.apply && args.map !== undefined ? await openMapFile(args.map) : null;
-
-  const report = await importWithMap(
-    {
-      content,
-      organizationSlug: args.organization,
-      actorEmail: args.actor,
-      allowOwners: args.allowOwners,
-      addMemberships: args.addMemberships,
-      dryRun: !args.apply,
-    },
-    map,
-  );
-  if (report.problems.length > 0) {
-    report.problems.map(problemLine).forEach((line) => error(line));
-    error(
-      `Problems: ${report.problems.length}. Nobody was imported. Correct the file and run the command again.`,
-    );
-    return 1;
-  }
-  reportLines(report).forEach((line) => log(line));
-  const last = lastLine(args, database);
+  introductionLines(database, args.apply).forEach((line) => output.log(line));
+  const exitCode = args.apply
+    ? await applyImport(args, output)
+    : printReport(await importFrom(args), output);
+  const last = exitCode === 0 ? lastLine(args, database) : null;
   if (last !== null) {
-    log(last);
+    output.log(last);
   }
-  return 0;
+  return exitCode;
 }
 
 export async function importPeopleCommand(

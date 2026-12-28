@@ -16,6 +16,7 @@ export interface PeopleImport {
   actor: { id: string; role: UserRole };
   addMemberships: boolean;
   sessionsCanEnd: boolean;
+  onAuditLost?: (row: number, error: unknown) => void;
 }
 
 export interface PersonAccount {
@@ -25,13 +26,17 @@ export interface PersonAccount {
   banned: boolean | null;
   banExpires: Date | null;
   members: { organizationId: string }[];
+  accounts: { id: string }[];
 }
 
 export interface PlannedPerson {
   person: Person;
   account: PersonAccount | null;
   action: PersonAction;
+  hashIgnored: boolean;
 }
+
+type AccountProblem = Omit<PeopleProblem, "row">;
 
 export interface PeoplePlan {
   planned: PlannedPerson[];
@@ -47,6 +52,7 @@ const ACCOUNT_FIELDS = {
   banned: true,
   banExpires: true,
   members: { select: { organizationId: true } },
+  accounts: { select: { id: true } },
 } as const;
 
 export async function readAccount(
@@ -88,9 +94,9 @@ function isBlockedForGood({ banned, banExpires }: PersonAccount): boolean {
   return banned === true && banExpires === null;
 }
 
-export function blockRefusal(
+function blockRefusal(
   account: PersonAccount,
-  { organizationId, actor }: PeopleImport,
+  { organizationId, actor, sessionsCanEnd }: PeopleImport,
 ): string | null {
   if (account.id === actor.id) {
     return "the person who runs the import cannot block themselves";
@@ -101,9 +107,33 @@ export function blockRefusal(
   const isMemberElsewhere = account.members.some(
     (member) => member.organizationId !== organizationId,
   );
-  return isMemberElsewhere && !isGlobalAdmin(actor.role)
-    ? "the person is also a member of another organization, so only an administrator of the app can block them"
-    : null;
+  if (isMemberElsewhere && !isGlobalAdmin(actor.role)) {
+    return "the person is also a member of another organization, so only an administrator of the app can block them";
+  }
+  return sessionsCanEnd
+    ? null
+    : "secondary storage keeps sessions that this script cannot end, so the person cannot be blocked here";
+}
+
+// WHY: an old id can come from another app with the same source name, so the id alone does not
+// prove that the account belongs to the person of the row.
+export function refusalToChange(
+  person: Person,
+  account: PersonAccount,
+  action: PersonAction,
+  context: PeopleImport,
+): AccountProblem | null {
+  if (action !== "finish" && action !== "block") {
+    return null;
+  }
+  if (account.email !== person.email) {
+    return {
+      field: "email",
+      message: `the account of this sourceId has another email in the app: ${account.email}. For the same person write that email in the file. For somebody else use another source`,
+    };
+  }
+  const message = action === "block" ? blockRefusal(account, context) : null;
+  return message === null ? null : { field: "status", message };
 }
 
 export function actionForAccount(
@@ -125,11 +155,35 @@ export function actionForAccount(
   return addMemberships ? "finish" : "not-member";
 }
 
-function problemWithAccount(
-  { action, account, person }: PlannedPerson,
+// WHY: a password of the file may only open an account that an interrupted import left behind.
+// Any way to sign in or any membership shows that somebody uses the account.
+export function ignoresHash(
+  { passwordHash }: Person,
+  { accounts, members }: PersonAccount,
+): boolean {
+  return (
+    passwordHash !== undefined && (accounts.length > 0 || members.length > 0)
+  );
+}
+
+function planPerson(
+  person: Person,
+  account: PersonAccount | null,
+  context: PeopleImport,
+): PlannedPerson {
+  if (account === null) {
+    return { person, account, action: "create", hashIgnored: false };
+  }
+  const action = actionForAccount(person, account, context);
+  const hashIgnored = action === "finish" && ignoresHash(person, account);
+  return { person, account, action, hashIgnored };
+}
+
+function problemOf(
+  { person, account, action }: PlannedPerson,
   accountWithEmail: PersonAccount | undefined,
   context: PeopleImport,
-): Omit<PeopleProblem, "row"> | null {
+): AccountProblem | null {
   if (accountWithEmail !== undefined && accountWithEmail.id !== person.id) {
     return {
       field: "email",
@@ -137,15 +191,9 @@ function problemWithAccount(
         "another account has this email, and it is not the account of this row. Remove the row and invite the person in the app",
     };
   }
-  if (action !== "block" || account === null) {
-    return null;
-  }
-  const message =
-    blockRefusal(account, context) ??
-    (context.sessionsCanEnd
-      ? null
-      : "secondary storage keeps sessions that this script cannot end, so the person cannot be blocked here");
-  return message === null ? null : { field: "status", message };
+  return account === null
+    ? null
+    : refusalToChange(person, account, action, context);
 }
 
 export async function planPeople(
@@ -158,15 +206,8 @@ export async function planPeople(
   const planned: PlannedPerson[] = [];
   const problems: PeopleProblem[] = [];
   for (const person of people) {
-    const account = byId.get(person.id) ?? null;
-    const action =
-      account === null ? "create" : actionForAccount(person, account, context);
-    const next = { person, account, action };
-    const problem = problemWithAccount(
-      next,
-      byEmail.get(person.email),
-      context,
-    );
+    const next = planPerson(person, byId.get(person.id) ?? null, context);
+    const problem = problemOf(next, byEmail.get(person.email), context);
     if (problem === null) {
       planned.push(next);
     } else {
