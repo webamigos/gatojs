@@ -106,3 +106,25 @@ export function requiredColumns(
     )
     .map(({ name }) => name);
 }
+
+function columnType(block: PrismaModelBlock, column: string): string | null {
+  return block.fields.find(({ name }) => name === column)?.type ?? null;
+}
+
+export function hasArchiveFilter(block: PrismaModelBlock): boolean {
+  return (
+    columnType(block, "archivedAt") === "DateTime?" &&
+    columnType(block, "archivedById") !== null
+  );
+}
+
+// WHY: the filter works with any archivedById, but defineArchive takes only a nullable text column.
+export function isArchivable(block: PrismaModelBlock): boolean {
+  return (
+    hasArchiveFilter(block) && columnType(block, "archivedById") === "String?"
+  );
+}
+
+export function hasArchiveReason(block: PrismaModelBlock): boolean {
+  return columnType(block, "archiveReason") === "String?";
+}

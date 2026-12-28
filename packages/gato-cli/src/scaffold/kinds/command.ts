@@ -8,13 +8,26 @@ import {
   existingFeatureNameProblem,
   kebabNameProblem,
 } from "../names.js";
-import { requiredColumns } from "../prisma-models.js";
+import {
+  hasArchiveFilter,
+  isArchivable,
+  type PrismaModelBlock,
+  requiredColumns,
+} from "../prisma-models.js";
+import {
+  ARCHIVE_EVENT_IMPORT,
+  archiveButtonStep,
+  archiveCommandTemplate,
+  type ArchiveKindName,
+  type ArchiveReason,
+} from "../templates/archive.js";
 import {
   type CommandKindName,
   commandExportName,
   commandSchemaName,
   commandTemplate,
   eventIdField,
+  type RowCommandKindName,
 } from "../templates/command.js";
 import { addInputSchema } from "../templates/contracts.js";
 import { addEventSchema } from "../templates/events.js";
@@ -28,6 +41,11 @@ import type {
   TranslateEntry,
 } from "../types.js";
 import {
+  type ArchiveDefinitionPlan,
+  planArchiveDefinition,
+  reasonOptionProblem,
+} from "./archive-definition.js";
+import {
   bindModel,
   type FileChanges,
   fileChange,
@@ -39,17 +57,38 @@ import {
   readOptionalJson,
 } from "./data-access.js";
 
-const COMMAND_KINDS = ["create", "update", "delete", "custom"] as const;
+const COMMAND_KINDS: readonly CommandKindName[] = [
+  "create",
+  "update",
+  "delete",
+  "archive",
+  "restore",
+  "custom",
+];
 const SOURCE_LOCALE = "en";
 const SHORTENED_ENDING = "...";
 
-type CommandRequest = {
+type RequestOptions = {
   feature: string;
   name: string;
-  kind: CommandKindName;
   model: string | undefined;
   permission: string | undefined;
   event: string | undefined;
+};
+
+type RowCommandRequest = RequestOptions & { kind: RowCommandKindName };
+
+type ArchiveCommandRequest = RequestOptions & {
+  kind: ArchiveKindName;
+  reason: ArchiveReason | undefined;
+};
+
+type CommandRequest = RowCommandRequest | ArchiveCommandRequest;
+
+type CommandSource = {
+  changes: FileChanges[];
+  messages: Record<string, string>;
+  nextSteps: string[];
 };
 
 type EventPlan = {
@@ -59,12 +98,22 @@ type EventPlan = {
   change: FileChanges;
 };
 
-function errorMessages(
+function isArchiveRequest(
   request: CommandRequest,
+): request is ArchiveCommandRequest {
+  return request.kind === "archive" || request.kind === "restore";
+}
+
+function failedMessage(name: string): Record<string, string> {
+  return { [`${name}-failed`]: `Could not ${name.replaceAll("-", " ")}` };
+}
+
+function errorMessages(
+  request: RowCommandRequest,
   model: string | null,
 ): Record<string, string> {
   const messages: Record<string, string> = {
-    [`${request.name}-failed`]: `Could not ${request.name.replaceAll("-", " ")}`,
+    ...failedMessage(request.name),
     [`${request.name}-denied`]: "You do not have access to this action",
     [`${request.name}-invalid`]: "Check the entered data",
   };
@@ -78,9 +127,9 @@ function errorMessages(
 async function resolveModel(
   facts: ProjectFacts,
   request: CommandRequest,
-): Promise<{ model: string | null } | { problem: string }> {
+): Promise<{ block: PrismaModelBlock | null } | { problem: string }> {
   if (request.kind === "custom") {
-    return { model: null };
+    return { block: null };
   }
   const binding = await bindModel(facts.projectDir, {
     feature: request.feature,
@@ -90,15 +139,18 @@ async function resolveModel(
   if ("problem" in binding) {
     return binding;
   }
-  const { name } = binding.block;
-  const required =
-    request.kind === "delete"
-      ? []
-      : requiredColumns(binding.block, binding.knownModels);
+  const { block, knownModels } = binding;
+  if (isArchiveRequest(request) && !isArchivable(block)) {
+    return {
+      problem: `Model ${block.name} is not archivable; add archivedAt and archivedById to it`,
+    };
+  }
+  const writesColumns = request.kind === "create" || request.kind === "update";
+  const required = writesColumns ? requiredColumns(block, knownModels) : [];
   return required.length === 0
-    ? { model: name }
+    ? { block }
     : {
-        problem: `Model ${name} has required columns: ${required.join(", ")}. Use --kind custom, or write the command by hand`,
+        problem: `Model ${block.name} has required columns: ${required.join(", ")}. Use --kind custom, or write the command by hand`,
       };
 }
 
@@ -145,7 +197,11 @@ async function planEvent(
   const schema = addEventSchema(previous, {
     path,
     name,
-    fields: model === null ? {} : { [eventIdField(model)]: "z.string()" },
+    ...(isArchiveRequest(request)
+      ? { shared: ARCHIVE_EVENT_IMPORT }
+      : {
+          fields: model === null ? {} : { [eventIdField(model)]: "z.string()" },
+        }),
   });
   return "problem" in schema
     ? schema
@@ -165,10 +221,91 @@ function problemOf(result: object | null): string | null {
   return result !== null && "problem" in result ? String(result.problem) : null;
 }
 
-function customEventAdvice({ feature }: CommandRequest): string[] {
-  return [
-    `If the command writes data, declare an event in src/features/${feature}/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.`,
-  ];
+function customEventAdvice(feature: string): string {
+  return `If the command writes data, declare an event in src/features/${feature}/events.ts, list it in the command's events and call emit after the write. Without an event npm run verify fails.`;
+}
+
+function commandPath({ feature, name }: CommandRequest): string {
+  return `src/features/${feature}/services/commands/${name}-command.ts`;
+}
+
+function archiveSource(
+  request: ArchiveCommandRequest,
+  definition: ArchiveDefinitionPlan,
+  event: string,
+): CommandSource {
+  const { feature, name, kind } = request;
+  const template = archiveCommandTemplate({
+    feature,
+    name,
+    kind,
+    model: definition.model,
+    permission: request.permission ?? null,
+    event,
+  });
+  return {
+    changes: [
+      fileChange(commandPath(request), null, template),
+      definition.change,
+    ],
+    messages: failedMessage(name),
+    nextSteps: [archiveButtonStep(kind, name, definition.reason)],
+  };
+}
+
+async function rowSource(
+  projectDir: string,
+  request: RowCommandRequest,
+  block: PrismaModelBlock | null,
+  event: EventPlan | null,
+): Promise<CommandSource> {
+  const { feature, name, kind } = request;
+  const model = block?.name ?? null;
+  const schemasPath = `src/features/${feature}/contracts/${feature}.schemas.ts`;
+  const previousSchemas = await readOptional(projectDir, schemasPath);
+  const template = commandTemplate({
+    feature,
+    name,
+    kind,
+    model,
+    archivable: block !== null && hasArchiveFilter(block),
+    permission: request.permission ?? null,
+    event: event?.name ?? null,
+  });
+  return {
+    changes: [
+      fileChange(commandPath(request), null, template),
+      fileChange(
+        schemasPath,
+        previousSchemas,
+        addInputSchema(previousSchemas, {
+          schemaName: commandSchemaName(name),
+          withId: kind === "update" || kind === "delete",
+        }),
+      ),
+    ],
+    messages: errorMessages(request, model),
+    nextSteps: [
+      event === null
+        ? customEventAdvice(feature)
+        : `Add the fields a subscriber needs to ${event.name} in ${event.path}`,
+    ],
+  };
+}
+
+function commandSource(
+  projectDir: string,
+  request: CommandRequest,
+  planned: {
+    block: PrismaModelBlock | null;
+    definition: ArchiveDefinitionPlan | null;
+    event: EventPlan | null;
+  },
+): CommandSource | Promise<CommandSource> {
+  const { block, definition, event } = planned;
+  return isArchiveRequest(request) && definition !== null && event !== null
+    ? archiveSource(request, definition, event.name)
+    : rowSource(projectDir, request as RowCommandRequest, block, event);
 }
 
 async function localeChanges(
@@ -200,33 +337,37 @@ async function localeChanges(
 export const commandKind: ScaffoldKind = {
   name: "command",
   usage:
-    "command <feature> <name> [--kind create|update|delete|custom] [--model <Name>] [--permission <key>] [--event <name>]",
+    "command <feature> <name> [--kind create|update|delete|archive|restore|custom] [--model <Name>] [--permission <key>] [--event <name>] [--reason required|optional]",
   positionals: ["feature", "name"],
   options: {
     kind: { type: "string", default: "create" },
     model: { type: "string" },
     permission: { type: "string" },
     event: { type: "string" },
+    reason: { type: "string" },
   },
   async plan({ facts, positionals, values }) {
     const [feature, name] = positionals;
     const kind = String(values.kind);
+    const reason = values.reason as string | undefined;
     const nameProblems = [
       await existingFeatureNameProblem(feature, facts),
       kebabNameProblem("Command", name),
       kindProblem(kind, COMMAND_KINDS),
+      reasonOptionProblem(kind, reason),
     ].filter((problem) => problem !== null);
     if (nameProblems.length > 0) {
       return { refused: nameProblems };
     }
-    const request: CommandRequest = {
+    const request = {
       feature,
       name,
       kind: kind as CommandKindName,
       model: values.model as string | undefined,
       permission: values.permission as string | undefined,
       event: values.event as string | undefined,
-    };
+      reason,
+    } as CommandRequest;
     const key = `${feature}.${name}`;
     const featureDir = `src/features/${feature}`;
     const modulePath = `${featureDir}/module.ts`;
@@ -240,7 +381,16 @@ export const commandKind: ScaffoldKind = {
     const event =
       "problem" in resolved
         ? null
-        : await planEvent(facts, request, resolved.model);
+        : await planEvent(facts, request, resolved.block?.name ?? null);
+    const definition =
+      "block" in resolved &&
+      resolved.block !== null &&
+      isArchiveRequest(request)
+        ? await planArchiveDefinition(facts.projectDir, {
+            ...request,
+            block: resolved.block,
+          })
+        : null;
     const moduleEdit = addCommandKey(moduleSource, key);
     const permission = permissionProblem({
       feature,
@@ -253,6 +403,7 @@ export const commandKind: ScaffoldKind = {
       "problem" in resolved ||
       "problem" in moduleEdit ||
       (event !== null && "problem" in event) ||
+      (definition !== null && "problem" in definition) ||
       permission !== null
     ) {
       const moduleProblem = problemOf(moduleEdit);
@@ -263,45 +414,25 @@ export const commandKind: ScaffoldKind = {
           moduleProblem === null
             ? null
             : commandsRefusal(modulePath, moduleProblem),
+          problemOf(definition),
           problemOf(event),
         ].filter((problem) => problem !== null),
       };
     }
-    const { model } = resolved;
-    const schemasPath = `${featureDir}/contracts/${feature}.schemas.ts`;
+    const source = await commandSource(facts.projectDir, request, {
+      block: resolved.block,
+      definition,
+      event,
+    });
     const catalogPath = `${featureDir}/extension-points.json`;
-    const previousSchemas = await readOptional(facts.projectDir, schemasPath);
     const previousCatalog = await readOptionalJson(
       facts.projectDir,
       catalogPath,
     );
-    const locales = await localeChanges(
-      facts,
-      featureDir,
-      errorMessages(request, model),
-    );
+    const locales = await localeChanges(facts, featureDir, source.messages);
     const exportName = commandExportName(name);
     const { creates, edits } = mergeChanges([
-      fileChange(
-        `${featureDir}/services/commands/${name}-command.ts`,
-        null,
-        commandTemplate({
-          feature,
-          name,
-          kind: request.kind,
-          model,
-          permission: request.permission ?? null,
-          event: event?.name ?? null,
-        }),
-      ),
-      fileChange(
-        schemasPath,
-        previousSchemas,
-        addInputSchema(previousSchemas, {
-          schemaName: commandSchemaName(name),
-          withId: request.kind === "update" || request.kind === "delete",
-        }),
-      ),
+      ...source.changes,
       ...(event === null ? [] : [event.change]),
       fileChange(modulePath, moduleSource, moduleEdit.next),
       fileChange(
@@ -323,14 +454,7 @@ export const commandKind: ScaffoldKind = {
       problems: [],
       skipped: locales.skipped,
       toTranslate: locales.toTranslate,
-      nextSteps: [
-        ...(event === null
-          ? customEventAdvice(request)
-          : [
-              `Add the fields a subscriber needs to ${event.name} in ${event.path}`,
-            ]),
-        "npm run verify",
-      ],
+      nextSteps: [...source.nextSteps, "npm run verify"],
       tests: [
         isolationTestHint(feature, exportName),
         {

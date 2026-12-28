@@ -32,12 +32,55 @@ export function relationFieldName(model: string): string {
   return modelCamel(pluralPascal(model));
 }
 
-export function modelTemplate(input: { model: string; table: string }): string {
+const NAME_WIDTH = 14;
+
+type Column = [name: string, type: string, attributes: string];
+
+const COLUMNS: readonly Column[] = [
+  ["id", "String", "@id @default(uuid(7)) @db.Uuid"],
+  ["organizationId", "String", '@map("organization_id") @db.Uuid'],
+  [
+    "createdAt",
+    "DateTime",
+    '@default(now()) @map("created_at") @db.Timestamptz',
+  ],
+  ["updatedAt", "DateTime", '@updatedAt @map("updated_at") @db.Timestamptz'],
+];
+
+const ARCHIVE_COLUMNS: readonly Column[] = [
+  ["archivedAt", "DateTime?", '@map("archived_at") @db.Timestamptz'],
+  ["archivedById", "String?", '@map("archived_by_id") @db.Uuid'],
+];
+
+const ARCHIVE_REASON_COLUMN: Column = [
+  "archiveReason",
+  "String?",
+  '@map("archive_reason")',
+];
+
+function alignedColumns(columns: readonly Column[]): string {
+  const typeWidth = Math.max(...columns.map(([, type]) => type.length));
+  return columns
+    .map(
+      ([name, type, attributes]) =>
+        `  ${name.padEnd(NAME_WIDTH)} ${type.padEnd(typeWidth)} ${attributes}`,
+    )
+    .join("\n");
+}
+
+export function modelTemplate(input: {
+  model: string;
+  table: string;
+  archivable?: boolean;
+  archiveReason?: boolean;
+}): string {
+  const columns = [
+    ...COLUMNS,
+    ...(input.archivable === true ? ARCHIVE_COLUMNS : []),
+    ...(input.archiveReason === true ? [ARCHIVE_REASON_COLUMN] : []),
+  ];
   return `model ${input.model} {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+${alignedColumns(columns)}
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 

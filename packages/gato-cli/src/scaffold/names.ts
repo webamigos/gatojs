@@ -128,6 +128,8 @@ const EVENT_PARTICIPLES = {
   create: "created",
   update: "updated",
   delete: "deleted",
+  archive: "archived",
+  restore: "restored",
 } as const;
 
 export function commandEventName(input: {
