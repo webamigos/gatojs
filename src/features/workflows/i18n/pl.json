@@ -34,5 +34,6 @@
   "waiting-record": "Rekord",
   "waiting-status": "Status",
   "waiting-since": "Czeka od",
-  "waiting-limited": "Pokazano najstarsze rekordy. Może być ich więcej"
+  "waiting-limited": "Pokazano najstarsze rekordy. Może być ich więcej",
+  "waiting-incomplete": "Nie udało się wczytać części rekordów, więc ta lista jest niepełna."
 }

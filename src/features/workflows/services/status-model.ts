@@ -24,7 +24,7 @@ interface DateRange {
   lt: Date;
 }
 
-interface WaitingFilter {
+export interface WaitingFilter {
   organizationId: string;
   statuses: string[];
   narrowedBy: object;

@@ -34,5 +34,6 @@
   "waiting-record": "Record",
   "waiting-status": "Status",
   "waiting-since": "Waiting since",
-  "waiting-limited": "The oldest records are shown. There may be more"
+  "waiting-limited": "The oldest records are shown. There may be more",
+  "waiting-incomplete": "Some records could not be loaded, so this list is not complete."
 }

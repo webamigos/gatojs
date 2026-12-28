@@ -22,4 +22,5 @@ export interface WaitingRow extends Pick<
 export interface WaitingRows {
   rows: WaitingRow[];
   limited: boolean;
+  incomplete: boolean;
 }

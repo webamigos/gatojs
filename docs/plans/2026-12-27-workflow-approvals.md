@@ -151,6 +151,7 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `waiting-status` | Status | Status | T6 |
 | `waiting-since` | Waiting since | Czeka od | T6 |
 | `waiting-limited` | The oldest records are shown. There may be more | Pokazano najstarsze rekordy. Może być ich więcej | T6 |
+| `waiting-incomplete` | Some records could not be loaded, so this list is not complete. | Nie udało się wczytać części rekordów, więc ta lista jest niepełna. | T6 |
 | `waiting-mail` | E-mail me when something new is waiting | Wysyłaj mi e-mail, gdy czeka coś nowego | T7 |
 | `errors.mail-setting-failed` | The setting could not be saved | Nie udało się zapisać ustawienia | T7 |
 | `emails.waiting-digest.subject` | {count, plural, one {# record is waiting for you} other {# records are waiting for you}} | {count, plural, one {# rekord czeka na Ciebie} few {# rekordy czekają na Ciebie} many {# rekordów czeka na Ciebie} other {# rekordu czeka na Ciebie}} | T7 |
@@ -390,7 +391,7 @@ Versions: `workflows` minor.
 
 Seams:
 
-- `services/waiting-records.ts` (new, worker-safe): `waitingRecords(context: OrgContext, options: { limit: number; enteredWithin?: EnteredWindow }): Promise<{ rows: WaitingRecord[]; limited: boolean }>`, with `WaitingRecord { workflow: string; recordId: string; status: string; since: Date; label: string; href: string; progress: { given: number; needed: number } | null }`. It returns no translated text, because T7 calls it in the worker.
+- `services/waiting-records.ts` (new, worker-safe): `waitingRecords(context: OrgContext, options: { limit: number; enteredWithin?: EnteredWindow }): Promise<{ rows: WaitingRecord[]; limited: boolean; incomplete: boolean }>`, with `WaitingRecord { workflow: string; recordId: string; status: string; since: Date; label: string; href: string; progress: { given: number; needed: number } | null }`. It returns no translated text, because T7 calls it in the worker.
 - The rule of `available-transitions.ts` moves to a worker-safe function that both use.
 - `services/queries/waiting-query.ts` (new): `getWaitingQuery()` with `requireModuleAccess("workflows")`.
 - `src/app/[locale]/(app)/waiting/page.tsx` (new, added to the manifest), `components/waiting-list.tsx`, `module.ts` (`routePrefixes: ["/waiting"]`, `nav` stays empty).
@@ -414,6 +415,7 @@ Per workflow: leave out modules this person cannot open; take the decision trans
 13. A status written directly with Prisma → the list is right at once.
 14. An archived record is not in the list. This test comes with whichever of the two plans merges second.
 15. No session → redirect to the sign-in page. Service mode → the list of that organization.
+16. A record or a workflow fails while the list is made (`refuse`, `needs`, `describe` or `where` throws, or a permission is not declared) → only that record or workflow is left out, the log gets one error for it, and the page says "Some records could not be loaded, so this list is not complete.", also when no row is left. A database error still shows the error page.
 
 ### Mutations to kill
 

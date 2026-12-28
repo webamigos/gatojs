@@ -36,9 +36,11 @@ async function rowsOf({
 
 export async function getWaitingQuery(): Promise<WaitingRows> {
   const context = await requireModuleAccess("workflows");
-  const { rows: records, limited } = await waitingRecords(context, {
-    limit: MAX_ROWS,
-  });
+  const {
+    rows: records,
+    limited,
+    incomplete,
+  } = await waitingRecords(context, { limit: MAX_ROWS });
   const shown = new Set(records.map(({ workflow }) => workflow));
   const entries = (await registeredWorkflows()).filter(({ workflow }) =>
     shown.has(workflow.key),
@@ -55,5 +57,6 @@ export async function getWaitingQuery(): Promise<WaitingRows> {
       (record) => rowOf.get(record.workflow)?.(record) ?? [],
     ),
     limited,
+    incomplete,
   };
 }

@@ -14,6 +14,7 @@ import { registeredWorkflows } from "./registry";
 import {
   readWaitingBlock,
   readWaitingIds,
+  type WaitingFilter,
   type WorkflowRecord,
 } from "./status-model";
 import { actorRefusal, startsFrom } from "./transition-rules";
@@ -24,7 +25,10 @@ const MAX_RECORDS_READ = 500;
 interface WaitingRecords {
   rows: WaitingRecord[];
   limited: boolean;
+  incomplete: boolean;
 }
+
+type CheckedRecord = Pick<WaitingRecords, "rows" | "incomplete">;
 
 // WHY: a person who can only reject a record that waits for approvals would see all of them.
 function decidingTransitions(
@@ -43,9 +47,12 @@ function decidingTransitions(
 }
 
 function statusesDecidedBy(context: OrgContext, workflow: Workflow): string[] {
+  const allowed = Object.values(workflow.transitions).filter(
+    (transition) => actorRefusal(transition, context) === null,
+  );
   return Object.keys(workflow.statuses).filter((status) =>
-    decidingTransitions(workflow, status).some(
-      (transition) => actorRefusal(transition, context) === null,
+    decidingTransitions(workflow, status).some((transition) =>
+      allowed.includes(transition),
     ),
   );
 }
@@ -76,55 +83,72 @@ function describedBy(
   }
 }
 
-function waitingRecord(
+function checkedRecord(
   context: OrgContext,
   entry: RegisteredWorkflow,
   record: WorkflowRecord,
   approvals: Approvals,
-): WaitingRecord | null {
+): CheckedRecord {
   const { workflow } = entry;
   const own = ownRecord(context, record);
   if (own === null) {
-    return null;
+    return { rows: [], incomplete: false };
   }
-  const status = own[workflow.field];
-  const ofRecord = approvals.ofRecord(workflow, own);
-  const deciding = decidingTransitions(workflow, status);
-  const waits = offeredTransitions(workflow, context, own, ofRecord).some(
-    ({ transition }) => deciding.includes(transition),
-  );
-  const described = waits ? describedBy(entry, own) : null;
-  return (
-    described && {
+  try {
+    const status = own[workflow.field];
+    const ofRecord = approvals.ofRecord(workflow, own);
+    const hasHiddenApproval = [...ofRecord.values()].includes(null);
+    const deciding = decidingTransitions(workflow, status);
+    const waits = offeredTransitions(workflow, context, own, ofRecord).some(
+      ({ transition }) => deciding.includes(transition),
+    );
+    if (!waits) {
+      return { rows: [], incomplete: hasHiddenApproval };
+    }
+    const described = describedBy(entry, own);
+    if (described === null) {
+      return { rows: [], incomplete: true };
+    }
+    const row: WaitingRecord = {
       workflow: workflow.key,
       recordId: own.id,
       status: status as string,
       since: own[workflow.since as string] as Date,
       ...described,
       progress: approvalCount(ofRecord),
-    }
-  );
+    };
+    return { rows: [row], incomplete: hasHiddenApproval };
+  } catch (error) {
+    logger.error("A waiting record is left out, because its check failed", {
+      code: "WORKFLOW_WAITING_RECORD_FAILED",
+      workflow: workflow.key,
+      recordId: own.id,
+      err: errorNameOf(error),
+    });
+    return { rows: [], incomplete: true };
+  }
 }
 
-async function waitingInWorkflow(
+function waitingFilter(
+  context: OrgContext,
+  { workflow, where }: RegisteredWorkflow,
+): WaitingFilter | null {
+  const { organizationId, userId } = context;
+  const statuses = statusesDecidedBy(context, workflow);
+  return statuses.length === 0
+    ? null
+    : { organizationId, statuses, narrowedBy: where?.({ userId }) ?? {} };
+}
+
+async function readWaiting(
   context: OrgContext,
   entry: RegisteredWorkflow,
+  filter: WaitingFilter,
   limit: number,
 ): Promise<WaitingRecords> {
   const { workflow } = entry;
-  const statuses = canOpen(context, workflow)
-    ? statusesDecidedBy(context, workflow)
-    : [];
   const rows: WaitingRecord[] = [];
-  if (statuses.length === 0) {
-    return { rows, limited: false };
-  }
-  const { organizationId, userId } = context;
-  const filter = {
-    organizationId,
-    statuses,
-    narrowedBy: entry.where?.({ userId }) ?? {},
-  };
+  let incomplete = false;
   // WHY: with ids read once, a record that leaves the list between two blocks hides no other one.
   const ids = await readWaitingIds(prisma, workflow, filter, MAX_RECORDS_READ);
   for (
@@ -139,13 +163,36 @@ async function waitingInWorkflow(
       ids.slice(start, start + BLOCK_SIZE),
     );
     const approvals = await loadApprovals(workflow, context, block);
-    rows.push(
-      ...block
-        .map((record) => waitingRecord(context, entry, record, approvals))
-        .filter((row) => row !== null),
-    );
+    for (const record of block) {
+      const checked = checkedRecord(context, entry, record, approvals);
+      rows.push(...checked.rows);
+      incomplete ||= checked.incomplete;
+    }
   }
-  return { rows, limited: ids.length === MAX_RECORDS_READ };
+  return { rows, limited: ids.length === MAX_RECORDS_READ, incomplete };
+}
+
+async function waitingInWorkflow(
+  context: OrgContext,
+  entry: RegisteredWorkflow,
+  limit: number,
+): Promise<WaitingRecords> {
+  const nothing = { rows: [], limited: false, incomplete: false };
+  if (!canOpen(context, entry.workflow)) {
+    return nothing;
+  }
+  let filter: WaitingFilter | null;
+  try {
+    filter = waitingFilter(context, entry);
+  } catch (error) {
+    logger.error("A workflow is left out of the waiting list", {
+      code: "WORKFLOW_WAITING_FAILED",
+      workflow: entry.workflow.key,
+      err: errorNameOf(error),
+    });
+    return { ...nothing, incomplete: true };
+  }
+  return filter === null ? nothing : readWaiting(context, entry, filter, limit);
 }
 
 function byWaitingTime(first: WaitingRecord, second: WaitingRecord): number {
@@ -168,5 +215,6 @@ export async function waitingRecords(
   return {
     rows: rows.toSorted(byWaitingTime).slice(0, limit),
     limited: rows.length > limit || found.some(({ limited }) => limited),
+    incomplete: found.some(({ incomplete }) => incomplete),
   };
 }

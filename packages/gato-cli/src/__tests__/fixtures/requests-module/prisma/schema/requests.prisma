@@ -14,6 +14,6 @@ model Request {
   createdBy    User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, number])
-  @@index([organizationId, status])
+  @@index([organizationId, status, statusSince])
   @@map("requests")
 }

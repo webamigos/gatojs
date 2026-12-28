@@ -13,7 +13,7 @@ export default async function WaitingPage({ params }: WaitingPageProps) {
   setRequestLocale(locale);
   await requireModuleAccess("workflows");
 
-  const [t, { rows, limited }] = await Promise.all([
+  const [t, waiting] = await Promise.all([
     getTranslations("workflows"),
     getWaitingQuery(),
   ]);
@@ -21,7 +21,7 @@ export default async function WaitingPage({ params }: WaitingPageProps) {
   return (
     <div className="space-y-6">
       <PageHeader title={t("waiting-title")} />
-      <WaitingList rows={rows} limited={limited} />
+      <WaitingList {...waiting} />
     </div>
   );
 }

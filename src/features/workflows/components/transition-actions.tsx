@@ -64,14 +64,15 @@ const REFUSALS_WITHOUT_RETRY: ReadonlySet<string | undefined> = new Set([
 const NOTHING_TO_SHOW: ReadonlySet<ReactNode> = new Set([
   undefined,
   null,
+  true,
   false,
+  "",
 ]);
 
-function needsDialog(
-  { reason, destructive }: TransitionView,
-  summary: ReactNode,
-): boolean {
-  return reason !== null || destructive || !NOTHING_TO_SHOW.has(summary);
+function hasContent(summary: ReactNode): boolean {
+  return Array.isArray(summary)
+    ? summary.length > 0
+    : !NOTHING_TO_SHOW.has(summary);
 }
 
 function chosen({
@@ -173,14 +174,15 @@ export function TransitionActions({
   }
 
   function choose(transition: TransitionView): void {
-    const shownSummary = transition.approval && summary;
-    if (needsDialog(transition, shownSummary)) {
+    const { reason, destructive, approval } = transition;
+    const showsSummary = approval !== undefined && hasContent(summary);
+    if (reason !== null || destructive || showsSummary) {
       setAsked({
         opening: (asked?.opening ?? 0) + 1,
         recordId,
         recordLabel,
         transition,
-        summary: shownSummary,
+        summary: showsSummary ? summary : null,
         from: status,
       });
       setDialogOpen(true);
