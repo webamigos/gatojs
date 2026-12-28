@@ -96,12 +96,10 @@ function isPlainObject(value) {
 }
 
 function readState(projectDir) {
-  const file = join(projectDir, STATE_FILE);
-  if (!existsSync(file)) {
-    return null;
-  }
   try {
-    const state = JSON.parse(readFileSync(file, "utf8"));
+    const state = JSON.parse(
+      readFileSync(join(projectDir, STATE_FILE), "utf8"),
+    );
     return isPlainObject(state) ? state : { unreadable: true };
   } catch (error) {
     if (error instanceof SyntaxError) {
@@ -153,9 +151,6 @@ function decisionFor(input) {
       action: "ask",
       message: `${STATE_PATH} in ${projectDir} ${UNREADABLE_STATE_MESSAGE}`,
     };
-  }
-  if (!state) {
-    return { action: "allow" };
   }
   return decide(
     classifyPath(state, path, readHeadLine(realFile)),
