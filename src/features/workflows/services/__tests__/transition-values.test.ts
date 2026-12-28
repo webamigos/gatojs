@@ -175,6 +175,43 @@ describe("a rule of the project in the schema", () => {
   });
 });
 
+describe("a schema that the engine cannot use", () => {
+  function withNote(note: z.ZodType): Workflow {
+    return withMarkPaid({
+      input: { schema: z.object({ note }), form: "custom" },
+    });
+  }
+
+  it.each([
+    ["an async rule", z.string().refine(async () => true)],
+    ["an async change", z.string().transform(async (text) => text)],
+  ])("names the workflow and the transition for %s", async (_what, note) => {
+    const workflow = withNote(note);
+    const expected = {
+      code: "workflow invoices.invoice: the schema of mark-paid cannot be async; ask the database in check",
+      touched: false,
+    };
+
+    expect(await attempt({ note: "PRIVATE" }, { workflow })).toEqual(expected);
+    expect(
+      await attempt({ note: "PRIVATE" }, { workflow, actor: job }),
+    ).toEqual(expected);
+  });
+
+  it("names them for a rule that throws, without the text of its error", async () => {
+    const workflow = withNote(
+      z.string().refine((text) => {
+        throw new Error(`bad ${text}`);
+      }),
+    );
+
+    expect(await attempt({ note: "PRIVATE" }, { workflow })).toEqual({
+      code: "workflow invoices.invoice: the schema of mark-paid threw an error",
+      touched: false,
+    });
+  });
+});
+
 describe("the size of the values", () => {
   const free = withMarkPaid({
     input: {
@@ -304,15 +341,18 @@ describe("a transition without input", () => {
     );
   });
 
-  it.each([{}, valid, { anything: ["goes"] }])(
-    "ignores the values %j",
-    async (values) => {
-      expect(
-        await attempt(values, {
-          actor: { ...payer, orgRole: "owner", memberRole: "owner" },
-          input: { transition: "submit", from: "draft" },
-        }),
-      ).toEqual(REACHED);
-    },
-  );
+  it.each([
+    {},
+    valid,
+    { anything: ["goes"] },
+    { note: "a\u0000b" },
+    { lines: ["x\ud800"] },
+  ])("ignores the values %j", async (values) => {
+    expect(
+      await attempt(values, {
+        actor: { ...payer, orgRole: "owner", memberRole: "owner" },
+        input: { transition: "submit", from: "draft" },
+      }),
+    ).toEqual(REACHED);
+  });
 });

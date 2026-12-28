@@ -318,6 +318,34 @@ describe("check of a transition with approvals", () => {
     },
   );
 
+  it("is not asked for a person who has already approved", async () => {
+    const check = vi.fn(async (): Promise<string | null> => null);
+    const workflow = withHooks("approve", { check });
+
+    expect(await approve(world.head, big, workflow)).toBe(RECORDED);
+    check.mockClear();
+    check.mockResolvedValue("invoices.open-credit-note");
+
+    expect(await approve(world.head, big, workflow)).toBe(
+      "workflows.already-approved",
+    );
+    expect(check).not.toHaveBeenCalled();
+    expect(await keptRowsOf(big)).toHaveLength(1);
+  });
+
+  it("is not asked for a person whose approval is not needed", async () => {
+    const check = vi.fn(async () => "invoices.open-credit-note");
+    const workflow = withHooks("approve", { check });
+    const decider = { ...world.anna, memberRole: "decider" };
+
+    expect(await approve(decider, big, workflow)).toBe(
+      "workflows.approval-not-needed",
+    );
+    expect(await approve(world.pay, big, workflow)).toBe("core.denied");
+    expect(check).not.toHaveBeenCalled();
+    expect(await keptRowsOf(big)).toEqual([]);
+  });
+
   it("is not asked after refuse or for an old round", async () => {
     const check = vi.fn(async () => "invoices.over-budget");
     const refusing = withHooks("approve", {

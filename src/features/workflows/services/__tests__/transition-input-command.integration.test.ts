@@ -48,6 +48,7 @@ vi.mock("@/shared/lib/auth", async () => {
   return { auth: { api: { getSession: async () => probe.session } } };
 });
 
+import { z } from "zod";
 import { prisma } from "@/shared/lib/prisma";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
@@ -149,6 +150,43 @@ describe("a project command with values", () => {
     expect(logs.records.length).toBeGreaterThan(0);
     expect(JSON.stringify(logs.records)).not.toMatch(/secret-method/);
     expect(JSON.stringify(logs.records)).not.toMatch(ENTERED);
+    await expectNothingHappened();
+  });
+
+  it("puts no value into the log when a rule of the project throws it", async () => {
+    command.workflow = withMarkPaid({
+      input: {
+        schema: z.object({
+          note: z.string().refine((text) => {
+            throw new Error(`bad ${text}`);
+          }),
+        }),
+        form: "custom",
+      },
+    });
+
+    expect(await pay({ values: { note: "PRIVATE" } })).toMatchObject({
+      success: false,
+      code: "requests.transition-failed",
+    });
+
+    expect(JSON.stringify(logs.records)).toContain("the schema of mark-paid");
+    expect(JSON.stringify(logs.records)).not.toContain("PRIVATE");
+    await expectNothingHappened();
+  });
+
+  it("puts a text that check returns instead of a code into neither the answer nor the log", async () => {
+    command.workflow = withMarkPaid({
+      check: async () => "Credit note for J. Smith is open",
+    });
+
+    const result = await pay();
+
+    expect(result).toMatchObject({
+      success: false,
+      code: "requests.transition-failed",
+    });
+    expect(JSON.stringify([result, logs.records])).not.toContain("Smith");
     await expectNothingHappened();
   });
 

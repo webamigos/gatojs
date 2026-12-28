@@ -131,6 +131,16 @@ describe("transitionFields", () => {
     });
   });
 
+  it("describes a field whose schema has an id", () => {
+    expect(fieldOf(z.string().max(40).meta({ id: "ShortNote" }))).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "text",
+      required: true,
+      maxLength: 40,
+    });
+  });
+
   it("does not require a field with a default", () => {
     expect(fieldOf(z.string().default("none"))).toMatchObject({
       kind: "text",

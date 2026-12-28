@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { isRedactedKey } from "@/shared/lib/redaction/sensitive-keys";
 
 vi.mock("@/shared/lib/prisma", () => {
   throw new Error("a definition must not load the database client");
@@ -179,6 +180,16 @@ describe("a schema that the dialog can show", () => {
   });
 });
 
+const SECRET = "the name looks like a secret; rename the field";
+
+function errorOfKept(value: z.ZodType, name = "payment"): string {
+  return errorOfInput({
+    schema: z.object({ [name]: value }),
+    form: "custom",
+    keep: [name],
+  });
+}
+
 describe("the kept values", () => {
   it.each([
     "apiToken",
@@ -187,9 +198,17 @@ describe("the kept values", () => {
     "client_secret",
     "accessKey",
     "backupCodes",
+    "apitoken",
+    "dbPass",
+    "userpass",
+    "passphrase",
+    "sessionToken",
+    "passportToken",
+    "passedSecret",
+    "secretaryPassword",
   ])("cannot be %s, which looks like a secret", (name) => {
     expect(errorOfInput({ ...shown(z.string(), name), keep: [name] })).toBe(
-      `workflow invoices.invoice: mark-paid cannot keep ${name}`,
+      `workflow invoices.invoice: mark-paid cannot keep ${name}: ${SECRET}`,
     );
   });
 
@@ -200,16 +219,124 @@ describe("the kept values", () => {
         form: "custom",
         keep: ["paidOn", "apiToken"],
       }),
-    ).toBe("workflow invoices.invoice: mark-paid cannot keep apiToken");
+    ).toBe(
+      `workflow invoices.invoice: mark-paid cannot keep apiToken: ${SECRET}`,
+    );
   });
 
   it("can leave out a field with such a name, which is then not stored", () => {
     expect(errorOfInput(shown(z.string(), "apiToken"))).toBe("accepted");
   });
 
-  it.each(["paidOn", "method", "tokenId"])("can be %s", (name) => {
+  it.each([
+    "paidOn",
+    "method",
+    "tokenId",
+    "inspectionPassed",
+    "inspection_passed",
+    "passed",
+    "passportNumber",
+    "passengers",
+    "passengerName",
+    "secretary",
+  ])("can be %s", (name) => {
     expect(errorOfInput({ ...shown(z.string(), name), keep: [name] })).toBe(
       "accepted",
     );
+  });
+
+  it("have their own rule: a log still hides inspectionPassed", () => {
+    expect(isRedactedKey("inspectionPassed")).toBe(true);
+  });
+});
+
+const treeWithout = z.object({
+  name: z.string(),
+  get children() {
+    return z.array(treeWithout);
+  },
+});
+
+const treeWith = z.object({
+  apiToken: z.string(),
+  get children() {
+    return z.array(treeWith);
+  },
+});
+
+const withToken = z.object({ net: z.int(), apiToken: z.string() });
+
+describe("a name inside a kept object or list", () => {
+  it.each([
+    ["an object", withToken, "payment.apiToken"],
+    ["an optional object", withToken.optional(), "payment.apiToken"],
+    ["an object that can be null", withToken.nullable(), "payment.apiToken"],
+    ["a list", z.array(withToken), "payment.apiToken"],
+    ["a pair", z.tuple([z.string(), withToken]), "payment.apiToken"],
+    ["a map", z.record(z.string(), withToken), "payment.apiToken"],
+    [
+      "one of two objects",
+      z.union([z.object({ net: z.int() }), withToken]),
+      "payment.apiToken",
+    ],
+    [
+      "an object in two parts",
+      z.intersection(z.object({ net: z.int() }), withToken),
+      "payment.apiToken",
+    ],
+    [
+      "a list in an object",
+      z.object({ lines: z.array(z.object({ card: withToken })) }),
+      "payment.lines.card.apiToken",
+    ],
+    ["a schema with an id", withToken.meta({ id: "Card" }), "payment.apiToken"],
+    ["an object that contains itself", treeWith, "payment.apiToken"],
+  ])("is refused with its path in %s", (_what, value, path) => {
+    expect(errorOfKept(value)).toBe(
+      `workflow invoices.invoice: mark-paid cannot keep ${path}: ${SECRET}`,
+    );
+  });
+
+  it.each([
+    ["a list of lines", z.array(z.object({ net: z.int() }))],
+    ["an ordinary name", z.object({ inspectionPassed: z.boolean() })],
+    ["an object that contains itself", treeWithout],
+    ["a date object", z.object({ paidOn: z.date() })],
+    ["a rule about the text", z.object({ note: z.literal("password") })],
+  ])("is accepted in %s without a secret", (_what, value) => {
+    expect(errorOfKept(value)).toBe("accepted");
+  });
+
+  it("is accepted when the object is not kept", () => {
+    expect(
+      errorOfInput({
+        schema: z.object({ paidOn: z.string(), payment: withToken }),
+        form: "custom",
+        keep: ["paidOn"],
+      }),
+    ).toBe("accepted");
+  });
+});
+
+describe("a field whose schema has an id", () => {
+  it("is shown like any other", () => {
+    expect(errorOfInput(shown(z.string().meta({ id: "Note" })))).toBe(
+      "accepted",
+    );
+  });
+
+  it("can share the id with another field", () => {
+    expect(
+      errorOfInput({
+        schema: z.object({
+          first: z.string().meta({ id: "SharedNote" }),
+          second: z.string().max(5).meta({ id: "SharedNote" }),
+        }),
+        fields: {
+          first: { labelKey: "field" },
+          second: { labelKey: "field" },
+        },
+      }),
+    ).toBe("accepted");
   });
 });

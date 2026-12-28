@@ -223,6 +223,10 @@ describe("the answer of check", () => {
     [7],
     [{}],
     [["requests.over-budget"]],
+    ["Credit note for J. Smith is open"],
+    ["over-budget"],
+    ["requests."],
+    ["requests.Over budget"],
   ])("is a mistake of the project when it is %j", async (answer) => {
     check.mockResolvedValue(answer as never);
 
