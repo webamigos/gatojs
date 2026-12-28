@@ -9,15 +9,22 @@ const MAX_ROUND_LENGTH = 64;
 
 const nameSchema = z.string().max(MAX_NAME_LENGTH);
 
+const ONLY_INVISIBLE = /^[\s\p{Cc}\p{Default_Ignorable_Code_Point}]*$/u;
+
+export function hasVisibleText(text: string): boolean {
+  return !ONLY_INVISIBLE.test(text);
+}
+
 export const reasonSchema = z
   .string()
   .trim()
   .max(REASON_MAX_LENGTH, "workflows.reason-too-long");
 
-export const requiredReasonSchema = reasonSchema.min(
-  1,
-  "workflows.reason-required",
-);
+export const requiredReasonSchema = z
+  .string()
+  .trim()
+  .refine(hasVisibleText, { error: "workflows.reason-required", abort: true })
+  .max(REASON_MAX_LENGTH, "workflows.reason-too-long");
 
 export const transitionInputSchema = z.object({
   recordId: idSchema,

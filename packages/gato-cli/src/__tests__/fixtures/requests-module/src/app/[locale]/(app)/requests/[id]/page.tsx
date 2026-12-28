@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { EditRequestForm } from "@/features/requests/components/edit-request-form";
+import { RequestSummary } from "@/features/requests/components/request-summary";
 import { requestWorkflow } from "@/features/requests/request-workflow";
 import { transitionRequestCommand } from "@/features/requests/services/commands/transition-request-command";
 import { getRequestQuery } from "@/features/requests/services/queries/get-request-query";
@@ -69,6 +70,12 @@ export default async function RequestPage({ params }: RequestPageProps) {
                 recordLabel={request.number}
                 status={request.status}
                 transitions={transitions}
+                summary={
+                  <RequestSummary
+                    title={request.title}
+                    amount={request.amount}
+                  />
+                }
               />
             </>
           }

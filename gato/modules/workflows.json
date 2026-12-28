@@ -4,7 +4,11 @@
   "description": "Statuses and transitions of a record, described in code, with a history of every change",
   "requiresCore": ">=0.99.9",
   "requires": [],
-  "files": ["prisma/schema/workflows.prisma", "src/features/workflows/**"],
+  "files": [
+    "prisma/schema/workflows.prisma",
+    "src/features/workflows/**",
+    "src/app/[locale]/(app)/waiting/**"
+  ],
   "dependencies": {},
   "devDependencies": {},
   "env": [],

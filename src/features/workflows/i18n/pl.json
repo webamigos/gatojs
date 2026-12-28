@@ -27,5 +27,12 @@
   "action-approval-recorded": "Zapisano zatwierdzenie",
   "approval-progress": "{given} z {needed}",
   "toast-approval-saved": "Zatwierdzenie zapisane. Muszą zatwierdzić jeszcze inne osoby",
-  "history-approval": "Zatwierdzenie: {transition}"
+  "history-approval": "Zatwierdzenie: {transition}",
+  "waiting-title": "Czeka na mnie",
+  "waiting-empty": "Nic na Ciebie nie czeka",
+  "waiting-kind": "Rodzaj",
+  "waiting-record": "Rekord",
+  "waiting-status": "Status",
+  "waiting-since": "Czeka od",
+  "waiting-limited": "Pokazano najstarsze rekordy. Może być ich więcej"
 }

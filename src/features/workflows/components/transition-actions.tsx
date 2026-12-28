@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ interface TransitionActionsProps {
   recordLabel?: string;
   status: string;
   transitions: readonly TransitionView[];
+  summary?: ReactNode;
   onChanged?: (change: ChangedStatus) => void;
 }
 
@@ -45,6 +46,7 @@ interface AskedTransition {
   recordId: string;
   recordLabel?: string;
   transition: TransitionView;
+  summary: ReactNode;
   from: string;
 }
 
@@ -59,8 +61,17 @@ const REFUSALS_WITHOUT_RETRY: ReadonlySet<string | undefined> = new Set([
   "core.impersonation-blocked",
 ]);
 
-function needsDialog({ reason, destructive }: TransitionView): boolean {
-  return reason !== null || destructive;
+const NOTHING_TO_SHOW: ReadonlySet<ReactNode> = new Set([
+  undefined,
+  null,
+  false,
+]);
+
+function needsDialog(
+  { reason, destructive }: TransitionView,
+  summary: ReactNode,
+): boolean {
+  return reason !== null || destructive || !NOTHING_TO_SHOW.has(summary);
 }
 
 function chosen({
@@ -79,6 +90,7 @@ export function TransitionActions({
   recordLabel,
   status,
   transitions,
+  summary,
   onChanged,
 }: TransitionActionsProps) {
   const t = useTranslations("workflows");
@@ -161,12 +173,14 @@ export function TransitionActions({
   }
 
   function choose(transition: TransitionView): void {
-    if (needsDialog(transition)) {
+    const shownSummary = transition.approval && summary;
+    if (needsDialog(transition, shownSummary)) {
       setAsked({
         opening: (asked?.opening ?? 0) + 1,
         recordId,
         recordLabel,
         transition,
+        summary: shownSummary,
         from: status,
       });
       setDialogOpen(true);
@@ -221,6 +235,7 @@ export function TransitionActions({
           transition={asked.transition}
           title={labelWithProgress(asked.transition)}
           recordLabel={asked.recordLabel}
+          summary={asked.summary}
           open={dialogOpen}
           busy={busy}
           menuButton={menuOrItsPlace}

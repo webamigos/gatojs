@@ -24,10 +24,25 @@ interface DateRange {
   lt: Date;
 }
 
+interface WaitingBlock {
+  organizationId: string;
+  statuses: string[];
+  narrowedBy: object;
+  after: string | undefined;
+  size: number;
+}
+
 type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
 
 interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
+  findMany(args: {
+    where: Readonly<Record<string, unknown>>;
+    orderBy: Readonly<Record<string, "asc">>[];
+    take: number;
+    cursor?: { id: string };
+    skip?: number;
+  }): Promise<WorkflowRecord[]>;
   updateMany(args: {
     where: StatusCondition;
     data: Readonly<Record<string, string | Date>>;
@@ -36,12 +51,14 @@ interface StatusDelegate {
 
 type WorkflowColumn = Pick<Workflow, "model" | "field" | "since">;
 
+type Database = Omit<WorkflowTransaction, "$disconnect">;
+
 function delegateOf(
-  tx: WorkflowTransaction,
+  database: Database,
   { model }: WorkflowColumn,
 ): StatusDelegate {
   const name = model.charAt(0).toLowerCase() + model.slice(1);
-  return tx[name as keyof WorkflowTransaction] as unknown as StatusDelegate;
+  return database[name as keyof Database] as unknown as StatusDelegate;
 }
 
 // WHY: Prisma drops an undefined condition, so a missing id would match every record. Lower
@@ -73,6 +90,25 @@ export async function readRecord(
     throw refusal("workflows.record-not-found");
   }
   return record;
+}
+
+// WHY: Postgres compares the date of the cursor in microseconds, and a date read here has only
+// milliseconds, so a block that starts at a date would skip or repeat a record.
+export async function readWaitingBlock(
+  database: Database,
+  column: WorkflowColumn,
+  { organizationId, statuses, narrowedBy, after, size }: WaitingBlock,
+): Promise<WorkflowRecord[]> {
+  return delegateOf(database, column).findMany({
+    where: {
+      organizationId,
+      [column.field]: { in: statuses },
+      AND: [narrowedBy],
+    },
+    orderBy: [{ [column.since as string]: "asc" }, { id: "asc" }],
+    take: size,
+    ...(after !== undefined && { cursor: { id: after }, skip: 1 }),
+  });
 }
 
 function waitingFromNow({

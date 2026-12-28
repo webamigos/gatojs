@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type RefObject } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
@@ -31,6 +31,7 @@ interface TransitionReasonDialogProps {
   transition: TransitionView;
   title: string;
   recordLabel?: string;
+  summary: ReactNode;
   open: boolean;
   busy: boolean;
   menuButton: RefObject<HTMLButtonElement | null>;
@@ -42,6 +43,7 @@ export function TransitionReasonDialog({
   transition,
   title,
   recordLabel,
+  summary,
   open,
   busy,
   menuButton,
@@ -92,7 +94,8 @@ export function TransitionReasonDialog({
               </DialogDescription>
             )}
           </DialogHeader>
-          <div className="py-4">
+          <div className="space-y-4 py-4">
+            {summary && <div className="text-sm wrap-anywhere">{summary}</div>}
             {transition.reason !== null && (
               <FormField>
                 <FormLabel

@@ -885,7 +885,8 @@
         "requiresCore": ">=0.99.9",
         "files": [
           "prisma/schema/workflows.prisma",
-          "src/features/workflows/**"
+          "src/features/workflows/**",
+          "src/app/[locale]/(app)/waiting/**"
         ],
         "dependencies": {},
         "devDependencies": {},
