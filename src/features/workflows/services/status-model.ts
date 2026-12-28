@@ -30,7 +30,17 @@ export interface WaitingFilter {
   narrowedBy: object[];
 }
 
-type StatusCondition = RecordKey & Readonly<Record<string, string | DateRange>>;
+type SinceCondition = Readonly<Record<string, { lt: Date }>>;
+
+type StatusCondition = RecordKey &
+  Readonly<Record<string, string | DateRange | SinceCondition[]>>;
+
+interface StatusMove {
+  from: string;
+  to: string;
+  before: RecordFields;
+  sinceBefore?: Date;
+}
 
 interface StatusDelegate {
   findFirst(args: { where: RecordKey }): Promise<WorkflowRecord | null>;
@@ -118,6 +128,25 @@ export async function readWaitingIds(
   return found.map(({ id }) => id);
 }
 
+export async function readIdsAfter(
+  database: Database,
+  column: WorkflowColumn,
+  filter: WaitingFilter,
+  lastId: string | null,
+  limit: number,
+): Promise<string[]> {
+  const found = await delegateOf(database, column).findMany({
+    where: {
+      ...waitingCondition(column, filter),
+      ...(lastId !== null && { id: { gt: lastId } }),
+    },
+    select: { id: true },
+    orderBy: [{ id: "asc" }],
+    take: limit,
+  });
+  return found.map(({ id }) => id);
+}
+
 // WHY: a record can change after its id was read, so the block repeats the whole filter.
 export async function readWaitingBlock(
   database: Database,
@@ -152,11 +181,20 @@ function stillWaitingSince(
     : { [since]: sameMillisecond(before[since] as Date) };
 }
 
+function overdueSince(
+  { since }: WorkflowColumn,
+  sinceBefore: Date | undefined,
+): { AND?: SinceCondition[] } {
+  return sinceBefore === undefined
+    ? {}
+    : { AND: [{ [since as string]: { lt: sinceBefore } }] };
+}
+
 export async function moveStatus(
   tx: WorkflowTransaction,
   column: WorkflowColumn,
   { id, organizationId }: RecordKey,
-  { from, to, before }: { from: string; to: string; before: RecordFields },
+  { from, to, before, sinceBefore }: StatusMove,
 ): Promise<boolean> {
   const { count } = await delegateOf(tx, column).updateMany({
     where: {
@@ -164,6 +202,7 @@ export async function moveStatus(
       organizationId,
       [column.field]: from,
       ...stillWaitingSince(column, before),
+      ...overdueSince(column, sinceBefore),
     },
     data: { [column.field]: to, ...waitingFromNow(column) },
   });

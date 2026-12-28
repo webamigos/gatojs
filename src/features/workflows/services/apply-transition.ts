@@ -28,6 +28,11 @@ export interface AppliedTransition {
   actorUserId: string | null;
 }
 
+// WHY: apart from TransitionInput, because that one comes from the browser.
+export interface TransitionCondition {
+  sinceBefore?: Date;
+}
+
 const ordinaryChange: AcceptedApproval = { approval: {}, changesStatus: true };
 
 // WHY: a job skips the permission check, so a request must not get in with a made-up context.
@@ -75,6 +80,7 @@ async function moveRecord(
   actor: TransitionActor,
   key: RecordKey,
   input: TransitionInput,
+  { sinceBefore }: TransitionCondition,
 ): Promise<void> {
   const { from } = input;
   // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of
@@ -86,6 +92,7 @@ async function moveRecord(
     from,
     to: transition.to,
     before,
+    sinceBefore,
   });
   const record = await readRecord(tx, workflow, key);
   if (!moved) {
@@ -111,6 +118,7 @@ export async function applyTransitionWithActor(
   workflow: Workflow,
   actor: TransitionActor,
   input: TransitionInput,
+  condition: TransitionCondition = {},
 ): Promise<AppliedTransition> {
   assertJobContextInJob(actor);
   const { transition: name, from } = input;
@@ -126,7 +134,7 @@ export async function applyTransitionWithActor(
       ? ordinaryChange
       : await acceptApproval(tx, workflow, actor, key, input);
   if (changesStatus) {
-    await moveRecord(tx, workflow, transition, actor, key, input);
+    await moveRecord(tx, workflow, transition, actor, key, input, condition);
   }
   const to = changesStatus ? transition.to : from;
   const { id: statusChangeId, actorUserId } = await addStatusChange(

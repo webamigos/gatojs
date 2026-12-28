@@ -1,9 +1,5 @@
-import {
-  calendarDayInTimeZone,
-  startOfDayInTimeZone,
-} from "@/shared/lib/timezone";
+import { dayNumber, startOfDayNumber } from "./local-days";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 // WHY: since is set before the commit, so a change of the last minute may not be visible yet; the
 // next run takes it.
 const UNSETTLED_MS = 60_000;
@@ -31,15 +27,6 @@ export function enteredWindow(
 
 export function runOfMailSentAt(lastSentAt: Date | null): Date | null {
   return lastSentAt && new Date(lastSentAt.getTime() + UNSETTLED_MS);
-}
-
-function dayNumber(date: Date, timezone: string): number {
-  return Date.parse(calendarDayInTimeZone(date, timezone)) / DAY_MS;
-}
-
-function startOfDayNumber(day: number, timezone: string): Date {
-  const calendarDay = calendarDayInTimeZone(new Date(day * DAY_MS), "UTC");
-  return startOfDayInTimeZone(calendarDay, timezone);
 }
 
 export function waitingDays(since: Date, now: Date, timezone: string): number {
