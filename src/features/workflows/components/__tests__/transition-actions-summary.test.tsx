@@ -96,6 +96,24 @@ describe("an approval on a page that gives a summary", () => {
     },
   );
 
+  it("asks first and shows a summary that is a list of elements", async () => {
+    const { user, action } = renderActions({
+      transitions: [LAST],
+      summary: [<p key="a">Amount: 1,200</p>],
+    });
+
+    await choose(user, "Approve (1 of 2)");
+    const dialog = await openedDialog("Approve (1 of 2)");
+
+    expect(dialog.getByText("Amount: 1,200")).toBeVisible();
+    expect(action).not.toHaveBeenCalled();
+
+    await user.click(dialog.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(action.mock.calls).toStrictEqual([[APPROVE_INPUT]]);
+  });
+
   it("sends nothing when the person goes back", async () => {
     const { user, action } = renderActions({
       transitions: [LAST],
