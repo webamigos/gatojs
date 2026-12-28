@@ -47,7 +47,12 @@ function mockProject(state: ProjectState): void {
   vi.doMock("@/gato.config", async () => {
     const { projectConfig } =
       await import("@/features/workflows/__tests__/mail-switch-page-fixture");
-    return { default: projectConfig(state) };
+    return {
+      default: {
+        ...projectConfig(state),
+        security: { requestTenantGuard: "error" },
+      },
+    };
   });
   vi.doMock("@/server-registry.generated", async () => {
     const { switchRegistry } =

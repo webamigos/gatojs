@@ -19,7 +19,9 @@ vi.mock("@/i18n/locales.generated", () => ({
 vi.mock("@/gato.config", async () => {
   const { waitingConfig } =
     await import("../../__tests__/waiting-access-fixture");
-  return { default: waitingConfig };
+  return {
+    default: { ...waitingConfig, security: { requestTenantGuard: "error" } },
+  };
 });
 vi.mock("@/server-registry.generated", async () =>
   (await import("../../__tests__/digest-registry-fixture")).digestRegistry(),

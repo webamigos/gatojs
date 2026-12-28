@@ -99,4 +99,28 @@ export const SHIPPED_TEMPLATES: readonly MailTemplateSample[] = [
     },
     shows: [">body<", 'href="https://app.example.com/webhooks/1"'],
   },
+  {
+    id: "workflows.waiting-digest",
+    file: "src/features/workflows/emails/waiting-digest.tsx",
+    exportName: "waitingDigestEmail",
+    props: {
+      total: 2,
+      records: [
+        {
+          kind: "Invoice",
+          label: "INV 7",
+          days: 3,
+          url: "https://app.example.com/invoices/7",
+        },
+      ],
+      incomplete: true,
+      listUrl: "https://app.example.com/waiting",
+    },
+    shows: [
+      "INV 7",
+      ">incomplete<",
+      'href="https://app.example.com/invoices/7"',
+      'href="https://app.example.com/waiting"',
+    ],
+  },
 ];

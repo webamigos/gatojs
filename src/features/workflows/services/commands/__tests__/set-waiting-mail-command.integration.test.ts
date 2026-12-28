@@ -11,7 +11,9 @@ import {
 vi.mock("@/gato.config", async () => {
   const { waitingConfig } =
     await import("../../../__tests__/waiting-access-fixture");
-  return { default: waitingConfig };
+  return {
+    default: { ...waitingConfig, security: { requestTenantGuard: "error" } },
+  };
 });
 vi.mock("@/server-registry.generated", async () =>
   (await import("../../../__tests__/mail-setting-fixture")).settingRegistry(),
@@ -39,8 +41,17 @@ vi.mock("@/shared/lib/auth", async () => {
   const { probe } = await import("../../../__tests__/requests-module-fixture");
   return { auth: { api: { getSession: async () => probe.session } } };
 });
+// WHY: request-auth imports auth on each read, and vitest gives the real module to parallel imports.
+vi.mock("@/shared/lib/auth/request-auth", async (importOriginal) => {
+  const { probe } = await import("../../../__tests__/requests-module-fixture");
+  return {
+    ...(await importOriginal<typeof RequestAuthModule>()),
+    readAuthoritativeSession: async () => probe.session,
+  };
+});
 
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type * as RequestAuthModule from "@/shared/lib/auth/request-auth";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import {
@@ -278,18 +289,18 @@ describe("a wrong input", () => {
 
 describe("a person who cannot change a setting here", () => {
   it("has no session", async () => {
-    await expect(setWaitingMailCommand({ enabled: false })).rejects.toThrow(
-      new Error("NEXT_REDIRECT /sign-in"),
-    );
+    await expect(
+      setWaitingMailCommand({ enabled: false }),
+    ).rejects.toMatchObject({ message: "NEXT_REDIRECT /sign-in" });
     await expectNothingChanged();
   });
 
   it("does not belong to the active organization", async () => {
     signInTo({ userId: world.head.userId, organizationId: world.orgB });
 
-    await expect(setWaitingMailCommand({ enabled: false })).rejects.toThrow(
-      new Error("NEXT_REDIRECT /no-organization"),
-    );
+    await expect(
+      setWaitingMailCommand({ enabled: false }),
+    ).rejects.toMatchObject({ message: "NEXT_REDIRECT /no-organization" });
     await expectNothingChanged();
   });
 
