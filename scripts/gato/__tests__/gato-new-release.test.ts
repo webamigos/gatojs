@@ -12,8 +12,8 @@ const json = (relative: string): Record<string, unknown> =>
   >;
 
 describe("the versions of the gato new release", () => {
-  it("has core at 0.108.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.108.0");
+  it("has core at 0.109.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.109.0");
   });
 
   it("has gato-cli at 0.50.0", () => {
@@ -33,12 +33,12 @@ describe("the versions of the gato new release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(28);
   });
 
-  it("records core 0.108.0 in the repository's state", () => {
+  it("records core 0.109.0 in the repository's state", () => {
     const modules = json(".gato/state.json").modules as Record<
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.108.0");
+    expect(modules.core.version).toBe("0.109.0");
   });
 
   it("leaves the unrelated modules on their versions", () => {
