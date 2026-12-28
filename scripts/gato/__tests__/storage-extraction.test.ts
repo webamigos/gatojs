@@ -302,7 +302,7 @@ describe("the storage module definition", () => {
 
 describe("uploads call sites", () => {
   it.each([
-    "src/features/uploads/services/commands/create-upload.ts",
+    "src/features/uploads/services/store-upload.ts",
     "src/features/uploads/services/commands/upload-commands.ts",
     "src/features/uploads/services/jobs/delete-orphaned-uploads.ts",
     "src/features/uploads/services/jobs/dispatch-orphan-cleanup.ts",

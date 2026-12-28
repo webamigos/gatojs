@@ -339,7 +339,7 @@ All of the above on Postgres, with `A` and `B`. The tests of `src/shared/lib/aut
 
 Seams:
 
-- `src/features/uploads/api.ts`: `saveUpload`, `openUpload`, `deleteUpload`, listed in `EXTENSION_POINTS.md`.
+- `src/features/uploads/api.ts`: `saveUpload`, `openUpload`, `deleteUpload`, described in the skill `gato-extend`. `EXTENSION_POINTS.md` is generated and has no section for library functions.
 - `src/features/uploads/services/store-upload.ts`: moved out of `commands/create-upload.ts`, without Next. The command keeps the session, service mode, the second check of access and the HTTP answers.
 - `src/features/uploads/services/prepare-upload-body.ts`: loads `sharp` only for `resizeImage`. When it cannot be loaded → `uploads.resize-unavailable`.
 - `currentImport()` from T3 for the dry run.
