@@ -1205,3 +1205,19 @@ test("the CLI allows an edit silently when the subfolder project's state is an o
       }),
     );
   }));
+
+test("the CLI blocks a Gato file of a subfolder project when the git root has a .gato folder without state", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    writeFile(repo, ".gato/phase", "implement\n");
+    const result = runHook({
+      sessionDir: repo,
+      cwd: repo,
+      filePath: join(frontend, "src/shared/lib/audit.ts"),
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout.toString(), "");
+    assert.equal(
+      result.stderr.toString(),
+      'src/shared/lib/audit.ts is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject src/shared/lib/audit.ts --reason "<why>"\n',
+    );
+  }));

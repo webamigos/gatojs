@@ -274,3 +274,13 @@ test("phaseDirOf returns null without a project and without a git root", () =>
     writeFile(root, "app/src/a.ts", "export {};\n");
     assert.equal(phaseDirOf(join(root, "app/src/a.ts")), null);
   }));
+
+test("projectDirOf does not count a .gato folder without state.json at the git root as a project", () =>
+  withSubfolderRepo(({ root, real }) => {
+    writeFile(root, "repo/.gato/phase", "implement\n");
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend/src/a.ts")),
+      join(real, "repo/frontend"),
+    );
+    assert.equal(projectDirOf(join(root, "repo/backend/app/main.py")), null);
+  }));
