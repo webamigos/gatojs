@@ -8,8 +8,22 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+// WHY: Base UI does not export the context that knows this setting of the root.
+const StaysOpenContext = React.createContext(false);
+
+function Dialog({
+  disablePointerDismissal = false,
+  ...props
+}: DialogPrimitive.Root.Props) {
+  return (
+    <StaysOpenContext value={disablePointerDismissal}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        disablePointerDismissal={disablePointerDismissal}
+        {...props}
+      />
+    </StaysOpenContext>
+  );
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -26,11 +40,20 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
 
 function DialogOverlay({
   className,
+  onMouseDown,
   ...props
 }: DialogPrimitive.Backdrop.Props) {
+  const staysOpen = React.use(StaysOpenContext);
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
+      onMouseDown={(event) => {
+        onMouseDown?.(event);
+        // WHY: the press would move the focus to the page behind the open dialog.
+        if (staysOpen) {
+          event.preventDefault();
+        }
+      }}
       className={cn(
         "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className,
