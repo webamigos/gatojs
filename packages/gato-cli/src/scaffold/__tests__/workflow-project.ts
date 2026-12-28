@@ -30,6 +30,10 @@ export const INVOICE_WITH_STATUS_BLOCK = `model Invoice {
 }
 `;
 
+export function withWindowsLineEnds(source: string): string {
+  return source.replaceAll("\n", "\r\n");
+}
+
 export const CREDIT_NOTE_BLOCK = `model CreditNote {
   id             String   @id @default(uuid(7)) @db.Uuid
   organizationId String   @map("organization_id") @db.Uuid

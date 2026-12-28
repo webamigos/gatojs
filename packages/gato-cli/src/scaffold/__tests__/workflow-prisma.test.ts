@@ -5,6 +5,7 @@ import {
   CREDIT_NOTE_BLOCK,
   INVOICE_BLOCK,
   INVOICE_WITH_STATUS_BLOCK,
+  withWindowsLineEnds,
 } from "./workflow-project.js";
 
 const STATUS = '  status         String   @default("draft")\n';
@@ -124,6 +125,12 @@ describe("addStatusFields", () => {
       );
     },
   );
+
+  it("keeps the line ends of a Windows file", () => {
+    expect(nextOf(withWindowsLineEnds(INVOICE_BLOCK))).toBe(
+      withWindowsLineEnds(INVOICE_WITH_STATUS_BLOCK),
+    );
+  });
 
   test.prop([
     fc.uniqueArray(

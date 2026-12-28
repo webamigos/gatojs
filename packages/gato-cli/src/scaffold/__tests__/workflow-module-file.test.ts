@@ -5,6 +5,7 @@ import { addPermissions, addRequirement } from "../module-file.js";
 import { addManifestEntries } from "../state-edit.js";
 import { FEATURE_MODULE, MODULE_WITH_PERMISSION } from "./data-project.js";
 import { FIXTURE_STATE } from "./fixture-project.js";
+import { withWindowsLineEnds } from "./workflow-project.js";
 
 const KEY_LINE = '  key: "notes",\n';
 
@@ -205,6 +206,38 @@ describe("addPermissions", () => {
         'defaultRoles: ["owner", "admin", "member"]',
       ),
     });
+  });
+});
+
+describe("the forms of a module file", () => {
+  it.each([
+    ["ends with } as const);", "} as const);\n"],
+    ["ends with }) as const;", "}) as const;\n"],
+  ])("a file that %s takes a requirement and permissions", (_name, end) => {
+    const withEnd = (source: string) => source.replace(/\}\);\n$/, end);
+
+    expect(nextOf(addPermissions(withEnd(FEATURE_MODULE), MANAGE))).toBe(
+      withEnd(MODULE_WITH_PERMISSION),
+    );
+    expect(nextOf(addRequirement(withEnd(FEATURE_MODULE), "workflows"))).toBe(
+      withEnd(moduleRequiring('  requires: ["workflows"],\n')),
+    );
+  });
+
+  it("a Windows file keeps its line ends", () => {
+    expect(
+      nextOf(addPermissions(withWindowsLineEnds(FEATURE_MODULE), MANAGE)),
+    ).toBe(withWindowsLineEnds(MODULE_WITH_PERMISSION));
+    expect(
+      nextOf(
+        addPermissions(withWindowsLineEnds(MODULE_WITH_PERMISSION), SUBMIT),
+      ),
+    ).toBe(withWindowsLineEnds(MODULE_WITH_TWO_PERMISSIONS));
+    expect(
+      nextOf(addRequirement(withWindowsLineEnds(FEATURE_MODULE), "workflows")),
+    ).toBe(
+      withWindowsLineEnds(moduleRequiring('  requires: ["workflows"],\n')),
+    );
   });
 });
 

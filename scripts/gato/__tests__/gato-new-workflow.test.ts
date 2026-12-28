@@ -247,6 +247,10 @@ describe("the test gato new workflow writes", () => {
   it.each([
     ["de", "status-approved"],
     ["en", "transition-withdraw"],
+    ["en", "workflow-invoice"],
+    ["de", "workflow-credit-note"],
+    ["de", "permission-submit-credit-note"],
+    ["en", "permission-decide-invoice"],
   ])(
     "fails when the text of %s for %s is removed, and names the key",
     async (locale, key) => {

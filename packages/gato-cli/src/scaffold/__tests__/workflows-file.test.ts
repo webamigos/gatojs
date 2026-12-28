@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addWorkflow } from "../workflows-file.js";
+import { withWindowsLineEnds } from "./workflow-project.js";
 
 const PATH = "src/features/invoices/workflows.ts";
 
@@ -104,12 +105,46 @@ describe("addWorkflow", () => {
     });
   });
 
-  it("refuses a workflow that is already registered", () => {
-    const registeredTwice = fileWith(
-      `${REGISTER_IMPORT}${CREDIT_NOTE_IMPORT}`,
-      CREDIT_NOTE_ENTRY,
+  it.each([
+    ["alone", CREDIT_NOTE_ENTRY],
+    ["after another one", `${INVOICE_ENTRY}${CREDIT_NOTE_ENTRY}`],
+    ["before another one", `${CREDIT_NOTE_ENTRY}${INVOICE_ENTRY}`],
+  ])(
+    "changes nothing when the identical entry is there %s",
+    (_where, entries) => {
+      const source = fileWith(
+        `${REGISTER_IMPORT}${INVOICE_IMPORT}${CREDIT_NOTE_IMPORT}`,
+        entries,
+      );
+
+      expect(addCreditNote(source)).toEqual({ next: source });
+      expect(addCreditNote(withWindowsLineEnds(source))).toEqual({
+        next: withWindowsLineEnds(source),
+      });
+    },
+  );
+
+  it("keeps the line ends of a Windows file", () => {
+    expect(addCreditNote(withWindowsLineEnds(ONE))).toEqual({
+      next: withWindowsLineEnds(
+        fileWith(
+          `${REGISTER_IMPORT}${INVOICE_IMPORT}${CREDIT_NOTE_IMPORT}`,
+          `${INVOICE_ENTRY}${CREDIT_NOTE_ENTRY}`,
+        ),
+      ),
+    });
+  });
+
+  it.each([
+    ["event", "credit-note-transitioned", "credit-note-changed"],
+    ["link", 'href: "/invoices"', 'href: "/credit-notes"'],
+  ])("refuses an entry of the workflow with another %s", (_part, from, to) => {
+    const result = addCreditNote(
+      fileWith(
+        `${REGISTER_IMPORT}${CREDIT_NOTE_IMPORT}`,
+        CREDIT_NOTE_ENTRY.replace(from, to),
+      ),
     );
-    const result = addCreditNote(registeredTwice);
 
     expect(result).not.toHaveProperty("next");
     expect(result).toEqual({
