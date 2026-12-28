@@ -1,6 +1,19 @@
 import {
+  hasUnnamedProperty,
+  insertBeforeClosing,
+  lineStartBefore,
+  objectsOpenedBy,
+  objectValue,
+  propertyNamed,
+  replaceRange,
+  type SourceObject,
+  type SourceProperty,
+  stringList,
+} from "./source-objects.js";
+import {
   editKeepingLineEnds,
   type FileEdit,
+  withoutComments,
   withoutText,
 } from "./source-text.js";
 import {
@@ -9,40 +22,66 @@ import {
   stringProperty,
 } from "./templates/print-width.js";
 
-const ROUTE_PREFIXES_ARRAY = /^[ \t]*routePrefixes:[ \t]*\[([^\]]*)\]/m;
-const STRING_LITERAL = /^"([^"\\]*)"$/;
+const PROPERTY_INDENT = "  ";
+const EXPORTED_MODULE = /\bexport\s+default\s+defineModule\s*\(\s*\{/g;
+const ANY_MODULE = /\bdefineModule\s*\(\s*\{/g;
+const EDITABLE_MODULE = /^export default defineModule\(\{(?= *\n)/gm;
+const MODULE_END = /^\}(?: as const)?\)(?: as const)?;/;
+const MODULE_FORM =
+  "write the module as export default defineModule({ … }) with one property on each line, then run the command again, or ";
+const COMMA_ENDING_LINE = /^\s*,[ \t]*(?:\/\/[^\n]*)?\n/;
 
-export function readRoutePrefixes(source: string): string[] | null {
-  const match = ROUTE_PREFIXES_ARRAY.exec(source);
-  if (match === null) {
-    return null;
+function readModule(source: string): SourceObject | null {
+  const [exported] = objectsOpenedBy(source, EXPORTED_MODULE);
+  if (exported !== undefined) {
+    return exported;
   }
-  const items = match[1]
-    .split(",")
-    .map((item) => item.trim())
-    .filter((item) => item !== "");
-  const prefixes: string[] = [];
-  for (const item of items) {
-    const literal = STRING_LITERAL.exec(item);
-    if (literal === null) {
-      return null;
-    }
-    prefixes.push(literal[1]);
-  }
-  return prefixes;
+  const modules = objectsOpenedBy(source, ANY_MODULE);
+  return modules.length === 1 ? modules[0] : null;
 }
 
-const COMMANDS_ARRAY = /^ {2}commands: \[([^\]]*)\],$/m;
-const PERMISSIONS_START = /^ {2}permissions: (.*)$/m;
-const PERMISSIONS_END = "  },";
-const PERMISSION_KEY = /^ {4}"([^"]+)":/;
+function moduleProperty(
+  source: string,
+  name: string,
+): SourceProperty | undefined {
+  const module = readModule(source);
+  return module === null ? undefined : propertyNamed(module, name);
+}
 
-function arrayItems(list: string | undefined): string[] | null {
-  const items = list
-    ?.split(",")
-    .map((item) => item.trim())
-    .filter((item) => item !== "");
-  return items?.every((item) => STRING_LITERAL.test(item)) ? items : null;
+export function readRoutePrefixes(source: string): string[] | null {
+  const property = moduleProperty(source, "routePrefixes");
+  const list = property === undefined ? null : stringList(source, property);
+  return list?.items.map(({ value }) => value) ?? null;
+}
+
+function withArrayItem(
+  source: string,
+  property: SourceProperty,
+  item: string,
+): string | null {
+  const list = stringList(source, property);
+  if (list === null) {
+    return null;
+  }
+  const { items, closing } = list;
+  if (items.some(({ value }) => value === item)) {
+    return source;
+  }
+  const { start, end, label } = property;
+  const lineStart = lineStartBefore(source, start, PROPERTY_INDENT);
+  if (
+    lineStart === null ||
+    closing + 1 !== end ||
+    withoutComments(source).slice(start, end) !== source.slice(start, end)
+  ) {
+    return null;
+  }
+  const texts = [...items.map(({ text }) => text), JSON.stringify(item)];
+  return replaceRange(
+    source,
+    { start: lineStart, end },
+    arrayProperty(label, texts, PROPERTY_INDENT).slice(0, -",".length),
+  );
 }
 
 export function commandKeyProblem(key: string): string {
@@ -50,99 +89,48 @@ export function commandKeyProblem(key: string): string {
 }
 
 export function addCommandKey(source: string, key: string): FileEdit {
-  return editKeepingLineEnds(source, (unixSource) =>
-    withCommandKey(unixSource, key),
-  );
-}
-
-function withCommandKey(source: string, key: string): FileEdit {
-  const refusal = { problem: commandKeyProblem(key) };
-  const match = COMMANDS_ARRAY.exec(source);
-  if (match === null) {
-    return refusal;
-  }
-  const items = arrayItems(match[1]);
-  if (items === null) {
-    return refusal;
-  }
-  const quoted = JSON.stringify(key);
-  if (items.includes(quoted)) {
-    return { next: source };
-  }
-  return {
-    next: source.replace(
-      match[0],
-      arrayProperty("commands", [...items, quoted]),
-    ),
-  };
+  return editKeepingLineEnds(source, (unixSource) => {
+    const commands = moduleProperty(unixSource, "commands");
+    const next =
+      commands === undefined ? null : withArrayItem(unixSource, commands, key);
+    return next === null ? { problem: commandKeyProblem(key) } : { next };
+  });
 }
 
 export function declaredPermissions(source: string): string[] | null {
-  const start = PERMISSIONS_START.exec(source);
-  if (start === null) {
+  const property = moduleProperty(source, "permissions");
+  if (property === undefined) {
     return [];
   }
-  if (start[1] !== "{") {
-    return null;
-  }
-  const lines = source.slice(start.index + start[0].length).split("\n");
-  const body = lines.slice(0, lines.indexOf(PERMISSIONS_END));
-  return body.flatMap((line) => {
-    const key = PERMISSION_KEY.exec(line);
-    return key === null ? [] : [key[1]];
-  });
+  const permissions = objectValue(source, property);
+  return permissions?.properties.flatMap(({ name }) => name ?? []) ?? null;
 }
 
 export type PermissionEntries = Readonly<
   Record<string, { defaultRoles: readonly string[]; labelKey: string }>
 >;
 
-const MODULE_START = "\nexport default defineModule({\n";
-const MODULE_END = /\n\}(?: as const)?\)(?: as const)?;/;
-const MODULE_FORM =
-  "write the module as export default defineModule({ … }) with one property on each line, then run the command again, or ";
-const KEY_PROPERTY = /^ {2}key: "[^"\\\n]*",\n/m;
-const REQUIRES_PROPERTY = /^ {2}requires\b/m;
-const REQUIRES_ARRAY = /^ {2}requires: \[([^\]]*)\],$/m;
-const PERMISSIONS_PROPERTY = /^ {2}permissions\b/m;
-const PERMISSIONS_BLOCK = /^ {2}permissions: \{\n([\s\S]*?)^ {2}\},$/m;
-const EMPTY_PERMISSIONS = /^ {2}permissions: \{\},$/m;
-const DEFAULT_ROLES = /\bdefaultRoles:\s*\[([^\]]*)\]/;
-const COMPUTED_ENTRY = /^ {4}(?:\.\.\.|\[)/m;
-
-type ModuleBody = { before: string; body: string; after: string };
-
-function moduleBody(source: string): ModuleBody | null {
-  const code = withoutText(source);
-  const start = `\n${code}`.indexOf(MODULE_START);
-  if (start === -1) {
-    return null;
-  }
-  const bodyStart = start + MODULE_START.length - 1;
-  const end = bodyStart + code.slice(bodyStart).search(MODULE_END);
-  return end < bodyStart
-    ? null
-    : {
-        before: source.slice(0, bodyStart),
-        body: source.slice(bodyStart, end + 1),
-        after: source.slice(end + 1),
-      };
+function readEditableModule(source: string): SourceObject | null {
+  const [module] = objectsOpenedBy(source, EDITABLE_MODULE);
+  return module !== undefined &&
+    lineStartBefore(source, module.closing, "") !== null &&
+    MODULE_END.test(withoutText(source).slice(module.closing))
+    ? module
+    : null;
 }
 
-function editBody(
+function editModuleObject(
   source: string,
   problem: string,
-  edit: (body: string) => string | null,
+  edit: (unixSource: string, module: SourceObject) => string | null,
 ): FileEdit {
   return editKeepingLineEnds(source, (unixSource) => {
-    const parts = moduleBody(unixSource);
-    if (parts === null) {
+    const module = readEditableModule(unixSource);
+    if (module === null) {
       return { problem: `${MODULE_FORM}${problem}` };
     }
-    const next = edit(parts.body);
-    return next === null
-      ? { problem }
-      : { next: `${parts.before}${next}${parts.after}` };
+    const next = edit(unixSource, module);
+    return next === null ? { problem } : { next };
   });
 }
 
@@ -169,93 +157,122 @@ function entriesText(permissions: PermissionEntries): string {
 }
 
 function withPermissions(
-  body: string,
+  source: string,
+  module: SourceObject,
   permissions: PermissionEntries,
 ): string | null {
-  const block = (entries: string) => `  permissions: {\n${entries}  },`;
-  if (EMPTY_PERMISSIONS.test(body)) {
-    return body.replace(EMPTY_PERMISSIONS, () =>
-      block(entriesText(permissions)),
-    );
+  const property = propertyNamed(module, "permissions");
+  if (property === undefined) {
+    return hasUnnamedProperty(module)
+      ? null
+      : insertBeforeClosing(
+          source,
+          module,
+          "",
+          `  permissions: {\n${entriesText(permissions)}  },\n`,
+        );
   }
-  if (!PERMISSIONS_PROPERTY.test(body)) {
-    return body.endsWith(",\n")
-      ? `${body}${block(entriesText(permissions))}\n`
-      : null;
-  }
-  const existing = PERMISSIONS_BLOCK.exec(body)?.[1];
-  if (
-    existing === undefined ||
-    !existing.endsWith(",\n") ||
-    COMPUTED_ENTRY.test(existing)
-  ) {
+  const existing = objectValue(source, property);
+  if (existing === null || hasUnnamedProperty(existing)) {
     return null;
   }
-  const declared = existing
-    .split("\n")
-    .flatMap((line) => PERMISSION_KEY.exec(line)?.[1] ?? []);
   const missing = Object.fromEntries(
-    Object.entries(permissions).filter(([key]) => !declared.includes(key)),
+    Object.entries(permissions).filter(
+      ([key]) => propertyNamed(existing, key) === undefined,
+    ),
   );
-  return body.replace(PERMISSIONS_BLOCK, () =>
-    block(`${existing}${entriesText(missing)}`),
-  );
+  const entries = entriesText(missing);
+  if (entries === "") {
+    return source;
+  }
+  if (lineStartBefore(source, property.start, PROPERTY_INDENT) === null) {
+    return null;
+  }
+  const { opening, closing } = existing;
+  return closing === opening + 1
+    ? replaceRange(
+        source,
+        { start: closing, end: closing },
+        `\n${entries}${PROPERTY_INDENT}`,
+      )
+    : insertBeforeClosing(source, existing, PROPERTY_INDENT, entries);
 }
 
 export function addPermissions(
   source: string,
   permissions: PermissionEntries,
 ): FileEdit {
-  return editBody(
+  return editModuleObject(
     source,
     `add these lines to its permissions by hand:\n${entriesText(permissions).trimEnd()}`,
-    (body) => withPermissions(body, permissions),
+    (unixSource, module) => withPermissions(unixSource, module, permissions),
   );
 }
 
 export type ExistingPermission = { key: string; roles: string[] | null };
 
+function defaultRoles(
+  source: string,
+  permission: SourceProperty,
+): string[] | null {
+  const entry = objectValue(source, permission);
+  const property =
+    entry === null ? undefined : propertyNamed(entry, "defaultRoles");
+  const roles = property === undefined ? null : stringList(source, property);
+  return roles?.items.map(({ value }) => value) ?? null;
+}
+
 export function existingPermissions(
   source: string,
   keys: readonly string[],
 ): ExistingPermission[] {
-  const unixSource = source.replaceAll("\r\n", "\n");
-  const declared = declaredPermissions(unixSource) ?? [];
-  return keys
-    .filter((key) => declared.includes(key))
-    .map((key) => {
-      const start = unixSource.indexOf(`\n    ${JSON.stringify(key)}:`) + 1;
-      const [entry] = unixSource.slice(start).split(/\n(?= {4}"| {2}\})/);
-      const roles = arrayItems(DEFAULT_ROLES.exec(entry)?.[1]);
-      return { key, roles: roles?.map((role) => role.slice(1, -1)) ?? null };
-    });
+  const property = moduleProperty(source, "permissions");
+  const permissions =
+    property === undefined ? null : objectValue(source, property);
+  if (permissions === null) {
+    return [];
+  }
+  return keys.flatMap((key) => {
+    const permission = propertyNamed(permissions, key);
+    return permission === undefined
+      ? []
+      : [{ key, roles: defaultRoles(source, permission) }];
+  });
 }
 
-function withRequirement(body: string, module: string): string | null {
-  const quoted = JSON.stringify(module);
-  if (!REQUIRES_PROPERTY.test(body)) {
-    return KEY_PROPERTY.test(body)
-      ? body.replace(
-          KEY_PROPERTY,
-          (key) => `${key}${arrayProperty("requires", [quoted])}\n`,
-        )
-      : null;
+function withRequirement(
+  source: string,
+  module: SourceObject,
+  required: string,
+): string | null {
+  const requires = propertyNamed(module, "requires");
+  if (requires !== undefined) {
+    return withArrayItem(source, requires, required);
   }
-  const items = arrayItems(REQUIRES_ARRAY.exec(body)?.[1]);
-  if (items === null) {
+  const key = propertyNamed(module, "key");
+  if (
+    key === undefined ||
+    hasUnnamedProperty(module) ||
+    lineStartBefore(source, key.start, PROPERTY_INDENT) === null
+  ) {
     return null;
   }
-  return items.includes(quoted)
-    ? body
-    : body.replace(REQUIRES_ARRAY, () =>
-        arrayProperty("requires", [...items, quoted]),
-      );
+  const restOfLine = COMMA_ENDING_LINE.exec(source.slice(key.end));
+  if (restOfLine === null) {
+    return null;
+  }
+  const at = key.end + restOfLine[0].length;
+  return replaceRange(
+    source,
+    { start: at, end: at },
+    `${arrayProperty("requires", [JSON.stringify(required)])}\n`,
+  );
 }
 
 export function addRequirement(source: string, module: string): FileEdit {
-  return editBody(
+  return editModuleObject(
     source,
     `add ${JSON.stringify(module)} to its requires array by hand`,
-    (body) => withRequirement(body, module),
+    (unixSource, object) => withRequirement(unixSource, object, module),
   );
 }

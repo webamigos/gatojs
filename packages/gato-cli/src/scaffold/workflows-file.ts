@@ -3,6 +3,7 @@ import {
   type FileEdit,
   mayBind,
   splitUntilClosed,
+  withDoubleQuotes,
   withoutText,
 } from "./source-text.js";
 import {
@@ -72,7 +73,10 @@ function withWorkflow(source: string, input: WorkflowEntry): FileEdit {
   const registration = new RegExp(`\\bworkflow:\\s*${workflow}\\b`);
   const existing = entries.find(({ code }) => registration.test(code));
   const missing = imports.filter((wanted) => !importsName(source, wanted));
-  if (existing !== undefined && `${existing.text},` !== entry.trim()) {
+  if (
+    existing !== undefined &&
+    `${withDoubleQuotes(existing.text)},` !== entry.trim()
+  ) {
     return {
       problem: `${workflow} is already registered in ${path} with other values; change the entry to these lines and run the command again:\n${entry.trimEnd()}`,
     };

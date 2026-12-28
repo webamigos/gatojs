@@ -14,6 +14,8 @@ const TEXT_OR_COMMENT = new RegExp(
   "g",
 );
 
+const COMMENT_START = /^\/[/*]/;
+const PLAIN_SINGLE_QUOTED = /^'[^"\\]*'$/;
 const LONE_LINE_FEED = /(?<!\r)\n/;
 
 export type FileEdit = { next: string } | { problem: string };
@@ -41,6 +43,18 @@ export type CodePart = { start: number; text: string };
 export function withoutText(source: string): string {
   return source.replaceAll(TEXT_OR_COMMENT, (found) =>
     found.replaceAll(/[^\n]/g, found.startsWith("/") ? " " : '"'),
+  );
+}
+
+export function withoutComments(source: string): string {
+  return source.replaceAll(TEXT_OR_COMMENT, (found) =>
+    COMMENT_START.test(found) ? found.replaceAll(/[^\n]/g, " ") : found,
+  );
+}
+
+export function withDoubleQuotes(source: string): string {
+  return source.replaceAll(TEXT_OR_COMMENT, (found) =>
+    PLAIN_SINGLE_QUOTED.test(found) ? `"${found.slice(1, -1)}"` : found,
   );
 }
 

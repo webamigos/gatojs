@@ -1,9 +1,10 @@
 import {
-  editKeepingLineEnds,
-  type FileEdit,
-  mayBind,
-  withoutText,
-} from "../source-text.js";
+  insertBeforeClosing,
+  objectsOpenedBy,
+  propertyNamed,
+  type SourceObject,
+} from "../source-objects.js";
+import { editKeepingLineEnds, type FileEdit, mayBind } from "../source-text.js";
 import {
   importLine,
   importsName,
@@ -15,6 +16,7 @@ import { firstFitting, indented, stringProperty } from "./print-width.js";
 
 const EVENTS_START = "export const events = defineEvents({";
 const EVENTS_END = "});";
+const EVENTS_OPENING = /^export const events = defineEvents\(\{(?= *\n)/gm;
 const TRANSITION_EVENT_IMPORT: NamedImport = {
   name: "statusTransitionEvent",
   from: "@/features/workflows/contracts/transition.schemas",
@@ -59,16 +61,19 @@ export type EventSchema =
 
 type NamedEventSchema = { name: string } & EventSchema;
 
+function readEvents(source: string): SourceObject | undefined {
+  return objectsOpenedBy(source, EVENTS_OPENING)[0];
+}
+
 function withEvent(
   previous: string | null,
   input: NamedEventSchema,
 ): { next: string } | { refusal: "unreadable" | "declared" } {
   const { name } = input;
-  const key = `  ${JSON.stringify(name)}:`;
   const [entry, schemaImport] =
     "shared" in input
       ? [stringProperty(JSON.stringify(name), input.shared.name), input.shared]
-      : [eventEntry(key, input.fields), ZOD_IMPORT];
+      : [eventEntry(`  ${JSON.stringify(name)}:`, input.fields), ZOD_IMPORT];
   if (previous === null) {
     return {
       next: `${importLine(schemaImport)}
@@ -80,17 +85,21 @@ ${EVENTS_END}
 `,
     };
   }
-  const lines = previous.split("\n");
-  const start = lines.indexOf(EVENTS_START);
-  const end = lines.indexOf(EVENTS_END, start);
-  if (start === -1 || lines[end - 1]?.endsWith(",") !== true) {
+  const events = readEvents(previous);
+  if (
+    events === undefined ||
+    !events.endsWithComma ||
+    !previous.startsWith(EVENTS_END, events.closing)
+  ) {
     return { refusal: "unreadable" };
   }
-  if (lines.slice(start, end).some((line) => line.startsWith(key))) {
+  if (propertyNamed(events, name) !== undefined) {
     return { refusal: "declared" };
   }
-  lines.splice(end, 0, entry);
-  return { next: withImports(lines.join("\n"), [schemaImport]) };
+  const next = insertBeforeClosing(previous, events, "", `${entry}\n`);
+  return next === null
+    ? { refusal: "unreadable" }
+    : { next: withImports(next, [schemaImport]) };
 }
 
 export function addEventSchema(
@@ -115,10 +124,13 @@ function transitionEventEntry(name: string): string {
 }
 
 function declaresTransitionEvent(source: string, name: string): boolean {
-  const entry = `\n${transitionEventEntry(name)}\n`;
-  const start = source.indexOf(entry, source.indexOf(EVENTS_START));
+  const events = readEvents(source);
+  const declared =
+    events === undefined ? undefined : propertyNamed(events, name);
   return (
-    start !== -1 && withoutText(source).startsWith(withoutText(entry), start)
+    declared !== undefined &&
+    source.slice(declared.value.start, declared.value.end) ===
+      TRANSITION_EVENT_IMPORT.name
   );
 }
 
