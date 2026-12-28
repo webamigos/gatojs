@@ -37,6 +37,13 @@ describe("gato new command --kind delete", () => {
     ["with the two archive columns", ARCHIVABLE_ORDER_BLOCK],
     ["with a reason column too", ORDER_WITH_REASON_BLOCK],
     [
+      "whose organization can be empty",
+      ARCHIVABLE_ORDER_BLOCK.replace(
+        "organizationId String ",
+        "organizationId String?",
+      ),
+    ],
+    [
       "next to a model without them",
       `${ARCHIVABLE_ORDER_BLOCK}\n${ORDER_BLOCK.replaceAll("Order ", "Tag ").replace('"orders"', '"tags"')}`,
     ],

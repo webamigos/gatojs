@@ -223,7 +223,7 @@ describe("gato new command: refused --reason", () => {
 
     expect(outcome.exitCode).toBe(1);
     expect(outcome.stderr.split("\n")[1]).toBe(
-      "- Model Order is not archivable; add archivedAt and archivedById to it",
+      '- Model Order is not archivable; it needs archivedAt DateTime? @map("archived_at") @db.Timestamptz and archivedById String? @map("archived_by_id") @db.Uuid',
     );
   });
 

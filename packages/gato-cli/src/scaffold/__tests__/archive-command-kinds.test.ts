@@ -39,8 +39,10 @@ const MODULE = `${FEATURE}/module.ts`;
 const CATALOG = `${FEATURE}/extension-points.json`;
 const ARCHIVE_ORDER = ["command", "shop", "archive-order", "--kind", "archive"];
 const RESTORE_ORDER = ["command", "shop", "restore-order", "--kind", "restore"];
-const NOT_ARCHIVABLE =
-  "Model Order is not archivable; add archivedAt and archivedById to it";
+const ORGANIZATION_ID =
+  'organizationId String @map("organization_id") @db.Uuid';
+const ARCHIVED_AT = 'archivedAt DateTime? @map("archived_at") @db.Timestamptz';
+const ARCHIVED_BY = 'archivedById String? @map("archived_by_id") @db.Uuid';
 
 const EVENTS_AFTER_ARCHIVE = `import { archiveEvent } from "@/shared/lib/archive/archive.schemas";
 import { defineEvents } from "@/shared/lib/events/define-events";
@@ -484,18 +486,21 @@ describe("gato new command --kind archive and restore: --dry-run", () => {
 
 describe("gato new command --kind archive and restore: refusals", () => {
   it.each([
-    ["no archive column", ORDER_BLOCK],
+    ["no archive column", ORDER_BLOCK, `${ARCHIVED_AT} and ${ARCHIVED_BY}`],
     [
       "archivedAt only",
       ARCHIVABLE_ORDER_BLOCK.replace(/ {2}archivedById .*\n/, ""),
+      ARCHIVED_BY,
     ],
     [
       "archivedById only",
       ARCHIVABLE_ORDER_BLOCK.replace(/ {2}archivedAt .*\n/, ""),
+      ARCHIVED_AT,
     ],
     [
       "a required archivedAt",
       ARCHIVABLE_ORDER_BLOCK.replace("DateTime? @map", "DateTime @map"),
+      ARCHIVED_AT,
     ],
     [
       "archivedAt as text",
@@ -503,6 +508,49 @@ describe("gato new command --kind archive and restore: refusals", () => {
         'DateTime? @map("archived_at") @db.Timestamptz',
         'String? @map("archived_at")',
       ),
+      ARCHIVED_AT,
+    ],
+    [
+      "a required archivedById",
+      ARCHIVABLE_ORDER_BLOCK.replace(
+        "archivedById   String?",
+        "archivedById   String",
+      ),
+      ARCHIVED_BY,
+    ],
+    [
+      "archivedById as a number",
+      ARCHIVABLE_ORDER_BLOCK.replace(
+        "archivedById   String?",
+        "archivedById   Int?",
+      ),
+      ARCHIVED_BY,
+    ],
+    [
+      "an organization that can be empty",
+      ARCHIVABLE_ORDER_BLOCK.replace(
+        "organizationId String ",
+        "organizationId String?",
+      ),
+      ORGANIZATION_ID,
+    ],
+    [
+      "an organization as a number",
+      ARCHIVABLE_ORDER_BLOCK.replace(
+        "organizationId String",
+        "organizationId Int",
+      ),
+      ORGANIZATION_ID,
+    ],
+    [
+      "no organization",
+      ARCHIVABLE_ORDER_BLOCK.replace(/ {2}organizationId .*\n/, ""),
+      ORGANIZATION_ID,
+    ],
+    [
+      "no organization and no archive column",
+      ORDER_BLOCK.replace(/ {2}organizationId .*\n/, ""),
+      `${ORGANIZATION_ID} and ${ARCHIVED_AT} and ${ARCHIVED_BY}`,
     ],
     [
       "the columns in a comment",
@@ -510,25 +558,23 @@ describe("gato new command --kind archive and restore: refusals", () => {
         "  archivedAt ",
         "  // archivedAt ",
       ).replace("  archivedById ", "  // archivedById "),
+      `${ARCHIVED_AT} and ${ARCHIVED_BY}`,
     ],
     [
       "the columns on another model of the file",
       `${ORDER_BLOCK}\n${ARCHIVABLE_ORDER_ITEM_BLOCK}`,
+      `${ARCHIVED_AT} and ${ARCHIVED_BY}`,
     ],
-  ])("refuses a model with %s", async (_case, prisma) => {
-    const dir = await makeArchiveProject({ prisma });
+  ])(
+    "refuses a model with %s and gives the full column lines",
+    async (_case, prisma, columns) => {
+      const dir = await makeArchiveProject({ prisma });
+      const problem = `Model Order is not archivable; it needs ${columns}`;
 
-    await expectRefusal(
-      dir,
-      [...ARCHIVE_ORDER, "--model", "Order"],
-      NOT_ARCHIVABLE,
-    );
-    await expectRefusal(
-      dir,
-      [...RESTORE_ORDER, "--model", "Order"],
-      NOT_ARCHIVABLE,
-    );
-  });
+      await expectRefusal(dir, [...ARCHIVE_ORDER, "--model", "Order"], problem);
+      await expectRefusal(dir, [...RESTORE_ORDER, "--model", "Order"], problem);
+    },
+  );
 
   it("finds the columns wherever they stand in the model", async () => {
     const dir = await makeArchiveProject({
