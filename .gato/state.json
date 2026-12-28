@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.108.0",
+      "version": "0.108.1",
       "manifest": {
         "name": "core",
-        "version": "0.108.0",
+        "version": "0.108.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -782,15 +782,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.14.3",
+      "version": "0.15.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.14.3",
+        "version": "0.15.0",
         "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.93.0",
+        "requiresCore": ">=0.106.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
