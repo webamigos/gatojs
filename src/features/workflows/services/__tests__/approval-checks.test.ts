@@ -20,6 +20,10 @@ import {
   invoiceWorkflow,
   withInvoiceApprove,
 } from "../../__tests__/invoice-workflow-fixture";
+import {
+  RECORD_LOCK_SQL,
+  recordingLock,
+} from "../../__tests__/record-lock-fixture";
 import { applyTransition } from "../../api";
 import type { TransitionInput } from "../../contracts/transition.schemas";
 import type { Workflow, WorkflowTransaction } from "../../define-workflow";
@@ -63,11 +67,15 @@ async function attempt(
   workflow: Workflow = invoiceWorkflow,
 ) {
   const touched: string[] = [];
+  const lock = recordingLock();
   const database = new Proxy(
     {},
     {
       get(_target, name) {
         touched.push(String(name));
+        if (name === "$executeRaw") {
+          return lock.$executeRaw;
+        }
         throw new Error("the database was reached");
       },
     },
@@ -76,15 +84,24 @@ async function attempt(
     ...input,
     ...changes,
   }).catch((error: unknown) => error);
-  return { refused, touched };
+  return { refused, touched, locks: lock.taken };
 }
 
 function refusal(code: string) {
   return {
     refused: expect.objectContaining({ name: "DomainError", code }),
     touched: [],
+    locks: [],
   };
 }
+
+const invoiceLock = {
+  sql: RECORD_LOCK_SQL,
+  values: [
+    "workflow:invoices.invoice:01a27925-0900-7000-8000-000000000001",
+    "01a27925-0900-7000-8000-00000000000a",
+  ],
+};
 
 describe("an approval that is refused before the record is read", () => {
   it.each(["member", "outsider"])(
@@ -142,11 +159,19 @@ describe("an approval that is refused before the record is read", () => {
   it.each([
     ["nobody", null],
     ["a person", PERSON_ID],
-  ])("is not possible for a job started by %s", async (_who, actorUserId) => {
-    expect(await runInJobScope(() => attempt(jobOf(actorUserId)))).toEqual(
-      refusal("workflows.transition-not-allowed"),
-    );
-  });
+  ])(
+    "is not possible for a job started by %s, which only waits for the record's lock",
+    async (_who, actorUserId) => {
+      expect(await runInJobScope(() => attempt(jobOf(actorUserId)))).toEqual({
+        refused: expect.objectContaining({
+          name: "DomainError",
+          code: "workflows.transition-not-allowed",
+        }),
+        touched: ["$executeRaw"],
+        locks: [invoiceLock],
+      });
+    },
+  );
 
   it("needs the reason that the transition requires", async () => {
     expect(
@@ -169,7 +194,8 @@ describe("an approval that goes on to the database", () => {
         refused: expect.objectContaining({
           message: "the database was reached",
         }),
-        touched: [expect.any(String)],
+        touched: ["$executeRaw", expect.any(String)],
+        locks: [invoiceLock],
       });
     },
   );
@@ -177,10 +203,11 @@ describe("an approval that goes on to the database", () => {
 
 describe("a transition without approvals in the same workflow", () => {
   it("is still open to a job", async () => {
-    const { refused } = await runInJobScope(() =>
+    const { refused, locks } = await runInJobScope(() =>
       attempt(jobOf(null), { transition: "reject", reason: "Too old" }),
     );
 
     expect(refused).toMatchObject({ message: "the database was reached" });
+    expect(locks).toEqual([invoiceLock]);
   });
 });
