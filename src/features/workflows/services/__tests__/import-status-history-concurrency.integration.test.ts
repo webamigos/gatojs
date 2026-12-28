@@ -20,6 +20,7 @@ import {
   stepsOf,
 } from "../../__tests__/imported-history-fixture";
 import { paidInvoiceWorkflow } from "../../__tests__/paid-invoice-workflow-fixture";
+import { codeOf } from "../../__tests__/paid-invoice-world-fixture";
 import {
   createRequest,
   createWorld,
@@ -28,13 +29,18 @@ import {
   inJobOf,
   jobContextOf,
   type RequestRow,
+  type Tx,
+  type World,
 } from "../../__tests__/transition-world-fixture";
+import { applyTransition } from "../../api";
+import type { TransitionInput } from "../../contracts/transition.schemas";
 
+let world: World;
 let record: RequestRow;
 
 beforeEach(async () => {
-  const { orgA, anna } = await createWorld();
-  record = await createRequest(orgA, anna, "approved");
+  world = await createWorld();
+  record = await createRequest(world.orgA, world.anna, "approved");
 });
 
 afterEach(async () => {
@@ -78,6 +84,138 @@ describe("two imports of one history at the same moment", () => {
     await first.rollBack();
 
     expect(await second).toBe("done");
+    expect(await stepsOf(record)).toEqual(THREE_IMPORTED_ROWS);
+  });
+});
+
+function payment({ id }: RequestRow): TransitionInput {
+  return {
+    recordId: id,
+    transition: "mark-paid",
+    from: "approved",
+    values: { paidOn: "2027-03-01", method: "transfer" },
+  } as TransitionInput;
+}
+
+function pay(tx: Tx, row: RequestRow) {
+  const ctx = jobContextOf(row.organizationId);
+  return inJobOf(ctx, () =>
+    applyTransition(tx, paidInvoiceWorkflow, ctx, payment(row)),
+  );
+}
+
+function paymentOutcome(row: RequestRow): Promise<string> {
+  return codeOf(prisma.$transaction((tx) => pay(tx, row)));
+}
+
+function holdPayment(row: RequestRow) {
+  return holdTransaction((tx) => pay(tx, row));
+}
+
+async function settledWithin(started: Promise<string>): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bound = new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve("still waiting"), 5_000);
+  });
+  try {
+    return await Promise.race([started, bound]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const NATIVE_PAYMENT = "system: approved -> paid";
+
+describe("an ordinary transition of a record whose history is being imported", () => {
+  it("waits for the import and then saves its row after the imported ones", async () => {
+    const running = await holdImport();
+    const paid = paymentOutcome(record);
+    await running.untilItWaits(paid);
+    await running.commit();
+
+    expect(await paid).toBe("done");
+    expect(await stepsOf(record)).toEqual([
+      "import: null -> draft",
+      "import: draft -> submitted",
+      "import: submitted -> approved",
+      NATIVE_PAYMENT,
+    ]);
+  });
+
+  it("waits for the import and saves only its own row when the import is rolled back", async () => {
+    const running = await holdImport();
+    const paid = paymentOutcome(record);
+    await running.untilItWaits(paid);
+    await running.rollBack();
+
+    expect(await paid).toBe("done");
+    expect(await stepsOf(record)).toEqual([NATIVE_PAYMENT]);
+  });
+});
+
+describe("an import of a record whose ordinary transition commits first", () => {
+  it("is refused with history-exists after the transition committed", async () => {
+    expect(await paymentOutcome(record)).toBe("done");
+
+    expect(await importOutcome(record)).toBe("workflows.history-exists");
+    expect(await stepsOf(record)).toEqual([NATIVE_PAYMENT]);
+  });
+
+  it("waits for an open transition and is refused with history-exists when it commits", async () => {
+    const payingNow = await holdPayment(record);
+    const imported = importOutcome(record);
+    await payingNow.untilItWaits(imported);
+    await payingNow.commit();
+
+    expect(await imported).toBe("workflows.history-exists");
+    expect(await stepsOf(record)).toEqual([NATIVE_PAYMENT]);
+  });
+
+  it("waits for an open transition and saves the history when it is rolled back", async () => {
+    const payingNow = await holdPayment(record);
+    const imported = importOutcome(record);
+    await payingNow.untilItWaits(imported);
+    await payingNow.rollBack();
+
+    expect(await imported).toBe("done");
+    expect(await stepsOf(record)).toEqual(THREE_IMPORTED_ROWS);
+  });
+});
+
+describe("an import that holds one record", () => {
+  it("lets another record of the same organization change and import meanwhile", async () => {
+    const other = await createRequest(world.orgA, world.anna, "approved");
+    const third = await createRequest(world.orgA, world.anna, "approved");
+    const running = await holdImport();
+
+    expect(await settledWithin(paymentOutcome(other))).toBe("done");
+    expect(await settledWithin(importOutcome(third))).toBe("done");
+    await running.commit();
+
+    expect(await stepsOf(other)).toEqual([NATIVE_PAYMENT]);
+    expect(await stepsOf(third)).toEqual(THREE_IMPORTED_ROWS);
+    expect(await stepsOf(record)).toEqual(THREE_IMPORTED_ROWS);
+  });
+
+  it("lets a record of another organization change and import meanwhile", async () => {
+    const foreignPaid = await createRequest(
+      world.orgB,
+      world.celina,
+      "approved",
+    );
+    const foreignImported = await createRequest(
+      world.orgB,
+      world.celina,
+      "approved",
+    );
+    const running = await holdImport();
+
+    expect(await settledWithin(paymentOutcome(foreignPaid))).toBe("done");
+    expect(await settledWithin(importOutcome(foreignImported))).toBe("done");
+    await running.commit();
+
+    expect(await stepsOf(foreignPaid)).toEqual([NATIVE_PAYMENT]);
+    expect(await stepsOf(foreignImported)).toEqual(THREE_IMPORTED_ROWS);
     expect(await stepsOf(record)).toEqual(THREE_IMPORTED_ROWS);
   });
 });
