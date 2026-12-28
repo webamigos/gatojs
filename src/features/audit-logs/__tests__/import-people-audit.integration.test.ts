@@ -101,6 +101,8 @@ describe("the audit of an import of people", () => {
     try {
       await paused.reached();
       child.signal("SIGINT");
+      // WHY: a slow child could start the next person before it handles the signal.
+      await child.printed(/Stopping after the current person/);
       await paused.goOn();
 
       expect((await child.finished()).exitCode).toBe(1);
