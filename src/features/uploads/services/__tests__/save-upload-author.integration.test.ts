@@ -238,6 +238,40 @@ describe("a job of a person whose account was deleted since", () => {
   });
 });
 
+describe("a deletion in a job of a person whose account was deleted since", () => {
+  it("is announced and audited without a user", async () => {
+    const file = await seedFile(world.storage, {
+      organizationId: ORG_A,
+      uploadedById: world.anna,
+      name: "seeded.pdf",
+    });
+    await prisma.user.delete({ where: { id: world.marek } });
+
+    const runs = await runJob(world.marek, (ctx) => deleteUpload(ctx, file.id));
+
+    expect(runs).toMatchObject([{ status: "completed", error: null }]);
+    expect(await allUploads()).toEqual([]);
+    expect(world.storage.keys()).toEqual([]);
+    expect(delivered).toMatchObject([
+      {
+        name: "uploads.deleted",
+        organizationId: ORG_A,
+        actorUserId: null,
+        payload: { uploadId: file.id },
+      },
+    ]);
+    expect(audited).toMatchObject([
+      {
+        organizationId: ORG_A,
+        actorUserId: null,
+        action: "upload.deleted",
+        entityId: file.id,
+        channel: "SYSTEM",
+      },
+    ]);
+  });
+});
+
 describe("the author of a file saved with an API key", () => {
   it("is nobody, and the audit entry has the key", async () => {
     const id = await inRequestOf(KEY_OF_A, (context) =>

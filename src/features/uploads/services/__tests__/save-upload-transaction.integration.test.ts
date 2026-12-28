@@ -26,7 +26,7 @@ vi.mock("@/modules.data.generated", async (importOriginal) => {
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { runInOrganizationScope } from "@/shared/lib/tenant-scope";
-import { saveUpload } from "../../api";
+import { deleteUpload, saveUpload } from "../../api";
 import type {
   SaveUploadInput,
   SaveUploadResult,
@@ -214,4 +214,40 @@ describe("saveUpload in a transaction that is rolled back", () => {
     expect(await allUploads()).toMatchObject([{ id: FILE_ID }]);
     expect(await storedText(world.storage, KEY)).toBe("%PDF-1.7\nanother file");
   });
+});
+
+describe("a file replaced under its own id in one transaction", () => {
+  it.each([
+    ["the deletion", true],
+    ["the save", false],
+  ])(
+    "is the new file when afterCommit of %s runs first",
+    async (_name, deletionFirst) => {
+      await inRequest(() => saveIn(undefined));
+
+      await inRequest(async () => {
+        const [deleted, saved] = await prisma.$transaction(async (tx) => [
+          await deleteUpload(personOf(world.anna), FILE_ID, { tx }),
+          await saveIn(tx, {
+            fileName: "new.pdf",
+            content: bytesOf(OTHER_INVOICE),
+          }),
+        ]);
+        expect([deleted.ok, saved.ok]).toEqual([true, true]);
+        const results = deletionFirst ? [deleted, saved] : [saved, deleted];
+        for (const result of results) {
+          if (result.ok) {
+            await result.afterCommit();
+          }
+        }
+      });
+
+      expect(await allUploads()).toMatchObject([
+        { id: FILE_ID, fileName: "new.pdf", key: KEY },
+      ]);
+      expect(await storedText(world.storage, KEY)).toBe(
+        "%PDF-1.7\nanother file",
+      );
+    },
+  );
 });

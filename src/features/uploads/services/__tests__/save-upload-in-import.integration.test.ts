@@ -42,6 +42,7 @@ import {
   bytesOf,
   closeStorage,
   INVOICE,
+  openStorage,
   openWorld,
   ORG_A,
   ORG_B,
@@ -178,10 +179,10 @@ describe("saveUpload in a dry run of an import", () => {
   });
 
   it("finds a repeated id", async () => {
-    const report = await importFiles(saveInvoice, {
-      dryRun: true,
-      ids: ["17", "17"],
-    });
+    const report = await importFiles(
+      (tx, ctx) => saveInvoice(tx, ctx, { id: "17" }),
+      { dryRun: true, ids: ["17", "18"] },
+    );
 
     expect(report).toMatchObject({ created: 1, skipped: 1, failure: null });
   });
@@ -267,6 +268,81 @@ describe("saveUpload in a real run of an import", () => {
     expect(await allUploads()).toHaveLength(1);
     expect(world.storage.keys()).toHaveLength(1);
     expect(audited).toHaveLength(1);
+  });
+});
+
+describe("deleteUpload in a real run of an import", () => {
+  class RowFailedError extends Error {
+    name = "RowFailedError";
+  }
+
+  let file: { id: string; key: string };
+  let rowsSeenByStorage: number[];
+  let filesSeenByStep: string[];
+
+  beforeEach(async () => {
+    const memory = world.storage;
+    file = await seedFile(memory, {
+      organizationId: ORG_A,
+      uploadedById: world.anna,
+      name: "seeded.pdf",
+    });
+    rowsSeenByStorage = [];
+    filesSeenByStep = [];
+    openStorage(
+      {
+        delete: async (key) => {
+          rowsSeenByStorage.push(
+            await prisma.upload.count({ where: { organizationId: ORG_A } }),
+          );
+          await memory.delete(key);
+        },
+      },
+      memory,
+    );
+  });
+
+  const deleteFile: Work = async (tx, ctx) => {
+    const deleted = await deleteUpload(ctx.job, file.id, { tx });
+    if (deleted.ok) {
+      await deleted.afterCommit();
+    }
+    filesSeenByStep.push(...world.storage.keys());
+    return "created";
+  };
+
+  it("deletes the file only after the row is committed, when the step calls afterCommit early", async () => {
+    const report = await importFiles(deleteFile, { dryRun: false });
+
+    expect(report).toMatchObject({ created: 1, failure: null });
+    expect(filesSeenByStep).toEqual([file.key]);
+    expect(rowsSeenByStorage).toEqual([0]);
+    expect(await allUploads()).toEqual([]);
+    expect(world.storage.keys()).toEqual([]);
+    expect(audited).toMatchObject([
+      { action: "upload.deleted", entityId: file.id, channel: "SYSTEM" },
+    ]);
+    expect(delivered).toEqual([]);
+  });
+
+  it("keeps the row and the file when the row of the import fails afterwards", async () => {
+    const report = await importFiles(
+      async (tx, ctx, row) => {
+        await deleteFile(tx, ctx, row);
+        throw new RowFailedError();
+      },
+      { dryRun: false },
+    );
+
+    expect(report).toMatchObject({
+      created: 0,
+      failure: { step: "files", row: 1, error: "RowFailedError" },
+    });
+    expect(filesSeenByStep).toEqual([file.key]);
+    expect(rowsSeenByStorage).toEqual([]);
+    expect(await allUploads()).toMatchObject([{ id: file.id }]);
+    expect(world.storage.keys()).toEqual([file.key]);
+    expect(audited).toEqual([]);
   });
 });
 
