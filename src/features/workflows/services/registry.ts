@@ -1,5 +1,14 @@
 import type { RegisteredWorkflow } from "../register";
 
+interface WorkflowsLoader {
+  readonly module: string;
+  readonly value: {
+    readonly load: () => Promise<{
+      readonly workflows: readonly RegisteredWorkflow[];
+    }>;
+  };
+}
+
 interface FeatureWorkflows {
   readonly module: string;
   readonly value: readonly RegisteredWorkflow[];
@@ -29,9 +38,16 @@ function assertUnique(entries: readonly RegisteredWorkflow[]): void {
 export async function registeredWorkflows(): Promise<
   readonly RegisteredWorkflow[]
 > {
-  // WHY: the server registry imports workflows.ts, so it is loaded lazily to keep the import cycle out.
+  // WHY: a workflow definition may import code that loads the server registry, so the registry and
+  // each workflows.ts load here, on the first read, and not while the definition is still loading.
   const registry = await import("@/server-registry.generated");
-  const features: readonly FeatureWorkflows[] = registry.moduleWorkflows;
+  const loaders: readonly WorkflowsLoader[] = registry.moduleWorkflows;
+  const features: readonly FeatureWorkflows[] = await Promise.all(
+    loaders.map(async ({ module, value }) => ({
+      module,
+      value: (await value.load()).workflows,
+    })),
+  );
   assertOwners(features);
   const entries = features.flatMap(({ value }) => value);
   assertUnique(entries);

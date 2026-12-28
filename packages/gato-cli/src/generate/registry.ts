@@ -448,10 +448,6 @@ export function renderRegistry(
       (m) =>
         `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`,
     ),
-    ...withWorkflows.map(
-      (m) =>
-        `import { workflows as ${identifier(m.name, "Workflows")} } from "@/features/${m.name}/workflows";`,
-    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -506,7 +502,9 @@ export function renderRegistry(
     ),
     enabledModuleList(
       "moduleWorkflows",
-      withWorkflows.map((m) => entry(m, identifier(m.name, "Workflows"))),
+      withWorkflows.map((m) =>
+        entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`),
+      ),
     ),
     ...messageBlock(modules, locales, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",

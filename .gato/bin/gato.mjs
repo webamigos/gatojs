@@ -21861,9 +21861,6 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ...withSignupServer.map(
       (m) => `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`
     ),
-    ...withWorkflows.map(
-      (m) => `import { workflows as ${identifier(m.name, "Workflows")} } from "@/features/${m.name}/workflows";`
-    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -21918,7 +21915,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ),
     enabledModuleList(
       "moduleWorkflows",
-      withWorkflows.map((m) => entry(m, identifier(m.name, "Workflows")))
+      withWorkflows.map(
+        (m) => entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`)
+      )
     ),
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
@@ -22946,6 +22945,22 @@ async function detectAuth(base, name) {
   }
   return { hasAuth: true, hasAuthPlugins };
 }
+async function exportsWorkflows(base) {
+  const source = await readIfExists4(join10(base, "workflows.ts"));
+  return source !== null && exportsValue(tokenize(source), "workflows");
+}
+async function unregisteredWorkflowsNotes(projectDir2, features) {
+  const notes = [];
+  for (const { name, hasWorkflows } of features) {
+    const file2 = `src/features/${name}/workflows.ts`;
+    if (!hasWorkflows && await exists2(join10(projectDir2, file2))) {
+      notes.push(
+        `${file2} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`
+      );
+    }
+  }
+  return notes;
+}
 async function detectFeature(projectDir2, name, version2, configuredLocales) {
   const base = join10(projectDir2, "src", "features", name);
   const locales2 = [];
@@ -22976,7 +22991,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasMailTransport: await exists2(join10(base, "mail-transport.ts")),
     hasSignup: await exists2(join10(base, "signup.ts")),
     hasSignupServer: await exists2(join10(base, "signup.server.ts")),
-    hasWorkflows: await exists2(join10(base, "workflows.ts")),
+    hasWorkflows: await exportsWorkflows(base),
     version: version2,
     hasComponents: await exists2(join10(base, "components.ts")),
     locales: locales2
@@ -23104,7 +23119,10 @@ async function generate(projectDir2) {
   return {
     changed: changed.map((p) => p.file),
     skillLinks,
-    notes: navIcons.notes
+    notes: [
+      ...navIcons.notes,
+      ...await unregisteredWorkflowsNotes(projectDir2, features)
+    ]
   };
 }
 
