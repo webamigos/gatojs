@@ -14,6 +14,7 @@
     "src/shared/lib/auth/require-module-access.ts",
     "src/shared/lib/auth/two-factor-unlink.ts",
     "src/shared/lib/import/run-import.ts",
+    "scripts/lib/admin-import-users*.ts",
     "!**/__tests__/**"
   ],
   "ignorePatterns": [
