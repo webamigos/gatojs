@@ -124,7 +124,7 @@ vi.mock("@/server-registry.generated", async () => ({
 const DATABASE = "postgresql://first.example.com:5432/app";
 const TARGET = "first.example.com:5432/app";
 const USAGE =
-  "Usage: --file <json> --organization <slug> --actor <email> [--allow-owners] [--map <file>] [--target <host>:<port>/<database>] [--apply]";
+  "Usage: --file <json> --organization <slug> --actor <email> [--allow-owners] [--add-memberships] [--map <file>] [--target <host>:<port>/<database>] [--apply]";
 
 const SALT = "00112233445566778899aabbccddeeff";
 const KEY = SALT.repeat(4);
@@ -174,6 +174,7 @@ async function check(content: unknown, allowOwners = false) {
     organizationSlug: "acme",
     actorEmail: "admin@example.com",
     allowOwners,
+    addMemberships: false,
     dryRun: true,
   });
 }
@@ -226,6 +227,7 @@ describe("a file of people", () => {
       roles: { member: 2 },
       owners: [],
       stillBlockedEmails: [],
+      notMembers: [],
       problems: [],
       users: {
         "17": "958d883a-554d-531e-b6ec-d4f15fbbf01c",
@@ -243,6 +245,7 @@ describe("a file of people", () => {
     ["no source", { users: [MAREK] }],
     ["an empty source", { source: "", users: [MAREK] }],
     ["no people", { source: "old-app" }],
+    ["an empty list of people", { source: "old-app", users: [] }],
     ["an object of people", { source: "old-app", users: { "18": MAREK } }],
     [
       "an unknown key",
@@ -279,6 +282,13 @@ describe("a row", () => {
 
     expect(placesOf(report)).toEqual([{ row: 2, field: key }]);
     expect(report).toMatchObject({ created: 0, users: {} });
+  });
+
+  it("without a creation date is accepted", async () => {
+    await expect(checkRows(without("createdAt"))).resolves.toMatchObject({
+      created: 1,
+      problems: [],
+    });
   });
 
   it.each<[string, string, unknown]>([
@@ -377,6 +387,19 @@ describe("a row of an owner", () => {
 
     expect(placesOf(report)).toEqual([{ row: 2, field: "role" }]);
     expect(report).toMatchObject({ created: 0, owners: [], users: {} });
+  });
+
+  it("is a problem without allowOwners also for a blocked person", async () => {
+    const report = await check(
+      {
+        source: "old-app",
+        users: [MAREK, { ...ANNA, role: "owner", status: "blocked" }],
+      },
+      false,
+    );
+
+    expect(placesOf(report)).toEqual([{ row: 2, field: "role" }]);
+    expect(report).toMatchObject({ created: 0, users: {} });
   });
 
   it("is listed by email with allowOwners", async () => {

@@ -11,6 +11,7 @@ import { emitEvent } from "@/shared/lib/events";
 import type { AnyDomainEvent } from "@/shared/lib/events/define-events";
 import {
   audited,
+  auditProbe,
   delivered,
   enqueued,
   recordInTheRealRegistry,
@@ -22,6 +23,7 @@ import { createUser, resetDatabase } from "@/test/integration/database";
 import { rowsOfOrganization } from "@/test/integration/organization-rows";
 import {
   accountTables,
+  addToOrganization,
   ANNA,
   ANNA_ID,
   CORRECT_HORSE_HASH,
@@ -109,6 +111,7 @@ describe("importPeople with a first file", () => {
       roles: { owner: 1, member: 1 },
       owners: ["anna@example.com"],
       stillBlockedEmails: [],
+      notMembers: [],
       problems: [],
       users: {
         "17": "958d883a-554d-531e-b6ec-d4f15fbbf01c",
@@ -211,6 +214,30 @@ describe("importPeople with a first file", () => {
     ).toEqual({ email: "anna@example.com" });
   });
 
+  it("gives a person without a creation date the time of the import", async () => {
+    const { createdAt: _left, ...row } = MAREK;
+
+    await importFile(peopleFile(row));
+
+    const { createdAt } = await prisma.user.findUniqueOrThrow({
+      where: { id: MAREK_ID },
+      select: { createdAt: true },
+    });
+    expect(Math.abs(Date.now() - createdAt.getTime())).toBeLessThan(60_000);
+  });
+
+  it("does not list a blocked owner among the owners", async () => {
+    await expect(
+      importFile(peopleFile(ANNA, { ...PIOTR_BLOCKED, role: "owner" })),
+    ).resolves.toMatchObject({
+      created: 2,
+      owners: ["anna@example.com"],
+      roles: { owner: 1 },
+      problems: [],
+    });
+    expect(await membershipsOf(PIOTR_ID)).toEqual([]);
+  });
+
   it("gives the same source id of another app another account", async () => {
     await importFile(peopleFile(ANNA));
 
@@ -242,6 +269,7 @@ describe("importPeople as a dry run", () => {
       roles: { owner: 1, member: 1 },
       owners: ["anna@example.com"],
       stillBlockedEmails: [],
+      notMembers: [],
       problems: [],
       users: {
         "17": "958d883a-554d-531e-b6ec-d4f15fbbf01c",
@@ -378,12 +406,6 @@ describe("the organization and the person who runs importPeople", () => {
     return id;
   }
 
-  async function memberOfA(userId: string, role: string): Promise<void> {
-    await prisma.member.create({
-      data: { organizationId: ORG_A, userId, role },
-    });
-  }
-
   it.each([true, false])(
     "are refused for an unknown organization (dry run: %s)",
     async (dryRun) => {
@@ -415,7 +437,7 @@ describe("the organization and the person who runs importPeople", () => {
       "a member",
       async () => {
         const { id } = await createUser({ email: "clerk@example.com" });
-        await memberOfA(id, "member");
+        await addToOrganization(ORG_A, id, "member");
       },
       "clerk@example.com",
     ],
@@ -423,7 +445,7 @@ describe("the organization and the person who runs importPeople", () => {
       "an administrator of the organization",
       async () => {
         const { id } = await createUser({ email: "lead@example.com" });
-        await memberOfA(id, "admin");
+        await addToOrganization(ORG_A, id, "admin");
       },
       "lead@example.com",
     ],
@@ -445,7 +467,11 @@ describe("the organization and the person who runs importPeople", () => {
     [
       "a suspended owner",
       async () => {
-        await memberOfA(await banned("former@example.com", "user"), "owner");
+        await addToOrganization(
+          ORG_A,
+          await banned("former@example.com", "user"),
+          "owner",
+        );
       },
       "former@example.com",
     ],
@@ -534,6 +560,30 @@ describe("the traces of importPeople", () => {
         },
       ]),
     );
+  });
+
+  it("of one person are written when that person is complete and the next one does not exist yet", async () => {
+    const membersAtEachEntry: string[][] = [];
+    const usersAtEachEntry: string[][] = [];
+    auditProbe.beforeRecord = async () => {
+      const users = await prisma.user.findMany({
+        where: { id: { in: [ANNA_ID, MAREK_ID] } },
+        orderBy: { email: "asc" },
+        select: { email: true, members: { select: { role: true } } },
+      });
+      usersAtEachEntry.push(users.map(({ email }) => email));
+      membersAtEachEntry.push(
+        users.flatMap(({ members }) => members.map(({ role }) => role)),
+      );
+    };
+
+    await importFile(peopleFile(ANNA, MAREK));
+
+    expect(usersAtEachEntry).toEqual([
+      ["anna@example.com"],
+      ["anna@example.com", "marek@example.com"],
+    ]);
+    expect(membersAtEachEntry).toEqual([["owner"], ["owner", "member"]]);
   });
 
   it("are no mail, no event and no job", async () => {

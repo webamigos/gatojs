@@ -99,6 +99,7 @@ describe("admin:import-users without --apply", () => {
         "skipped: 0",
         "blocked: 0",
         "stillBlocked: 0",
+        "notMembers: 0",
       ]),
     );
     expect(logged).toContainEqual(expect.stringMatching(/\bmember\b.*\b1\b/));
@@ -205,6 +206,34 @@ describe("admin:import-users with --apply", () => {
     ).toBe(1);
   });
 
+  it("names the people without a membership and the flag that adds them, and ends with 0", async () => {
+    await run(peopleFile(MAREK), ...APPLY);
+    await prisma.member.deleteMany({ where: { userId: MAREK_ID } });
+    const before = await accountTables();
+    logged = [];
+
+    await expect(run(peopleFile(MAREK), ...APPLY)).resolves.toBe(0);
+
+    expect(logged).toContain("notMembers: 1");
+    expect(shown()).toContain("marek@example.com");
+    expect(shown()).toContain("--add-memberships");
+    expect(await accountTables()).toEqual(before);
+  });
+
+  it("adds the people without a membership with --add-memberships", async () => {
+    await run(peopleFile(MAREK), ...APPLY);
+    await prisma.member.deleteMany({ where: { userId: MAREK_ID } });
+    logged = [];
+
+    await expect(
+      run(peopleFile(MAREK), "--add-memberships", ...APPLY),
+    ).resolves.toBe(0);
+
+    expect(logged).toContain("finished: 1");
+    expect(logged).toContain("notMembers: 0");
+    expect(await prisma.member.count({ where: { userId: MAREK_ID } })).toBe(1);
+  });
+
   it.each([
     ["an unknown organization", ["--organization", "gamma"]],
     ["a person who may not import", ["--actor", "celina@example.com"]],
@@ -281,6 +310,39 @@ describe("the --map file of admin:import-users", () => {
     ).resolves.toBe(1);
 
     expect(fs.existsSync(mapFile())).toBe(false);
+  });
+
+  it.each([
+    ["in a folder that does not exist", () => ["missing", "users.json"]],
+    ["that is a folder", () => ["."]],
+  ])("%s stops the run before anybody is created", async (_name, parts) => {
+    const before = await accountTables();
+    const map = path.join(directory, ...parts());
+
+    await expect(run(peopleFile(MAREK), "--map", map, ...APPLY)).resolves.toBe(
+      1,
+    );
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("--map");
+    expect(await accountTables()).toEqual(before);
+  });
+
+  it("stays as it was when the person may not import", async () => {
+    fs.writeFileSync(mapFile(), '{"1":"kept"}');
+
+    await expect(
+      run(
+        peopleFile(MAREK),
+        "--actor",
+        "celina@example.com",
+        "--map",
+        mapFile(),
+        ...APPLY,
+      ),
+    ).resolves.toBe(1);
+
+    expect(fs.readFileSync(mapFile(), "utf8")).toBe('{"1":"kept"}');
   });
 
   it("stays as it was when a row has a problem", async () => {

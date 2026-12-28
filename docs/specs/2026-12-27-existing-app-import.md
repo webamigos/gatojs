@@ -81,7 +81,7 @@ A script, `npm run admin:import-users`, in `scripts/admin-import-users.ts` with 
 }
 ```
 
-`status`, `emailVerified` and `role` are required and have no default. A missing `status` must never mean "active".
+`status`, `emailVerified` and `role` are required and have no default. A missing `status` must never mean "active". Only `passwordHash` and `createdAt` may be left out. Without `createdAt` the account gets the time of the import. An empty list of users is a problem of the file.
 
 Alternatives: (b) the import runner of D5 for people too: an organization job may not write User rows, and that rule should stay; (c) a page for administrators: hashes would pass through a browser; (d) only a guide with SQL: it goes around the gate.
 
@@ -95,8 +95,10 @@ The script creates each person with `auth.api.createUser`, the path that ADR-104
 
 - The shape has no key for a global role. A row with `globalRole` or another unknown key is refused.
 - `role` is an organization role that the project declares. `admin`, `superadmin` as a global role cannot be expressed. The organization role `admin` can, and the dry run counts people per role.
-- `owner` is refused unless the operator adds `--allow-owners`. The dry run then lists each owner by email.
+- `owner` is refused unless the operator adds `--allow-owners`, also in a row with `status: "blocked"`. The dry run then lists each active owner by email.
 - `--actor <email>` is required and must be an active administrator of the app or an owner of the organization. The audit entries name that person.
+- An owner may not block a person who is also a member of another organization. That needs an active administrator of the app. Nobody can block a global administrator or the person who runs the import with a file. Each of these is a problem of the row.
+- The audit entry `user.imported` is written right after the person is complete, also for a person whom a later run finishes. A person blocked by a later file gets `user.suspended`.
 
 A superadmin is still made only with `admin:create --role superadmin`.
 
@@ -127,14 +129,18 @@ Decided by:
 | In the file       | In the app                                     | Result                                          |
 | ----------------- | ---------------------------------------------- | ----------------------------------------------- |
 | active            | nobody                                         | created, then the hash, and the membership last |
-| active            | imported before, unfinished                    | finished                                        |
+| active            | imported before, not a member                  | listed, not changed                             |
+| active            | the same, with `--add-memberships`             | finished: hash if none, then membership         |
 | active            | imported before, member                        | skipped, nothing changes, also not the role     |
 | active            | imported before, blocked                       | stays blocked, reported                         |
+| active            | imported before, its suspension has ended      | as a person who is not blocked                  |
 | blocked           | nobody                                         | created blocked                                 |
 | blocked           | imported before, active                        | blocked, sessions ended                         |
+| blocked           | imported before, suspended with an end date    | blocked without an end date, sessions ended     |
+| blocked           | imported before, blocked without an end date   | skipped                                         |
 | active or blocked | an account with this email that no import made | a problem, the run stops                        |
 
-"Imported before" means that the account has the id of D6. The import never unblocks a person. All rows are checked first: with one problem in the file, nothing is written, and all problems are printed with their row numbers. Two rows with the same email after lowercasing are a problem.
+"Imported before" means that the account has the id of D6. The import never unblocks a person. A person who was removed from the organization in the app looks the same as a person whose import was interrupted. So the import adds nobody by itself: the report lists the emails, and `--add-memberships` adds these people. The same flag is needed for a second organization. All rows are checked first: with one problem in the file, nothing is written, and all problems are printed with their row numbers. Two rows with the same email after lowercasing are a problem.
 
 Alternatives: (b) leave out blocked people always: with open sign-up, a former employee could register the same address again; (c) join an existing account with the same email: the file would give access to an account it does not own.
 

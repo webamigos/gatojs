@@ -76,6 +76,7 @@ async function importUsers(...users: unknown[]) {
     organizationSlug: "acme",
     actorEmail: "admin@example.com",
     allowOwners: true,
+    addMemberships: false,
     dryRun: false,
   });
 }

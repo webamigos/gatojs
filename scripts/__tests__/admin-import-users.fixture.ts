@@ -106,6 +106,14 @@ export async function membershipsOf(userId: string) {
   });
 }
 
+export async function addToOrganization(
+  organizationId: string,
+  userId: string,
+  role: string,
+): Promise<void> {
+  await prisma.member.create({ data: { organizationId, userId, role } });
+}
+
 export async function credentialsOf(userId: string) {
   return prisma.account.findMany({
     where: { userId },
@@ -117,6 +125,7 @@ export interface PeopleRun {
   organizationSlug?: string;
   actorEmail?: string;
   allowOwners?: boolean;
+  addMemberships?: boolean;
   dryRun?: boolean;
 }
 
@@ -127,6 +136,7 @@ export async function importFile(content: unknown, run: PeopleRun = {}) {
     organizationSlug: "acme",
     actorEmail: "olga@example.com",
     allowOwners: true,
+    addMemberships: false,
     dryRun: false,
     ...run,
   });
