@@ -648,6 +648,23 @@ describe("the traces of importPeople", () => {
     expect(importSeenBySubscriber).toEqual([false]);
   });
 
+  it("come after the suspension is saved, so a subscriber reads it", async () => {
+    await importFile(peopleFile(MAREK));
+    const seen: unknown[] = [];
+    subscriberProbe.run = async () => {
+      seen.push(
+        await prisma.user.findUnique({
+          where: { id: MAREK_ID },
+          select: { banned: true },
+        }),
+      );
+    };
+
+    await importFile(peopleFile({ ...MAREK, status: "blocked" }));
+
+    expect(seen).toEqual([{ banned: true }]);
+  });
+
   it("would be visible to this test, because the same event outside an import is delivered", async () => {
     await emitEvent(
       { organizationId: ORG_A, actorUserId: null },

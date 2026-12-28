@@ -53,7 +53,14 @@ describe("importPeople in a project with passwords switched off", () => {
 
     expect(report).toMatchObject({
       created: 0,
-      problems: [{ row: 2, field: "passwordHash" }],
+      problems: [
+        {
+          row: 2,
+          field: "passwordHash",
+          message:
+            "passwords are switched off in this project, so leave it out",
+        },
+      ],
       users: {},
     });
     expect(JSON.stringify(report)).not.toContain(CORRECT_HORSE_HASH);

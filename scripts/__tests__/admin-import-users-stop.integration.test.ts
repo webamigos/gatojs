@@ -163,6 +163,120 @@ describe("an import that gets a stop signal while it writes the second person of
   );
 });
 
+describe("importPeopleCommand that gets a stop signal", () => {
+  const SIGNALS = ["SIGINT", "SIGTERM"] as const;
+  let paused: PausedWrite;
+
+  beforeEach(async () => {
+    paused = await pauseWriteFor("members", "user_id", MAREK_ID);
+  });
+
+  afterEach(async () => {
+    await paused.remove();
+  });
+
+  it.each(SIGNALS)(
+    "stops after the current person, says how many are done, and listens no more (%s)",
+    async (signal) => {
+      const before = SIGNALS.map((name) => process.listeners(name));
+      const others = new Set<unknown>(process.listeners(signal));
+      const running = run(
+        argumentsFor(
+          peopleFile(ANNA, MAREK_WITH_HASH, ZOFIA),
+          "--map",
+          path.join(directory, "users.json"),
+        ),
+      );
+      await paused.reached();
+      const added = process
+        .listeners(signal)
+        .filter((listener) => !others.has(listener));
+
+      expect(added).toHaveLength(1);
+      added.forEach((listener) => listener(signal));
+      added.forEach((listener) => listener(signal));
+      await paused.goOn();
+
+      await expect(running).resolves.toBe(1);
+      expect(logged).toEqual([
+        `Database: ${host}${pathname}`,
+        "Import",
+        "Stopping after the current person...",
+      ]);
+      expect(errors).toEqual([
+        "Stopped: 2 of 3 people are done, and each of them is complete. Run the same command again to continue. It skips the people who are done.",
+      ]);
+      expect(await importedEmails()).toEqual([
+        "anna@example.com",
+        "marek@example.com",
+      ]);
+      expect(fs.readdirSync(directory)).toEqual(["people.json"]);
+      expect(SIGNALS.map((name) => process.listeners(name))).toEqual(before);
+    },
+  );
+});
+
+describe("the last lines of an import", () => {
+  const COUNTS_OF_ONE = [
+    "created: 1",
+    "createdBlocked: 0",
+    "finished: 0",
+    "skipped: 0",
+    "blocked: 0",
+    "stillBlocked: 0",
+    "notMembers: 0",
+    "new members with the role member: 1",
+  ];
+
+  it("are the counts without --map", async () => {
+    await expect(run(argumentsFor(peopleFile(MAREK_WITH_HASH)))).resolves.toBe(
+      0,
+    );
+
+    expect(logged).toEqual([
+      `Database: ${host}${pathname}`,
+      "Import",
+      ...COUNTS_OF_ONE,
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it("name the file of --map, and no draft of it stays", async () => {
+    await expect(
+      run(
+        argumentsFor(
+          peopleFile(MAREK_WITH_HASH),
+          "--map",
+          path.join(directory, "users.json"),
+        ),
+      ),
+    ).resolves.toBe(0);
+
+    expect(logged.at(-1)).toBe(
+      "The file of --map has the new id of every person.",
+    );
+    expect(fs.readdirSync(directory)).toEqual(["people.json", "users.json"]);
+  });
+
+  it("say that the people are saved when the file of --map cannot be written then", async () => {
+    const map = path.join(directory, "users.json");
+    auditProbe.beforeRecord = async () => {
+      fs.mkdirSync(map);
+    };
+
+    await expect(
+      run(argumentsFor(peopleFile(MAREK_WITH_HASH), "--map", map)),
+    ).resolves.toBe(1);
+
+    expect(errors).toEqual([
+      "The people are saved, but the file of --map could not be written. Run the same command again: it skips the saved people and writes the file.",
+    ]);
+    expect(await importedEmails()).toEqual(["marek@example.com"]);
+    expect(fs.readdirSync(directory)).toEqual(["people.json", "users.json"]);
+    expect(fs.readdirSync(map)).toEqual([]);
+  });
+});
+
 describe("an import whose audit entry cannot be written", () => {
   it("saves the people, says that an entry is missing and ends with 1", async () => {
     let calls = 0;
@@ -179,7 +293,9 @@ describe("an import whose audit entry cannot be written", () => {
 
     expect(audited).toHaveLength(1);
     expect(logged).toContain("created: 2");
-    expect(errors).toContainEqual(expect.stringMatching(/audit/i));
+    expect(errors).toEqual([
+      "Row 1: the person is saved, but the audit entry could not be written (Error). Another run does not write it, so note it down.",
+    ]);
     expect([...logged, ...errors].join("\n")).not.toContain("Confidential");
     expect(await importedEmails()).toEqual([
       "anna@example.com",

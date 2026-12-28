@@ -29,6 +29,7 @@ const database = vi.hoisted(() => {
     timezone: null,
   };
   const calls: string[] = [];
+  const queries: string[] = [];
   const failure: { current: Error | null } = { current: null };
   const rowsByModel: Record<string, { row: object; known: string[] }> = {
     user: { row: actor, known: [actor.email, actor.id] },
@@ -44,6 +45,7 @@ const database = vi.hoisted(() => {
       throw failure.current;
     }
     const asked = JSON.stringify(query ?? {});
+    queries.push(asked);
     const stored = rowsByModel[model];
     const found = stored?.known.some((text) => asked.includes(text))
       ? [stored.row]
@@ -90,7 +92,7 @@ const database = vi.hoisted(() => {
       },
     },
   );
-  return { calls, client, failure };
+  return { calls, client, failure, queries };
 });
 
 vi.mock("@prisma/adapter-pg", () => ({
@@ -207,6 +209,7 @@ beforeAll(async () => {
 beforeEach(() => {
   stubServerEnv(DATABASE);
   database.calls.length = 0;
+  database.queries.length = 0;
   database.failure.current = null;
 });
 
@@ -383,6 +386,67 @@ describe("a row", () => {
   });
 });
 
+describe("the creation date of a person", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-01-01T00:00:00.000Z"),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    "1970-01-01T00:00:00.000Z",
+    "1970-01-01T02:00:00+02:00",
+    "2024-04-02T11:30:00.000+02:00",
+    "2026-01-01T00:00:00.000Z",
+  ])("can be %s", async (createdAt) => {
+    await expect(checkRows({ ...MAREK, createdAt })).resolves.toMatchObject({
+      created: 1,
+      problems: [],
+    });
+  });
+
+  it.each([
+    "1969-12-31T23:59:59.999Z",
+    "1970-01-01T00:00:00+02:00",
+    "2026-01-01T00:00:00.001Z",
+    "2026-01-01T00:00:00-02:00",
+  ])("cannot be %s", async (createdAt) => {
+    await expect(checkRows({ ...MAREK, createdAt })).resolves.toMatchObject({
+      created: 0,
+      problems: [
+        { row: 1, field: "createdAt", message: "must be between 1970 and now" },
+      ],
+    });
+  });
+});
+
+describe("a file of 1001 people", () => {
+  it("asks the database about each person once", async () => {
+    const users = Array.from({ length: 1001 }, (_, index) => ({
+      ...MAREK,
+      sourceId: `old-${index}`,
+      email: `old-${index}@example.com`,
+    }));
+
+    await expect(checkRows(...users)).resolves.toMatchObject({ created: 1001 });
+
+    const asked = database.queries.join("\n");
+    for (const email of [
+      "old-0@example.com",
+      "old-499@example.com",
+      "old-500@example.com",
+      "old-1000@example.com",
+    ]) {
+      expect(asked.split(`"${email}"`)).toHaveLength(2);
+    }
+  });
+});
+
 describe("a row of an owner", () => {
   const file = {
     source: "old-app",
@@ -502,6 +566,16 @@ describe("two rows of one person", () => {
     expect(report).toMatchObject({ created: 0, users: {} });
   });
 
+  it("are two people when only the letters of the source id differ", async () => {
+    const report = await checkRows(
+      { ...MAREK, sourceId: "Ab" },
+      { ...ANNA, sourceId: "aB" },
+    );
+
+    expect(report).toMatchObject({ created: 2, problems: [] });
+    expect(Object.keys(report.users)).toEqual(["Ab", "aB"]);
+  });
+
   test.prop([fc.array(fc.boolean(), { minLength: 16, maxLength: 16 })])(
     "are found for any letters in the email",
     async (capitals) => {
@@ -570,6 +644,7 @@ describe("admin:import-users", () => {
       ["--file", MISSING_FILE, "--actor", "admin@example.com"],
     ],
     ["no --actor", ["--file", MISSING_FILE, "--organization", "acme"]],
+    ["an empty --map", [...who(MISSING_FILE), "--map", ""]],
     ["an unknown flag", [...who(MISSING_FILE), "--yes"]],
     ["a word that is no flag", [...who(MISSING_FILE), "now"]],
   ])("shows the usage and ends with 1 for %s", async (_name, argv) => {
@@ -639,6 +714,161 @@ describe("admin:import-users", () => {
 
     expect(output).toContain("Database: first.example.com:5432/app");
     expect(output).toContain("created: 1");
+  });
+
+  const DRY_RUN = [
+    "Database: first.example.com:5432/app",
+    "Dry run: nothing is saved without --apply",
+  ];
+
+  function person(number: number, changes: object) {
+    return {
+      ...MAREK,
+      sourceId: `p-${number}`,
+      email: `p-${number}@example.com`,
+      ...changes,
+    };
+  }
+
+  it("prints these lines and no others for a good file", async () => {
+    const file = fileWith(
+      JSON.stringify({ source: "old-app", users: [MAREK] }),
+    );
+
+    await expect(run(who(file))).resolves.toBe(0);
+
+    expect(output).toEqual([
+      ...DRY_RUN,
+      "created: 1",
+      "createdBlocked: 0",
+      "finished: 0",
+      "skipped: 0",
+      "blocked: 0",
+      "stillBlocked: 0",
+      "notMembers: 0",
+      "new members with the role member: 1",
+      "Nothing was saved. To import, run the same command with --apply --target first.example.com:5432/app",
+    ]);
+  });
+
+  it("prints what is wrong with every row, in the order of the rows", async () => {
+    const file = fileWith(
+      JSON.stringify({
+        source: "old-app",
+        users: [
+          MAREK,
+          person(2, { sourceId: " 17" }),
+          person(3, { email: "not-an-address" }),
+          person(4, { email: `${"a".repeat(243)}@example.com` }),
+          person(5, { name: "" }),
+          person(6, { status: "deleted" }),
+          person(7, { emailVerified: "true" }),
+          person(8, { role: 5 }),
+          person(9, { role: "superadmin" }),
+          person(10, { role: "owner" }),
+          person(11, { passwordHash: `0${HASH}` }),
+          person(12, { passwordHash: `${HASH}0` }),
+          person(13, { createdAt: "yesterday" }),
+          person(14, { createdAt: "2099-01-01T00:00:00.000Z" }),
+          null,
+          person(16, {
+            old_Pin2: 1,
+            "4711Secret": 1,
+            "old pin": 1,
+            ["k".repeat(40)]: 1,
+            ["k".repeat(41)]: 1,
+          }),
+          person(17, { email: "" }),
+          person(18, { email: "" }),
+          person(19, { email: "MAREK@Example.com" }),
+          person(20, { sourceId: "18" }),
+          person(21, { email: "strasse@example.com" }),
+          person(22, { email: "stra\u00dfe@example.com" }),
+          person(23, { email: `${"a".repeat(242)}@example.com` }),
+        ],
+      }),
+    );
+
+    await expect(run(who(file))).resolves.toBe(1);
+
+    expect(output).toEqual([
+      ...DRY_RUN,
+      "row 2, sourceId: must be a text that is not empty, without spaces at either end",
+      "row 3, email: must be an email address",
+      "row 4, email: is longer than 254 characters",
+      "row 5, name: must be a text of 1 to 100 characters without line breaks and control characters",
+      'row 6, status: must be "active" or "blocked"',
+      "row 7, emailVerified: must be true or false",
+      "row 8, role: must be a text",
+      "row 9, role: must be a role of an organization: owner, admin, member",
+      "row 10, role: an owner is imported only with --allow-owners",
+      "row 11, passwordHash: must be a hash made by better-auth: 32 and 128 characters 0-9 and a-f with a colon between them. Leave it out, and the person uses Forgot password",
+      "row 12, passwordHash: must be a hash made by better-auth: 32 and 128 characters 0-9 and a-f with a colon between them. Leave it out, and the person uses Forgot password",
+      "row 13, createdAt: must be a date and time such as 2024-03-01T08:00:00.000Z",
+      "row 14, createdAt: must be between 1970 and now",
+      "row 15: must be an object",
+      "row 16: unknown key: old_Pin2, (not shown), (not shown), kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk, (not shown)",
+      "row 17, email: must be an email address",
+      "row 18, email: must be an email address",
+      "row 19, email: the same as in row 1",
+      "row 20, sourceId: the same as in row 1",
+      "row 22, email: must be an email address",
+      "Problems: 20. Nobody was imported. Correct the file and run the command again.",
+    ]);
+  });
+
+  it.each<[string, unknown, string]>([
+    ["null", null, "the file: must be an object with source and users"],
+    [
+      "a source with a space at the end",
+      { source: "old-app ", users: [MAREK] },
+      "the file, source: must be the name of the old app, without spaces at either end",
+    ],
+    [
+      "an object of people",
+      { source: "old-app", users: { "18": MAREK } },
+      "the file, users: must be a list of people",
+    ],
+    [
+      "an empty list of people",
+      { source: "old-app", users: [] },
+      "the file, users: must have at least one person",
+    ],
+    [
+      "an unknown key",
+      { source: "old-app", users: [MAREK], organization: "acme" },
+      "the file: unknown key: organization",
+    ],
+  ])("says what is wrong with a file with %s", async (_name, content, line) => {
+    await expect(run(who(fileWith(JSON.stringify(content))))).resolves.toBe(1);
+
+    expect(output).toEqual([
+      ...DRY_RUN,
+      line,
+      "Problems: 1. Nobody was imported. Correct the file and run the command again.",
+    ]);
+  });
+
+  it.each([
+    ["is not JSON", () => fileWith("Confidential 4711")],
+    ["does not exist", () => MISSING_FILE],
+  ])("says that a file that %s cannot be read", async (_name, file) => {
+    await expect(run(who(file()))).resolves.toBe(1);
+
+    expect(output).toEqual([
+      ...DRY_RUN,
+      "--file must name a JSON file that can be read. Nobody was imported.",
+    ]);
+  });
+
+  it("names only the kind of an error of the database", async () => {
+    database.failure.current = new TypeError("Confidential 4711 of Marek Lis");
+
+    await expect(
+      run(who(fileWith(JSON.stringify({ source: "old-app", users: [MAREK] })))),
+    ).resolves.toBe(1);
+
+    expect(output).toEqual([...DRY_RUN, "The import failed: TypeError"]);
   });
 
   it("counts 2000 new blocked people apart from the active ones, without lines of progress in a dry run", async () => {
@@ -722,5 +952,71 @@ describe("admin:import-users", () => {
     expect(scripts["admin:import-users"]).toBe(
       "tsx scripts/admin-import-users.ts",
     );
+  });
+});
+
+describe("the printed report", () => {
+  it("names the people of every list and the rows", async () => {
+    const { reportLines } = await import("../admin-import-users-output");
+
+    expect(
+      reportLines({
+        created: 3,
+        createdBlocked: 1,
+        finished: 1,
+        skipped: 2,
+        blocked: 1,
+        stillBlocked: 1,
+        roles: { owner: 2, member: 2 },
+        owners: ["anna@example.com", "celina@example.com"],
+        finishedEmails: ["marek@example.com"],
+        blockedEmails: ["piotr@example.com"],
+        stillBlockedEmails: ["zofia@example.com"],
+        notMembers: ["eve@example.com"],
+        hashesIgnored: [4],
+        otherEmails: [5, 7],
+        problems: [],
+        users: {},
+      }),
+    ).toEqual([
+      "created: 3",
+      "createdBlocked: 1",
+      "finished: 1",
+      "skipped: 2",
+      "blocked: 1",
+      "stillBlocked: 1",
+      "notMembers: 1",
+      "new members with the role owner: 2",
+      "new members with the role member: 2",
+      "New owners of the organization:",
+      "  anna@example.com",
+      "  celina@example.com",
+      "finished: these people had an account, and this file adds them to the organization:",
+      "  marek@example.com",
+      "blocked: these people had an account, and this file blocks it:",
+      "  piotr@example.com",
+      "stillBlocked: these people stay blocked. An import never unblocks a person, do it in the app:",
+      "  zofia@example.com",
+      "notMembers: these people have an account, but are not members of this organization. Nothing changes for them without --add-memberships:",
+      "  eve@example.com",
+      "Row 4: the password hash is not used, because the account is in use already. The person signs in as before or uses Forgot password.",
+      "Rows 5, 7: the account has another email in the app than the file. Nothing changes for it. Check that it is the same person.",
+    ]);
+  });
+
+  it("names each reason of the missing audit entries once", async () => {
+    const { lostAuditLines } = await import("../admin-import-users-output");
+
+    expect(
+      lostAuditLines(
+        new Map([
+          [1, "Error"],
+          [3, "TypeError"],
+          [4, "Error"],
+        ]),
+      ),
+    ).toEqual([
+      "Rows 1, 3, 4: the person is saved, but the audit entry could not be written (Error, TypeError). Another run does not write it, so note it down.",
+    ]);
   });
 });
