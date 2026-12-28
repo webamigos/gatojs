@@ -265,7 +265,9 @@ Seams:
 - The credential account: `providerId: "credential"`, `accountId` equal to the user id, `password` equal to the hash.
 - `src/shared/lib/auth/role-assignment.ts`, `role-catalog.ts`: declared roles.
 - `src/shared/lib/auth/user-sessions.ts`: ends sessions.
-- Audit: one entry `user.imported` per person, with the role and the status, without the hash and the email.
+- Audit: one entry `user.imported` per person, with the role and the status in `newData`, without the hash and the email. It is written right after the person is complete. A person blocked by a later file gets `user.suspended`, as in the app.
+- `addMemberships` (`--add-memberships`) and the report field `notMembers`: emails of imported people who are not members of this organization.
+- More report fields: `createdBlocked`, `finishedEmails`, `blockedEmails`, and the row numbers `hashesIgnored` and `otherEmails`. `created` counts only active people. `blocked` counts people who existed before.
 - Public documentation: `guides/` page "Move an existing app", section "People".
 
 **Do this first:** a test with a literal hash made once by better-auth 1.7.31 for the password `Correct-Horse-1`. The imported person signs in with it. If it fails, stop and go back to D3.
@@ -276,31 +278,52 @@ Seams:
 2. MAREK without a hash → no credential account. Sign-in with a password is refused. After "Forgot password" and a new password he signs in.
 3. A person with `status: "blocked"` and a valid hash → `banned: true`, `banExpires: null`, no credential account, no membership. The old password, the reset of a password, a magic link and a social account do not create a session.
 4. With `AUTH_PUBLIC_SIGNUP=true`, sign-up with the email of a blocked person → no new account.
-5. A row without `status` → a problem. The same for `emailVerified` and `role`. `status: "deleted"` → a problem that lists `active` and `blocked`.
+5. A row without `status` → a problem. The same for `emailVerified` and `role`. `status: "deleted"` → a problem that lists `active` and `blocked`. Only `passwordHash` and `createdAt` may be left out; without `createdAt` the account gets the time of the import. An empty `users` list → a problem of the file (row 0).
 6. A row with `globalRole: "superadmin"` or `isAdmin: true` → a problem, unknown key. After any run every created person has the global role `user`.
-7. `role: "superadmin"` → a problem, not a declared role. `role: "owner"` without `--allow-owners` → a problem. With it → the dry run prints the email of each owner.
+7. `role: "superadmin"` → a problem, not a declared role. `role: "owner"` without `--allow-owners` → a problem, also for a blocked person. With it → the dry run prints the email of each active owner.
 8. A hash that starts with `$2b$`, a salt of 31 characters, and uppercase hex → a problem of that row. The output does not contain the hash.
 9. One good and one bad row → nobody is created, both with and without `--apply`.
 10. `Anna@Example.com` and `anna@example.com` in one file → a problem that names both rows.
 11. An account with the same email that exists and was not imported → a problem. The account keeps its password, role and memberships.
 12. A second run of the same file → everybody skipped. A person who changed the password in between signs in with the **new** one.
-13. The process stops after the user row and before the membership → the next run finishes the person, and there is one user row.
+13. The process stops after the user row and before the membership → the next run changes nothing for the person, lists the email in `notMembers` and ends with 0. With `--add-memberships` it finishes the person: the hash (see 24), the membership and the audit entry. There is one user row.
 14. In the second file MAREK is `blocked` → banned, his sessions are gone. In a third file he is `active` again → he stays banned, the report says so.
-15. The same file and source for `B` → one account, two memberships.
+15. The same file and source for `B` → the people are listed in `notMembers`. With `--add-memberships` → one account, two memberships.
 16. Passwords are switched off in the project and a row has a hash → a problem.
-17. Any run → no mail in the outbox, no event, one audit entry per created person.
-18. `--map users.json` with `--apply` → `{ "17": "<user id>" }`, including blocked people, with file rights `600`. In a dry run no file is written.
+17. Any run → no mail in the outbox. Creating people causes no event. Blocking an account that exists delivers `users.banned` once, outside the import scope: connected AI apps end, and there is one `user.suspended` in the organization and one in the account log. One audit entry per created or finished person, written before the next person is created.
+18. `--map users.json` with `--apply` → `{ "17": "<user id>" }`, including blocked people, with file rights `600`. In a dry run no file is written. A path that cannot be written → exit code 1 before anybody is created. A map file that exists stays as it was when the file has problems.
+19. MAREK was removed from `A` in the app → the same file does not bring him back without `--add-memberships`. A `blocked` person is never in `notMembers`.
+20. MAREK is also a member of `B` and the file for `A` blocks him → a problem when the actor is an owner. An active global admin or superadmin may do it.
+21. A `blocked` row for a person suspended with an end date, future or past → blocked without an end date, sessions gone, counted in `blocked`, one `user.suspended`. Suspended without an end date → skipped. An `active` row: a suspension that still runs stays as it is and is reported; one that has ended does not count.
+22. A `blocked` row of the actor or of a global administrator → a problem.
+23. The account with the id has another email than the row → a problem when the run would add or block it, also when the email changes between the check and the write. When nothing would be written → only the row number in `otherEmails`, a warning and exit code 0.
+24. The hash of an existing account is written only without an account row of any provider and without a membership in any organization. Otherwise the person is added without it, and the row number is in `hashesIgnored`.
+25. SIGINT or SIGTERM while person 2 of 3 is written → that person is complete with the audit entry, person 3 does not exist, the output says `2 of 3` and that the same command continues, exit code 1, no draft of the map file.
+26. 2,000 new blocked people → `createdBlocked: 2000`. The dry run and the real run print the emails of the people who are finished and of those who are blocked.
+27. A `source` or `sourceId` of spaces → a problem.
+28. An audit entry that cannot be written → the people are saved, the run says so, exit code 1.
+29. With `--apply`, one line after every 500 people, such as `500 of 1001`.
 
 ### Mutations to kill
 
 - `banned: true` is removed. The password or the membership is also written for a blocked person.
 - `.strict()` is removed. The role `user` is taken from the row.
-- The hash is written although a credential account exists.
+- The hash is written although the account has a row of any provider or a membership.
 - An existing account with the same email is treated as imported.
 - `active` in a later file unbans.
 - The check of all rows before the first write is removed.
 - The condition for `--allow-owners` is turned around.
 - Lowercasing is left out of the comparison of emails.
+- An imported person without a membership is added without `--add-memberships`.
+- The check of memberships in other organizations is removed, or an owner passes it.
+- The end date of a suspension is kept with a `blocked` row.
+- The check that the actor does not block themselves is removed.
+- The audit entries wait until the end of the run.
+- The check of the `--map` path comes after the first write.
+- The comparison of the email with the account is removed, in the check of the file or in the transaction.
+- The event of a suspension is not delivered, is delivered inside the import scope, or is also sent for a new blocked person.
+- A stop signal ends the process before the audit entry.
+- An audit entry that failed does not change the exit code.
 
 ### Integration tests
 
