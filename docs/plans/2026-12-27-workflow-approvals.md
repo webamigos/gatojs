@@ -499,8 +499,10 @@ Seams:
 
 - Job `workflows.expire` (scope `organization`); schedule `workflows.expire-overdue`: `20 */6 * * *`, timezone `organization`, `enabledByDefault: false`.
 - `services/overdue-before.ts` (pure): `overdueBefore(days, now, timezone): Date`, the start of the local day `today - days`. Records with `since` before it are overdue.
-- `services/jobs/expire-overdue.ts`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
+- `services/jobs/expire-overdue.ts`: `expireOverdue(payload, ctx): Promise<{ expired: number; refused: number }>`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
 - `commit-transition.ts` and `status-model.ts`: an internal condition `since < overdueBefore` in the update.
+- `testing.ts`: `silentDeadlines` also checks `afterDays`, with lines such as `invoices.invoice: workflows.expire-overdue`. Each kind of deadline counts only its own schedule.
+- Log: `WORKFLOW_EXPIRE_FAILED` (error, one per failed record: workflow, organization id, record id, name of the error) and `WORKFLOW_EXPIRE_REFUSED` (info, one per workflow with the number in `refused`, none for zero). No text of the record, also not in the error of the job.
 
 ### Behaviors
 
@@ -517,13 +519,25 @@ Seams:
 11. The worker stops during a run → the loop ends after the current record, and the next run goes on.
 12. A person calls the command with `expire` → `invoices.only-automatic`.
 13. `EXPLAIN` on 200,000 rows with the index → no sequential scan. The result goes into the PR, not into a test.
-14. `afterDays` without `jobs` or without a schedule entry → the shipped test of T7 fails. If T8 comes first, it brings the test.
+14. `afterDays` without `jobs` or without a schedule entry → the shipped test of T7 fails. If T8 comes first, it brings the test. The schedule of the digest is not enough, and the other way round.
+15. Two automatic transitions from one status are both overdue → the one with fewer days wins. Equal days → the first one in the definition. This is decided for each status.
+16. A record that was refused or failed is not read again in the same run, also not for another transition. The next record goes on.
+17. A record that was changed, deleted or archived after the search → it stays as it is. It is not an error, and it counts neither as expired nor as refused.
+18. A record goes one step in a run: a status that it enters automatically starts its own full period.
+19. `since` is empty (old data) → the record never expires.
+20. An archived record is not touched. After a restore the next run expires it when it is overdue, unless the restore called `restartWaiting`.
+21. The record has 1 of 2 approvals → it expires as usual. The approval stays in the history, and the history can be read.
+22. `where` is asked with `userId: null`. Its conditions are added to those of the job and never replace them.
+23. An expired record is not on `/waiting` and not in the next digest.
+24. The event cannot be saved → the status, the history and the audit do not change either.
 
 ### Mutations to kill
 
 - The `since` condition in the update removed; `organizationId` or `where` removed from the search.
 - A refused record ends the loop; an error that is not a `DomainError` is swallowed.
 - `today - days` changed by one day.
+- The event sent outside the transaction; the wrong event for a workflow; the schedule of the digest accepted for `afterDays`.
+- The order by days removed; a failed record that does not fail the job; the stop signal ignored.
 
 ## T9. `npx gato new workflow`
 

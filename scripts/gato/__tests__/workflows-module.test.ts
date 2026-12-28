@@ -145,4 +145,17 @@ describe("workflows in the repository", () => {
       /^\| `workflows` \| workflows \| experimental \| \S.* \|$/m,
     );
   });
+
+  it.each([
+    "workflows.waiting-digest",
+    "workflows.waiting-digest-daily",
+    "workflows.expire",
+    "workflows.expire-overdue",
+  ])("has %s in the list of extension points", (name) => {
+    const names = readText("EXTENSION_POINTS.md")
+      .split("\n")
+      .map((line) => line.split("|")[1]?.trim());
+
+    expect(names).toContain(`\`${name}\``);
+  });
 });

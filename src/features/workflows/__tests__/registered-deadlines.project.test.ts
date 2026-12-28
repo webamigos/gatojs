@@ -5,7 +5,7 @@ import { registeredWorkflows } from "../services/registry";
 import { silentDeadlines } from "../testing";
 
 describe("the workflows of this project", () => {
-  it("have no reminder without a schedule in src/gato.config.ts that sends it", async () => {
+  it("have no reminder and no automatic transition without its schedule in src/gato.config.ts", async () => {
     const entries = await registeredWorkflows();
 
     expect(
