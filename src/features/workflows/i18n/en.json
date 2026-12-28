@@ -22,6 +22,7 @@
   "go-back": "Go back",
   "field-required": "This field is required",
   "field-invalid": "Check this value",
+  "number-invalid": "Enter a number, for example 1.5",
   "field-choose": "Choose",
   "value-yes": "Yes",
   "value-no": "No",

@@ -15,6 +15,7 @@ import type { AnswerForm } from "./transition-fields";
 interface ReasonFieldProps extends AnswerForm {
   rule: NonNullable<TransitionView["reason"]>;
   errorCode: string | undefined;
+  readOnly: boolean;
 }
 
 // WHY: the focus goes to the first wrong field in the order in which the fields are registered,
@@ -22,6 +23,7 @@ interface ReasonFieldProps extends AnswerForm {
 export function ReasonField({
   rule,
   errorCode,
+  readOnly,
   register,
   control,
 }: ReasonFieldProps) {
@@ -44,6 +46,7 @@ export function ReasonField({
       <Textarea
         id={fieldId}
         className="max-h-60 wrap-anywhere"
+        readOnly={readOnly}
         aria-required={rule === "required"}
         aria-invalid={errorCode !== undefined}
         aria-describedby={errorCode && errorId}

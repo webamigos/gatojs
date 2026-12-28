@@ -3,7 +3,12 @@ import type { TransitionFieldView } from "../contracts/status-view.types";
 // WHY: null is a choice that nobody made; an option can have an empty text as its value.
 export type EnteredValue = string | boolean | null;
 
-export type FieldProblem = "field-required" | "field-invalid";
+export type FieldProblem =
+  "field-required" | "field-invalid" | "number-invalid";
+
+const OTHER_SEPARATORS: ReadonlySet<string> = new Set([".", ","]);
+
+const FIRST_YEAR = "1000";
 
 type SentValue = string | number | boolean | undefined;
 
@@ -22,15 +27,21 @@ function decimalSeparator(locale: string): string | undefined {
     .find(({ type }) => type === "decimal")?.value;
 }
 
+const THOUSANDS = /^\d{3}$/;
+
 function numberFrom(text: string, locale: string): number {
-  const [whole, fraction, ...rest] = text.split(
-    decimalSeparator(locale) ?? ".",
-  );
-  const isNumber =
-    /^-?\d+$/.test(whole) &&
-    (fraction === undefined || /^\d+$/.test(fraction)) &&
-    rest.length === 0;
-  return isNumber ? Number(`${whole}.${fraction ?? "0"}`) : Number.NaN;
+  const [, whole, separator, fraction = "0"] =
+    /^(-?\d+)(?:(\D)(\d+))?$/.exec(text) ?? [];
+  const own = decimalSeparator(locale);
+  // WHY: people and phones also use the separator of another language. Only with three digits
+  // after it can it mean thousands.
+  const isDecimal =
+    separator === undefined ||
+    separator === own ||
+    (OTHER_SEPARATORS.has(separator) && !THOUSANDS.test(fraction));
+  return whole !== undefined && isDecimal
+    ? Number(`${whole}.${fraction}`)
+    : Number.NaN;
 }
 
 function readValue(
@@ -53,6 +64,7 @@ function readValue(
 
 function isWithinLimits(
   {
+    kind,
     minLength = 0,
     maxLength = Infinity,
     min = -Infinity,
@@ -60,6 +72,9 @@ function isWithinLimits(
   }: TransitionFieldView,
   value: string | number | boolean,
 ): boolean {
+  if (kind === "date") {
+    return String(value) >= FIRST_YEAR;
+  }
   if (typeof value === "string") {
     return value.length >= minLength && value.length <= maxLength;
   }
@@ -77,6 +92,9 @@ export function checkedValue(
   const value = readValue(field, entered, locale);
   if (value === undefined) {
     return field.required ? { problem: "field-required" } : { value };
+  }
+  if (Number.isNaN(value)) {
+    return { problem: "number-invalid" };
   }
   return isWithinLimits(field, value)
     ? { value }

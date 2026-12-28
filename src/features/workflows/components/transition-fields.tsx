@@ -32,6 +32,7 @@ export type AnswerForm = Pick<
 >;
 
 interface FieldProps extends AnswerForm {
+  readOnly: boolean;
   field: TransitionFieldView;
   index: number;
   problem: FieldProblem | undefined;
@@ -48,6 +49,9 @@ interface ControlProps extends Omit<FieldProps, "problem"> {
 
 const LAST_DAY = "9999-12-31";
 
+const WRAPPING_CHOICE =
+  "min-h-8 w-full py-1 whitespace-normal data-[size=default]:h-auto";
+
 const WRAPPING_OPTION = "**:whitespace-normal **:wrap-anywhere";
 
 function useFieldCheck(
@@ -60,18 +64,30 @@ function useFieldCheck(
   };
 }
 
-function TextControl({ field, index, register, attributes }: ControlProps) {
+function TextControl({
+  field,
+  index,
+  register,
+  readOnly,
+  attributes,
+}: ControlProps) {
   const check = useFieldCheck(field);
   const input = register(`fields.${index}`, { validate: check });
   if (field.kind === "multiline") {
     return (
-      <Textarea className="max-h-60 wrap-anywhere" {...attributes} {...input} />
+      <Textarea
+        className="max-h-60 wrap-anywhere"
+        readOnly={readOnly}
+        {...attributes}
+        {...input}
+      />
     );
   }
   const hasNumberKeyboard = field.kind === "number" && (field.min ?? -1) >= 0;
   return (
     <Input
       type="text"
+      readOnly={readOnly}
       // WHY: the number keyboard of a phone has no minus.
       inputMode={hasNumberKeyboard ? "decimal" : undefined}
       autoComplete="off"
@@ -87,11 +103,18 @@ function isHalfTyped(id: string): boolean {
   return input instanceof HTMLInputElement && input.validity.badInput;
 }
 
-function DateControl({ field, index, register, attributes }: ControlProps) {
+function DateControl({
+  field,
+  index,
+  register,
+  readOnly,
+  attributes,
+}: ControlProps) {
   const check = useFieldCheck(field);
   return (
     <Input
       type="date"
+      readOnly={readOnly}
       max={LAST_DAY}
       {...attributes}
       {...register(`fields.${index}`, {
@@ -102,7 +125,13 @@ function DateControl({ field, index, register, attributes }: ControlProps) {
   );
 }
 
-function ChoiceControl({ field, index, control, attributes }: ControlProps) {
+function ChoiceControl({
+  field,
+  index,
+  control,
+  readOnly,
+  attributes,
+}: ControlProps) {
   const t = useTranslations("workflows");
   const check = useFieldCheck(field);
   const { options = [], required } = field;
@@ -116,17 +145,18 @@ function ChoiceControl({ field, index, control, attributes }: ControlProps) {
         return (
           <Select
             value={typeof value === "string" ? value : null}
+            readOnly={readOnly}
             onValueChange={onChange}
           >
             <SelectTrigger
               ref={ref}
               onBlur={onBlur}
-              className="w-full"
+              className={WRAPPING_CHOICE}
               {...attributes}
             >
               <span
                 className={cn(
-                  "min-w-0 truncate",
+                  "min-w-0 text-left wrap-anywhere",
                   chosen === undefined && "text-muted-foreground",
                 )}
               >
@@ -154,7 +184,7 @@ function ChoiceControl({ field, index, control, attributes }: ControlProps) {
   );
 }
 
-function CheckboxField({ field, index, control }: FieldProps) {
+function CheckboxField({ field, index, control, readOnly }: FieldProps) {
   const id = useId();
   return (
     <Controller
@@ -166,6 +196,7 @@ function CheckboxField({ field, index, control }: FieldProps) {
             id={id}
             ref={ref}
             checked={value === true}
+            readOnly={readOnly}
             onCheckedChange={(checked) => onChange(checked)}
             onBlur={onBlur}
           />
@@ -224,6 +255,7 @@ function LabelledField({ problem, ...props }: FieldProps) {
 interface TransitionFieldsProps extends AnswerForm {
   fields: readonly TransitionFieldView[];
   problems: readonly (FieldProblem | undefined)[];
+  readOnly: boolean;
 }
 
 export function TransitionFields({

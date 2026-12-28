@@ -741,8 +741,12 @@ Seams:
 - **One dialog.** The fields come first, the reason after them. Both are checked at once, and the focus goes to the first wrong field.
 - **A date in the history is a day, not a moment.** It is formatted in UTC ("Mar 5, 2027") and does not follow the timezone of the organization.
 - **A half-typed date** shows "Check this value", also in an optional field. The browser gives an empty text for it, so without `validity.badInput` it would be dropped without a word.
-- **A number is a text input** with only the decimal separator of the page language: `1,234` is refused in English instead of guessed. A number too large to be exact is refused too.
+- **A number is a text input.** The decimal separator of the page language always works. The other one works too, because the keyboard of a phone follows its region, but not before exactly three digits: `1,234` in English could mean thousands and is refused instead of guessed. Text that is not a number has its own message with an example. A number too large to be exact is refused too.
 - **A checkbox** is never marked as required, and an untouched one sends `false`: no is an answer.
+- **No unseen values.** `default`, `prefault` and `catch` together with `fields` are a definition error, because the dialog does not show them.
+- **The dialog is hard to lose.** The second click of a double click does not confirm, and a click outside does not close. "Go back", the X and Escape do.
+- **While saving**, the fields and the reason are read-only, not disabled, so the focus stays.
+- **A year before 1000** is a typing mistake and is refused in the dialog.
 - **Text is trimmed**, and an empty optional field sends no key.
 - **A forgotten custom form** throws in development and hides the action in production, so the other actions of the page keep working.
 - **Order in the history:** the order of the definition, then the fields that it no longer has, with their raw names.
@@ -812,7 +816,8 @@ Seams:
 - One transition cannot have both `input` and `approvals`.
 - The menu and "Waiting for me" do not know the result of `check`.
 - The dialog knows only what is required, the lengths, and an inclusive `min` and `max` of a number. A whole number, `positive()` and other exclusive limits, a pattern, a checkbox that must be checked and the limits of a date are checked on the server and come back as a toast that does not name the field. The engine could describe whole numbers and date limits later.
-- A default of the schema is applied by the server, but the dialog does not show it: the field is empty and optional.
+- A schema with `fields` cannot have a default: use `form: "custom"`, which can show it. A default written as a `transform` or a `preprocess` is not recognized.
+- A long fraction is rounded: `900719925474099.99` is sent as `900719925474100`. An amount of money is text with a pattern, not a number.
 - A date from a `form: "custom"` is shown in the history as it was saved, and a list or an object as JSON, because the definition has no kind for them.
 - **Order of locks.** A project that approves and edits the same record in its own transaction must approve first and edit the row after it (`restartWaiting` is an edit too). In the other order this transaction and another approval can wait for each other. Postgres then stops one of them, and that person gets a general failure and must try again.
 - **The `since` column** needs `@db.Timestamptz` with its full precision (microseconds). A column with less precision, such as `@db.Timestamptz(0)`, rounds the date.

@@ -22,6 +22,7 @@
   "go-back": "Wróć",
   "field-required": "To pole jest wymagane",
   "field-invalid": "Sprawdź tę wartość",
+  "number-invalid": "Wpisz liczbę, na przykład 1,5",
   "field-choose": "Wybierz",
   "value-yes": "Tak",
   "value-no": "Nie",

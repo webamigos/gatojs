@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { BusyButton } from "@/shared/components/busy-button";
+import { belongsToDoubleClick } from "@/shared/utils/double-click";
 import type { TransitionView } from "../contracts/status-view.types";
 import { checkTransitionReason } from "../contracts/transition-reason";
 import type { TransitionInput } from "../contracts/transition.schemas";
@@ -98,6 +99,7 @@ export function TransitionReasonDialog({
   return (
     <Dialog
       open={open}
+      disablePointerDismissal
       onOpenChange={(next) => {
         if (!next && !busy) {
           onClose();
@@ -124,6 +126,7 @@ export function TransitionReasonDialog({
                 (_field, index) =>
                   errors.fields?.[index]?.message as FieldProblem | undefined,
               )}
+              readOnly={busy}
               register={register}
               control={control}
             />
@@ -138,6 +141,7 @@ export function TransitionReasonDialog({
               <ReasonField
                 rule={rule}
                 errorCode={errors.reason?.message}
+                readOnly={busy}
                 register={register}
                 control={control}
               />
@@ -156,6 +160,11 @@ export function TransitionReasonDialog({
               type="submit"
               variant={transition.destructive ? "destructive" : "default"}
               busy={busy}
+              onClick={(event) => {
+                if (belongsToDoubleClick(event)) {
+                  event.preventDefault();
+                }
+              }}
               className="h-auto min-h-8 min-w-0 shrink py-1 whitespace-normal wrap-anywhere"
             >
               {transition.label}

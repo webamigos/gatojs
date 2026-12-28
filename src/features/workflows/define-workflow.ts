@@ -5,6 +5,7 @@ import type { prisma } from "@/shared/lib/prisma";
 import type { StatusTransition } from "./contracts/transition.schemas";
 import { keptSecret } from "./services/kept-secret";
 import { hiddenField } from "./services/transition-fields";
+import { unseenValue } from "./services/unseen-value";
 
 export type RecordOf<Model extends Prisma.ModelName> =
   Prisma.TypeMap["model"][Model]["payload"]["scalars"];
@@ -341,6 +342,10 @@ function inputProblem(
   const hidden = input.fields === undefined ? undefined : hiddenField(input);
   if (hidden !== undefined) {
     return `${name} cannot show field ${hidden}; use form: "custom"`;
+  }
+  const unseen = input.fields === undefined ? undefined : unseenValue(input);
+  if (unseen !== undefined) {
+    return `${name} cannot use the ${unseen}, because the dialog does not show it; use form: "custom"`;
   }
   const secret = keptSecret(input);
   return secret === undefined
