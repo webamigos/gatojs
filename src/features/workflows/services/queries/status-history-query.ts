@@ -8,6 +8,7 @@ import type {
   StatusHistoryActor,
 } from "../../contracts/status-view.types";
 import type { Workflow } from "../../define-workflow";
+import { keptValueTexts } from "../kept-value-texts";
 import { findRecordKey } from "../status-model";
 
 const MAX_ROWS = 100;
@@ -59,17 +60,32 @@ export async function getStatusHistoryQuery(
       source: true,
       serviceMode: true,
       impersonatedBy: true,
+      keptValues: true,
       actor: { select: { name: true } },
     },
   });
+  const textsOf = await keptValueTexts(workflow);
   return {
     rows: found
       .slice(0, MAX_ROWS)
-      .map(({ source, serviceMode, impersonatedBy, actor, ...change }) => ({
-        ...change,
-        actor: actorOf({ source, serviceMode, actor }),
-        support: serviceMode || impersonatedBy !== null,
-      })),
+      .map(
+        ({
+          source,
+          serviceMode,
+          impersonatedBy,
+          actor,
+          keptValues,
+          ...change
+        }) => {
+          const values = textsOf({ transition: change.transition, keptValues });
+          return {
+            ...change,
+            actor: actorOf({ source, serviceMode, actor }),
+            support: serviceMode || impersonatedBy !== null,
+            ...(values.length > 0 && { values }),
+          };
+        },
+      ),
     limited: found.length > MAX_ROWS,
   };
 }

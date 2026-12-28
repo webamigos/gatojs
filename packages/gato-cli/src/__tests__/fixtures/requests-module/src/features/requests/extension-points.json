@@ -28,6 +28,10 @@
       "stability": "experimental",
       "description": "Give the approval of finance, which a request above 10,000 needs too"
     },
+    "requests.mark-paid": {
+      "stability": "experimental",
+      "description": "Mark an approved request as paid, with the date and the method of the payment"
+    },
     "requests.cancel": {
       "stability": "experimental",
       "description": "Cancel a request with a reason"

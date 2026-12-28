@@ -27,6 +27,7 @@ describe("the requests module", () => {
     ["requests.approve", ["owner", "admin"]],
     ["requests.approve-department", ["owner", "admin"]],
     ["requests.approve-finance", ["owner", "admin"]],
+    ["requests.mark-paid", ["owner", "admin"]],
     ["requests.cancel", ["owner", "admin", "member"]],
     ["requests.archive", ["owner", "admin"]],
   ])("gives %s to %j by default", (permission, defaultRoles) => {

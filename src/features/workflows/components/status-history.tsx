@@ -115,6 +115,16 @@ export async function StatusHistory({
                   {row.reason}
                 </p>
               )}
+              {row.values !== undefined && (
+                <dl className="w-full space-y-0.5 text-muted-foreground">
+                  {row.values.map(({ label: name, text }, index) => (
+                    <div key={index} className="wrap-anywhere">
+                      <dt className="inline">{name}:</dt>{" "}
+                      <dd className="inline whitespace-pre-line">{text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </li>
           );
         })}

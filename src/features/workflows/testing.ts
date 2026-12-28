@@ -13,9 +13,31 @@ interface Labelled {
   readonly labelKey: string;
 }
 
+interface LabelledField extends Labelled {
+  readonly options?: Readonly<Record<string, string>>;
+}
+
+interface LabelledTransition extends Labelled {
+  readonly input?: {
+    readonly fields?: Readonly<Record<string, LabelledField>>;
+    readonly labels?: Readonly<Record<string, string | undefined>>;
+  };
+}
+
 interface LabelledWorkflow {
   readonly statuses: Readonly<Record<string, Labelled>>;
-  readonly transitions: Readonly<Record<string, Labelled>>;
+  readonly transitions: Readonly<Record<string, LabelledTransition>>;
+}
+
+function inputLabelKeys({ input }: LabelledTransition): string[] {
+  const { fields = {}, labels = {} } = input ?? {};
+  return [
+    ...Object.values(fields).flatMap(({ labelKey, options = {} }) => [
+      labelKey,
+      ...Object.values(options),
+    ]),
+    ...Object.values(labels).filter((labelKey) => labelKey !== undefined),
+  ];
 }
 
 export function missingWorkflowMessages(
@@ -23,9 +45,11 @@ export function missingWorkflowMessages(
   messages: Readonly<Record<string, unknown>>,
 ): string[] {
   const labelKeys = [
-    ...Object.values(statuses),
-    ...Object.values(transitions),
-  ].map(({ labelKey }) => labelKey);
+    ...[...Object.values(statuses), ...Object.values(transitions)].map(
+      ({ labelKey }) => labelKey,
+    ),
+    ...Object.values(transitions).flatMap(inputLabelKeys),
+  ];
   return [...new Set(labelKeys)]
     .filter((labelKey) => typeof messageAt(messages, labelKey) !== "string")
     .sort();

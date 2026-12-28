@@ -35,6 +35,10 @@ export default defineModule({
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-approve-finance",
     },
+    "requests.mark-paid": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-mark-paid",
+    },
     "requests.cancel": {
       defaultRoles: ["owner", "admin", "member"],
       labelKey: "permission-cancel",

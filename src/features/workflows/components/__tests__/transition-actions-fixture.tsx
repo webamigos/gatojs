@@ -1,13 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { vi } from "vitest";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { TestIntlProvider } from "@/test/intl";
 import type { OperationResult } from "@/shared/types/common";
 import type { StatusTransition } from "../../contracts/transition.schemas";
 import type { TransitionView } from "../../contracts/status-view.types";
-import { TransitionActions } from "../transition-actions";
+import {
+  TransitionActions,
+  type TransitionFormProps,
+} from "../transition-actions";
 import { workflowMessages, type WorkflowLocale } from "./workflow-messages";
 
 export const RECORD_ID = "01a27925-0900-7000-8000-000000000001";
@@ -70,6 +73,7 @@ export function renderActions({
   listens = true,
   recordLabel,
   summary,
+  forms,
 }: {
   locale?: WorkflowLocale;
   serviceMode?: boolean;
@@ -78,6 +82,7 @@ export function renderActions({
   listens?: boolean;
   recordLabel?: string;
   summary?: ReactNode;
+  forms?: Record<string, ComponentType<TransitionFormProps>>;
 } = {}) {
   const action = vi.fn<Action>(async () => SUCCESS);
   const onChanged = vi.fn();
@@ -100,6 +105,7 @@ export function renderActions({
           status={shownStatus}
           transitions={shownTransitions}
           summary={shownSummary}
+          forms={forms}
           onChanged={listens ? onChanged : undefined}
         />
       </ServiceModeProvider>

@@ -51,6 +51,18 @@ describe("the read API at compile time", () => {
       reason: "required" | "optional" | null;
       destructive: boolean;
       approval?: { given: number; needed: number; round: string };
+      fields?: readonly {
+        name: string;
+        label: string;
+        kind: "text" | "multiline" | "number" | "date" | "choice" | "checkbox";
+        required: boolean;
+        minLength?: number;
+        maxLength?: number;
+        min?: number;
+        max?: number;
+        options?: readonly { value: string; label: string }[];
+      }[];
+      customForm?: true;
     }>();
     expectTypeOf<StatusView>().toEqualTypeOf<{
       label: string;
@@ -110,6 +122,9 @@ describe("the read API at compile time", () => {
     type Actor = StatusHistoryRow["actor"];
     expectTypeOf<ReturnType<typeof getStatusHistoryQuery>>().toEqualTypeOf<
       Promise<{ rows: StatusHistoryRow[]; limited: boolean }>
+    >();
+    expectTypeOf<StatusHistoryRow["values"]>().toEqualTypeOf<
+      readonly { label: string; text: string }[] | undefined
     >();
     expectTypeOf<{ kind: "user"; name: string }>().toExtend<Actor>();
     expectTypeOf<{ kind: "deleted" }>().toExtend<Actor>();

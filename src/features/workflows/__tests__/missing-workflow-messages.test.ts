@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { defineWorkflow } from "../define-workflow";
 import { missingWorkflowMessages } from "../testing";
+import { paidInvoiceWorkflow } from "./paid-invoice-workflow-fixture";
 import { requestWorkflow } from "./request-workflow-fixture";
 
 const nested = defineWorkflow({
@@ -86,5 +88,85 @@ describe("missingWorkflowMessages", () => {
       "status.draft",
       "status.sent",
     ]);
+  });
+});
+
+const PAYMENT_MESSAGES = {
+  "status-draft": "Draft",
+  "status-submitted": "Submitted",
+  "status-approved": "Approved",
+  "status-paid": "Paid",
+  "transition-submit": "Submit",
+  "transition-approve": "Approve",
+  "transition-mark-paid": "Mark as paid",
+  "field-paid-on": "Payment date",
+  "field-method": "Method",
+  "field-note": "Note",
+  "method-transfer": "Transfer",
+  "method-card": "Card",
+};
+
+describe("missingWorkflowMessages for the fields of a transition", () => {
+  it("is empty when every field and option has a text", () => {
+    expect(
+      missingWorkflowMessages(paidInvoiceWorkflow, PAYMENT_MESSAGES),
+    ).toEqual([]);
+  });
+
+  it.each(["method-card", "field-note", "field-method"])(
+    "lists the missing %s",
+    (labelKey) => {
+      expect(
+        missingWorkflowMessages(paidInvoiceWorkflow, {
+          ...PAYMENT_MESSAGES,
+          [labelKey]: undefined,
+        }),
+      ).toEqual([labelKey]);
+    },
+  );
+
+  function withCustomForm(labels: { lines?: string }) {
+    return defineWorkflow({
+      key: "requests.custom",
+      model: "Invitation",
+      field: "status",
+      initial: "draft",
+      statuses: {
+        draft: { labelKey: "status-draft", badge: "secondary" },
+        paid: { labelKey: "status-paid", badge: "violet" },
+      },
+      transitions: {
+        pay: {
+          from: ["draft"],
+          to: "paid",
+          permission: null,
+          labelKey: "transition-mark-paid",
+          input: {
+            schema: z.object({ lines: z.array(z.string()) }),
+            form: "custom",
+            labels,
+            keep: ["lines"],
+          },
+        },
+      },
+    });
+  }
+
+  it("lists a missing label of a custom form", () => {
+    expect(
+      missingWorkflowMessages(
+        withCustomForm({ lines: "field-lines" }),
+        PAYMENT_MESSAGES,
+      ),
+    ).toEqual(["field-lines"]);
+  });
+
+  it("does not ask for a text when a label of a custom form is left out", () => {
+    expect(
+      missingWorkflowMessages(
+        withCustomForm({ lines: undefined }),
+        PAYMENT_MESSAGES,
+      ),
+    ).toEqual([]);
   });
 });

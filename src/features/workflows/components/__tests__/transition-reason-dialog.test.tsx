@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { refresh, toast } = vi.hoisted(() => ({
@@ -182,6 +188,113 @@ describe("a transition with a required reason", () => {
     await untilClosed();
     expect(action).toHaveBeenCalledTimes(1);
   });
+});
+
+function counter(): string | undefined {
+  return screen.getByText(/^\d+\s*\/\s*1000$/).textContent?.replace(/\s/g, "");
+}
+
+describe("the check of a reason before it is sent, as in the archive", () => {
+  it.each([
+    ["  ab  ", "2/1000"],
+    ["   ", "0/1000"],
+    [` ${"a".repeat(1000)} `, "1000/1000"],
+    ["a".repeat(1001), "1001/1000"],
+    ["\u{1f600}", "2/1000"],
+  ])(
+    "counts only the characters that are stored (case %#)",
+    async (text, shown) => {
+      const { user } = renderActions();
+      const dialog = await openDialog(user, "Return to author");
+      expect(counter()).toBe("0/1000");
+
+      await user.click(dialog.getByRole("textbox", { name: /^Reason/ }));
+      await user.paste(text);
+
+      expect(counter()).toBe(shown);
+    },
+  );
+
+  it("sends 1,000 characters without the spaces around them", async () => {
+    const { user, action } = renderActions();
+    const dialog = await openDialog(user, "Cancel request");
+
+    await user.click(dialog.getByRole("textbox", { name: /^Reason/ }));
+    await user.paste(` ${"a".repeat(1000)} `);
+    await user.click(dialog.getByRole("button", { name: "Cancel request" }));
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...CANCEL_INPUT, reason: "a".repeat(1000) }],
+    ]);
+  });
+
+  it.each(["\u200b\u2060", "   "])(
+    "sends no reason for an optional %j",
+    async (text) => {
+      const { user, action } = renderActions();
+      const dialog = await openDialog(user, "Return to author");
+
+      await user.click(dialog.getByRole("textbox", { name: /^Reason/ }));
+      await user.paste(text);
+      await user.click(
+        dialog.getByRole("button", { name: "Return to author" }),
+      );
+
+      await untilClosed();
+      expect(action.mock.calls).toStrictEqual([
+        [{ recordId: RECORD_ID, transition: "return", from: "submitted" }],
+      ]);
+    },
+  );
+
+  it("refuses an optional reason of 1,001 characters", async () => {
+    const { user, action } = renderActions();
+    const dialog = await openDialog(user, "Return to author");
+    const field = dialog.getByRole("textbox", { name: /^Reason/ });
+
+    await user.click(field);
+    await user.paste("a".repeat(1001));
+    await user.click(dialog.getByRole("button", { name: "Return to author" }));
+
+    await waitFor(() => expect(field).toHaveAttribute("aria-invalid", "true"));
+    expect(field).toHaveAccessibleDescription(
+      expect.stringContaining("The reason can have at most 1,000 characters"),
+    );
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["en", "Cancel request", "a\u0000b", "Invalid data"],
+    ["en", "Return to author", "x\ud800", "Invalid data"],
+    ["en", "Return to author", "\udc00x", "Invalid data"],
+    ["pl", "Return to author", "x\ud800", "Nieprawidłowe dane"],
+  ] as const)(
+    "refuses in %s for %s a text that cannot be stored (case %#)",
+    async (locale, label, text, message) => {
+      const { user, action } = renderActions({ locale });
+      await choose(
+        user,
+        label,
+        locale === "en" ? "Change status" : "Zmień status",
+      );
+      const dialog = within(await screen.findByRole("dialog"));
+      const field = dialog.getByRole("textbox");
+      fireEvent.change(field, { target: { value: text } });
+      expect(field).toHaveValue(text);
+
+      await user.click(dialog.getByRole("button", { name: label }));
+
+      await waitFor(() =>
+        expect(field).toHaveAttribute("aria-invalid", "true"),
+      );
+      expect(field).toHaveAccessibleDescription(
+        expect.stringContaining(message),
+      );
+      expect(action).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("two activations of the confirm button before the page can react", () => {

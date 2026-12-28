@@ -28,5 +28,11 @@
     "module": "core",
     "change": "A model with the columns `organizationId`, `archivedAt` and `archivedById` can be archived: its queries leave out rows with `archivedAt` set.",
     "action": "If a model already has these three columns, say `archivedAt` in its queries: `anyArchiveState` where you want all rows. A delete or an upsert without `archivedAt` is refused."
+  },
+  {
+    "release": "next",
+    "module": "workflows",
+    "change": "`contracts/transition.schemas` no longer exports `reasonSchema`, `requiredReasonSchema`, `hasVisibleText` and `REASON_MAX_LENGTH`, and `transitionInputSchema` no longer limits the length of the reason: the engine does.",
+    "action": "If your own dialog uses them, import `checkTransitionReason` and `REASON_MAX_LENGTH` from `@/features/workflows/contracts/transition-reason`."
   }
 ]

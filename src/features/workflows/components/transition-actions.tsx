@@ -25,7 +25,15 @@ import type {
   StatusTransition,
   TransitionInput,
 } from "../contracts/transition.schemas";
+import {
+  formOf,
+  transitionsWithForms,
+  type TransitionForm,
+  type TransitionForms,
+} from "./transition-forms";
 import { TransitionReasonDialog } from "./transition-reason-dialog";
+
+export type { TransitionFormProps } from "./transition-forms";
 
 type ChangedStatus = Pick<StatusTransition, "from" | "to">;
 
@@ -39,6 +47,7 @@ interface TransitionActionsProps {
   status: string;
   transitions: readonly TransitionView[];
   summary?: ReactNode;
+  forms?: TransitionForms;
   onChanged?: (change: ChangedStatus) => void;
 }
 
@@ -48,6 +57,7 @@ interface AskedTransition {
   recordLabel?: string;
   transition: TransitionView;
   summary: ReactNode;
+  form: TransitionForm | null;
   from: string;
 }
 
@@ -61,6 +71,8 @@ const REFUSALS_WITHOUT_RETRY: ReadonlySet<string | undefined> = new Set([
   "core.denied",
   "core.impersonation-blocked",
 ]);
+
+const NO_FORMS: TransitionForms = {};
 
 const NOTHING_TO_SHOW: ReadonlySet<ReactNode> = new Set([
   undefined,
@@ -91,10 +103,12 @@ export function TransitionActions({
   recordId,
   recordLabel,
   status,
-  transitions,
+  transitions: allowedTransitions,
   summary,
+  forms = NO_FORMS,
   onChanged,
 }: TransitionActionsProps) {
+  const transitions = transitionsWithForms(allowedTransitions, forms);
   const t = useTranslations("workflows");
   const te = useTranslations("errors");
   const router = useRouter();
@@ -175,15 +189,18 @@ export function TransitionActions({
   }
 
   function choose(transition: TransitionView): void {
-    const { reason, destructive, approval } = transition;
+    const { reason, destructive, approval, fields = [] } = transition;
+    const form = formOf(transition, forms);
+    const asksForValues = form !== null || fields.length > 0;
     const showsSummary = approval !== undefined && hasContent(summary);
-    if (reason !== null || destructive || showsSummary) {
+    if (reason !== null || destructive || showsSummary || asksForValues) {
       setAsked({
         opening: (asked?.opening ?? 0) + 1,
         recordId,
         recordLabel,
         transition,
         summary: showsSummary ? summary : null,
+        form,
         from: status,
       });
       setDialogOpen(true);
@@ -239,17 +256,18 @@ export function TransitionActions({
           title={labelWithProgress(asked.transition)}
           recordLabel={asked.recordLabel}
           summary={asked.summary}
+          form={asked.form}
           open={dialogOpen}
           busy={busy}
           menuButton={menuOrItsPlace}
           onClose={() => setDialogOpen(false)}
-          onConfirm={(reason) =>
+          onConfirm={(answer) =>
             change(
               {
                 recordId: asked.recordId,
                 from: asked.from,
                 ...chosen(asked.transition),
-                ...(reason !== "" && { reason }),
+                ...answer,
               },
               asked.transition.to,
             )

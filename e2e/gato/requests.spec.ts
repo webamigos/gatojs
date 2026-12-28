@@ -293,15 +293,61 @@ async function submittedByBasia(
   await page.context().close();
 }
 
+function historyOn(page: Page): Locator {
+  return page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ has: page.locator("time") });
+}
+
 async function openHistory(page: Page, title: string): Promise<Locator> {
   await rowOf(page, title)
     .getByRole("link", { name: /^REQ\// })
     .click();
   await expect(page).toHaveURL(/\/en\/requests\/[0-9a-f-]{36}$/);
-  return page
-    .getByRole("main")
-    .getByRole("listitem")
-    .filter({ has: page.locator("time") });
+  return historyOn(page);
+}
+
+async function addOpenItem(requestTitle: string): Promise<void> {
+  await withDb(async (db) => {
+    const { rowCount } = await db.query(
+      `insert into request_items (id, organization_id, request_id, title)
+       select gen_random_uuid(), organization_id, id, 'Delivery'
+         from requests where title = $1`,
+      [requestTitle],
+    );
+    expect(rowCount).toBe(1);
+  });
+}
+
+async function removeItems(requestTitle: string): Promise<void> {
+  await withDb(async (db) => {
+    const { rowCount } = await db.query(
+      `delete from request_items
+        where request_id = (select id from requests where title = $1)`,
+      [requestTitle],
+    );
+    expect(rowCount).toBe(1);
+  });
+}
+
+async function pickMethod(page: Page, field: Locator): Promise<void> {
+  if (await field.evaluate((element) => element.tagName === "SELECT")) {
+    await field.selectOption({ label: "Transfer" });
+    return;
+  }
+  await field.click();
+  await page.getByRole("option", { name: "Transfer", exact: true }).click();
+}
+
+async function expectInsideOfWidth(
+  locator: Locator,
+  width: number,
+): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
 }
 
 function amountField(page: Page): Locator {
@@ -647,6 +693,62 @@ test.describe("requests with a workflow on the overlay build", () => {
     await hanna.context().close();
     await filip.context().close();
     await basia.context().close();
+  });
+
+  test("Anna enters a payment on a phone, is refused, and the same values work after the reason is gone", async ({
+    browser,
+  }) => {
+    await submittedByBasia(browser, "Paper");
+    const page = await openAs(browser, ANNA);
+    await approve(page, "Paper");
+    await expect(status(rowOf(page, "Paper"), "Approved")).toBeVisible();
+    await addOpenItem("Paper");
+    await openRequest(page, "Paper");
+    await page.setViewportSize({ width: 360, height: 740 });
+
+    await chooseIn(page, page.getByRole("main"), "Mark as paid");
+    const dialog = page.getByRole("dialog", { name: "Mark as paid" });
+    const paidOn = dialog.getByLabel(/^Payment date/);
+    const method = dialog.getByRole("combobox", { name: /^Method/ });
+    const note = dialog.getByRole("textbox", { name: /^Note/ });
+    const confirm = dialog.getByRole("button", {
+      name: "Mark as paid",
+      exact: true,
+    });
+    await expect(paidOn).toBeVisible();
+    for (const part of [dialog, paidOn, method, note, confirm]) {
+      await expectInsideOfWidth(part, 360);
+    }
+
+    await confirm.click();
+    await expect(
+      dialog.getByText("This field is required", { exact: true }),
+    ).toHaveCount(2);
+    await expect(paidOn).toBeFocused();
+
+    await paidOn.fill("2027-03-05");
+    await pickMethod(page, method);
+    await note.fill("Only for the accountant");
+    await confirm.click();
+    await expect(
+      page.getByText("This request still has open items", { exact: true }),
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(paidOn).toHaveValue("2027-03-05");
+    await expect(note).toHaveValue("Only for the accountant");
+
+    await removeItems("Paper");
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    const paid = historyOn(page).nth(0);
+    await expect(paid).toContainText("Paid");
+    await expect(paid).toContainText("Payment date: Mar 5, 2027");
+    await expect(paid).toContainText("Method: Transfer");
+    await expect(paid).toContainText("Anna Owner");
+    await expect(
+      page.getByRole("main").getByText("Only for the accountant"),
+    ).toHaveCount(0);
+    await page.context().close();
   });
 
   test("a request waits for the head and finance until each of them approves it", async ({

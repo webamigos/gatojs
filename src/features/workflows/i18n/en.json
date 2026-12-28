@@ -9,7 +9,9 @@
     "approval-not-needed": "Your approval is not needed here",
     "record-changed": "The record has changed in the meantime. Check it and try again",
     "mail-setting-failed": "The setting could not be saved",
-    "mail-setting-members-only": "Only members of this organization get this e-mail"
+    "mail-setting-members-only": "Only members of this organization get this e-mail",
+    "input-invalid": "Check the entered data",
+    "input-too-large": "The entered data is too long"
   },
   "change-status": "Change status",
   "change-status-of": "Change status: {record}",
@@ -18,6 +20,12 @@
   "toast-changed": "Status changed",
   "reason-label": "Reason",
   "go-back": "Go back",
+  "field-required": "This field is required",
+  "field-invalid": "Check this value",
+  "number-invalid": "Enter a number, for example 1.5",
+  "field-choose": "Choose",
+  "value-yes": "Yes",
+  "value-no": "No",
   "history-empty": "No history yet",
   "history-created": "Created",
   "history-changed-to": "changed to",

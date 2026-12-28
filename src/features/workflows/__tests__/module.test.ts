@@ -64,6 +64,8 @@ describe("the workflows module", () => {
         "mail-setting-failed": "Nie udało się zapisać ustawienia",
         "mail-setting-members-only":
           "Ten e-mail dostają tylko członkowie tej organizacji",
+        "input-invalid": "Sprawdź wprowadzone dane",
+        "input-too-large": "Wprowadzone dane są za długie",
       },
       "change-status": "Zmień status",
       "toast-changed": "Status zmieniony",
@@ -119,6 +121,8 @@ describe("the workflows module", () => {
         "mail-setting-failed": "The setting could not be saved",
         "mail-setting-members-only":
           "Only members of this organization get this e-mail",
+        "input-invalid": "Check the entered data",
+        "input-too-large": "The entered data is too long",
       },
       "change-status": "Change status",
       "toast-changed": "Status changed",
