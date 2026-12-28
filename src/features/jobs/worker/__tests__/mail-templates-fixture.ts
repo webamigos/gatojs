@@ -117,10 +117,12 @@ export const SHIPPED_TEMPLATES: readonly MailTemplateSample[] = [
       listUrl: "https://app.example.com/waiting",
     },
     shows: [
+      ">intro<",
       "INV 7",
       ">incomplete<",
       'href="https://app.example.com/invoices/7"',
       'href="https://app.example.com/waiting"',
+      ">turn-off<",
     ],
   },
 ];

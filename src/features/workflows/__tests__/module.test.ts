@@ -91,6 +91,8 @@ describe("the workflows module", () => {
       emails: {
         "waiting-digest": {
           "subject-limited": "Rekordy czekają na Ciebie",
+          intro: "Te rekordy czekają na Twoją decyzję:",
+          "turn-off": "Ten e-mail możesz wyłączyć u góry listy.",
           more: "i jeszcze {count}",
           "more-limited": "Może być ich więcej",
           incomplete:
@@ -143,6 +145,8 @@ describe("the workflows module", () => {
       emails: {
         "waiting-digest": {
           "subject-limited": "Records are waiting for you",
+          intro: "These records are waiting for your decision:",
+          "turn-off": "You can turn this e-mail off at the top of the list.",
           more: "and {count} more",
           "more-limited": "There may be more",
           incomplete:

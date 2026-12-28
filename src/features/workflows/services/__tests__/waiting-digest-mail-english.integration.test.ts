@@ -115,6 +115,24 @@ describe("the mail of a project whose default language is English", () => {
     expect(html).toContain('href="https://app.example.com/waiting"');
   });
 
+  it("starts with an introduction and ends with the way to turn it off", async () => {
+    const { id } = await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+
+    const { html } = await mailToHead();
+
+    const inOrder = [
+      "These records are waiting for your decision:",
+      `href="https://app.example.com/invoices/${id}"`,
+      'href="https://app.example.com/waiting"',
+      "You can turn this e-mail off at the top of the list.",
+    ].map((part) => html.indexOf(part));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual(inOrder.toSorted((one, other) => one - other));
+  });
+
   it("says one record in the singular", async () => {
     await seedRecord(world.anna, {
       amount: "500",

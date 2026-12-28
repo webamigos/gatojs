@@ -159,6 +159,8 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `emails.waiting-digest.more` | and {count} more | i jeszcze {count} | T7 |
 | `emails.waiting-digest.cta` | Open the list | Otwórz listę | T7 |
 | `emails.waiting-digest.subject-limited` | Records are waiting for you | Rekordy czekają na Ciebie | T7 |
+| `emails.waiting-digest.intro` | These records are waiting for your decision: | Te rekordy czekają na Twoją decyzję: | T7 |
+| `emails.waiting-digest.turn-off` | You can turn this e-mail off at the top of the list. | Ten e-mail możesz wyłączyć u góry listy. | T7 |
 | `emails.waiting-digest.more-limited` | There may be more | Może być ich więcej | T7 |
 | `emails.waiting-digest.incomplete` | Some records could not be loaded. Open the list to check. | Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić. | T7 |
 | `errors.mail-setting-members-only` | Only members of this organization get this e-mail | Ten e-mail dostają tylko członkowie tej organizacji | T7 |
@@ -471,6 +473,8 @@ The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is ne
 22. A label with HTML or a new line → it is escaped, and the subject stays as it is.
 23. The schedule is off, or there are no jobs → no switch. The command fails → the switch goes back.
 24. Some records could not be read (`incomplete`) and others wait → the mail lists the others and says "Some records could not be loaded. Open the list to check."; `last_sent_at` moves as usual. Nothing readable is left → no mail, and the date stays.
+25. Every digest starts with "These records are waiting for your decision:" before the list and ends, under the button, with "You can turn this e-mail off at the top of the list."
+26. The button of every mail (`EmailButton`) has `box-sizing: border-box`, so its padding does not make it wider than the mail.
 
 ### Mutations to kill
 

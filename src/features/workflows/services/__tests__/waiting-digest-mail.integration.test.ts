@@ -135,6 +135,28 @@ describe("a record in the mail", () => {
     expect(mail.html).toContain("Acme");
   });
 
+  it("stands between an introduction and the way to turn the mail off, which is under the button", async () => {
+    const { id } = await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+
+    const { html, text } = await mailToHead();
+
+    const inOrder = [
+      "Te rekordy czekają na Twoją decyzję:",
+      `href="http://localhost:3000/invoices/${id}"`,
+      'href="http://localhost:3000/waiting"',
+      "Ten e-mail możesz wyłączyć u góry listy.",
+    ].map((part) => html.indexOf(part));
+    expect(inOrder).not.toContain(-1);
+    expect(inOrder).toEqual(inOrder.toSorted((one, other) => one - other));
+    expect(text.split("Te rekordy czekają na Twoją decyzję:")).toHaveLength(2);
+    expect(text.split("Ten e-mail możesz wyłączyć u góry listy.")).toHaveLength(
+      2,
+    );
+  });
+
   it("has the kind of its own workflow", async () => {
     registerOnly({ invoices: [invoices()], requests: [orders()] });
     await seedRecord(world.anna, {
