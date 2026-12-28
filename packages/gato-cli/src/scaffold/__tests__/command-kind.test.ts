@@ -708,7 +708,7 @@ describe("usage of new command", () => {
     );
   });
 
-  it("registers query and command after feature, model and page, and mcp-tool last", () => {
+  it("registers query and command after feature, model and page, then mcp-tool, and workflow last", () => {
     expect(SCAFFOLD_KINDS.map((kind) => kind.name)).toEqual([
       "feature",
       "model",
@@ -716,6 +716,7 @@ describe("usage of new command", () => {
       "query",
       "command",
       "mcp-tool",
+      "workflow",
     ]);
     const command = SCAFFOLD_KINDS.find((kind) => kind.name === "command");
     expect(command?.positionals).toEqual(["feature", "name"]);
