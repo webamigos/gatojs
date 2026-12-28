@@ -1,6 +1,10 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  ARCHIVE_COLUMNS,
+  ORGANIZATION_COLUMN,
+} from "./templates/prisma-model.js";
 
 export type PrismaField = { name: string; type: string; attributes: string };
 
@@ -118,11 +122,11 @@ export function hasArchiveFilter(block: PrismaModelBlock): boolean {
   );
 }
 
-// WHY: the filter works with any archivedById, but defineArchive takes only a nullable text column.
-export function isArchivable(block: PrismaModelBlock): boolean {
-  return (
-    hasArchiveFilter(block) && columnType(block, "archivedById") === "String?"
-  );
+// WHY: the filter works with any archivedById, but defineArchive takes only these exact types.
+export function missingArchiveColumns(block: PrismaModelBlock): string[] {
+  return [ORGANIZATION_COLUMN, ...ARCHIVE_COLUMNS]
+    .filter(([name, type]) => columnType(block, name) !== type)
+    .map((column) => column.join(" "));
 }
 
 export function hasArchiveReason(block: PrismaModelBlock): boolean {

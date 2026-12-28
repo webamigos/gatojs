@@ -1,5 +1,6 @@
 import { auditActor, trackAudit } from "@/shared/lib/audit";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import { refuseInImport } from "@/shared/lib/import/import-side-effect-error";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import type { ArchivedRecord, ArchiveInput } from "./archive.schemas";
@@ -14,6 +15,9 @@ import {
 } from "./archive-record";
 import type { ArchiveDefinition } from "./define-archive";
 
+const IMPORT_ADVICE =
+  "write the archive columns (archivedAt, archivedById, archiveReason) with the tx of the step";
+
 export type WithinArchive = (
   tx: ArchiveTransaction,
   change: ArchiveChange,
@@ -25,6 +29,7 @@ export async function runArchive(
   { recordId, reason: text }: ArchiveInput,
   within: WithinArchive,
 ): Promise<OperationResult<ArchivedRecord>> {
+  refuseInImport("runArchive", IMPORT_ADVICE);
   const checked = checkArchiveReason(definition.reason, text);
   if ("code" in checked) {
     throw refusal(checked.code);
@@ -56,6 +61,7 @@ export async function runRestore(
   { recordId }: ArchiveInput,
   within: WithinArchive,
 ): Promise<OperationResult<ArchivedRecord>> {
+  refuseInImport("runRestore", IMPORT_ADVICE);
   const key = recordKey(context, recordId);
   await prisma.$transaction(async (tx) => {
     const ended = await restoreRecord(tx, definition, key);

@@ -7,10 +7,11 @@ import {
   eventNameProblem,
   existingFeatureNameProblem,
   kebabNameProblem,
+  modelEventName,
 } from "../names.js";
 import {
   hasArchiveFilter,
-  isArchivable,
+  missingArchiveColumns,
   type PrismaModelBlock,
   requiredColumns,
 } from "../prisma-models.js";
@@ -29,8 +30,8 @@ import {
   eventIdField,
   type RowCommandKindName,
 } from "../templates/command.js";
-import { addInputSchema } from "../templates/contracts.js";
-import { addEventSchema } from "../templates/events.js";
+import { addInputSchema, ID_SCHEMA_IMPORT } from "../templates/contracts.js";
+import { addEventSchema, type EventSchema } from "../templates/events.js";
 import { addCatalogEntries } from "../templates/extension-points.js";
 import { addMessages } from "../templates/i18n.js";
 import { modelKebab } from "../templates/prisma-model.js";
@@ -41,10 +42,10 @@ import type {
   TranslateEntry,
 } from "../types.js";
 import {
-  type ArchiveDefinitionPlan,
   planArchiveDefinition,
   reasonOptionProblem,
 } from "./archive-definition.js";
+import { commandNameProblem } from "./command-name.js";
 import {
   bindModel,
   type FileChanges,
@@ -52,6 +53,7 @@ import {
   isolationTestHint,
   kindProblem,
   mergeChanges,
+  type ModelBinding,
   permissionProblem,
   readOptional,
   readOptionalJson,
@@ -91,6 +93,10 @@ type CommandSource = {
   nextSteps: string[];
 };
 
+type CommandPlan = { source: CommandSource; event: EventPlan | null };
+
+type RefusedCommand = { problems: string[] };
+
 type EventPlan = {
   name: string;
   description: string;
@@ -124,33 +130,50 @@ function errorMessages(
   return messages;
 }
 
-async function resolveModel(
+function bindCommandModel(
   facts: ProjectFacts,
-  request: CommandRequest,
+  { feature, model }: CommandRequest,
+): Promise<ModelBinding | { problem: string }> {
+  return bindModel(facts.projectDir, {
+    feature,
+    requested: model,
+    noModelProblem: `Feature ${feature} has no model; run: ${GATO_COMMAND} new model ${feature} <Name>, or use --kind custom`,
+  });
+}
+
+async function resolveRowModel(
+  facts: ProjectFacts,
+  request: RowCommandRequest,
 ): Promise<{ block: PrismaModelBlock | null } | { problem: string }> {
   if (request.kind === "custom") {
     return { block: null };
   }
-  const binding = await bindModel(facts.projectDir, {
-    feature: request.feature,
-    requested: request.model,
-    noModelProblem: `Feature ${request.feature} has no model; run: ${GATO_COMMAND} new model ${request.feature} <Name>, or use --kind custom`,
-  });
-  if ("problem" in binding) {
+  const binding = await bindCommandModel(facts, request);
+  if ("problem" in binding || request.kind === "delete") {
     return binding;
   }
   const { block, knownModels } = binding;
-  if (isArchiveRequest(request) && !isArchivable(block)) {
-    return {
-      problem: `Model ${block.name} is not archivable; add archivedAt and archivedById to it`,
-    };
-  }
-  const writesColumns = request.kind === "create" || request.kind === "update";
-  const required = writesColumns ? requiredColumns(block, knownModels) : [];
+  const required = requiredColumns(block, knownModels);
   return required.length === 0
     ? { block }
     : {
         problem: `Model ${block.name} has required columns: ${required.join(", ")}. Use --kind custom, or write the command by hand`,
+      };
+}
+
+async function resolveArchivableModel(
+  facts: ProjectFacts,
+  request: ArchiveCommandRequest,
+): Promise<{ block: PrismaModelBlock } | { problem: string }> {
+  const binding = await bindCommandModel(facts, request);
+  if ("problem" in binding) {
+    return binding;
+  }
+  const missing = missingArchiveColumns(binding.block);
+  return missing.length === 0
+    ? binding
+    : {
+        problem: `Model ${binding.block.name} is not archivable; it needs ${missing.join(" and ")}`,
       };
 }
 
@@ -180,29 +203,21 @@ function eventDescription(
 
 async function planEvent(
   facts: ProjectFacts,
-  request: CommandRequest,
-  model: string | null,
-): Promise<EventPlan | null | { problem: string }> {
-  const { feature, kind } = request;
-  const name = commandEventName({ feature, kind, model, event: request.event });
-  if (name === null) {
-    return null;
-  }
+  input: {
+    feature: string;
+    name: string;
+    model: string | null;
+    schema: EventSchema;
+  },
+): Promise<EventPlan | { problem: string }> {
+  const { feature, name, model } = input;
   const nameProblem = eventNameProblem(feature, name);
   if (nameProblem !== null) {
     return { problem: nameProblem };
   }
   const path = `src/features/${feature}/events.ts`;
   const previous = await readOptional(facts.projectDir, path);
-  const schema = addEventSchema(previous, {
-    path,
-    name,
-    ...(isArchiveRequest(request)
-      ? { shared: ARCHIVE_EVENT_IMPORT }
-      : {
-          fields: model === null ? {} : { [eventIdField(model)]: "z.string()" },
-        }),
-  });
+  const schema = addEventSchema(previous, { path, name, ...input.schema });
   return "problem" in schema
     ? schema
     : {
@@ -217,8 +232,10 @@ function commandsRefusal(modulePath: string, problem: string): string {
   return `Cannot edit commands in ${modulePath}; ${problem}`;
 }
 
-function problemOf(result: object | null): string | null {
-  return result !== null && "problem" in result ? String(result.problem) : null;
+function problemsOf(...results: readonly object[]): string[] {
+  return results.flatMap((result) =>
+    "problem" in result ? [String(result.problem)] : [],
+  );
 }
 
 function customEventAdvice(feature: string): string {
@@ -229,40 +246,92 @@ function commandPath({ feature, name }: CommandRequest): string {
   return `src/features/${feature}/services/commands/${name}-command.ts`;
 }
 
-function archiveSource(
+async function planArchiveCommand(
+  facts: ProjectFacts,
   request: ArchiveCommandRequest,
-  definition: ArchiveDefinitionPlan,
-  event: string,
-): CommandSource {
+): Promise<CommandPlan | RefusedCommand> {
   const { feature, name, kind } = request;
+  const resolved = await resolveArchivableModel(facts, request);
+  if ("problem" in resolved) {
+    return { problems: [resolved.problem] };
+  }
+  const { block } = resolved;
+  const model = block.name;
+  const definition = await planArchiveDefinition(facts.projectDir, {
+    feature,
+    block,
+    reason: request.reason,
+  });
+  const event = await planEvent(facts, {
+    feature,
+    name: request.event ?? modelEventName(feature, kind, model),
+    model,
+    schema: { shared: ARCHIVE_EVENT_IMPORT },
+  });
+  if ("problem" in definition || "problem" in event) {
+    return { problems: problemsOf(definition, event) };
+  }
   const template = archiveCommandTemplate({
     feature,
     name,
     kind,
-    model: definition.model,
+    model,
     permission: request.permission ?? null,
-    event,
+    event: event.name,
   });
+  const nameProblem = commandNameProblem(request, {
+    model,
+    source: template,
+    namesNextToSchema: [],
+  });
+  if (nameProblem !== null) {
+    return { problems: [nameProblem] };
+  }
   return {
-    changes: [
-      fileChange(commandPath(request), null, template),
-      definition.change,
-    ],
-    messages: failedMessage(name),
-    nextSteps: [archiveButtonStep(kind, name, definition.reason)],
+    event,
+    source: {
+      changes: [
+        fileChange(commandPath(request), null, template),
+        definition.change,
+      ],
+      messages: failedMessage(name),
+      nextSteps: [archiveButtonStep(kind, name, definition.reason)],
+    },
   };
 }
 
-async function rowSource(
-  projectDir: string,
+async function planRowCommand(
+  facts: ProjectFacts,
   request: RowCommandRequest,
-  block: PrismaModelBlock | null,
-  event: EventPlan | null,
-): Promise<CommandSource> {
+): Promise<CommandPlan | RefusedCommand> {
   const { feature, name, kind } = request;
+  const resolved = await resolveRowModel(facts, request);
+  if ("problem" in resolved) {
+    return { problems: [resolved.problem] };
+  }
+  const { block } = resolved;
   const model = block?.name ?? null;
-  const schemasPath = `src/features/${feature}/contracts/${feature}.schemas.ts`;
-  const previousSchemas = await readOptional(projectDir, schemasPath);
+  const eventName = commandEventName({
+    feature,
+    kind,
+    model,
+    event: request.event,
+  });
+  const event =
+    eventName === null
+      ? null
+      : await planEvent(facts, {
+          feature,
+          name: eventName,
+          model,
+          schema: {
+            fields:
+              model === null ? {} : { [eventIdField(model)]: "z.string()" },
+          },
+        });
+  if (event !== null && "problem" in event) {
+    return { problems: [event.problem] };
+  }
   const template = commandTemplate({
     feature,
     name,
@@ -272,40 +341,38 @@ async function rowSource(
     permission: request.permission ?? null,
     event: event?.name ?? null,
   });
+  const nameProblem = commandNameProblem(request, {
+    model,
+    source: template,
+    namesNextToSchema: [ID_SCHEMA_IMPORT.name],
+  });
+  if (nameProblem !== null) {
+    return { problems: [nameProblem] };
+  }
+  const schemasPath = `src/features/${feature}/contracts/${feature}.schemas.ts`;
+  const previousSchemas = await readOptional(facts.projectDir, schemasPath);
   return {
-    changes: [
-      fileChange(commandPath(request), null, template),
-      fileChange(
-        schemasPath,
-        previousSchemas,
-        addInputSchema(previousSchemas, {
-          schemaName: commandSchemaName(name),
-          withId: kind === "update" || kind === "delete",
-        }),
-      ),
-    ],
-    messages: errorMessages(request, model),
-    nextSteps: [
-      event === null
-        ? customEventAdvice(feature)
-        : `Add the fields a subscriber needs to ${event.name} in ${event.path}`,
-    ],
+    event,
+    source: {
+      changes: [
+        fileChange(commandPath(request), null, template),
+        fileChange(
+          schemasPath,
+          previousSchemas,
+          addInputSchema(previousSchemas, {
+            schemaName: commandSchemaName(name),
+            withId: kind === "update" || kind === "delete",
+          }),
+        ),
+      ],
+      messages: errorMessages(request, model),
+      nextSteps: [
+        event === null
+          ? customEventAdvice(feature)
+          : `Add the fields a subscriber needs to ${event.name} in ${event.path}`,
+      ],
+    },
   };
-}
-
-function commandSource(
-  projectDir: string,
-  request: CommandRequest,
-  planned: {
-    block: PrismaModelBlock | null;
-    definition: ArchiveDefinitionPlan | null;
-    event: EventPlan | null;
-  },
-): CommandSource | Promise<CommandSource> {
-  const { block, definition, event } = planned;
-  return isArchiveRequest(request) && definition !== null && event !== null
-    ? archiveSource(request, definition, event.name)
-    : rowSource(projectDir, request as RowCommandRequest, block, event);
 }
 
 async function localeChanges(
@@ -377,20 +444,9 @@ export const commandKind: ScaffoldKind = {
         refused: [commandsRefusal(modulePath, commandKeyProblem(key))],
       };
     }
-    const resolved = await resolveModel(facts, request);
-    const event =
-      "problem" in resolved
-        ? null
-        : await planEvent(facts, request, resolved.block?.name ?? null);
-    const definition =
-      "block" in resolved &&
-      resolved.block !== null &&
-      isArchiveRequest(request)
-        ? await planArchiveDefinition(facts.projectDir, {
-            ...request,
-            block: resolved.block,
-          })
-        : null;
+    const planned = isArchiveRequest(request)
+      ? await planArchiveCommand(facts, request)
+      : await planRowCommand(facts, request);
     const moduleEdit = addCommandKey(moduleSource, key);
     const permission = permissionProblem({
       feature,
@@ -400,30 +456,21 @@ export const commandKind: ScaffoldKind = {
       subject: "command",
     });
     if (
-      "problem" in resolved ||
+      "problems" in planned ||
       "problem" in moduleEdit ||
-      (event !== null && "problem" in event) ||
-      (definition !== null && "problem" in definition) ||
       permission !== null
     ) {
-      const moduleProblem = problemOf(moduleEdit);
       return {
         refused: [
-          permission,
-          problemOf(resolved),
-          moduleProblem === null
-            ? null
-            : commandsRefusal(modulePath, moduleProblem),
-          problemOf(definition),
-          problemOf(event),
-        ].filter((problem) => problem !== null),
+          ...(permission === null ? [] : [permission]),
+          ...("problem" in moduleEdit
+            ? [commandsRefusal(modulePath, moduleEdit.problem)]
+            : []),
+          ...("problems" in planned ? planned.problems : []),
+        ],
       };
     }
-    const source = await commandSource(facts.projectDir, request, {
-      block: resolved.block,
-      definition,
-      event,
-    });
+    const { source, event } = planned;
     const catalogPath = `${featureDir}/extension-points.json`;
     const previousCatalog = await readOptionalJson(
       facts.projectDir,

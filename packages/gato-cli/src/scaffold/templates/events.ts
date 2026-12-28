@@ -43,7 +43,7 @@ function eventEntry(
   );
 }
 
-type EventSchema =
+export type EventSchema =
   { fields: Readonly<Record<string, string>> } | { shared: NamedImport };
 
 export function addEventSchema(

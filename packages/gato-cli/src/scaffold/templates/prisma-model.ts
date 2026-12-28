@@ -36,9 +36,15 @@ const NAME_WIDTH = 14;
 
 type Column = [name: string, type: string, attributes: string];
 
+export const ORGANIZATION_COLUMN: Column = [
+  "organizationId",
+  "String",
+  '@map("organization_id") @db.Uuid',
+];
+
 const COLUMNS: readonly Column[] = [
   ["id", "String", "@id @default(uuid(7)) @db.Uuid"],
-  ["organizationId", "String", '@map("organization_id") @db.Uuid'],
+  ORGANIZATION_COLUMN,
   [
     "createdAt",
     "DateTime",
@@ -47,7 +53,7 @@ const COLUMNS: readonly Column[] = [
   ["updatedAt", "DateTime", '@updatedAt @map("updated_at") @db.Timestamptz'],
 ];
 
-const ARCHIVE_COLUMNS: readonly Column[] = [
+export const ARCHIVE_COLUMNS: readonly Column[] = [
   ["archivedAt", "DateTime?", '@map("archived_at") @db.Timestamptz'],
   ["archivedById", "String?", '@map("archived_by_id") @db.Uuid'],
 ];

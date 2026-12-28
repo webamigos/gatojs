@@ -20,10 +20,12 @@ export const ARCHIVE_EVENT_IMPORT: NamedImport = {
   from: "@/shared/lib/archive/archive.schemas",
 };
 
-export const ARCHIVE_RUNNERS = {
+const ARCHIVE_RUNNERS = {
   archive: "runArchive",
   restore: "runRestore",
 } as const;
+const ARCHIVED_VIEW_ADVICE =
+  "Lists leave out archived records: query them with archivedAt: archivedOnly from @/shared/lib/archive/archive-state and switch the view with ArchivedFilter from @/shared/components/archive/archived-filter";
 const REASON_PROPERTY = /\breason:\s*("+)/;
 
 export function archiveDefinitionName(model: string): string {
@@ -150,9 +152,10 @@ export function archiveButtonStep(
   name: string,
   reason: ArchiveReason | null,
 ): string {
-  const component = kind === "archive" ? "ArchiveButton" : "RestoreButton";
-  const step = `Show ${component} from @/shared/components/archive/${kind}-button with action={${commandExportName(name)}}`;
-  return kind === "archive" && reason !== null
-    ? `${step} and reason="${reason}"`
-    : step;
+  const action = `action={${commandExportName(name)}}`;
+  if (kind === "restore") {
+    return `Show RestoreButton from @/shared/components/archive/restore-button with ${action}. ${ARCHIVED_VIEW_ADVICE}`;
+  }
+  const step = `Show ArchiveButton from @/shared/components/archive/archive-button with ${action}`;
+  return reason === null ? step : `${step} and reason="${reason}"`;
 }

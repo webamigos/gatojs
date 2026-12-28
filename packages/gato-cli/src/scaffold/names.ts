@@ -132,6 +132,18 @@ const EVENT_PARTICIPLES = {
   restore: "restored",
 } as const;
 
+export function modelEventName(
+  feature: string,
+  kind: keyof typeof EVENT_PARTICIPLES,
+  model: string,
+): string {
+  const subject = modelKebab(model);
+  const participle = EVENT_PARTICIPLES[kind];
+  return [subject, `${subject}s`, `${subject}es`].includes(feature)
+    ? `${feature}.${participle}`
+    : `${feature}.${subject}-${participle}`;
+}
+
 export function commandEventName(input: {
   feature: string;
   kind: CommandKindName;
@@ -142,14 +154,9 @@ export function commandEventName(input: {
   if (event !== undefined) {
     return event;
   }
-  if (kind === "custom" || model === null) {
-    return null;
-  }
-  const subject = modelKebab(model);
-  const participle = EVENT_PARTICIPLES[kind];
-  return [subject, `${subject}s`, `${subject}es`].includes(feature)
-    ? `${feature}.${participle}`
-    : `${feature}.${subject}-${participle}`;
+  return kind === "custom" || model === null
+    ? null
+    : modelEventName(feature, kind, model);
 }
 
 export function eventNameProblem(
