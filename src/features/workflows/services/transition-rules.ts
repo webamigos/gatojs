@@ -6,7 +6,11 @@ export function actorRefusal(
   {
     permission,
     blockedWhenImpersonating,
-  }: Pick<WorkflowTransition, "permission" | "blockedWhenImpersonating">,
+    approvals,
+  }: Pick<
+    WorkflowTransition,
+    "permission" | "blockedWhenImpersonating" | "approvals"
+  >,
   actor: TransitionActor,
 ): string | null {
   if (isJob(actor)) {
@@ -15,7 +19,9 @@ export function actorRefusal(
   if (permission !== null && !can(actor, permission)) {
     return "core.denied";
   }
-  return blockedWhenImpersonating && actor.impersonatedBy !== null
+  // WHY: otherwise one support person could fill the places of several people.
+  const isBlocked = blockedWhenImpersonating || approvals !== undefined;
+  return isBlocked && actor.impersonatedBy !== null
     ? "core.impersonation-blocked"
     : null;
 }

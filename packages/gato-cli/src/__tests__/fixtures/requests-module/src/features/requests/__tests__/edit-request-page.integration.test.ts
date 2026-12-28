@@ -51,11 +51,12 @@ afterAll(async () => {
 });
 
 describe("the form on the page of a request", () => {
-  it("has the title and the moment of the last change", async () => {
+  it("has the title, the amount and the moment of the last change", async () => {
     const id = await seedRequest({
       organizationId: world.orgA,
       number: "REQ/1/03/2026",
       title: "Desk",
+      amount: 12_000,
       createdAt: new Date("2026-02-01T08:00:00.000Z"),
     });
     await withoutTenantScope(
@@ -72,6 +73,7 @@ describe("the form on the page of a request", () => {
     expect(
       page.getByRole("textbox", { name: "Title" }).getAttribute("value"),
     ).toBe("Desk");
+    expect(page.getByLabelText("Amount")).toHaveProperty("value", "12000");
     expect(page.getByRole("button", { name: "Save" })).toBeDefined();
     expect(
       page.getByRole("status", { name: "Version of the form" }).textContent,

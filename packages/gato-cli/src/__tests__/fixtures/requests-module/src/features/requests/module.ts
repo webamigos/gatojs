@@ -27,6 +27,14 @@ export default defineModule({
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-approve",
     },
+    "requests.approve-department": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-approve-department",
+    },
+    "requests.approve-finance": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-approve-finance",
+    },
     "requests.cancel": {
       defaultRoles: ["owner", "admin", "member"],
       labelKey: "permission-cancel",

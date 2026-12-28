@@ -20,6 +20,14 @@
       "stability": "experimental",
       "description": "Approve a submitted request of another person"
     },
+    "requests.approve-department": {
+      "stability": "experimental",
+      "description": "Give the approval of the department, which every request needs"
+    },
+    "requests.approve-finance": {
+      "stability": "experimental",
+      "description": "Give the approval of finance, which a request above 10,000 needs too"
+    },
     "requests.cancel": {
       "stability": "experimental",
       "description": "Cancel a request with a reason"
@@ -40,7 +48,7 @@
     },
     "requests.updated": {
       "stability": "experimental",
-      "description": "The title of a request was changed"
+      "description": "The title or the amount of a request was changed"
     },
     "requests.deleted": {
       "stability": "experimental",
@@ -67,7 +75,7 @@
     },
     "requests.update": {
       "stability": "experimental",
-      "description": "Change the title of a request that nobody changed in the meantime"
+      "description": "Change the title or the amount of a request that nobody changed in the meantime"
     },
     "requests.transition": {
       "stability": "experimental",

@@ -20,6 +20,19 @@ describe("the project config of the fixture build", () => {
   it("refuses a query outside the organization of the request", () => {
     expect(overlayConfig.security).toEqual({ requestTenantGuard: "error" });
   });
+
+  it("has a role for each of the two approvals of a request", () => {
+    expect(overlayConfig.organizationRoles).toMatchObject({
+      head: {
+        base: "member",
+        permissions: ["requests.approve", "requests.approve-department"],
+      },
+      finance: {
+        base: "member",
+        permissions: ["requests.approve", "requests.approve-finance"],
+      },
+    });
+  });
 });
 
 describe("the browser test of the requests fixture", () => {

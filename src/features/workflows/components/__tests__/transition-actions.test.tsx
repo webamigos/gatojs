@@ -48,6 +48,7 @@ import {
   choose,
   isOff,
   menuButton,
+  openDialog,
   ORGANIZATION_ID,
   RECORD_ID,
   renderActions,
@@ -111,6 +112,16 @@ describe("the menu of transitions", () => {
     type Props = ComponentProps<typeof TransitionActions>;
     expectTypeOf<typeof transitionRequestCommand>().toExtend<Props["action"]>();
   });
+
+  it("gives the change to a listener, which can also ignore it", () => {
+    type Listener = NonNullable<
+      ComponentProps<typeof TransitionActions>["onChanged"]
+    >;
+    expectTypeOf<Parameters<Listener>>().toEqualTypeOf<
+      [change: { from: string; to: string }]
+    >();
+    expectTypeOf<() => void>().toExtend<Listener>();
+  });
 });
 
 describe("a transition without a dialog", () => {
@@ -154,6 +165,59 @@ describe("a transition without a dialog", () => {
 
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     expect(action.mock.calls[0]?.[0]).toMatchObject({ from: "approved" });
+  });
+});
+
+describe("a success without the change in the answer", () => {
+  it.each([
+    ["en", "Change status", "Status changed"],
+    ["pl", "Zmień status", "Status zmieniony"],
+  ] as const)(
+    "is a changed status in %s, and the menu can be used again",
+    async (locale, menu, changed) => {
+      const { user, action, onChanged } = renderActions({ locale });
+      action.mockResolvedValueOnce({ success: true });
+
+      await choose(user, "Approve", menu);
+
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+      expect(toast.success.mock.calls).toEqual([[changed]]);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(onChanged.mock.calls).toStrictEqual([
+        [{ from: "submitted", to: "approved" }],
+      ]);
+      await waitFor(() => expect(isOff(menuButton(menu))).toBe(false));
+
+      await choose(user, "Approve", menu);
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    },
+  );
+
+  it("needs nobody who listens to the change", async () => {
+    const { user, action } = renderActions({ listens: false });
+    action.mockResolvedValue({ success: true });
+
+    await choose(user, "Approve");
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(toast.success.mock.calls).toEqual([["Status changed"]]);
+  });
+
+  it("closes the dialog and gives the asked change when the page moved on behind it", async () => {
+    const { user, action, onChanged, showStatus } = renderActions();
+    action.mockResolvedValue({ success: true });
+    const dialog = await openDialog(user, "Return to author");
+    showStatus("approved");
+
+    await user.click(dialog.getByRole("button", { name: "Return to author" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(toast.success.mock.calls).toEqual([["Status changed"]]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(onChanged.mock.calls).toStrictEqual([
+      [{ from: "submitted", to: "draft" }],
+    ]);
+    await expectFocusToSettleOn(() => menuButton());
   });
 });
 

@@ -27,6 +27,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { DomainError } from "@/shared/utils/error-handling";
 import { transitionRequestCommand } from "../services/commands/transition-request-command";
 import {
+  approvalOf,
   createWorld,
   historyOf,
   seedRequest,
@@ -71,10 +72,6 @@ const recorder = {
 let world: World;
 let submitted: string;
 
-function approve() {
-  return { recordId: submitted, transition: "approve", from: "submitted" };
-}
-
 beforeAll(() => {
   (moduleCommandHooks as unknown as object[]).push(hookOfOrganizations);
   (moduleSubscribers as unknown as object[]).push(recorder);
@@ -117,18 +114,25 @@ describe("a hook of another module before requests.transition", () => {
   ])("stops the change with %s", async (_kind, refusal, answer) => {
     otherModule.refusal = refusal;
 
-    expect(await transitionRequestCommand(approve())).toEqual(answer);
+    expect(await transitionRequestCommand(await approvalOf(submitted))).toEqual(
+      answer,
+    );
     expect(await statusOf(submitted)).toBe("submitted");
     expect(await historyOf(submitted)).toEqual([]);
     expect(otherModule.received).toEqual([]);
   });
 
   it("sees the input and lets the change happen", async () => {
-    const result = await transitionRequestCommand(approve());
+    const result = await transitionRequestCommand(await approvalOf(submitted));
 
     expect(result.success).toBe(true);
     expect(otherModule.asked).toEqual([
-      { recordId: submitted, transition: "approve", from: "submitted" },
+      {
+        recordId: submitted,
+        transition: "approve",
+        from: "submitted",
+        round: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
     ]);
     expect(await statusOf(submitted)).toBe("approved");
   });
@@ -136,7 +140,7 @@ describe("a hook of another module before requests.transition", () => {
 
 describe("the event requests.request-transitioned", () => {
   it("is sent once, after the status is saved", async () => {
-    const result = await transitionRequestCommand(approve());
+    const result = await transitionRequestCommand(await approvalOf(submitted));
 
     expect(otherModule.received).toEqual([
       {

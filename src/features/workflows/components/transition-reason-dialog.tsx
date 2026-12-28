@@ -29,6 +29,7 @@ const requiredReasonForm = z.object({ reason: requiredReasonSchema });
 
 interface TransitionReasonDialogProps {
   transition: TransitionView;
+  title: string;
   recordLabel?: string;
   open: boolean;
   busy: boolean;
@@ -39,6 +40,7 @@ interface TransitionReasonDialogProps {
 
 export function TransitionReasonDialog({
   transition,
+  title,
   recordLabel,
   open,
   busy,
@@ -86,7 +88,7 @@ export function TransitionReasonDialog({
         <form noValidate className="min-w-0" onSubmit={submitWhileOpen}>
           <DialogHeader>
             <DialogTitle className="pr-8 leading-snug wrap-anywhere">
-              {transition.label}
+              {title}
             </DialogTitle>
             {recordLabel && (
               <DialogDescription className="wrap-anywhere">

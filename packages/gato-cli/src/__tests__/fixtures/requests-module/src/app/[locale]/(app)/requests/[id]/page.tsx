@@ -13,8 +13,10 @@ import { StatusBadge } from "@/features/workflows/components/status-badge";
 import { StatusHistory } from "@/features/workflows/components/status-history";
 import { TransitionActions } from "@/features/workflows/components/transition-actions";
 import {
+  approvalProgress,
   availableTransitions,
   getStatusViews,
+  loadApprovals,
   statusView,
 } from "@/features/workflows/server";
 import { Link } from "@/i18n/routing";
@@ -40,10 +42,12 @@ export default async function RequestPage({ params }: RequestPageProps) {
 
   const { archivedAt } = request;
   const canArchive = can(context, "requests.archive");
-  const [t, views, transitions, openItems] = await Promise.all([
+  const approvals = await loadApprovals(requestWorkflow, context, [request]);
+  const [t, views, progress, transitions, openItems] = await Promise.all([
     getTranslations("requests"),
     getStatusViews(requestWorkflow),
-    availableTransitions(requestWorkflow, context, request),
+    approvalProgress(requestWorkflow, context, request, approvals),
+    availableTransitions(requestWorkflow, context, request, approvals),
     countOpenItems(context, [request.id]),
   ]);
 
@@ -62,7 +66,13 @@ export default async function RequestPage({ params }: RequestPageProps) {
           description={request.number}
           actions={
             <>
-              <StatusBadge view={statusView(views, request.status)} />
+              <span className="text-sm whitespace-nowrap tabular-nums">
+                {t("current-amount", { amount: request.amount })}
+              </span>
+              <StatusBadge
+                view={statusView(views, request.status)}
+                note={progress?.label}
+              />
               {archivedAt === null && (
                 <TransitionActions
                   action={transitionRequestCommand}
@@ -95,6 +105,7 @@ export default async function RequestPage({ params }: RequestPageProps) {
           request={{
             id: request.id,
             title: request.title,
+            amount: request.amount,
             version: recordVersion(request.updatedAt),
           }}
         />

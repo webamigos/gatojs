@@ -27,6 +27,8 @@ import type {
 } from "../contracts/transition.schemas";
 import { TransitionReasonDialog } from "./transition-reason-dialog";
 
+type ChangedStatus = Pick<StatusTransition, "from" | "to">;
+
 interface TransitionActionsProps {
   action: (
     input: TransitionInput,
@@ -36,7 +38,7 @@ interface TransitionActionsProps {
   recordLabel?: string;
   status: string;
   transitions: readonly TransitionView[];
-  onChanged?: () => void;
+  onChanged?: (change: ChangedStatus) => void;
 }
 
 interface AskedTransition {
@@ -51,12 +53,25 @@ const REFUSALS_WITHOUT_RETRY: ReadonlySet<string | undefined> = new Set([
   "workflows.status-changed",
   "workflows.transition-not-allowed",
   "workflows.record-not-found",
+  "workflows.record-changed",
+  "workflows.already-approved",
+  "workflows.approval-not-needed",
   "core.denied",
   "core.impersonation-blocked",
 ]);
 
 function needsDialog({ reason, destructive }: TransitionView): boolean {
   return reason !== null || destructive;
+}
+
+function chosen({
+  name,
+  approval,
+}: TransitionView): Pick<TransitionInput, "transition" | "round"> {
+  return {
+    transition: name,
+    ...(approval !== undefined && { round: approval.round }),
+  };
 }
 
 export function TransitionActions({
@@ -90,6 +105,12 @@ export function TransitionActions({
     return null;
   }
 
+  function labelWithProgress({ label, approval }: TransitionView): string {
+    return approval !== undefined && approval.needed > 1
+      ? `${label} (${t("approval-progress", { given: approval.given, needed: approval.needed })})`
+      : label;
+  }
+
   async function send(
     input: TransitionInput,
   ): Promise<OperationResult<StatusTransition> | null> {
@@ -102,15 +123,20 @@ export function TransitionActions({
   }
 
   function showResult(
-    changedId: string,
+    { recordId: changedId, from: askedFrom }: TransitionInput,
+    askedTo: string,
     result: OperationResult<StatusTransition>,
   ): void {
     if (result.success || REFUSALS_WITHOUT_RETRY.has(result.code)) {
       setDialogOpen(false);
     }
     if (result.success) {
-      toast.success(t("toast-changed"));
-      onChanged?.();
+      const { from, to }: ChangedStatus = result.data ?? {
+        from: askedFrom,
+        to: askedTo,
+      };
+      toast.success(t(from === to ? "toast-approval-saved" : "toast-changed"));
+      onChanged?.({ from, to });
     } else {
       toast.error(result.error ?? te("generic"));
     }
@@ -118,7 +144,7 @@ export function TransitionActions({
     startRefresh(() => router.refresh());
   }
 
-  async function change(input: TransitionInput): Promise<void> {
+  async function change(input: TransitionInput, to: string): Promise<void> {
     if (running.current) {
       return;
     }
@@ -127,7 +153,7 @@ export function TransitionActions({
     try {
       const result = await send(input);
       if (result !== null) {
-        showResult(input.recordId, result);
+        showResult(input, to, result);
       }
     } finally {
       running.current = false;
@@ -146,7 +172,10 @@ export function TransitionActions({
       });
       setDialogOpen(true);
     } else {
-      void change({ recordId, transition: transition.name, from: status });
+      void change(
+        { recordId, from: status, ...chosen(transition) },
+        transition.to,
+      );
     }
   }
 
@@ -174,7 +203,7 @@ export function TransitionActions({
                 onClick={() => choose(transition)}
               >
                 <span className="min-w-0 wrap-anywhere">
-                  {transition.label}
+                  {labelWithProgress(transition)}
                 </span>
               </DropdownMenuItem>
             ))}
@@ -191,18 +220,22 @@ export function TransitionActions({
         <TransitionReasonDialog
           key={asked.opening}
           transition={asked.transition}
+          title={labelWithProgress(asked.transition)}
           recordLabel={asked.recordLabel}
           open={dialogOpen}
           busy={busy}
           menuButton={menuOrItsPlace}
           onClose={() => setDialogOpen(false)}
           onConfirm={(reason) =>
-            change({
-              recordId: asked.recordId,
-              transition: asked.transition.name,
-              from: asked.from,
-              ...(reason !== "" && { reason }),
-            })
+            change(
+              {
+                recordId: asked.recordId,
+                from: asked.from,
+                ...chosen(asked.transition),
+                ...(reason !== "" && { reason }),
+              },
+              asked.transition.to,
+            )
           }
         />
       )}

@@ -58,7 +58,7 @@ interface DeclaredEvent {
 
 const MAX_EVENT_DEPTH = 8;
 
-const NOTHING_AFTER_COMMIT: EmitResult = {
+export const NOTHING_AFTER_COMMIT: EmitResult = {
   afterCommit: async () => undefined,
 };
 

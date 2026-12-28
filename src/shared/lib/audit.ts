@@ -2,6 +2,7 @@ import { auditSinks } from "@/server-registry.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { currentRequestPrincipal } from "@/shared/lib/auth/request-principal";
 import type { UserDomainEvent } from "@/shared/lib/events/define-events";
+import { collectAudit, currentImport } from "@/shared/lib/import/import-scope";
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import { logger } from "@/shared/lib/logger";
 import { storableData } from "@/shared/lib/storable-data";
@@ -106,7 +107,9 @@ function withDefaultOrigin(event: AuditEvent): AuditEvent {
   }
   const origin = principalAuditOrigin();
   if (origin.channel === undefined) {
-    return isInJobScope() ? { ...event, channel: "SYSTEM" } : event;
+    return isInJobScope() || currentImport() !== undefined
+      ? { ...event, channel: "SYSTEM" }
+      : event;
   }
   return isAccountAuditEvent(event)
     ? { ...event, channel: origin.channel }
@@ -121,14 +124,13 @@ function withStorableData(event: AuditEvent): AuditEvent {
     : { ...event, oldData, newData };
 }
 
-export async function trackAudit(
+async function writeToSinks(
   event: AuditEvent,
-  sinks: readonly AuditSink[] = auditSinks,
+  sinks: readonly AuditSink[],
 ): Promise<void> {
-  const withOrigin = withDefaultOrigin(event);
   for (const sink of sinks) {
     try {
-      await sink(withStorableData(withOrigin));
+      await sink(withStorableData(event));
     } catch (error) {
       logger.error("trackAudit failed", {
         action: event.action,
@@ -137,4 +139,16 @@ export async function trackAudit(
       });
     }
   }
+}
+
+export async function trackAudit(
+  event: AuditEvent,
+  sinks: readonly AuditSink[] = auditSinks,
+): Promise<void> {
+  const delivered = withDefaultOrigin(event);
+  const runningImport = currentImport();
+  if (runningImport === undefined) {
+    return writeToSinks(delivered, sinks);
+  }
+  collectAudit(runningImport, () => writeToSinks(delivered, sinks));
 }

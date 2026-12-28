@@ -10,11 +10,11 @@ Requests, orders and contracts have a status, and only some people may move them
 
 ## Decision
 
-The optional module `workflows` owns one table, `status_changes`: a row for each change of a status. A project describes its statuses and transitions in code with `defineWorkflow`, keeps the status in its own model and writes its own command. There is no registry and no shared command, so each kind of record has its own command, hooks, events and webhooks.
+The optional module `workflows` owns one table, `status_changes`: a row for each change of a status, and for each approval that did not change the status yet ([ADR-122](122-approvals-are-rows-of-the-status-history-and-count-for-one-round.md)). A project describes its statuses and transitions in code with `defineWorkflow`, keeps the status in its own model and writes its own command. There is no registry and no shared command, so each kind of record has its own command, hooks, events and webhooks.
 
-- **The old status is a condition of the update.** The caller sends the status it saw. The engine updates `where` the id, the organization and this status match. The first of two changes wins, the second gets `workflows.status-changed`. There is no retry.
+- **The old status is a condition of the update.** The caller sends the status it saw. The engine updates `where` the id, the organization and this status match, and with `since` also the date it read. The first of two changes wins, the second gets `workflows.status-changed`. There is no retry.
 - **One engine checks everything.** `applyTransition` checks the permission before the first query, then impersonation, the reason and the old status. Each transition names a permission, or `null` for everyone who can open the module.
-- **`refuse` decides about the record.** It runs after the update, in the same transaction, when the row is locked. A refusal rolls the change back. The menu uses the same function to hide an action, so it must be pure. It gets the old status and the `updatedAt` from before the change.
+- **`refuse` decides about the record.** It runs after the update, in the same transaction, when the row is locked. A refusal rolls the change back. The menu uses the same function to hide an action, so it must be pure. It gets the old status, and the `updatedAt` and the `since` field from before the change.
 - **What must succeed together is in the transaction:** the status, the history, `onTransition` and the event emitted with `tx`. The audit row and the other subscribers come after the commit.
 - **The reason stays in the history.** It can hold personal data, so it is not in the event and not in the audit log.
 - **A job has no permission check.** `runSystemTransition`, and `applyTransition` with the context of a job, work only inside a job. The command that enqueues the job checks the person.
@@ -64,4 +64,4 @@ Known limits:
 ## Sources
 
 - Plan: `docs/plans/2026-12-24-status-workflows-and-numbering.md`, D1 to D18, W1 to W6.
-- Related: [ADR-61](61-domain-events-run-subscribers-after-success.md), [ADR-62](62-gato-commands-run-through-define-command-with-before-hooks-only.md), [ADR-116](116-a-document-number-comes-from-a-counter-row-in-the-callers-transaction-and-the-database-decides-about-uniqueness.md).
+- Related: [ADR-61](61-domain-events-run-subscribers-after-success.md), [ADR-62](62-gato-commands-run-through-define-command-with-before-hooks-only.md), [ADR-116](116-a-document-number-comes-from-a-counter-row-in-the-callers-transaction-and-the-database-decides-about-uniqueness.md), [ADR-122](122-approvals-are-rows-of-the-status-history-and-count-for-one-round.md).

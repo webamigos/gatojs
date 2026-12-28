@@ -3,10 +3,14 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { formatDateTime } from "@/shared/lib/timezone";
-import type { StatusHistoryActor } from "../contracts/status-view.types";
+import type {
+  StatusHistoryActor,
+  StatusHistoryRow,
+} from "../contracts/status-view.types";
 import type { Workflow } from "../define-workflow";
 import { getStatusHistoryQuery } from "../services/queries/status-history-query";
 import { getStatusViews, statusView } from "../services/status-views";
+import { workflowLabels } from "../services/workflow-labels";
 import { StatusBadge } from "./status-badge";
 
 const WRAPPING_BADGES =
@@ -33,6 +37,7 @@ export async function StatusHistory({
   const { timezone: timeZone } = await getOrgContext();
   const locale = await getLocale();
   const views = await getStatusViews(workflow);
+  const label = await workflowLabels(workflow);
 
   function actorName(actor: StatusHistoryActor): string | null {
     switch (actor.kind) {
@@ -45,6 +50,41 @@ export async function StatusHistory({
       case "support":
         return null;
     }
+  }
+
+  function transitionLabel(name: string): string {
+    return Object.hasOwn(workflow.transitions, name)
+      ? label(workflow.transitions[name].labelKey)
+      : name;
+  }
+
+  function rowChange({ transition, fromStatus, toStatus }: StatusHistoryRow) {
+    if (fromStatus === toStatus) {
+      return (
+        <span className="wrap-anywhere">
+          {t("history-approval", {
+            transition: transitionLabel(transition as string),
+          })}
+        </span>
+      );
+    }
+    return (
+      <>
+        {fromStatus === null ? (
+          <span>{t("history-created")}</span>
+        ) : (
+          <>
+            <StatusBadge view={statusView(views, fromStatus)} />
+            <ArrowRight
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="sr-only">{t("history-changed-to")}</span>
+          </>
+        )}{" "}
+        <StatusBadge view={statusView(views, toStatus)} />
+      </>
+    );
   }
 
   return (
@@ -64,19 +104,7 @@ export async function StatusHistory({
                 {formatDateTime(row.createdAt, { timeZone, locale })}
               </time>
               <span className="flex max-w-full flex-wrap items-center gap-1.5">
-                {row.fromStatus === null ? (
-                  <span>{t("history-created")}</span>
-                ) : (
-                  <>
-                    <StatusBadge view={statusView(views, row.fromStatus)} />
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                    />
-                    <span className="sr-only">{t("history-changed-to")}</span>
-                  </>
-                )}{" "}
-                <StatusBadge view={statusView(views, row.toStatus)} />
+                {rowChange(row)}
               </span>
               {name !== null && <span className="wrap-anywhere">{name}</span>}
               {row.support && (

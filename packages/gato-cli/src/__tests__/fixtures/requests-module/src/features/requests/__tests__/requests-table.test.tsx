@@ -51,6 +51,7 @@ const DESK: RequestRow = {
   id: "0190a000-0000-7000-8000-000000000001",
   number: "REQ/1/01/2027",
   title: "Desk",
+  amount: 500,
   createdAt: new Date("2027-01-04T10:00:00.000Z"),
   status: "draft",
   statusView: { label: "Draft", badge: "outline" },

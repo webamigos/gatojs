@@ -10,6 +10,8 @@ const requestsEn = {
   "status-submitted": "Submitted",
   "status-approved": "Approved",
   "status-cancelled": "Cancelled",
+  "transition-submit": "Submit",
+  "transition-approve": "Approve",
 };
 
 const requestsPl = {
@@ -17,6 +19,8 @@ const requestsPl = {
   "status-submitted": "Złożony",
   "status-approved": "Zatwierdzony",
   "status-cancelled": "Anulowany",
+  "transition-submit": "Złóż",
+  "transition-approve": "Zatwierdź",
 };
 
 export const workflowMessages = {
