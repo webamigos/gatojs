@@ -44,6 +44,7 @@ import {
 
 const REQUIRED = "This field is required";
 const INVALID = "Check this value";
+const NO_NUMBER = "Enter a number, for example 1.5";
 
 const VALUES = { paidOn: "2027-03-05", method: "transfer" };
 
@@ -330,6 +331,19 @@ describe("a choice", () => {
     ]);
   });
 
+  it("that is required offers only the real options", async () => {
+    const { user } = renderPayment(withFields(METHOD));
+    const dialog = await openPayment(user);
+
+    await user.click(control(dialog, "Method"));
+
+    expect(
+      (await screen.findAllByRole("option")).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(["Transfer", "Card"]);
+  });
+
   it("that is optional can be made empty again", async () => {
     const { user, action } = renderPayment(
       withFields({ ...METHOD, required: false }),
@@ -362,6 +376,13 @@ describe("a number", () => {
     ["en", "Change status", "-5", -5],
     ["en", "Change status", "0", 0],
     ["pl", "Zmień status", "1,5", 1.5],
+    ["pl", "Zmień status", "1.5", 1.5],
+    ["en", "Change status", "1,5", 1.5],
+    ["en", "Change status", "-1,25", -1.25],
+    ["en", "Change status", "1,2345", 1.2345],
+    ["pl", "Zmień status", "1.2345", 1.2345],
+    ["en", "Change status", "1.234", 1.234],
+    ["pl", "Zmień status", "1,234", 1.234],
     ["pl", "Zmień status", "12", 12],
   ] as const)(
     "in %s under %s from the text %s is sent as the number %d",
@@ -380,16 +401,33 @@ describe("a number", () => {
     },
   );
 
-  it.each(["1,234", "abc", "0x10", "Infinity", "1 2", "1.2.3"])(
-    "is not guessed in English from the text %s",
-    async (text) => {
-      const { user, action } = renderPayment(fee());
-      const dialog = await openPayment(user);
+  it.each([
+    ["en", "Change status", "1,234", NO_NUMBER],
+    ["en", "Change status", "0,125", NO_NUMBER],
+    ["en", "Change status", "-1,234", NO_NUMBER],
+    ["en", "Change status", "1,234.5", NO_NUMBER],
+    ["en", "Change status", "1,234,567", NO_NUMBER],
+    ["en", "Change status", "1,5,5", NO_NUMBER],
+    ["en", "Change status", "1,", NO_NUMBER],
+    ["en", "Change status", "abc", NO_NUMBER],
+    ["en", "Change status", "0x10", NO_NUMBER],
+    ["en", "Change status", "Infinity", NO_NUMBER],
+    ["en", "Change status", "1 2", NO_NUMBER],
+    ["en", "Change status", "1.2.3", NO_NUMBER],
+    ["pl", "Zmień status", "1.234", "Wpisz liczbę, na przykład 1,5"],
+    ["pl", "Zmień status", "1.234,5", "Wpisz liczbę, na przykład 1,5"],
+    ["pl", "Zmień status", "abc", "Wpisz liczbę, na przykład 1,5"],
+  ] as const)(
+    "is not guessed in %s under %s from the text %s: %s",
+    async (locale, menu, text, message) => {
+      const { user, action } = renderPayment(fee(), { locale });
+      await choose(user, "Mark as paid", menu);
+      const dialog = within(await screen.findByRole("dialog"));
 
       await user.type(control(dialog, "Fee"), text);
       await confirm(user, dialog);
 
-      await expectError(control(dialog, "Fee"), INVALID);
+      await expectError(control(dialog, "Fee"), message);
       expect(control(dialog, "Fee")).toHaveValue(text);
       expect(action).not.toHaveBeenCalled();
     },

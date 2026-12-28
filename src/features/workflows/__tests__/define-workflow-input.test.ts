@@ -180,6 +180,77 @@ describe("a schema that the dialog can show", () => {
   });
 });
 
+describe("a default of the schema", () => {
+  it.each([
+    ["a text", z.string().default("none"), {}],
+    ["an empty text", z.string().default(""), {}],
+    ["a number", z.number().default(0), {}],
+    ["a checkbox", z.boolean().default(true), {}],
+    ["a checkbox that starts empty anyway", z.boolean().default(false), {}],
+    [
+      "a choice",
+      z.enum(["transfer", "card"]).default("transfer"),
+      { options: { transfer: "t", card: "c" } },
+    ],
+    ["a value before the rules", z.string().trim().prefault("none"), {}],
+    ["an optional field", z.string().default("none").optional(), {}],
+    ["a default of an optional field", z.string().optional().default("a"), {}],
+    ["a field that can be null", z.string().default("none").nullable(), {}],
+    ["null as the default", z.string().nullable().default(null), {}],
+    [
+      "a value before the rules of an optional field",
+      z.string().prefault("none").optional(),
+      {},
+    ],
+    [
+      "a value before the rules of a field that can be null",
+      z.string().prefault("none").nullable(),
+      {},
+    ],
+    [
+      "a default that is made at the time of the change",
+      z.iso.date().default(() => "2027-03-05"),
+      {},
+    ],
+  ])(
+    "is refused for %s, because the person would not see it",
+    (_what, schema, field) => {
+      expect(errorOfInput(shown(schema, "method", field))).toBe(
+        'workflow invoices.invoice: mark-paid cannot use the default of field method, because the dialog does not show it; use form: "custom"',
+      );
+    },
+  );
+
+  it("is named also when it is not of the first field", () => {
+    expect(
+      errorOfInput({
+        schema: z.object({ note: z.string(), fee: z.number().default(1) }),
+        fields: { note: { labelKey: "field" }, fee: { labelKey: "field" } },
+      }),
+    ).toBe(
+      'workflow invoices.invoice: mark-paid cannot use the default of field fee, because the dialog does not show it; use form: "custom"',
+    );
+  });
+
+  it("is accepted in a custom form, which can show it", () => {
+    expect(
+      errorOfInput({
+        schema: z.object({
+          method: z.enum(["transfer", "card"]).default("transfer"),
+          note: z.string().prefault("none").optional(),
+        }),
+        form: "custom",
+      }),
+    ).toBe("accepted");
+  });
+
+  it("is not seen in a field that is called default", () => {
+    expect(errorOfInput(shown(z.string().optional(), "default"))).toBe(
+      "accepted",
+    );
+  });
+});
+
 const SECRET = "the name looks like a secret; rename the field";
 
 function errorOfKept(value: z.ZodType, name = "payment"): string {
