@@ -17,6 +17,7 @@ import {
   recordInTheRealRegistry,
   resetRegistryProbe,
 } from "@/shared/lib/import/__tests__/import-registry.fixture";
+import { currentImport } from "@/shared/lib/import/import-scope";
 import { captureMail, type MailCapture } from "@/shared/lib/mail/testing";
 import { prisma } from "@/shared/lib/prisma";
 import { createUser, resetDatabase } from "@/test/integration/database";
@@ -51,6 +52,9 @@ const EVENTS_OF_ACCOUNTS = [
   "users.sessions-revoked",
 ];
 
+const subscriberProbe = { run: async (): Promise<void> => undefined };
+const importSeenBySubscriber: boolean[] = [];
+
 let world: PeopleWorld;
 let mail: MailCapture;
 let rowsOfB: Awaited<ReturnType<typeof rowsOfOrganization>>;
@@ -67,6 +71,7 @@ beforeAll(async () => {
           id: `probe.${name.replace(".", "-")}`,
           run: async (event: AnyDomainEvent) => {
             delivered.push(event);
+            await subscriberProbe.run();
           },
         },
       ]),
@@ -77,6 +82,8 @@ beforeAll(async () => {
 beforeEach(async () => {
   await resetDatabase();
   resetRegistryProbe();
+  subscriberProbe.run = async () => undefined;
+  importSeenBySubscriber.length = 0;
   world = await seedPeopleWorld();
   rowsOfB = await rowsOfOrganization(ORG_B);
   mail = captureMail();
@@ -103,7 +110,8 @@ describe("importPeople with a first file", () => {
     await expect(
       importFile(peopleFile(ANNA, MAREK, PIOTR_BLOCKED)),
     ).resolves.toEqual({
-      created: 3,
+      created: 2,
+      createdBlocked: 1,
       finished: 0,
       skipped: 0,
       blocked: 0,
@@ -112,6 +120,10 @@ describe("importPeople with a first file", () => {
       owners: ["anna@example.com"],
       stillBlockedEmails: [],
       notMembers: [],
+      finishedEmails: [],
+      blockedEmails: [],
+      hashesIgnored: [],
+      otherEmails: [],
       problems: [],
       users: {
         "17": "958d883a-554d-531e-b6ec-d4f15fbbf01c",
@@ -230,7 +242,8 @@ describe("importPeople with a first file", () => {
     await expect(
       importFile(peopleFile(ANNA, { ...PIOTR_BLOCKED, role: "owner" })),
     ).resolves.toMatchObject({
-      created: 2,
+      created: 1,
+      createdBlocked: 1,
       owners: ["anna@example.com"],
       roles: { owner: 1 },
       problems: [],
@@ -261,7 +274,8 @@ describe("importPeople as a dry run", () => {
     await expect(
       importFile(peopleFile(ANNA, MAREK, PIOTR_BLOCKED), { dryRun: true }),
     ).resolves.toEqual({
-      created: 3,
+      created: 2,
+      createdBlocked: 1,
       finished: 0,
       skipped: 0,
       blocked: 0,
@@ -270,6 +284,10 @@ describe("importPeople as a dry run", () => {
       owners: ["anna@example.com"],
       stillBlockedEmails: [],
       notMembers: [],
+      finishedEmails: [],
+      blockedEmails: [],
+      hashesIgnored: [],
+      otherEmails: [],
       problems: [],
       users: {
         "17": "958d883a-554d-531e-b6ec-d4f15fbbf01c",
@@ -586,13 +604,48 @@ describe("the traces of importPeople", () => {
     expect(membersAtEachEntry).toEqual([["owner"], ["owner", "member"]]);
   });
 
-  it("are no mail, no event and no job", async () => {
+  it("are no mail, no event and no job when people are created", async () => {
     await importFile(peopleFile(ANNA, MAREK, PIOTR_BLOCKED));
-    await importFile(peopleFile({ ...MAREK, status: "blocked" }));
 
     expect(delivered).toEqual([]);
     expect(enqueued).toEqual([]);
     expect(mail.sent).toEqual([]);
+  });
+
+  it("are the event of a suspension, delivered once, when an account that exists is blocked", async () => {
+    await importFile(peopleFile(ANNA, MAREK));
+
+    await importFile(peopleFile({ ...MAREK, status: "blocked" }), {
+      dryRun: true,
+    });
+    expect(delivered).toEqual([]);
+    await importFile(peopleFile({ ...MAREK, status: "blocked" }));
+    await importFile(peopleFile({ ...MAREK, status: "blocked" }));
+
+    expect(delivered).toEqual([
+      expect.objectContaining({
+        name: "users.banned",
+        actorUserId: world.olga,
+        payload: {
+          userId: MAREK_ID,
+          reason: expect.any(String),
+          expiresAt: null,
+        },
+      }),
+    ]);
+    expect(enqueued).toEqual([]);
+    expect(mail.sent).toEqual([]);
+  });
+
+  it("are written by a subscriber of the suspension outside the import", async () => {
+    await importFile(peopleFile(MAREK));
+    subscriberProbe.run = async () => {
+      importSeenBySubscriber.push(currentImport() !== undefined);
+    };
+
+    await importFile(peopleFile({ ...MAREK, status: "blocked" }));
+
+    expect(importSeenBySubscriber).toEqual([false]);
   });
 
   it("would be visible to this test, because the same event outside an import is delivered", async () => {

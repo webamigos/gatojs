@@ -130,7 +130,7 @@ Decided by:
 | ----------------- | ---------------------------------------------- | ----------------------------------------------- |
 | active            | nobody                                         | created, then the hash, and the membership last |
 | active            | imported before, not a member                  | listed, not changed                             |
-| active            | the same, with `--add-memberships`             | finished: hash if none, then membership         |
+| active            | the same, with `--add-memberships`             | finished: membership, hash only if never used   |
 | active            | imported before, member                        | skipped, nothing changes, also not the role     |
 | active            | imported before, blocked                       | stays blocked, reported                         |
 | active            | imported before, its suspension has ended      | as a person who is not blocked                  |
@@ -138,9 +138,17 @@ Decided by:
 | blocked           | imported before, active                        | blocked, sessions ended                         |
 | blocked           | imported before, suspended with an end date    | blocked without an end date, sessions ended     |
 | blocked           | imported before, blocked without an end date   | skipped                                         |
+| active or blocked | the id has another email, the run would write  | a problem, the run stops                        |
+| active or blocked | the id has another email, nothing to write     | a warning, nothing changes                      |
 | active or blocked | an account with this email that no import made | a problem, the run stops                        |
 
-"Imported before" means that the account has the id of D6. The import never unblocks a person. A person who was removed from the organization in the app looks the same as a person whose import was interrupted. So the import adds nobody by itself: the report lists the emails, and `--add-memberships` adds these people. The same flag is needed for a second organization. All rows are checked first: with one problem in the file, nothing is written, and all problems are printed with their row numbers. Two rows with the same email after lowercasing are a problem.
+"Imported before" means that the account has the id of D6. The import never unblocks a person. A person who was removed from the organization in the app looks the same as a person whose import was interrupted. So the import adds nobody by itself: the report lists the emails, and `--add-memberships` adds these people. The same flag is needed for a second organization.
+
+An old id can come from another app with the same source name. So an account whose email differs from the row is never added or blocked. The check is repeated in the transaction that writes. A hash is written to an account that exists only when it has no account row of any provider and no membership in any organization. Everybody else is added without a password from the file, and the report lists the rows (`hashesIgnored`). The report also names the existing people that the run adds or blocks, and counts new blocked people apart from active ones.
+
+SIGINT and SIGTERM stop the run after the current person and the audit entry. The same command continues later. If an audit entry cannot be written, the run says so and ends with exit code 1.
+
+All rows are checked first: with one problem in the file, nothing is written, and all problems are printed with their row numbers. Two rows with the same email after lowercasing are a problem.
 
 Alternatives: (b) leave out blocked people always: with open sign-up, a former employee could register the same address again; (c) join an existing account with the same email: the file would give access to an account it does not own.
 
@@ -244,6 +252,8 @@ An import scope (`AsyncLocalStorage`, like the job scope) is active in both scri
 | `trackAudit`                                 | works with `--apply`, counted only in a dry run |
 
 Events are dropped instead of refused, because useful functions (`saveUpload`, `createUser`) emit them. So webhooks and subscribers hear nothing about old records.
+
+One event is an exception: `users.banned`, when a file blocks an account that already exists. This is a security action of today, not old data. The script delivers the event after the write, outside the import scope, so connected AI apps lose access and the account audit log has its entry. A person who is created as blocked causes no event.
 
 Alternatives: (b) a flag on each function: every caller must remember it; (c) an empty mail provider for the time of the import: does not stop webhooks and jobs, and a wrong variable sends mail to everybody.
 

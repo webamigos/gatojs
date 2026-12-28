@@ -219,7 +219,8 @@ describe("a file of people", () => {
     await expect(
       checkRows(ANNA, MAREK, { ...CELINA, status: "blocked" }),
     ).resolves.toEqual({
-      created: 3,
+      created: 2,
+      createdBlocked: 1,
       finished: 0,
       skipped: 0,
       blocked: 0,
@@ -228,6 +229,10 @@ describe("a file of people", () => {
       owners: [],
       stillBlockedEmails: [],
       notMembers: [],
+      finishedEmails: [],
+      blockedEmails: [],
+      hashesIgnored: [],
+      otherEmails: [],
       problems: [],
       users: {
         "17": "958d883a-554d-531e-b6ec-d4f15fbbf01c",
@@ -244,6 +249,7 @@ describe("a file of people", () => {
     ["an empty object", {}],
     ["no source", { users: [MAREK] }],
     ["an empty source", { source: "", users: [MAREK] }],
+    ["a source of spaces", { source: "  ", users: [MAREK] }],
     ["no people", { source: "old-app" }],
     ["an empty list of people", { source: "old-app", users: [] }],
     ["an object of people", { source: "old-app", users: { "18": MAREK } }],
@@ -293,6 +299,7 @@ describe("a row", () => {
 
   it.each<[string, string, unknown]>([
     ["an empty source id", "sourceId", ""],
+    ["a source id of spaces", "sourceId", " \t"],
     ["an email that is not an address", "email", "not-an-address"],
     ["an empty name", "name", ""],
     ["a name longer than the app allows", "name", "a".repeat(101)],
@@ -632,6 +639,25 @@ describe("admin:import-users", () => {
 
     expect(output).toContain("Database: first.example.com:5432/app");
     expect(output).toContain("created: 1");
+  });
+
+  it("counts 2000 new blocked people apart from the active ones, without lines of progress in a dry run", async () => {
+    const users = Array.from({ length: 2000 }, (_, index) => ({
+      ...CELINA,
+      sourceId: `old-${index}`,
+      email: `old-${index}@example.com`,
+      status: "blocked",
+    }));
+    const file = fileWith(
+      JSON.stringify({ source: "old-app", users: [...users, MAREK] }),
+    );
+
+    await expect(run(who(file))).resolves.toBe(0);
+
+    expect(output).toContain("created: 1");
+    expect(output).toContain("createdBlocked: 2000");
+    expect(output).toContain("blocked: 0");
+    expect(output.join("\n")).not.toContain("of 2001");
   });
 
   it("ends with 1 and does not quote a file that is not JSON", async () => {

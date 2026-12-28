@@ -94,7 +94,8 @@ describe("admin:import-users without --apply", () => {
     expect(shown()).toMatch(/dry run/i);
     expect(logged).toEqual(
       expect.arrayContaining([
-        "created: 3",
+        "created: 2",
+        "createdBlocked: 1",
         "finished: 0",
         "skipped: 0",
         "blocked: 0",
@@ -206,6 +207,59 @@ describe("admin:import-users with --apply", () => {
     ).toBe(1);
   });
 
+  it("names an existing person who is blocked, first in a dry run", async () => {
+    await run(peopleFile(MAREK), ...APPLY);
+    for (const flags of [[], APPLY]) {
+      logged = [];
+
+      await expect(run(peopleFile(MAREK_BLOCKED), ...flags)).resolves.toBe(0);
+
+      expect(logged).toContain("blocked: 1");
+      expect(logged).toContain("createdBlocked: 0");
+      expect(shown()).toContain("marek@example.com");
+    }
+  });
+
+  it("warns about a row with another email than the account, and ends with 0", async () => {
+    await run(peopleFile(MAREK), ...APPLY);
+    logged = [];
+
+    await expect(
+      run(
+        peopleFile(PIOTR_BLOCKED, { ...MAREK, email: "eve@example.com" }),
+        ...APPLY,
+      ),
+    ).resolves.toBe(0);
+
+    expect([...logged, ...errors]).toContainEqual(
+      expect.stringMatching(/^(?=.*\brows? 2\b)(?=.*email)/i),
+    );
+  });
+
+  it("names the row whose hash is not used", async () => {
+    await run(peopleFile(MAREK), ...APPLY);
+    await prisma.member.deleteMany({ where: { userId: MAREK_ID } });
+    await prisma.account.create({
+      data: { userId: MAREK_ID, providerId: "google", accountId: "google-18" },
+    });
+    logged = [];
+
+    await expect(
+      run(
+        peopleFile(PIOTR_BLOCKED, {
+          ...MAREK,
+          passwordHash: CORRECT_HORSE_HASH,
+        }),
+        "--add-memberships",
+        ...APPLY,
+      ),
+    ).resolves.toBe(0);
+
+    expect([...logged, ...errors]).toContainEqual(
+      expect.stringMatching(/^(?=.*\brows? 2\b)(?=.*(hash|password))/i),
+    );
+  });
+
   it("names the people without a membership and the flag that adds them, and ends with 0", async () => {
     await run(peopleFile(MAREK), ...APPLY);
     await prisma.member.deleteMany({ where: { userId: MAREK_ID } });
@@ -230,6 +284,7 @@ describe("admin:import-users with --apply", () => {
     ).resolves.toBe(0);
 
     expect(logged).toContain("finished: 1");
+    expect(shown()).toContain("marek@example.com");
     expect(logged).toContain("notMembers: 0");
     expect(await prisma.member.count({ where: { userId: MAREK_ID } })).toBe(1);
   });

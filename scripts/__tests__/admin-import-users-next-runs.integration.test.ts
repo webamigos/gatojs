@@ -85,7 +85,12 @@ describe("the same file a second time", () => {
     await expect(importFile(file)).resolves.toMatchObject({
       created: 0,
       finished: 0,
+      createdBlocked: 0,
       skipped: 3,
+      finishedEmails: [],
+      blockedEmails: [],
+      hashesIgnored: [],
+      otherEmails: [],
       blocked: 0,
       stillBlocked: 0,
       roles: {},
@@ -167,6 +172,7 @@ describe("an imported person whose email changed in the app", () => {
     await expect(importFile(peopleFile(MAREK))).resolves.toMatchObject({
       created: 0,
       skipped: 1,
+      otherEmails: [1],
       problems: [],
       users: { "18": MAREK_ID },
     });
@@ -290,7 +296,7 @@ describe("a run that was interrupted", () => {
 
     await expect(
       importFile(peopleFile(MAREK_WITH_HASH), { addMemberships: true }),
-    ).resolves.toMatchObject({ created: 0, finished: 1 });
+    ).resolves.toMatchObject({ created: 0, finished: 1, hashesIgnored: [1] });
 
     expect(await credentialsOf(MAREK_ID)).toEqual([
       { providerId: "credential", accountId: MAREK_ID, password: OTHER_HASH },
@@ -309,7 +315,11 @@ describe("a run that was interrupted", () => {
         addMemberships: true,
         dryRun: true,
       }),
-    ).resolves.toMatchObject({ finished: 1, roles: { member: 1 } });
+    ).resolves.toMatchObject({
+      finished: 1,
+      finishedEmails: ["marek@example.com"],
+      roles: { member: 1 },
+    });
     await expectNothingWritten(before);
   });
 
@@ -452,6 +462,7 @@ describe("a later file that blocks an imported member", () => {
       finished: 0,
       skipped: 1,
       blocked: 1,
+      blockedEmails: ["marek@example.com"],
       stillBlocked: 0,
       roles: {},
       problems: [],
@@ -504,7 +515,13 @@ describe("a later file that blocks an imported member", () => {
 
     await expect(
       importFile(peopleFile(ANNA, MAREK_BLOCKED), { dryRun: true }),
-    ).resolves.toMatchObject({ skipped: 1, blocked: 1, problems: [] });
+    ).resolves.toMatchObject({
+      skipped: 1,
+      blocked: 1,
+      blockedEmails: ["marek@example.com"],
+      createdBlocked: 0,
+      problems: [],
+    });
     await expectNothingWritten(before);
   });
 
