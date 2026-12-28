@@ -121,6 +121,8 @@ describe("a schema that the dialog cannot show", () => {
     ["anything", z.unknown()],
     ["a date object", z.date()],
     ["a big whole number", z.bigint()],
+    ["a choice of numbers", z.literal([1, 2])],
+    ["a choice of yes and no", z.literal([true, false])],
     ["a date with a time", z.iso.datetime()],
     ["an optional date with a time", z.iso.datetime().optional()],
     ["a list that can be null", z.array(z.string()).nullable()],
@@ -363,6 +365,7 @@ describe("the kept values", () => {
     "passphrase",
     "sessionToken",
     "passportToken",
+    "passportKey",
     "passedSecret",
     "secretaryPassword",
   ])("cannot be %s, which looks like a secret", (name) => {
@@ -450,6 +453,19 @@ describe("a name inside a kept object or list", () => {
     ],
     ["a schema with an id", withToken.meta({ id: "Card" }), "payment.apiToken"],
     ["an object that contains itself", treeWith, "payment.apiToken"],
+    [
+      "an object that is transformed",
+      withToken.transform((card) => card),
+      "payment.apiToken",
+    ],
+    [
+      "the result of a transform",
+      z
+        .string()
+        .transform((apiToken) => ({ net: 1, apiToken }))
+        .pipe(withToken),
+      "payment.apiToken",
+    ],
   ])("is refused with its path in %s", (_what, value, path) => {
     expect(errorOfKept(value)).toBe(
       `workflow invoices.invoice: mark-paid cannot keep ${path}: ${SECRET}`,

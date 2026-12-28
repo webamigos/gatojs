@@ -142,6 +142,17 @@ describe("the dialog of a transition with fields", () => {
     expect(action.mock.calls).toStrictEqual([[{ ...PAY_INPUT, values: {} }]]);
   });
 
+  it("does not let a year have more than four digits", async () => {
+    const { user } = renderPayment(withFields(PAID_ON));
+
+    const dialog = await openPayment(user);
+
+    expect(control(dialog, "Payment date")).toHaveAttribute(
+      "max",
+      "9999-12-31",
+    );
+  });
+
   it("shows no error before the first try", async () => {
     const { user } = renderPayment();
 
@@ -331,6 +342,46 @@ describe("a choice", () => {
     ]);
   });
 
+  it("marks the chosen option when the list is opened again", async () => {
+    const { user } = renderPayment(withFields(METHOD));
+    const dialog = await openPayment(user);
+    await pick(user, dialog, "Method", "Card");
+    await waitFor(() => expect(shownChoice(dialog, "Method")).toBe("Card"));
+
+    await user.click(control(dialog, "Method"));
+
+    expect(
+      await screen.findByRole("option", { name: "Card", selected: true }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Transfer", selected: false }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["an empty text", ""],
+    ["a text with spaces around it", " cash "],
+  ])("sends the value of the option as it is: %s", async (_what, value) => {
+    const { user, action } = renderPayment(
+      withFields({
+        ...METHOD,
+        options: [
+          { value: "transfer", label: "Transfer" },
+          { value, label: "Other" },
+        ],
+      }),
+    );
+    const dialog = await openPayment(user);
+
+    await pick(user, dialog, "Method", "Other");
+    await confirm(user, dialog);
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...PAY_INPUT, values: { method: value } }],
+    ]);
+  });
+
   it("that is required offers only the real options", async () => {
     const { user } = renderPayment(withFields(METHOD));
     const dialog = await openPayment(user);
@@ -500,6 +551,45 @@ describe("a number", () => {
     await expectError(control(dialog, "Fee"), REQUIRED);
     expect(action).not.toHaveBeenCalled();
   });
+});
+
+describe("the keyboard of a phone", () => {
+  it.each([
+    ["is for numbers when the smallest number is 0", { min: 0 }],
+    ["is for numbers when the smallest number is 5", { min: 5 }],
+  ])("%s", async (_what, limits) => {
+    const { user } = renderPayment(
+      withFields({
+        name: "fee",
+        label: "Fee",
+        kind: "number",
+        required: true,
+        ...limits,
+      }),
+    );
+
+    const dialog = await openPayment(user);
+
+    expect(control(dialog, "Fee")).toHaveAttribute("inputmode", "decimal");
+  });
+
+  it.each([
+    ["a number without a limit", { kind: "number" }],
+    ["a number with only an upper limit", { kind: "number", max: 100 }],
+    ["a number that can be negative", { kind: "number", min: -5 }],
+    ["a text", { kind: "text" }],
+  ] as const)(
+    "has every character, also a minus, for %s",
+    async (_what, field) => {
+      const { user } = renderPayment(
+        withFields({ name: "fee", label: "Fee", required: true, ...field }),
+      );
+
+      const dialog = await openPayment(user);
+
+      expect(control(dialog, "Fee")).not.toHaveAttribute("inputmode");
+    },
+  );
 });
 
 describe("a date that is only half typed", () => {

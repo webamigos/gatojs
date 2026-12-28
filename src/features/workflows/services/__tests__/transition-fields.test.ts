@@ -147,4 +147,27 @@ describe("transitionFields", () => {
       required: false,
     });
   });
+
+  it("describes a text with a fixed pattern as a text without options", () => {
+    expect(
+      fieldOf(z.templateLiteral(["INV-", z.int()]), { options: {} }),
+    ).toEqual({
+      name: "value",
+      labelKey: "field-value",
+      kind: "text",
+      required: true,
+    });
+  });
+
+  it("names a field that the dialog cannot show", () => {
+    expect(() =>
+      transitionFields({
+        schema: z.object({ note: z.string(), lines: z.array(z.string()) }),
+        fields: {
+          note: { labelKey: "field-note" },
+          lines: { labelKey: "field-lines" },
+        },
+      }),
+    ).toThrow('cannot show field lines; use form: "custom"');
+  });
 });
