@@ -1,3 +1,4 @@
+import { isDeclaredCodeShape } from "@/shared/lib/commands/error-code-shape";
 import type {
   Workflow,
   WorkflowTransaction,
@@ -13,7 +14,7 @@ export type TransitionValues = Parameters<
 
 export async function assertCheckPasses(
   tx: WorkflowTransaction,
-  { key, transitions }: Workflow,
+  { key, module, transitions }: Workflow,
   name: string,
   actor: TransitionActor,
   record: WorkflowRecord,
@@ -32,8 +33,9 @@ export async function assertCheckPasses(
   if (code === null) {
     return;
   }
-  // WHY: a forgotten return gives undefined, and it must not allow the change.
-  if (typeof code !== "string" || code === "") {
+  // WHY: a forgotten return must not allow the change, and a sentence instead of a code could take
+  // personal data to the person and the log.
+  if (typeof code !== "string" || !isDeclaredCodeShape(code, module)) {
     throw new Error(
       `workflow ${key}: check of ${name} must return an error code or null`,
     );

@@ -1,8 +1,8 @@
-import { z } from "zod";
 import type {
   TransitionFieldDefinition,
   TransitionSchema,
 } from "../define-workflow";
+import { jsonSchemaOf, type JsonSchema } from "./transition-json-schema";
 
 export interface TransitionField {
   readonly name: string;
@@ -23,12 +23,6 @@ export interface TransitionField {
 export interface ShownInput {
   readonly schema: TransitionSchema;
   readonly fields: Readonly<Record<string, TransitionFieldDefinition>>;
-}
-
-type JsonSchema = z.core.JSONSchema.BaseSchema;
-
-function jsonSchemaOf(schema: TransitionSchema): JsonSchema {
-  return z.toJSONSchema(schema, { io: "input", unrepresentable: "any" });
 }
 
 // WHY: Zod writes a value that can be null in two ways: a list of types, or a choice of schemas.
@@ -114,7 +108,7 @@ function describedFields({
   schema,
   fields,
 }: ShownInput): { name: string; field: TransitionField | null }[] {
-  const { properties = {}, required = [] } = jsonSchemaOf(schema);
+  const { properties = {}, required = [] } = jsonSchemaOf(schema, "input");
   return Object.entries(fields).map(([name, definition]) => {
     const property = withoutNull((properties[name] ?? {}) as JsonSchema);
     const kind = kindOf(property, definition);

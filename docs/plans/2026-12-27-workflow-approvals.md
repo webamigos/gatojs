@@ -622,6 +622,8 @@ Versions: `workflows` minor.
 
 If the PR gets too large, `importStatusHistory` (behaviors 23 to 32) is a clean second PR of the same task.
 
+Behaviors 1 to 22 and T12 are released together. A merge to `main` releases by itself, and without T12 the menu runs a transition with `input` without asking for its fields: required ones are refused, and with only optional ones the status changes although nobody was asked.
+
 Seams:
 
 - `src/features/workflows/define-workflow.ts`, all optional:
@@ -655,7 +657,7 @@ The transition is `mark-paid` of the spec. PAY is a member with `invoices.mark-p
 9. The event, the webhook delivery, the audit row and the log lines of behavior 1 contain none of `2027-03-05`, `transfer` and `ok`.
 10. `runSystemTransition` with the values of 1 → `paid`, source `system`. Without values → `workflows.input-invalid`.
 11. `applyTransition` for three invoices with the same values, the second one already `paid`, each in its own transaction → two are changed, the second gets `workflows.status-changed`.
-12. Definition errors, each starting with `workflow invoices.invoice: `: `mark-paid cannot have input and approvals`; `expire is automatic and cannot have input`; `mark-paid cannot show field lines; use form: "custom"` (a `z.array`); `mark-paid cannot keep apiToken` (a name that looks like a secret).
+12. Definition errors, each starting with `workflow invoices.invoice: `: `mark-paid cannot have input and approvals`; `expire is automatic and cannot have input`; `mark-paid cannot show field lines; use form: "custom"` (a `z.array`); `mark-paid cannot keep apiToken: the name looks like a secret; rename the field`, also for a name inside a kept object or list, with its path (`payment.apiToken`).
 13. Types: a missing or unknown key in `fields`, an unknown key in `keep`, a missing option and `input.paidOnn` in `onTransition` do not compile. A definition without `input` has the same type as before, and all existing type tests pass unchanged.
 14. `missingWorkflowMessages` without the text `method-card` → `["method-card"]`.
 

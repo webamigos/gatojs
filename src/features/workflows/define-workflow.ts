@@ -2,8 +2,8 @@ import type { z } from "zod";
 import type { PermissionKey } from "@/extension-points.generated";
 import type { Prisma } from "@/generated/prisma/client";
 import type { prisma } from "@/shared/lib/prisma";
-import { isRedactedKey } from "@/shared/lib/redaction/sensitive-keys";
 import type { StatusTransition } from "./contracts/transition.schemas";
+import { keptSecret } from "./services/kept-secret";
 import { hiddenField } from "./services/transition-fields";
 
 export type RecordOf<Model extends Prisma.ModelName> =
@@ -342,8 +342,10 @@ function inputProblem(
   if (hidden !== undefined) {
     return `${name} cannot show field ${hidden}; use form: "custom"`;
   }
-  const secret = input.keep?.find((field) => isRedactedKey(field));
-  return secret === undefined ? undefined : `${name} cannot keep ${secret}`;
+  const secret = keptSecret(input);
+  return secret === undefined
+    ? undefined
+    : `${name} cannot keep ${secret}: the name looks like a secret; rename the field`;
 }
 
 function transitionProblem(

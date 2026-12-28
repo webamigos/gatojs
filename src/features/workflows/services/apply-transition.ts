@@ -141,7 +141,7 @@ export async function applyTransitionWithActor(
   if (!startsFrom(transition, from)) {
     throw refusal("workflows.transition-not-allowed");
   }
-  const values = parsedValues(transition, workflow.module, input.values);
+  const values = parsedValues(workflow, name, input.values);
   const kept = keptValues(transition, values);
   const key = recordKey(actor, input.recordId);
   const { approval, changesStatus } =

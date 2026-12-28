@@ -226,9 +226,9 @@ Statuses with rules (who may approve, from which status, with what reason) and a
    - The part of `key` before the dot is the key of your module. A mistake there gives a 404 in `StatusHistory`.
    - `refuse` returns an error code of your module or `null`. It has no side effects: the page calls it too. It sees the current record with the old status and the old `since`. When it needs the date of the last change, name that field `updatedAt`: another `@updatedAt` field shows the time of this change.
    - More options: `reason: "required"` or `"optional"`, `destructive`, `blockedWhenImpersonating`, and `onTransition(tx, change, { organizationId, actorUserId }, input)` for writes that must succeed together with the status.
-   - Values from the person, such as a payment date: `input: { schema, fields, keep }`. `schema` is a `z.object`, `fields` has a `labelKey` for each of its keys (plus `options` for a `z.enum`, `multiline` for a long text), and the caller sends `values`. `check` and `onTransition` get the cleaned values. A rule with a code of your module as its message shows that text. A schema that the field kinds do not cover (a list, a file) needs `form: "custom"`. Not together with `approvals` or `afterDays`: put `input` on the step before or after.
-   - `keep` names the fields to store in the history, which everyone with access to the module reads. Leave out free text; save the rest in your own model in `onTransition`.
-   - A condition that needs a query: `check: async (tx, { record, input, organizationId, userId }) => code or null`. It only reads, and the page does not call it, so the action stays visible.
+   - Values from the person, such as a payment date: `input: { schema, fields, keep }`. `schema` is a `z.object`, `fields` has a `labelKey` for each of its keys (plus `options` for a `z.enum`, `multiline` for a long text), and the caller sends `values`. `check` and `onTransition` get the cleaned values. A rule with a code of your module as its message shows that text. A schema that the field kinds do not cover (a list, a file) needs `form: "custom"`. Not together with `approvals` or `afterDays`: put `input` on the step before or after. The schema is synchronous: a rule that needs a query belongs in `check`. A rule must not throw.
+   - `keep` names the fields to store in the history, which everyone with access to the module reads. A kept value stays there for as long as the record has its history, also after the record itself is corrected. So keep no free text and no personal data, such as an IBAN or an identity number: nothing recognizes those. Save them in your own model in `onTransition`. A name that looks like a secret, also inside a kept object or list, is a definition error.
+   - A condition that needs a query: `check: async (tx, { record, input, organizationId, userId }) => code or null`. The page does not call it, so the action stays visible. It only reads. A write in it is undone when `check` refuses and stays when it returns `null`, and for the last approval `check` runs twice, so write in `onTransition`. No HTTP call either: the row is locked, and the transaction ends after 5 seconds.
 
 4. **Event:** `"requests.request-transitioned": statusTransitionEvent` in `events.ts`, from `@/features/workflows/contracts/transition.schemas`. It has no reason and no values, because they can hold personal data.
 5. **Commands**, with functions from `@/features/workflows/api`:
@@ -242,7 +242,7 @@ Statuses with rules (who may approve, from which status, with what reason) and a
        ),
      ```
 
-   - Change more than the status at once: `applyTransition(tx, …)` in your own transaction, `emit` with this `tx`, and `auditTransition(requestWorkflow, context, change)` after the commit.
+   - Change more than the status at once: `applyTransition(tx, …)` in your own transaction, `emit` with this `tx`, and `auditTransition(requestWorkflow, context, change)` after the commit. For many records use one transaction for each record, and never catch a refusal inside it: `refuse` and `check` run after the update, so the new status would be saved without a history row. Catch it around `$transaction`.
    - Delete: in one transaction delete the record first, then call `deleteStatusHistory(tx, requestWorkflow, context, id)`.
    - Never write the status with Prisma: it skips the rules and the history.
 
