@@ -163,6 +163,16 @@ describe("the automatic transitions that would never happen", () => {
     },
   );
 
+  it("are reported when the module has settings but none for its schedules", () => {
+    expect(
+      silentDeadlines({
+        workflows: [withExpiry()],
+        config: { modules: { workflows: { enabled: true } } },
+        hasJobRuntime: true,
+      }),
+    ).toEqual(["invoices.invoice: workflows.expire-overdue"]);
+  });
+
   it("are named next to the reminders of the same workflow", () => {
     const expiring = withExpiry();
     const { submitted } = expiring.statuses;
