@@ -17,6 +17,9 @@ const SHARED_EXCLUDE = [
   ...leftOutTestPatterns(),
 ];
 
+// WHY: Vite prints its configLoader warning once more for every Vitest project; an empty value in the shell brings it back.
+process.env.VITE_CONFIG_NATIVE_IGNORE_WARNING ??= "true";
+
 export default defineConfig({
   plugins: [gatoRegistriesPlugin(), react()],
   resolve: {

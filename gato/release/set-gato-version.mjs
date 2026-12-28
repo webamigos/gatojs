@@ -1,9 +1,12 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SEMVER =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+
+const GATO_CONFIG_PATH = "gato/gato.json";
+const BREAKING_CHANGES_PATH = "gato/breaking-changes.json";
 
 function assertValidVersion(version) {
   if (typeof version !== "string" || !SEMVER.test(version)) {
@@ -36,23 +39,26 @@ function nextNonSpace(text, start) {
   return index;
 }
 
-function topLevelVersionValueRange(kitJsonText) {
+function stringValueRanges(jsonText, { key, keyDepth }) {
+  const ranges = [];
   let depth = 0;
   let index = 0;
-  while (index < kitJsonText.length) {
-    const char = kitJsonText[index];
+  while (index < jsonText.length) {
+    const char = jsonText[index];
     if (char === '"') {
-      const end = stringEnd(kitJsonText, index);
-      const colon = nextNonSpace(kitJsonText, end + 1);
-      const isVersionKey =
-        depth === 1 &&
-        kitJsonText[colon] === ":" &&
-        kitJsonText.slice(index, end + 1) === '"version"';
-      if (isVersionKey) {
-        const valueStart = nextNonSpace(kitJsonText, colon + 1);
-        return [valueStart, stringEnd(kitJsonText, valueStart) + 1];
-      }
+      const end = stringEnd(jsonText, index);
+      const colon = nextNonSpace(jsonText, end + 1);
+      const valueStart = nextNonSpace(jsonText, colon + 1);
+      const isStringOfKey =
+        depth === keyDepth &&
+        jsonText[colon] === ":" &&
+        jsonText.slice(index, end + 1) === `"${key}"` &&
+        jsonText[valueStart] === '"';
       index = end + 1;
+      if (isStringOfKey) {
+        index = stringEnd(jsonText, valueStart) + 1;
+        ranges.push([valueStart, index]);
+      }
       continue;
     }
     if (char === "{" || char === "[") {
@@ -62,12 +68,25 @@ function topLevelVersionValueRange(kitJsonText) {
     }
     index += 1;
   }
-  throw new Error("kit.json has no top-level version string");
+  return ranges;
+}
+
+function replaceRange(text, [start, end], version) {
+  return `${text.slice(0, start)}"${version}"${text.slice(end)}`;
 }
 
 function replaceTopLevelVersion(jsonText, version) {
-  const [start, end] = topLevelVersionValueRange(jsonText);
-  return `${jsonText.slice(0, start)}"${version}"${jsonText.slice(end)}`;
+  const [range] = stringValueRanges(jsonText, { key: "version", keyDepth: 1 });
+  return replaceRange(jsonText, range, version);
+}
+
+function numberUnreleasedEntries(jsonText, version) {
+  if (!Array.isArray(JSON.parse(jsonText))) {
+    throw new Error(`${BREAKING_CHANGES_PATH} must be a list`);
+  }
+  return stringValueRanges(jsonText, { key: "release", keyDepth: 2 })
+    .filter(([start, end]) => jsonText.slice(start, end) === '"next"')
+    .reduceRight((text, range) => replaceRange(text, range, version), jsonText);
 }
 
 export function setKitVersion(kitJsonText, version) {
@@ -76,18 +95,24 @@ export function setKitVersion(kitJsonText, version) {
   return replaceTopLevelVersion(kitJsonText, version);
 }
 
-const VERSIONED_FILES = ["gato/gato.json"];
-
 export function setGatoVersion(version, rootDir = process.cwd()) {
   assertValidVersion(version);
-  const files = VERSIONED_FILES.map((relativePath) => {
-    const path = join(rootDir, relativePath);
-    const text = readFileSync(path, "utf8");
-    assertTopLevelVersion(text, relativePath);
-    return { path, text };
-  });
-  for (const { path, text } of files) {
-    writeFileSync(path, replaceTopLevelVersion(text, version));
+  const configPath = join(rootDir, GATO_CONFIG_PATH);
+  const config = readFileSync(configPath, "utf8");
+  assertTopLevelVersion(config, GATO_CONFIG_PATH);
+  const writes = [
+    { path: configPath, text: replaceTopLevelVersion(config, version) },
+  ];
+  const changesPath = join(rootDir, BREAKING_CHANGES_PATH);
+  if (existsSync(changesPath)) {
+    const changes = readFileSync(changesPath, "utf8");
+    writes.push({
+      path: changesPath,
+      text: numberUnreleasedEntries(changes, version),
+    });
+  }
+  for (const { path, text } of writes) {
+    writeFileSync(path, text);
   }
 }
 

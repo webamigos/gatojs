@@ -208,7 +208,7 @@ var require_lib = __commonJS({
 
 // src/bin.ts
 import { existsSync as existsSync16 } from "node:fs";
-import { dirname as dirname14, join as join35, resolve as resolve11 } from "node:path";
+import { dirname as dirname14, join as join36, resolve as resolve11 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -19962,8 +19962,11 @@ function date4(params) {
 
 // src/update/version.ts
 var VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
+function isVersion(value) {
+  return VERSION_PATTERN.test(value);
+}
 function parseVersion(value) {
-  if (!VERSION_PATTERN.test(value)) {
+  if (!isVersion(value)) {
     throw new Error(`Invalid version: ${value}; use a version like 0.2.0`);
   }
   return value;
@@ -20472,24 +20475,44 @@ function featureNameFromGlob(glob) {
   return name;
 }
 
+// src/update/short-list.ts
+var LIMIT = 10;
+function shortList(items) {
+  const named = items.slice(0, LIMIT).join(", ");
+  return items.length > LIMIT ? `${named} and ${items.length - LIMIT} more` : named;
+}
+
 // src/locales/messages.ts
 function isTree(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function fillTree(source, target, prefix, filled) {
+function treeOrEmpty(value) {
+  return isTree(value) ? value : {};
+}
+function isOldCopy(value, before, now) {
+  return typeof value === "string" && typeof now === "string" && value === before && before !== now;
+}
+function fillTree(source, target, previousSource, prefix, found) {
   const entries = Object.entries(source).map(
     ([key, sourceValue]) => {
       const path2 = `${prefix}${key}`;
       if (!Object.hasOwn(target, key)) {
         if (isTree(sourceValue)) {
-          return [key, fillTree(sourceValue, {}, `${path2}.`, filled)];
+          return [key, fillTree(sourceValue, {}, {}, `${path2}.`, found)];
         }
-        filled.push(path2);
+        found.filled.push(path2);
         return [key, sourceValue];
       }
       const targetValue = target[key];
       if (isTree(sourceValue) && isTree(targetValue)) {
-        return [key, fillTree(sourceValue, targetValue, `${path2}.`, filled)];
+        const previous = treeOrEmpty(previousSource[key]);
+        return [
+          key,
+          fillTree(sourceValue, targetValue, previous, `${path2}.`, found)
+        ];
+      }
+      if (isOldCopy(targetValue, previousSource[key], sourceValue)) {
+        found.stale.push(path2);
       }
       return [key, targetValue];
     }
@@ -20499,15 +20522,16 @@ function fillTree(source, target, prefix, filled) {
   );
   return Object.fromEntries([...entries, ...targetOnly]);
 }
-function fillMessages(source, target) {
-  const filled = [];
+function fillMessages(source, target, previousSource) {
+  const found = { filled: new Array(), stale: new Array() };
   const messages = fillTree(
-    isTree(source) ? source : {},
-    isTree(target) ? target : {},
+    treeOrEmpty(source),
+    treeOrEmpty(target),
+    treeOrEmpty(previousSource),
     "",
-    filled
+    found
   );
-  return { messages, filled };
+  return { messages, ...found };
 }
 
 // src/locales/files.ts
@@ -20595,8 +20619,15 @@ function parseTargetMessages(raw, path2) {
   }
   return messages;
 }
+function fullList(keys) {
+  return keys.join(", ");
+}
+function keyLines(label, keys, list2) {
+  return keys.length === 0 ? [] : [`${label}: ${list2(keys)}`];
+}
 async function planFill(projectDir2, file2, overrides) {
-  const source = overrides.get(file2.source) ?? await readIfExists(join(projectDir2, file2.source));
+  const previousSource = await readIfExists(join(projectDir2, file2.source));
+  const source = overrides.get(file2.source) ?? previousSource;
   if (source === null) {
     throw new Error(
       `Missing ${file2.source}: the English messages are the source for other locales`
@@ -20608,24 +20639,39 @@ async function planFill(projectDir2, file2, overrides) {
     return {
       path: file2.path,
       content: source,
-      report: `created ${file2.path}`,
-      preview: `would create ${file2.path}`
+      report: [`created ${file2.path}: translate the whole file`],
+      preview: [`would create ${file2.path}`]
     };
   }
-  const { messages, filled } = fillMessages(
+  const { messages, filled, stale } = fillMessages(
     sourceMessages,
-    parseTargetMessages(current, file2.path)
+    parseTargetMessages(current, file2.path),
+    parseMessages(previousSource ?? "{}", file2.source)
   );
-  if (filled.length === 0) {
+  if (filled.length === 0 && stale.length === 0) {
     return null;
   }
   const noun = filled.length === 1 ? "key" : "keys";
   return {
     path: file2.path,
-    content: `${JSON.stringify(messages, null, 2)}
+    content: filled.length === 0 ? null : `${JSON.stringify(messages, null, 2)}
 `,
-    report: `filled ${filled.length} ${noun} in ${file2.path}`,
-    preview: `would fill ${filled.length} ${noun} in ${file2.path}`
+    report: [
+      ...keyLines(
+        `filled ${filled.length} ${noun} in ${file2.path}`,
+        filled,
+        shortList
+      ),
+      ...keyLines(`old English in ${file2.path}`, stale, shortList)
+    ],
+    preview: [
+      ...keyLines(
+        `would fill ${filled.length} ${noun} in ${file2.path}`,
+        filled,
+        fullList
+      ),
+      ...keyLines(`old English in ${file2.path}`, stale, fullList)
+    ]
   };
 }
 async function planLocaleFill(projectDir2, state, locale, overrides = /* @__PURE__ */ new Map()) {
@@ -20644,11 +20690,14 @@ async function planLocaleFill(projectDir2, state, locale, overrides = /* @__PURE
 }
 async function applyLocaleFill(projectDir2, planned2) {
   for (const { path: path2, content } of planned2) {
+    if (content === null) {
+      continue;
+    }
     const target = join(projectDir2, path2);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content);
   }
-  return planned2.map(({ report }) => report);
+  return planned2.flatMap(({ report }) => report);
 }
 async function fillLocale(projectDir2, state, locale) {
   return applyLocaleFill(
@@ -20680,10 +20729,10 @@ async function planProjectFill(projectDir2, state, overrides) {
   return planned2;
 }
 function previewReport(planned2) {
-  return planned2.map(({ preview }) => preview);
+  return planned2.flatMap(({ preview }) => preview);
 }
 function filledReport(lines2) {
-  return lines2.length === 0 ? [] : ["Filled from English:", ...lines2.map((line) => `  ${line}`)];
+  return lines2.length === 0 ? [] : ["Texts to translate:", ...lines2.map((line) => `  ${line}`)];
 }
 
 // src/commands/add.ts
@@ -23330,10 +23379,20 @@ var ACTION_ORDER = [
   "needs decision"
 ];
 var ACTION_WIDTH = "needs decision".length;
+var SHORTENED_ACTIONS = ["updated", "added", "removed"];
+var LONGEST_LIST = 10;
 var SCHEMA_PREFIX = "prisma/schema/";
 function fileLine(file2) {
   const reason = file2.reason === null ? "" : ` (${file2.reason})`;
   return `  ${file2.action.padEnd(ACTION_WIDTH)} ${file2.path}${reason}`;
+}
+function actionLines(action, files, dryRun) {
+  if (!dryRun && SHORTENED_ACTIONS.includes(action) && files.length > LONGEST_LIST) {
+    return [
+      `  ${action.padEnd(ACTION_WIDTH)} ${files.length} files (git status --short -uall lists them)`
+    ];
+  }
+  return files.sort((a, b) => compareCodePoint(a.path, b.path)).map(fileLine);
 }
 function mismatchedBaseWarning(count, from) {
   const source = `from the v${from} tag`;
@@ -23346,7 +23405,11 @@ function planReport(input2) {
   const { plan, from, to } = input2;
   const header = input2.dryRun ? `Update plan for GatoJS ${from} \u2192 ${to} (project not changed)` : `Updating GatoJS ${from} \u2192 ${to}`;
   const items = ACTION_ORDER.flatMap(
-    (action) => plan.files.filter((file2) => file2.action === action).sort((a, b) => compareCodePoint(a.path, b.path)).map(fileLine)
+    (action) => actionLines(
+      action,
+      plan.files.filter((file2) => file2.action === action),
+      input2.dryRun
+    )
   );
   const warning = plan.mismatchedBase.length > 0 ? [mismatchedBaseWarning(plan.mismatchedBase.length, from)] : [];
   return [
@@ -24973,7 +25036,7 @@ async function doctorLocalCli(options) {
 
 // src/commands/eject.ts
 import { chmod as chmod4, mkdir as mkdir8, rm as rm6, writeFile as writeFile10 } from "node:fs/promises";
-import { dirname as dirname10, join as join22, relative as relative4, resolve as resolve7, sep as sep4 } from "node:path";
+import { dirname as dirname10, join as join23, relative as relative4, resolve as resolve7, sep as sep4 } from "node:path";
 
 // src/update/snapshot.ts
 var PACKAGE_JSON3 = "package.json";
@@ -25032,13 +25095,13 @@ import {
   chmod as chmod3,
   mkdir as mkdir7,
   mkdtemp as mkdtemp3,
-  readFile as readFile15,
+  readFile as readFile16,
   rm as rm5,
   rmdir as rmdir4,
   stat as stat7,
   writeFile as writeFile9
 } from "node:fs/promises";
-import { dirname as dirname9, join as join21, relative as relative3, resolve as resolve6, sep as sep3 } from "node:path";
+import { dirname as dirname9, join as join22, relative as relative3, resolve as resolve6, sep as sep3 } from "node:path";
 import { promisify as promisify4 } from "node:util";
 
 // src/migrate/apply.ts
@@ -25706,6 +25769,67 @@ function legacyTargetMessage(version2) {
   return `GatoJS ${version2} uses the .wa/ layout; update to ${FIRST_GATO_VERSION} or later`;
 }
 
+// src/update/breaking-changes.ts
+import { readFile as readFile15 } from "node:fs/promises";
+import { join as join20 } from "node:path";
+var BREAKING_CHANGES_PATH = "gato/breaking-changes.json";
+var UNRELEASED = "next";
+function isRelease(value) {
+  return value === UNRELEASED || isVersion(value);
+}
+var breakingChangesSchema = external_exports.array(
+  external_exports.object({
+    release: external_exports.string().refine(isRelease, `use a version like 0.2.0 or "${UNRELEASED}"`),
+    module: external_exports.string().min(1),
+    change: external_exports.string().min(1),
+    action: external_exports.string().min(1)
+  })
+);
+async function readBreakingChanges(sourceDir) {
+  try {
+    const raw = await readFile15(join20(sourceDir, BREAKING_CHANGES_PATH));
+    return breakingChangesSchema.parse(JSON.parse(raw.toString()));
+  } catch (error62) {
+    const { code, message } = error62;
+    if (code === "ENOENT") {
+      return [];
+    }
+    throw new Error(`Could not read ${BREAKING_CHANGES_PATH}: ${message}`);
+  }
+}
+function entryLines(label, entry2) {
+  return [
+    `  ${label} ${entry2.module}: ${entry2.change}`,
+    `    To do: ${entry2.action}`
+  ];
+}
+function breakingChangeLines(input2) {
+  const { from, to, installed } = input2;
+  const released = [];
+  const unreleased = [];
+  for (const entry2 of input2.entries) {
+    if (!installed.includes(entry2.module)) {
+      continue;
+    }
+    if (entry2.release === UNRELEASED) {
+      unreleased.push(entry2);
+    } else if (compareVersions(entry2.release, from) > 0 && compareVersions(entry2.release, to) <= 0) {
+      released.push(entry2);
+    }
+  }
+  released.sort((a, b) => compareVersions(a.release, b.release));
+  const lines2 = [
+    ...released.flatMap((entry2) => entryLines(entry2.release, entry2)),
+    ...unreleased.flatMap((entry2) => entryLines("unreleased", entry2))
+  ];
+  return lines2.length === 0 ? [] : [`Breaking changes since ${from}:`, ...lines2];
+}
+function releaseNotesLines(repo) {
+  return /^https?:\/\//.test(repo) ? [
+    `Release notes: ${repo.replace(/\/$/, "").replace(/\.git$/, "")}/releases`
+  ] : [];
+}
+
 // src/update/duplicate-scripts.ts
 var CONFLICT_BLOCK = /^<{7}[\s\S]*?^>{7}.*$/gm;
 var TOKEN = /"(?:[^"\\]|\\.)*"|[{}[\]:,]|[^\s"{}[\]:,]+/g;
@@ -25775,7 +25899,7 @@ function installingLines(added, manifests) {
 import { execFile as execFile3 } from "node:child_process";
 import { mkdtemp as mkdtemp2, rm as rm4, writeFile as writeFile8 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join as join20 } from "node:path";
+import { join as join21 } from "node:path";
 import { promisify as promisify3 } from "node:util";
 var run2 = promisify3(execFile3);
 var MAX_CONFLICT_EXIT_CODE = 127;
@@ -25795,11 +25919,11 @@ async function mergeFile(input2) {
     return { binary: true };
   }
   const sides = prepareSides(input2.path, input2);
-  const dir = await mkdtemp2(join20(tmpdir(), "gato-merge-"));
+  const dir = await mkdtemp2(join21(tmpdir(), "gato-merge-"));
   try {
-    const oursFile = join20(dir, "ours");
-    const baseFile = join20(dir, "base");
-    const theirsFile = join20(dir, "theirs");
+    const oursFile = join21(dir, "ours");
+    const baseFile = join21(dir, "base");
+    const theirsFile = join21(dir, "theirs");
     await Promise.all([
       writeFile8(oursFile, sides.ours),
       writeFile8(baseFile, sides.base),
@@ -25972,6 +26096,17 @@ async function planUpdate(input2) {
   return { files, mismatchedBase };
 }
 
+// src/update/summary.ts
+function updateSummary(input2) {
+  const { filled, breaking, releaseNotes, steps } = input2;
+  return [
+    ...filled,
+    ...breaking,
+    ...releaseNotes,
+    ...steps.length > 0 ? ["Next steps:", ...steps] : []
+  ];
+}
+
 // src/commands/update.ts
 var execFileAsync2 = promisify4(execFile4);
 var UNDO_HINT = "Check git status; to undo everything: git restore . && git clean -fd";
@@ -25979,7 +26114,8 @@ var PERMISSION_BITS2 = 511;
 var MANAGED2 = "managed";
 var FIRST_GATO_FORMAT3 = 13;
 var GATO_DIR = ".gato";
-var ALL_TESTS_HINT = "Run npm run test:all once: it also runs the tests of GatoJS";
+var ALL_TESTS_HINT = "Run npm run test:all once: it also runs the tests of GatoJS and can take 20 minutes";
+var TRANSLATE_HINT = 'Translate the texts listed under "Texts to translate"; leave an "old English" text that is already right in that language';
 var UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 function checkVersions(current, target) {
   const order = compareVersions(target, current);
@@ -26019,7 +26155,7 @@ async function assertCleanTree(projectDir2) {
 }
 async function readIfExists7(path2) {
   try {
-    return await readFile15(path2);
+    return await readFile16(path2);
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -26031,7 +26167,7 @@ async function writableInsideProject(projectDir2, file2) {
   const absolute = await insideProject(projectDir2, file2);
   let current = projectDir2;
   for (const segment of relative3(projectDir2, absolute).split(sep3)) {
-    current = join21(current, segment);
+    current = join22(current, segment);
     if ((await lstatIfExists(current))?.isSymbolicLink()) {
       throw new Error(`Symbolic link on a write path: ${file2}`);
     }
@@ -26078,12 +26214,12 @@ async function rollbackUpdate(input2) {
     ...input2.writes.map(
       ({ file: file2, absolute }) => restoreStep(file2.path, absolute, originals)
     ),
-    restoreStep(GATO_STATE_PATH, join21(projectDir2, GATO_STATE_PATH), originals),
+    restoreStep(GATO_STATE_PATH, join22(projectDir2, GATO_STATE_PATH), originals),
     ...input2.createdDirectories.map((directory) => ({
       path: directory,
       run: async () => {
-        if (existsSync7(join21(projectDir2, directory))) {
-          await rmdir4(join21(projectDir2, directory));
+        if (existsSync7(join22(projectDir2, directory))) {
+          await rmdir4(join22(projectDir2, directory));
         }
       }
     }))
@@ -26141,7 +26277,7 @@ function nextState(state, target, undecided2) {
 async function writeUpdate(input2) {
   const { projectDir: projectDir2 } = input2;
   const writes = [...input2.writes, ...input2.afterState];
-  const stateFile = join21(projectDir2, GATO_STATE_PATH);
+  const stateFile = join22(projectDir2, GATO_STATE_PATH);
   const originals = /* @__PURE__ */ new Map();
   for (const absolute of [
     ...writes.map((write) => write.absolute),
@@ -26303,7 +26439,7 @@ async function migrationWrites(input2) {
         projectDir2,
         STATE_BACKUP_PATH,
         "added",
-        await readFile15(join21(projectDir2, GATO_STATE_PATH))
+        await readFile16(join22(projectDir2, GATO_STATE_PATH))
       )
     );
   }
@@ -26326,7 +26462,7 @@ function migrationUndo(created, backupCurrent) {
   return line === null ? [] : [line];
 }
 async function allTestsHints(projectDir2) {
-  const packageJson = await readIfExists7(join21(projectDir2, PACKAGE_JSON4));
+  const packageJson = await readIfExists7(join22(projectDir2, PACKAGE_JSON4));
   if (packageJson === null) {
     return [];
   }
@@ -26369,6 +26505,15 @@ async function update(options) {
   const targetConfig = await readSourceConfig(options.targetKitDir);
   const targetManifests = await readSourceManifests(options.targetKitDir);
   const projectEnv = await readProjectEnv(projectDir2);
+  const news = {
+    breaking: breakingChangeLines({
+      entries: await readBreakingChanges(options.targetKitDir),
+      from: state.kitVersion,
+      to: version2,
+      installed: modules
+    }),
+    releaseNotes: releaseNotesLines(targetConfig.repo)
+  };
   const added = newRequiredModules({
     installed: modules,
     manifests: targetManifests,
@@ -26453,7 +26598,11 @@ async function update(options) {
       ...migrationSteps,
       ...installing2,
       ...report,
-      ...filledReport(previewReport(plannedFill))
+      ...updateSummary({
+        filled: filledReport(previewReport(plannedFill)),
+        ...news,
+        steps: []
+      })
     ].forEach((line) => log(line));
     return { exitCode: 0 };
   }
@@ -26504,17 +26653,21 @@ async function update(options) {
     if (migrating) {
       (await leftoverLines(projectDir2)).forEach((line) => log(line));
     }
+    updateSummary({ filled: [], ...news, steps: [] }).forEach(
+      (line) => log(line)
+    );
     log(
       "Resolve the conflicts, then run: npm run gato -- generate && npm install"
     );
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
-  const filled = await applyLocaleFill(projectDir2, plannedFill);
+  const filled = filledReport(await applyLocaleFill(projectDir2, plannedFill));
   let notes;
   try {
     ({ notes } = await generate(projectDir2));
   } catch (error62) {
+    updateSummary({ filled, ...news, steps: [] }).forEach((line) => log(line));
     const migrationLines = migrating ? [...await leftoverLines(projectDir2, GENERATED_FILES), ...undoLines] : [];
     throw new Error(
       [
@@ -26525,37 +26678,43 @@ async function update(options) {
       { cause: error62 }
     );
   }
-  [...filledReport(filled), ...notes].forEach((line) => log(line));
-  [
-    ...successHints(base, target),
-    ...movedVariableHints({
-      projectEnv,
-      installed: modules,
-      target: { ...target, manifests: targetManifests }
-    })
-  ].forEach((line) => log(line));
+  notes.forEach((line) => log(line));
   if (migrating) {
     [...await leftoverLines(projectDir2), ...undoLines].forEach(
       (line) => log(line)
     );
   }
-  if (options.install) {
-    try {
+  const summary2 = updateSummary({
+    filled,
+    ...news,
+    steps: [
+      ...options.install ? [] : installLine,
+      ...successHints(base, target),
+      ...movedVariableHints({
+        projectEnv,
+        installed: modules,
+        target: { ...target, manifests: targetManifests }
+      }),
+      ...filled.length > 0 ? [TRANSLATE_HINT] : [],
+      ...await allTestsHints(projectDir2)
+    ]
+  });
+  try {
+    if (options.install) {
       await runner("npm", ["install"], projectDir2);
-    } catch (error62) {
-      throw new Error(
-        `Updated to GatoJS ${version2}, but npm install failed. Run: npm install`,
-        { cause: error62 }
-      );
     }
-  } else {
-    installLine.forEach((line) => log(line));
+  } catch (error62) {
+    throw new Error(
+      `Updated to GatoJS ${version2}, but npm install failed. Run: npm install`,
+      { cause: error62 }
+    );
+  } finally {
+    summary2.forEach((line) => log(line));
   }
-  (await allTestsHints(projectDir2)).forEach((line) => log(line));
   return { exitCode: undecided2.size > 0 ? 1 : 0 };
 }
 async function bundleKitVersion(bundleKitDir2) {
-  if (!existsSync7(join21(bundleKitDir2, "gato", "gato.json")) && !existsSync7(join21(bundleKitDir2, "kit", "kit.json"))) {
+  if (!existsSync7(join22(bundleKitDir2, "gato", "gato.json")) && !existsSync7(join22(bundleKitDir2, "kit", "kit.json"))) {
     return null;
   }
   return (await readSourceConfig(bundleKitDir2)).version;
@@ -26570,7 +26729,7 @@ async function delegateToTarget(input2) {
     await input2.runner(
       "node",
       [
-        join21(targetKitDir, ".gato/bin/gato.mjs"),
+        join22(targetKitDir, ".gato/bin/gato.mjs"),
         "update",
         args.version,
         "--from-source",
@@ -26615,7 +26774,7 @@ async function updateFromSource(options) {
       `The bundle comes from GatoJS ${bundleVersion}, but the update targets ${args.version}`
     );
   }
-  const tmpDir = await mkdtemp3(join21(options.tmpRoot, "gato-update-"));
+  const tmpDir = await mkdtemp3(join22(options.tmpRoot, "gato-update-"));
   try {
     const clone2 = (version2, name) => cloneSourceVersion({ source, version: version2, runner, tmpDir, name });
     if (args.fromKit === null && bundleVersion === null) {
@@ -26732,7 +26891,7 @@ async function undoEject(options) {
   const absolute = await insideProject(projectDir2, path2);
   const originalFile = await rememberOriginal(absolute);
   const originalState = await rememberOriginal(
-    join22(projectDir2, GATO_STATE_PATH)
+    join23(projectDir2, GATO_STATE_PATH)
   );
   const ejected = Object.fromEntries(
     Object.entries(state.ejected).filter(([entry2]) => entry2 !== path2)
@@ -27462,7 +27621,7 @@ var LATIN_RE = /(?:[\x20-\x7E\xA0-\xFF](?!\uFE0F)){1,1000}/y;
 var MODIFIER_RE = new RegExp("\\p{M}+", "gu");
 var NO_TRUNCATION = { limit: Infinity, ellipsis: "" };
 var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}) => {
-  const LIMIT2 = truncationOptions.limit ?? Infinity;
+  const LIMIT3 = truncationOptions.limit ?? Infinity;
   const ELLIPSIS = truncationOptions.ellipsis ?? "";
   const ELLIPSIS_WIDTH = truncationOptions?.ellipsisWidth ?? (ELLIPSIS ? getStringTruncatedWidth(ELLIPSIS, NO_TRUNCATION, widthOptions).width : 0);
   const ANSI_WIDTH = 0;
@@ -27486,7 +27645,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
   let lengthExtra = 0;
   let truncationEnabled = false;
   let truncationIndex = length;
-  let truncationLimit = Math.max(0, LIMIT2 - ELLIPSIS_WIDTH);
+  let truncationLimit = Math.max(0, LIMIT3 - ELLIPSIS_WIDTH);
   let unmatchedStart = 0;
   let unmatchedEnd = 0;
   let width = 0;
@@ -27507,7 +27666,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
         if (width + widthExtra > truncationLimit) {
           truncationIndex = Math.min(truncationIndex, Math.max(unmatchedStart, indexPrev) + lengthExtra);
         }
-        if (width + widthExtra > LIMIT2) {
+        if (width + widthExtra > LIMIT3) {
           truncationEnabled = true;
           break outer;
         }
@@ -27528,7 +27687,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
         if (width + widthExtra > truncationLimit) {
           truncationIndex = Math.min(truncationIndex, index + Math.floor((truncationLimit - width) / BLOCK_WIDTH));
         }
-        if (width + widthExtra > LIMIT2) {
+        if (width + widthExtra > LIMIT3) {
           truncationEnabled = true;
           break outer;
         }
@@ -27545,7 +27704,7 @@ var getStringTruncatedWidth = (input2, truncationOptions = {}, widthOptions = {}
     width: truncationEnabled ? truncationLimit : width,
     index: truncationEnabled ? truncationIndex : length,
     truncated: truncationEnabled,
-    ellipsed: truncationEnabled && LIMIT2 >= ELLIPSIS_WIDTH
+    ellipsed: truncationEnabled && LIMIT3 >= ELLIPSIS_WIDTH
   };
 };
 var dist_default2 = getStringTruncatedWidth;
@@ -28830,11 +28989,11 @@ var spawnRunner = (command, args, cwd) => new Promise((resolve12, reject) => {
 });
 
 // src/commands/state-sync.ts
-import { readFile as readFile16 } from "node:fs/promises";
-import { join as join23 } from "node:path";
+import { readFile as readFile17 } from "node:fs/promises";
+import { join as join24 } from "node:path";
 async function readOptional2(path2) {
   try {
-    return await readFile16(path2, "utf8");
+    return await readFile17(path2, "utf8");
   } catch (error62) {
     if (error62.code === "ENOENT") {
       return null;
@@ -28850,7 +29009,7 @@ function readExistingOwnState(raw) {
   return { projectModules, ejected };
 }
 async function writeProjectState(dir, config2, manifests) {
-  const path2 = join23(dir, GATO_STATE_PATH);
+  const path2 = join24(dir, GATO_STATE_PATH);
   const before = await readOptional2(path2);
   const { projectModules, ejected } = readExistingOwnState(before);
   await writeState(dir, {
@@ -29125,11 +29284,11 @@ function cliDependency(input2) {
 // src/scaffold/apply.ts
 import { existsSync as existsSync8 } from "node:fs";
 import * as nodeFs from "node:fs/promises";
-import { dirname as dirname12, join as join25 } from "node:path";
+import { dirname as dirname12, join as join26 } from "node:path";
 
 // src/scaffold/paths.ts
 import { lstat as lstat4, realpath as realpath3 } from "node:fs/promises";
-import { dirname as dirname11, isAbsolute, join as join24, relative as relative5, resolve as resolve9, sep as sep5 } from "node:path";
+import { dirname as dirname11, isAbsolute, join as join25, relative as relative5, resolve as resolve9, sep as sep5 } from "node:path";
 var TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 function isTestPath(path2) {
   return TEST_PATH.test(path2.replaceAll("\\", "/"));
@@ -29155,7 +29314,7 @@ async function nearestExisting(path2) {
 async function resolvedTarget(absolute) {
   const existing = await nearestExisting(absolute);
   try {
-    return join24(await realpath3(existing), relative5(existing, absolute));
+    return join25(await realpath3(existing), relative5(existing, absolute));
   } catch {
     return null;
   }
@@ -29211,7 +29370,7 @@ var NODE_FS = nodeFs;
 async function editProblem(facts, edit, fs) {
   let current;
   try {
-    current = await fs.readFile(join25(facts.projectDir, edit.path), "utf8");
+    current = await fs.readFile(join26(facts.projectDir, edit.path), "utf8");
   } catch {
     return `File to update is missing: ${edit.path}`;
   }
@@ -29226,7 +29385,7 @@ async function validatePlan(facts, plan, fs) {
   }
   for (const create2 of plan.creates) {
     problems.push(...await targetProblems(facts, create2.path));
-    if (existsSync8(join25(facts.projectDir, create2.path))) {
+    if (existsSync8(join26(facts.projectDir, create2.path))) {
       problems.push(`File exists: ${create2.path}`);
     }
   }
@@ -29235,7 +29394,7 @@ async function validatePlan(facts, plan, fs) {
 function outermostMissingDirectory(projectDir2, path2) {
   let missing = null;
   let current = dirname12(path2);
-  while (!existsSync8(join25(projectDir2, current))) {
+  while (!existsSync8(join26(projectDir2, current))) {
     missing = current;
     current = dirname12(current);
   }
@@ -29251,20 +29410,20 @@ async function rollback(facts, written, fs) {
     }
   };
   for (const file2 of written.files.filter(
-    (path2) => existsSync8(join25(facts.projectDir, path2))
+    (path2) => existsSync8(join26(facts.projectDir, path2))
   )) {
-    await attempt(file2, () => fs.rm(join25(facts.projectDir, file2)));
+    await attempt(file2, () => fs.rm(join26(facts.projectDir, file2)));
   }
   for (const directory of written.directories) {
     await attempt(
       directory,
-      () => fs.rm(join25(facts.projectDir, directory), { recursive: true })
+      () => fs.rm(join26(facts.projectDir, directory), { recursive: true })
     );
   }
   for (const edit of written.edits) {
     await attempt(
       edit.path,
-      () => fs.writeFile(join25(facts.projectDir, edit.path), edit.previous)
+      () => fs.writeFile(join26(facts.projectDir, edit.path), edit.previous)
     );
   }
   return failed;
@@ -29279,7 +29438,7 @@ function writeSteps(facts, plan, fs, written) {
     path: edit.path,
     run: async () => {
       written.edits.push(edit);
-      await fs.writeFile(join25(facts.projectDir, edit.path), edit.next);
+      await fs.writeFile(join26(facts.projectDir, edit.path), edit.next);
     }
   }));
   const createSteps = plan.creates.map((create2) => ({
@@ -29292,13 +29451,13 @@ function writeSteps(facts, plan, fs, written) {
       if (directory !== null) {
         written.directories.push(directory);
       }
-      await fs.mkdir(join25(facts.projectDir, dirname12(create2.path)), {
+      await fs.mkdir(join26(facts.projectDir, dirname12(create2.path)), {
         recursive: true
       });
       written.files.push(create2.path);
       try {
         await fs.writeFile(
-          join25(facts.projectDir, create2.path),
+          join26(facts.projectDir, create2.path),
           create2.content,
           {
             flag: "wx"
@@ -29340,16 +29499,16 @@ async function applyPlan(facts, plan, options) {
 
 // src/scaffold/project.ts
 import { existsSync as existsSync9 } from "node:fs";
-import { join as join26 } from "node:path";
+import { join as join27 } from "node:path";
 var GATOJS_REPOSITORY_MESSAGE = "gato new creates project features; in the GatoJS repository write a GatoJS module by hand: https://docs.gatojs.com/contributing/new-module";
 var ScaffoldRefusal = class extends Error {
   name = "ScaffoldRefusal";
 };
 function refusalOutsideProject(projectDir2) {
-  if (existsSync9(join26(projectDir2, "gato", "gato.json"))) {
+  if (existsSync9(join27(projectDir2, "gato", "gato.json"))) {
     return GATOJS_REPOSITORY_MESSAGE;
   }
-  if (!existsSync9(join26(projectDir2, GATO_STATE_PATH))) {
+  if (!existsSync9(join27(projectDir2, GATO_STATE_PATH))) {
     return `No ${GATO_STATE_PATH} here: run npx gato new inside a GatoJS project`;
   }
   return null;
@@ -29632,21 +29791,21 @@ function declaredPermissions(source) {
 
 // src/scaffold/names.ts
 import { existsSync as existsSync11 } from "node:fs";
-import { join as join28 } from "node:path";
+import { join as join29 } from "node:path";
 
 // src/scaffold/routes.ts
 import { existsSync as existsSync10 } from "node:fs";
-import { readdir as readdir9, readFile as readFile17 } from "node:fs/promises";
-import { join as join27, sep as sep6 } from "node:path";
+import { readdir as readdir9, readFile as readFile18 } from "node:fs/promises";
+import { join as join28, sep as sep6 } from "node:path";
 var LOCALE_ROUTES = "src/app/[locale]";
 var ROUTE_GROUP_START = "(";
 function routeOf(relativePath) {
-  return join27(
+  return join28(
     ...relativePath.split(sep6).filter((segment) => !segment.startsWith(ROUTE_GROUP_START))
   );
 }
 async function existingRouteDirectory(projectDir2, feature) {
-  const root = join27(projectDir2, LOCALE_ROUTES);
+  const root = join28(projectDir2, LOCALE_ROUTES);
   if (!existsSync10(root)) {
     return null;
   }
@@ -29661,14 +29820,14 @@ async function moduleUsingRoute(facts, feature) {
       (glob) => featureNameFromGlob(glob) ?? []
     );
     for (const name of names) {
-      const modulePath = join27(
+      const modulePath = join28(
         facts.projectDir,
         `src/features/${name}/module.ts`
       );
       if (!existsSync10(modulePath)) {
         continue;
       }
-      const prefixes = readRoutePrefixes(await readFile17(modulePath, "utf8"));
+      const prefixes = readRoutePrefixes(await readFile18(modulePath, "utf8"));
       if (prefixes?.some((prefix) => prefix.split("/")[1] === feature)) {
         return module;
       }
@@ -29761,7 +29920,7 @@ async function newFeatureProblem(name, facts) {
     return `Feature ${name} already exists in projectModules`;
   }
   const folder = `src/features/${name}`;
-  if (existsSync11(join28(facts.projectDir, folder))) {
+  if (existsSync11(join29(facts.projectDir, folder))) {
     return `Folder ${folder} already exists`;
   }
   return routeProblem(facts, name);
@@ -29842,8 +30001,8 @@ function displayName2(kebab) {
 
 // src/scaffold/prisma-models.ts
 import { existsSync as existsSync12 } from "node:fs";
-import { readdir as readdir10, readFile as readFile18 } from "node:fs/promises";
-import { join as join29 } from "node:path";
+import { readdir as readdir10, readFile as readFile19 } from "node:fs/promises";
+import { join as join30 } from "node:path";
 var SCHEMA_DIR = "prisma/schema";
 var MODEL_START = /^model\s+(\w+)\s*\{$/;
 var RELATIONS_START = "// gato:relations:start";
@@ -29879,7 +30038,7 @@ function parsePrismaModels(content, file2) {
   return blocks;
 }
 async function schemaFiles(projectDir2) {
-  const directory = join29(projectDir2, SCHEMA_DIR);
+  const directory = join30(projectDir2, SCHEMA_DIR);
   if (!existsSync12(directory)) {
     return [];
   }
@@ -29895,7 +30054,7 @@ async function readModels(projectDir2, contentOf3) {
   const models = [];
   for (const entry2 of await schemaFiles(projectDir2)) {
     const file2 = `${SCHEMA_DIR}/${entry2}`;
-    const content = await readFile18(join29(projectDir2, file2), "utf8");
+    const content = await readFile19(join30(projectDir2, file2), "utf8");
     models.push(...parsePrismaModels(contentOf3(content), file2));
   }
   return models;
@@ -30473,11 +30632,11 @@ function addMessages(previous, path2, messages) {
 
 // src/scaffold/kinds/data-access.ts
 import { existsSync as existsSync13 } from "node:fs";
-import { readFile as readFile19 } from "node:fs/promises";
-import { join as join30 } from "node:path";
+import { readFile as readFile20 } from "node:fs/promises";
+import { join as join31 } from "node:path";
 async function readOptional3(projectDir2, path2) {
-  const file2 = join30(projectDir2, path2);
-  return existsSync13(file2) ? readFile19(file2, "utf8") : null;
+  const file2 = join31(projectDir2, path2);
+  return existsSync13(file2) ? readFile20(file2, "utf8") : null;
 }
 async function readOptionalJson(projectDir2, path2) {
   const content = await readOptional3(projectDir2, path2);
@@ -30794,8 +30953,8 @@ var commandKind = {
 };
 
 // src/scaffold/kinds/feature.ts
-import { readFile as readFile20 } from "node:fs/promises";
-import { join as join31 } from "node:path";
+import { readFile as readFile21 } from "node:fs/promises";
+import { join as join32 } from "node:path";
 
 // src/scaffold/state-edit.ts
 var INITIAL_VERSION = "0.1.0";
@@ -31061,8 +31220,8 @@ var featureKind = {
     }
     const toTranslate = localeFiles.filter(({ locale }) => locale !== SOURCE_LOCALE4).map(({ path: path2 }) => ({ path: path2, keys: Object.keys(messages) }));
     const files = withPage ? [`${featureDir}/**`, `${pageDir}/**`] : [`${featureDir}/**`];
-    const previousState = await readFile20(
-      join31(facts.projectDir, GATO_STATE_PATH),
+    const previousState = await readFile21(
+      join32(facts.projectDir, GATO_STATE_PATH),
       "utf8"
     );
     const nextState2 = renderState(
@@ -31098,12 +31257,12 @@ var featureKind = {
 
 // src/scaffold/templates/mcp-tool.ts
 var DEFINE_MODULE = "@/shared/lib/mcp-tools/define-mcp-tools";
-var LIMIT = "limit: z.number().int().min(1).max(100).default(50)";
+var LIMIT2 = "limit: z.number().int().min(1).max(100).default(50)";
 var OFFSET = "offset: z.number().int().min(0).max(10_000).default(0)";
 var INPUT_FIELDS = {
-  none: [LIMIT],
-  limit: [LIMIT],
-  "limit-offset": [LIMIT, OFFSET],
+  none: [LIMIT2],
+  limit: [LIMIT2],
+  "limit-offset": [LIMIT2, OFFSET],
   id: ["id: idSchema"]
 };
 var LIST_OUTPUTS = {
@@ -31691,8 +31850,8 @@ var mcpToolKind = {
 
 // src/scaffold/kinds/model.ts
 import { existsSync as existsSync14 } from "node:fs";
-import { readFile as readFile21 } from "node:fs/promises";
-import { join as join32 } from "node:path";
+import { readFile as readFile22 } from "node:fs/promises";
+import { join as join33 } from "node:path";
 var TABLE_NAME = /^[a-z][a-z0-9_]*$/;
 var ORGANIZATION = "Organization";
 function tableProblem(table) {
@@ -31761,8 +31920,8 @@ var modelKind = {
     const block = modelTemplate({ model, table });
     const creates = [];
     const edits = [];
-    if (existsSync14(join32(facts.projectDir, file2))) {
-      const previous = await readFile21(join32(facts.projectDir, file2), "utf8");
+    if (existsSync14(join33(facts.projectDir, file2))) {
+      const previous = await readFile22(join33(facts.projectDir, file2), "utf8");
       edits.push({
         path: file2,
         previous,
@@ -31773,8 +31932,8 @@ ${block}`
     } else {
       creates.push({ path: file2, content: block });
     }
-    const previousState = await readFile21(
-      join32(facts.projectDir, GATO_STATE_PATH),
+    const previousState = await readFile22(
+      join33(facts.projectDir, GATO_STATE_PATH),
       "utf8"
     );
     const nextState2 = renderState(
@@ -31807,8 +31966,8 @@ ${block}`
 };
 
 // src/scaffold/kinds/page.ts
-import { readFile as readFile22 } from "node:fs/promises";
-import { join as join33 } from "node:path";
+import { readFile as readFile23 } from "node:fs/promises";
+import { join as join34 } from "node:path";
 var SOURCE_LOCALE5 = "en";
 var PAGES_ROOT = "src/app/[locale]/(app)";
 var ENDS_WITH_PARAM = /\/\[[^/]+\]$/;
@@ -31880,8 +32039,8 @@ async function stateEdit(facts, feature, glob) {
   if (facts.state.projectModules[feature].manifest.files.includes(glob)) {
     return null;
   }
-  const previous = await readFile22(
-    join33(facts.projectDir, GATO_STATE_PATH),
+  const previous = await readFile23(
+    join34(facts.projectDir, GATO_STATE_PATH),
     "utf8"
   );
   const next = renderState(
@@ -32034,10 +32193,10 @@ var SCAFFOLD_KINDS = [
 
 // src/manifest/project-dir.ts
 import { existsSync as existsSync15 } from "node:fs";
-import { dirname as dirname13, join as join34, relative as relative6, resolve as resolve10, sep as sep7 } from "node:path";
+import { dirname as dirname13, join as join35, relative as relative6, resolve as resolve10, sep as sep7 } from "node:path";
 function isProjectDir(dir) {
   return [GATO_STATE_PATH, LEGACY_STATE_PATH].some(
-    (path2) => existsSync15(join34(dir, path2))
+    (path2) => existsSync15(join35(dir, path2))
   );
 }
 function findProjectDir(startDir) {
@@ -32059,14 +32218,14 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.47.1"
+  version: "0.48.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
 function runnableHere(text) {
   return runnableCommands(text, {
-    binInstalled: existsSync16(join35(projectDir, "node_modules/.bin/gato")),
-    bundlePresent: existsSync16(join35(projectDir, ".gato/bin/gato.mjs"))
+    binInstalled: existsSync16(join36(projectDir, "node_modules/.bin/gato")),
+    bundlePresent: existsSync16(join36(projectDir, ".gato/bin/gato.mjs"))
   });
 }
 function printLine(line) {
@@ -32080,7 +32239,7 @@ function checkLocalCli() {
 }
 async function listCommand(kit) {
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join35(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join36(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -32115,7 +32274,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join35(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join36(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir,
