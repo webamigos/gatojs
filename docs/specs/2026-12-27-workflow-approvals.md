@@ -415,7 +415,7 @@ So a deadline is never shorter than the promised number of days, and a clock cha
 
 #### D15. The automatic transition
 
-The job `workflows.expire` runs four times a day in each organization. It reads overdue records in blocks and calls the existing `runSystemTransition` for each, with its own transaction and the registered event. The history shows "System".
+The job `workflows.expire` runs four times a day in each organization. It reads overdue records in blocks and moves each one in its own transaction with the registered event. It does not use the public `runSystemTransition`: it calls the engine inside the module, with the deadline and `where` as conditions of the update. The history shows "System".
 
 - **Twice at once:** the second gets `workflows.status-changed` and goes on.
 - **Withdrawn and submitted again after the search:** the update also requires that `since` is still overdue.

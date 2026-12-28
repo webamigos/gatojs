@@ -8,15 +8,26 @@ import { findWorkerGraphViolations } from "../../../../scripts/lib/architecture/
 import { jobs, schedules } from "../jobs";
 
 const DIGEST = "workflows.waiting-digest-daily";
+const EXPIRY = "workflows.expire-overdue";
 
-function runningSchedules(config: GatoConfig) {
+function scheduled(config: GatoConfig) {
   return createJobRegistry({
     jobs: [{ module: "workflows", value: jobs }],
     schedules: [{ module: "workflows", value: schedules }],
     config,
-  })
-    .effectiveSchedules(["workflows"])
-    .filter(({ id }) => id === DIGEST);
+  }).effectiveSchedules(["workflows"]);
+}
+
+function runningSchedules(config: GatoConfig, schedule = DIGEST) {
+  return scheduled(config).filter(({ id }) => id === schedule);
+}
+
+function turnedOn(schedule: string, cron?: string): GatoConfig {
+  return {
+    modules: {
+      workflows: { schedules: { [schedule]: { enabled: true, cron } } },
+    },
+  };
 }
 
 describe("the job of the mail about waiting records", () => {
@@ -79,5 +90,52 @@ describe("the schedule of the mail about waiting records", () => {
         },
       }),
     ).toMatchObject([{ cron: "0 * * * *", timezone: "organization" }]);
+  });
+});
+
+describe("the job of the automatic transitions", () => {
+  it("runs for one organization and takes nothing", () => {
+    expect(jobs).toMatchObject({
+      "workflows.expire": { scope: "organization" },
+    });
+    const { payload } = jobs["workflows.expire"];
+    expect(payload.parse({})).toEqual({});
+  });
+
+  it("is in a file that the check of the worker reads", () => {
+    expect(
+      fs.existsSync(
+        path.resolve(import.meta.dirname, "../services/jobs/expire-overdue.ts"),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("the schedule of the automatic transitions", () => {
+  it("is known, and is off until the project turns it on", () => {
+    expect(Object.keys(schedules).toSorted()).toEqual([EXPIRY, DIGEST]);
+    expect(scheduled({})).toEqual([]);
+  });
+
+  it("is four times a day in the time of the organization", () => {
+    expect(runningSchedules(turnedOn(EXPIRY), EXPIRY)).toEqual([
+      {
+        id: EXPIRY,
+        module: "workflows",
+        job: "workflows.expire",
+        scope: "organization",
+        cron: "20 */6 * * *",
+        timezone: "organization",
+        settings: {},
+      },
+    ]);
+  });
+
+  it.each([
+    [EXPIRY, DIGEST],
+    [DIGEST, EXPIRY],
+  ])("is turned on apart from the other one: %s", (on, off) => {
+    expect(runningSchedules(turnedOn(on), on)).toHaveLength(1);
+    expect(runningSchedules(turnedOn(on), off)).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import "server-only";
 import { gatoConfig, jobRuntimes } from "@/server-registry.generated";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { prisma } from "@/shared/lib/prisma";
-import { isDigestSent } from "../digest-schedule";
+import { DIGEST_SCHEDULE, isRunning } from "../deadline-schedules";
 
 export async function getWaitingMailQuery(): Promise<{
   enabled: boolean;
@@ -11,7 +11,8 @@ export async function getWaitingMailQuery(): Promise<{
   const { organizationId, userId, serviceMode } =
     await requireModuleAccess("workflows");
   const hasJobRuntime = jobRuntimes.length > 0;
-  if (serviceMode || !isDigestSent({ config: gatoConfig, hasJobRuntime })) {
+  const project = { config: gatoConfig, hasJobRuntime };
+  if (serviceMode || !isRunning(DIGEST_SCHEDULE, project)) {
     return null;
   }
   const setting = await prisma.workflowMailSetting.findFirst({

@@ -17,12 +17,20 @@
     "workflows.waiting-digest": {
       "stability": "experimental",
       "description": "Queues one mail per member with the records that started to wait since the last mail and the reminders that are due"
+    },
+    "workflows.expire": {
+      "stability": "experimental",
+      "description": "Makes the automatic transition of every record that waits longer than afterDays, each in its own transaction and with its event"
     }
   },
   "schedules": {
     "workflows.waiting-digest-daily": {
       "stability": "experimental",
       "description": "Runs workflows.waiting-digest at 8:00 on working days in the organization's timezone, off by default"
+    },
+    "workflows.expire-overdue": {
+      "stability": "experimental",
+      "description": "Runs workflows.expire four times a day in the organization's timezone, off by default"
     }
   },
   "emails": {
