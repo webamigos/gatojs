@@ -105,4 +105,21 @@ describe("the dialog of a transition, while it fades out", () => {
 
     expect(action).toHaveBeenCalledTimes(1);
   });
+
+  it.each(["confirms", "goes back"])(
+    "does not let the browser send the form after the person %s",
+    async (what) => {
+      const { user, action } = renderActions();
+      const { confirm, goBack } = await openWithReason(user);
+      fireEvent.click(what === "confirms" ? confirm : goBack);
+      await untilItFadesOut(confirm);
+      const callsBefore = action.mock.calls.length;
+
+      const isLeftToTheBrowser = fireEvent.submit(confirm.closest("form")!);
+      await afterAWhile();
+
+      expect(isLeftToTheBrowser).toBe(false);
+      expect(action).toHaveBeenCalledTimes(callsBefore);
+    },
+  );
 });

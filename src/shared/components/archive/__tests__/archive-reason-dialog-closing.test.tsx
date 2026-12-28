@@ -97,4 +97,21 @@ describe("the dialog that asks for a reason, while it fades out", () => {
     expect(action).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
+
+  it.each(["archives", "cancels"])(
+    "does not let the browser send the form after the person %s",
+    async (what) => {
+      const { user, action } = renderArchive({ reason: "optional" });
+      const { archive, cancel } = await openWithReason(user);
+      fireEvent.click(what === "archives" ? archive : cancel);
+      await untilItFadesOut(archive);
+      const callsBefore = action.mock.calls.length;
+
+      const isLeftToTheBrowser = fireEvent.submit(archive.closest("form")!);
+      await afterAWhile();
+
+      expect(isLeftToTheBrowser).toBe(false);
+      expect(action).toHaveBeenCalledTimes(callsBefore);
+    },
+  );
 });
