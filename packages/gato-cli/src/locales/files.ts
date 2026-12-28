@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { compareCodePoint } from "../compare.js";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import type { GatoState, ModuleManifest } from "../manifest/schema.js";
+import { shortList } from "../update/short-list.js";
 import { fillMessages, isTree, type MessageTree } from "./messages.js";
 
 export type SourceOverrides = ReadonlyMap<string, string>;
@@ -130,19 +131,30 @@ function parseTargetMessages(raw: string, path: string): MessageTree {
 
 export type PlannedWrite = {
   path: string;
-  content: string;
-  report: string;
-  preview: string;
+  content: string | null;
+  report: string[];
+  preview: string[];
 };
+
+function fullList(keys: readonly string[]): string {
+  return keys.join(", ");
+}
+
+function keyLines(
+  label: string,
+  keys: readonly string[],
+  list: (keys: readonly string[]) => string,
+): string[] {
+  return keys.length === 0 ? [] : [`${label}: ${list(keys)}`];
+}
 
 async function planFill(
   projectDir: string,
   file: LocaleMessageFile,
   overrides: SourceOverrides,
 ): Promise<PlannedWrite | null> {
-  const source =
-    overrides.get(file.source) ??
-    (await readIfExists(join(projectDir, file.source)));
+  const previousSource = await readIfExists(join(projectDir, file.source));
+  const source = overrides.get(file.source) ?? previousSource;
   if (source === null) {
     throw new Error(
       `Missing ${file.source}: the English messages are the source for other locales`,
@@ -154,23 +166,39 @@ async function planFill(
     return {
       path: file.path,
       content: source,
-      report: `created ${file.path}`,
-      preview: `would create ${file.path}`,
+      report: [`created ${file.path}: translate the whole file`],
+      preview: [`would create ${file.path}`],
     };
   }
-  const { messages, filled } = fillMessages(
+  const { messages, filled, stale } = fillMessages(
     sourceMessages,
     parseTargetMessages(current, file.path),
+    parseMessages(previousSource ?? "{}", file.source),
   );
-  if (filled.length === 0) {
+  if (filled.length === 0 && stale.length === 0) {
     return null;
   }
   const noun = filled.length === 1 ? "key" : "keys";
   return {
     path: file.path,
-    content: `${JSON.stringify(messages, null, 2)}\n`,
-    report: `filled ${filled.length} ${noun} in ${file.path}`,
-    preview: `would fill ${filled.length} ${noun} in ${file.path}`,
+    content:
+      filled.length === 0 ? null : `${JSON.stringify(messages, null, 2)}\n`,
+    report: [
+      ...keyLines(
+        `filled ${filled.length} ${noun} in ${file.path}`,
+        filled,
+        shortList,
+      ),
+      ...keyLines(`old English in ${file.path}`, stale, shortList),
+    ],
+    preview: [
+      ...keyLines(
+        `would fill ${filled.length} ${noun} in ${file.path}`,
+        filled,
+        fullList,
+      ),
+      ...keyLines(`old English in ${file.path}`, stale, fullList),
+    ],
   };
 }
 
@@ -199,11 +227,14 @@ export async function applyLocaleFill(
   planned: readonly PlannedWrite[],
 ): Promise<string[]> {
   for (const { path, content } of planned) {
+    if (content === null) {
+      continue;
+    }
     const target = join(projectDir, path);
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, content);
   }
-  return planned.map(({ report }) => report);
+  return planned.flatMap(({ report }) => report);
 }
 
 export async function fillLocale(

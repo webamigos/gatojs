@@ -1,0 +1,29 @@
+name: Breaking change note
+
+# WHY: an edited title or text can turn a pull request into a breaking change, and gatojs.yml does not run on "edited".
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  breaking-change-note:
+    name: Breaking change note
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # WHY: the checkout is the merge commit, so its first parent is the exact base; base.sha of the event can be older.
+      - name: Check that a breaking change has an entry in gato/breaking-changes.json
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node gato/release/breaking-note.mjs "$(git rev-parse HEAD^1)"

@@ -104,7 +104,7 @@ describe("the bundled gato locales command", () => {
 
     expect(outcome.code).toBe(0);
     expect(outcome.stdout.split("\n")).toContain(
-      "created src/app/messages/de.json",
+      "created src/app/messages/de.json: translate the whole file",
     );
     expect(
       await readFile(join(dir, "src/features/auth/i18n/de.json"), "utf8"),

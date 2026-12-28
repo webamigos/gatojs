@@ -41,11 +41,11 @@ export async function planProjectFill(
 }
 
 export function previewReport(planned: readonly PlannedWrite[]): string[] {
-  return planned.map(({ preview }) => preview);
+  return planned.flatMap(({ preview }) => preview);
 }
 
 export function filledReport(lines: readonly string[]): string[] {
   return lines.length === 0
     ? []
-    : ["Filled from English:", ...lines.map((line) => `  ${line}`)];
+    : ["Texts to translate:", ...lines.map((line) => `  ${line}`)];
 }

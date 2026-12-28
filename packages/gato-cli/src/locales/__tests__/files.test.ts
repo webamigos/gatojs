@@ -121,10 +121,10 @@ describe("fillLocale", () => {
     expect(await read(dir, "src/features/notes/i18n/de.json")).toBe(NOTES_EN);
     expect(report).toEqual(
       expect.arrayContaining([
-        "created src/app/messages/de.json",
-        "created src/features/auth/i18n/de.json",
-        "created src/features/demo/i18n/de.json",
-        "created src/features/notes/i18n/de.json",
+        "created src/app/messages/de.json: translate the whole file",
+        "created src/features/auth/i18n/de.json: translate the whole file",
+        "created src/features/demo/i18n/de.json: translate the whole file",
+        "created src/features/notes/i18n/de.json: translate the whole file",
       ]),
     );
     expect(report).toHaveLength(4);
@@ -162,7 +162,9 @@ describe("fillLocale", () => {
 }
 `,
     );
-    expect(report).toContain("filled 1 key in src/features/auth/i18n/de.json");
+    expect(report).toContain(
+      "filled 1 key in src/features/auth/i18n/de.json: sign-in-title",
+    );
   });
 
   it("reports filled keys in the plural", async () => {
@@ -172,7 +174,9 @@ describe("fillLocale", () => {
 
     const report = await fillLocale(dir, state, "de");
 
-    expect(report).toContain("filled 2 keys in src/features/auth/i18n/de.json");
+    expect(report).toContain(
+      "filled 2 keys in src/features/auth/i18n/de.json: sign-in-title, sign-in-description",
+    );
     expect(await read(dir, "src/features/auth/i18n/de.json")).toBe(AUTH_EN);
   });
 
@@ -223,7 +227,9 @@ describe("fillLocale", () => {
       shippedDemoDe,
     );
     expect(await read(dir, "src/features/auth/i18n/de.json")).toBe(AUTH_EN);
-    expect(report).not.toContain("created src/features/demo/i18n/de.json");
+    expect(report).not.toContain(
+      "created src/features/demo/i18n/de.json: translate the whole file",
+    );
     expect(
       report.filter((line) => line.includes("src/features/demo/")),
     ).toEqual([]);

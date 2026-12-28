@@ -15,5 +15,6 @@
 - [ ] No edits to generated files or `gato:*` regions (`npx gato generate` run instead)
 - [ ] Changed GatoJS files: owning module `version` bumped in `gato/modules/<module>.json` and `npx gato state sync` run
 - [ ] User-facing text added to both `pl` and `en` messages
+- [ ] Breaking change: an entry with `"release": "next"` in `gato/breaking-changes.json` says what to do
 - [ ] Prisma schema change: migration notes for projects included
 - [ ] A decision worth recording has an ADR in `docs/adrs/`; a non-obvious gotcha has a lesson in `docs/lessons/` and a line in `docs/lessons.md`

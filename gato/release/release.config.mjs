@@ -27,7 +27,11 @@ export default {
     [
       "@semantic-release/git",
       {
-        assets: ["gato/gato.json", ".gato/state.json"],
+        assets: [
+          "gato/gato.json",
+          ".gato/state.json",
+          "gato/breaking-changes.json",
+        ],
         message: "chore(release): ${nextRelease.version} [skip ci]",
       },
     ],

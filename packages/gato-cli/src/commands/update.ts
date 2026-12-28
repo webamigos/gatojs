@@ -55,6 +55,11 @@ import {
 } from "../manifest/state.js";
 import type { GatoState, ModuleManifest } from "../manifest/schema.js";
 import type { Runner } from "../process/runner.js";
+import {
+  breakingChangeLines,
+  readBreakingChanges,
+  releaseNotesLines,
+} from "../update/breaking-changes.js";
 import { duplicateScripts } from "../update/duplicate-scripts.js";
 import { installingLines, newRequiredModules } from "../update/new-modules.js";
 import { planUpdate } from "../update/plan.js";
@@ -68,6 +73,7 @@ import { readProjectEnv } from "../update/project-env.js";
 import { readSourceSnapshot } from "../update/snapshot.js";
 import type { KitFile, SourceSnapshot } from "../update/snapshot.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
+import { updateSummary } from "../update/summary.js";
 import { compareVersions } from "../update/version.js";
 import { missingDirectories } from "./add.js";
 import { insideProject, lstatIfExists, removeEmptyParents } from "./remove.js";
@@ -92,7 +98,9 @@ const MANAGED = "managed";
 const FIRST_GATO_FORMAT = 13;
 const GATO_DIR = ".gato";
 const ALL_TESTS_HINT =
-  "Run npm run test:all once: it also runs the tests of GatoJS";
+  "Run npm run test:all once: it also runs the tests of GatoJS and can take 20 minutes";
+const TRANSLATE_HINT =
+  'Translate the texts listed under "Texts to translate"; leave an "old English" text that is already right in that language';
 const UNDO_LINE = "To undo the whole update: git restore . && git clean -fd";
 
 export function checkVersions(
@@ -603,6 +611,15 @@ export async function update(
   const targetConfig = await readSourceConfig(options.targetKitDir);
   const targetManifests = await readSourceManifests(options.targetKitDir);
   const projectEnv = await readProjectEnv(projectDir);
+  const news = {
+    breaking: breakingChangeLines({
+      entries: await readBreakingChanges(options.targetKitDir),
+      from: state.kitVersion,
+      to: version,
+      installed: modules,
+    }),
+    releaseNotes: releaseNotesLines(targetConfig.repo),
+  };
   const added = newRequiredModules({
     installed: modules,
     manifests: targetManifests,
@@ -698,7 +715,11 @@ export async function update(
       ...migrationSteps,
       ...installing,
       ...report,
-      ...filledReport(previewReport(plannedFill)),
+      ...updateSummary({
+        filled: filledReport(previewReport(plannedFill)),
+        ...news,
+        steps: [],
+      }),
     ].forEach((line) => log(line));
     return { exitCode: 0 };
   }
@@ -758,17 +779,21 @@ export async function update(
     if (migrating) {
       (await leftoverLines(projectDir)).forEach((line) => log(line));
     }
+    updateSummary({ filled: [], ...news, steps: [] }).forEach((line) =>
+      log(line),
+    );
     log(
       "Resolve the conflicts, then run: npm run gato -- generate && npm install",
     );
     [...undoLines, ...installLine].forEach((line) => log(line));
     return { exitCode: 1 };
   }
-  const filled = await applyLocaleFill(projectDir, plannedFill);
+  const filled = filledReport(await applyLocaleFill(projectDir, plannedFill));
   let notes: string[];
   try {
     ({ notes } = await generate(projectDir));
   } catch (error) {
+    updateSummary({ filled, ...news, steps: [] }).forEach((line) => log(line));
     const migrationLines = migrating
       ? [...(await leftoverLines(projectDir, GENERATED_FILES)), ...undoLines]
       : [];
@@ -781,33 +806,39 @@ export async function update(
       { cause: error },
     );
   }
-  [...filledReport(filled), ...notes].forEach((line) => log(line));
-  [
-    ...successHints(base, target),
-    ...movedVariableHints({
-      projectEnv,
-      installed: modules,
-      target: { ...target, manifests: targetManifests },
-    }),
-  ].forEach((line) => log(line));
+  notes.forEach((line) => log(line));
   if (migrating) {
     [...(await leftoverLines(projectDir)), ...undoLines].forEach((line) =>
       log(line),
     );
   }
-  if (options.install) {
-    try {
+  const summary = updateSummary({
+    filled,
+    ...news,
+    steps: [
+      ...(options.install ? [] : installLine),
+      ...successHints(base, target),
+      ...movedVariableHints({
+        projectEnv,
+        installed: modules,
+        target: { ...target, manifests: targetManifests },
+      }),
+      ...(filled.length > 0 ? [TRANSLATE_HINT] : []),
+      ...(await allTestsHints(projectDir)),
+    ],
+  });
+  try {
+    if (options.install) {
       await runner("npm", ["install"], projectDir);
-    } catch (error) {
-      throw new Error(
-        `Updated to GatoJS ${version}, but npm install failed. Run: npm install`,
-        { cause: error },
-      );
     }
-  } else {
-    installLine.forEach((line) => log(line));
+  } catch (error) {
+    throw new Error(
+      `Updated to GatoJS ${version}, but npm install failed. Run: npm install`,
+      { cause: error },
+    );
+  } finally {
+    summary.forEach((line) => log(line));
   }
-  (await allTestsHints(projectDir)).forEach((line) => log(line));
   return { exitCode: undecided.size > 0 ? 1 : 0 };
 }
 

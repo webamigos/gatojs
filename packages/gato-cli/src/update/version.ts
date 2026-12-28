@@ -1,8 +1,12 @@
 const VERSION_PATTERN =
   /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
 
+export function isVersion(value: string): boolean {
+  return VERSION_PATTERN.test(value);
+}
+
 export function parseVersion(value: string): string {
-  if (!VERSION_PATTERN.test(value)) {
+  if (!isVersion(value)) {
     throw new Error(`Invalid version: ${value}; use a version like 0.2.0`);
   }
   return value;
