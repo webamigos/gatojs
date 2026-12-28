@@ -11,6 +11,7 @@ interface DigestRun {
   at: string;
   timezone?: string;
   enqueuedAt?: string;
+  signal?: AbortSignal;
 }
 
 export async function runDigest({
@@ -18,6 +19,7 @@ export async function runDigest({
   at,
   timezone = "Europe/Warsaw",
   enqueuedAt = at,
+  signal,
 }: DigestRun): Promise<{ sent: number }> {
   vi.setSystemTime(new Date(at));
   const context = createTestJobContext({
@@ -25,7 +27,12 @@ export async function runDigest({
     timezone,
     enqueuedAt: new Date(enqueuedAt),
   });
-  return inJobOf({ organizationId }, () => sendWaitingDigests({}, context));
+  return inJobOf({ organizationId }, () =>
+    sendWaitingDigests(
+      {},
+      signal === undefined ? context : { ...context, signal },
+    ),
+  );
 }
 
 export function remindedInvoices(remindAfterDays: number): RegisteredWorkflow {

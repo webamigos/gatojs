@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { GatoScheduleOverride } from "@/shared/lib/modules/gato-config";
+import type {
+  GatoConfig,
+  GatoScheduleOverride,
+} from "@/shared/lib/modules/gato-config";
 import { silentDeadlines } from "../testing";
 import { withExpiry, withOrderExpiry } from "./expiring-workflow-fixture";
 import { invoiceWorkflow } from "./invoice-workflow-fixture";
@@ -60,6 +63,27 @@ describe("the reminders that would never be sent", () => {
         hasJobRuntime: false,
       }),
     ).toEqual([]);
+  });
+
+  it.each<[string, GatoConfig]>([
+    ["settings of no module", { modules: {} }],
+    ["an empty entry for workflows", { modules: { workflows: {} } }],
+    [
+      "only another setting of workflows",
+      { modules: { workflows: { access: { roles: ["owner"] } } } },
+    ],
+    [
+      "only a setting of another module",
+      { modules: { uploads: { access: { roles: ["owner"] } } } },
+    ],
+  ])("are named in a project with %s", (_name, config) => {
+    expect(
+      silentDeadlines({
+        workflows: [withReminder(3)],
+        config,
+        hasJobRuntime: true,
+      }),
+    ).toEqual(SILENT);
   });
 
   it("are named for each workflow once", () => {
