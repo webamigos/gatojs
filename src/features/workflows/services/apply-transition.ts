@@ -12,6 +12,7 @@ import type {
 import { isJob, type TransitionActor } from "./actor";
 import { approvalRound, assertSameRound } from "./approval-round";
 import { acceptApproval, type AcceptedApproval } from "./record-approval";
+import { lockRecord } from "./record-lock";
 import { assertNotRefused, refusal } from "./refusal";
 import { addStatusChange } from "./status-history";
 import {
@@ -144,6 +145,7 @@ export async function applyTransitionWithActor(
   const values = parsedValues(workflow, name, input.values);
   const kept = keptValues(transition, values);
   const key = recordKey(actor, input.recordId);
+  await lockRecord(tx, workflow, key);
   const { approval, changesStatus } =
     transition.approvals === undefined
       ? ordinaryChange

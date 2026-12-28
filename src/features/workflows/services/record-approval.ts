@@ -1,5 +1,4 @@
 import type { StatusChange } from "@/generated/prisma/client";
-import { lockForOrganization } from "@/shared/lib/tenant-scope";
 import type { TransitionInput } from "../contracts/transition.schemas";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
 import { isJob, type TransitionActor } from "./actor";
@@ -30,12 +29,6 @@ async function readLockedRecord(
   key: RecordKey,
   { from }: TransitionInput,
 ): Promise<WorkflowRecord> {
-  // WHY: without the lock two last approvals miss each other, and the status never changes.
-  await lockForOrganization(
-    tx,
-    key.organizationId,
-    `workflow:${workflow.key}:${key.id}`,
-  );
   const record = await readRecord(tx, workflow, key);
   if (record[workflow.field] !== from) {
     throw refusal("workflows.status-changed");

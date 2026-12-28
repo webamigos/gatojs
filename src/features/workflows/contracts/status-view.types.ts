@@ -47,6 +47,7 @@ export interface StatusHistoryRow extends Pick<
   actor: StatusHistoryActor;
   support: boolean;
   values?: readonly StatusHistoryValue[];
+  imported?: { author: string | null };
 }
 
 export interface StatusHistory {

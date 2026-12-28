@@ -91,7 +91,10 @@ export async function StatusHistory({
     <div className="space-y-2 text-sm">
       <ul className={`divide-y ${WRAPPING_BADGES}`}>
         {rows.map((row) => {
-          const name = actorName(row.actor);
+          const name =
+            row.imported === undefined
+              ? actorName(row.actor)
+              : (row.imported.author ?? t("history-author-unknown"));
           return (
             <li
               key={row.id}
@@ -107,6 +110,9 @@ export async function StatusHistory({
                 {rowChange(row)}
               </span>
               {name !== null && <span className="wrap-anywhere">{name}</span>}
+              {row.imported !== undefined && (
+                <Badge variant="outline">{t("history-imported")}</Badge>
+              )}
               {row.support && (
                 <Badge variant="secondary">{t("support-badge")}</Badge>
               )}

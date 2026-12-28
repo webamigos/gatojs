@@ -11,7 +11,9 @@
     "mail-setting-failed": "Nie udało się zapisać ustawienia",
     "mail-setting-members-only": "Ten e-mail dostają tylko członkowie tej organizacji",
     "input-invalid": "Sprawdź wprowadzone dane",
-    "input-too-large": "Wprowadzone dane są za długie"
+    "input-too-large": "Wprowadzone dane są za długie",
+    "history-exists": "Rekord ma już historię",
+    "import-invalid": "Importowana historia jest nieprawidłowa"
   },
   "change-status": "Zmień status",
   "change-status-of": "Zmień status: {record}",
@@ -30,6 +32,8 @@
   "history-created": "Utworzono",
   "history-changed-to": "zmieniono na",
   "history-limited": "Pokazano ostatnie 100 zmian",
+  "history-imported": "Import",
+  "history-author-unknown": "Nieznany autor",
   "actor-system": "System",
   "actor-deleted": "Usunięte konto",
   "support-badge": "Wsparcie",
