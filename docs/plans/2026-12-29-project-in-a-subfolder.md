@@ -37,7 +37,11 @@ The plan adds one optional key to `.gato/state.json` (`repositoryPath`), one CLI
 4. **CI.** (a) Docs and a doctor check. (b) `gato generate` writes a copy of each project workflow to `<repo>/.github/workflows/gato-<name>.yml` with the project's paths prefixed. **Chosen: (b)**, opt-in through `repositoryPath` in `.gato/state.json`. The project's `.github/workflows/*.yml` stay the source: `gato update` keeps updating them as core files, and `gato generate` (which CI already runs and diffs, `ci.yml:94-98`) refreshes the copies. Detection by `git rev-parse --show-prefix` alone is not enough: the fixtures of `gato-cli` would then write into the GatoJS repository's own `.github`.
 5. **`.env.example` (row 5) and the half-configured example (row 6):** no code change; documented in T5.
 
-## Questions for the owner
+## Decisions (owner delegated: "best for both repositories")
+
+All three questions take the recommended option: (1) files outside every GatoJS project stay silent; (2) `create-gato-app` inside an existing repository writes `repositoryPath` and the root workflows itself and lists them in its summary; (3) the command is `npx gato subfolder`.
+
+Original questions:
 
 1. Should an edit of a file outside every GatoJS project (the backend) stay silent (recommended), or should the hook add a one-line note to every such edit?
 2. Should `create-gato-app`, when the target is inside an existing repository, write `repositoryPath` and the root workflows by itself and list them in its summary (recommended), or only print `npx gato subfolder` as a next step?

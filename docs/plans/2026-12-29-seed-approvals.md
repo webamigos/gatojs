@@ -35,7 +35,11 @@ Integration branch: none. Status: proposed.
 6. **Event and audit.** Through `commitTransition` with the caller's `announce`, as `runTransition`. The audit row gets `channel: "SYSTEM"`: the change was not made in the web app. `commitTransition` gains an optional audit channel; no core change.
 7. **Messages.** None new. A refusal is a `DomainError` with the existing code; a script prints the code.
 
-## Questions for the owner
+## Decisions (owner delegated: "best for both repositories")
+
+All three questions take the recommended option: (1) `seedTransition` in `@/features/workflows/seed`; (2) the caller's `announce` decides about events; (3) `assertSeedAllowed` keeps refusing `TARGET_ENV=production`; a public demo instance uses its own target (`demo`) or is seeded before the switch.
+
+Original questions:
 
 1. Name and place: `seedTransition` in `@/features/workflows/seed` (recommended), or a name without "seed" (for example `transitionAsMember`) for other scripts such as a one-time data fix?
 2. Events: the caller's `announce` decides (recommended; a demo may want the waiting list and its mail to fill), or always dropped, as in an import?
