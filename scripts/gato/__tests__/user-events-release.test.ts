@@ -24,7 +24,7 @@ describe("the versions of the user events release", () => {
     ["core", "0.109.1"],
     ["audit-logs", "0.15.0"],
     ["api-keys", "0.10.6"],
-    ["uploads", "0.14.3"],
+    ["uploads", "0.15.0"],
     ["storage", "0.5.0"],
     ["jobs", "0.15.16"],
   ])(
@@ -39,7 +39,7 @@ describe("the versions of the user events release", () => {
   it.each([
     ["audit-logs", ">=0.92.0"],
     ["api-keys", ">=0.102.0"],
-    ["uploads", ">=0.93.0"],
+    ["uploads", ">=0.106.0"],
     ["storage", ">=0.93.0"],
     ["jobs", ">=0.104.0"],
     ["legal", ">=0.91.2"],
