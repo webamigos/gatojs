@@ -181,6 +181,23 @@ const RUN_LAYOUTS: [string, string, string][] = [
     ),
 `,
   ],
+  [
+    "PurchaseOrderRequestRecord",
+    "shop.purchase-order-request-record-moved-to-the-archive-archived",
+    `  run: (input, context, emit) =>
+    runArchive(
+      purchaseOrderRequestRecordArchive,
+      context,
+      input,
+      (tx, { recordId }) =>
+        emit(
+          "shop.purchase-order-request-record-moved-to-the-archive-archived",
+          { recordId },
+          { tx },
+        ),
+    ),
+`,
+  ],
 ];
 
 const EVENT_LAYOUTS: [string, string][] = [
@@ -203,7 +220,12 @@ const DEFINITION_LAYOUTS: [string, string, string][] = [
   [
     "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpq",
     "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opq-archive.ts",
-    "export const abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqArchive =\n  defineArchive({\n    key:",
+    'export const abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqArchive = defineArchive(\n  {\n    key: "shop.abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opq",\n    model: "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpq",\n  },\n);\n',
+  ],
+  [
+    "AbcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqr",
+    "abcdefghij-klmnopqrst-uvwxyzabcd-efghijklmn-opqr-archive.ts",
+    "export const abcdefghijKlmnopqrstUvwxyzabcdEfghijklmnOpqrArchive =\n  defineArchive({\n    key:",
   ],
 ];
 

@@ -120,6 +120,25 @@ describe("the filter of archived records", () => {
     expect(button("Archived")).toHaveFocus();
   });
 
+  it("follows the list from active to archived records and back", () => {
+    const page = (archived: boolean) => inApp(<Toolbar archived={archived} />);
+    const { rerender } = render(page(false));
+
+    rerender(page(true));
+
+    expect(pressed()).toEqual([
+      ["Active", "false"],
+      ["Archived", "true"],
+    ]);
+
+    rerender(page(false));
+
+    expect(pressed()).toEqual([
+      ["Active", "true"],
+      ["Archived", "false"],
+    ]);
+  });
+
   it.each(["Active", "Archived"])(
     "%s is 44 px high on a phone and 28 px on a wider screen",
     (name) => {

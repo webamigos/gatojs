@@ -59,9 +59,9 @@ async function openList(input: Record<string, string> = {}): Promise<Shown> {
   );
 }
 
-async function openRequest(id: string): Promise<Shown> {
+async function openRequest(id: string, locale = "en"): Promise<Shown> {
   return shownPage(
-    await RequestPage({ params: Promise.resolve({ locale: "en", id }) }),
+    await RequestPage({ params: Promise.resolve({ locale, id }) }),
   );
 }
 
@@ -223,6 +223,28 @@ describe("the page of an archived request", () => {
     expect(page.queryByRole("textbox")).toBeNull();
     expect(page.queryByRole("button", { name: "Save" })).toBeNull();
   });
+
+  it.each([
+    ["en", /^Archived on 3\/13\/28, 10:30\sPM$/],
+    ["pl", /^Archived on 13\.03\.2028, 22:30$/],
+  ])(
+    "shows the time of the organization in the format of the page in %s",
+    async (locale, text) => {
+      await prisma.organization.update({
+        where: { id: world.orgA },
+        data: { timezone: "America/New_York" },
+      });
+      await seedArchive(lamp, {
+        archivedAt: "2028-03-14T02:30:00.000Z",
+        archivedById: world.anna.id,
+      });
+      await signInAs(world.anna, world.orgA);
+
+      const page = await openRequest(lamp, locale);
+
+      expect(page.getAllByText(text)).toHaveLength(1);
+    },
+  );
 
   it("shows the date and no empty reason without one", async () => {
     await seedArchive(lamp, {

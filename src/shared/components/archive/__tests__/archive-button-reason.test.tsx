@@ -59,6 +59,16 @@ async function openWithText(user: User, text: string): Promise<void> {
   await user.paste(text);
 }
 
+function backdrop(): HTMLElement {
+  const element = document.querySelector<HTMLElement>(
+    '[data-slot="dialog-overlay"]',
+  );
+  if (element === null) {
+    throw new Error("the dialog has no backdrop");
+  }
+  return element;
+}
+
 function counter(): string | undefined {
   return screen.getByText(/^\d+\s*\/\s*1000$/).textContent?.replace(/\s/g, "");
 }
@@ -116,6 +126,7 @@ describe("the dialog that asks for a reason", () => {
     await openReasonDialog(user);
 
     expect(reasonField()).toHaveAttribute("aria-required", "true");
+    expect(screen.getByText("Reason")).toHaveTextContent(/^Reason\s*\*$/);
     expect(reasonField()).not.toHaveAttribute("aria-invalid", "true");
   });
 
@@ -126,6 +137,7 @@ describe("the dialog that asks for a reason", () => {
 
     expect(reasonField()).not.toHaveAttribute("aria-required", "true");
     expect(reasonField()).not.toHaveAttribute("required");
+    expect(screen.getByText("Reason")).toHaveTextContent(/^Reason$/);
     expect(reasonField()).not.toHaveAttribute("aria-invalid", "true");
   });
 
@@ -136,6 +148,41 @@ describe("the dialog that asks for a reason", () => {
     await user.type(reasonField(), "Duplicate");
 
     expect(counter()).toBe("9/1000");
+  });
+
+  it("does not count the spaces around the text, which are not stored", async () => {
+    const { user } = renderArchive({ reason: "optional" });
+
+    await openWithText(user, "  ab  ");
+
+    expect(reasonField()).toHaveValue("  ab  ");
+    expect(counter()).toBe("2/1000");
+  });
+
+  it("is not answered by the second click of a double click that lands on Archive", async () => {
+    const { user, action } = renderArchive({ reason: "optional" });
+    const dialog = await openReasonDialog(user);
+
+    fireEvent.click(dialog.getByRole("button", { name: "Archive" }), {
+      detail: 2,
+    });
+    await afterAWhile();
+
+    expect(screen.getByRole("dialog", { name: QUESTION })).toBeInTheDocument();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("stays with its text after a click on the backdrop", async () => {
+    const { user, action } = renderArchive({ reason: "optional" });
+    await openReasonDialog(user);
+    await user.type(reasonField(), "Duplicate");
+
+    await user.click(backdrop());
+    await afterAWhile();
+
+    expect(screen.getByRole("dialog", { name: QUESTION })).toBeInTheDocument();
+    expect(reasonField()).toHaveValue("Duplicate");
+    expect(action).not.toHaveBeenCalled();
   });
 
   it("is not answered by a double click on the button that opens it", async () => {
@@ -154,6 +201,12 @@ describe("a reason that is refused at the field", () => {
   it.each([
     ["en", "nothing", "", "Enter a reason for archiving"],
     ["en", "only spaces", "   ", "Enter a reason for archiving"],
+    [
+      "en",
+      "only invisible characters",
+      "\u200b\u2060",
+      "Enter a reason for archiving",
+    ],
     ["pl", "nothing", "", "Podaj powód archiwizacji"],
     ["pl", "only spaces", "   ", "Podaj powód archiwizacji"],
   ] as const)(
@@ -310,6 +363,7 @@ describe("a confirmed archive with a reason", () => {
   it.each([
     ["nothing", ""],
     ["only spaces", "   "],
+    ["only invisible characters", "\u200b\u2060"],
   ])("has no reason key for an optional field with %s", async (_what, text) => {
     const { user, action } = renderArchive({ reason: "optional" });
     await openReasonDialog(user);
@@ -327,6 +381,7 @@ describe("a confirmed archive with a reason", () => {
     ["1,000 characters", "a".repeat(1000)],
     ["1,000 characters between two spaces", ` ${"a".repeat(1000)} `],
     ["a whole emoji", "Duplicate \u{1f5c4}"],
+    ["visible text with invisible characters", "Dupli\u200bcate\u2060"],
   ])("accepts %s", async (_what, text) => {
     const { user, action } = renderArchive({ reason: "required" });
     await openWithText(user, text);

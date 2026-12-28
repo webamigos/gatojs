@@ -41,6 +41,7 @@ vi.mock("../services/commands/transition-request-command", () => ({
 
 import { RequestsTable } from "../components/requests-table";
 import type { RequestRow } from "../contracts/request.types";
+import polishMessages from "../i18n/pl.json";
 import { messages } from "./next-fixture";
 
 const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000000a";
@@ -78,6 +79,8 @@ interface ListOptions {
   canArchive?: boolean;
   serviceMode?: boolean;
   afterRefresh?: RequestRow[];
+  canArchiveAfterRefresh?: boolean;
+  locale?: "en" | "pl";
 }
 
 function List({
@@ -86,9 +89,14 @@ function List({
   search,
   canArchive = true,
   afterRefresh = rows,
+  canArchiveAfterRefresh = canArchive,
 }: ListOptions & { rows: RequestRow[] }) {
   const [items, setItems] = useState(rows);
-  router.refresh.mockImplementation(() => setItems(afterRefresh));
+  const [isPermitted, setPermitted] = useState(canArchive);
+  router.refresh.mockImplementation(() => {
+    setItems([...afterRefresh]);
+    setPermitted(canArchiveAfterRefresh);
+  });
   return (
     <RequestsTable
       result={{
@@ -106,17 +114,23 @@ function List({
         sortDir: "desc",
         archived,
       }}
-      canArchive={canArchive}
+      canArchive={isPermitted}
     />
   );
 }
 
-function openList(
+function inApp(
   rows: RequestRow[],
-  { serviceMode = false, ...options }: ListOptions = {},
+  { serviceMode = false, locale = "en", ...options }: ListOptions = {},
 ) {
-  render(
-    <TestIntlProvider locale="en" timeZone="UTC" messages={messages}>
+  return (
+    <TestIntlProvider
+      locale={locale}
+      timeZone="UTC"
+      messages={
+        locale === "pl" ? { ...messages, requests: polishMessages } : messages
+      }
+    >
       <ServiceModeProvider
         active={serviceMode}
         organizationId={ORGANIZATION_ID}
@@ -124,8 +138,12 @@ function openList(
       >
         <List rows={rows} {...options} />
       </ServiceModeProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function openList(rows: RequestRow[], options?: ListOptions) {
+  render(inApp(rows, options));
   return userEvent.setup();
 }
 
@@ -198,6 +216,31 @@ describe("the reason in the list of requests", () => {
     expect(screen.queryByText("Duplicate")).toBeNull();
   });
 
+  it("follows the view when it changes there and back", () => {
+    const rows = [{ ...DESK, archiveReason: "Duplicate" }];
+    const { rerender } = render(inApp(rows));
+
+    rerender(inApp(rows, { archived: true }));
+
+    expect(
+      screen.getByRole("columnheader", { name: "Reason" }),
+    ).toBeInTheDocument();
+    expect(button("Restore: REQ/1/01/2027")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Archive:/ })).toBeNull();
+
+    rerender(inApp(rows, { archived: false }));
+
+    expect(screen.queryByRole("columnheader", { name: "Reason" })).toBeNull();
+    expect(button("Archive: REQ/1/01/2027")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /^Restore:/ })).toBeNull();
+  });
+
+  it("can be read in full in the tooltip of its shortened text", () => {
+    openList([{ ...DESK, archiveReason: LONG_REASON }], { archived: true });
+
+    expect(screen.getByTitle(LONG_REASON)).toHaveTextContent(LONG_REASON);
+  });
+
   it("is shown as text when it looks like HTML", () => {
     openList([{ ...DESK, archiveReason: "<b>x</b>" }], { archived: true });
 
@@ -266,6 +309,50 @@ describe("the filter above the list of requests", () => {
     expect(button("Active")).toBeEnabled();
     expect(screen.queryByText("No requests yet")).toBeNull();
   });
+});
+
+describe("a list without requests", () => {
+  it.each([
+    [
+      "en",
+      "No active requests. Archived requests are in the archived view.",
+      "No requests yet",
+    ],
+    [
+      "pl",
+      "Nie ma aktywnych wniosków. Zarchiwizowane wnioski są w widoku archiwum.",
+      "Nie ma jeszcze wniosków",
+    ],
+  ] as const)(
+    "points to the archived view in %s when nothing is active",
+    (locale, text, claim) => {
+      openList([], { locale });
+
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText(claim)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["en", "No archived requests"],
+    ["pl", "W archiwum nie ma wniosków"],
+  ] as const)("says in %s that the archive is empty", (locale, text) => {
+    openList([], { locale, archived: true });
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it.each([false, true])(
+    "keeps the table after a search that found nothing, with archived=%s",
+    (archived) => {
+      openList([], { archived, search: "desk" });
+
+      expect(screen.getByRole("table", { name: "Requests" })).toBeVisible();
+      expect(
+        screen.queryByText(/No active requests|No requests|No archived/),
+      ).toBeNull();
+    },
+  );
 });
 
 describe("the archive button of a request", () => {
@@ -353,6 +440,41 @@ describe("the archive button of a request", () => {
       expect(
         screen.queryByRole("button", { name: /^(Archive|Restore):/ }),
       ).toBeNull();
+    },
+  );
+});
+
+describe("the focus after a refusal that takes the buttons away", () => {
+  it.each([false, true])(
+    "is on the list, with archived=%s",
+    async (archived) => {
+      const denied = {
+        success: false,
+        code: "core.denied",
+        error: "You do not have access to this action",
+      };
+      vi.mocked(archive as Command).mockResolvedValue(denied);
+      vi.mocked(restore as Command).mockResolvedValue(denied);
+      const user = openList([DESK, LAMP], {
+        archived,
+        canArchiveAfterRefresh: false,
+      });
+
+      if (archived) {
+        await user.click(button("Restore: REQ/1/01/2027"));
+      } else {
+        await archiveWith(user, "REQ/1/01/2027", "Duplicate");
+      }
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("button", { name: /^(Archive|Restore):/ }),
+        ).toBeNull(),
+      );
+      expect(row("Desk").getByText("Desk")).toBeInTheDocument();
+      await expectFocusToSettleOn(() =>
+        screen.getByRole("region", { name: "Requests" }),
+      );
     },
   );
 });

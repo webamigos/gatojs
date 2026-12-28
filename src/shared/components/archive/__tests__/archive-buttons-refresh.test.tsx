@@ -171,6 +171,23 @@ describe("the page of a record while it is refreshed", () => {
     await expectFocusToSettleOn(() => button("Restore"));
   });
 
+  it("does not scroll to the button that takes the focus", async () => {
+    const { user, arrive } = openRecord({ archived: false }, SUCCESS);
+    await archive(user, button("Archive"));
+    await untilRefreshStarted();
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+    await arrive({ archived: true });
+    await expectFocusToSettleOn(() => button("Restore"));
+
+    const restore = button("Restore");
+    const options = focus.mock.calls.filter(
+      (_call, index) => focus.mock.contexts[index] === restore,
+    );
+    focus.mockRestore();
+    expect(options).toEqual([[{ preventScroll: true }]]);
+  });
+
   it("does not take the focus from an element that the person moved to", async () => {
     const { user, arrive } = openRecord({ archived: false }, SUCCESS);
     await archive(user, button("Archive"));
@@ -325,4 +342,121 @@ describe("a list that a refresh makes shorter", () => {
       "refresh",
     ]);
   });
+});
+
+const DENIED: Answer = {
+  success: false,
+  code: "core.denied",
+  error: "You do not have access to this action",
+};
+
+interface Permitted {
+  ids: string[];
+  permitted: string[];
+}
+
+function RecordsWithPermission({
+  view,
+  reason,
+  permittedLater,
+}: Omit<ListProps, "answer"> & { permittedLater: string[] }) {
+  const [{ ids, permitted }, show] = useState<Permitted>(() => ({
+    ids: [FIRST_ID, LEAVING_ID, NEXT_ID],
+    permitted: [FIRST_ID, LEAVING_ID, NEXT_ID],
+  }));
+  const { regionRef, rowMayLeave } = useRowFocus(ids);
+  router.refresh.mockImplementation(() =>
+    show({
+      ids: [FIRST_ID, LEAVING_ID, NEXT_ID],
+      permitted: permittedLater,
+    }),
+  );
+  const action = async () => DENIED;
+  return (
+    <RowMayLeaveProvider value={rowMayLeave}>
+      <div ref={regionRef} role="group" aria-label="Records" tabIndex={-1}>
+        {ids.map((id) => (
+          <section key={id} aria-label={id}>
+            {permitted.includes(id) && view === "Archived" && (
+              <RestoreButton action={action} recordId={id} />
+            )}
+            {permitted.includes(id) && view === "Active" && (
+              <ArchiveButton action={action} recordId={id} reason={reason} />
+            )}
+          </section>
+        ))}
+      </div>
+    </RowMayLeaveProvider>
+  );
+}
+
+const DENIED_ACTIONS = [
+  ["Archive without a reason", "Active", "Archive", undefined],
+  ["Archive with a reason", "Active", "Archive", "required"],
+  ["Restore", "Archived", "Restore", undefined],
+] as const;
+
+async function tryDeniedAction(
+  { view, reason }: Omit<ListProps, "answer">,
+  permittedLater: string[],
+): Promise<void> {
+  const user = userEvent.setup();
+  render(
+    inApp(
+      <RecordsWithPermission
+        view={view}
+        reason={reason}
+        permittedLater={permittedLater}
+      />,
+    ),
+  );
+  if (view === "Archived") {
+    await user.click(buttonOf(LEAVING_ID, "Restore"));
+  } else {
+    await archive(user, buttonOf(LEAVING_ID, "Archive"), reason);
+  }
+  await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1));
+}
+
+async function untilTheButtonLeft(): Promise<void> {
+  await waitFor(() =>
+    expect(
+      within(screen.getByRole("region", { name: LEAVING_ID })).queryByRole(
+        "button",
+      ),
+    ).toBeNull(),
+  );
+}
+
+describe("a list whose refresh takes a refused button and keeps its row", () => {
+  it.each(DENIED_ACTIONS)(
+    "moves the focus to the button of the next row after %s",
+    async (_what, view, name, reason) => {
+      await tryDeniedAction({ view, reason }, [FIRST_ID, NEXT_ID]);
+
+      await untilTheButtonLeft();
+      await expectFocusToSettleOn(() => buttonOf(NEXT_ID, name));
+    },
+  );
+
+  it.each(DENIED_ACTIONS)(
+    "moves the focus to the list after %s when no button is left",
+    async (_what, view, _name, reason) => {
+      await tryDeniedAction({ view, reason }, []);
+
+      await untilTheButtonLeft();
+      await expectFocusToSettleOn(() =>
+        screen.getByRole("group", { name: "Records" }),
+      );
+    },
+  );
+
+  it.each(DENIED_ACTIONS)(
+    "gives the focus back after %s when the button stays",
+    async (_what, view, name, reason) => {
+      await tryDeniedAction({ view, reason }, [FIRST_ID, LEAVING_ID, NEXT_ID]);
+
+      await expectFocusToSettleOn(() => buttonOf(LEAVING_ID, name));
+    },
+  );
 });

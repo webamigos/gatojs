@@ -103,3 +103,36 @@ describe("gato new command: a name that clashes with the definition import", () 
     ]);
   });
 });
+
+describe("gato new command: a name that clashes with the core import", () => {
+  it.each([
+    ["archive", "run-archive", "runArchive", "archive-order"],
+    ["restore", "run-restore", "runRestore", "restore-order"],
+  ])(
+    "refuses --kind %s %s and suggests another name",
+    async (kind, name, runner, suggestion) => {
+      await expectRefusal(
+        await makeArchiveProject(),
+        ["command", "shop", name, "--kind", kind],
+        `Command name "${name}" clashes with ${runner} in src/shared/lib/archive/run-archive.ts; choose another name such as ${suggestion}`,
+      );
+    },
+  );
+
+  it.each([
+    ["archive", "run-restore"],
+    ["restore", "run-archive"],
+    ["custom", "run-archive"],
+  ])(
+    "accepts --kind %s %s, which does not import that function",
+    async (kind, name) => {
+      await runOk(await makeArchiveProject(), [
+        "command",
+        "shop",
+        name,
+        "--kind",
+        kind,
+      ]);
+    },
+  );
+});

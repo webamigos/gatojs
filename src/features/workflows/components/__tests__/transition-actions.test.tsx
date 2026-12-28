@@ -100,6 +100,13 @@ describe("the menu of transitions", () => {
     ]);
   });
 
+  it("has a visible border on its button", () => {
+    renderActions();
+
+    expect(menuButton()).toHaveClass("border", "border-input");
+    expect(menuButton()).not.toHaveClass("border-transparent");
+  });
+
   it("takes the command of a project", () => {
     type Props = ComponentProps<typeof TransitionActions>;
     expectTypeOf<typeof transitionRequestCommand>().toExtend<Props["action"]>();

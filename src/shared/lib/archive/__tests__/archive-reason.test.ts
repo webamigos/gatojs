@@ -30,6 +30,33 @@ describe("checkArchiveReason", () => {
     },
   );
 
+  it.each(["\u200b\u2060", "\u200b", " \u200b ", "\u200b\n\u2060", "\u00ad"])(
+    "takes the invisible characters %j as an empty text",
+    (text) => {
+      expect(checkArchiveReason("required", text)).toEqual(REQUIRED);
+      expect(checkArchiveReason("optional", text)).toEqual(NO_REASON);
+    },
+  );
+
+  it.each([
+    "Dupli\u200bcate",
+    "Duplicate\u2060",
+    "\u200bDuplicate",
+    "\u{1f468}\u200d\u{1f469}",
+    "\u{1f5c4}\ufe0f",
+  ])("keeps the visible reason %j as it was written", (text) => {
+    expect(checkArchiveReason("required", text)).toEqual({ reason: text });
+    expect(checkArchiveReason("optional", text)).toEqual({ reason: text });
+  });
+
+  test.prop([fc.stringMatching(/^[ \n\u200b\u2060]{0,40}$/)])(
+    "never takes a mix of spaces and invisible characters as a reason",
+    (text) => {
+      expect(checkArchiveReason("required", text)).toEqual(REQUIRED);
+      expect(checkArchiveReason("optional", text)).toEqual(NO_REASON);
+    },
+  );
+
   it.each(["required", "optional"] as const)(
     "trims a reason that is %s and keeps the spaces inside",
     (rule) => {

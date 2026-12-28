@@ -243,7 +243,13 @@ describe("runArchive", () => {
 });
 
 describe("the reason of an archive", () => {
-  it.each([undefined, "", "   "])(
+  it("is stored with its invisible characters when it has visible text too", async () => {
+    await archive({ recordId: ACTIVE, reason: "Dupli\u200bcate" }, "required");
+
+    expect(storedRow(ACTIVE)?.archiveReason).toBe("Dupli\u200bcate");
+  });
+
+  it.each([undefined, "", "   ", "\u200b\u2060"])(
     "is asked for before the first query when it is required and the text is %j",
     async (reason) => {
       expect(
@@ -254,7 +260,7 @@ describe("the reason of an archive", () => {
     },
   );
 
-  it.each([undefined, "", "   "])(
+  it.each([undefined, "", "   ", "\u200b\u2060"])(
     "is stored as null when it is optional and the text is %j",
     async (reason) => {
       expect(
