@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { TestIntlProvider } from "@/test/intl";
@@ -68,6 +69,7 @@ export function renderActions({
   status = "submitted",
   listens = true,
   recordLabel,
+  summary,
 }: {
   locale?: WorkflowLocale;
   serviceMode?: boolean;
@@ -75,6 +77,7 @@ export function renderActions({
   status?: string;
   listens?: boolean;
   recordLabel?: string;
+  summary?: ReactNode;
 } = {}) {
   const action = vi.fn<Action>(async () => SUCCESS);
   const onChanged = vi.fn();
@@ -82,6 +85,7 @@ export function renderActions({
     shownStatus: string,
     shownRecord = RECORD_ID,
     shownTransitions = transitions,
+    shownSummary = summary,
   ) => (
     <TestIntlProvider locale={locale} messages={workflowMessages[locale]}>
       <ServiceModeProvider
@@ -95,6 +99,7 @@ export function renderActions({
           recordLabel={recordLabel}
           status={shownStatus}
           transitions={shownTransitions}
+          summary={shownSummary}
           onChanged={listens ? onChanged : undefined}
         />
       </ServiceModeProvider>
@@ -109,6 +114,8 @@ export function renderActions({
     showNoTransitions: () => rerender(page(status, RECORD_ID, [])),
     showTransitions: (next: TransitionView[]) =>
       rerender(page(status, RECORD_ID, next)),
+    showChanged: (next: TransitionView[], nextSummary: ReactNode) =>
+      rerender(page(status, RECORD_ID, next, nextSummary)),
     showRecord: (next: string) => rerender(page(status, next)),
     user: userEvent.setup(),
   };
