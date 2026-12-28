@@ -36,6 +36,10 @@ describe("prepareUploadBody where sharp cannot be loaded", () => {
         { ...photo, resizeImage: { maxWidth: 100 } },
         PNG,
       ),
-    ).rejects.toMatchObject({ name: "ResizeUnavailableError" });
+    ).rejects.toMatchObject({
+      name: "ResizeUnavailableError",
+      message: "Images cannot be resized in this process",
+      cause: expect.any(Error),
+    });
   });
 });

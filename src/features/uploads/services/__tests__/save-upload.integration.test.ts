@@ -28,6 +28,7 @@ vi.mock("@/modules.data.generated", async (importOriginal) => {
 import type { ObjectStorage } from "@/features/storage/api";
 import { prisma } from "@/shared/lib/prisma";
 import { rowsOfOrganization } from "@/test/integration/organization-rows";
+import { captureLogs, type LogCapture } from "@/test/logs";
 import { saveUpload } from "../../api";
 import type {
   SaveUploadInput,
@@ -391,6 +392,87 @@ describe("the rules of the purpose in server code", () => {
 
     expect(saved).toEqual({ ok: false, code });
     await expectNothingSaved();
+  });
+});
+
+describe("an organization that does not exist", () => {
+  const UNKNOWN_ORGANIZATION = "0190a000-0000-7000-8000-0000000000ff";
+  let logs: LogCapture;
+
+  beforeEach(() => {
+    logs = captureLogs({ level: "error" });
+  });
+
+  afterEach(() => logs.restore());
+
+  it.each([
+    ["without an id", undefined],
+    ["with an id", FILE_ID],
+  ])("is refused before the storage is called, %s", async (_name, id) => {
+    const written: string[] = [];
+    openStorage({
+      put: async (key) => {
+        written.push(key);
+      },
+    });
+
+    const saved = await inRequestOf(
+      { organizationId: UNKNOWN_ORGANIZATION, apiKeyId: "key-1" },
+      (context) =>
+        saveUpload(context, {
+          id,
+          purpose: "document",
+          fileName: "invoice.pdf",
+          content: bytesOf(INVOICE),
+        }),
+    );
+
+    expect(saved).toEqual({ ok: false, code: "uploads.storage-failed" });
+    expect(written).toEqual([]);
+    await expectNothingSaved();
+    expect(logs.records).toMatchObject([
+      { level: "error", message: "upload for an unknown organization" },
+    ]);
+    expect(logs.records[0]?.attributes).toEqual({
+      organizationId: "0190a000-0000-7000-8000-0000000000ff",
+    });
+  });
+});
+
+describe("the log of a refused file", () => {
+  let logs: LogCapture;
+
+  beforeEach(() => {
+    logs = captureLogs({ level: "error" });
+  });
+
+  afterEach(() => logs.restore());
+
+  it.each<[string, () => Partial<SaveUploadInput>, string]>([
+    [
+      "a stream that ends in the write",
+      () => ({
+        purpose: "scan",
+        content: streamOf([pdfOfSize(1_500_000)], 1_500_001),
+      }),
+      "uploads.incomplete",
+    ],
+    [
+      "a broken image",
+      () => ({
+        purpose: "avatar",
+        content: new Uint8Array([
+          137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0,
+          1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 73, 68, 65, 84,
+        ]),
+      }),
+      "uploads.invalid-image",
+    ],
+  ])("has no error for %s", async (_name, input, code) => {
+    const saved = await save(input());
+
+    expect(saved).toEqual({ ok: false, code });
+    expect(logs.records).toEqual([]);
   });
 });
 

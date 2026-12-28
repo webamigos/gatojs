@@ -47,11 +47,15 @@ import {
   ORG_A,
   ORG_B,
   pdfOfSize,
+  personOf,
   seedFile,
   storedText,
   streamOf,
   type UploadWorld,
 } from "./server-upload-world.fixture";
+
+const FILE_ID = "5b6f9c1e-3f0a-5c7d-9e21-0a4f6d2b8c11";
+const UNKNOWN_PERSON = "0190a000-0000-7000-8000-0000000000ff";
 
 type Work = (
   tx: ImportTransaction,
@@ -187,7 +191,7 @@ describe("saveUpload in a dry run of an import", () => {
     expect(report).toMatchObject({ created: 1, skipped: 1, failure: null });
   });
 
-  it.each<[string, () => SaveUploadInput["content"], string]>([
+  it.each<[string, () => SaveUploadInput["content"], string, string?]>([
     ["1 MB and one byte", () => pdfOfSize(1_048_577), "uploads.too-large"],
     ["text", () => bytesOf("just some text"), "uploads.unsupported-type"],
     [
@@ -195,14 +199,67 @@ describe("saveUpload in a dry run of an import", () => {
       () => streamOf([bytesOf(INVOICE)], 20),
       "uploads.incomplete",
     ],
-  ])("checks the content and refuses %s", async (_name, content, code) => {
+    [
+      "a stream that ends after its type was read",
+      () => streamOf([pdfOfSize(1_048_576), new Uint8Array(100)], 1_048_677),
+      "uploads.incomplete",
+      "scan",
+    ],
+    [
+      "a stream that sends more than it declared in its last chunk",
+      () =>
+        streamOf(
+          [pdfOfSize(1_048_576), new Uint8Array(100), new Uint8Array(1)],
+          1_048_676,
+        ),
+      "uploads.incomplete",
+      "scan",
+    ],
+  ])(
+    "checks the content and refuses %s",
+    async (_name, content, code, purpose = "document") => {
+      const codes: string[] = [];
+
+      await importFiles(
+        async (tx, ctx) => {
+          const saved = await saveUpload(
+            ctx.job,
+            { purpose, fileName: "a.pdf", content: content() },
+            { tx },
+          );
+          codes.push(saved.ok ? "saved" : saved.code);
+          return "skipped";
+        },
+        { dryRun: true },
+      );
+
+      expect(codes).toEqual([code]);
+      expect(await allUploads()).toEqual([]);
+      expect(world.storage.keys()).toEqual([]);
+    },
+  );
+
+  it("deletes nothing in the storage for a refused stream", async () => {
+    const deletedKeys: string[] = [];
     const codes: string[] = [];
+    openStorage(
+      {
+        delete: async (key) => {
+          deletedKeys.push(key);
+        },
+      },
+      world.storage,
+    );
 
     await importFiles(
       async (tx, ctx) => {
         const saved = await saveUpload(
           ctx.job,
-          { purpose: "document", fileName: "a.pdf", content: content() },
+          {
+            purpose: "scan",
+            fileName: "scan.pdf",
+            content: streamOf([pdfOfSize(1_500_000)], 1_500_001),
+          },
           { tx },
         );
         codes.push(saved.ok ? "saved" : saved.code);
@@ -211,7 +268,69 @@ describe("saveUpload in a dry run of an import", () => {
       { dryRun: true },
     );
 
-    expect(codes).toEqual([code]);
+    expect(codes).toEqual(["uploads.incomplete"]);
+    expect(deletedKeys).toEqual([]);
+  });
+
+  it("answers a step that forgets the transaction like a real save", async () => {
+    const answers: unknown[] = [];
+
+    const report = await importFiles(
+      async (_tx, ctx) => {
+        answers.push(
+          await saveUpload(ctx.job, {
+            id: FILE_ID,
+            purpose: "document",
+            fileName: "invoice.pdf",
+            content: bytesOf(INVOICE),
+          }),
+        );
+        return "created";
+      },
+      { dryRun: true },
+    );
+
+    expect(answers).toEqual([
+      {
+        ok: true,
+        upload: {
+          id: FILE_ID,
+          url: `/api/uploads/${FILE_ID}`,
+          fileName: "invoice.pdf",
+          mimeType: "application/pdf",
+          size: 19,
+        },
+        afterCommit: expect.any(Function),
+      },
+    ]);
+    expect(report).toMatchObject({
+      created: 1,
+      failure: null,
+      auditDropped: 1,
+    });
+    expect(await allUploads()).toEqual([]);
+    expect(world.storage.keys()).toEqual([]);
+  });
+
+  it("answers uploads.storage-failed when the database refuses the row and the step forgets the transaction", async () => {
+    const answers: unknown[] = [];
+
+    await importFiles(
+      async () => {
+        answers.push(
+          await saveUpload(personOf(UNKNOWN_PERSON), {
+            purpose: "document",
+            fileName: "invoice.pdf",
+            content: bytesOf(INVOICE),
+          }),
+        );
+        return "skipped";
+      },
+      { dryRun: true },
+    );
+
+    expect(answers).toEqual([{ ok: false, code: "uploads.storage-failed" }]);
+    expect(await allUploads()).toEqual([]);
     expect(world.storage.keys()).toEqual([]);
   });
 
@@ -323,6 +442,26 @@ describe("deleteUpload in a real run of an import", () => {
       { action: "upload.deleted", entityId: file.id, channel: "SYSTEM" },
     ]);
     expect(delivered).toEqual([]);
+  });
+
+  it("deletes the file at once without the transaction, also when the row of the import fails afterwards", async () => {
+    const report = await importFiles(
+      async (_tx, ctx) => {
+        await deleteUpload(ctx.job, file.id);
+        filesSeenByStep.push(...world.storage.keys());
+        throw new RowFailedError();
+      },
+      { dryRun: false },
+    );
+
+    expect(report).toMatchObject({
+      created: 0,
+      failure: { step: "files", row: 1, error: "RowFailedError" },
+    });
+    expect(rowsSeenByStorage).toEqual([0]);
+    expect(filesSeenByStep).toEqual([]);
+    expect(await allUploads()).toEqual([]);
+    expect(world.storage.keys()).toEqual([]);
   });
 
   it("keeps the row and the file when the row of the import fails afterwards", async () => {

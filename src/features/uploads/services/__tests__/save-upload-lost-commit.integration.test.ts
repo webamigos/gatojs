@@ -226,6 +226,9 @@ describe("saveUpload when the database cannot be asked about the row", () => {
         message !== "upload record create failed",
     );
     expect(problems).toHaveLength(1);
+    expect(problems[0]?.message).toBe(
+      "upload row could not be checked, so its file stays",
+    );
     expect(problems[0]?.attributes).toMatchObject({
       organizationId: ORG_A,
       uploadId: FILE_ID,

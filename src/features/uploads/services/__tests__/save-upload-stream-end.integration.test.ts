@@ -25,6 +25,7 @@ vi.mock("@/modules.data.generated", async (importOriginal) => {
 
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
+import { captureLogs } from "@/test/logs";
 import { saveUpload } from "../../api";
 import type {
   SaveUploadInput,
@@ -206,6 +207,107 @@ describe("a save that the caller stops", () => {
     expect(outcome).toBe(STOPPED);
     await expectNothingSaved();
   });
+});
+
+describe("a save that the caller stops between two steps", () => {
+  it.each([
+    ["bytes", undefined],
+    ["bytes with an id", FILE_ID],
+  ])(
+    "after the file is written and before its row removes the file (%s)",
+    async (_name, id) => {
+      const stop = new AbortController();
+      const memory = world.storage;
+      const filesWhenStopped: number[] = [];
+      openStorage(
+        {
+          put: async (...args) => {
+            await memory.put(...args);
+            filesWhenStopped.push(memory.keys().length);
+            stop.abort(STOPPED);
+          },
+        },
+        memory,
+      );
+
+      const outcome = await errorOf(save({ id }, { signal: stop.signal }));
+
+      expect(filesWhenStopped).toEqual([1]);
+      expect(outcome).toBe(STOPPED);
+      await expectNothingSaved();
+    },
+  );
+
+  it("before the file is written never calls the storage", async () => {
+    const written: string[] = [];
+    const memory = world.storage;
+    openStorage(
+      {
+        put: async (...args) => {
+          written.push(args[0]);
+          await memory.put(...args);
+        },
+      },
+      memory,
+    );
+    const stop = new AbortController();
+
+    const outcome = errorOf(save({}, { signal: stop.signal }));
+    stop.abort(STOPPED);
+
+    expect(await outcome).toBe(STOPPED);
+    expect(written).toEqual([]);
+    await expectNothingSaved();
+  });
+
+  it("is reported as stopped also when its id is already taken", async () => {
+    const first = await save({ id: FILE_ID });
+    const stop = new AbortController();
+
+    const outcome = errorOf(save({ id: FILE_ID }, { signal: stop.signal }));
+    stop.abort(STOPPED);
+
+    expect(first.ok).toBe(true);
+    expect(await outcome).toBe(STOPPED);
+    expect(await allUploads()).toMatchObject([{ id: FILE_ID }]);
+    expect(world.storage.keys()).toHaveLength(1);
+  });
+
+  it(
+    "in the write is not logged as a failure of the storage",
+    async () => {
+      const logs = captureLogs({ level: "error" });
+      try {
+        const file = stalledStream();
+        const stop = new AbortController();
+        const memory = world.storage;
+        openStorage(
+          {
+            putStream: async (_key, body) => {
+              await new Response(body).bytes();
+              throw new Error("the connection to the storage is closed");
+            },
+          },
+          memory,
+        );
+        const outcome = errorOf(
+          save(
+            { purpose: "scan", content: file.content },
+            { signal: stop.signal },
+          ),
+        );
+        await file.stalled;
+
+        stop.abort(STOPPED);
+
+        expect(await outcome).toBe(STOPPED);
+        expect(logs.records).toEqual([]);
+      } finally {
+        logs.restore();
+      }
+    },
+    FAILS_WHEN_IT_WAITS,
+  );
 });
 
 describe("the stream of a refused file", () => {

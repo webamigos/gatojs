@@ -25,6 +25,7 @@ vi.mock("@/modules.data.generated", async (importOriginal) => {
 
 import { prisma } from "@/shared/lib/prisma";
 import { rowsOfOrganization } from "@/test/integration/organization-rows";
+import { captureLogs, type LogCapture } from "@/test/logs";
 import { deleteUpload, openUpload } from "../../api";
 import { audited, delivered } from "./server-upload-registry.fixture";
 import {
@@ -157,6 +158,98 @@ describe("openUpload", () => {
   });
 });
 
+describe("openUpload when the storage fails", () => {
+  let logs: LogCapture;
+
+  beforeEach(() => {
+    logs = captureLogs({ level: "error" });
+  });
+
+  afterEach(() => logs.restore());
+
+  function failToOpen(failure: unknown): void {
+    openStorage(
+      {
+        getStream: async () => {
+          throw failure;
+        },
+      },
+      world.storage,
+    );
+  }
+
+  const refusalOfAnna = () =>
+    openAsAnna(file.id).then(
+      () => "opened",
+      (error: unknown) => error,
+    );
+
+  it("rejects with an own error that says nothing about the storage", async () => {
+    failToOpen(
+      Object.assign(new Error("bucket acme-files at 10.0.0.7 refused"), {
+        name: "AccessDenied",
+        code: "ECONNREFUSED",
+        AWSAccessKeyId: "AKIAEXAMPLE",
+      }),
+    );
+
+    const error = await refusalOfAnna();
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({
+      name: "UploadUnreadableError",
+      message: "The storage could not open the file",
+    });
+    expect((error as Error).cause).toBeUndefined();
+    expect(Object.keys(error as Error)).toEqual(["name"]);
+  });
+
+  it("logs only the ids, the name and the code of the failure", async () => {
+    failToOpen(
+      Object.assign(new Error("bucket acme-files at 10.0.0.7 refused"), {
+        name: "AccessDenied",
+        code: "ECONNREFUSED",
+        AWSAccessKeyId: "AKIAEXAMPLE",
+      }),
+    );
+
+    await refusalOfAnna();
+
+    expect(logs.records).toMatchObject([
+      { level: "error", message: "upload openObject failed" },
+    ]);
+    expect(logs.records[0]?.attributes).toEqual({
+      organizationId: ORG_A,
+      uploadId: file.id,
+      errorName: "AccessDenied",
+      errorCode: "ECONNREFUSED",
+    });
+  });
+
+  it.each([
+    ["an object that is not an error", { name: "AKIAEXAMPLE", code: "secret" }],
+    ["nothing", null],
+  ])("logs only the ids when the storage throws %s", async (_name, failure) => {
+    failToOpen(failure);
+
+    expect(await refusalOfAnna()).toMatchObject({
+      name: "UploadUnreadableError",
+    });
+    expect(logs.records).toHaveLength(1);
+    expect(logs.records[0]?.attributes).toEqual({
+      organizationId: ORG_A,
+      uploadId: file.id,
+    });
+  });
+});
+
+async function deletionWaitsForALock(): Promise<void> {
+  const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+    SELECT count(*)::int AS waiting FROM pg_stat_activity
+    WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  expect(row?.waiting).toBe(1);
+}
+
 describe("deleteUpload", () => {
   it("deletes the row first and then the file, with one event and one audit entry", async () => {
     const rowsOfB = await rowsOfOrganization(ORG_B);
@@ -262,6 +355,32 @@ describe("deleteUpload", () => {
       ok: true,
       afterCommit: expect.any(Function),
     });
+    expect(audited).toHaveLength(1);
+    expect(delivered).toHaveLength(1);
+  });
+
+  it("does not find a file that somebody else deletes at the same moment, and announces nothing", async () => {
+    const waiting: ReturnType<typeof deleteAsAnna>[] = [];
+
+    await prisma.$transaction(async (tx) => {
+      await tx.upload.delete({
+        where: { id: file.id, organizationId: ORG_A },
+      });
+      waiting.push(deleteAsAnna(file.id));
+      await vi.waitFor(deletionWaitsForALock, { timeout: 4000 });
+    });
+
+    expect(await Promise.all(waiting)).toEqual([NOT_FOUND]);
+    expect(await allUploads()).toEqual([]);
+    expect(world.storage.keys()).toEqual([file.key]);
+    expect(audited).toEqual([]);
+    expect(delivered).toEqual([]);
+  });
+
+  it("does not find a file that is already deleted, and announces it once", async () => {
+    await deleteAsAnna(file.id);
+
+    expect(await deleteAsAnna(file.id)).toEqual(NOT_FOUND);
     expect(audited).toHaveLength(1);
     expect(delivered).toHaveLength(1);
   });
