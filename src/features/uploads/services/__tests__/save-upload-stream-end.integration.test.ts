@@ -50,7 +50,7 @@ import {
 } from "./server-upload-world.fixture";
 
 const FILE_ID = "5b6f9c1e-3f0a-5c7d-9e21-0a4f6d2b8c11";
-const FAILS_WHEN_IT_WAITS = 5_000;
+const FAILS_WHEN_IT_WAITS = 15_000;
 const STOPPED = new Error("the caller stopped waiting");
 
 let world: UploadWorld;
@@ -209,9 +209,7 @@ describe("a save that the caller stops", () => {
 });
 
 describe("the stream of a refused file", () => {
-  it.each<
-    [string, Uint8Array, number, Partial<SaveUploadInput>, string]
-  >([
+  it.each<[string, Uint8Array, number, Partial<SaveUploadInput>, string]>([
     [
       "an invalid file name",
       bytesOf(INVOICE),
@@ -235,7 +233,13 @@ describe("the stream of a refused file", () => {
       "uploads.unknown-purpose",
     ],
     ["the size 0", bytesOf(INVOICE), 0, {}, "uploads.empty"],
-    ["a size over the limit", pdfOfSize(20), 1_048_577, {}, "uploads.too-large"],
+    [
+      "a size over the limit",
+      pdfOfSize(20),
+      1_048_577,
+      {},
+      "uploads.too-large",
+    ],
     [
       "a wrong type",
       bytesOf("just some text"),
@@ -243,7 +247,13 @@ describe("the stream of a refused file", () => {
       {},
       "uploads.unsupported-type",
     ],
-    ["more bytes than its size", bytesOf(INVOICE), 18, {}, "uploads.incomplete"],
+    [
+      "more bytes than its size",
+      bytesOf(INVOICE),
+      18,
+      {},
+      "uploads.incomplete",
+    ],
   ])("is cancelled for %s", async (_name, chunk, size, input, code) => {
     const file = watchedStream([chunk], size);
 

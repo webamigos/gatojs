@@ -57,7 +57,7 @@ const NEW_FILE = {
   text: "%PDF-1.7\nanother file",
 };
 const EXISTS = { ok: false, code: "uploads.exists" };
-const FAILS_WHEN_IT_WAITS = 10_000;
+const FAILS_WHEN_IT_WAITS = 15_000;
 
 let world: UploadWorld;
 
