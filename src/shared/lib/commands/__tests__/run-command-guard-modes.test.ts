@@ -471,6 +471,18 @@ describe("the log of a command whose query was refused", () => {
     ]);
   });
 
+  it("names the command and the step also for a query that the archive filter refused", async () => {
+    const err = Object.assign(new Error("Customer.deleteMany is refused"), {
+      name: "ArchiveFilterError",
+    });
+    outerRun.mockRejectedValue(err);
+
+    expect(await runOuter()).toEqual(FAILED);
+    expect(mockLogger.error.mock.calls).toEqual([
+      ["Probe failed", { err, command: "probe.outer", step: "run" }],
+    ]);
+  });
+
   it("names the command and the step also while the dev console records", async () => {
     const recorded: string[] = [];
     installDevtoolsSink(

@@ -21,6 +21,8 @@ export default defineModule({
     { action: "invitation.accepted", labelKey: "action-invitation-accepted" },
     { action: "member.role_changed", labelKey: "action-member-role-changed" },
     { action: "member.removed", labelKey: "action-member-removed" },
+    { action: "record.archived", labelKey: "action-record-archived" },
+    { action: "record.restored", labelKey: "action-record-restored" },
     { action: "audit-log.pruned", labelKey: "action-audit-log-pruned" },
     {
       action: "organization.timezone_changed",

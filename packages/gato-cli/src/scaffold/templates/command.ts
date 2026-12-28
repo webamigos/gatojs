@@ -9,13 +9,16 @@ import {
 import { modelCamel } from "./prisma-model.js";
 import { prismaDelegate } from "./query.js";
 
-export type CommandKindName = "create" | "update" | "delete" | "custom";
+export type RowCommandKindName = "create" | "update" | "delete" | "custom";
+
+export type CommandKindName = RowCommandKindName | "archive" | "restore";
 
 type CommandInput = {
   feature: string;
   name: string;
-  kind: CommandKindName;
+  kind: RowCommandKindName;
   model: string | null;
+  archivable?: boolean;
   permission: string | null;
   event: string | null;
 };
@@ -150,19 +153,35 @@ ${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data
   },`;
 }
 
-function deleteRun(model: string, { key, resultType, event }: Names): string {
+const ANY_ARCHIVE_STATE_WHERE = [
+  "where: {",
+  "  id,",
+  "  organizationId: context.organizationId,",
+  "  archivedAt: anyArchiveState,",
+  "},",
+];
+
+function deleteRun(
+  model: string,
+  archivable: boolean,
+  { key, resultType, event }: Names,
+): string {
   const parameters = ["{ id }", "context", ...emitParameter(event)];
   return `${runHead(parameters, resultType)}
-${awaitedCall("const { count }", `${prismaDelegate(model)}.deleteMany`, [
-  "where: { id, organizationId: context.organizationId },",
-])}
+${awaitedCall(
+  "const { count }",
+  `${prismaDelegate(model)}.deleteMany`,
+  archivable
+    ? ANY_ARCHIVE_STATE_WHERE
+    : ["where: { id, organizationId: context.organizationId },"],
+)}
 ${notFound(key)}
 ${emitLine(event, `${eventIdField(model)}: id`)}    return { success: true, data: null };
   },`;
 }
 
 function runProperty(
-  kind: CommandKindName,
+  { kind, archivable = false }: CommandInput,
   model: string | null,
   names: Names,
 ): string {
@@ -172,7 +191,49 @@ function runProperty(
   if (kind === "create") {
     return createRun(model, names);
   }
-  return kind === "update" ? updateRun(model, names) : deleteRun(model, names);
+  return kind === "update"
+    ? updateRun(model, names)
+    : deleteRun(model, archivable, names);
+}
+
+export function commandProperties(input: {
+  feature: string;
+  name: string;
+  permission: string | null;
+  schema: string;
+  deniedCode: string;
+  invalidInputCode: string;
+  event: string | null;
+}): string {
+  const { feature, permission, event } = input;
+  const key = `${feature}.${input.name}`;
+  return [
+    `  key: "${key}",`,
+    `  module: "${feature}",`,
+    '  access: "module",',
+    ...(permission === null
+      ? []
+      : [stringProperty("permission", `"${permission}"`)]),
+    `  input: ${input.schema},`,
+    stringProperty("failureCode", `"${key}-failed"`),
+    stringProperty("deniedCode", `"${input.deniedCode}"`),
+    firstFitting(
+      [`  invalidInputCode: () => "${input.invalidInputCode}",`],
+      `  invalidInputCode: () =>\n    "${input.invalidInputCode}",`,
+    ),
+    ...(event === null
+      ? []
+      : [arrayProperty("events", [JSON.stringify(event)])]),
+  ].join("\n");
+}
+
+export function commandFunction(name: string, resultType: string): string {
+  return `export async function ${commandExportName(name)}(
+  input: unknown,
+  confirmation?: unknown,
+): Promise<${resultType}> {
+${callStatement("  ", "return runCommand", [camelCase(name), "input", "confirmation"])}
+}`;
 }
 
 export function commandTemplate(input: CommandInput): string {
@@ -192,17 +253,13 @@ export function commandTemplate(input: CommandInput): string {
     : "";
   const prismaImport =
     model === null ? "" : 'import { prisma } from "@/shared/lib/prisma";\n';
-  const permission =
-    input.permission === null
-      ? ""
-      : `${stringProperty("permission", `"${input.permission}"`)}\n`;
-  const events =
-    input.event === null
-      ? ""
-      : `${arrayProperty("events", [JSON.stringify(input.event)])}\n`;
+  const archiveImport =
+    input.kind === "delete" && input.archivable === true
+      ? 'import { anyArchiveState } from "@/shared/lib/archive/archive-state";\n'
+      : "";
   return `"use server";
 
-${failureImport}import { defineCommand } from "@/shared/lib/commands/define-command";
+${archiveImport}${failureImport}import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 ${prismaImport}import type { OperationResult } from "@/shared/types/common";
 import { ${schema} } from "../../contracts/${input.feature}.schemas";
@@ -210,24 +267,18 @@ import { ${schema} } from "../../contracts/${input.feature}.schemas";
 ${resultTypeAlias(resultType, returnsId)}
 
 const ${command} = defineCommand({
-  key: "${key}",
-  module: "${input.feature}",
-  access: "module",
-${permission}  input: ${schema},
-${stringProperty("failureCode", `"${key}-failed"`)}
-${stringProperty("deniedCode", `"${key}-denied"`)}
-${firstFitting(
-  [`  invalidInputCode: () => "${key}-invalid",`],
-  `  invalidInputCode: () =>\n    "${key}-invalid",`,
-)}
-${events}${runProperty(input.kind, model, names)}
+${commandProperties({
+  feature: input.feature,
+  name: input.name,
+  permission: input.permission,
+  schema,
+  deniedCode: `${key}-denied`,
+  invalidInputCode: `${key}-invalid`,
+  event: input.event,
+})}
+${runProperty(input, model, names)}
 });
 
-export async function ${commandExportName(input.name)}(
-  input: unknown,
-  confirmation?: unknown,
-): Promise<${resultType}> {
-${callStatement("  ", "return runCommand", [command, "input", "confirmation"])}
-}
+${commandFunction(input.name, resultType)}
 `;
 }

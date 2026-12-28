@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type RefObject } from "react";
+import { useId, type RefObject, type SubmitEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
@@ -67,6 +67,14 @@ export function TransitionReasonDialog({
   const reasonLength = useWatch({ control, name: "reason" }).length;
   const reasonError = errors.reason;
 
+  function submitWhileOpen(event: SubmitEvent<HTMLFormElement>): void {
+    if (open) {
+      void handleSubmit(({ reason }) => onConfirm(reason))(event);
+    } else {
+      event.preventDefault();
+    }
+  }
+
   return (
     <Dialog
       open={open}
@@ -77,11 +85,7 @@ export function TransitionReasonDialog({
       }}
     >
       <DialogContent finalFocus={menuButton}>
-        <form
-          noValidate
-          className="min-w-0"
-          onSubmit={handleSubmit(({ reason }) => onConfirm(reason))}
-        >
+        <form noValidate className="min-w-0" onSubmit={submitWhileOpen}>
           <DialogHeader>
             <DialogTitle className="pr-8 leading-snug wrap-anywhere">
               {title}

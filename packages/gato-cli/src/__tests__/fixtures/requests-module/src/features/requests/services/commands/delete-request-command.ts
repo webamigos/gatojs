@@ -1,6 +1,7 @@
 "use server";
 
 import { deleteStatusHistory } from "@/features/workflows/api";
+import { anyArchiveState } from "@/shared/lib/archive/archive-state";
 import { codedError } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
@@ -22,7 +23,11 @@ const deleteRequest = defineCommand({
   run: async ({ id }, context, emit): Promise<OperationResult<void>> => {
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.request.deleteMany({
-        where: { id, organizationId: context.organizationId },
+        where: {
+          id,
+          organizationId: context.organizationId,
+          archivedAt: anyArchiveState,
+        },
       });
       if (count === 0) {
         throw codedError("workflows.record-not-found");

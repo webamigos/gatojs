@@ -67,6 +67,9 @@ const DESK = {
   createdById: AUTHOR_ID,
   createdAt: new Date("2027-01-05T10:00:00.000Z"),
   updatedAt: new Date("2027-01-06T10:00:00.000Z"),
+  archivedAt: null,
+  archivedById: null,
+  archiveReason: null,
 };
 
 describe("the people who must approve a request", () => {

@@ -102,6 +102,8 @@ describe("action filter of the organization tab", () => {
       "Old audit log entries deleted",
       "Organization timezone changed",
       "Password reset link sent",
+      "Record archived",
+      "Record restored",
       "Sessions revoked",
       "Two-factor authentication reset",
       "User removed",
