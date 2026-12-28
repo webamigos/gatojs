@@ -1,7 +1,7 @@
 {
   "nav": "Wnioski",
   "title": "Wnioski",
-  "empty": "Nie ma jeszcze wniosków",
+  "empty": "Nie ma aktywnych wniosków. Zarchiwizowane wnioski są w widoku archiwum.",
   "empty-archive": "W archiwum nie ma wniosków",
   "search": "Szukaj po numerze lub tytule",
   "search-archived": "Szukaj po numerze, tytule lub powodzie",

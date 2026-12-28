@@ -18,6 +18,7 @@ import {
   useFocusAfterBusy,
   useRowMayLeave,
 } from "@/shared/hooks/use-row-focus";
+import { cn } from "@/shared/lib/utils";
 import type { OperationResult } from "@/shared/types/common";
 import type { TransitionView } from "../contracts/status-view.types";
 import type {
@@ -160,7 +161,7 @@ export function TransitionActions({
               recordLabel && t("change-status-of", { record: recordLabel })
             }
             disabled={menuOff}
-            className={buttonVariants({ variant: "outline" })}
+            className={cn(buttonVariants({ variant: "outline" }))}
           >
             {t("change-status")}
             <ChevronDown aria-hidden="true" />

@@ -1,7 +1,7 @@
 {
   "nav": "Requests",
   "title": "Requests",
-  "empty": "No requests yet",
+  "empty": "No active requests. Archived requests are in the archived view.",
   "empty-archive": "No archived requests",
   "search": "Search by number or title",
   "search-archived": "Search by number, title or reason",

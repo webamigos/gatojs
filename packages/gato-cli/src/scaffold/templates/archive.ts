@@ -20,7 +20,10 @@ export const ARCHIVE_EVENT_IMPORT: NamedImport = {
   from: "@/shared/lib/archive/archive.schemas",
 };
 
-const RUNNERS = { archive: "runArchive", restore: "runRestore" } as const;
+export const ARCHIVE_RUNNERS = {
+  archive: "runArchive",
+  restore: "runRestore",
+} as const;
 const REASON_PROPERTY = /\breason:\s*("+)/;
 
 export function archiveDefinitionName(model: string): string {
@@ -43,10 +46,14 @@ export function archiveDefinitionTemplate(input: {
     `model: "${model}",`,
     ...(reason === null ? [] : [`reason: "${reason}",`]),
   ];
-  const opening = `${head} defineArchive({`;
-  const statement = fitsPrintWidth(opening)
-    ? `${opening}\n${indented(properties, "  ")}\n});`
-    : `${head}\n  defineArchive({\n${indented(properties, "    ")}\n  });`;
+  const nested = indented(properties, "    ");
+  const call = `${head} defineArchive(`;
+  const broken = fitsPrintWidth(call)
+    ? `${call}\n  {\n${nested}\n  },\n);`
+    : `${head}\n  defineArchive({\n${nested}\n  });`;
+  const statement = fitsPrintWidth(`${call}{`)
+    ? `${call}{\n${indented(properties, "  ")}\n});`
+    : broken;
   return `import { defineArchive } from "@/shared/lib/archive/define-archive";
 
 ${statement}
@@ -80,7 +87,7 @@ function archiveRun(
   definition: string,
   event: string,
 ): string {
-  const runner = RUNNERS[kind];
+  const runner = ARCHIVE_RUNNERS[kind];
   const callback = "(tx, { recordId }) =>";
   const huggedHead = `    ${runner}(${definition}, context, input, ${callback}`;
   const brokenHead = `    ${runner}(
@@ -115,7 +122,7 @@ import {
   archiveInputSchema,
   type ArchivedRecord,
 } from "@/shared/lib/archive/archive.schemas";
-import { ${RUNNERS[kind]} } from "@/shared/lib/archive/run-archive";
+import { ${ARCHIVE_RUNNERS[kind]} } from "@/shared/lib/archive/run-archive";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import type { OperationResult } from "@/shared/types/common";

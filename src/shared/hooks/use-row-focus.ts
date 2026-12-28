@@ -43,23 +43,32 @@ export function isFocusLost(): boolean {
   );
 }
 
+function controlsByRow(
+  region: HTMLElement,
+  control: RowControl,
+): Map<string | undefined, HTMLElement> {
+  return new Map(
+    [
+      ...region.querySelectorAll<HTMLElement>(
+        `[data-row-control="${control}"]`,
+      ),
+    ].map((element) => [element.dataset.rowId, element]),
+  );
+}
+
 function closestControl(
   region: HTMLElement,
   { rowId, control, rowIds }: LeavingRow,
 ): HTMLElement | undefined {
-  const controls = new Map(
-    [
-      ...region.querySelectorAll<HTMLElement>(
-        `[data-row-control="${control}"]:not([disabled])`,
-      ),
-    ].map((element) => [element.dataset.rowId, element]),
-  );
+  const controls = controlsByRow(region, control);
   const index = rowIds.indexOf(rowId);
   const closestFirst = [
     ...rowIds.slice(index + 1),
     ...rowIds.slice(0, index).reverse(),
   ];
-  const target = closestFirst.find((id) => controls.has(id));
+  const target = closestFirst.find((id) =>
+    controls.get(id)?.matches(":not([disabled])"),
+  );
   return controls.get(target);
 }
 
@@ -80,10 +89,13 @@ export function useRowFocus(
   useLayoutEffect(() => {
     const leaving = leavingRow.current;
     leavingRow.current = null;
-    if (!leaving || rowIds.includes(leaving.rowId) || !isFocusLost()) {
+    if (!leaving || !isFocusLost()) {
       return;
     }
     const region = regionRef.current;
+    if (region && controlsByRow(region, leaving.control).has(leaving.rowId)) {
+      return;
+    }
     const control = region && closestControl(region, leaving);
     (control ?? emptyRef?.current ?? region)?.focus();
   }, [rowIds, emptyRef]);

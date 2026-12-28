@@ -2,6 +2,7 @@ import { camelCase } from "../names.js";
 import { hasArchiveReason, type PrismaModelBlock } from "../prisma-models.js";
 import {
   ARCHIVE_REASONS,
+  ARCHIVE_RUNNERS,
   archiveDefinitionFile,
   archiveDefinitionName,
   archiveDefinitionTemplate,
@@ -17,6 +18,8 @@ export type ArchiveDefinitionPlan = {
   reason: ArchiveReason | null;
   change: FileChanges;
 };
+
+const RUNNERS_FILE = "src/shared/lib/archive/run-archive.ts";
 
 export function reasonOptionProblem(
   kind: string,
@@ -47,9 +50,13 @@ export async function planArchiveDefinition(
   const model = block.name;
   const path = `src/features/${feature}/${archiveDefinitionFile(model)}.ts`;
   const definition = archiveDefinitionName(model);
-  if (camelCase(name) === definition) {
+  const clash = [
+    { imported: definition, from: path },
+    { imported: ARCHIVE_RUNNERS[kind], from: RUNNERS_FILE },
+  ].find(({ imported }) => imported === camelCase(name));
+  if (clash !== undefined) {
     return {
-      problem: `Command name "${name}" clashes with ${definition} in ${path}; choose another name such as ${kind}-${modelKebab(model)}`,
+      problem: `Command name "${name}" clashes with ${clash.imported} in ${clash.from}; choose another name such as ${kind}-${modelKebab(model)}`,
     };
   }
   const reasonColumn = hasArchiveReason(block);

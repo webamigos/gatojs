@@ -30317,7 +30317,10 @@ var ARCHIVE_EVENT_IMPORT = {
   name: "archiveEvent",
   from: "@/shared/lib/archive/archive.schemas"
 };
-var RUNNERS = { archive: "runArchive", restore: "runRestore" };
+var ARCHIVE_RUNNERS = {
+  archive: "runArchive",
+  restore: "runRestore"
+};
 var REASON_PROPERTY = /\breason:\s*("+)/;
 function archiveDefinitionName(model) {
   return `${modelCamel(model)}Archive`;
@@ -30333,13 +30336,19 @@ function archiveDefinitionTemplate(input2) {
     `model: "${model}",`,
     ...reason === null ? [] : [`reason: "${reason}",`]
   ];
-  const opening = `${head} defineArchive({`;
-  const statement2 = fitsPrintWidth(opening) ? `${opening}
-${indented(properties, "  ")}
-});` : `${head}
+  const nested = indented(properties, "    ");
+  const call = `${head} defineArchive(`;
+  const broken = fitsPrintWidth(call) ? `${call}
+  {
+${nested}
+  },
+);` : `${head}
   defineArchive({
-${indented(properties, "    ")}
+${nested}
   });`;
+  const statement2 = fitsPrintWidth(`${call}{`) ? `${call}{
+${indented(properties, "  ")}
+});` : broken;
   return `import { defineArchive } from "@/shared/lib/archive/define-archive";
 
 ${statement2}
@@ -30369,7 +30378,7 @@ ${indent2}),`
   );
 }
 function archiveRun(kind, definition, event) {
-  const runner = RUNNERS[kind];
+  const runner = ARCHIVE_RUNNERS[kind];
   const callback = "(tx, { recordId }) =>";
   const huggedHead = `    ${runner}(${definition}, context, input, ${callback}`;
   const brokenHead = `    ${runner}(
@@ -30398,7 +30407,7 @@ import {
   archiveInputSchema,
   type ArchivedRecord,
 } from "@/shared/lib/archive/archive.schemas";
-import { ${RUNNERS[kind]} } from "@/shared/lib/archive/run-archive";
+import { ${ARCHIVE_RUNNERS[kind]} } from "@/shared/lib/archive/run-archive";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import type { OperationResult } from "@/shared/types/common";
@@ -30741,6 +30750,7 @@ async function bindModel(projectDir2, input2) {
 }
 
 // src/scaffold/kinds/archive-definition.ts
+var RUNNERS_FILE = "src/shared/lib/archive/run-archive.ts";
 function reasonOptionProblem(kind, reason) {
   if (reason === void 0) {
     return null;
@@ -30755,9 +30765,13 @@ async function planArchiveDefinition(projectDir2, input2) {
   const model = block.name;
   const path2 = `src/features/${feature}/${archiveDefinitionFile(model)}.ts`;
   const definition = archiveDefinitionName(model);
-  if (camelCase(name) === definition) {
+  const clash = [
+    { imported: definition, from: path2 },
+    { imported: ARCHIVE_RUNNERS[kind], from: RUNNERS_FILE }
+  ].find(({ imported }) => imported === camelCase(name));
+  if (clash !== void 0) {
     return {
-      problem: `Command name "${name}" clashes with ${definition} in ${path2}; choose another name such as ${kind}-${modelKebab(model)}`
+      problem: `Command name "${name}" clashes with ${clash.imported} in ${clash.from}; choose another name such as ${kind}-${modelKebab(model)}`
     };
   }
   const reasonColumn = hasArchiveReason(block);

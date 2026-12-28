@@ -1,5 +1,7 @@
 export const ARCHIVE_REASON_MAX_LENGTH = 1_000;
 
+const ONLY_INVISIBLE = /^[\s\p{Cc}\p{Default_Ignorable_Code_Point}]*$/u;
+
 export type ArchiveReasonRule = "required" | "optional";
 
 export type CheckedArchiveReason = { reason: string | null } | { code: string };
@@ -17,7 +19,7 @@ export function checkArchiveReason(
     return { reason: null };
   }
   const reason = (text ?? "").trim();
-  if (reason === "") {
+  if (ONLY_INVISIBLE.test(reason)) {
     return rule === "required"
       ? { code: "core.archive-reason-required" }
       : { reason: null };

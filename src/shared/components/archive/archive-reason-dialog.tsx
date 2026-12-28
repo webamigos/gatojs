@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type RefObject } from "react";
+import { useId, type RefObject, type SubmitEvent } from "react";
 import { useTranslations } from "next-intl";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,14 @@ export function ArchiveReasonDialog({
     }
   }
 
+  function submitWhileOpen(event: SubmitEvent<HTMLFormElement>): void {
+    if (open) {
+      void handleSubmit(submit)(event);
+    } else {
+      event.preventDefault();
+    }
+  }
+
   return (
     // WHY: the second click of a double click on the button that opens this dialog lands outside it.
     <Dialog
@@ -92,7 +100,7 @@ export function ArchiveReasonDialog({
       }}
     >
       <DialogContent finalFocus={archiveButton}>
-        <form noValidate className="min-w-0" onSubmit={handleSubmit(submit)}>
+        <form noValidate className="min-w-0" onSubmit={submitWhileOpen}>
           <DialogHeader>
             <DialogTitle className="pr-8 leading-snug">
               {t("confirm-title")}
