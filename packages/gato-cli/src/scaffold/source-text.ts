@@ -14,6 +14,27 @@ const TEXT_OR_COMMENT = new RegExp(
   "g",
 );
 
+const LONE_LINE_FEED = /(?<!\r)\n/;
+
+export type FileEdit = { next: string } | { problem: string };
+
+function hasWindowsLineEnds(source: string): boolean {
+  return source.includes("\r\n") && !LONE_LINE_FEED.test(source);
+}
+
+export function editKeepingLineEnds(
+  source: string,
+  edit: (unixSource: string) => FileEdit,
+): FileEdit {
+  if (!hasWindowsLineEnds(source)) {
+    return edit(source);
+  }
+  const result = edit(source.replaceAll("\r\n", "\n"));
+  return "problem" in result
+    ? result
+    : { next: result.next.replaceAll("\n", "\r\n") };
+}
+
 export type CodePart = { start: number; text: string };
 
 // WHY: brackets and commas inside text are not code; the same length keeps every index valid in the source.

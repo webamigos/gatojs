@@ -1,5 +1,12 @@
 import {
+  editKeepingLineEnds,
+  type FileEdit,
+  mayBind,
+  withoutText,
+} from "../source-text.js";
+import {
   importLine,
+  importsName,
   type NamedImport,
   withImports,
   ZOD_IMPORT,
@@ -103,23 +110,52 @@ export function addEventSchema(
   };
 }
 
-export function addTransitionEvent(
-  previous: string | null,
+function transitionEventEntry(name: string): string {
+  return stringProperty(JSON.stringify(name), TRANSITION_EVENT_IMPORT.name);
+}
+
+function declaresTransitionEvent(source: string, name: string): boolean {
+  const entry = `\n${transitionEventEntry(name)}\n`;
+  const start = source.indexOf(entry, source.indexOf(EVENTS_START));
+  return (
+    start !== -1 && withoutText(source).startsWith(withoutText(entry), start)
+  );
+}
+
+function withTransitionEvent(
+  source: string,
   { path, name }: { path: string; name: string },
-): { next: string } | { problem: string } {
-  const result = withEvent(previous, {
-    name,
-    shared: TRANSITION_EVENT_IMPORT,
-  });
+): FileEdit {
+  const imported = importsName(source, TRANSITION_EVENT_IMPORT);
+  if (!imported && mayBind(source, TRANSITION_EVENT_IMPORT.name)) {
+    return {
+      problem: `Cannot edit events in ${path}; its ${TRANSITION_EVENT_IMPORT.name} is not the one of the module workflows. Rename it, or import it with: ${importLine(TRANSITION_EVENT_IMPORT)}`,
+    };
+  }
+  if (declaresTransitionEvent(source, name)) {
+    return { next: source };
+  }
+  const result = withEvent(source, { name, shared: TRANSITION_EVENT_IMPORT });
   if ("next" in result) {
     return result;
   }
   return {
     problem:
       result.refusal === "declared"
-        ? `Event ${name} is already declared in ${path}; use another workflow name`
-        : `Cannot edit events in ${path}; add these lines by hand:
+        ? `Event ${name} is already declared in ${path} with another payload; use another workflow name`
+        : `Cannot edit events in ${path}; add these lines by hand, with a comma after the entry before them, and run the command again:
 ${importLine(TRANSITION_EVENT_IMPORT)}
-  ${JSON.stringify(name)}: ${TRANSITION_EVENT_IMPORT.name},`,
+${transitionEventEntry(name)}`,
   };
+}
+
+export function addTransitionEvent(
+  previous: string | null,
+  input: { path: string; name: string },
+): FileEdit {
+  return previous === null
+    ? addEventSchema(null, { ...input, shared: TRANSITION_EVENT_IMPORT })
+    : editKeepingLineEnds(previous, (source) =>
+        withTransitionEvent(source, input),
+      );
 }

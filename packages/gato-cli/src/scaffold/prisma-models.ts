@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { editKeepingLineEnds, type FileEdit } from "./source-text.js";
 import {
   ARCHIVE_COLUMNS,
   ORGANIZATION_COLUMN,
@@ -189,10 +190,13 @@ function lastIndex(lines: readonly ModelLine[]): number | undefined {
   return lines.at(-1)?.index;
 }
 
-export function addStatusFields(
-  source: string,
-  model: string,
-): { next: string } | { problem: string } {
+export function addStatusFields(source: string, model: string): FileEdit {
+  return editKeepingLineEnds(source, (unixSource) =>
+    withStatusFields(unixSource, model),
+  );
+}
+
+function withStatusFields(source: string, model: string): FileEdit {
   const lines = source.split("\n");
   const block = modelLines(lines, model);
   if (block === null) {

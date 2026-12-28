@@ -1,4 +1,10 @@
-import { mayBind, splitUntilClosed, withoutText } from "./source-text.js";
+import {
+  editKeepingLineEnds,
+  type FileEdit,
+  mayBind,
+  splitUntilClosed,
+  withoutText,
+} from "./source-text.js";
 import {
   importLine,
   importsName,
@@ -9,11 +15,20 @@ import {
 export const WORKFLOWS_START = "export const workflows = defineWorkflows([";
 export const WORKFLOWS_END = "]);";
 
+type Registration = { code: string; text: string };
+
+type WorkflowEntry = {
+  path: string;
+  workflow: string;
+  entry: string;
+  imports: readonly NamedImport[];
+};
+
 const REGISTERED_CALL = /^\s*registered\(/;
 
 function readRegistrations(
   source: string,
-): { entries: string[]; insertAt: number } | null {
+): { entries: Registration[]; insertAt: number } | null {
   const code = withoutText(source);
   const callStart = code.indexOf(WORKFLOWS_START);
   if (callStart === -1) {
@@ -27,26 +42,27 @@ function readRegistrations(
   if (list === null || !code.startsWith(`\n${WORKFLOWS_END}`, list.end - 1)) {
     return null;
   }
-  const entries = list.parts.slice(0, -1).map(({ text }) => text);
+  const entries = list.parts.slice(0, -1).map(({ start, text }) => ({
+    code: text,
+    text: source.slice(start, start + text.length).trim(),
+  }));
   const afterLastComma = list.parts.slice(-1)[0].text;
-  return entries.every((entry) => REGISTERED_CALL.test(entry)) &&
+  return entries.every(({ code: call }) => REGISTERED_CALL.test(call)) &&
     afterLastComma.trim() === ""
     ? { entries, insertAt: list.end }
     : null;
 }
 
-export function addWorkflow(
-  source: string,
-  input: {
-    path: string;
-    workflow: string;
-    entry: string;
-    imports: readonly NamedImport[];
-  },
-): { next: string } | { problem: string } {
+export function addWorkflow(source: string, input: WorkflowEntry): FileEdit {
+  return editKeepingLineEnds(source, (unixSource) =>
+    withWorkflow(unixSource, input),
+  );
+}
+
+function withWorkflow(source: string, input: WorkflowEntry): FileEdit {
   const { path, workflow, entry, imports } = input;
   const cannotEdit = {
-    problem: `Cannot edit workflows in ${path}; add these lines by hand:\n${imports.map(importLine).join("\n")}\n${entry.trimEnd()}`,
+    problem: `Cannot edit workflows in ${path}; add these lines by hand and run the command again:\n${imports.map(importLine).join("\n")}\n${entry.trimEnd()}`,
   };
   const registrations = readRegistrations(source);
   if (registrations === null) {
@@ -54,10 +70,16 @@ export function addWorkflow(
   }
   const { entries, insertAt } = registrations;
   const registration = new RegExp(`\\bworkflow:\\s*${workflow}\\b`);
-  if (entries.some((text) => registration.test(text))) {
-    return { problem: `${workflow} is already registered in ${path}` };
-  }
+  const existing = entries.find(({ code }) => registration.test(code));
   const missing = imports.filter((wanted) => !importsName(source, wanted));
+  if (existing !== undefined && `${existing.text},` !== entry.trim()) {
+    return {
+      problem: `${workflow} is already registered in ${path} with other values; change the entry to these lines and run the command again:\n${entry.trimEnd()}`,
+    };
+  }
+  if (existing !== undefined && missing.length === 0) {
+    return { next: source };
+  }
   if (missing.some(({ name }) => mayBind(source, name))) {
     return cannotEdit;
   }

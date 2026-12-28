@@ -1,4 +1,4 @@
-import type { PermissionEntries } from "../module-file.js";
+import type { ExistingPermission, PermissionEntries } from "../module-file.js";
 import { camelCase, displayName } from "../names.js";
 import { WORKFLOWS_END, WORKFLOWS_START } from "../workflows-file.js";
 import { commandFunction, commandProperties } from "./command.js";
@@ -82,7 +82,19 @@ export function workflowMessages({
   };
 }
 
-export function workflowCatalog(names: WorkflowNames): {
+function withDefaultRoles(
+  description: string,
+  roles: readonly string[] | null,
+): string {
+  return roles === null || roles.length === 0
+    ? description
+    : `${description} (default: ${roles.join(", ")})`;
+}
+
+export function workflowCatalog(
+  names: WorkflowNames,
+  existing: readonly ExistingPermission[],
+): {
   feature: string;
   commands: Record<string, string>;
   events: Record<string, string>;
@@ -91,13 +103,21 @@ export function workflowCatalog(names: WorkflowNames): {
   const { feature, name, command, event } = names;
   const words = name.replaceAll("-", " ");
   const { submit, decide } = permissionTexts(name);
+  const entries = workflowPermissions(names);
+  const described = (key: string, description: string) => {
+    const kept = existing.find((permission) => permission.key === key);
+    return withDefaultRoles(
+      description,
+      kept === undefined ? entries[key].defaultRoles : kept.roles,
+    );
+  };
   return {
     feature,
     commands: { [`${feature}.${command}`]: `Change the status: ${words}` },
     events: { [event]: `The status changed: ${words}` },
     permissions: {
-      [names.submitPermission]: `${submit} (default: owner, admin, member)`,
-      [names.decidePermission]: `${decide} (default: owner, admin)`,
+      [names.submitPermission]: described(names.submitPermission, submit),
+      [names.decidePermission]: described(names.decidePermission, decide),
     },
   };
 }
@@ -289,16 +309,25 @@ export function wiringTestTemplate({ name, constant }: WorkflowNames): string {
   return `import { expect, it } from "vitest";
 import { missingWorkflowMessages } from "@/features/workflows/testing";
 import { ${constant} } from "../${name}-workflow";
+import featureModule from "../module";
+import { workflows } from "../workflows";
 
+const otherLabels = {
+  statuses: featureModule.permissions,
+  transitions: Object.fromEntries(
+    workflows.map(({ workflow, labelKey }) => [workflow.key, { labelKey }]),
+  ),
+};
 const messages = import.meta.glob<Record<string, unknown>>("../i18n/*.json", {
   eager: true,
   import: "default",
 });
 
 it.each(Object.entries(messages))(
-  "%s has a text for every status and transition",
+  "%s has a text for every status, transition, permission and kind of record",
   (_file, texts) => {
 ${noMissingTexts(constant)}
+    expect(missingWorkflowMessages(otherLabels, texts)).toEqual([]);
   },
 );
 `;

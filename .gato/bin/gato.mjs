@@ -207,8 +207,8 @@ var require_lib = __commonJS({
 });
 
 // src/bin.ts
-import { existsSync as existsSync16 } from "node:fs";
-import { dirname as dirname14, join as join36, resolve as resolve11 } from "node:path";
+import { existsSync as existsSync17 } from "node:fs";
+import { dirname as dirname14, join as join37, resolve as resolve11 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -29760,6 +29760,17 @@ var TEXT_OR_COMMENT = new RegExp(
   ].map(({ source }) => source).join("|"),
   "g"
 );
+var LONE_LINE_FEED = /(?<!\r)\n/;
+function hasWindowsLineEnds(source) {
+  return source.includes("\r\n") && !LONE_LINE_FEED.test(source);
+}
+function editKeepingLineEnds(source, edit) {
+  if (!hasWindowsLineEnds(source)) {
+    return edit(source);
+  }
+  const result = edit(source.replaceAll("\r\n", "\n"));
+  return "problem" in result ? result : { next: result.next.replaceAll("\n", "\r\n") };
+}
 function withoutText(source) {
   return source.replaceAll(
     TEXT_OR_COMMENT,
@@ -29880,6 +29891,12 @@ function commandKeyProblem(key) {
   return `add "${key}" to its commands array by hand`;
 }
 function addCommandKey(source, key) {
+  return editKeepingLineEnds(
+    source,
+    (unixSource) => withCommandKey(unixSource, key)
+  );
+}
+function withCommandKey(source, key) {
   const refusal = { problem: commandKeyProblem(key) };
   const match = COMMANDS_ARRAY.exec(source);
   if (match === null) {
@@ -29916,13 +29933,15 @@ function declaredPermissions(source) {
   });
 }
 var MODULE_START = "\nexport default defineModule({\n";
-var MODULE_END = "\n});";
+var MODULE_END = /\n\}(?: as const)?\)(?: as const)?;/;
+var MODULE_FORM = "write the module as export default defineModule({ \u2026 }) with one property on each line, then run the command again, or ";
 var KEY_PROPERTY = /^ {2}key: "[^"\\\n]*",\n/m;
 var REQUIRES_PROPERTY = /^ {2}requires\b/m;
 var REQUIRES_ARRAY = /^ {2}requires: \[([^\]]*)\],$/m;
 var PERMISSIONS_PROPERTY = /^ {2}permissions\b/m;
 var PERMISSIONS_BLOCK = /^ {2}permissions: \{\n([\s\S]*?)^ {2}\},$/m;
 var EMPTY_PERMISSIONS = /^ {2}permissions: \{\},$/m;
+var DEFAULT_ROLES = /\bdefaultRoles:\s*\[([^\]]*)\]/;
 var COMPUTED_ENTRY = /^ {4}(?:\.\.\.|\[)/m;
 function moduleBody(source) {
   const code = withoutText(source);
@@ -29932,17 +29951,22 @@ ${code}`.indexOf(MODULE_START);
     return null;
   }
   const bodyStart = start + MODULE_START.length - 1;
-  const end = code.indexOf(MODULE_END, bodyStart);
-  return end === -1 ? null : {
+  const end = bodyStart + code.slice(bodyStart).search(MODULE_END);
+  return end < bodyStart ? null : {
     before: source.slice(0, bodyStart),
     body: source.slice(bodyStart, end + 1),
     after: source.slice(end + 1)
   };
 }
-function editBody(source, edit) {
-  const parts = moduleBody(source);
-  const next = parts === null ? null : edit(parts.body);
-  return parts === null || next === null ? null : `${parts.before}${next}${parts.after}`;
+function editBody(source, problem, edit) {
+  return editKeepingLineEnds(source, (unixSource) => {
+    const parts = moduleBody(unixSource);
+    if (parts === null) {
+      return { problem: `${MODULE_FORM}${problem}` };
+    }
+    const next = edit(parts.body);
+    return next === null ? { problem } : { next: `${parts.before}${next}${parts.after}` };
+  });
 }
 function permissionEntry(key, { defaultRoles, labelKey }) {
   const roles = defaultRoles.map((role) => JSON.stringify(role)).join(", ");
@@ -29985,11 +30009,23 @@ ${entries}  },`;
   );
 }
 function addPermissions(source, permissions) {
-  const next = editBody(source, (body) => withPermissions(body, permissions));
-  return next === null ? {
-    problem: `add these lines to its permissions by hand:
-${entriesText(permissions).trimEnd()}`
-  } : { next };
+  return editBody(
+    source,
+    `add these lines to its permissions by hand:
+${entriesText(permissions).trimEnd()}`,
+    (body) => withPermissions(body, permissions)
+  );
+}
+function existingPermissions(source, keys) {
+  const unixSource = source.replaceAll("\r\n", "\n");
+  const declared = declaredPermissions(unixSource) ?? [];
+  return keys.filter((key) => declared.includes(key)).map((key) => {
+    const start = unixSource.indexOf(`
+    ${JSON.stringify(key)}:`) + 1;
+    const [entry2] = unixSource.slice(start).split(/\n(?= {4}"| {2}\})/);
+    const roles = arrayItems(DEFAULT_ROLES.exec(entry2)?.[1]);
+    return { key, roles: roles?.map((role) => role.slice(1, -1)) ?? null };
+  });
 }
 function withRequirement(body, module) {
   const quoted = JSON.stringify(module);
@@ -30010,10 +30046,11 @@ function withRequirement(body, module) {
   );
 }
 function addRequirement(source, module) {
-  const next = editBody(source, (body) => withRequirement(body, module));
-  return next === null ? {
-    problem: `add ${JSON.stringify(module)} to its requires array by hand`
-  } : { next };
+  return editBody(
+    source,
+    `add ${JSON.stringify(module)} to its requires array by hand`,
+    (body) => withRequirement(body, module)
+  );
 }
 
 // src/scaffold/names.ts
@@ -30384,6 +30421,12 @@ function lastIndex(lines2) {
   return lines2.at(-1)?.index;
 }
 function addStatusFields(source, model) {
+  return editKeepingLineEnds(
+    source,
+    (unixSource) => withStatusFields(unixSource, model)
+  );
+}
+function withStatusFields(source, model) {
   const lines2 = source.split("\n");
   const block = modelLines(lines2, model);
   if (block === null) {
@@ -31053,19 +31096,41 @@ function addEventSchema(previous, input2) {
     problem: result.refusal === "declared" ? `Event ${name} is already declared in ${path2}; pass --event <name>` : `Cannot edit events in ${path2}; add ${name} by hand`
   };
 }
-function addTransitionEvent(previous, { path: path2, name }) {
-  const result = withEvent(previous, {
-    name,
-    shared: TRANSITION_EVENT_IMPORT
-  });
+function transitionEventEntry(name) {
+  return stringProperty(JSON.stringify(name), TRANSITION_EVENT_IMPORT.name);
+}
+function declaresTransitionEvent(source, name) {
+  const entry2 = `
+${transitionEventEntry(name)}
+`;
+  const start = source.indexOf(entry2, source.indexOf(EVENTS_START));
+  return start !== -1 && withoutText(source).startsWith(withoutText(entry2), start);
+}
+function withTransitionEvent(source, { path: path2, name }) {
+  const imported = importsName(source, TRANSITION_EVENT_IMPORT);
+  if (!imported && mayBind(source, TRANSITION_EVENT_IMPORT.name)) {
+    return {
+      problem: `Cannot edit events in ${path2}; its ${TRANSITION_EVENT_IMPORT.name} is not the one of the module workflows. Rename it, or import it with: ${importLine(TRANSITION_EVENT_IMPORT)}`
+    };
+  }
+  if (declaresTransitionEvent(source, name)) {
+    return { next: source };
+  }
+  const result = withEvent(source, { name, shared: TRANSITION_EVENT_IMPORT });
   if ("next" in result) {
     return result;
   }
   return {
-    problem: result.refusal === "declared" ? `Event ${name} is already declared in ${path2}; use another workflow name` : `Cannot edit events in ${path2}; add these lines by hand:
+    problem: result.refusal === "declared" ? `Event ${name} is already declared in ${path2} with another payload; use another workflow name` : `Cannot edit events in ${path2}; add these lines by hand, with a comma after the entry before them, and run the command again:
 ${importLine(TRANSITION_EVENT_IMPORT)}
-  ${JSON.stringify(name)}: ${TRANSITION_EVENT_IMPORT.name},`
+${transitionEventEntry(name)}`
   };
+}
+function addTransitionEvent(previous, input2) {
+  return previous === null ? addEventSchema(null, { ...input2, shared: TRANSITION_EVENT_IMPORT }) : editKeepingLineEnds(
+    previous,
+    (source) => withTransitionEvent(source, input2)
+  );
 }
 
 // src/scaffold/templates/extension-points.ts
@@ -32855,14 +32920,23 @@ function readRegistrations(source) {
 ${WORKFLOWS_END}`, list2.end - 1)) {
     return null;
   }
-  const entries = list2.parts.slice(0, -1).map(({ text }) => text);
+  const entries = list2.parts.slice(0, -1).map(({ start, text }) => ({
+    code: text,
+    text: source.slice(start, start + text.length).trim()
+  }));
   const afterLastComma = list2.parts.slice(-1)[0].text;
-  return entries.every((entry2) => REGISTERED_CALL.test(entry2)) && afterLastComma.trim() === "" ? { entries, insertAt: list2.end } : null;
+  return entries.every(({ code: call }) => REGISTERED_CALL.test(call)) && afterLastComma.trim() === "" ? { entries, insertAt: list2.end } : null;
 }
 function addWorkflow(source, input2) {
+  return editKeepingLineEnds(
+    source,
+    (unixSource) => withWorkflow(unixSource, input2)
+  );
+}
+function withWorkflow(source, input2) {
   const { path: path2, workflow, entry: entry2, imports } = input2;
   const cannotEdit = {
-    problem: `Cannot edit workflows in ${path2}; add these lines by hand:
+    problem: `Cannot edit workflows in ${path2}; add these lines by hand and run the command again:
 ${imports.map(importLine).join("\n")}
 ${entry2.trimEnd()}`
   };
@@ -32872,10 +32946,17 @@ ${entry2.trimEnd()}`
   }
   const { entries, insertAt } = registrations;
   const registration = new RegExp(`\\bworkflow:\\s*${workflow}\\b`);
-  if (entries.some((text) => registration.test(text))) {
-    return { problem: `${workflow} is already registered in ${path2}` };
-  }
+  const existing = entries.find(({ code }) => registration.test(code));
   const missing = imports.filter((wanted) => !importsName(source, wanted));
+  if (existing !== void 0 && `${existing.text},` !== entry2.trim()) {
+    return {
+      problem: `${workflow} is already registered in ${path2} with other values; change the entry to these lines and run the command again:
+${entry2.trimEnd()}`
+    };
+  }
+  if (existing !== void 0 && missing.length === 0) {
+    return { next: source };
+  }
   if (missing.some(({ name }) => mayBind(source, name))) {
     return cannotEdit;
   }
@@ -32944,17 +33025,28 @@ function workflowMessages({
     errors: { [`${command}-failed`]: "Could not change the status" }
   };
 }
-function workflowCatalog(names) {
+function withDefaultRoles(description, roles) {
+  return roles === null || roles.length === 0 ? description : `${description} (default: ${roles.join(", ")})`;
+}
+function workflowCatalog(names, existing) {
   const { feature, name, command, event } = names;
   const words = name.replaceAll("-", " ");
   const { submit, decide } = permissionTexts(name);
+  const entries = workflowPermissions(names);
+  const described = (key, description) => {
+    const kept = existing.find((permission) => permission.key === key);
+    return withDefaultRoles(
+      description,
+      kept === void 0 ? entries[key].defaultRoles : kept.roles
+    );
+  };
   return {
     feature,
     commands: { [`${feature}.${command}`]: `Change the status: ${words}` },
     events: { [event]: `The status changed: ${words}` },
     permissions: {
-      [names.submitPermission]: `${submit} (default: owner, admin, member)`,
-      [names.decidePermission]: `${decide} (default: owner, admin)`
+      [names.submitPermission]: described(names.submitPermission, submit),
+      [names.decidePermission]: described(names.decidePermission, decide)
     }
   };
 }
@@ -33136,24 +33228,76 @@ function wiringTestTemplate({ name, constant }) {
   return `import { expect, it } from "vitest";
 import { missingWorkflowMessages } from "@/features/workflows/testing";
 import { ${constant} } from "../${name}-workflow";
+import featureModule from "../module";
+import { workflows } from "../workflows";
 
+const otherLabels = {
+  statuses: featureModule.permissions,
+  transitions: Object.fromEntries(
+    workflows.map(({ workflow, labelKey }) => [workflow.key, { labelKey }]),
+  ),
+};
 const messages = import.meta.glob<Record<string, unknown>>("../i18n/*.json", {
   eager: true,
   import: "default",
 });
 
 it.each(Object.entries(messages))(
-  "%s has a text for every status and transition",
+  "%s has a text for every status, transition, permission and kind of record",
   (_file, texts) => {
 ${noMissingTexts(constant)}
+    expect(missingWorkflowMessages(otherLabels, texts)).toEqual([]);
   },
 );
 `;
 }
 
+// src/scaffold/workflow-definitions.ts
+import { existsSync as existsSync15 } from "node:fs";
+import { readdir as readdir11, readFile as readFile24 } from "node:fs/promises";
+import { join as join35, sep as sep7 } from "node:path";
+var FEATURES_DIR2 = "src/features";
+var DEFINITION_CALL = /(?:\bconst\s+(\w+)\s*=\s*)?\bdefineWorkflow\(/g;
+var MODEL_PROPERTY = /\bmodel:\s*("+)/g;
+function definitionsIn(path2, source) {
+  const code = withoutText(source);
+  return [...code.matchAll(DEFINITION_CALL)].map(
+    ({ index, 0: call, 1: name }) => {
+      const start = index + call.length;
+      const end = splitUntilClosed(code, start, {
+        separator: ",",
+        opening: "([{",
+        closing: ")]}"
+      })?.end ?? code.length;
+      const models = [...code.slice(start, end).matchAll(MODEL_PROPERTY)].map(
+        (property) => {
+          const textEnd = start + property.index + property[0].length;
+          return source.slice(textEnd - property[1].length + 1, textEnd - 1);
+        }
+      );
+      return { path: path2, constant: name ?? null, models };
+    }
+  );
+}
+async function readWorkflowDefinitions(projectDir2) {
+  const directory = join35(projectDir2, FEATURES_DIR2);
+  if (!existsSync15(directory)) {
+    return [];
+  }
+  const entries = await readdir11(directory, { recursive: true });
+  const paths = entries.map((entry2) => `${FEATURES_DIR2}/${entry2.split(sep7).join("/")}`).filter((path2) => path2.endsWith(".ts") && !isTestPath(path2)).sort();
+  const found = await Promise.all(
+    paths.map(
+      async (path2) => definitionsIn(path2, await readFile24(join35(projectDir2, path2), "utf8"))
+    )
+  );
+  return found.flat();
+}
+
 // src/scaffold/kinds/workflow.ts
 var WORKFLOWS_MODULE = "workflows";
 var SOURCE_LOCALE6 = "en";
+var UUID_COLUMN = /@db\.Uuid\b|@default\(uuid\(/;
 function pathsOf2({ feature, name, command }) {
   const featureDir = `src/features/${feature}`;
   return {
@@ -33180,11 +33324,29 @@ async function bindWorkflowModel(facts, feature, requested) {
     return binding;
   }
   const { block } = binding;
-  return block.fields.some(
-    ({ name, type }) => name === "organizationId" && type === "String"
-  ) ? binding : {
-    problem: `Model ${block.name} needs a required organizationId String; a workflow works only on records of one organization`
+  const isText = (column) => block.fields.some(({ name, type }) => name === column && type === "String");
+  if (!isText("organizationId")) {
+    return {
+      problem: `Model ${block.name} needs a required organizationId String; a workflow works only on records of one organization`
+    };
+  }
+  const holdsUuid = block.fields.some(
+    ({ name, attributes }) => name === "id" && UUID_COLUMN.test(attributes)
+  );
+  return isText("id") && holdsUuid ? binding : {
+    problem: `Model ${block.name} needs an id that is a UUID, such as id String @id @default(uuid(7)) @db.Uuid; the history of a workflow stores it`
   };
+}
+async function definitionProblem(projectDir2, { feature, name, constant }, model) {
+  const definitions = await readWorkflowDefinitions(projectDir2);
+  const sameModel = definitions.find(({ models }) => models.includes(model));
+  if (sameModel !== void 0) {
+    return `Model ${model} already has a workflow in ${sameModel.path}; add statuses and transitions there. A second one has its own permissions and its own history, so a person refused by one could approve through the other. If you need both, write the second by hand, with where in both registrations and refuse in the transitions, because where narrows only the lists`;
+  }
+  const sameConstant = definitions.find(
+    (definition) => definition.constant === constant && definition.path.startsWith(`src/features/${feature}/`)
+  );
+  return sameConstant === void 0 ? null : `Workflow name "${name}" gives the constant ${constant}, which ${sameConstant.path} already has; choose another name`;
 }
 function editModule(source, names, path2) {
   const steps = [
@@ -33210,6 +33372,16 @@ function editModule(source, names, path2) {
   }
   return { next, problems };
 }
+function jsonChange(path2, previous, next) {
+  const edited = editKeepingLineEnds(previous ?? "", () => ({ next }));
+  return fileChange(path2, previous, "next" in edited ? edited.next : next);
+}
+function keptPermissions(path2, existing) {
+  return existing.map(({ key, roles }) => ({
+    path: path2,
+    reason: `permission ${key} already exists: kept its default roles ${roles === null ? "as they are written there" : roles.join(", ")}`
+  }));
+}
 function newKeys(previous, messages) {
   return Object.entries(messages).flatMap(([key, text]) => {
     if (typeof text === "string") {
@@ -33228,7 +33400,7 @@ async function localeChanges2(facts, names) {
     const path2 = `src/features/${names.feature}/i18n/${locale}.json`;
     const previous = await readOptionalJson(facts.projectDir, path2);
     const added = addMessages(previous, path2, messages);
-    changes.push(fileChange(path2, previous, added.next));
+    changes.push(jsonChange(path2, previous, added.next));
     skipped.push(...added.skipped);
     if (locale !== SOURCE_LOCALE6) {
       const keys = newKeys(JSON.parse(previous ?? "{}"), messages);
@@ -33261,12 +33433,12 @@ function nextSteps4(input2) {
       `npx prisma migrate dev --name add-${name}-workflow`,
       "npm run db:generate"
     ] : [],
-    `In each command that creates ${model}, after the insert and with the same tx: await startWorkflow(tx, ${constant}, context, id)`,
-    `In the command that deletes ${model}, after the delete and with the same tx: await deleteStatusHistory(tx, ${constant}, context, id)`,
-    `Anyone with ${names.decidePermission} can decide on their own record; to stop that, add refuse to approve and reject in ${paths.definition}`,
+    `In each command that creates ${model}, also for imported records: put the insert in a transaction (prisma.$transaction), then in it: await startWorkflow(tx, ${constant}, context, id), from @/features/workflows/api; pass { tx } to emit`,
+    `In the command that deletes ${model}, in one transaction, after the delete: await deleteStatusHistory(tx, ${constant}, context, id), from @/features/workflows/api; pass { tx } to emit`,
+    `Anyone with ${names.decidePermission} can decide on their own record, and anyone with ${names.submitPermission} can withdraw the record of another person; to stop that, give ${model} a field for its author, such as createdById, and add refuse to these transitions in ${paths.definition}`,
     `Set the label and the link of a record in describe in ${paths.registrations}; until then the label is the id`,
     `Show the status and its buttons on a page with StatusBadge and TransitionActions: skill gato-new-module, "A record with a status"`,
-    `Once per project, link the list of waiting records: add { id: "${feature}.waiting", href: "/waiting", labelKey: "waiting", icon: "inbox", order: 110 } to nav in ${paths.module}, the text "waiting" to each i18n file and "${feature}.waiting" under nav in extension-points.json`,
+    `Once per project, link the list of waiting records: add { id: "${feature}.waiting", href: "/waiting", labelKey: "waiting", icon: "inbox", order: 110 } to nav in ${paths.module}, the text "waiting" to each i18n file and "${feature}.waiting": { "stability": "experimental", "description": "Link to the records that wait for me" } under nav in extension-points.json; then run: ${GATO_COMMAND} generate`,
     "npm run verify"
   ];
 }
@@ -33288,6 +33460,10 @@ async function planWorkflow(facts, names, requestedModel) {
     return { refused: [binding.problem] };
   }
   const { name: model, file: schemaPath } = binding.block;
+  const taken = await definitionProblem(projectDir2, names, model);
+  if (taken !== null) {
+    return { refused: [taken] };
+  }
   const [href = `/${feature}`] = readRoutePrefixes(moduleSource) ?? [];
   const entry2 = registrationEntry(names, href);
   const definition = definitionTemplate(names, model);
@@ -33334,6 +33510,10 @@ async function planWorkflow(facts, names, requestedModel) {
   const previousCatalog = await readOptionalJson(projectDir2, catalogPath);
   const locales2 = await localeChanges2(facts, names);
   const exportName = commandExportName(names.command);
+  const existing = existingPermissions(moduleSource, [
+    names.submitPermission,
+    names.decidePermission
+  ]);
   return {
     ...mergeChanges([
       fileChange(paths.definition, null, definition),
@@ -33342,17 +33522,17 @@ async function planWorkflow(facts, names, requestedModel) {
       fileChange(eventsPath, previousEvents, events.next),
       fileChange(paths.wiringTest, null, wiringTest),
       fileChange(paths.module, moduleSource, moduleEdit.next),
-      fileChange(
+      jsonChange(
         catalogPath,
         previousCatalog,
-        addCatalogEntries(previousCatalog, workflowCatalog(names))
+        addCatalogEntries(previousCatalog, workflowCatalog(names, existing))
       ),
       ...locales2.changes,
       fileChange(schemaPath, previousSchema, schema.next),
       await stateChange(facts, feature)
     ]),
     problems: [],
-    skipped: locales2.skipped,
+    skipped: [...keptPermissions(paths.module, existing), ...locales2.skipped],
     toTranslate: locales2.toTranslate,
     nextSteps: nextSteps4({
       names,
@@ -33404,11 +33584,11 @@ var SCAFFOLD_KINDS = [
 ];
 
 // src/manifest/project-dir.ts
-import { existsSync as existsSync15 } from "node:fs";
-import { dirname as dirname13, join as join35, relative as relative6, resolve as resolve10, sep as sep7 } from "node:path";
+import { existsSync as existsSync16 } from "node:fs";
+import { dirname as dirname13, join as join36, relative as relative6, resolve as resolve10, sep as sep8 } from "node:path";
 function isProjectDir(dir) {
   return [GATO_STATE_PATH, LEGACY_STATE_PATH].some(
-    (path2) => existsSync15(join35(dir, path2))
+    (path2) => existsSync16(join36(dir, path2))
   );
 }
 function findProjectDir(startDir) {
@@ -33424,7 +33604,7 @@ function findProjectDir(startDir) {
 }
 function fileFromUserDir(input2) {
   const fromUser = resolve10(input2.userDir, input2.file);
-  return existsSync15(fromUser) ? relative6(input2.projectDir, fromUser).split(sep7).join("/") : input2.file;
+  return existsSync16(fromUser) ? relative6(input2.projectDir, fromUser).split(sep8).join("/") : input2.file;
 }
 
 // src/bin.ts
@@ -33436,8 +33616,8 @@ var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
 function runnableHere(text) {
   return runnableCommands(text, {
-    binInstalled: existsSync16(join36(projectDir, "node_modules/.bin/gato")),
-    bundlePresent: existsSync16(join36(projectDir, ".gato/bin/gato.mjs"))
+    binInstalled: existsSync17(join37(projectDir, "node_modules/.bin/gato")),
+    bundlePresent: existsSync17(join37(projectDir, ".gato/bin/gato.mjs"))
   });
 }
 function printLine(line) {
@@ -33451,7 +33631,7 @@ function checkLocalCli() {
 }
 async function listCommand(kit) {
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join36(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join37(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -33486,7 +33666,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join36(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join37(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir,
