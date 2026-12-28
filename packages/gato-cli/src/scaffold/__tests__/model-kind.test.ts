@@ -575,9 +575,9 @@ describe("gato new model: no process is spawned", () => {
 });
 
 describe("usage of new model", () => {
-  it("the usage lists the model kind with its option", () => {
+  it("the usage lists the model kind with its options", () => {
     expect(usage().split("\n")).toContain(
-      "  npx gato new model <feature> <Name> [--table <name>]",
+      "  npx gato new model <feature> <Name> [--table <name>] [--archivable] [--archive-reason]",
     );
   });
 
