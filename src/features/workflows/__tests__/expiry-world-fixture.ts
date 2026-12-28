@@ -13,6 +13,7 @@ interface ExpiryRun {
   timezone?: string;
   enqueuedAt?: string;
   signal?: AbortSignal;
+  actorUserId?: string | null;
 }
 
 export async function runExpiry({
@@ -21,12 +22,14 @@ export async function runExpiry({
   timezone = "Europe/Warsaw",
   enqueuedAt = at,
   signal = new AbortController().signal,
+  actorUserId = null,
 }: ExpiryRun): Promise<{ expired: number; refused: number }> {
   const { expireOverdue } = await import("../services/jobs/expire-overdue");
   vi.setSystemTime(new Date(at));
   const context = {
     ...createTestJobContext({
       organizationId,
+      actorUserId,
       timezone,
       enqueuedAt: new Date(enqueuedAt),
     }),

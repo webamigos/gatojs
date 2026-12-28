@@ -271,6 +271,25 @@ describe("the trace of an expired record", () => {
     });
   });
 
+  it("names no person, also when a person started the job by hand", async () => {
+    await submit("1");
+
+    await runExpiry({
+      organizationId: world.orgA,
+      at: APRIL_1,
+      actorUserId: world.ola.userId,
+    });
+
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { transition: "expire", source: "system", actorUserId: null },
+    ]);
+    expect(probe.audits).toMatchObject([
+      { action: "workflow.status_changed", channel: "SYSTEM" },
+    ]);
+    expect(probe.audits[0]?.actorUserId).toBeNull();
+    expect(probe.events).toMatchObject([{ actorUserId: null }]);
+  });
+
   it("does not grow with the next run", async () => {
     await submit("1");
     await run(APRIL_1);

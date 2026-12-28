@@ -35,8 +35,11 @@ import {
 import { isFinalJobError } from "@/shared/lib/jobs/final-error";
 import { createMemoryJobRuntime } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
+import { DomainError } from "@/shared/utils/error-handling";
 import { captureLogs, type LogCapture } from "@/test/logs";
+import type { WorkflowTransition } from "../../define-workflow";
 import {
+  withAutomatic,
   withExpiry,
   withOrderExpiry,
 } from "../../__tests__/expiring-workflow-fixture";
@@ -175,6 +178,61 @@ describe("records that refuse to expire", () => {
     expect(entriesWith("WORKFLOW_EXPIRE_REFUSED")).toHaveLength(2);
   });
 
+  it("can refuse in onTransition too, and nothing of that transition is saved", async () => {
+    registerOnly({
+      invoices: [
+        expiringInvoices(
+          withExpiry({
+            onTransition: async (tx, { recordId }, { organizationId }) => {
+              await tx.invitation.updateMany({
+                where: { id: recordId, organizationId },
+                data: { email: "written@example.com" },
+              });
+              if (recordId === orderedId(1)) {
+                throw new DomainError("invoices.has-payment", {
+                  code: "invoices.has-payment",
+                });
+              }
+            },
+          }),
+        ),
+      ],
+    });
+    await seed(1, "1");
+    await seed(2, "2");
+
+    expect(await run()).toEqual({ expired: 1, refused: 1 });
+
+    expect(
+      await prisma.invitation.findMany({
+        where: { organizationId: world.orgA },
+        select: { role: true, status: true, email: true, createdAt: true },
+        orderBy: { role: "asc" },
+      }),
+    ).toEqual([
+      {
+        role: "1",
+        status: "submitted",
+        email: "supplier@example.com",
+        createdAt: new Date("2027-03-01T10:00:00.000Z"),
+      },
+      {
+        role: "2",
+        status: "expired",
+        email: "written@example.com",
+        createdAt: new Date("2027-03-31T22:20:00.000Z"),
+      },
+    ]);
+    expect(await historyOf(world.orgA)).toMatchObject([
+      { recordId: orderedId(2) },
+    ]);
+    expect(probe.events).toHaveLength(1);
+    expect(entriesWith("WORKFLOW_EXPIRE_REFUSED")).toMatchObject([
+      { attributes: { workflow: "invoices.invoice", refused: 1 } },
+    ]);
+    expect(entriesWith("WORKFLOW_EXPIRE_FAILED")).toEqual([]);
+  });
+
   it("have no log entry when there are none", async () => {
     await seed(1, "1");
 
@@ -225,21 +283,20 @@ describe("a record that fails", () => {
 
   function registerBroken(): string[] {
     const asked: string[] = [];
+    const refuse: WorkflowTransition<"Invitation">["refuse"] = ({
+      id,
+      role,
+      email,
+    }) => {
+      if (role === "broken") {
+        asked.push(id);
+        throw new Error(`Supplier Kowalski ${email} has no contract`);
+      }
+      return role === "kept" ? "invoices.kept" : null;
+    };
     registerOnly({
-      invoices: [
-        expiringInvoices(
-          withExpiry({
-            refuse: ({ id, role, email }) => {
-              if (role === "broken") {
-                asked.push(id);
-                throw new Error(`Supplier Kowalski ${email} has no contract`);
-              }
-              return role === "kept" ? "invoices.kept" : null;
-            },
-          }),
-        ),
-      ],
-      requests: [orders({ workflow: withOrderExpiry() })],
+      invoices: [expiringInvoices(withExpiry({ refuse }))],
+      requests: [orders({ workflow: withOrderExpiry({ refuse }) })],
     });
     return asked;
   }
@@ -279,16 +336,20 @@ describe("a record that fails", () => {
     expect((error as Error).cause).toBeUndefined();
   });
 
-  it("does not stop the next workflow, and the refused ones are still counted in the log", async () => {
+  it("does not stop the other workflows in any order, and the refused ones are still counted in the log", async () => {
     registerBroken();
     await seed(1, "broken");
     await seed(2, "kept");
     await seed(3, "kept");
     await seed(4, "4", "open");
+    await seed(5, "broken", "open");
+    await seed(6, "6");
 
     await rejectionOf(run());
 
     expect(await countIn(world.orgA, "closed")).toBe(1);
+    expect(await countIn(world.orgA, "expired")).toBe(1);
+    expect(entriesWith("WORKFLOW_EXPIRE_FAILED")).toHaveLength(2);
     expect(entriesWith("WORKFLOW_EXPIRE_REFUSED")).toMatchObject([
       { attributes: { workflow: "invoices.invoice", refused: 2 } },
     ]);
@@ -359,6 +420,69 @@ describe("a record that fails", () => {
     expect(await historyOf(world.orgA)).toHaveLength(2);
     expect(probe.events).toHaveLength(2);
   });
+});
+
+describe("a workflow that cannot be read", () => {
+  const throwing = () => {
+    throw new Error("Supplier Kowalski has no department");
+  };
+  const unreadable = () => ({ id: "not-an-id" });
+  const twoTransitions = withAutomatic({
+    expire: { from: ["submitted", "approved"] },
+    escalate: { from: ["rejected"], to: "escalated" },
+  });
+
+  it.each([
+    ["where throws, first workflow", "requests.order", throwing],
+    ["where throws, last workflow", "invoices.invoice", throwing],
+    [
+      "the database refuses where, first workflow",
+      "requests.order",
+      unreadable,
+    ],
+    [
+      "the database refuses where, last workflow",
+      "invoices.invoice",
+      unreadable,
+    ],
+  ])(
+    "is logged once without a record, and the other one is done: %s",
+    async (_name, broken, where) => {
+      const ordersFail = broken === "requests.order";
+      registerOnly({
+        invoices: [
+          expiringInvoices(twoTransitions, ordersFail ? {} : { where }),
+        ],
+        requests: [
+          orders({
+            workflow: withOrderExpiry(),
+            ...(ordersFail ? { where } : {}),
+          }),
+        ],
+      });
+      await seed(1, "invoice");
+      await seed(2, "order", "open");
+
+      const error = await rejectionOf(run());
+
+      expect(error).toBeInstanceOf(JobFailure);
+      expect(isFinalJobError(error)).toBe(false);
+      expect(await statusesIn(world.orgA)).toEqual(
+        ordersFail
+          ? { invoice: "expired", order: "open" }
+          : { invoice: "submitted", order: "closed" },
+      );
+      const entries = entriesWith("WORKFLOW_EXPIRE_FAILED");
+      expect(entries).toHaveLength(1);
+      expect(entries[0]).toMatchObject({
+        level: "error",
+        attributes: { workflow: broken, organizationId: world.orgA },
+      });
+      expect(entries[0]?.attributes).not.toHaveProperty("recordId");
+      expect(JSON.stringify(logs.records)).not.toMatch(SECRETS);
+      expect((error as Error).message).not.toMatch(SECRETS);
+    },
+  );
 });
 
 describe("a worker that stops during a run", () => {
