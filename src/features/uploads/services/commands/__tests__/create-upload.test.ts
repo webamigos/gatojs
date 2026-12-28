@@ -751,6 +751,29 @@ describe("createUpload potwierdzenie i awarie przygotowania", () => {
     expect(mockPutObject).not.toHaveBeenCalled();
   });
 
+  it("answers 500 resize_unavailable where images cannot be resized, and stores nothing", async () => {
+    const { ResizeUnavailableError } =
+      await import("../../prepare-upload-body");
+    const failure = new ResizeUnavailableError();
+    prepareFailure.value = failure;
+
+    const result = await createUpload(
+      formWith({ file: await makePng(), purpose: "editor-image" }),
+    );
+
+    expect(result).toEqual({
+      status: 500,
+      body: { error: "resize_unavailable" },
+    });
+    expect(mockLoggerError).toHaveBeenLastCalledWith(
+      "upload image cannot be resized",
+      { organizationId: "org-a", purpose: "editor-image", err: failure },
+    );
+    expect(mockPutObject).not.toHaveBeenCalled();
+    expect(mockUploadCreate).not.toHaveBeenCalled();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
+  });
+
   it("rzuca dalej błąd przygotowania inny niż InvalidImageError i nic nie zapisuje", async () => {
     prepareFailure.value = new Error("sharp boom");
 

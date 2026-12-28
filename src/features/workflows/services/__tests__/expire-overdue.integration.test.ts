@@ -472,6 +472,17 @@ describe("the records that a run takes", () => {
     expect(await countIn(world.orgA, "expired")).toBe(250);
     expect(probe.events).toHaveLength(250);
   });
+
+  it("are all found on every page when they were saved against the order of their ids", async () => {
+    await seedMany(world.anna, 150, (index) => ({
+      id: orderedId(150 - index),
+      amount: "1",
+      since: MARCH_1,
+    }));
+
+    expect(await run(APRIL_1)).toEqual({ expired: 150, refused: 0 });
+    expect(await countIn(world.orgA, "submitted")).toBe(0);
+  });
 });
 
 describe("two automatic transitions from one status", () => {

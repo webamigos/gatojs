@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.151.0",
+  "gatoVersion": "0.157.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 28,
   "project": {
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.108.0",
+      "version": "0.109.2",
       "manifest": {
         "name": "core",
-        "version": "0.108.0",
+        "version": "0.109.2",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -782,15 +782,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.14.3",
+      "version": "0.15.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.14.3",
+        "version": "0.15.0",
         "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.93.0",
+        "requiresCore": ">=0.106.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",
@@ -876,10 +876,10 @@
       "files": {}
     },
     "workflows": {
-      "version": "0.3.0",
+      "version": "0.5.0",
       "manifest": {
         "name": "workflows",
-        "version": "0.3.0",
+        "version": "0.5.0",
         "description": "Statuses and transitions of a record, described in code, with a history of every change",
         "requires": [],
         "requiresCore": ">=0.108.0",

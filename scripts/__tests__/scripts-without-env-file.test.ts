@@ -29,7 +29,18 @@ const SCRIPTS_WITH_PRISMA_ONLY: [string, string[]][] = [
   ["admin-reset-two-factor.ts", ["--email", "a@example.com", "--yes"]],
   ["setup-organizations.ts", []],
 ];
-const SCRIPTS = [ADMIN_CREATE, ...SCRIPTS_WITH_PRISMA_ONLY];
+const ADMIN_IMPORT_USERS: [string, string[]] = [
+  "admin-import-users.ts",
+  [
+    "--file",
+    "people.json",
+    "--organization",
+    "acme",
+    "--actor",
+    "a@example.com",
+  ],
+];
+const SCRIPTS = [ADMIN_CREATE, ADMIN_IMPORT_USERS, ...SCRIPTS_WITH_PRISMA_ONLY];
 
 let folder: string;
 
@@ -184,6 +195,30 @@ describe("a script on the database", { timeout: TIMEOUT }, () => {
         expect(result.status).toBe(1);
       },
     );
+  });
+
+  it("admin-import-users.ts gives its flags to the command and ends with the exit code of the command", async () => {
+    const env = {
+      DATABASE_URL: CLOSED_DATABASE_URL,
+      REDIS_URL: "redis://127.0.0.1:1",
+      APP_URL: "http://localhost:3000",
+      BETTER_AUTH_SECRET: "script-secret-".padEnd(48, "x"),
+      EMAIL_FROM: "Gato Test <noreply@example.com>",
+      API_KEY_PEPPER: "script-pepper-".padEnd(48, "x"),
+      ENCRYPTION_MASTER_KEY: "1f".repeat(32),
+      STORAGE_PROVIDER: "local",
+    };
+
+    const { status, stderr } = await run(
+      "admin-import-users.ts",
+      [...ADMIN_IMPORT_USERS[1], "--target", "127.0.0.1:1/other"],
+      env,
+    );
+
+    expect(stderr).toContain(
+      "--target is 127.0.0.1:1/other, but DATABASE_URL is 127.0.0.1:1/x",
+    );
+    expect(status).toBe(1);
   });
 
   it.each(SCRIPTS)(

@@ -14,6 +14,17 @@
   "errors": {
     "delete-failed": "Could not delete the file",
     "delete-denied": "You do not have permission to delete this file",
-    "unknown_purpose": "Unknown upload purpose"
+    "unknown_purpose": "Unknown upload purpose",
+    "not-found": "The file was not found",
+    "invalid-input": "The details of the file are not valid",
+    "unknown-purpose": "Unknown upload purpose",
+    "empty": "The file is empty",
+    "too-large": "File is too large",
+    "unsupported-type": "Unsupported file type",
+    "invalid-image": "This image cannot be read",
+    "incomplete": "The file did not arrive completely",
+    "exists": "This file is already saved",
+    "resize-unavailable": "An image cannot be resized here",
+    "storage-failed": "Could not save the file"
   }
 }

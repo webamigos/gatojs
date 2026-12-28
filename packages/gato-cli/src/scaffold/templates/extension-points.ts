@@ -6,7 +6,13 @@ type CatalogEntry = { stability: string; description: string };
 
 type Catalog = Record<string, unknown>;
 
-const SECTIONS = ["nav", "events", "commands", "mcpTools"] as const;
+const SECTIONS = [
+  "nav",
+  "events",
+  "commands",
+  "permissions",
+  "mcpTools",
+] as const;
 
 function withEntries(
   section: unknown,
@@ -28,6 +34,7 @@ export function addCatalogEntries(
     nav?: Record<string, string>;
     events?: Record<string, string>;
     commands?: Record<string, string>;
+    permissions?: Record<string, string>;
     mcpTools?: Record<string, string>;
   },
 ): string {

@@ -2,7 +2,7 @@ import type { ParseArgsOptionsConfig } from "node:util";
 import type { GatoState } from "../manifest/schema.js";
 
 export type ScaffoldKindName =
-  "feature" | "model" | "query" | "command" | "page" | "mcp-tool";
+  "feature" | "model" | "query" | "command" | "page" | "mcp-tool" | "workflow";
 
 export type PlannedCreate = { path: string; content: string };
 
@@ -27,6 +27,7 @@ export type ScaffoldPlan = {
   nextSteps: string[];
   tests: TestHint[];
   generate: boolean;
+  wiringTest?: string;
 };
 
 export type ScaffoldRefusal = { refused: string[] };

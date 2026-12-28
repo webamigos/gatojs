@@ -1126,7 +1126,7 @@ describe("usage of new mcp-tool", () => {
   it("gato new --help names the kind", async () => {
     const outcome = await run(["--help"]);
     expect(outcome.stderr).toBe(
-      "Specify what to create: feature, model, page, query, command, mcp-tool\n",
+      "Specify what to create: feature, model, page, query, command, mcp-tool, workflow\n",
     );
   });
 

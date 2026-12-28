@@ -1,4 +1,4 @@
-import { withoutText } from "../source-text.js";
+import { withCommentsAsSpaces, withoutText } from "../source-text.js";
 import { firstFitting } from "./print-width.js";
 
 export type NamedImport = { name: string; from: string };
@@ -9,8 +9,9 @@ export const ID_SCHEMA_IMPORT: NamedImport = {
   from: "@/shared/lib/ids",
 };
 
-const LEADING_IMPORTS = /^(?:import\s[^;]*;[^\n]*\n)*/;
-const IMPORT_STATEMENT = /^import\s+([^;"]*?)\s*from\s*("+);/gm;
+const LEADING_IMPORTS =
+  /^(?:\s*(?=import\s))?(?:import\s+(?:[^;"=(]*?\bfrom\s*)?"+(?:\s*with\s*\{[^}]*\})?[^\n]*\n)*/;
+const IMPORT_STATEMENT = /^import\s+([^;"]*?)\s*from\s*("+)/gm;
 const NAMED_SPECIFIERS = /\{([^}]*)\}/;
 
 function rowTypeBlock(model: string): string {
@@ -71,7 +72,7 @@ function bindsValue(clause: string, { name, from }: NamedImport): boolean {
 export function importsName(source: string, wanted: NamedImport): boolean {
   return [...withoutText(source).matchAll(IMPORT_STATEMENT)].some(
     ({ index, 0: statement, 1: clause, 2: path }) => {
-      const pathEnd = index + statement.length - ";".length;
+      const pathEnd = index + statement.length;
       const from = source.slice(pathEnd - path.length + 1, pathEnd - 1);
       return from === wanted.from && bindsValue(clause, wanted);
     },
@@ -85,10 +86,9 @@ export function withImports(
   const missing = imports
     .filter((entry) => !importsName(source, entry))
     .map((entry) => `${importLine(entry)}\n`);
-  return source.replace(
-    LEADING_IMPORTS,
-    (existing) => `${existing}${missing.join("")}`,
-  );
+  const end =
+    LEADING_IMPORTS.exec(withCommentsAsSpaces(source))?.[0].length ?? 0;
+  return `${source.slice(0, end)}${missing.join("")}${source.slice(end)}`;
 }
 
 export function addInputSchema(

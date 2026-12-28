@@ -62,7 +62,10 @@ import {
   createInvoiceWorld,
   type InvoiceWorld,
 } from "../../../__tests__/invoice-world-fixture";
-import { settingEvents } from "../../../__tests__/mail-setting-fixture";
+import {
+  settingEvents,
+  settingQueue,
+} from "../../../__tests__/mail-setting-fixture";
 import { requestLocale } from "../../../__tests__/request-intl-fixture";
 import { probe } from "../../../__tests__/requests-module-fixture";
 import { contextOf } from "../../../__tests__/transition-world-fixture";
@@ -77,6 +80,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(NOW) });
   probe.reset();
   settingEvents.length = 0;
+  settingQueue.isDown = false;
   requestLocale.value = "en";
   world = await createInvoiceWorld();
 });
@@ -135,6 +139,34 @@ describe("the switch of the mail", () => {
         payload: { enabled: false },
       },
     ]);
+  });
+
+  it("has one event for each real change, and none when it stays as it is", async () => {
+    signInTo(world.head);
+
+    for (const enabled of [true, true, false, false, true, true, false]) {
+      expect(await setWaitingMailCommand({ enabled })).toMatchObject({
+        success: true,
+      });
+    }
+
+    expect(settingEvents.map(({ payload }) => payload)).toEqual([
+      { enabled: false },
+      { enabled: true },
+      { enabled: false },
+    ]);
+  });
+
+  it("is not saved when the job of a subscriber cannot be queued", async () => {
+    signInTo(world.head);
+    settingQueue.isDown = true;
+
+    expect(await setWaitingMailCommand({ enabled: false })).toMatchObject({
+      success: false,
+      code: "workflows.mail-setting-failed",
+    });
+
+    await expectNothingChanged();
   });
 
   it("keeps one row after it was changed several times", async () => {

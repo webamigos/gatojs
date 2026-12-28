@@ -287,6 +287,7 @@ describe("the length of the mail", () => {
     expect(mail.text).not.toContain("i jeszcze");
     expect(mail.text).not.toContain("Może być ich więcej");
     expect(mail.text).not.toContain(INCOMPLETE);
+    expect(mail.html).not.toMatch(/<p[^>]*><\/p>/);
   });
 
   it.each([
@@ -468,6 +469,26 @@ describe("a long name of a record", () => {
     const label = await mailedLabel(`${"x".repeat(198)}😀${"y".repeat(20)}`);
 
     expect([`${"x".repeat(198)}…`, `${"x".repeat(198)}😀…`]).toContain(label);
+  });
+
+  it("keeps a whole emoji that is before the cut", async () => {
+    expect(await mailedLabel(`${"x".repeat(100)}😀${"x".repeat(200)}`)).toBe(
+      `${"x".repeat(100)}😀${"x".repeat(97)}…`,
+    );
+  });
+
+  it("can break anywhere, so it does not make the mail wider than a phone", async () => {
+    named("x".repeat(150));
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+
+    const { html } = await mailToHead();
+
+    expect(html.match(/<a [^>]*\/invoices\/[^>]*>/)?.[0]).toContain(
+      "overflow-wrap:anywhere",
+    );
   });
 
   it("does not stop a mail with ten names of 2,500 two-byte characters", async () => {

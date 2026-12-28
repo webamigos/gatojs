@@ -707,7 +707,98 @@ describe("records that could not be read", () => {
   );
 });
 
+describe("the work of a run", () => {
+  const askedFor: (string | null)[] = [];
+
+  beforeEach(() => {
+    askedFor.length = 0;
+    registerOnly({
+      invoices: [
+        invoices({
+          where: ({ userId }) => {
+            askedFor.push(userId);
+            return {};
+          },
+        }),
+      ],
+    });
+  });
+
+  it("reads no records for a person who turned the mail off", async () => {
+    await onlyMembers(world.head, world.head2);
+    await saveSetting(world.head, {
+      enabled: false,
+      lastSentAt: "2027-02-01T06:59:00.000Z",
+    });
+    await submit("500");
+
+    expect(await run(TUESDAY)).toEqual({ sent: 1 });
+
+    expect(askedFor).toEqual([world.head2.userId]);
+    expect(await recipients()).toEqual(["head2@example.com"]);
+    expect(await lastSentOf(world.head)).toBe("2027-02-01T06:59:00.000Z");
+  });
+
+  it("goes through the members in the order of their ids, not of their rows", async () => {
+    await onlyMembers();
+    for (const [id, { userId }] of [
+      ["0190a000-0000-7000-8000-000000000003", world.head],
+      ["0190a000-0000-7000-8000-000000000001", world.head2],
+      ["0190a000-0000-7000-8000-000000000002", world.ola],
+    ] as const) {
+      await prisma.member.create({
+        data: { id, organizationId: world.orgA, userId, role: "head" },
+      });
+    }
+
+    await run(TUESDAY);
+
+    expect(askedFor).toEqual([
+      world.head2.userId,
+      world.ola.userId,
+      world.head.userId,
+    ]);
+  });
+
+  it("ends between two people when the worker stops, and the next run goes on", async () => {
+    await onlyMembers(world.head, world.head2);
+    await submit("500");
+    const worker = new AbortController();
+    mailQueue.beforeMail = async () => {
+      worker.abort(new Error("the worker stops"));
+    };
+
+    await expect(
+      runDigest({
+        organizationId: world.orgA,
+        at: TUESDAY,
+        signal: worker.signal,
+      }),
+    ).rejects.toThrow("the worker stops");
+
+    const before = await recipients();
+    expect(before).toHaveLength(1);
+    mailQueue.reset();
+    const after = await mailedAt(WEDNESDAY);
+    expect(after).toHaveLength(1);
+    expect([...before, ...after].toSorted()).toEqual([
+      "head2@example.com",
+      "head@example.com",
+    ]);
+  });
+});
+
 describe("a failure for one person", () => {
+  it("ends the job with the number of failed and of all mails", async () => {
+    await onlyMembers(world.head, world.head2, world.ola);
+    await submit("500");
+    mailQueue.failsFor.add("head@example.com");
+
+    await expect(run(TUESDAY)).rejects.toMatchObject({
+      message: "1 of 3 waiting digests were not sent",
+    });
+  });
+
   it.each([
     ["head@example.com", () => world.head],
     ["ola@example.com", () => world.ola],
@@ -847,6 +938,7 @@ describe("the log of a run", () => {
       expect(entries).toHaveLength(1);
       expect(entries[0]).toMatchObject({
         level: "error",
+        message: "A waiting digest was not sent",
         attributes: {
           userId: world.head.userId,
           err: "DigestNotQueuedError",
@@ -897,6 +989,7 @@ describe("the log of a run", () => {
       expect(entriesWith("WORKFLOW_DIGEST_LIMIT_REACHED")).toMatchObject([
         {
           level: "warn",
+          message: "The records that were read leave nothing for a person",
           attributes: {
             organizationId: world.orgA,
             userId: world.head.userId,

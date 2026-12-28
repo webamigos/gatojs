@@ -115,6 +115,7 @@ describe("a record that cannot be checked or described", () => {
         }),
       },
       { code: "WORKFLOW_WAITING_RECORD_FAILED", err: "RangeError" },
+      "A waiting record is left out, because its check failed",
     ],
     [
       "needs names a permission that is not declared",
@@ -124,6 +125,7 @@ describe("a record that cannot be checked or described", () => {
         ]),
       },
       { code: "WORKFLOW_WAITING_RECORD_FAILED", err: "UnknownPermissionError" },
+      "A waiting record is left out, because its check failed",
     ],
     [
       "needs throws",
@@ -137,6 +139,7 @@ describe("a record that cannot be checked or described", () => {
         transition: "approve",
         err: "RangeError",
       },
+      "An approval is hidden, because its needs is broken",
     ],
     [
       "describe throws",
@@ -147,10 +150,11 @@ describe("a record that cannot be checked or described", () => {
             : { label: `FV ${role}`, href: `/invoices/${id}` },
       },
       { code: "WORKFLOW_DESCRIBE_FAILED", err: "RangeError" },
+      "A waiting record is left out, because describe failed",
     ],
-  ] satisfies [string, Parameters<typeof invoices>[0], object][])(
+  ] satisfies [string, Parameters<typeof invoices>[0], object, string][])(
     "is left out and logged once when %s, and the list says that it is not complete",
-    async (_name, registration, attributes) => {
+    async (_name, registration, attributes, message) => {
       register(registration);
 
       expect(await waitingFor(world.ola)).toMatchObject({
@@ -161,6 +165,7 @@ describe("a record that cannot be checked or described", () => {
       expect(logs.records).toHaveLength(1);
       expect(logs.records[0]).toMatchObject({
         level: "error",
+        message,
         attributes: {
           ...attributes,
           workflow: "invoices.invoice",
@@ -231,6 +236,7 @@ describe("a workflow whose records cannot be asked for", () => {
       expect(logs.records).toHaveLength(1);
       expect(logs.records[0]).toMatchObject({
         level: "error",
+        message: "A workflow is left out of the waiting list",
         attributes: {
           code: "WORKFLOW_WAITING_FAILED",
           workflow: "invoices.invoice",
