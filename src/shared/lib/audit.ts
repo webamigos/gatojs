@@ -5,6 +5,7 @@ import type { UserDomainEvent } from "@/shared/lib/events/define-events";
 import { collectAudit, currentImport } from "@/shared/lib/import/import-scope";
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import { logger } from "@/shared/lib/logger";
+import { storableData } from "@/shared/lib/storable-data";
 
 export type AuditChannel = "WEB" | "API" | "SYSTEM" | "MCP";
 
@@ -115,13 +116,21 @@ function withDefaultOrigin(event: AuditEvent): AuditEvent {
     : { ...event, ...origin };
 }
 
+function withStorableData(event: AuditEvent): AuditEvent {
+  const oldData = storableData(event.oldData);
+  const newData = storableData(event.newData);
+  return Object.is(oldData, event.oldData) && Object.is(newData, event.newData)
+    ? event
+    : { ...event, oldData, newData };
+}
+
 async function writeToSinks(
   event: AuditEvent,
   sinks: readonly AuditSink[],
 ): Promise<void> {
   for (const sink of sinks) {
     try {
-      await sink(event);
+      await sink(withStorableData(event));
     } catch (error) {
       logger.error("trackAudit failed", {
         action: event.action,

@@ -58,6 +58,56 @@ describe("writeAuditLog na prawdziwej bazie", () => {
     );
   });
 
+  it("trackAudit stores any text in the metadata of an organization event", async () => {
+    await trackAudit({
+      organizationId: world.orgA.id,
+      actorUserId: world.alice.id,
+      action: "record.archived",
+      entityType: "contracts.contract",
+      oldData: { "note\u0000": ["a\udc00b"] },
+      newData: { reason: "x\ud800", detail: { text: "Sold \u{1f600}\u0000" } },
+    });
+
+    expect(
+      await prisma.auditLog.findMany({
+        where: { organizationId: world.orgA.id },
+        select: { action: true, oldData: true, newData: true },
+      }),
+    ).toEqual([
+      {
+        action: "record.archived",
+        oldData: { "note\ufffd": ["a\ufffdb"] },
+        newData: {
+          reason: "x\ufffd",
+          detail: { text: "Sold \u{1f600}\ufffd" },
+        },
+      },
+    ]);
+  });
+
+  it("trackAudit stores any text in the metadata of an account event", async () => {
+    await trackAudit({
+      organizationId: null,
+      subjectUserId: world.alice.id,
+      actorUserId: world.alice.id,
+      action: "account.name-changed",
+      oldData: { name: "Alice\u0000" },
+      newData: { name: "Alice\ud800" },
+    });
+
+    expect(
+      await prisma.accountAuditLog.findMany({
+        select: { action: true, oldData: true, newData: true },
+      }),
+    ).toEqual([
+      {
+        action: "account.name-changed",
+        oldData: { name: "Alice\ufffd" },
+        newData: { name: "Alice\ufffd" },
+      },
+    ]);
+  });
+
   it("zapisuje wiersz w organizacji z zdarzenia, a organizacja B go nie widzi", async () => {
     await writeAuditLog({
       organizationId: world.orgA.id,
