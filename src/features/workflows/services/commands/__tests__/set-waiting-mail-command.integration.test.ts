@@ -30,7 +30,9 @@ vi.mock(
 );
 vi.mock("@/i18n/routing", () => ({
   redirect: ({ href }: { href: string }) => {
-    throw new Error(`NEXT_REDIRECT ${href}`);
+    throw Object.assign(new Error(`NEXT_REDIRECT ${href}`), {
+      digest: `NEXT_REDIRECT;replace;${href};307;`,
+    });
   },
 }));
 vi.mock("@/shared/lib/auth", async () => {

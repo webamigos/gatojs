@@ -7,5 +7,5 @@ export async function takeMails(): Promise<QueuedMail[]> {
   await prisma.verification.deleteMany({ where });
   return rows
     .map(({ value }) => JSON.parse(value) as QueuedMail)
-    .toSorted((one, other) => one.to.localeCompare(other.to));
+    .toSorted((one, other) => (one.to < other.to ? -1 : 1));
 }

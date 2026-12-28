@@ -2,20 +2,6 @@ import type { ComponentProps } from "react";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectState } from "@/features/workflows/__tests__/mail-switch-page-fixture";
 
-const { project } = vi.hoisted(() => ({
-  project: { hasJobRuntime: true, schedule: undefined } as ProjectState,
-}));
-
-vi.mock("@/gato.config", async () => {
-  const { projectConfig } =
-    await import("@/features/workflows/__tests__/mail-switch-page-fixture");
-  return { default: projectConfig(project) };
-});
-vi.mock("@/server-registry.generated", async () => {
-  const { switchRegistry } =
-    await import("@/features/workflows/__tests__/mail-switch-page-fixture");
-  return switchRegistry(project);
-});
 vi.mock("@/modules.data.generated", async () => {
   const { waitingModules } =
     await import("@/features/workflows/__tests__/waiting-access-fixture");
@@ -23,12 +9,6 @@ vi.mock("@/modules.data.generated", async () => {
 });
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
-vi.mock(
-  "next-intl/server",
-  async () =>
-    (await import("@/features/workflows/__tests__/waiting-session-fixture"))
-      .waitingIntl,
-);
 vi.mock("@/i18n/routing", async () => {
   const { createElement: element } = await import("react");
   return {
@@ -39,12 +19,6 @@ vi.mock("@/i18n/routing", async () => {
     Link: (props: ComponentProps<"a">) => element("a", props),
   };
 });
-vi.mock("@/shared/lib/auth", async () => {
-  const { probe } =
-    await import("@/features/workflows/__tests__/requests-module-fixture");
-  return { auth: { api: { getSession: async () => probe.session } } };
-});
-
 import {
   createInvoiceWorld,
   type InvoiceWorld,
@@ -67,14 +41,39 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-// WHY: the app reads its config once, at the start, so each state of the project loads the page anew.
+// WHY: the app reads its config once, at the start, so each state of the project loads the page anew;
+// vitest keeps the result of a mock factory after resetModules, so these mocks are registered again.
+function mockProject(state: ProjectState): void {
+  vi.doMock("@/gato.config", async () => {
+    const { projectConfig } =
+      await import("@/features/workflows/__tests__/mail-switch-page-fixture");
+    return { default: projectConfig(state) };
+  });
+  vi.doMock("@/server-registry.generated", async () => {
+    const { switchRegistry } =
+      await import("@/features/workflows/__tests__/mail-switch-page-fixture");
+    return switchRegistry(state);
+  });
+  vi.doMock(
+    "next-intl/server",
+    async () =>
+      (await import("@/features/workflows/__tests__/waiting-session-fixture"))
+        .waitingIntl,
+  );
+  vi.doMock("@/shared/lib/auth", async () => {
+    const { probe } =
+      await import("@/features/workflows/__tests__/requests-module-fixture");
+    return { auth: { api: { getSession: async () => probe.session } } };
+  });
+}
+
 async function openPage(
   state: ProjectState,
   person: Pick<OrgContext, "userId" | "organizationId"> = world.head,
   { role = "user", locale = "en" }: { role?: string; locale?: TestLocale } = {},
 ) {
   vi.resetModules();
-  Object.assign(project, state);
+  mockProject(state);
   const { requestLocale } =
     await import("@/features/workflows/__tests__/request-intl-fixture");
   requestLocale.value = locale;

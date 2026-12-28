@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   afterAll,
   afterEach,
@@ -620,11 +621,13 @@ describe("two runs", () => {
       await saveSetting(world.head, { enabled: true, lastSentAt });
     }
     await submit("100");
+    const outsideTheJob = AsyncLocalStorage.snapshot();
     let second: Promise<{ sent: number }> | undefined;
     mailQueue.beforeMail = async () => {
       mailQueue.beforeMail = async () => undefined;
-      second = run(TUESDAY);
-      await untilWaitingOrSettled(second);
+      const started = run(TUESDAY);
+      second = started;
+      await outsideTheJob(() => untilWaitingOrSettled(started));
     };
 
     const first = await run(TUESDAY);
