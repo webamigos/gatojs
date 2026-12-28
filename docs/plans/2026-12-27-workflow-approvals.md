@@ -31,14 +31,15 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | T2 | The approval engine | T1 | L | done |
 | T3 | Reads and screens: menu, badge note, history | T2 | M | done |
 | T4 | Fixture with approvals, browser test, ADR, release | T3 | M | done |
-| T5 | File kind `workflows.ts` and the registration | T1 | M | todo |
-| T6 | "Waiting for me": query and page | T3, T5 | M | todo |
+| T5 | File kind `workflows.ts` and the registration | T1 | M | done |
+| T6 | "Waiting for me": query and page | T3, T5 | M | done |
 | T7 | Digest with reminders, personal switch | T6 | L | todo |
 | T8 | Automatic transition | T5 | M | todo |
 | T9 | `npx gato new workflow` | T5 | L | todo |
 | T10 | Generated project, documentation, release | T4, T7, T8, T9, T12 | M | todo |
 | T11 | Engine: `input`, `check`, imported history | T2 | L | todo |
 | T12 | Screens: fields in the dialog, kept values, imported rows | T3, T11 | M | todo |
+| T13 | Trial: a short `AGENTS.md` inside the module | T11 | S | todo |
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
@@ -48,6 +49,7 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | 4 | T4, T12, T6 | T12 and T4 need T3. T6 needs the screens of T3 |
 | 5 | T7 | |
 | 6 | T10 | |
+| any, after T11 | T13 | Does not block T10 or a release |
 
 The archive plan of the same day changes the same fixture (`requests-module`), the scaffold templates and `gato-cli`. Whoever merges second rebuilds the CLI bundle and takes the next version number. Neither plan needs code of the other.
 
@@ -730,6 +732,40 @@ Seams:
 - Values cleared after a refusal; empty text sent as `""`; the local check skipped.
 - Kept values shown without the check of the organization; the date formatted in the timezone of the server.
 - The person who ran the import shown as the author.
+
+## T13. Trial: a short `AGENTS.md` inside the module
+
+**Branch** `docs/workflows-agents-file` · Depends on: T11, so that the functions the file names no longer change · Status: todo · S
+
+**Why.** An agent that works on a record with a workflow can make mistakes that the code does not show: it writes the status with a plain update, or forgets `startWorkflow`. `EXTENSION_POINTS.md` lists what a module has, not what to avoid, and the main `AGENTS.md` has no room left. A file for each module costs time to keep true, and an outdated one is worse than none. So we try one module and measure before we decide about the others.
+
+**What.**
+
+- `src/features/workflows/AGENTS.md`, at most 40 lines: what the module is for, what not to do, which file to open first, and a link to https://docs.gatojs.com. No lists that `EXTENSION_POINTS.md` already has.
+- `src/features/workflows/CLAUDE.md` with one line, `@AGENTS.md`, because Claude Code reads that name.
+- Both belong to the module, so `gato add` and `gato update` bring them to a project.
+
+**Rules the file must have.**
+
+- A status changes only through a transition. A plain update leaves no history and skips approvals.
+- The create command calls `startWorkflow`, the delete command calls `deleteStatusHistory`.
+- Two workflows on one status field each need a `where`.
+- A workflow is registered in `workflows.ts`, otherwise it is missing on "Waiting for me", in the digest and in the automatic transition.
+
+### Behaviors
+
+1. The file has 41 lines → the test fails and names the limit.
+2. The file names a path that does not exist, or a function that the module does not export → the test fails and names it.
+3. `gato add workflows` in a project → both files are there. `gato update` → an unchanged file is updated.
+
+### The measurement
+
+1. Take three tasks in a generated project, written before the file exists: add a status to a workflow, create records from an import, delete a record that has a history.
+2. Run each task three times with the file and three times without it, each time with a fresh agent and the same prompt and model.
+3. Count broken rules from the list above, failed tests at the first `npm run verify`, and tokens used. Someone who does not know which runs had the file does the counting.
+4. Write the numbers under this task. 18 runs show a large difference, not a small one.
+
+**Decision.** Clearly fewer broken rules with the file → propose the same for `webhooks`, `jobs`, `uploads` and `mcp`, each as its own task. No clear difference → remove the file and write the reason here. The owner decides.
 
 ## Versions
 
