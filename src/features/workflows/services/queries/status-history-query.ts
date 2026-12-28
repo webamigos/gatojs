@@ -12,6 +12,7 @@ import { keptValueTexts } from "../kept-value-texts";
 import { findRecordKey } from "../status-model";
 
 const MAX_ROWS = 100;
+const IMPORT_SOURCE = "import";
 
 type ChangeAuthor = Pick<StatusChange, "source" | "serviceMode"> & {
   actor: { name: string } | null;
@@ -61,6 +62,7 @@ export async function getStatusHistoryQuery(
       serviceMode: true,
       impersonatedBy: true,
       keptValues: true,
+      importedAuthor: true,
       actor: { select: { name: true } },
     },
   });
@@ -75,13 +77,24 @@ export async function getStatusHistoryQuery(
           impersonatedBy,
           actor,
           keptValues,
+          importedAuthor,
           ...change
         }) => {
           const values = textsOf({ transition: change.transition, keptValues });
+          const origin =
+            source === IMPORT_SOURCE
+              ? {
+                  actor: { kind: "system" } as const,
+                  support: false,
+                  imported: { author: importedAuthor },
+                }
+              : {
+                  actor: actorOf({ source, serviceMode, actor }),
+                  support: serviceMode || impersonatedBy !== null,
+                };
           return {
             ...change,
-            actor: actorOf({ source, serviceMode, actor }),
-            support: serviceMode || impersonatedBy !== null,
+            ...origin,
             ...(values.length > 0 && { values }),
           };
         },

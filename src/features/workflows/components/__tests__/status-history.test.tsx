@@ -424,6 +424,81 @@ describe("the actor of a row", () => {
   );
 });
 
+describe("an imported row", () => {
+  const imported: Partial<StatusHistoryRow> = {
+    actor: { kind: "system" },
+    createdAt: new Date("2020-01-05T15:00:00.000Z"),
+    imported: { author: "J. Smith" },
+  };
+
+  it.each([
+    ["en", "Imported", "1/5/20, 10:00 AM"],
+    ["pl", "Import", "5.01.2020, 10:00"],
+  ] as const)(
+    "shows in %s the old author, the badge %s and the old date",
+    async (locale, badge, date) => {
+      state.locale = locale;
+
+      const row = await renderRow(imported);
+
+      expect(within(row).getByText("J. Smith")).toBeInTheDocument();
+      expect(within(row).getByText(badge)).toHaveAttribute(
+        "data-slot",
+        "badge",
+      );
+      expect(row.querySelector("time")).toHaveTextContent(date);
+      expect(row).not.toHaveTextContent("System");
+      expect(row).toHaveTextContent("Duplicate");
+    },
+  );
+
+  it.each([
+    ["en", "Unknown author"],
+    ["pl", "Nieznany autor"],
+  ] as const)(
+    "says in %s that the author is not known: %s",
+    async (locale, text) => {
+      state.locale = locale;
+
+      const row = await renderRow({ ...imported, imported: { author: null } });
+
+      expect(within(row).getByText(text)).toBeInTheDocument();
+      expect(row).not.toHaveTextContent("System");
+      expect(emptyElementsOf(row)).toEqual([]);
+    },
+  );
+
+  it("shows markup in the name of the author as text", async () => {
+    const row = await renderRow({
+      ...imported,
+      imported: { author: "<b>J. Smith</b>" },
+    });
+
+    expect(row).toHaveTextContent("<b>J. Smith</b>");
+    expect(row.querySelector("b")).toBeNull();
+  });
+
+  it("does not mark the next row, which was made in the app", async () => {
+    store({
+      rows: [
+        cancelled,
+        {
+          ...cancelled,
+          ...imported,
+          id: "01a27925-0900-7000-8000-0000000000e0",
+        },
+      ],
+    });
+
+    const { container } = await renderHistory();
+    const [native, old] = rowsOf(container);
+
+    expect(native).toHaveTextContent("Anna");
+    expect(native).not.toHaveTextContent("Imported");
+    expect(old).toHaveTextContent("Imported");
+  });
+});
+
 describe("the list of changes", () => {
   it("keeps the order of the query", async () => {
     store({

@@ -294,6 +294,36 @@ describe("a change made by support", () => {
   });
 });
 
+describe("an imported row", () => {
+  it.each(["J. Smith", null])(
+    "has the author %j as text and does not say who ran the import",
+    async (author) => {
+      await add({
+        source: "import",
+        importedAuthor: author,
+        createdAt: new Date("2020-01-05T00:00:00.000Z"),
+      });
+
+      const row = await onlyRow();
+
+      expect(row).toStrictEqual({
+        id: expect.any(String),
+        transition: null,
+        fromStatus: null,
+        toStatus: "submitted",
+        reason: null,
+        createdAt: new Date("2020-01-05T00:00:00.000Z"),
+        actor: { kind: "system" },
+        support: false,
+        imported: { author },
+      });
+      const text = JSON.stringify(row);
+      expect(text).not.toContain("Anna");
+      expect(text).not.toContain(world.anna);
+    },
+  );
+});
+
 describe("the length and the order of a history", () => {
   it("is newest first, also when the rows were written in another order", async () => {
     await add({
