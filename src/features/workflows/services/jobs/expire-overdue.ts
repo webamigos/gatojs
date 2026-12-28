@@ -34,13 +34,17 @@ const CODES_OF_A_CHANGED_RECORD: readonly (string | undefined)[] = [
 interface OverdueSearch {
   entry: RegisteredWorkflow;
   transition: AutomaticTransition;
-  sinceBefore: Date;
   filter: WaitingFilter;
 }
 
-type Outcome = "expired" | "refused" | "failed" | "changed";
+type Result = "expired" | "refused" | "failed" | "changed";
 
-type Tally = Record<Outcome, number>;
+interface Outcome {
+  result: Result;
+  refusalCode?: string;
+}
+
+type Tally = Record<Result, number>;
 
 function emptyTally(): Tally {
   return { expired: 0, refused: 0, failed: 0, changed: 0 };
@@ -63,7 +67,6 @@ function overdueSearches(
     return {
       entry,
       transition,
-      sinceBefore,
       filter: { organizationId, statuses: [transition.from], narrowedBy },
     };
   });
@@ -113,7 +116,7 @@ async function moveOn(
   search: OverdueSearch,
   recordId: string,
 ): Promise<Outcome> {
-  const { entry, transition, sinceBefore } = search;
+  const { entry, transition, filter } = search;
   const { name, from } = transition;
   try {
     await commitTransition(
@@ -121,17 +124,17 @@ async function moveOn(
       job,
       { recordId, transition: name, from },
       announceIn(job, entry),
-      { sinceBefore },
+      { narrowedBy: filter.narrowedBy },
     );
-    return "expired";
+    return { result: "expired" };
   } catch (error) {
     if (!(error instanceof DomainError)) {
       throw error;
     }
     const mayHaveChanged = CODES_OF_A_CHANGED_RECORD.includes(error.code);
     return mayHaveChanged && !(await isStillOverdue(search, recordId))
-      ? "changed"
-      : "refused";
+      ? { result: "changed" }
+      : { result: "refused", refusalCode: error.code };
   }
 }
 
@@ -153,7 +156,8 @@ function logFailure(
 function logRefused(
   { log, organizationId }: OrganizationJobContext,
   { workflow }: RegisteredWorkflow,
-  { refused }: Tally,
+  refused: number,
+  codes: ReadonlySet<string>,
 ): void {
   if (refused > 0) {
     log.info("Overdue records refused the automatic transition", {
@@ -161,6 +165,7 @@ function logRefused(
       workflow: workflow.key,
       organizationId,
       refused,
+      codes: [...codes].toSorted(),
     });
   }
 }
@@ -174,7 +179,7 @@ async function expireRecord(
     return await moveOn(job, search, recordId);
   } catch (error) {
     logFailure(job, search.entry, error, { recordId });
-    return "failed";
+    return { result: "failed" };
   }
 }
 
@@ -184,11 +189,20 @@ async function expireInWorkflow(
   now: Date,
 ): Promise<Tally> {
   const tally = emptyTally();
+  const refusalCodes = new Set<string>();
   try {
     for (const search of overdueSearches(job, entry, now)) {
       for await (const recordId of overdueIds(search)) {
         job.signal.throwIfAborted();
-        tally[await expireRecord(job, search, recordId)] += 1;
+        const { result, refusalCode } = await expireRecord(
+          job,
+          search,
+          recordId,
+        );
+        tally[result] += 1;
+        if (refusalCode !== undefined) {
+          refusalCodes.add(refusalCode);
+        }
       }
     }
   } catch (error) {
@@ -196,7 +210,7 @@ async function expireInWorkflow(
     logFailure(job, entry, error);
     tally.failed += 1;
   } finally {
-    logRefused(job, entry, tally);
+    logRefused(job, entry, tally.refused, refusalCodes);
   }
   return tally;
 }

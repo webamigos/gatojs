@@ -30,16 +30,14 @@ export interface WaitingFilter {
   narrowedBy: object[];
 }
 
-type SinceCondition = Readonly<Record<string, { lt: Date }>>;
-
 type StatusCondition = RecordKey &
-  Readonly<Record<string, string | DateRange | SinceCondition[]>>;
+  Readonly<Record<string, string | DateRange | object[]>>;
 
 interface StatusMove {
   from: string;
   to: string;
   before: RecordFields;
-  sinceBefore?: Date;
+  narrowedBy?: object[];
 }
 
 interface StatusDelegate {
@@ -181,20 +179,11 @@ function stillWaitingSince(
     : { [since]: sameMillisecond(before[since] as Date) };
 }
 
-function overdueSince(
-  { since }: WorkflowColumn,
-  sinceBefore: Date | undefined,
-): { AND?: SinceCondition[] } {
-  return sinceBefore === undefined
-    ? {}
-    : { AND: [{ [since as string]: { lt: sinceBefore } }] };
-}
-
 export async function moveStatus(
   tx: WorkflowTransaction,
   column: WorkflowColumn,
   { id, organizationId }: RecordKey,
-  { from, to, before, sinceBefore }: StatusMove,
+  { from, to, before, narrowedBy }: StatusMove,
 ): Promise<boolean> {
   const { count } = await delegateOf(tx, column).updateMany({
     where: {
@@ -202,7 +191,7 @@ export async function moveStatus(
       organizationId,
       [column.field]: from,
       ...stillWaitingSince(column, before),
-      ...overdueSince(column, sinceBefore),
+      ...(narrowedBy !== undefined && { AND: narrowedBy }),
     },
     data: { [column.field]: to, ...waitingFromNow(column) },
   });

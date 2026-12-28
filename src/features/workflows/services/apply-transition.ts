@@ -30,7 +30,7 @@ export interface AppliedTransition {
 
 // WHY: apart from TransitionInput, because that one comes from the browser.
 export interface TransitionCondition {
-  sinceBefore?: Date;
+  narrowedBy?: object[];
 }
 
 const ordinaryChange: AcceptedApproval = { approval: {}, changesStatus: true };
@@ -80,7 +80,7 @@ async function moveRecord(
   actor: TransitionActor,
   key: RecordKey,
   input: TransitionInput,
-  { sinceBefore }: TransitionCondition,
+  { narrowedBy }: TransitionCondition,
 ): Promise<void> {
   const { from } = input;
   // WHY: the update below sets the since and @updatedAt fields, so refuse would see the time of
@@ -92,7 +92,7 @@ async function moveRecord(
     from,
     to: transition.to,
     before,
-    sinceBefore,
+    narrowedBy,
   });
   const record = await readRecord(tx, workflow, key);
   if (!moved) {
