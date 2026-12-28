@@ -273,9 +273,9 @@ describe("records that refuse to expire", () => {
     ).toEqual({
       "invoices.invoice": {
         refused: 3,
-        codes: ["invoices.locked", "invoices.no-owner"],
+        codes: '["invoices.locked","invoices.no-owner"]',
       },
-      "requests.order": { refused: 1, codes: ["requests.kept"] },
+      "requests.order": { refused: 1, codes: '["requests.kept"]' },
     });
     expect(JSON.stringify(logs.records)).not.toMatch(SECRETS);
   });
@@ -298,7 +298,7 @@ describe("records that refuse to expire", () => {
 
     const entries = entriesWith("WORKFLOW_EXPIRE_REFUSED");
     expect(entries).toHaveLength(1);
-    expect(entries[0]?.attributes).toMatchObject({ refused: 1, codes: [] });
+    expect(entries[0]?.attributes).toMatchObject({ refused: 1, codes: "[]" });
     expect(JSON.stringify(logs.records)).not.toMatch(SECRETS);
   });
 

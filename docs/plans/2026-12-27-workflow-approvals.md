@@ -770,6 +770,7 @@ Seams:
 - The mail uses the default language of the project.
 - With two automatic transitions from one status, the one with fewer days always wins, also when it refuses, so the longer one never happens from that status.
 - A transition with `afterDays`, `permission: null` and no `refuse` can also be started by every member at any time.
+- When `where` filters on a related record, an edit of that related record that is saved while the job waits for the row lock is not seen, so the record still moves.
 - Lowering `remindAfterDays` skips the reminders whose day has already passed. These records stay on the page.
 - A person who is removed or suspended while the job runs can still get that mail.
 - With more than 10 records, the mail shows the oldest first, so a new record can be only in the number of the others.
