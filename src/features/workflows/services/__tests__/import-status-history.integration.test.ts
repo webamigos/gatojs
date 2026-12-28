@@ -78,6 +78,20 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+function aLongHistory(size: number): OldChange[] {
+  const start = Date.parse("2020-01-02T00:00:00.000Z");
+  return Array.from({ length: size }, (_, index) => {
+    const to = index % 2 === 0 ? "draft" : "submitted";
+    const from = index % 2 === 0 ? "submitted" : "draft";
+    return {
+      from: index === 0 ? null : from,
+      to,
+      at: new Date(start + index * 60_000),
+      author: null,
+    };
+  });
+}
+
 function storedRecord({ id, organizationId }: RequestRow) {
   return prisma.invitation.findFirstOrThrow({ where: { id, organizationId } });
 }
@@ -610,12 +624,213 @@ describe("a history that is not valid", () => {
       "approved",
       created({ reason: "late\ud800" }),
     ],
+    [
+      "with a date a millisecond before 1900",
+      "approved",
+      created({ at: new Date("1899-12-31T23:59:59.999Z") }),
+    ],
+    [
+      "with a date before the range of the database",
+      "approved",
+      created({ at: new Date(-8e15) }),
+    ],
+    [
+      "with a transition that does not start from the change's status",
+      "approved",
+      [
+        oldChange(null, "draft", "2020-01-02"),
+        oldChange("draft", "approved", "2020-01-03", { transition: "approve" }),
+      ],
+    ],
+    [
+      "with a transition that does not lead to the change's status",
+      "paid",
+      [
+        oldChange(null, "draft", "2020-01-02"),
+        oldChange("draft", "submitted", "2020-01-03"),
+        oldChange("submitted", "paid", "2020-01-04", { transition: "approve" }),
+      ],
+    ],
+    [
+      "with a transition named for the creation of the record",
+      "approved",
+      created({ transition: "approve" }),
+    ],
+    ["with 1,001 changes", "draft", aLongHistory(1_001)],
+    [
+      "with an author that has a new line",
+      "approved",
+      created({ author: "A.\nJones" }),
+    ],
+    [
+      "with an author that has a right-to-left override",
+      "approved",
+      created({ author: "A. Jones\u202Eevil" }),
+    ],
+    [
+      "with a reason that has a right-to-left isolate",
+      "approved",
+      created({ reason: "Late\u2067paid" }),
+    ],
   ])("is refused %s, and no row is saved", async (_what, status, changes) => {
     const record = await createInvoice(world.anna, "700", status);
 
     expect(await importOutcome(record, { changes })).toBe(
       "workflows.import-invalid",
     );
+    expect(await changesIn(world.orgA)).toEqual([]);
+  });
+});
+
+describe("the limits of an imported history", () => {
+  it("can start on 1900-01-01 at midnight UTC", async () => {
+    await importInJob(invoice, {
+      changes: [oldChange(null, "approved", "1900-01-01T00:00:00.000Z")],
+    });
+
+    expect(await changesIn(world.orgA)).toMatchObject([
+      { toStatus: "approved", createdAt: new Date("1900-01-01T00:00:00.000Z") },
+    ]);
+  });
+
+  it("checks the given dates against this moment, not the ones moved by a millisecond", async () => {
+    await importInJob(invoice, {
+      changes: [
+        oldChange(null, "draft", "2027-03-10T10:00:00.000Z"),
+        oldChange("draft", "submitted", "2027-03-10T10:00:00.000Z"),
+        oldChange("submitted", "approved", "2027-03-10T10:00:00.000Z"),
+      ],
+    });
+
+    expect(await changesIn(world.orgA)).toMatchObject([
+      { toStatus: "draft", createdAt: new Date("2027-03-10T10:00:00.000Z") },
+      {
+        toStatus: "submitted",
+        createdAt: new Date("2027-03-10T10:00:00.001Z"),
+      },
+      {
+        toStatus: "approved",
+        createdAt: new Date("2027-03-10T10:00:00.002Z"),
+      },
+    ]);
+  });
+
+  it("moves equal dates a millisecond before this moment past it", async () => {
+    await importInJob(invoice, {
+      changes: [
+        oldChange(null, "draft", "2027-03-10T09:59:59.999Z"),
+        oldChange("draft", "submitted", "2027-03-10T09:59:59.999Z"),
+        oldChange("submitted", "approved", "2027-03-10T09:59:59.999Z"),
+      ],
+    });
+
+    expect(await changesIn(world.orgA)).toMatchObject([
+      { toStatus: "draft", createdAt: new Date("2027-03-10T09:59:59.999Z") },
+      {
+        toStatus: "submitted",
+        createdAt: new Date("2027-03-10T10:00:00.000Z"),
+      },
+      {
+        toStatus: "approved",
+        createdAt: new Date("2027-03-10T10:00:00.001Z"),
+      },
+    ]);
+  });
+
+  it("still refuses a given date after this moment that follows equal ones", async () => {
+    const record = await createInvoice(world.anna, "700", "approved");
+
+    expect(
+      await importOutcome(record, {
+        changes: [
+          oldChange(null, "draft", "2027-03-10T10:00:00.000Z"),
+          oldChange("draft", "submitted", "2027-03-10T10:00:00.000Z"),
+          oldChange("submitted", "approved", "2027-03-10T10:00:00.002Z"),
+        ],
+      }),
+    ).toBe("workflows.import-invalid");
+    expect(await changesIn(world.orgA)).toEqual([]);
+  });
+
+  it("can have 1,000 changes", async () => {
+    const record = await createInvoice(world.anna, "700", "submitted");
+
+    expect(await importOutcome(record, { changes: aLongHistory(1_000) })).toBe(
+      "done",
+    );
+
+    const rows = await changesIn(world.orgA);
+    expect(rows).toHaveLength(1_000);
+    expect(rows[0]).toMatchObject({
+      fromStatus: null,
+      toStatus: "draft",
+      createdAt: new Date("2020-01-02T00:00:00.000Z"),
+    });
+    expect(rows[999]).toMatchObject({
+      fromStatus: "draft",
+      toStatus: "submitted",
+      createdAt: new Date("2020-01-02T16:39:00.000Z"),
+    });
+  });
+
+  it("keeps a reason with new lines and tabs, and an author in any language", async () => {
+    await importInJob(invoice, {
+      changes: [
+        oldChange(null, "approved", "2020-01-02", {
+          author: "Zoë Łódź-Ångström",
+          reason: "Late\n\tpaid twice",
+        }),
+      ],
+    });
+
+    expect(await changesIn(world.orgA)).toMatchObject([
+      { importedAuthor: "Zoë Łódź-Ångström", reason: "Late\n\tpaid twice" },
+    ]);
+  });
+});
+
+describe("the transition named in an imported change", () => {
+  it("is accepted when the change is one of the statuses it starts from", async () => {
+    const workflow = {
+      ...paidInvoiceWorkflow,
+      transitions: {
+        ...paidInvoiceWorkflow.transitions,
+        approve: {
+          ...paidInvoiceWorkflow.transitions.approve,
+          from: ["draft", "submitted"],
+        },
+      },
+    } as unknown as Workflow;
+
+    expect(
+      await importOutcome(invoice, {
+        workflow,
+        changes: [
+          oldChange(null, "draft", "2020-01-02"),
+          oldChange("draft", "approved", "2020-01-03", {
+            transition: "approve",
+          }),
+        ],
+      }),
+    ).toBe("done");
+    expect(await changesIn(world.orgA)).toMatchObject([
+      { transition: null, fromStatus: null, toStatus: "draft" },
+      { transition: "approve", fromStatus: "draft", toStatus: "approved" },
+    ]);
+  });
+
+  it("is refused when it does not describe the change, even if the status is reachable another way", async () => {
+    expect(
+      await importOutcome(invoice, {
+        changes: [
+          oldChange(null, "draft", "2020-01-02"),
+          oldChange("draft", "submitted", "2020-01-03", {
+            transition: "mark-paid",
+          }),
+          oldChange("submitted", "approved", "2020-01-04"),
+        ],
+      }),
+    ).toBe("workflows.import-invalid");
     expect(await changesIn(world.orgA)).toEqual([]);
   });
 });
