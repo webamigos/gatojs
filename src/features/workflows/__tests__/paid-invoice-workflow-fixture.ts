@@ -98,6 +98,7 @@ export interface LooseHooks {
     schema: z.ZodType;
     fields?: Readonly<Record<string, object>>;
     form?: "custom";
+    labels?: Readonly<Record<string, string>>;
     keep?: readonly string[];
   };
   reason?: "required" | "optional";
