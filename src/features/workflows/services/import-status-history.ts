@@ -10,6 +10,7 @@ import { existingUserId } from "./actor";
 import { lockRecord } from "./record-lock";
 import { refusal } from "./refusal";
 import { readRecord, recordKey, type RecordKey } from "./status-model";
+import { startsFrom } from "./transition-rules";
 
 export interface ImportedChange {
   from: string | null;
@@ -28,11 +29,18 @@ function importInvalid(): Error {
   return refusal("workflows.import-invalid");
 }
 
-function isDeclared(
-  names: Readonly<Record<string, unknown>>,
-  name: string | undefined,
+function describesChange(
+  { transitions }: Workflow,
+  { transition, from, to }: ParsedImportedChange,
 ): boolean {
-  return name === undefined || Object.hasOwn(names, name);
+  if (transition === undefined) {
+    return true;
+  }
+  if (!Object.hasOwn(transitions, transition)) {
+    return false;
+  }
+  const named = transitions[transition];
+  return startsFrom(named, from) && named.to === to;
 }
 
 function fitsAfter(
@@ -48,7 +56,7 @@ function fitsAfter(
     startsRight &&
     change.to !== change.from &&
     Object.hasOwn(workflow.statuses, change.to) &&
-    isDeclared(workflow.transitions, change.transition)
+    describesChange(workflow, change)
   );
 }
 
@@ -80,12 +88,12 @@ function validHistory(
   const fits = history.every((change, index) =>
     fitsAfter(workflow, change, history[index - 1]),
   );
-  const dated = datedChanges(history);
-  const last = dated[dated.length - 1];
-  if (!fits || last.storedAt.getTime() > new Date().getTime()) {
+  const now = new Date().getTime();
+  const inThePast = history.every((change) => change.at.getTime() <= now);
+  if (!fits || !inThePast) {
     throw importInvalid();
   }
-  return dated;
+  return datedChanges(history);
 }
 
 async function assertWithoutHistory(
