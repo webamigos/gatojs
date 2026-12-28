@@ -130,6 +130,8 @@ describe("an import that gets a stop signal while it writes the second person of
       try {
         await paused.reached();
         child.signal(signal);
+        // WHY: a slow child could start the third person before it handles the signal.
+        await child.printed(/Stopping after the current person/);
         await paused.goOn();
         const { exitCode, output } = await child.finished();
 

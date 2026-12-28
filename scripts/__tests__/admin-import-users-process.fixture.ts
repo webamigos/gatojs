@@ -7,6 +7,7 @@ import { expect, vi } from "vitest";
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
 const LOCK_KEY = 4711;
 const REACHED_WITHIN_MS = 40_000;
+const PRINTED_WITHIN_MS = 20_000;
 
 export interface PausedWrite {
   reached(): Promise<void>;
@@ -79,7 +80,38 @@ export function startImportProcess(argv: readonly string[]) {
     });
   }
   const closed = once(child, "close") as Promise<[number | null]>;
+  const printed = (pattern: RegExp) =>
+    new Promise<void>((resolve, reject) => {
+      const settle = (error?: Error) => {
+        clearTimeout(timer);
+        child.stdout.off("data", check);
+        child.stderr.off("data", check);
+        if (error) {
+          reject(error);
+          return;
+        }
+        resolve();
+      };
+      const fail = (reason: string) =>
+        settle(
+          new Error(`The import ${reason} ${pattern}. Its output:\n${output}`),
+        );
+      const check = () => {
+        if (pattern.test(output)) {
+          settle();
+        }
+      };
+      const timer = setTimeout(
+        () => fail(`had ${PRINTED_WITHIN_MS} ms and did not print`),
+        PRINTED_WITHIN_MS,
+      );
+      child.stdout.on("data", check);
+      child.stderr.on("data", check);
+      check();
+      void closed.then(() => fail("ended before it printed"));
+    });
   return {
+    printed,
     signal: (name: "SIGINT" | "SIGTERM") => child.kill(name),
     stop: async () => {
       child.kill("SIGKILL");
