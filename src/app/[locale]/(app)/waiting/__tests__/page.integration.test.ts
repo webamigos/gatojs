@@ -39,6 +39,15 @@ vi.mock("@/shared/lib/auth", async () => {
     await import("@/features/workflows/__tests__/requests-module-fixture");
   return { auth: { api: { getSession: async () => probe.session } } };
 });
+// WHY: request-auth imports auth on each read, and vitest gives the real module to parallel imports.
+vi.mock("@/shared/lib/auth/request-auth", async (importOriginal) => {
+  const { probe } =
+    await import("@/features/workflows/__tests__/requests-module-fixture");
+  return {
+    ...(await importOriginal<typeof RequestAuthModule>()),
+    readAuthoritativeSession: async () => probe.session,
+  };
+});
 
 import {
   createInvoiceWorld,
@@ -65,6 +74,7 @@ import {
   seedRecord,
 } from "@/features/workflows/__tests__/waiting-rows-fixture";
 import { signInTo } from "@/features/workflows/__tests__/waiting-session-fixture";
+import type * as RequestAuthModule from "@/shared/lib/auth/request-auth";
 import { prisma } from "@/shared/lib/prisma";
 import WaitingPage from "../page";
 
@@ -132,6 +142,24 @@ describe("the page of the records that wait for me", () => {
     expect(links[0]?.textContent).toBe("FV 1000");
     expect(links[49]?.textContent).toBe("FV 1049");
     expect((await openPage()).getByText(LIMITED)).toBeDefined();
+  });
+
+  it("shows a long name whole, although the mail cuts it", async () => {
+    const label = "x".repeat(300);
+    registerOnly({
+      invoices: [
+        invoices({
+          describe: ({ id }) => ({ label, href: `/invoices/${id}` }),
+        }),
+      ],
+    });
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+    signInTo(world.head);
+
+    expect((await openPage()).getByRole("link", { name: label })).toBeDefined();
   });
 
   it("shows all 50 records without that sentence", async () => {

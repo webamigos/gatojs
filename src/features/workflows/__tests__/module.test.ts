@@ -5,7 +5,13 @@ import { modules } from "@/modules.data.generated";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
 import { TenantScopeError } from "@/shared/lib/tenant-scope";
 import { guardTenantQuery } from "@/shared/lib/tenant-scope/tenant-scope-extension";
+import extensionPoints from "../extension-points.json";
 import workflowsModule from "../module";
+
+const listed = {
+  stability: "experimental",
+  description: expect.stringMatching(/\S/),
+};
 
 const registry: readonly ModuleDef[] = modules;
 
@@ -24,6 +30,7 @@ describe("the workflows module", () => {
       key: "workflows",
       nav: [],
       routePrefixes: ["/waiting"],
+      commands: ["workflows.set-waiting-mail"],
       auditActions: [
         {
           action: "workflow.status_changed",
@@ -54,6 +61,9 @@ describe("the workflows module", () => {
         "approval-not-needed": "Twoje zatwierdzenie nie jest tu potrzebne",
         "record-changed":
           "Rekord zmienił się w międzyczasie. Sprawdź go i spróbuj ponownie",
+        "mail-setting-failed": "Nie udało się zapisać ustawienia",
+        "mail-setting-members-only":
+          "Ten e-mail dostają tylko członkowie tej organizacji",
       },
       "change-status": "Zmień status",
       "toast-changed": "Status zmieniony",
@@ -77,6 +87,19 @@ describe("the workflows module", () => {
       "waiting-status": "Status",
       "waiting-since": "Czeka od",
       "waiting-limited": "Pokazano najstarsze rekordy. Może być ich więcej",
+      "waiting-mail": "Wysyłaj mi e-mail, gdy czeka coś nowego",
+      emails: {
+        "waiting-digest": {
+          "subject-limited": "Rekordy czekają na Ciebie",
+          intro: "Te rekordy czekają na Twoją decyzję:",
+          "turn-off": "Ten e-mail możesz wyłączyć u góry listy.",
+          more: "i jeszcze {count}",
+          "more-limited": "Może być ich więcej",
+          incomplete:
+            "Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić.",
+          cta: "Otwórz listę",
+        },
+      },
     });
   });
 
@@ -93,6 +116,9 @@ describe("the workflows module", () => {
         "approval-not-needed": "Your approval is not needed here",
         "record-changed":
           "The record has changed in the meantime. Check it and try again",
+        "mail-setting-failed": "The setting could not be saved",
+        "mail-setting-members-only":
+          "Only members of this organization get this e-mail",
       },
       "change-status": "Change status",
       "toast-changed": "Status changed",
@@ -115,6 +141,35 @@ describe("the workflows module", () => {
       "waiting-status": "Status",
       "waiting-since": "Waiting since",
       "waiting-limited": "The oldest records are shown. There may be more",
+      "waiting-mail": "E-mail me when something new is waiting",
+      emails: {
+        "waiting-digest": {
+          "subject-limited": "Records are waiting for you",
+          intro: "These records are waiting for your decision:",
+          "turn-off": "You can turn this e-mail off at the top of the list.",
+          more: "and {count} more",
+          "more-limited": "There may be more",
+          incomplete:
+            "Some records could not be loaded. Open the list to check.",
+          cta: "Open the list",
+        },
+      },
+    });
+  });
+
+  it("lists its command, event, jobs, schedules and mail as extension points", () => {
+    expect(extensionPoints).toMatchObject({
+      commands: { "workflows.set-waiting-mail": listed },
+      events: { "workflows.waiting-mail-changed": listed },
+      jobs: {
+        "workflows.waiting-digest": listed,
+        "workflows.expire": listed,
+      },
+      schedules: {
+        "workflows.waiting-digest-daily": listed,
+        "workflows.expire-overdue": listed,
+      },
+      emails: { "workflows.waiting-digest": listed },
     });
   });
 

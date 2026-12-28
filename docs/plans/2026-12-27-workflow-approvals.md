@@ -31,14 +31,15 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | T2 | The approval engine | T1 | L | done |
 | T3 | Reads and screens: menu, badge note, history | T2 | M | done |
 | T4 | Fixture with approvals, browser test, ADR, release | T3 | M | done |
-| T5 | File kind `workflows.ts` and the registration | T1 | M | todo |
-| T6 | "Waiting for me": query and page | T3, T5 | M | todo |
+| T5 | File kind `workflows.ts` and the registration | T1 | M | done |
+| T6 | "Waiting for me": query and page | T3, T5 | M | done |
 | T7 | Digest with reminders, personal switch | T6 | L | todo |
 | T8 | Automatic transition | T5 | M | todo |
 | T9 | `npx gato new workflow` | T5 | L | todo |
 | T10 | Generated project, documentation, release | T4, T7, T8, T9, T12 | M | todo |
 | T11 | Engine: `input`, `check`, imported history | T2 | L | todo |
 | T12 | Screens: fields in the dialog, kept values, imported rows | T3, T11 | M | todo |
+| T13 | Trial: a short `AGENTS.md` inside the module | T11 | S | todo |
 
 | Wave | Tasks | Notes |
 | --- | --- | --- |
@@ -48,6 +49,7 @@ Size: **S** is a few files with one idea, **M** is a normal PR, **L** is the lar
 | 4 | T4, T12, T6 | T12 and T4 need T3. T6 needs the screens of T3 |
 | 5 | T7 | |
 | 6 | T10 | |
+| any, after T11 | T13 | Does not block T10 or a release |
 
 The archive plan of the same day changes the same fixture (`requests-module`), the scaffold templates and `gato-cli`. Whoever merges second rebuilds the CLI bundle and takes the next version number. Neither plan needs code of the other.
 
@@ -158,6 +160,12 @@ In `src/features/workflows/i18n/`, both files from the first commit.
 | `emails.waiting-digest.days` | {days, plural, =0 {since today} one {for # day} other {for # days}} | {days, plural, =0 {od dziś} one {od # dnia} other {od # dni}} | T7 |
 | `emails.waiting-digest.more` | and {count} more | i jeszcze {count} | T7 |
 | `emails.waiting-digest.cta` | Open the list | Otwórz listę | T7 |
+| `emails.waiting-digest.subject-limited` | Records are waiting for you | Rekordy czekają na Ciebie | T7 |
+| `emails.waiting-digest.intro` | These records are waiting for your decision: | Te rekordy czekają na Twoją decyzję: | T7 |
+| `emails.waiting-digest.turn-off` | You can turn this e-mail off at the top of the list. | Ten e-mail możesz wyłączyć u góry listy. | T7 |
+| `emails.waiting-digest.more-limited` | There may be more | Może być ich więcej | T7 |
+| `emails.waiting-digest.incomplete` | Some records could not be loaded. Open the list to check. | Części rekordów nie udało się wczytać. Otwórz listę, aby sprawdzić. | T7 |
+| `errors.mail-setting-members-only` | Only members of this organization get this e-mail | Ten e-mail dostają tylko członkowie tej organizacji | T7 |
 
 The mail keys sit under `emails`, as in `src/features/webhooks/i18n/en.json`. Mail texts support plurals (`src/shared/lib/mail/email-messages.ts:40`).
 
@@ -433,11 +441,13 @@ Seams:
 - `jobs.ts` (new): job `workflows.waiting-digest` (scope `organization`), schedule `workflows.waiting-digest-daily`: `0 8 * * 1-5`, timezone `organization`, `enabledByDefault: false`. Handlers load lazily, as in `src/features/webhooks/jobs.ts:12`.
 - `services/jobs/send-waiting-digests.ts`, `services/digest-window.ts` (pure): `reminderWindow(days, lastSentAt, now, timezone): { from: Date | null; before: Date }`, with `calendarDayInTimeZone` and `startOfDayInTimeZone`.
 - `emails/waiting-digest.tsx`, `contracts/waiting-digest.schemas.ts`.
-- `services/commands/set-waiting-mail-command.ts`: command `workflows.set-waiting-mail`, input `{ enabled: boolean }`, access `module`, event `workflows.waiting-mail-changed`. The person comes from the context, never from the input.
-- The switch on `/waiting`, only when a job runtime is installed.
-- `src/features/workflows/__tests__/registered-deadlines.test.ts`: the shipped check of D16.
+- `services/commands/set-waiting-mail-command.ts`: command `workflows.set-waiting-mail`, input `{ enabled: boolean }`, access `module`, event `workflows.waiting-mail-changed` with the payload `{ enabled }`. The input is strict: an unknown field is refused. The person comes from the context, never from the input. An impersonated session may change it, as with `account.update-name`; the event says who did it. A superadmin without a membership gets `workflows.mail-setting-members-only`.
+- `components/waiting-mail-switch.tsx`: `WaitingMailSwitch({ enabled })` on `/waiting`. It is shown only when a job runtime is installed, the schedule is on in the project, and the person is a member.
+- `src/features/workflows/__tests__/registered-deadlines.project.test.ts`: the shipped check of D16. The name must end with `.project.test.ts`: other shipped tests run without the config and the modules of the project, so they would always pass. The rule is in `testing.ts`: `silentDeadlines({ workflows, config, hasJobRuntime }): string[]`, with lines such as `invoices.invoice: workflows.waiting-digest-daily`. An entry without `enabled` counts as missing, because the schedule stays off.
 
 For each member: skip suspended accounts (`activeUserWhere`) and people who turned it off; build a context with the member's role and the global role `user`; ask `waitingRecords` for the period. In one transaction: move `last_sent_at` with a condition on the old value, then `sendEmail` with `tx`.
+
+The period: `EnteredWindow { lastSentAt; until; now; timezone }`. A record is new when `lastSentAt < since <= until`, and `until` is 60 seconds before the run. `last_sent_at` moves to `until`, not to the time of the run. A status change that is saved while the job reads is then found by the next run. The previous run was 60 seconds after `last_sent_at`: the reminder window uses that time, otherwise a run just after midnight sends the same reminder twice.
 
 ### Behaviors
 
@@ -459,12 +469,27 @@ For each member: skip suspended accounts (`activeUserWhere`) and people who turn
 16. `set-waiting-mail` with `{ enabled: false }` → one row for this person and organization. Input with a `userId` of somebody else → that person's setting stays.
 17. A workflow with `remindAfterDays` in a project without `jobs`, or without an entry for the schedule → the shipped test fails and names the workflow and the schedule. `enabled: false` → it passes.
 18. A digest with 10 items in `pl` and `en` renders without a missing key. The mail has the label, the kind, the days and links, but no reason and no amount.
+19. A record that started to wait 30 seconds before the run → not in this mail, but in the next one. Exactly 60 seconds → only in this one.
+20. More than 500 new records → the subject and the text give no number, and the mail says "There may be more".
+21. The mail is turned on after a pause → `last_sent_at` is that moment, so the records of the pause are not new. Turned on while it is on → the date stays.
+22. A label with HTML or a new line → it is escaped, and the subject stays as it is.
+23. The schedule is off, or there are no jobs → no switch. The command fails → the switch goes back.
+24. Some records could not be read (`incomplete`) and others wait → the mail lists the others and says "Some records could not be loaded. Open the list to check."; `last_sent_at` moves as usual. Nothing readable is left → no mail, and the date stays.
+25. Every digest starts with "These records are waiting for your decision:" before the list and ends, under the button, with "You can turn this e-mail off at the top of the list."
+26. The button of every mail (`EmailButton`) has `box-sizing: border-box`, so its padding does not make it wider than the mail.
+27. The project closes the module `workflows` to a role → a member with this role gets no mail, and the date stays.
+28. A label longer than 200 characters → the mail shows at most 200, the last one is "…", and an emoji is never cut in half. The page shows the whole label. Ten labels of 2,500 two-byte characters → the mail is sent.
+29. A mail is refused → the log entry `WORKFLOW_DIGEST_FAILED` also has the code of the result, such as `mail.invalid-recipient`, but no address and no label.
+30. 500 records were read and none is left for the person → no mail, the date stays, and one warning `WORKFLOW_DIGEST_LIMIT_REACHED` with the organization id and the user id. No warning when a mail goes out.
 
 ### Mutations to kill
 
 - The condition on the old `last_sent_at` removed; `sendEmail` without `tx`; `last_sent_at` moved without a mail.
 - Suspended people not skipped; the global role taken from the user.
 - `<` and `<=` swapped at both ends of the period; the server's timezone used.
+- The 60 seconds removed; `last_sent_at` moved to the time of the run.
+- The line about missing records removed, or shown in every mail; a mail sent, or `last_sent_at` moved, when no record could be read.
+- The check of the module `workflows` removed; the label not cut, or cut through a surrogate pair; the code of the result missing in the log; the warning about the limit removed, or logged with every limited mail.
 
 ## T8. Automatic transition
 
@@ -476,8 +501,10 @@ Seams:
 
 - Job `workflows.expire` (scope `organization`); schedule `workflows.expire-overdue`: `20 */6 * * *`, timezone `organization`, `enabledByDefault: false`.
 - `services/overdue-before.ts` (pure): `overdueBefore(days, now, timezone): Date`, the start of the local day `today - days`. Records with `since` before it are overdue.
-- `services/jobs/expire-overdue.ts`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
+- `services/jobs/expire-overdue.ts`: `expireOverdue(payload, ctx): Promise<{ expired: number; refused: number }>`. Pages by `id`, 100 at a time, not by `since`: the database has microseconds and the code milliseconds, so paging by time could read a row twice.
 - `commit-transition.ts` and `status-model.ts`: an internal condition `since < overdueBefore` in the update.
+- `testing.ts`: `silentDeadlines` also checks `afterDays`, with lines such as `invoices.invoice: workflows.expire-overdue`. Each kind of deadline counts only its own schedule.
+- Log: `WORKFLOW_EXPIRE_FAILED` (error, one per failed record: workflow, organization id, record id, name of the error) and `WORKFLOW_EXPIRE_REFUSED` (info, one per workflow with the number in `refused` and the distinct error codes, sorted, in `codes`; none for zero). No text of the record, also not in the error of the job.
 
 ### Behaviors
 
@@ -494,13 +521,29 @@ Seams:
 11. The worker stops during a run → the loop ends after the current record, and the next run goes on.
 12. A person calls the command with `expire` → `invoices.only-automatic`.
 13. `EXPLAIN` on 200,000 rows with the index → no sequential scan. The result goes into the PR, not into a test.
-14. `afterDays` without `jobs` or without a schedule entry → the shipped test of T7 fails. If T8 comes first, it brings the test.
+14. `afterDays` without `jobs` or without a schedule entry → the shipped test of T7 fails. If T8 comes first, it brings the test. The schedule of the digest is not enough, and the other way round.
+15. Two automatic transitions from one status are both overdue → the one with fewer days wins. Equal days → the first one in the definition. This is decided for each status.
+16. A record that was refused or failed is not read again in the same run, also not for another transition. The next record goes on.
+17. A record that was changed, deleted or archived after the search → it stays as it is. It is not an error, and it counts neither as expired nor as refused.
+18. A record goes one step in a run: a status that it enters automatically starts its own full period.
+19. `since` is empty (old data) → the record never expires.
+20. An archived record is not touched. After a restore the next run expires it when it is overdue, unless the restore called `restartWaiting`.
+21. The record has 1 of 2 approvals → it expires as usual. The approval stays in the history, and the history can be read.
+22. `where` is asked with `userId: null`. Its conditions are added to those of the job and never replace them.
+23. An expired record is not on `/waiting` and not in the next digest.
+24. The event cannot be saved → the status, the history and the audit do not change either.
+25. `where` of a workflow throws, or its records cannot be read → one `WORKFLOW_EXPIRE_FAILED` with the workflow and without a record id. The other workflows are done, and the job ends as failed.
+26. `onTransition` throws a `DomainError` → the same as a refusal by `refuse`: the record stays, it counts as refused, and nothing of that transition is saved.
+27. A person started the job by hand → the history, the audit and the event still name no person.
+28. A record stops matching `where` after the search → it stays, as in 17. With two workflows on one status field, the wrong one does not move it.
 
 ### Mutations to kill
 
 - The `since` condition in the update removed; `organizationId` or `where` removed from the search.
 - A refused record ends the loop; an error that is not a `DomainError` is swallowed.
 - `today - days` changed by one day.
+- The event sent outside the transaction; the wrong event for a workflow; the schedule of the digest accepted for `afterDays`.
+- The order by days removed; a failed record that does not fail the job; the stop signal ignored.
 
 ## T9. `npx gato new workflow`
 
@@ -690,6 +733,40 @@ Seams:
 - Kept values shown without the check of the organization; the date formatted in the timezone of the server.
 - The person who ran the import shown as the author.
 
+## T13. Trial: a short `AGENTS.md` inside the module
+
+**Branch** `docs/workflows-agents-file` · Depends on: T11, so that the functions the file names no longer change · Status: todo · S
+
+**Why.** An agent that works on a record with a workflow can make mistakes that the code does not show: it writes the status with a plain update, or forgets `startWorkflow`. `EXTENSION_POINTS.md` lists what a module has, not what to avoid, and the main `AGENTS.md` has no room left. A file for each module costs time to keep true, and an outdated one is worse than none. So we try one module and measure before we decide about the others.
+
+**What.**
+
+- `src/features/workflows/AGENTS.md`, at most 40 lines: what the module is for, what not to do, which file to open first, and a link to https://docs.gatojs.com. No lists that `EXTENSION_POINTS.md` already has.
+- `src/features/workflows/CLAUDE.md` with one line, `@AGENTS.md`, because Claude Code reads that name.
+- Both belong to the module, so `gato add` and `gato update` bring them to a project.
+
+**Rules the file must have.**
+
+- A status changes only through a transition. A plain update leaves no history and skips approvals.
+- The create command calls `startWorkflow`, the delete command calls `deleteStatusHistory`.
+- Two workflows on one status field each need a `where`.
+- A workflow is registered in `workflows.ts`, otherwise it is missing on "Waiting for me", in the digest and in the automatic transition.
+
+### Behaviors
+
+1. The file has 41 lines → the test fails and names the limit.
+2. The file names a path that does not exist, or a function that the module does not export → the test fails and names it.
+3. `gato add workflows` in a project → both files are there. `gato update` → an unchanged file is updated.
+
+### The measurement
+
+1. Take three tasks in a generated project, written before the file exists: add a status to a workflow, create records from an import, delete a record that has a history.
+2. Run each task three times with the file and three times without it, each time with a fresh agent and the same prompt and model.
+3. Count broken rules from the list above, failed tests at the first `npm run verify`, and tokens used. Someone who does not know which runs had the file does the counting.
+4. Write the numbers under this task. 18 runs show a large difference, not a small one.
+
+**Decision.** Clearly fewer broken rules with the file → propose the same for `webhooks`, `jobs`, `uploads` and `mcp`, each as its own task. No clear difference → remove the file and write the reason here. The owner decides.
+
 ## Versions
 
 | Release after | Bumped | Stays |
@@ -727,6 +804,12 @@ Seams:
 - A record that starts to wait for a person because somebody else left or lost a role is mailed with the reminder, not at once.
 - A project that writes `status` with Prisma skips `since`, so its approvals and deadlines are wrong. This is the old rule "change the status only through the module".
 - The mail uses the default language of the project.
+- With two automatic transitions from one status, the one with fewer days always wins, also when it refuses, so the longer one never happens from that status.
+- A transition with `afterDays`, `permission: null` and no `refuse` can also be started by every member at any time.
+- When `where` filters on a related record, an edit of that related record that is saved while the job waits for the row lock is not seen, so the record still moves.
+- Lowering `remindAfterDays` skips the reminders whose day has already passed. These records stay on the page.
+- A person who is removed or suspended while the job runs can still get that mail.
+- With more than 10 records, the mail shows the oldest first, so a new record can be only in the number of the others.
 
 ## Questions for the owner
 

@@ -130,6 +130,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `webhooks.endpoint-updated` | webhooks | experimental | The address, description or events of a webhook endpoint changed; carries the names of the changed fields |  |
 | `webhooks.secret-rotated` | webhooks | experimental | A webhook endpoint got a new signing secret; carries no secret |  |
 | `webhooks.test-sent` | webhooks | experimental | A test message was sent to an endpoint; carries the id of its delivery |  |
+| `workflows.waiting-mail-changed` | workflows | experimental | A person turned the mail about waiting records on or off for themselves in the organization; carries only the new setting |  |
 
 ## Commands
 
@@ -164,6 +165,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `webhooks.send-test` | webhooks | experimental | Send a test message to a webhook endpoint |
 | `webhooks.set-endpoint-enabled` | webhooks | experimental | Enable or disable a webhook endpoint |
 | `webhooks.update-endpoint` | webhooks | experimental | Change the address, description or events of a webhook endpoint |
+| `workflows.set-waiting-mail` | workflows | experimental | Turn the mail about waiting records on or off for the signed-in member in the active organization |
 
 ## Better-auth paths
 
@@ -220,6 +222,8 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `webhooks.fan-out` | webhooks | experimental | Stores an event and creates one delivery per subscribed endpoint; 5 attempts, a failed job is kept 14 days for a retry by a global admin |
 | `webhooks.prune` | webhooks | experimental | Deletes webhook events, deliveries and attempts older than the given days and clears expired previous secrets |
 | `webhooks.recover` | webhooks | experimental | Enqueues again the pending deliveries whose attempt was lost |
+| `workflows.expire` | workflows | experimental | Makes the automatic transition of every record that waits longer than afterDays, each in its own transaction and with its event |
+| `workflows.waiting-digest` | workflows | experimental | Queues one mail per member with the records that started to wait since the last mail and the reminders that are due |
 
 ## Schedules
 
@@ -233,6 +237,8 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
 | `webhooks.prune-daily` | webhooks | experimental | Runs webhooks.prune every day at 03:45 with 30 days, enabled by default |
 | `webhooks.recover-stalled` | webhooks | experimental | Runs webhooks.recover every 5 minutes for deliveries overdue by 10 minutes, enabled by default |
+| `workflows.expire-overdue` | workflows | experimental | Runs workflows.expire four times a day in the organization's timezone, off by default |
+| `workflows.waiting-digest-daily` | workflows | experimental | Runs workflows.waiting-digest at 8:00 on working days in the organization's timezone, off by default |
 
 ## Mail
 
@@ -258,6 +264,7 @@ Replace under `modules.<module>.emails` in `src/gato.config.ts` with `overrideEm
 | `users.welcome` | users | stable | Welcome email sent to a user created by an admin, with the set-password link |
 | `users.welcome-sign-in` | users | experimental | Welcome email sent to a user created by an admin when password sign-in is off, with the link to the sign-in page |
 | `webhooks.endpoint-disabled` | webhooks | experimental | Tells the owners and admins of the organization that an endpoint was disabled automatically |
+| `workflows.waiting-digest` | workflows | experimental | Lists up to 10 records that wait for the person, with links and the number of the others |
 
 ## Messages
 

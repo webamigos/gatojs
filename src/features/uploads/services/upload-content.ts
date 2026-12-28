@@ -9,6 +9,7 @@ export interface UploadContent {
   size: number;
   readStart(): Promise<Uint8Array>;
   readAll(): Promise<Uint8Array>;
+  confirmSize(): Promise<void>;
   write(scope: StorageScope, key: string, contentType: string): Promise<void>;
 }
 
@@ -24,6 +25,17 @@ export class IncompleteBodyError extends Error {
   }
 }
 
+export function contentOfBytes(bytes: Uint8Array): UploadContent {
+  return {
+    size: bytes.byteLength,
+    readStart: async () => bytes.subarray(0, TYPE_CHECK_BYTES),
+    readAll: async () => bytes,
+    confirmSize: async () => undefined,
+    write: (scope, key, contentType) =>
+      putObject(scope, key, bytes, contentType),
+  };
+}
+
 export function contentOfFile(file: File): UploadContent {
   const read = async (part: Blob) => new Uint8Array(await part.arrayBuffer());
   const readAll = () => read(file);
@@ -31,6 +43,7 @@ export function contentOfFile(file: File): UploadContent {
     size: file.size,
     readStart: () => read(file.slice(0, TYPE_CHECK_BYTES)),
     readAll,
+    confirmSize: async () => undefined,
     async write(scope, key, contentType) {
       await putObject(scope, key, await readAll(), contentType);
     },
@@ -70,6 +83,20 @@ export function contentOfBody(
     }
   }
 
+  async function* exactChunks(): AsyncGenerator<Uint8Array, void> {
+    let passed = 0;
+    for await (const chunk of allChunks()) {
+      passed += chunk.byteLength;
+      if (passed > size) {
+        throw new IncompleteBodyError();
+      }
+      yield chunk;
+    }
+    if (passed < size) {
+      throw new IncompleteBodyError();
+    }
+  }
+
   signal.addEventListener("abort", cancel);
 
   return {
@@ -102,17 +129,18 @@ export function contentOfBody(
     async readAll() {
       const content = new Uint8Array(size);
       let filled = 0;
-      for await (const chunk of allChunks()) {
-        if (filled + chunk.byteLength > size) {
-          throw new IncompleteBodyError();
-        }
+      for await (const chunk of exactChunks()) {
         content.set(chunk, filled);
         filled += chunk.byteLength;
       }
-      if (filled < size) {
-        throw new IncompleteBodyError();
-      }
       return content;
+    },
+    async confirmSize() {
+      const chunks = exactChunks();
+      let step = await chunks.next();
+      while (!step.done) {
+        step = await chunks.next();
+      }
     },
     async write(scope, key, contentType) {
       const chunks = allChunks();

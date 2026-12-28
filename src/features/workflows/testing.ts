@@ -1,3 +1,14 @@
+import type { GatoConfig } from "@/shared/lib/modules/gato-config";
+import type { Workflow } from "./define-workflow";
+import {
+  DIGEST_SCHEDULE,
+  EXPIRY_SCHEDULE,
+  isRunning,
+  isTurnedOff,
+  type DeadlineSchedule,
+} from "./services/deadline-schedules";
+import { messageAt } from "./services/message-at";
+
 interface Labelled {
   readonly labelKey: string;
 }
@@ -5,20 +16,6 @@ interface Labelled {
 interface LabelledWorkflow {
   readonly statuses: Readonly<Record<string, Labelled>>;
   readonly transitions: Readonly<Record<string, Labelled>>;
-}
-
-function messageAt(messages: unknown, labelKey: string): unknown {
-  return labelKey
-    .split(".")
-    .reduce<unknown>(
-      (group, name) =>
-        typeof group === "object" &&
-        group !== null &&
-        Object.hasOwn(group, name)
-          ? Reflect.get(group, name)
-          : undefined,
-      messages,
-    );
 }
 
 export function missingWorkflowMessages(
@@ -32,4 +29,48 @@ export function missingWorkflowMessages(
   return [...new Set(labelKeys)]
     .filter((labelKey) => typeof messageAt(messages, labelKey) !== "string")
     .sort();
+}
+
+type WorkflowDeadlines = Pick<Workflow, "key" | "statuses" | "transitions">;
+
+interface ProjectDeadlines {
+  readonly workflows: readonly WorkflowDeadlines[];
+  readonly config: GatoConfig;
+  readonly hasJobRuntime: boolean;
+}
+
+function hasReminder({ statuses }: WorkflowDeadlines): boolean {
+  return Object.values(statuses).some(
+    ({ remindAfterDays }) => remindAfterDays !== undefined,
+  );
+}
+
+function hasAutomaticTransition({ transitions }: WorkflowDeadlines): boolean {
+  return Object.values(transitions).some(
+    ({ afterDays }) => afterDays !== undefined,
+  );
+}
+
+const deadlines: readonly {
+  schedule: DeadlineSchedule;
+  isUsedBy: (workflow: WorkflowDeadlines) => boolean;
+}[] = [
+  { schedule: DIGEST_SCHEDULE, isUsedBy: hasReminder },
+  { schedule: EXPIRY_SCHEDULE, isUsedBy: hasAutomaticTransition },
+];
+
+export function silentDeadlines({
+  workflows,
+  config,
+  hasJobRuntime,
+}: ProjectDeadlines): string[] {
+  return deadlines
+    .filter(
+      ({ schedule }) =>
+        !isTurnedOff(schedule, config) &&
+        !isRunning(schedule, { config, hasJobRuntime }),
+    )
+    .flatMap(({ schedule, isUsedBy }) =>
+      workflows.filter(isUsedBy).map(({ key }) => `${key}: ${schedule}`),
+    );
 }

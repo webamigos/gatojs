@@ -3,26 +3,24 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import type { ImportRows } from "@/shared/lib/import/check-import-rows";
 import type { ImportDefinition } from "@/shared/lib/import/define-import";
-import { importErrorName } from "@/shared/lib/import/import-error-name";
-import { ImportRefusedError } from "@/shared/lib/import/import-refused-error";
-import {
-  assertImportTarget,
-  databaseTarget,
-} from "@/shared/lib/import/import-target";
 import { runImport, type ImportReport } from "@/shared/lib/import/run-import";
 import { idSchema } from "@/shared/lib/ids";
-import { clientDatabaseUrl } from "@/shared/lib/prisma";
+import {
+  checkedDatabase,
+  ImportCommandError,
+  importErrorMessage,
+  introductionLines,
+  type ImportOutput,
+} from "./import-command";
 
 const USAGE =
   "Usage: --organization <id> --actor <user id> [--users <file>] [--target <host>:<port>/<database>] [--apply]";
 
 const usersSchema = z.record(z.string(), idSchema);
 
-export interface ImportCommandOptions {
+export interface ImportCommandOptions extends ImportOutput {
   definition: ImportDefinition;
   readRows: () => Promise<ImportRows>;
-  log: (line: string) => void;
-  error: (line: string) => void;
 }
 
 interface ImportArguments {
@@ -31,10 +29,6 @@ interface ImportArguments {
   users?: string;
   target?: string;
   apply: boolean;
-}
-
-class ImportCommandError extends Error {
-  name = "ImportCommandError";
 }
 
 function parseOptions(argv: string[]) {
@@ -107,16 +101,7 @@ async function runCommandLine(
   { definition, readRows, log, error }: ImportCommandOptions,
 ): Promise<number> {
   const args = parseImportArguments(argv);
-  if (!clientDatabaseUrl) {
-    throw new ImportCommandError(
-      "DATABASE_URL is not set, so no database was contacted.",
-    );
-  }
-  if (args.apply || args.target !== undefined) {
-    assertImportTarget(clientDatabaseUrl, args.target);
-  }
-  log(`Database: ${databaseTarget(clientDatabaseUrl)}`);
-  log(args.apply ? "Import" : "Dry run: nothing is saved without --apply");
+  introductionLines(checkedDatabase(args), args.apply).forEach(log);
 
   const report = await runImport(definition, {
     organizationId: args.organization,
@@ -131,14 +116,6 @@ async function runCommandLine(
   return errors.length === 0 ? 0 : 1;
 }
 
-// WHY: other errors, of a JSON file or a query for example, can quote the imported data.
-function messageOf(error: unknown): string {
-  return error instanceof ImportRefusedError ||
-    error instanceof ImportCommandError
-    ? error.message
-    : `The import failed: ${importErrorName(error)}`;
-}
-
 export async function importCommand(
   argv: string[],
   options: ImportCommandOptions,
@@ -146,7 +123,7 @@ export async function importCommand(
   try {
     return await runCommandLine(argv, options);
   } catch (error) {
-    options.error(messageOf(error));
+    options.error(importErrorMessage(error));
     return 1;
   }
 }

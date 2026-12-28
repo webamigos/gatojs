@@ -1,4 +1,3 @@
-import sharp from "sharp";
 import type { ModuleUploadPurpose } from "@/shared/lib/modules/define-module";
 
 const JPEG_QUALITY = 82;
@@ -8,6 +7,23 @@ export class InvalidImageError extends Error {
   constructor(options?: ErrorOptions) {
     super("Invalid image", options);
     this.name = "InvalidImageError";
+  }
+}
+
+export class ResizeUnavailableError extends Error {
+  name = "ResizeUnavailableError";
+
+  constructor(options?: ErrorOptions) {
+    super("Images cannot be resized in this process", options);
+  }
+}
+
+async function loadSharp() {
+  try {
+    const { default: sharp } = await import("sharp");
+    return sharp;
+  } catch (error) {
+    throw new ResizeUnavailableError({ cause: error });
   }
 }
 
@@ -24,6 +40,7 @@ export async function prepareUploadBody(
   if (!purpose.resizeImage || !detected.mimeType.startsWith("image/")) {
     return { bytes, ...detected };
   }
+  const sharp = await loadSharp();
   try {
     const resized = await sharp(bytes, { limitInputPixels: MAX_INPUT_PIXELS })
       .rotate()

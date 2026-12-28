@@ -29,6 +29,37 @@ const table: [string, string, string][] = [
     "Brak uprawnień do usunięcia pliku",
     "You do not have permission to delete this file",
   ],
+  ["not-found", "Nie znaleziono pliku", "The file was not found"],
+  [
+    "invalid-input",
+    "Nieprawidłowe dane pliku",
+    "The details of the file are not valid",
+  ],
+  [
+    "unknown-purpose",
+    "Nieznany cel przesyłania pliku",
+    "Unknown upload purpose",
+  ],
+  ["empty", "Plik jest pusty", "The file is empty"],
+  ["too-large", "Plik jest za duży", "File is too large"],
+  ["unsupported-type", "Nieobsługiwany typ pliku", "Unsupported file type"],
+  [
+    "invalid-image",
+    "Nie można odczytać tego obrazu",
+    "This image cannot be read",
+  ],
+  [
+    "incomplete",
+    "Plik nie dotarł w całości",
+    "The file did not arrive completely",
+  ],
+  ["exists", "Ten plik jest już zapisany", "This file is already saved"],
+  [
+    "resize-unavailable",
+    "Tu nie można zmniejszyć obrazu",
+    "An image cannot be resized here",
+  ],
+  ["storage-failed", "Nie udało się zapisać pliku", "Could not save the file"],
 ];
 
 const routeTable: [string, string, string][] = [

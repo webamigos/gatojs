@@ -4,6 +4,7 @@ export default defineModule({
   key: "workflows",
   nav: [],
   routePrefixes: ["/waiting"],
+  commands: ["workflows.set-waiting-mail"],
   auditActions: [
     { action: "workflow.status_changed", labelKey: "action-status-changed" },
     {
