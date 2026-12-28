@@ -46,6 +46,23 @@ describe("transitionInputSchema", () => {
     });
   });
 
+  it("drops the fields of an imported change", () => {
+    expect(
+      transitionInputSchema.parse({
+        ...input,
+        source: "import",
+        createdAt: "2020-01-02T00:00:00.000Z",
+        at: "2020-01-02T00:00:00.000Z",
+        author: "J. Smith",
+        importedAuthor: "J. Smith",
+      }),
+    ).toEqual({
+      recordId: "01a27925-0900-7000-8000-000000000001",
+      transition: "cancel",
+      from: "submitted",
+    });
+  });
+
   it("keeps the round of an approval, up to 64 characters", () => {
     expect(
       transitionInputSchema.parse({ ...input, round: "a1".repeat(32) }),
