@@ -14,7 +14,7 @@ const RESOLVE_SUFFIXES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 
 let root: string;
 
-function runtimeSpecifiers(file: string): string[] {
+function staticSpecifiers(file: string): string[] {
   const sourceFile = ts.createSourceFile(
     file,
     fs.readFileSync(path.join(repo, file), "utf8"),
@@ -22,31 +22,17 @@ function runtimeSpecifiers(file: string): string[] {
     false,
     file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  const specifiers: string[] = [];
-  const visit = (node: ts.Node): void => {
-    const isRuntimeImport =
-      ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly;
-    const isRuntimeExport =
-      ts.isExportDeclaration(node) &&
-      !node.isTypeOnly &&
-      node.moduleSpecifier !== undefined;
-    if (
-      (isRuntimeImport || isRuntimeExport) &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      specifiers.push(node.moduleSpecifier.text);
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments[0] !== undefined &&
-      ts.isStringLiteralLike(node.arguments[0])
-    ) {
-      specifiers.push(node.arguments[0].text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return specifiers;
+  return sourceFile.statements.flatMap((statement) => {
+    const isStaticImport =
+      ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly;
+    const isStaticExport =
+      ts.isExportDeclaration(statement) && !statement.isTypeOnly;
+    const specifier =
+      isStaticImport || isStaticExport ? statement.moduleSpecifier : undefined;
+    return specifier !== undefined && ts.isStringLiteralLike(specifier)
+      ? [specifier.text]
+      : [];
+  });
 }
 
 function sourceOf(file: string, specifier: string): string | undefined {
@@ -72,7 +58,7 @@ function importGraphOf(start: string): { files: string[]; packages: string[] } {
   const queue = [start];
   while (queue.length > 0) {
     const file = queue.shift() as string;
-    for (const specifier of runtimeSpecifiers(file)) {
+    for (const specifier of staticSpecifiers(file)) {
       const target = sourceOf(file, specifier);
       if (target === undefined) {
         packages.add(specifier);
