@@ -1,0 +1,322 @@
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+vi.mock("@/gato.config", async () => {
+  const { waitingConfig } =
+    await import("../../__tests__/waiting-access-fixture");
+  return { default: waitingConfig };
+});
+vi.mock("@/server-registry.generated", async () =>
+  (await import("../../__tests__/digest-registry-fixture")).digestRegistry(),
+);
+vi.mock("@/modules.data.generated", async () => {
+  const { waitingModules } =
+    await import("../../__tests__/waiting-access-fixture");
+  return { modules: waitingModules };
+});
+vi.mock("next-intl/server", () => {
+  throw new Error("the worker has no next-intl/server");
+});
+
+import { prisma } from "@/shared/lib/prisma";
+import {
+  mailQueue,
+  type QueuedMail,
+} from "../../__tests__/digest-registry-fixture";
+import { takeMails } from "../../__tests__/queued-mails-fixture";
+import { runDigest } from "../../__tests__/digest-world-fixture";
+import { withInvoiceApprove } from "../../__tests__/invoice-workflow-fixture";
+import {
+  createInvoiceWorld,
+  type InvoiceWorld,
+} from "../../__tests__/invoice-world-fixture";
+import { probe } from "../../__tests__/requests-module-fixture";
+import {
+  invoices,
+  orders,
+  registerOnly,
+} from "../../__tests__/waiting-registry-fixture";
+import {
+  minuteOf,
+  seedMany,
+  seedRecord,
+} from "../../__tests__/waiting-rows-fixture";
+
+const TUESDAY = "2027-03-02T07:00:00.000Z";
+const DAYS = /od dziś|od \d+ dni\p{L}*/gu;
+
+let world: InvoiceWorld;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(TUESDAY) });
+  probe.reset();
+  mailQueue.reset();
+  registerOnly({
+    invoices: [
+      invoices({
+        describe: ({ id, email }) => ({
+          label: email.split("@")[0] ?? "",
+          href: `/invoices/${id}`,
+        }),
+      }),
+    ],
+  });
+  world = await createInvoiceWorld();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+async function mailToHead(
+  at = TUESDAY,
+  timezone = "Europe/Warsaw",
+): Promise<QueuedMail> {
+  await runDigest({ organizationId: world.orgA, at, timezone });
+  const mail = (await takeMails()).find(({ to }) => to === "head@example.com");
+  if (mail === undefined) {
+    throw new Error("HEAD got no mail");
+  }
+  return { ...mail, text: mail.text.replaceAll(/\s+/g, " ") };
+}
+
+function linksIn({ html }: QueuedMail): string[] {
+  const links = [...html.matchAll(/href="([^"]+\/invoices\/[^"]+)"/g)].map(
+    ([, href]) => href ?? "",
+  );
+  return [...new Set(links)];
+}
+
+function seedInvoices(count: number): Promise<{ id: string }[]> {
+  return Promise.all(
+    Array.from({ length: count }, (_, index) =>
+      seedRecord(world.anna, {
+        amount: "500",
+        email: `faktura-${String(index + 1).padStart(2, "0")}@example.com`,
+        since: minuteOf("2027-03-01", index),
+      }),
+    ),
+  );
+}
+
+describe("a record in the mail", () => {
+  it("has its kind, its name, its days and an absolute link", async () => {
+    const { id } = await seedRecord(world.anna, {
+      amount: "500",
+      email: "faktura-marcowa@example.com",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("1 rekord czeka na Ciebie");
+    expect(mail.text).toContain("Faktura");
+    expect(mail.text).toContain("faktura-marcowa");
+    expect(mail.text.match(DAYS)).toEqual(["od 1 dnia"]);
+    expect(linksIn(mail)).toEqual([`http://localhost:3000/invoices/${id}`]);
+    expect(mail.html).toContain('href="http://localhost:3000/waiting"');
+    expect(mail.text).toContain("Otwórz listę");
+    expect(mail.html).toContain('lang="pl"');
+    expect(mail.html).toContain("Acme");
+  });
+
+  it("has the kind of its own workflow", async () => {
+    registerOnly({ invoices: [invoices()], requests: [orders()] });
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+    await seedRecord(world.anna, {
+      amount: "7",
+      since: "2027-03-01T11:00:00.000Z",
+      status: "open",
+    });
+    await runDigest({ organizationId: world.orgA, at: TUESDAY });
+
+    const mail = (await takeMails()).find(({ to }) => to === "ola@example.com");
+
+    expect(
+      mail?.text.match(/Faktura|FV 500|Zamówienie|PO 7/g)?.toSorted(),
+    ).toEqual(["FV 500", "Faktura", "PO 7", "Zamówienie"]);
+  });
+
+  it.each([
+    [
+      "the days of Warsaw, also when the clock changed in between",
+      "Europe/Warsaw",
+      "2027-03-29T06:00:00.000Z",
+      [
+        "2027-03-27T22:30:00.000Z",
+        "2027-03-27T23:30:00.000Z",
+        "2027-03-28T21:59:00.000Z",
+        "2027-03-28T22:00:00.000Z",
+      ],
+      ["od 2 dni", "od 1 dnia", "od 1 dnia", "od dziś"],
+    ],
+    [
+      "the days of New York, not of the server",
+      "America/New_York",
+      "2027-03-02T13:00:00.000Z",
+      ["2027-02-25T04:30:00.000Z", "2027-03-02T04:30:00.000Z"],
+      ["od 6 dni", "od 1 dnia"],
+    ],
+  ])("counts %s", async (_name, timezone, at, sinces, days) => {
+    for (const since of sinces) {
+      await seedRecord(world.anna, { amount: "500", since });
+    }
+
+    const mail = await mailToHead(at, timezone);
+
+    expect(mail.text.match(DAYS)).toEqual(days);
+  });
+
+  it("shows no amount, no reason, no kept value and no supplier", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          describe: ({ id }) => ({
+            label: "Faktura marcowa",
+            href: `/invoices/${id}`,
+          }),
+        }),
+      ],
+    });
+    const { id } = await seedRecord(world.anna, {
+      amount: "9871",
+      email: "supplier@example.com",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+    await prisma.statusChange.create({
+      data: {
+        organizationId: world.orgA,
+        workflow: "invoices.invoice",
+        recordId: id,
+        transition: "submit",
+        fromStatus: "rejected",
+        toStatus: "submitted",
+        reason: "Supplier Kowalski asked twice",
+        keptValues: { method: "transfer-kept" },
+        actorUserId: world.anna.userId,
+      },
+    });
+
+    const { subject, html, text } = await mailToHead();
+    const everything = `${subject} ${html} ${text}`;
+
+    expect(everything).toContain("Faktura marcowa");
+    expect(everything).not.toContain("9871");
+    expect(everything).not.toContain("Kowalski");
+    expect(everything).not.toContain("transfer-kept");
+    expect(everything).not.toContain("supplier@example.com");
+  });
+
+  it("cannot bring HTML or a new line of the header into the mail", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          describe: ({ id }) => ({
+            label:
+              '<img src=x onerror="alert(1)">\r\nBcc: everybody@example.com',
+            href: `/invoices/${id}`,
+          }),
+        }),
+      ],
+    });
+    await seedRecord(world.anna, {
+      amount: "500",
+      since: "2027-03-01T10:00:00.000Z",
+    });
+    await runDigest({ organizationId: world.orgA, at: TUESDAY });
+
+    const [mail] = await takeMails();
+
+    expect(mail?.subject).toBe("1 rekord czeka na Ciebie");
+    expect(mail?.html).not.toContain("<img src=x");
+    expect(mail?.html).toContain("&lt;img src=x");
+    expect(mail?.text).not.toMatch(/^Bcc:/m);
+  });
+});
+
+describe("the length of the mail", () => {
+  it("is 10 links for 10 records, the oldest first, and nothing more", async () => {
+    const seeded = await seedInvoices(10);
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("10 rekordów czeka na Ciebie");
+    expect(linksIn(mail)).toEqual(
+      seeded.map(({ id }) => `http://localhost:3000/invoices/${id}`),
+    );
+    expect(mail.text).not.toContain("i jeszcze");
+    expect(mail.text).not.toContain("Może być ich więcej");
+  });
+
+  it.each([
+    [11, "11 rekordów czeka na Ciebie", "i jeszcze 1"],
+    [12, "12 rekordów czeka na Ciebie", "i jeszcze 2"],
+  ])(
+    "is 10 links for %i records, and the number of the others",
+    async (count, subject, more) => {
+      await seedInvoices(count);
+
+      const mail = await mailToHead();
+
+      expect(mail.subject).toBe(subject);
+      expect(linksIn(mail)).toHaveLength(10);
+      expect(mail.text).toContain("faktura-01");
+      expect(mail.text).toContain("faktura-10");
+      expect(mail.text).not.toContain("faktura-11");
+      expect(mail.text).toMatch(new RegExp(`${more}(?!\\d)`));
+      expect(mail.html).toContain('href="http://localhost:3000/waiting"');
+    },
+  );
+
+  it("has no exact number when more records wait than are read", async () => {
+    await seedMany(world.anna, 501, (index) => ({
+      amount: "500",
+      since: minuteOf("2027-03-01", index),
+    }));
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("Rekordy czekają na Ciebie");
+    expect(linksIn(mail)).toHaveLength(10);
+    expect(mail.text).toContain("Może być ich więcej");
+    expect(mail.text).not.toContain("i jeszcze");
+  });
+
+  it("has no exact number either when only one of the records that were read is for this person", async () => {
+    registerOnly({
+      invoices: [
+        invoices({
+          workflow: withInvoiceApprove({
+            refuse: ({ email }) =>
+              email === "shown@example.com" ? null : "invoices.hidden",
+          }),
+        }),
+      ],
+    });
+    await seedMany(world.anna, 501, (index) => ({
+      amount: "500",
+      since: minuteOf("2027-03-01", index),
+      email: index === 3 ? "shown@example.com" : "hidden@example.com",
+    }));
+
+    const mail = await mailToHead();
+
+    expect(mail.subject).toBe("Rekordy czekają na Ciebie");
+    expect(linksIn(mail)).toHaveLength(1);
+    expect(mail.text).toContain("Może być ich więcej");
+  });
+});
