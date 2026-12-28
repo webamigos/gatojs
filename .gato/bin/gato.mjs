@@ -33610,7 +33610,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.50.0"
+  version: "0.51.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
