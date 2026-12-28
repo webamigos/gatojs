@@ -74,6 +74,17 @@ A record with a status (`workflows`, ADR-118):
 - Approvals (ADR-122): `covers: []` needs a reason, and a field that people approve but that is not in `covers` is a finding. An edit of child rows, for example the lines of an invoice, calls `restartWaiting` in its transaction.
 - `availableTransitions` gets the whole record on the server. Only the fields that the page shows go to the client. A page that hides some records checks the record before `StatusHistory`.
 
+A record that can be archived (ADR-123):
+
+- A write to `archivedAt`, `archivedById` or `archiveReason` outside `runArchive`, `runRestore` and their callback is a finding: it skips the reason, the audit row and the event. Allowed: an import step with its `tx`, a migration.
+- `anyArchiveState` needs a visible reason: the page of one record, a delete, the lookup of an import. In a list, a count or an export it shows archived rows as active.
+- A delete with `archivedAt: null` leaves the archived rows behind. Ask whether that is meant.
+- Raw SQL on an archivable table names `archived_at`.
+- A command that adds a child reads its parent first, with the default filter. The foreign key accepts an archived parent.
+- The callback of `runArchive` and `runRestore` emits the event with its `tx`. `command-events-guard` does not see a write inside a shared function, so it does not report a missing event.
+- A reason in the payload of an event needs a stated need: it can hold personal data, and events can go to webhooks.
+- An import step that looks for an existing record of an archivable model asks with `archivedAt: anyArchiveState`.
+
 ## 3. Service mode
 
 - A command on organization data has the signature `(input: unknown, confirmation?: unknown)` and, right after `getOrgContext()`/`requireModuleAccess()`, calls `assertServiceModeConfirmed(context, confirmation)` (`src/shared/lib/auth/service-mode.ts`) before the first Prisma access.

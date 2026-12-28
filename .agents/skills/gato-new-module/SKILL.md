@@ -253,6 +253,65 @@ Statuses with rules (who may approve, from which status, with what reason) and a
 
 A new label needs only a new text. A new name of a status needs a migration of the record table and of `from_status` and `to_status` in `status_changes`. To retire a status that records still have, set `retired: true`.
 
+## A record that can be archived
+
+Archive instead of delete is in core, without a module. A model with `organizationId`, a nullable `archivedAt` and `archivedById` is archivable, and every query through `prisma` then hides its archived rows by itself. Why it works this way: ADR-123. What a query can say:
+
+| In `where`                          | Rows     | Meaning                        |
+| ----------------------------------- | -------- | ------------------------------ |
+| nothing, or `archivedAt: undefined` | active   | the default                    |
+| `archivedAt: null`                  | active   | the same, written out          |
+| `archivedAt: archivedOnly`          | archived | the "Archived" view            |
+| `archivedAt: anyArchiveState`       | both     | one record by its id, a delete |
+
+Both constants come from `@/shared/lib/archive/archive-state`. A mention counts only for its own level: a list in `include`, `select`, `_count` or `some` gets its own filter. `delete`, `deleteMany` and `upsert` must mention `archivedAt`, or they throw `ArchiveFilterError`. A single relation (`invoice.customer`) is never hidden, and raw SQL is not filtered: write `archived_at IS NULL` there.
+
+1. **Model:** `npx gato new model <x> <Name> --archivable`, with `--archive-reason` when people should say why. For a model you already have, add the lines and run a migration:
+
+   ```prisma
+   archivedAt    DateTime? @map("archived_at") @db.Timestamptz
+   archivedById  String?   @map("archived_by_id") @db.Uuid
+   archiveReason String?   @map("archive_reason")
+   ```
+
+   Then look for each `delete`, `deleteMany` and `upsert` of the model.
+
+2. **Commands:** `npx gato new command <x> archive-<name> --kind archive`, then `restore-<name>` with `--kind restore`. Declare one permission in `module.ts` and give it to both with `--permission`. `reason: "required"` or `"optional"` in the definition asks for a reason.
+3. **Children** are not archived by themselves. Do it in the callback of `runArchive`, in the same transaction and with the same time:
+
+   ```ts
+   run: (input, context, emit) =>
+     runArchive(
+       requestArchive,
+       context,
+       input,
+       async (tx, { recordId, archivedAt }) => {
+         await tx.requestItem.updateMany({
+           where: {
+             organizationId: context.organizationId,
+             requestId: recordId,
+           },
+           data: { archivedAt, archivedById: context.userId },
+         });
+         await emit("requests.archived", { recordId }, { tx });
+       },
+     ),
+   ```
+
+   In `runRestore` find them with `archivedAt: withinMillisecond(archivedAt)` (`@/shared/lib/commands/record-version`) and set both columns to `null`. A child that somebody archived earlier stays archived.
+
+4. **List:** add `archived: readArchivedFilter(input)` (`@/shared/lib/list/archived-filter`) to the filters and `archivedAt: archived ? archivedOnly : null` to the `where`. With a reason, search in `archiveReason` too when `archived` is true. Show `ArchivedFilter` above the table.
+5. **Page of one record:** read it with `anyArchiveState`, or a link from the "Archived" view gives a 404. For an archived record show the date, the reason and `RestoreButton`, and hide the edit form and the status menu.
+6. **Buttons:** `ArchiveButton` and `RestoreButton` from `@/shared/components/archive/`. `description` tells the person what else is archived, for example "3 open items". `reason` of the button only draws the field; the server decides.
+7. **Adding a child:** read the parent first. The default filter gives `null` for an archived one; the foreign key alone accepts it.
+8. **Delete for good**, for example an erasure: `deleteMany` with `archivedAt: anyArchiveState`. A reason stays in the audit log, so an erasure looks there too.
+9. **Tests:** two organizations; an archived record is gone from the list, the total and the search; archive twice; an edit of an archived record changes nothing; restore brings back the right children; the delete removes an archived record.
+
+- An archived record keeps its number, email and status. A new record with the same number is refused as taken.
+- The reason is not in the event, because it can hold personal data. A restore clears the column, and only the `audit-logs` module keeps the text.
+- In an import `runArchive` and `runRestore` throw: see "Import data from another app" in the skill `gato-extend`.
+- A list where most rows are archived can get slow. Add a partial index in a migration: `CREATE INDEX … ON "<table>" ("organization_id", "created_at") WHERE "archived_at" IS NULL`.
+
 ## Extending the user
 
 `User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:
