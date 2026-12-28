@@ -1,6 +1,6 @@
 {
   "name": "workflows",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Statuses and transitions of a record, described in code, with a history of every change",
   "requiresCore": ">=0.108.0",
   "requires": [],
