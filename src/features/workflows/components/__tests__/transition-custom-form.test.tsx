@@ -211,20 +211,29 @@ describe("a transition whose form was forgotten", () => {
     ).toThrow("TransitionActions needs a form for constructor");
   });
 
-  it("is not offered in production, and the others still are", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const { user, action } = renderPayment({
-      transitions: [CUSTOM, APPROVE],
-      forms: undefined,
-    });
+  it.each([
+    ["no forms", undefined],
+    ["the form of another transition", { approve: PaymentFields }],
+  ])(
+    "is not offered in production with %s, and the others still are",
+    async (_what, forms) => {
+      vi.stubEnv("NODE_ENV", "production");
+      const { user, action } = renderPayment({
+        transitions: [CUSTOM, APPROVE],
+        forms,
+      });
 
-    await user.click(menuButton());
+      await user.click(menuButton());
 
-    expect(
-      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
-    ).toEqual(["Approve"]);
-    expect(action).not.toHaveBeenCalled();
-  });
+      expect(
+        (await screen.findAllByRole("menuitem")).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual(["Approve"]);
+      expect(action).not.toHaveBeenCalled();
+      expect(console.error).not.toHaveBeenCalled();
+    },
+  );
 
   it("leaves no empty menu in production when it is the only one", () => {
     vi.stubEnv("NODE_ENV", "production");

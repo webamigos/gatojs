@@ -75,7 +75,9 @@ describe("marking a request as paid", () => {
     await expectNothingChanged();
 
     await withoutTenantScope("test seed", () =>
-      prisma.requestItem.deleteMany({ where: { requestId: approved } }),
+      prisma.requestItem.deleteMany({
+        where: { requestId: approved, archivedAt: null },
+      }),
     );
     expect(await transitionRequestCommand(payment(VALUES))).toMatchObject({
       success: true,

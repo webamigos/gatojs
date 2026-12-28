@@ -97,9 +97,11 @@ afterAll(async () => {
 
 describe("requests.transition with invalid input", () => {
   it("refuses a reason of 1,001 characters", async () => {
-    expect(await transitionRequestCommand(cancel("x".repeat(1001)))).toEqual(
-      INVALID_INPUT,
-    );
+    expect(await transitionRequestCommand(cancel("x".repeat(1001)))).toEqual({
+      success: false,
+      code: "workflows.reason-too-long",
+      error: "The reason can have at most 1,000 characters",
+    });
     await expectNothingHappened();
   });
 

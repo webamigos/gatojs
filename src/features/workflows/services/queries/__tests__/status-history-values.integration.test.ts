@@ -1,5 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 // WHY: a day read or shown in the time zone of this server would become the day before.
 vi.hoisted(() => {
@@ -207,6 +215,24 @@ describe("the kept values of a payment", () => {
   });
 });
 
+describe("the day of a payment on a server in the east", () => {
+  const { TZ } = process.env;
+
+  afterEach(() => {
+    process.env.TZ = TZ;
+  });
+
+  it("does not become the day before", async () => {
+    process.env.TZ = "Asia/Tokyo";
+    expect(new Date(2027, 2, 5).toISOString()).toBe("2027-03-04T15:00:00.000Z");
+    await keep({ paidOn: "2027-03-05" });
+
+    expect(await valuesOf()).toStrictEqual([
+      { label: "Payment date", text: "Mar 5, 2027" },
+    ]);
+  });
+});
+
 describe("a row without kept values", () => {
   it.each([
     ["nothing", undefined],
@@ -257,6 +283,7 @@ describe("the text of a kept value", () => {
     ["en", 0, { label: "Fee", text: "0" }],
     ["en", 2027.5, { label: "Fee", text: "2027.5" }],
     ["pl", 2027.5, { label: "Opłata", text: "2027,5" }],
+    ["en", 1234.56789, { label: "Fee", text: "1234.56789" }],
   ] as const)(
     "in %s for the number %d is %o, without a separator of thousands",
     async (locale, fee, value) => {

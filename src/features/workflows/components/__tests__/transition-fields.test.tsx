@@ -425,6 +425,34 @@ describe("a number", () => {
     ]);
   });
 
+  it.each(["9007199254740992", "9007199254740993", "-9007199254740993"])(
+    "that is too large to be exact is refused and not rounded: %s",
+    async (text) => {
+      const { user, action } = renderPayment(fee());
+      const dialog = await openPayment(user);
+
+      await user.type(control(dialog, "Fee"), text);
+      await confirm(user, dialog);
+
+      await expectError(control(dialog, "Fee"), INVALID);
+      expect(control(dialog, "Fee")).toHaveValue(text);
+      expect(action).not.toHaveBeenCalled();
+    },
+  );
+
+  it("that is the largest exact one is sent without a change", async () => {
+    const { user, action } = renderPayment(fee());
+    const dialog = await openPayment(user);
+
+    await user.type(control(dialog, "Fee"), "9007199254740991");
+    await confirm(user, dialog);
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...PAY_INPUT, values: { fee: 9007199254740991 } }],
+    ]);
+  });
+
   it("that is required and empty is missing, not zero", async () => {
     const { user, action } = renderPayment(fee({ min: 0 }));
     const dialog = await openPayment(user);
@@ -434,6 +462,47 @@ describe("a number", () => {
     await expectError(control(dialog, "Fee"), REQUIRED);
     expect(action).not.toHaveBeenCalled();
   });
+});
+
+describe("a date that is only half typed", () => {
+  // WHY: a browser shows such a date but gives an empty value; jsdom cannot hold one.
+  function halfTyped(field: HTMLElement, badInput: boolean): void {
+    Object.defineProperty(field, "validity", {
+      configurable: true,
+      value: { badInput, valid: !badInput },
+    });
+  }
+
+  it.each([
+    ["an optional", false],
+    ["a required", true],
+  ])(
+    "in %s field is a wrong value and is not dropped",
+    async (_what, required) => {
+      const { user, action } = renderPayment(
+        withFields({ ...PAID_ON, required }, NOTE),
+      );
+      const dialog = await openPayment(user);
+      const date = control(dialog, "Payment date");
+      halfTyped(date, true);
+      expect(date).toHaveValue("");
+
+      await confirm(user, dialog);
+
+      await expectError(date, INVALID);
+      expect(dialog.queryByText(REQUIRED)).toBeNull();
+      expect(action).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+
+      halfTyped(date, false);
+      await user.type(date, "2027-03-05");
+      await confirm(user, dialog);
+      await untilClosed();
+      expect(action.mock.calls).toStrictEqual([
+        [{ ...PAY_INPUT, values: { paidOn: "2027-03-05" } }],
+      ]);
+    },
+  );
 });
 
 describe("the check before the values are sent", () => {
