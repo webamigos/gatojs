@@ -9,6 +9,7 @@ import {
   type Approval,
 } from "./approval-places";
 import { approvalRound, assertSameRound } from "./approval-round";
+import { lockRecord } from "./record-lock";
 import { assertNotRefused, refusal } from "./refusal";
 import {
   readRecord,
@@ -29,6 +30,7 @@ async function readLockedRecord(
   key: RecordKey,
   { from }: TransitionInput,
 ): Promise<WorkflowRecord> {
+  await lockRecord(tx, workflow, key);
   const record = await readRecord(tx, workflow, key);
   if (record[workflow.field] !== from) {
     throw refusal("workflows.status-changed");

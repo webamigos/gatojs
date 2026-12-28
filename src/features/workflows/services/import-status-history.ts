@@ -1,4 +1,5 @@
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
+import { currentImport } from "@/shared/lib/import/import-scope";
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
 import {
   importedHistorySchema,
@@ -113,7 +114,9 @@ export async function importStatusHistory(
   }
   const key = recordKey(ctx, recordId);
   const history = validHistory(workflow, changes);
-  await lockRecord(tx, workflow, key);
+  if (currentImport()?.dryRun !== true) {
+    await lockRecord(tx, workflow, key);
+  }
   const record = await readRecord(tx, workflow, key);
   await assertWithoutHistory(tx, workflow, key);
   if (history[history.length - 1].to !== record[workflow.field]) {
