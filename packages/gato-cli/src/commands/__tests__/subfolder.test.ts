@@ -1,0 +1,307 @@
+import { existsSync } from "node:fs";
+import { cp, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
+import { execGit } from "../../process/git.js";
+import { subfolder } from "../subfolder.js";
+
+const MINIMAL_PROJECT = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../generate/__tests__/fixtures/minimal",
+);
+
+const CI_SOURCE =
+  "on:\n  push:\n    branches: [main]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm ci\n";
+
+const RECORDED_FRONTEND =
+  'Recorded repositoryPath "frontend" in .gato/state.json.';
+const AT_THE_ROOT =
+  "The project is at the root of its git repository; nothing to do.";
+const SESSION_LINE =
+  "A session started in the repository root reads only ../.claude/settings.json. Add these hooks to it:";
+const HOOKS_NOT_INSTALLED =
+  "Git hooks are not installed in the repository: run npm run prepare in frontend/.";
+
+function settingsBlock(repositoryPath: string): string {
+  return JSON.stringify(
+    {
+      hooks: {
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: `cd "$CLAUDE_PROJECT_DIR/${repositoryPath}" && node .gato/bin/gato.mjs skills link`,
+              },
+            ],
+          },
+        ],
+        PreToolUse: [
+          {
+            matcher: "Edit|Write",
+            hooks: [
+              {
+                type: "command",
+                command: `node "$CLAUDE_PROJECT_DIR/${repositoryPath}/.claude/hooks/block-comments.mjs"`,
+              },
+              {
+                type: "command",
+                command: `node "$CLAUDE_PROJECT_DIR/${repositoryPath}/.claude/hooks/protect-tests.mjs"`,
+              },
+              {
+                type: "command",
+                command: `node "$CLAUDE_PROJECT_DIR/${repositoryPath}/.claude/hooks/protect-gato-files.mjs"`,
+              },
+            ],
+          },
+        ],
+      },
+    },
+    null,
+    2,
+  );
+}
+
+async function put(dir: string, path: string, content: string): Promise<void> {
+  await mkdir(dirname(join(dir, path)), { recursive: true });
+  await writeFile(join(dir, path), content);
+}
+
+function text(dir: string, path: string): Promise<string> {
+  return readFile(join(dir, path), "utf8");
+}
+
+async function git(args: string[], cwd: string): Promise<void> {
+  const outcome = await execGit(args, cwd);
+  expect(outcome.exitCode, args.join(" ")).toBe(0);
+}
+
+async function projectIn(
+  repositoryPath: string,
+  withGit = true,
+): Promise<{ repo: string; project: string }> {
+  const repo = await makeTempDir("gato-subfolder-command-");
+  const project = repositoryPath === "" ? repo : join(repo, repositoryPath);
+  await cp(MINIMAL_PROJECT, project, { recursive: true });
+  await put(project, ".github/workflows/ci.yml", CI_SOURCE);
+  if (withGit) {
+    await git(["init", "-q"], repo);
+  }
+  return { repo, project };
+}
+
+async function setState(
+  project: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  const state = JSON.parse(await text(project, ".gato/state.json")) as object;
+  await put(
+    project,
+    ".gato/state.json",
+    JSON.stringify({ ...state, ...patch }, null, 2),
+  );
+}
+
+async function repositoryPathOf(project: string): Promise<unknown> {
+  const state = JSON.parse(await text(project, ".gato/state.json")) as Record<
+    string,
+    unknown
+  >;
+  return state.repositoryPath;
+}
+
+async function run(
+  projectDir: string,
+): Promise<{ code: number; lines: string[]; output: string }> {
+  const lines: string[] = [];
+  const code = await subfolder({
+    projectDir,
+    log: (line) => lines.push(line),
+    runGit: execGit,
+  });
+  return { code, lines, output: lines.join("\n") };
+}
+
+afterEach(removeTempDirs);
+
+describe("subfolder in frontend/ of a repository", () => {
+  it("exits 0 and records repositoryPath frontend", async () => {
+    const { project } = await projectIn("frontend");
+    const { code } = await run(project);
+    expect(code).toBe(0);
+    expect(await repositoryPathOf(project)).toBe("frontend");
+  });
+
+  it("starts its output with the recorded line", async () => {
+    const { project } = await projectIn("frontend");
+    const { lines } = await run(project);
+    expect(lines[0]).toBe(RECORDED_FRONTEND);
+  });
+
+  it("writes the root workflows and lists each one", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(project, ".github/workflows/e2e.yml", CI_SOURCE);
+    const { lines } = await run(project);
+    expect(lines).toContain("Wrote ../.github/workflows/gato-ci.yml");
+    expect(lines).toContain("Wrote ../.github/workflows/gato-e2e.yml");
+    expect((await readdir(join(repo, ".github/workflows"))).sort()).toEqual([
+      "gato-ci.yml",
+      "gato-e2e.yml",
+    ]);
+    expect(
+      (await text(repo, ".github/workflows/gato-ci.yml")).split("\n")[0],
+    ).toBe(
+      "# generated by GatoJS from frontend/.github/workflows/ci.yml: edit that file and run npx gato generate",
+    );
+  });
+
+  it("prints the settings block for the repository root after the Wrote lines", async () => {
+    const { project } = await projectIn("frontend");
+    const { output } = await run(project);
+    expect(output).toContain(`${SESSION_LINE}\n${settingsBlock("frontend")}`);
+    expect(
+      output.indexOf("Wrote ../.github/workflows/gato-ci.yml"),
+    ).toBeLessThan(output.indexOf(SESSION_LINE));
+    expect(output.indexOf(RECORDED_FRONTEND)).toBe(0);
+  });
+
+  it("names every hook command of the block with the project folder", async () => {
+    const { project } = await projectIn("frontend");
+    const { output } = await run(project);
+    expect(output).toContain(
+      'cd \\"$CLAUDE_PROJECT_DIR/frontend\\" && node .gato/bin/gato.mjs skills link',
+    );
+    for (const hook of [
+      "block-comments",
+      "protect-tests",
+      "protect-gato-files",
+    ]) {
+      expect(output).toContain(
+        `node \\"$CLAUDE_PROJECT_DIR/frontend/.claude/hooks/${hook}.mjs\\"`,
+      );
+    }
+  });
+
+  it("ends with the git hooks line when core.hooksPath is not set", async () => {
+    const { project } = await projectIn("frontend");
+    const { output } = await run(project);
+    expect(output.split("\n").at(-1)).toBe(HOOKS_NOT_INSTALLED);
+  });
+
+  it("ends with the git hooks line when core.hooksPath points elsewhere", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await git(["config", "--local", "core.hooksPath", ".husky/_"], repo);
+    const { output } = await run(project);
+    expect(output.split("\n").at(-1)).toBe(HOOKS_NOT_INSTALLED);
+  });
+
+  it("prints no git hooks line when core.hooksPath is frontend/.husky/_", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await git(
+      ["config", "--local", "core.hooksPath", "frontend/.husky/_"],
+      repo,
+    );
+    const { code, output } = await run(project);
+    expect(code).toBe(0);
+    expect(output).not.toContain("Git hooks are not installed");
+    expect(output.endsWith(settingsBlock("frontend"))).toBe(true);
+  });
+
+  it("keeps a second run free of byte changes in the root workflows", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await run(project);
+    const first = await text(repo, ".github/workflows/gato-ci.yml");
+    const second = await run(project);
+    expect(second.code).toBe(0);
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).toBe(first);
+    expect(await repositoryPathOf(project)).toBe("frontend");
+  });
+});
+
+describe("subfolder in apps/web/ of a repository", () => {
+  it("records apps/web and names the root two levels up", async () => {
+    const { repo, project } = await projectIn("apps/web");
+    const { code, lines, output } = await run(project);
+    expect(code).toBe(0);
+    expect(await repositoryPathOf(project)).toBe("apps/web");
+    expect(lines[0]).toBe(
+      'Recorded repositoryPath "apps/web" in .gato/state.json.',
+    );
+    expect(lines).toContain("Wrote ../../.github/workflows/gato-ci.yml");
+    expect(existsSync(join(repo, ".github/workflows/gato-ci.yml"))).toBe(true);
+    expect(output).toContain(
+      `A session started in the repository root reads only ../../.claude/settings.json. Add these hooks to it:\n${settingsBlock("apps/web")}`,
+    );
+    expect(output.split("\n").at(-1)).toBe(
+      "Git hooks are not installed in the repository: run npm run prepare in apps/web/.",
+    );
+  });
+});
+
+describe("subfolder at the root of a repository", () => {
+  it("prints only the nothing-to-do line and leaves the state", async () => {
+    const { project } = await projectIn("");
+    const before = await text(project, ".gato/state.json");
+    const { code, lines } = await run(project);
+    expect(code).toBe(0);
+    expect(lines).toEqual([AT_THE_ROOT]);
+    expect(await text(project, ".gato/state.json")).toBe(before);
+  });
+
+  it("writes no workflow anywhere", async () => {
+    const { project } = await projectIn("");
+    await run(project);
+    expect(await readdir(join(project, ".github/workflows"))).toEqual([
+      "ci.yml",
+    ]);
+  });
+
+  it("removes a recorded repositoryPath and says so", async () => {
+    const { project } = await projectIn("");
+    await setState(project, { repositoryPath: "frontend" });
+    const { code, lines } = await run(project);
+    expect(code).toBe(0);
+    expect(lines).toEqual([
+      'Removed repositoryPath "frontend" from .gato/state.json: the project is at the root of its git repository.',
+    ]);
+    const state = JSON.parse(await text(project, ".gato/state.json")) as object;
+    expect(Object.keys(state)).not.toContain("repositoryPath");
+  });
+});
+
+describe("subfolder outside a git repository", () => {
+  it("fails and changes neither the state nor the folders around it", async () => {
+    const { repo, project } = await projectIn("frontend", false);
+    const before = await text(project, ".gato/state.json");
+    const lines: string[] = [];
+    const code = await subfolder({
+      projectDir: project,
+      log: (line) => lines.push(line),
+      runGit: execGit,
+    }).catch(() => 1);
+    expect(code).toBe(1);
+    expect(await text(project, ".gato/state.json")).toBe(before);
+    expect(existsSync(join(repo, ".github"))).toBe(false);
+    expect(lines.join("\n")).not.toContain("Recorded repositoryPath");
+  });
+
+  it("names the folder and git init when git cannot place the project", async () => {
+    const { project } = await projectIn("frontend", false);
+    let message = "";
+    const lines: string[] = [];
+    const code = await subfolder({
+      projectDir: project,
+      log: (line) => lines.push(line),
+      runGit: async () => ({ exitCode: 128, stdout: "" }),
+    }).catch((error: unknown) => {
+      message = error instanceof Error ? error.message : String(error);
+      return 1;
+    });
+    expect(code).toBe(1);
+    expect([message, ...lines]).toContain(
+      `No git repository around ${project}. Run git init in the repository root first.`,
+    );
+  });
+});

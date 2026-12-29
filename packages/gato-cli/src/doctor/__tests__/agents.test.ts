@@ -1,6 +1,10 @@
 import { fc, test } from "@fast-check/vitest";
 import { describe, expect, it } from "vitest";
-import { agentsReport, type AgentsDoctorInput } from "../agents.js";
+import {
+  agentsReport,
+  INVALID_SETTINGS_JSON,
+  type AgentsDoctorInput,
+} from "../agents.js";
 
 const TASK_MODE_LINE = "Task mode: run npm run task:mode";
 const HOOKS = ["block-comments", "protect-tests", "protect-gato-files"];
@@ -33,6 +37,7 @@ function input(overrides: Partial<AgentsDoctorInput> = {}): AgentsDoctorInput {
     skillDirs: ["gato-task"],
     skillLinks: ["gato-task"],
     agentsMdBytes: 24093,
+    repository: null,
     ...overrides,
   };
 }
@@ -535,5 +540,137 @@ describe("agentsReport: a hook counts only when it runs the shipped script", () 
     expect(result.lines).toContain(
       ".claude/settings.json has no PreToolUse hook for protect-tests",
     );
+  });
+});
+
+const ROOT_SESSION_FRONTEND =
+  "A session started in the repository root does not run the hooks of frontend/.claude/settings.json. Start the agent in frontend/, or add the block that npx gato subfolder prints to ../.claude/settings.json.";
+
+function rootSettingsNaming(commands: string[]): SettingsFixture {
+  return {
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: "Edit|Write",
+          hooks: commands.map((command) => ({ type: "command", command })),
+        },
+      ],
+    },
+  };
+}
+
+const FRONTEND_HOOK_COMMANDS = [
+  'node "$CLAUDE_PROJECT_DIR/frontend/.claude/hooks/block-comments.mjs"',
+  'node "$CLAUDE_PROJECT_DIR/frontend/.claude/hooks/protect-tests.mjs"',
+  'node "$CLAUDE_PROJECT_DIR/frontend/.claude/hooks/protect-gato-files.mjs"',
+];
+
+describe("agentsReport: a project in a subfolder of its repository", () => {
+  it("warns when the repository root has no .claude/settings.json", () => {
+    const result = agentsReport(
+      input({ repository: { prefix: "frontend", rootSettings: null } }),
+    );
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+  });
+
+  it("keeps exit code 0 for that warning", () => {
+    const result = agentsReport(
+      input({ repository: { prefix: "frontend", rootSettings: null } }),
+    );
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("keeps exit code 1 of another problem next to that warning", () => {
+    const result = agentsReport(
+      input({
+        settings: null,
+        repository: { prefix: "frontend", rootSettings: null },
+      }),
+    );
+    expect(result.exitCode).toBe(1);
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+  });
+
+  it("warns when the root settings are not valid JSON", () => {
+    const result = agentsReport(
+      input({
+        repository: { prefix: "frontend", rootSettings: INVALID_SETTINGS_JSON },
+      }),
+    );
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("warns when the root settings run only the root's own hooks", () => {
+    const result = agentsReport(
+      input({
+        repository: { prefix: "frontend", rootSettings: settingsWith(HOOKS) },
+      }),
+    );
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+  });
+
+  it.each(FRONTEND_HOOK_COMMANDS.map((command, index) => [index, command]))(
+    "warns when the root settings lack hook %i of three",
+    (index) => {
+      const result = agentsReport(
+        input({
+          repository: {
+            prefix: "frontend",
+            rootSettings: rootSettingsNaming(
+              FRONTEND_HOOK_COMMANDS.filter((_command, at) => at !== index),
+            ),
+          },
+        }),
+      );
+      expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+    },
+  );
+
+  it("warns when the hooks name another folder that ends in frontend", () => {
+    const result = agentsReport(
+      input({
+        repository: {
+          prefix: "frontend",
+          rootSettings: rootSettingsNaming(
+            FRONTEND_HOOK_COMMANDS.map((command) =>
+              command.replace("/frontend/", "/old-frontend/"),
+            ),
+          ),
+        },
+      }),
+    );
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+  });
+
+  it("says nothing when the root settings run all three hooks of frontend", () => {
+    const result = agentsReport(
+      input({
+        repository: {
+          prefix: "frontend",
+          rootSettings: rootSettingsNaming(FRONTEND_HOOK_COMMANDS),
+        },
+      }),
+    );
+    expect(result).toEqual({
+      exitCode: 0,
+      lines: ["Agent setup: no problems", TASK_MODE_LINE],
+    });
+  });
+
+  it("names a deeper folder and the root two levels up", () => {
+    const result = agentsReport(
+      input({ repository: { prefix: "apps/web", rootSettings: null } }),
+    );
+    expect(result.lines).toContain(
+      "A session started in the repository root does not run the hooks of apps/web/.claude/settings.json. Start the agent in apps/web/, or add the block that npx gato subfolder prints to ../../.claude/settings.json.",
+    );
+  });
+
+  it("checks nothing at the root of a repository or outside one", () => {
+    expect(agentsReport(input({ repository: null }))).toEqual({
+      exitCode: 0,
+      lines: ["Agent setup: no problems", TASK_MODE_LINE],
+    });
   });
 });

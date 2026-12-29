@@ -37,6 +37,7 @@ describe("usage", () => {
     "  npx gato generate",
     "  npx gato state sync",
     "  npx gato skills link",
+    "  npx gato subfolder",
     "  npx gato help",
     "  npx gato version",
     "  npx gato doctor [--files | --jobs | --agents]",
@@ -59,7 +60,7 @@ describe("usage", () => {
     const commandLines = linesOf(usage()).filter((line) =>
       line.startsWith("  "),
     );
-    expect(commandLines).toHaveLength(23);
+    expect(commandLines).toHaveLength(24);
     expect(
       commandLines.filter((line) => !line.startsWith("  npx gato ")),
     ).toEqual([
@@ -101,6 +102,10 @@ describe("usage", () => {
 
   it("has the exact line for skills link", () => {
     expect(linesOf(usage())).toContain("  npx gato skills link");
+  });
+
+  it("has the exact line for subfolder", () => {
+    expect(linesOf(usage())).toContain("  npx gato subfolder");
   });
 });
 
@@ -224,6 +229,7 @@ describe("runMetaCommand", () => {
     [["doctor"]],
     [["eject", "src/a.ts", "--reason", "x"]],
     [["eject", "--undo", "src/a.ts"]],
+    [["subfolder"]],
   ])("known command %j is left to the caller", (argv) => {
     expect(runMetaCommand(argv, npm)).toBeNull();
     expect(runMetaCommand(argv, bundle)).toBeNull();
