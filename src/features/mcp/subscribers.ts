@@ -89,6 +89,18 @@ export const subscribers = defineSubscribers({
     run: (event) =>
       endGrants(event, { userId: event.payload.userId }, "credentials-changed"),
   },
+  "users.sessions-revoked": {
+    id: "mcp.end-grants-after-sessions-revoked",
+    runsWhileModuleDisabled: true,
+    run: (event) =>
+      endGrants(event, { userId: event.payload.userId }, "credentials-changed"),
+  },
+  "account.sessions-revoked": {
+    id: "mcp.end-grants-after-own-sessions-revoked",
+    runsWhileModuleDisabled: true,
+    run: (event) =>
+      endGrants(event, { userId: event.payload.userId }, "credentials-changed"),
+  },
   "mcp.connected": {
     id: "mcp.audit-connected",
     run: async (event) => {

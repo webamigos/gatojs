@@ -123,6 +123,12 @@ export const coreEvents = defineEvents({
       otherSessionsRevoked: z.boolean(),
     }),
   ),
+  "account.sessions-revoked": userEvent(
+    z.object({
+      userId: z.string(),
+      currentSessionKept: z.boolean(),
+    }),
+  ),
   "account.two-factor-enabled": userEvent(
     z.object({
       userId: z.string(),

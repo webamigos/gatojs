@@ -32,6 +32,8 @@ import {
 const UPDATE_MEMBER_ROLE_PATH = "/organization/update-member-role";
 const DELETE_ORGANIZATION_PATH = "/organization/delete";
 const UPDATE_USER_PATH = "/update-user";
+const REVOKE_SESSIONS_PATH = "/revoke-sessions";
+const REVOKE_OTHER_SESSIONS_PATH = "/revoke-other-sessions";
 
 function stringField(value: unknown, key: string): string | null {
   const found = field(value, key);
@@ -220,6 +222,34 @@ export const eventsPlugin = {
               method: "change",
               body: refusedAfterStoring ? null : ctx.body,
             }),
+          });
+        }),
+      },
+      {
+        matcher: (context) =>
+          context.path === REVOKE_SESSIONS_PATH ||
+          context.path === REVOKE_OTHER_SESSIONS_PATH,
+        handler: createAuthMiddleware(async (ctx) => {
+          if (field(ctx.context.returned, "status") !== true) {
+            return;
+          }
+          // WHY: /revoke-sessions deletes the current session, so read the one taken before the change.
+          const session = ctx.context.session;
+          if (!session) {
+            return;
+          }
+          const userId = session.user.id;
+          const self = userEventOrigin({
+            userId,
+            impersonatedBy: stringField(session.session, "impersonatedBy"),
+          });
+          await emitLogged(ctx.path, {
+            origin: self,
+            name: "account.sessions-revoked",
+            payload: {
+              userId,
+              currentSessionKept: ctx.path === REVOKE_OTHER_SESSIONS_PATH,
+            },
           });
         }),
       },
