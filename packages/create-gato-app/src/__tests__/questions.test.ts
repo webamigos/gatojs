@@ -2812,6 +2812,21 @@ describe("askProjectName", () => {
     await expect(askProjectName(prompter, "acme")).resolves.toBe("acme");
   });
 
+  it.each([
+    [" acme-portal ", "acme-portal"],
+    ["  ", "acme"],
+  ])(
+    "the answer %j gives %s and passes the validation",
+    async (answer, name) => {
+      const { prompter, calls } = scriptedPrompter([
+        { method: "text", answer },
+      ]);
+      await expect(askProjectName(prompter, "acme")).resolves.toBe(name);
+      const validate = validatorOf(callFor(calls, "Project name"));
+      expect(validate(answer)).toBeUndefined();
+    },
+  );
+
   it("validates the answer with the project-name rule and accepts the empty default", async () => {
     const { prompter, calls } = scriptedPrompter([
       { method: "text", answer: "acme-portal" },

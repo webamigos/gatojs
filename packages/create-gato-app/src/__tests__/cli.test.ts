@@ -5467,6 +5467,19 @@ describe("run: --name", () => {
     expect(h.tempDirs).toEqual([]);
   });
 
+  it("a bad --name stops an interactive run before the first question", async () => {
+    const h = await harness();
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(
+      run(["--name", "Bad_Name", "--source", h.kitDir], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      'Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: bad-name',
+    ]);
+    expect(calls).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+
   it.each([[["--name"]], [["--name="]]])(
     "%j without a value exits 1 and runs nothing",
     async (flags) => {
@@ -5672,6 +5685,28 @@ describe("run: the wizard asks for the project name", () => {
       expect(await projectEnv(h)).toContain(composeName);
     },
   );
+
+  it("prints the intro before the question", async () => {
+    const h = await repositoryHarness();
+    const printed: string[][] = [];
+    usePrompter(
+      h,
+      wizardRules(h, [
+        {
+          method: "text",
+          message: PROJECT_NAME,
+          answer: () => {
+            printed.push([...h.uiLines]);
+            return "acme-portal";
+          },
+        },
+      ]),
+    );
+    await expect(
+      run(["frontend", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(printed).toEqual([["create-gato-app"]]);
+  });
 
   it("offers the folder's name when the repository has no usable one", async () => {
     const h = await repositoryHarness({ repoName: "123" });
@@ -5980,6 +6015,17 @@ describe("run: gato subfolder on an older GatoJS or failing", () => {
     expect(nextStepsOf(h)).toContain("npx gato subfolder");
     expect(nextStepsOf(h).join("\n")).not.toContain(AGENT_SESSIONS);
     expect(gitWrites(h)).toEqual([]);
+  });
+
+  it("a failure without output names the exit code", async () => {
+    const h = await repositoryHarness({
+      results: { [SUBFOLDER]: { code: 3 } },
+    });
+    const warnings = recordWarnings(h);
+    await expect(create(h)).resolves.toBe(0);
+    expect(warnings).toEqual([
+      "gato subfolder failed (exit 3); run npx gato subfolder in the project.",
+    ]);
   });
 
   it("a gato that cannot start warns the same way", async () => {

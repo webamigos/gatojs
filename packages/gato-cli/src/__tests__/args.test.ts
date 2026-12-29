@@ -700,8 +700,12 @@ describe("parseCreateArgs --name", () => {
     });
   });
 
-  it("--name without a value needs one", () => {
-    expect(messageOf(() => parseCreateArgs(["frontend", "--name"]))).toBe(
+  it.each([
+    [["frontend", "--name"]],
+    [["frontend", "--name="]],
+    [["frontend", "--name", ""]],
+  ])("%j needs a value", (argv) => {
+    expect(messageOf(() => parseCreateArgs(argv))).toBe(
       "Option --name needs a value",
     );
   });

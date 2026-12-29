@@ -228,16 +228,23 @@ describe("enclosingRepository: git failing", () => {
     },
   );
 
-  it("an error exit gives null even when git printed a root", async () => {
-    const repo = join(base, "acme");
-    await createRepository(repo);
-    await expect(
-      lookup(join(repo, "frontend"), async () => ({
-        code: 128,
-        stdout: `${repo}\n`,
-      })),
-    ).resolves.toBeNull();
-  });
+  it.each([
+    ["an error exit with a printed root", 128, "/somewhere/acme\n"],
+    ["a success without output", 0, ""],
+  ])(
+    "%s of git rev-parse gives null although the target is not ignored",
+    async (_name, code, stdout) => {
+      const repo = join(base, "acme");
+      await createRepository(repo);
+      await expect(
+        lookup(join(repo, "frontend"), async (args) =>
+          args.includes("check-ignore")
+            ? { code: 1, stdout: "" }
+            : { code, stdout },
+        ),
+      ).resolves.toBeNull();
+    },
+  );
 
   it("git check-ignore exiting with an error gives null", async () => {
     const repo = join(base, "acme");
