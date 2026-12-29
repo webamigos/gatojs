@@ -290,12 +290,12 @@ Versions: `create-gato-app` 0.7.0; `gato-cli` 0.53.0 (`gato create --name`); `co
 ### Decisions (2026-12-29, before the tests)
 
 1. **What counts as an enclosing repository.** `enclosingRepository` walks up from the parent of the target to the nearest folder with a `.git` entry (a folder, or a file in a worktree). Without one it returns `null` and starts no process, so a run outside a repository spawns the same commands as today. With one it asks git, from the nearest existing folder (`apps/` of `apps/web` may not exist yet). Git failing or missing → `null`.
-2. **Two repositories do not count:** one whose root is the home folder (dotfiles in git), and one that ignores the target (`git check-ignore -q <target>`). There the run stays as it is today: its own `git init` and first commit.
+2. **Two repositories do not count:** one whose root is the home folder (dotfiles in git; both paths are compared after `realpath`), and one that ignores the target (`git check-ignore -q <target>/`; without the slash a rule such as `frontend/` does not match a folder that does not exist yet). There the run stays as it is today: its own `git init` and first commit.
 3. **`--no-git` skips the lookup.** The run is exactly as today, also the name from the folder.
-4. **The name.** `--name`, else the name of the enclosing repository's folder made valid with `suggestProjectName`, else the folder of the target. The wizard asks for the name only inside an enclosing repository and without `--name` and `--yes`. With `--name`, or a name from the repository, the folder of the target may have any name.
+4. **The name.** `--name`, else the name of the enclosing repository's folder made valid with `suggestProjectName`, else the folder of the target. The wizard asks for the name only inside an enclosing repository and without `--name` and `--yes`. With `--name`, or a name from the repository, the folder of the target may have any name. The `Project directory` question keeps today's rule for a folder unless `--name` is given: it runs before the repository is known.
 5. **`gato subfolder` takes the place of the first commit,** at the end of the run (after the migration and the admin). An interrupted run therefore leaves no workflows in the repository root. It runs with the pinned `gato-cli`, also with `--skip-install`.
 6. **An older GatoJS.** A project below 0.161.0 has a bundled CLI that drops `repositoryPath`. The run skips `gato subfolder` and warns.
-7. **`gato subfolder` failing** warns and adds a next step; the exit code does not change, as for `git init` today.
+7. **`gato subfolder` failing** warns and adds a next step; the exit code does not change, as for `git init` today. It also runs after a failed `npm install`. The line `The project is in …` is shown for `done`, `failed` and `unsupported`; only `failed` adds the step `npx gato subfolder`, because an unsupported GatoJS has no such command yet and the warning says what to do.
 8. **The hook block** is not printed by the wizard, because a framed note breaks copying JSON. A next step names the command that prints it.
 9. Out of scope: `git init` of `gato create` alone inside a repository.
 
