@@ -257,6 +257,11 @@ Added after the mutation run of T3:
 Owner decision on #726:
 
 32. The root copies of `pr-title.yml` and `security-secret-scan.yml` run on every pull request and push: `rootWorkflow` adds no `paths` filter to their triggers (a backend-only pull request still gets its title check and its secret scan). An existing `paths`/`paths-ignore` filter in them is still rewritten as in Behavior 5. The choice is by file name of the source (`<R>/.github/workflows/pr-title.yml`, `<R>/.github/workflows/security-secret-scan.yml`); every other copy keeps the added `paths: ["R/**"]`. The rest of the transform (working directory, prefixes, header) is unchanged for these two.
+33. Triggers without a map of their own, source `frontend/.github/workflows/ci.yml`: `on: {push, workflow_dispatch}` → `push` gets `paths: ["frontend/**"]` and `workflow_dispatch` stays `null`; `on: {push: main}` (a scalar GitHub would reject) → `push` stays `"main"`. For the source `frontend/.github/workflows/pr-title.yml`, `on:` with an empty `pull_request:` → `pull_request` stays `null`.
+34. Entries that are not strings: `paths-ignore: ["docs/**", 5]` of `push` → `paths: ["frontend/**", "!frontend/docs/**"]` and no `paths-ignore`; `on: [push, 5]` → the value stays the list `["push", 5]`.
+35. `<R>/.github/workflows` that is a file and not a folder: `writeRootWorkflows` rejects with the code `ENOTDIR` instead of reporting nothing to write.
+36. `readState` of a folder without `.gato/state.json` whose listing fails with `EACCES` rejects with that error, not with `No .gato/state.json in …`.
+37. `generate` that only reports a problem with `repositoryPath` (git missing) lists no changed file for it: a second run gives `changed: []` next to the note.
 
 ### Mutations to kill
 

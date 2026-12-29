@@ -1023,3 +1023,55 @@ describe("rootWorkflow: workflows that cover the whole repository", () => {
     ).toBe("frontend");
   });
 });
+
+describe("rootWorkflow: triggers without a map of their own", () => {
+  it("gives only push of a flow map without values the project folder", () => {
+    expect(transformed("on: {push, workflow_dispatch}\njobs: {}\n").on).toEqual(
+      {
+        push: { paths: ["frontend/**"] },
+        workflow_dispatch: null,
+      },
+    );
+  });
+
+  it("leaves a push trigger that is a plain string", () => {
+    expect(transformed("on: {push: main}\njobs: {}\n").on).toEqual({
+      push: "main",
+    });
+  });
+
+  it("leaves an empty pull_request trigger of pr-title.yml empty", () => {
+    expect(
+      rootCopyOf(
+        "on:\n  pull_request:\njobs: {}\n",
+        "frontend/.github/workflows/pr-title.yml",
+        "frontend",
+      ).on,
+    ).toEqual({ pull_request: null });
+  });
+});
+
+describe("rootWorkflow: trigger entries that are not strings", () => {
+  it("drops a number from paths-ignore and keeps the ignored folder", () => {
+    const source = 'on:\n  push:\n    paths-ignore: ["docs/**", 5]\njobs: {}\n';
+    expect(transformed(source).on).toEqual({
+      push: { paths: ["frontend/**", "!frontend/docs/**"] },
+    });
+  });
+
+  it("keeps a list of events holding a number as the same list", () => {
+    expect(transformed("on: [push, 5]\njobs: {}\n").on).toEqual(["push", 5]);
+  });
+});
+
+describe("writeRootWorkflows: a workflows folder it cannot list", () => {
+  afterEach(removeTempDirs);
+
+  it("rejects with ENOTDIR when the project workflows folder is a file", async () => {
+    const project = join(await makeTempDir("gato-root-workflows-"), "frontend");
+    await put(project, ".github/workflows", "not a folder\n");
+    await expect(
+      writeRootWorkflows({ projectDir: project, repositoryPath: "frontend" }),
+    ).rejects.toMatchObject({ code: "ENOTDIR" });
+  });
+});

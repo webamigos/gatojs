@@ -271,6 +271,17 @@ describe("generate: gaps from the mutation run", () => {
     expect(changed.filter((file) => file.includes(".github"))).toEqual([]);
   });
 
+  it("lists no changed file next to the git note on a second run", async () => {
+    const { project } = await projectIn("frontend", { git: false });
+    const missing: GitRunner = async () => ({ exitCode: 127, stdout: "" });
+    await generate(project, { runGit: missing });
+    const { changed, notes } = await generate(project, { runGit: missing });
+    expect(changed).toEqual([]);
+    expect(notes).toContain(
+      `repositoryPath is "frontend", but ${project} is not in a git repository; root workflows are not written.`,
+    );
+  });
+
   it("rejects when the project workflows folder is a file", async () => {
     const { project } = await projectIn("frontend");
     await rm(join(project, ".github/workflows"), { recursive: true });
