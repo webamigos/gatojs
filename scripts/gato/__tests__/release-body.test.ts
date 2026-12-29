@@ -8,6 +8,7 @@ import {
   moduleVersionLines,
   packageVersionLines,
   pullNumbersFromSubjects,
+  releaseNotesUrl,
   renderReleaseBody,
 } from "../release-body";
 
@@ -31,7 +32,7 @@ const FALSE_CLOSES =
   ", closes [#719](https://github.com/webamigos/gatojs/issues/719)";
 
 const NOTES_ONLY =
-  "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes\n";
+  "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n";
 
 const MODULES_BEFORE = {
   core: { version: "0.110.0" },
@@ -50,11 +51,12 @@ const PACKAGES_AFTER = { "gato-cli": "0.51.0", "create-gato-app": "0.6.31" };
 
 const BEHAVIOR_1_BODY =
   SEM +
-  "\n\n<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes\n";
+  "\n\n<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n";
 
 function input(overrides: Partial<ReleaseInput> = {}): ReleaseInput {
   return {
     repository: "webamigos/gatojs",
+    version: "0.159.3",
     currentBody: SEM + "\n",
     pulls: [{ number: 722, closingIssues: [] }],
     modulesBefore: MODULES_BEFORE,
@@ -203,7 +205,7 @@ describe("renderReleaseBody", () => {
   it("keeps only the release notes link when nothing changed", () => {
     expect(renderReleaseBody(unchangedInput({ pulls: [] }))).toBe(
       SEM +
-        "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes\n",
+        "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n",
     );
   });
 
@@ -245,7 +247,7 @@ describe("renderReleaseBody", () => {
 
   it("starts with the marker line when the current body is empty", () => {
     expect(renderReleaseBody(input({ currentBody: "" }))).toBe(
-      "<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes\n",
+      "<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n",
     );
   });
 
@@ -261,6 +263,117 @@ describe("renderReleaseBody", () => {
       SEED_HEADER +
         "* **workflows:** run a transition ([#721](https://github.com/webamigos/gatojs/issues/721)) ([0831b11](https://github.com/webamigos/gatojs/commit/0831b11)), closes [#9](https://github.com/webamigos/gatojs/issues/9) [#10](https://github.com/webamigos/gatojs/issues/10)" +
         NOTES_ONLY,
+    );
+  });
+});
+
+describe("releaseNotesUrl", () => {
+  it("links the anchor of version 0.159.0", () => {
+    expect(releaseNotesUrl("0.159.0")).toBe(
+      "https://docs.gatojs.com/release-notes#gatojs-0-159-0",
+    );
+  });
+
+  it("links the anchor of version 1.0.0", () => {
+    expect(releaseNotesUrl("1.0.0")).toBe(
+      "https://docs.gatojs.com/release-notes#gatojs-1-0-0",
+    );
+  });
+
+  it("links the anchor of a version with a two-digit patch", () => {
+    expect(releaseNotesUrl("0.132.10")).toBe(
+      "https://docs.gatojs.com/release-notes#gatojs-0-132-10",
+    );
+  });
+
+  test.prop([fc.nat(), fc.nat(), fc.nat()])(
+    "links the anchor built from the three version numbers",
+    (major, minor, patch) => {
+      expect(releaseNotesUrl(major + "." + minor + "." + patch)).toBe(
+        "https://docs.gatojs.com/release-notes#gatojs-" +
+          major +
+          "-" +
+          minor +
+          "-" +
+          patch,
+      );
+    },
+  );
+
+  it.each([
+    "v0.159.0",
+    "0.159",
+    "0.159.0.1",
+    "",
+    "0.159.0-rc.1",
+    " 0.159.0",
+    "0.159.0 ",
+    "0.159.x",
+  ])("rejects the version %j and names it in the error", (version) => {
+    let thrown: unknown;
+    try {
+      releaseNotesUrl(version);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toContain(version);
+  });
+});
+
+describe("renderReleaseBody release notes link", () => {
+  it("links the entry of the released version", () => {
+    expect(renderReleaseBody(input({ version: "0.159.3" }))).toBe(
+      SEM +
+        "\n\n<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n",
+    );
+  });
+
+  it("links the entry of another version", () => {
+    expect(renderReleaseBody(unchangedInput({ version: "0.160.0" }))).toBe(
+      SEM +
+        "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-160-0\n",
+    );
+  });
+
+  it("replaces the bare link of an old body with the version link", () => {
+    const body = renderReleaseBody(
+      unchangedInput({
+        currentBody:
+          SEM +
+          "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes\n",
+      }),
+    );
+
+    expect(body).toBe(
+      SEM +
+        "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n",
+    );
+    expect(markerLines(body)).toBe(1);
+    expect(
+      body.split("\n").filter((line) => line.startsWith("Release notes:")),
+    ).toHaveLength(1);
+  });
+
+  it("gives the same body when run again on a refreshed old body", () => {
+    const first = renderReleaseBody(
+      unchangedInput({
+        currentBody:
+          SEM +
+          "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes\n",
+      }),
+    );
+
+    expect(renderReleaseBody(unchangedInput({ currentBody: first }))).toBe(
+      SEM +
+        "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n",
+    );
+  });
+
+  it("rejects a version with the tag prefix", () => {
+    expect(() => renderReleaseBody(input({ version: "v0.159.3" }))).toThrow(
+      Error,
     );
   });
 });
