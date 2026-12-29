@@ -959,3 +959,66 @@ describe("scripts/mutation-gate.ts run from a package directory of the GatoJS re
     TIMEOUT,
   );
 });
+
+describe("scripts/mutation-gate.ts in a project in a subfolder of a git repository", () => {
+  const frontendDir = () => path.join(workDir, "frontend");
+
+  const runInFrontend = () => {
+    const result = spawnSync(tsx, [script], {
+      cwd: frontendDir(),
+      encoding: "utf8",
+      timeout: TIMEOUT,
+    });
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+    };
+  };
+
+  beforeEach(() => {
+    makeProject();
+    spawnSync("git", ["init", "-q", "-b", "main"], { cwd: workDir });
+    writeReportAt("frontend/mutation-gate.project.json", {
+      critical: ["src/a.ts"],
+      allowed: [],
+    });
+  });
+
+  it(
+    "reads the strict task mode of the project folder and fails without a report",
+    () => {
+      writeReportAt("frontend/package.json", { name: "frontend" });
+      fs.writeFileSync(
+        path.join(frontendDir(), "AGENTS.project.md"),
+        "# Project\n\nTask mode: strict\n",
+      );
+
+      const result = runInFrontend();
+
+      expect(result.stderr).toBe(
+        "No mutation report. Run npm run test:mutation:task -- <files> or npm run test:mutation first.\n",
+      );
+      expect(result.status).toBe(1);
+      expect(result.stdout).toBe("");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "ignores a strict task mode set only at the repository root, outside the project",
+    () => {
+      writeReportAt("frontend/package.json", { name: "frontend" });
+      writeAgentsProject("# Repository\n\nTask mode: strict\n");
+
+      const result = runInFrontend();
+
+      expect(result.stdout).toBe(
+        "Mutation gate: no mutation report (task mode: light); run npm run test:mutation:task -- <files> to check src/a.ts.\n",
+      );
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe("");
+    },
+    TIMEOUT,
+  );
+});

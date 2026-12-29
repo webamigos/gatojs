@@ -18,5 +18,11 @@
       "stability": "experimental",
       "description": "A partner signed up with the name of a company"
     }
+  },
+  "devtoolsTabs": {
+    "partners.tab": {
+      "stability": "experimental",
+      "description": "Partner sign-ups of the request in the dev console"
+    }
   }
 }

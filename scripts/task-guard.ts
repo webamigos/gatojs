@@ -33,9 +33,24 @@ if (
 
 const changed = [
   ...new Set([
-    ...git(["diff", "--name-only", "-z", "--no-renames", `${base}...HEAD`]),
-    ...git(["diff", "--name-only", "-z", "--no-renames", base]),
-    ...git(["diff", "--cached", "--name-only", "-z", "--no-renames", base]),
+    ...git([
+      "diff",
+      "--relative",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      `${base}...HEAD`,
+    ]),
+    ...git(["diff", "--relative", "--name-only", "-z", "--no-renames", base]),
+    ...git([
+      "diff",
+      "--relative",
+      "--cached",
+      "--name-only",
+      "-z",
+      "--no-renames",
+      base,
+    ]),
     ...git(["ls-files", "-z", "--others", "--exclude-standard"]),
   ]),
 ];

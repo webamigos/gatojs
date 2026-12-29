@@ -236,6 +236,8 @@ hexadecimal characters.
 | The person turns two-factor sign-in on                             | all of the person, everywhere          | `credentials-changed` |
 | An administrator or `admin:reset-two-factor` resets the two-factor | all of the person, everywhere          | `credentials-changed` |
 | The user is suspended, also for a limited time                     | all of the person, everywhere          | `credentials-changed` |
+| An administrator ends all sessions of the user                     | all of the person, everywhere          | `credentials-changed` |
+| The person signs out of all sessions, or of all other sessions     | all of the person, everywhere          | `credentials-changed` |
 | The organization is deleted                                        | all in that organization               | no event              |
 | The user is deleted                                                | all of the person, everywhere          | no event              |
 
@@ -258,7 +260,7 @@ administrator acts as another user, "Disconnect" is blocked: only the person can
 
 ### What changes nothing
 
-- Signing out, or the end of a session in the browser.
+- Signing out of one session, or one session ending or expiring in the browser.
 - Turning two-factor sign-in off.
 - Switching the active organization.
 
@@ -268,7 +270,7 @@ Turning the module off **does not delete connections**. When it is on again, app
 for up to 30 days after the last refresh.
 
 What [ends a connection](#what-ends-a-connection) ends it also while the module is off: a new password, a change of the second
-factor, a suspension, a removed member and a deleted organization. When the module is on again, the old tokens are refused and
+factor, a suspension, ending all sessions (or all other sessions), a removed member and a deleted organization. When the module is on again, the old tokens are refused and
 the connection is not on the account page. You do not have to clean the database by hand.
 
 The audit log has no row for a connection that ended while the module was off, because the subscriber that writes these rows

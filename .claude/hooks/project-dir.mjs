@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import process from "node:process";
 
 const STATE_FILE = join(".gato", "state.json");
 
@@ -14,10 +15,10 @@ function findUp(path, matches) {
   return dir;
 }
 
-export function realPathOf(path) {
-  const absolute = resolve(path);
+export function realPathOf(path, baseDir = process.cwd()) {
+  const absolute = resolve(baseDir, path);
   const existing = findUp(absolute, existsSync);
-  return join(realpathSync(existing), relative(existing, absolute));
+  return join(realpathSync.native(existing), relative(existing, absolute));
 }
 
 export function gitRootOf(path) {

@@ -43,6 +43,10 @@
     "account.backup-code-used": {
       "stability": "experimental",
       "description": "A user signed in with a backup code, with how many are left, never the code (user-scoped: organizationId is null)"
+    },
+    "account.sessions-revoked": {
+      "stability": "experimental",
+      "description": "A user ended their own sessions: all of them, or all but the current one (currentSessionKept) (user-scoped: organizationId is null)"
     }
   }
 }

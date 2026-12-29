@@ -49,13 +49,13 @@ Original questions:
 
 ## Pull requests
 
-| Task | Repository              | Branch                                  |
-| ---- | ----------------------- | --------------------------------------- |
-| T1   | `webamigos/gatojs`      | `fix/hooks-in-a-subfolder`              |
-| T2   | `webamigos/gatojs`      | `fix/git-hooks-in-a-subfolder`          |
-| T3   | `webamigos/gatojs`      | `feat/gato-subfolder`                   |
-| T4   | `webamigos/gatojs`      | `feat/create-in-an-existing-repository` |
-| T5   | `webamigos/gatojs-docs` | `docs/project-in-a-subfolder`           |
+| Task | Repository              | Branch                                        |
+| ---- | ----------------------- | --------------------------------------------- |
+| T1   | `webamigos/gatojs`      | `fix/hooks-in-a-subfolder`                    |
+| T2   | `webamigos/gatojs`      | `fix/git-hooks-and-task-scripts-in-subfolder` |
+| T3   | `webamigos/gatojs`      | `feat/gato-subfolder`                         |
+| T4   | `webamigos/gatojs`      | `feat/create-in-an-existing-repository`       |
+| T5   | `webamigos/gatojs-docs` | `docs/project-in-a-subfolder`                 |
 
 ## Process per task
 
@@ -80,7 +80,7 @@ No message is shown to users of the app. All new texts are CLI, hook and script 
 
 ## T1. The agent hooks find the project of the edited file
 
-**Branch:** `fix/hooks-in-a-subfolder` · Depends on: none · Status: todo
+**Branch:** `fix/hooks-in-a-subfolder` · Depends on: none · Status: done (#719, `core` 0.110.0)
 
 Versions: `core` minor.
 
@@ -126,7 +126,7 @@ Gates: `npm run verify` (includes `npm run test:hooks`); the `gato-code-review` 
 
 ## T2. Git hooks and task scripts in a subfolder
 
-**Branch:** `fix/git-hooks-in-a-subfolder` · Depends on: T1 (version file) · Status: todo
+**Branch:** `fix/git-hooks-and-task-scripts-in-subfolder` · Depends on: T1 (version file) · Status: todo
 
 Versions: `core` minor.
 
@@ -135,7 +135,7 @@ Seams:
 - `scripts/install-git-hooks.mjs` (new; plain Node, no `tsx`, because `prepare` runs before anything is built): reads `git rev-parse --show-toplevel` and `--show-prefix` in the current folder; prefix `""` → runs Husky's `bin.js` with no argument in the current folder; prefix `frontend/` → runs `bin.js frontend/.husky` with `cwd` = the toplevel. Exported `export function huskyInvocation(prefix: string, toplevel: string): { cwd: string; args: string[] }` for the unit test.
 - `package.json`: `"prepare": "node scripts/install-git-hooks.mjs"`.
 - `.husky/pre-commit`: `cd "$(dirname -- "$0")/.."` then `lint-staged`. `.husky/commit-msg`: turns `$1` into an absolute path before the `cd`, then `npx --no -- commitlint --edit "$message"`.
-- `scripts/mutation-gate.ts`: the task mode and `isRepository` from `process.cwd()` (the project folder, where npm runs the script), not from the git root.
+- `scripts/mutation-gate.ts`: the task mode from `process.cwd()` (the project folder, where npm runs the script), not from the git root. `isRepository` stays on the git root, so a package folder of the GatoJS repository still counts as the repository (Behavior 13; changed in the implementation).
 - `scripts/task-guard.ts`: every `git diff` with `--relative`, so all paths are relative to the project and files outside it are left out.
 - Tests: `scripts/__tests__/install-git-hooks.test.ts` (new, shipped to projects), `scripts/__tests__/husky-hooks.test.ts` (new; real `git` in a temporary repository, fake `lint-staged` and `commitlint` in `node_modules/.bin` that write their working folder and arguments to a file), `scripts/__tests__/mutation-gate-script.test.ts`, `scripts/__tests__/task-guard-script.test.ts`.
 
@@ -155,6 +155,28 @@ Seams:
 12. The same after a change of `<repo>/backend/tests/__tests__/x.test.ts` only → exit 0, stdout `No test files changed since <tests-commit>\n`.
 13. The existing tests of `mutation-gate-script` and `task-guard-script` (root layout) pass unchanged.
 
+Added from the review of #719 (T1), same hook files. Seams: a shared `.claude/hooks/hook-failure.mjs` (new) that each hook's entry point uses, so any error and any input that is not a JSON object end in a block; `realPathOf` in `.claude/hooks/project-dir.mjs` resolves with `realpathSync.native` and takes a base folder for relative paths; `block-comments` and `protect-tests` judge the resolved path. `scripts/mutation-task.ts` reads `vitest.configFile` of the Stryker config it is given.
+
+14. A hook that fails blocks with the reason (Claude Code treats exit 1 as non-blocking, so a crash let the edit through). `protect-gato-files`: `<project>/.gato/state.json` is a folder, edit of `src/shared/lib/audit.ts` → exit 2, stdout `""`, stderr starts with `The protect-gato-files hook could not check this edit: ` and contains `EISDIR`, ends with `. Fix the cause, then edit again.\n`. The same with a state file without read permission (`chmod 000`; skipped when the tests run as root) → stderr contains `EACCES`.
+15. `protect-tests`: `<project>/.gato/phase` is a folder, edit of `src/x/__tests__/a.test.ts` → exit 2, stderr starts with `The protect-tests hook could not check this edit: ` and contains `EISDIR`.
+16. Each of `block-comments`, `protect-tests`, `protect-gato-files` with stdin `not json`, `null`, `[]` or `"x"` → exit 2, stdout `""`, stderr `The <hook> hook could not check this edit: its input is not a JSON object. Fix the cause, then edit again.\n` (replaces the silent allow for `not json` and `null` in `protect-gato-files.test.mjs`). A JSON object without a string `tool_input.file_path` (`{}`, `{"tool_input":{}}`, `file_path: 42`) still → exit 0, no output, in all three.
+17. A path in another letter case, on a case-insensitive file system (the tests detect it in `<tmp>` and are skipped on a case-sensitive one, such as Linux CI): edit of `<project>/SRC/shared/lib/audit.ts` (on disk `src/shared/lib/audit.ts`, recorded in the state) → exit 2 with the Gato message for `src/shared/lib/audit.ts`; edit of `<project>/.GATO/STATE.JSON` → `ask` with the state-edit reason of Behavior 4 of T1; `realPathOf("<tmp>/REPO/frontend/src/a.ts")` with `<tmp>/repo/frontend/src/` on disk → `<real tmp>/repo/frontend/src/a.ts`.
+18. Letter case on every file system: `isTestPath` is true for `src/x/__TESTS__/a.ts`, `src/x/a.TEST.TS`, `src/x/a.Spec.tsx` and `E2E/a.ts`; `block-comments` blocks a `Write` of `src/a.TS` whose content is `// note\nexport const a = 1;\n` (exit 2, the usual "Blocked: this edit adds code comments" message).
+19. A relative `file_path` is resolved against the `cwd` of the hook input, not the hook process's folder. Process folder: an unrelated temporary folder outside git; `CLAUDE_PROJECT_DIR` `<tmp>/repo`; input `cwd` `<tmp>/repo/frontend`. `protect-gato-files` with `file_path` `src/shared/lib/audit.ts` → exit 2 with the Gato message for `src/shared/lib/audit.ts`. `protect-tests` with `frontend/.gato/phase` = `implement` and `file_path` `src/x/__tests__/a.test.ts` → exit 2 with the phase message.
+20. `block-comments`: input `cwd` is a folder holding `src/a.ts` = `// old note\nexport const a = 1;\n`, process folder elsewhere, `Write` of `src/a.ts` with the same content → exit 0, stderr `""` (the existing comment is not counted as added). Without an input `cwd`, a relative path still resolves against the process folder, as before.
+21. `npm run test:mutation:task -- --config stryker.integration.config.json` used the unit Vitest config to pick the tests, so it never ran an integration test. In a temporary project with `vitest.config.ts` (include `**/*.test.ts`, exclude `**/*.integration.test.ts`), `vitest.integration.config.ts` (include `**/*.integration.test.ts`), `stryker.integration.config.json` with `"vitest": { "configFile": "vitest.integration.config.ts" }`, `scripts/lib/x.ts` and both `scripts/lib/__tests__/x.test.ts` and `scripts/lib/__tests__/x.integration.test.ts` importing it: `scripts/mutation-task.ts scripts/lib/x.ts --dry-print --config stryker.integration.config.json` → exit 0; `reports/mutation-task/vitest.related.config.ts` contains `import base from "../../vitest.integration.config";` and `const include = ["scripts/lib/__tests__/x.integration.test.ts"];`. Without `--config` → `import base from "../../vitest.config";` and `const include = ["scripts/lib/__tests__/x.test.ts"];` (unchanged).
+
+Added after the code review of T2:
+
+22. `core.hooksPath` of the repository is already set to another value (`.githooks`) → `node scripts/install-git-hooks.mjs` in `<repo>/frontend` (and at the root of a repository) → exit 0, stdout `core.hooksPath is already set to ".githooks"; git hooks are not installed. Unset it (git config --unset core.hooksPath) to let GatoJS install them.\n`, `core.hooksPath` still `.githooks`. Already set to the value it would write (`frontend/.husky/_`, `.husky/_`) → installs as usual, exit 0. Only the repository's own (`--local`) value counts: a `core.hooksPath` in the global git config (`GIT_CONFIG_GLOBAL` pointing at a file with `hooksPath = /x/hooks`) → installs as usual, local `core.hooksPath` `.husky/_` (as Husky did before).
+23. A git repository without `node_modules/husky` (an install with `--omit=dev`) → exit 0, stdout `husky is not installed: git hooks are not installed.\n`, `core.hooksPath` not set.
+24. `.husky/commit-msg` run with the argument `C:/r/.git/COMMIT_EDITMSG` (a Windows absolute path) → the fake `commitlint` gets `--edit C:/r/.git/COMMIT_EDITMSG` unchanged.
+25. A symlink does not hide a test file: `.gato/phase` = `implement`, `src/x/a.test.ts` is a symlink to `src/x/lib.ts` → edit of `src/x/a.test.ts` → exit 2 with the phase message. `block-comments`: `src/a.ts` is a symlink to `notes/a.txt` → `Write` of `src/a.ts` with `// note\nexport const a = 1;\n` → exit 2.
+26. An empty `tool_input.file_path` (`""`) → exit 0, no output, in all three hooks, whatever the input `cwd` (also a `cwd` ending in `/e2e` with `.gato/phase` = `implement`).
+    Gap round after the test review: `protect-tests` with `.gato/phase` = `implement`, `file_path` `""` and input `cwd` `<project>/e2e/fixtures` → exit 0, no output.
+27. A symlink in the other direction, and the exempt rule of `block-comments`: `.gato/phase` = `implement`, `src/x/lib.ts` is a symlink to `src/x/__tests__/a.test.ts` → edit of `src/x/lib.ts` → exit 2 with the phase message. `notes/a.txt` is a symlink to `src/a.ts` → `Write` of `notes/a.txt` with `// note\nexport const a = 1;\n` → exit 2. `src/components/ui/a.ts` is a symlink to `src/lib/a.ts` → the same `Write` of `src/components/ui/a.ts` → exit 2 (exempt only when both the given and the resolved path are exempt).
+28. Edges: `.husky/commit-msg` with a POSIX absolute message path (a linked worktree passes `<repo>/.git/worktrees/wt/COMMIT_EDITMSG`) → `commitlint --edit` gets it unchanged. `frontend/.husky` is a regular file → `node scripts/install-git-hooks.mjs` in `frontend/` exits non-zero (the failure is visible). Input `cwd` `42` with a relative `file_path` → the path is judged against the process folder, no `TypeError` (`protect-gato-files` blocks a recorded Gato file there). `vitest.configFile` `""` in the Stryker config → `vitest.related.config.ts` imports `../../vitest.config`.
+
 ### Mutations to kill
 
 - `huskyInvocation` keeps `cwd: "."` for a prefix → Behavior 3 fails.
@@ -162,6 +184,13 @@ Seams:
 - `commit-msg` passes `$1` as given → Behavior 6 fails (relative path).
 - `mutation-gate` reads the git root again → Behavior 9 fails.
 - `--relative` dropped in `task-guard` → Behaviors 11 and 12 fail.
+- An entry point without the failure guard (any of the three hooks) → Behaviors 14 to 16 fail (exit 1).
+- `realPathOf` with `realpathSync` instead of `realpathSync.native` → Behavior 17 fails.
+- The `i` flag dropped from `TEST_PATH` or `CODE_FILE` → Behavior 18 fails.
+- A relative path resolved against the process folder again → Behaviors 19 and 20 fail.
+- `mutation-task` ignores `vitest.configFile` → Behavior 21 fails.
+- The `core.hooksPath` check removed → Behavior 22 fails (the value is overwritten).
+- The check of the resolved path only (not the path as given) → Behavior 25 fails.
 
 Gates: `npm run verify`; `packages/create-gato-app/scripts/smoke-pack.sh` (run by `.github/workflows/packages.yml:94`) (a generated project runs `prepare`); the `gato-code-review` skill.
 
@@ -258,6 +287,7 @@ Versions: none. One pull request.
 - `guides/external-backend.mdx`: a new section "A project in a subfolder, next to your own backend": the layout `frontend/` + `backend/`, `dev.processes` with `cwd: "../backend"`, the root workflows, starting the agent in `frontend/` or adding the hook block to the root `.claude/settings.json`, and the `.env.example` rules: the project owns `.env.example` (`MULTI_ORG=true` and its own service variables belong there, `gato update` merges them), and a service's URL and secret are both set or both empty.
 - `cli/` pages: a new page for `gato subfolder`; `gato doctor` (the new lines); `create-gato-app` (`--name`).
 - `guides/ai-agents.mdx`: where to start the agent in a subfolder project.
+- `guides/ai-agents.mdx`: a GatoJS project nested inside another GatoJS checkout (a `.gato/state.json` in both, one git root) is judged by the outer state in the agent hooks (decision 1: the outermost state up to the git root wins), while the CLI's `findProjectDir` picks the nearest. Give the inner project its own git repository, or start it outside the outer checkout. Found in the review of #719; kept on purpose.
 - `release-notes.mdx`: one entry per released task.
 
 Gates: the checks of the `gatojs-docs` repository.
@@ -283,13 +313,13 @@ Every change of `core` also changes `.gato/state.json` (`gato state sync`) and t
 
 ## Sizes
 
-| Task | Size | Why                                                                              |
-| ---- | ---- | -------------------------------------------------------------------------------- |
-| T1   | S    | Three hook files, one shared helper, about 20 hook tests                         |
-| T2   | M    | A new script, two hook bodies, two script fixes; the tests drive real `git`      |
-| T3   | L    | A new command, a YAML transform with many path keys, generate and doctor changes |
-| T4   | M    | Flags and a branch in the wizard; the smoke test covers it end to end            |
-| T5   | S    | Documentation only                                                               |
+| Task | Size | Why                                                                                                                       |
+| ---- | ---- | ------------------------------------------------------------------------------------------------------------------------- |
+| T1   | S    | Three hook files, one shared helper, about 20 hook tests                                                                  |
+| T2   | L    | A new script, two hook bodies, three script fixes, a shared failure guard for the agent hooks; the tests drive real `git` |
+| T3   | L    | A new command, a YAML transform with many path keys, generate and doctor changes                                          |
+| T4   | M    | Flags and a branch in the wizard; the smoke test covers it end to end                                                     |
+| T5   | S    | Documentation only                                                                                                        |
 
 ## Not checked
 
