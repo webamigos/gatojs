@@ -41,6 +41,15 @@ const FORMAT_CHARACTERS = [
   "\ufeff",
 ];
 
+const UNCOMPARABLE_LENGTH = { length: { toString: 0 } };
+
+const presentNonString = fc
+  .oneof(fc.anything(), fc.record({ length: fc.anything() }))
+  .filter(
+    (value) =>
+      typeof value !== "string" && value !== null && value !== undefined,
+  );
+
 const visibleCharacter = fc.constantFrom(
   "a",
   "Z",
@@ -402,6 +411,73 @@ describe("userNameSchema properties for separators and blank names", () => {
     "a name made only of white space, joiners and blank fillers is refused",
     (name) => {
       expect(userNameSchema.safeParse(name).success).toBe(false);
+    },
+  );
+});
+
+describe("profile rules for a value that is not a string but has a length", () => {
+  it("userNameSchema refuses an object whose length cannot be compared with one invalid_type issue", () => {
+    const parsed = userNameSchema.safeParse(UNCOMPARABLE_LENGTH);
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.code)).toEqual([
+      "invalid_type",
+    ]);
+  });
+
+  it("userImageSchema refuses an object whose length cannot be compared with one invalid_type issue", () => {
+    const parsed = userImageSchema.safeParse(UNCOMPARABLE_LENGTH);
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.code)).toEqual([
+      "invalid_type",
+    ]);
+  });
+
+  it("userNameSchema reports only the type of an object whose length is over the limit", () => {
+    const parsed = userNameSchema.safeParse({ length: 101 });
+
+    expect(parsed.error?.issues.map((issue) => issue.code)).toEqual([
+      "invalid_type",
+    ]);
+  });
+
+  it("userImageSchema reports only the type of an object whose length is over the limit", () => {
+    const parsed = userImageSchema.safeParse({ length: 2049 });
+
+    expect(parsed.error?.issues.map((issue) => issue.code)).toEqual([
+      "invalid_type",
+    ]);
+  });
+
+  it("profileProblems reports a name whose length cannot be compared", () => {
+    expect(profileProblems({ name: UNCOMPARABLE_LENGTH })).toEqual([
+      "INVALID_NAME",
+    ]);
+  });
+
+  it("profileProblems reports an image whose length cannot be compared", () => {
+    expect(profileProblems({ image: UNCOMPARABLE_LENGTH })).toEqual([
+      "INVALID_IMAGE",
+    ]);
+  });
+
+  it("profileProblems reports a name and an image whose lengths cannot be compared", () => {
+    expect(
+      profileProblems({
+        name: UNCOMPARABLE_LENGTH,
+        image: UNCOMPARABLE_LENGTH,
+      }),
+    ).toEqual(["INVALID_NAME", "INVALID_IMAGE"]);
+  });
+
+  test.prop([presentNonString], { examples: [[UNCOMPARABLE_LENGTH]] })(
+    "profileProblems refuses any present value that is not a string as a name and as an image",
+    (value) => {
+      expect(profileProblems({ name: value, image: value })).toEqual([
+        "INVALID_NAME",
+        "INVALID_IMAGE",
+      ]);
     },
   );
 });
