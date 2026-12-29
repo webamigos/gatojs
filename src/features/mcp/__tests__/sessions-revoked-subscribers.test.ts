@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { database } = vi.hoisted(() => ({
+const { database, emitted } = vi.hoisted(() => ({
+  emitted: [] as unknown[],
   database: {
+    storedConsents: [] as unknown[],
     consentReads: [] as unknown[],
     tokenDeletes: [] as unknown[],
     ownDeletes: [] as unknown[],
@@ -19,7 +21,7 @@ vi.mock("@/shared/lib/prisma", () => {
     oauthConsent: {
       updateManyAndReturn: async (args: { where: unknown }) => {
         database.consentReads.push(args.where);
-        return [];
+        return database.storedConsents;
       },
       deleteMany: async () => ({ count: 0 }),
     },
@@ -35,6 +37,12 @@ vi.mock("@/shared/lib/prisma", () => {
   };
   return { prisma };
 });
+
+vi.mock("@/shared/lib/events/emit-event", () => ({
+  emitEvent: async (origin: unknown, name: unknown, payload: unknown) => {
+    emitted.push({ origin, name, payload });
+  },
+}));
 
 import type { UserDomainEvent } from "@/shared/lib/events/define-events";
 import { subscribers } from "../subscribers";
@@ -71,6 +79,8 @@ function userEvent(name: string, payload: object): UserDomainEvent {
 }
 
 beforeEach(() => {
+  emitted.length = 0;
+  database.storedConsents = [];
   database.consentReads.length = 0;
   database.tokenDeletes.length = 0;
   database.ownDeletes.length = 0;
@@ -107,6 +117,41 @@ describe("the subscribers that end connected apps when sessions end", () => {
       expect(database.ownDeletes).toStrictEqual([
         { userId: "u1", clientId: undefined, organizationId: undefined },
         { userId: "u1", clientId: undefined, organizationId: undefined },
+      ]);
+    },
+  );
+
+  it.each(SESSION_EVENTS)(
+    "%s tells the organization of each ended app that its credentials changed",
+    async (name) => {
+      database.storedConsents = [
+        {
+          id: "consent-1",
+          userId: "u1",
+          clientId: "c1",
+          referenceId: "0b6f3c1e-8d4a-4f2b-9c7e-1a2b3c4d5e6f",
+        },
+      ];
+
+      await subscriberOf(name)?.run(
+        userEvent(name, { userId: "u1", currentSessionKept: false }),
+      );
+
+      expect(emitted).toEqual([
+        {
+          origin: {
+            organizationId: "0b6f3c1e-8d4a-4f2b-9c7e-1a2b3c4d5e6f",
+            actorUserId: "admin-1",
+            serviceMode: false,
+            impersonatedBy: null,
+          },
+          name: "mcp.disconnected",
+          payload: {
+            userId: "u1",
+            clientId: "c1",
+            reason: "credentials-changed",
+          },
+        },
       ]);
     },
   );
