@@ -735,7 +735,7 @@ describe("the code of a domain error", () => {
     "is shown for a step that throws a declared code (dry run: %s)",
     async (dryRun) => {
       const definition = savedThen(async () => {
-        throw codedError("workflows.history-exists");
+        throw codedError("core.invalid-input");
       });
 
       const report = await runImport(definition, {
@@ -747,7 +747,7 @@ describe("the code of a domain error", () => {
         step: "setups",
         row: 1,
         sourceId: "17",
-        error: "DomainError workflows.history-exists",
+        error: "DomainError core.invalid-input",
       });
     },
   );
