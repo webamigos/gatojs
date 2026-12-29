@@ -1,5 +1,13 @@
 import { existsSync, realpathSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import process from "node:process";
 
 const STATE_FILE = join(".gato", "state.json");
@@ -41,4 +49,18 @@ export function projectDirOf(path) {
 
 export function phaseDirOf(path) {
   return projectDirOf(path) ?? gitRootOf(path);
+}
+
+export function projectRelativePath(path, fallbackDir) {
+  const location = join(realPathOf(dirname(path)), basename(path));
+  const root = phaseDirOf(dirname(path)) ?? realPathOf(fallbackDir);
+  const relativePath = relative(root, location);
+  if (
+    relativePath === ".." ||
+    relativePath.startsWith(`..${sep}`) ||
+    isAbsolute(relativePath)
+  ) {
+    return basename(location);
+  }
+  return relativePath.replaceAll("\\", "/");
 }

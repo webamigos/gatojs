@@ -3,8 +3,8 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { inputBaseDir, runHook } from "./hook-failure.mjs";
-import { realPathOf } from "./project-dir.mjs";
+import { inputBaseDir, runHook, sessionDirOf } from "./hook-failure.mjs";
+import { projectRelativePath, realPathOf } from "./project-dir.mjs";
 
 const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/i;
 const EXEMPT_PATH = /(^|\/)(node_modules|generated|components\/ui)\//;
@@ -120,12 +120,12 @@ export function addedComments(before, after) {
   });
 }
 
-export function check({ tool_name, tool_input }, realPath) {
+export function check({ tool_name, tool_input }, realPath, projectPaths) {
   const path = tool_input?.file_path ?? "";
   const paths = [path, realPath ?? path];
   if (
     !paths.some((candidate) => CODE_FILE.test(candidate)) ||
-    paths.every((candidate) => EXEMPT_PATH.test(candidate))
+    (projectPaths ?? paths).every((candidate) => EXEMPT_PATH.test(candidate))
   ) {
     return [];
   }
@@ -148,15 +148,16 @@ const isEntrypoint =
 
 function decide(input, filePath) {
   const baseDir = inputBaseDir(input);
+  const sessionDir = sessionDirOf(input);
+  const absolute = resolve(baseDir, filePath);
+  const realFile = realPathOf(filePath, baseDir);
   const added = check(
-    {
-      ...input,
-      tool_input: {
-        ...input.tool_input,
-        file_path: resolve(baseDir, filePath),
-      },
-    },
-    realPathOf(filePath, baseDir),
+    { ...input, tool_input: { ...input.tool_input, file_path: absolute } },
+    realFile,
+    [
+      projectRelativePath(absolute, sessionDir),
+      projectRelativePath(realFile, sessionDir),
+    ],
   );
   if (added.length === 0) {
     return { status: 0, stdout: "", stderr: "" };

@@ -3,8 +3,13 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { inputBaseDir, runHook } from "./hook-failure.mjs";
-import { gitRootOf, phaseDirOf, realPathOf } from "./project-dir.mjs";
+import { inputBaseDir, runHook, sessionDirOf } from "./hook-failure.mjs";
+import {
+  gitRootOf,
+  phaseDirOf,
+  projectRelativePath,
+  realPathOf,
+} from "./project-dir.mjs";
 
 export const PHASE_FILE = join(".gato", "phase");
 export const LEGACY_PHASE_FILE = join(".superpowers", "phase");
@@ -31,13 +36,15 @@ const isEntrypoint =
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 
 function decide(input, filePath) {
-  const sessionDir =
-    process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
+  const sessionDir = sessionDirOf(input);
   const baseDir = inputBaseDir(input);
   const realFile = realPathOf(filePath, baseDir);
   const judgedInputs = [resolve(baseDir, filePath), realFile].map((path) => ({
     ...input,
-    tool_input: { ...input.tool_input, file_path: path },
+    tool_input: {
+      ...input.tool_input,
+      file_path: projectRelativePath(path, sessionDir),
+    },
   }));
   const phaseDirs = [
     phaseDirOf(realFile),

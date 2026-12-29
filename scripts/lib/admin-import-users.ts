@@ -148,7 +148,8 @@ async function applyImport(
     const report = await importWithMap(args, {
       stopRequested: stop.received,
       onProgress: (done, total) => log(`${done} of ${total}`),
-      onAuditLost: (row, cause) => lostAudit.set(row, importErrorName(cause)),
+      onAuditLost: (row, cause) =>
+        lostAudit.set(row, importErrorName(cause, {})),
     });
     const exitCode = printReport(report, output);
     return lostAudit.size > 0 ? 1 : exitCode;

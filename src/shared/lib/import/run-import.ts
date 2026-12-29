@@ -1,3 +1,5 @@
+import { defaultLocale } from "@/i18n/config";
+import { loadMessages } from "@/i18n/load-messages";
 import { gatoConfig } from "@/server-registry.generated";
 import { isSuspended } from "@/shared/lib/auth/account-status";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
@@ -189,7 +191,7 @@ async function writeUntilFailure(
         step: row.step.name,
         row: row.row,
         sourceId: row.sourceId,
-        error: importErrorName(error),
+        error: importErrorName(error, await loadMessages(defaultLocale)),
       };
     }
   }

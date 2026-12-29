@@ -36,6 +36,10 @@ export function inputBaseDir(input) {
   return typeof input.cwd === "string" ? input.cwd : process.cwd();
 }
 
+export function sessionDirOf(input) {
+  return process.env.CLAUDE_PROJECT_DIR ?? inputBaseDir(input);
+}
+
 export function runHook(hookName, handle) {
   let result;
   try {
