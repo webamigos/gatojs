@@ -189,6 +189,15 @@ describe("importErrorName", () => {
     );
   });
 
+  it.each([
+    ["the errors of the namespace are null", { workflows: { errors: null } }],
+    ["the namespace is null", { workflows: null }],
+  ])("hides a declared code when %s", (_what, messages) => {
+    expect(
+      importErrorName(codedError("workflows.history-exists"), messages),
+    ).toBe("DomainError");
+  });
+
   it("hides a code that has a message but breaks the shape", () => {
     expect(
       importErrorName(codedError("workflows.Upper"), {

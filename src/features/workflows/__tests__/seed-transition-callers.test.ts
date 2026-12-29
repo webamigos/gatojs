@@ -143,6 +143,72 @@ describe("the check of who imports seedTransition", () => {
 
     expect(forbiddenCallers(root, ENTRY)).toEqual([]);
   });
+
+  it.each([
+    [
+      "a file that imports the default export and exports it again",
+      "src/features/invoices/services/seeding.ts",
+      'import seed from "@/features/workflows/seed";\nexport { seed };\n',
+    ],
+    [
+      "a file of the app that imports the default export next to a type",
+      "src/app/x/page.ts",
+      'import seed, { type SeedMember } from "@/features/workflows/seed";\n',
+    ],
+    [
+      "a file of the app with an empty import of the entry",
+      "src/app/x/page.ts",
+      'import {} from "@/features/workflows/seed";\n',
+    ],
+  ])("names %s", (_what, file, source) => {
+    write(file, source);
+
+    expect(forbiddenCallers(root, ENTRY)).toEqual([file]);
+  });
+
+  it.each([
+    [
+      "a file that passes on only a type by a type-only export",
+      "src/features/invoices/services/seeding.ts",
+      'export type { SeedMember } from "@/features/workflows/seed";\n',
+    ],
+    [
+      "a file that imports it and exports it again by a type-only export",
+      "src/features/invoices/services/seeding.ts",
+      `${IMPORT}export type { seedTransition };\n`,
+    ],
+    [
+      "a feature file without a directive that imports the entry for its side effects",
+      "src/features/invoices/services/seeding.ts",
+      'import "@/features/workflows/seed";\n',
+    ],
+    [
+      "a feature file without a directive that loads the entry later",
+      "src/features/invoices/services/seeding.ts",
+      'export const f = () => import("@/features/workflows/seed");\n',
+    ],
+    [
+      "a file of the app that passes the path to a function other than import",
+      "src/app/x/page.ts",
+      'const x = load("@/features/workflows/seed");\n',
+    ],
+    [
+      "a script outside src with a server directive",
+      "scripts/x.ts",
+      `"use server";\n${IMPORT}`,
+    ],
+    ["a test next to a page", "src/app/x/page.test.ts", IMPORT],
+    ["a backup that is not a source file", "src/app/x/page.ts.bak", IMPORT],
+    [
+      "a file of the app that loads a module named by a variable",
+      "src/app/x/page.ts",
+      'const name = "x";\nexport const f = () => import(name);\n',
+    ],
+  ])("accepts %s", (_what, file, source) => {
+    write(file, source);
+
+    expect(forbiddenCallers(root, ENTRY)).toEqual([]);
+  });
 });
 
 describe("seedTransition in this project", () => {

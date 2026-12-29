@@ -516,3 +516,34 @@ test("pathsInside gives no form for a path outside the folder", () =>
       [],
     );
   }));
+
+test(
+  "pathsInside gives the path relative to a folder reached through a folder symlink",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      mkdirSync(join(root, "p", "src", "__tests__"), { recursive: true });
+      symlinkSync(join(root, "p"), join(root, "alias"), "junction");
+      const forms = projectDir.pathsInside(
+        join(root, "alias"),
+        join(root, "p/src/__tests__/a.ts"),
+      );
+      assert.ok(forms.includes("src/__tests__/a.ts"), String(forms));
+    }),
+);
+
+test(
+  "pathsInside gives the typed and the real form of a path through a folder symlink inside the folder",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      mkdirSync(join(root, "p", "src", "__tests__"), { recursive: true });
+      symlinkSync("__tests__", join(root, "p", "src", "link"), "junction");
+      const forms = projectDir.pathsInside(
+        join(root, "p"),
+        join(root, "p/src/link/a.ts"),
+      );
+      assert.ok(forms.includes("src/link/a.ts"), String(forms));
+      assert.ok(forms.includes("src/__tests__/a.ts"), String(forms));
+    }),
+);
