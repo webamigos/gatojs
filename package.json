@@ -32,7 +32,7 @@
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && turbo run test typecheck lint && npm run test:hooks && npm run --if-present verify:modules && npm run gato -- doctor --files",
     "gato": "node .gato/bin/gato.mjs",
     "postinstall": "node .gato/bin/gato.mjs skills link && prisma generate",
-    "prepare": "husky",
+    "prepare": "node scripts/install-git-hooks.mjs",
     "admin:create": "tsx scripts/admin-create.ts",
     "admin:remove": "tsx scripts/admin-remove.ts",
     "admin:import-users": "tsx scripts/admin-import-users.ts",

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -491,3 +492,170 @@ test("the CLI allows a production edit in a subfolder project when the git root 
     assert.equal(result.status, 0);
     assert.equal(result.stderr.toString(), "");
   }));
+
+const runHookWithStdin = ({ stdin, sessionDir }) =>
+  spawnSync(process.execPath, [hookScript], {
+    cwd: sessionDir,
+    input: stdin,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: sessionDir },
+    timeout: 10_000,
+  });
+
+test("the CLI blocks with the reason when .gato/phase is a folder", () =>
+  withProjectDir((dir) => {
+    mkdirSync(join(dir, ".gato", "phase"), { recursive: true });
+    const result = runInProject(dir, "src/x/__tests__/a.test.ts");
+    const stderr = result.stderr.toString();
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout.toString(), "");
+    assert.ok(
+      stderr.startsWith("The protect-tests hook could not check this edit: "),
+      stderr,
+    );
+    assert.match(stderr, /EISDIR/);
+    assert.ok(stderr.endsWith(". Fix the cause, then edit again.\n"), stderr);
+  }));
+
+for (const stdin of ["not json", "null", "[]", '"x"']) {
+  test(`the CLI blocks with the reason when its input is ${stdin}, which is not a JSON object`, () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      const result = runHookWithStdin({ stdin, sessionDir: dir });
+      assert.equal(result.status, 2);
+      assert.equal(result.stdout.toString(), "");
+      assert.equal(
+        result.stderr.toString(),
+        "The protect-tests hook could not check this edit: its input is not a JSON object. Fix the cause, then edit again.\n",
+      );
+    }));
+}
+
+for (const stdin of [
+  "{}",
+  '{"tool_input":{}}',
+  '{"tool_name":"Edit","tool_input":{"file_path":42}}',
+]) {
+  test(`the CLI allows silently a JSON object without a string file path: ${stdin}`, () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      const result = runHookWithStdin({ stdin, sessionDir: dir });
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString(), "");
+      assert.equal(result.stderr.toString(), "");
+    }));
+}
+
+test("recognises test paths in any letter case", () => {
+  for (const path of [
+    "src/x/__TESTS__/a.ts",
+    "src/x/a.TEST.TS",
+    "src/x/a.Spec.tsx",
+    "E2E/a.ts",
+  ]) {
+    assert.equal(isTestPath(path), true, path);
+  }
+});
+
+const caseInsensitiveTmp = (() => {
+  const probe = mkdtempSync(join(tmpdir(), "case probe "));
+  try {
+    writeFileSync(join(probe, "probe"), "");
+    return existsSync(join(probe, "PROBE"));
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+})();
+
+test(
+  "the CLI blocks a test edit given in another letter case in a subfolder project with .gato/phase = implement",
+  { skip: !caseInsensitiveTmp && "the temporary folder is case-sensitive" },
+  () =>
+    withSubfolderRepo(({ repo, frontend }) => {
+      enterImplementPhase(frontend, NEW_PHASE);
+      mkdirSync(join(frontend, "src", "x", "__tests__"), { recursive: true });
+      writeFileSync(join(frontend, "src", "x", "__tests__", "a.test.ts"), "");
+      const blocked = runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(repo, "FRONTEND", "src", "x", "__tests__", "a.test.ts"),
+      });
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);
+
+test("the CLI resolves a relative test path against the input cwd, not the process folder", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    enterImplementPhase(frontend, NEW_PHASE);
+    const unrelated = mkdtempSync(join(tmpdir(), "protect tests unrelated "));
+    try {
+      const blocked = spawnSync(process.execPath, [hookScript], {
+        cwd: unrelated,
+        input: JSON.stringify({
+          ...edit("src/x/__tests__/a.test.ts"),
+          cwd: frontend,
+        }),
+        env: { ...process.env, CLAUDE_PROJECT_DIR: repo },
+        timeout: 10_000,
+      });
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    } finally {
+      rmSync(unrelated, { recursive: true, force: true });
+    }
+  }));
+
+test(
+  "the CLI blocks an edit of a test path that is a symlink to a production file",
+  {
+    skip:
+      process.platform === "win32" && "symlinks need extra rights on Windows",
+  },
+  () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      mkdirSync(join(dir, "src", "x"), { recursive: true });
+      writeFileSync(join(dir, "src", "x", "lib.ts"), "export {};\n");
+      symlinkSync("lib.ts", join(dir, "src", "x", "a.test.ts"));
+      const blocked = runInProject(dir, "src/x/a.test.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);
+
+for (const subfolder of ["", "e2e", "e2e/", "e2e/fixtures"]) {
+  test(`the CLI allows silently an empty file path in the implement phase with the input cwd "<folder>/${subfolder}"`, () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      const cwd = join(dir, subfolder);
+      mkdirSync(cwd, { recursive: true });
+      const result = runHook({ sessionDir: dir, cwd, filePath: "" });
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString(), "");
+      assert.equal(result.stderr.toString(), "");
+    }));
+}
+
+test(
+  "the CLI blocks an edit of a production path that is a symlink to a test file",
+  {
+    skip:
+      process.platform === "win32" && "symlinks need extra rights on Windows",
+  },
+  () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      mkdirSync(join(dir, "src", "x", "__tests__"), { recursive: true });
+      writeFileSync(
+        join(dir, "src", "x", "__tests__", "a.test.ts"),
+        "export {};\n",
+      );
+      symlinkSync(
+        join("__tests__", "a.test.ts"),
+        join(dir, "src", "x", "lib.ts"),
+      );
+      const blocked = runInProject(dir, "src/x/lib.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);

@@ -94,12 +94,30 @@ function findViteConfig(): string | undefined {
   );
 }
 
-async function relatedTestFiles(files: string[]): Promise<string[]> {
+function vitestConfigOf(strykerConfig: unknown): string | undefined {
+  if (typeof strykerConfig !== "object" || strykerConfig === null) {
+    return findViteConfig();
+  }
+  const vitest = (strykerConfig as { vitest?: unknown }).vitest;
+  if (typeof vitest !== "object" || vitest === null) {
+    return findViteConfig();
+  }
+  const configFile = (vitest as { configFile?: unknown }).configFile;
+  return typeof configFile === "string" && configFile !== ""
+    ? configFile
+    : findViteConfig();
+}
+
+async function relatedTestFiles(
+  files: string[],
+  viteConfig: string | undefined,
+): Promise<string[]> {
   const { createVitest } = await import("vitest/node");
   const vitest = await createVitest("test", {
     watch: false,
     run: true,
     root: process.cwd(),
+    config: viteConfig,
     related: files.map((file) => path.resolve(file)),
   });
   try {
@@ -116,8 +134,11 @@ async function relatedTestFiles(files: string[]): Promise<string[]> {
   }
 }
 
-function writeRelatedVitestConfig(testFiles: string[], reportDir: string) {
-  const viteConfig = findViteConfig();
+function writeRelatedVitestConfig(
+  testFiles: string[],
+  reportDir: string,
+  viteConfig: string | undefined,
+) {
   const importPath = viteConfig
     ? path
         .relative(reportDir, viteConfig)
@@ -154,6 +175,7 @@ async function main() {
   const split = options.split;
   const groups = split === undefined ? [files] : splitIntoGroups(files, split);
   const baseConfig = JSON.parse(readFileSync(options.config, "utf8"));
+  const viteConfig = vitestConfigOf(baseConfig);
   const base = options.base ?? commonCommitWithMain();
   const pathPrefix = git(["rev-parse", "--show-prefix"]).trim();
   const ranges = parseDiffRanges(
@@ -177,12 +199,12 @@ async function main() {
       continue;
     }
     const testFiles = filterRelatedTests(
-      await relatedTestFiles(group),
+      await relatedTestFiles(group, viteConfig),
       group,
       options.excludeTests,
     );
     mkdirSync(reportDir, { recursive: true });
-    writeRelatedVitestConfig(testFiles, reportDir);
+    writeRelatedVitestConfig(testFiles, reportDir, viteConfig);
     const config = taskStrykerConfig(baseConfig, {
       mutate,
       testFiles,
