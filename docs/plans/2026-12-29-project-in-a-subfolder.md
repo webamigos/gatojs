@@ -329,6 +329,21 @@ Seams:
 13. `gato subfolder` exits with 1 and `boom` → warning `gato subfolder failed (boom); run npx gato subfolder in the project.`; the next steps contain `npx gato subfolder`; exit code 0; no step about agent sessions.
 14. `git add` and `git commit` are never spawned with a repository, also after a successful install.
 
+### Second round, after the review (2026-12-29)
+
+The review ran the wizard against real repositories. It must not change somebody's repository in silence.
+
+15. **Hooks of the repository stay.** `scripts/install-git-hooks.mjs`, project in a subfolder, `core.hooksPath` not set, and the hooks folder (`<git common dir>/hooks`) has a file whose name does not end in `.sample` → `core.hooksPath` stays unset, husky does not run, exit 0, output `The repository has its own git hooks in <folder>; git hooks of GatoJS are not installed. Remove them and run npm run prepare to install the GatoJS hooks.\n`. Only `*.sample` files, an empty or a missing folder → installed as today. At the root of a repository nothing changes. `core.hooksPath` already `frontend/.husky/_` → installed as today. In a linked worktree the hooks folder of the main checkout counts. Seam: `export function ownGitHooks(names: string[]): boolean`.
+16. **The wizard passes on what `gato subfolder` skipped.** Each line of its output that starts with `Skipped ` or `Git hooks ` becomes one warning, unchanged and in order; exit code 0. Other lines are not shown.
+17. **The wizard says when its hooks run for the whole repository.** `gato subfolder` succeeded, the project is installed, and no line starts with `Git hooks ` → the next steps contain `The git hooks of the project now run for every commit in <root>. To turn them off: git config --unset core.hooksPath.`, after the line about agent sessions. Otherwise the line is not there. Field: `RepositoryOutcome.gitHooks: boolean`.
+18. **Files hidden by a rule of the repository.** After `gato create` and before the install the wizard asks git which files of the project are ignored by a rule outside the project folder (`git check-ignore -v -z -- <paths>` in the repository root, at most 1000 paths per call; a pattern that starts with `!` does not count, nor does a rule file under `<prefix>/`). With `lib/` in the root `.gitignore` the next steps contain, right before `The project is in …`: `<n> files of the project are ignored by git, for example <prefix>/src/shared/lib/audit.ts (.gitignore:1: lib/). Change that rule before you commit, or the project is incomplete for everybody else.` One file: `1 file of the project is ignored by git, for example …`. The example is the first path in sorted order. No such file → no line. Git failing here (exit code above 1) → no line. New module `packages/create-gato-app/src/ignored-files.ts`: `export async function ignoredByRepository(input: { repository: EnclosingRepository; files: string[]; runGit: GitRunner }): Promise<{ count: number; path: string; rule: string } | null>` (`files` relative to the project, `rule` is `.gitignore:1: lib/`). Field: `RepositoryOutcome.ignored`.
+19. **An interrupted run cleans up the hooks.** The wizard removes the partly created folder and `core.hooksPath` of the repository is `<prefix>/.husky/_` → `git config --local --unset core.hooksPath` runs in the root. Any other value stays. No repository → no git call.
+20. **An interruption during `gato subfolder` keeps the project,** which is complete by then: the message is the one for a kept project, the folder stays.
+21. **npm workspaces.** Inside a repository, after `gato create` and before anything runs in the project, `npm prefix` in the project folder gives another folder → the folder is removed when the run created it, exit 1, stderr `npm treats apps/web as a workspace of <npm prefix>, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in <npm prefix>/package.json, then run create-gato-app again.` The path is relative to that npm folder, with `/`; both sides are compared after `realpath`. Nothing in the repository changes: no install, no Docker, no hooks. `npm prefix` failing → the run goes on. Not called outside a repository.
+22. **A linked worktree** takes the name from the main checkout: `EnclosingRepository` gets `name: string`, the folder that holds the common git folder when that is called `.git`, else the folder of `root` (a submodule). Repository `acme`, worktree `acme-feature`, target `frontend` → slug `acme`.
+
+Known limits, documented in the README: git failing on an existing `.git` gives the project its own repository; `--no-git` does not stop `npm install` from installing the git hooks; two projects in one repository share the names of the root workflows, so the second gets none (Behavior 16 shows it).
+
 ### Mutations to kill
 
 - `git init` still runs inside an enclosing repository → Behavior 3 fails (`frontend/.git` exists).
@@ -337,6 +352,9 @@ Seams:
 - The repository folder's name not used as the default → Behavior 3 fails (slug `frontend`).
 - The home-folder or the ignored-target check removed → Behavior 10 fails.
 - The version check of Behavior 12 removed or off by one.
+- The `.sample` filter, the root-of-repository exception or the filter for rules of the project removed (Behaviors 15, 18).
+- The comparison of `core.hooksPath` before `--unset` removed (Behavior 19): it would delete a setting of the user.
+- The `npm prefix` comparison without `realpath`, or run after the install (Behavior 21).
 
 Gates: `npm run verify`; `packages/create-gato-app/scripts/smoke-pack.sh`, extended with one project inside a repository; the `create-gato-app` and `gato-cli` package tests; Stryker and the mutation gate of both packages; the `gato-code-review` skill.
 
