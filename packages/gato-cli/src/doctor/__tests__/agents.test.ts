@@ -690,6 +690,40 @@ describe("agentsReport: a project in a subfolder of its repository", () => {
     expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
   });
 
+  it("accepts the hooks of a folder with a dot in its name", () => {
+    const result = agentsReport(
+      input({
+        repository: {
+          prefix: "web.app",
+          rootSettings: rootSettingsNaming(
+            HOOKS.map(
+              (hook) =>
+                `node "$CLAUDE_PROJECT_DIR/web.app/.claude/hooks/${hook}.mjs"`,
+            ),
+          ),
+        },
+      }),
+    );
+    expect(result.lines.join("\n")).not.toContain(
+      "A session started in the repository root",
+    );
+  });
+
+  it("warns when the root settings disable all hooks", () => {
+    const result = agentsReport(
+      input({
+        repository: {
+          prefix: "frontend",
+          rootSettings: {
+            ...rootSettingsNaming(FRONTEND_HOOK_COMMANDS),
+            disableAllHooks: true,
+          },
+        },
+      }),
+    );
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+  });
+
   it("names a deeper folder and the root two levels up", () => {
     const result = agentsReport(
       input({ repository: { prefix: "apps/web", rootSettings: null } }),

@@ -263,3 +263,20 @@ describe("generate with a root copy checked out with CRLF line endings", () => {
     expect(changed).not.toContain("../.github/workflows/gato-ci.yml");
   });
 });
+
+describe("generate: gaps from the mutation run", () => {
+  it("reports no root file as changed without a git repository", async () => {
+    const { project } = await projectIn("frontend", { git: false });
+    const { changed } = await generate(project, { runGit: execGit });
+    expect(changed.filter((file) => file.includes(".github"))).toEqual([]);
+  });
+
+  it("rejects when the project workflows folder is a file", async () => {
+    const { project } = await projectIn("frontend");
+    await rm(join(project, ".github/workflows"), { recursive: true });
+    await writeFile(join(project, ".github/workflows"), "not a folder\n");
+    expect(await errorOf(generate(project, { runGit: execGit }))).toMatch(
+      /ENOTDIR/,
+    );
+  });
+});

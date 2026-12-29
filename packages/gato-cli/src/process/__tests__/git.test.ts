@@ -26,14 +26,14 @@ describe("execGit", () => {
   it("resolves with a non-zero exit code instead of throwing", async () => {
     const dir = await makeTempDir("gato-git-outside-");
     const outcome = await execGit(["rev-parse", "--show-toplevel"], dir);
-    expect(outcome.exitCode).not.toBe(0);
+    expect(outcome.exitCode).toBe(128);
   });
 
   it("resolves with exit code 127 when git cannot be found", async () => {
     const dir = await makeTempDir("gato-git-missing-");
     vi.stubEnv("PATH", join(dir, "no-binaries-here"));
     const outcome = await execGit(["--version"], dir);
-    expect(outcome.exitCode).toBe(127);
+    expect(outcome).toEqual({ exitCode: 127, stdout: "" });
   });
 });
 
@@ -70,6 +70,14 @@ describe("repositoryLocation", () => {
 
   it("is null when git fails", async () => {
     const failing: GitRunner = async () => ({ exitCode: 128, stdout: "" });
+    expect(await repositoryLocation("/anywhere", failing)).toBeNull();
+  });
+
+  it("is null when git fails even with output", async () => {
+    const failing: GitRunner = async () => ({
+      exitCode: 128,
+      stdout: "/r\nfrontend/\n",
+    });
     expect(await repositoryLocation("/anywhere", failing)).toBeNull();
   });
 

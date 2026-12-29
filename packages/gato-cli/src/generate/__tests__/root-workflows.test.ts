@@ -761,3 +761,171 @@ describe("rootWorkflow: run steps before the checkout", () => {
     });
   });
 });
+
+describe("rootWorkflow: gaps from the mutation run", () => {
+  it("adds the project folder to a defaults.run that sets only the shell", () => {
+    const source =
+      "on:\n  workflow_dispatch:\ndefaults:\n  run:\n    shell: bash\njobs: {}\n";
+    expect(transformed(source).defaults?.run).toEqual({
+      shell: "bash",
+      "working-directory": "frontend",
+    });
+  });
+
+  it("fills an empty defaults with the project folder and writes a single defaults key", () => {
+    const source = "on:\n  workflow_dispatch:\ndefaults: {}\njobs: {}\n";
+    const output = rootWorkflow(source, CI_SOURCE_PATH, "frontend");
+    expect((parse(output) as Workflow).defaults).toEqual({
+      run: { "working-directory": "frontend" },
+    });
+    expect(output.match(/^defaults:/gm)).toHaveLength(1);
+  });
+
+  it("prefixes a cache-dependency-path in a folder of the project", () => {
+    const steps = stepsOf(
+      jobWithSteps(
+        "      - uses: actions/setup-node@v7\n        with:\n          cache: npm\n          cache-dependency-path: app/package-lock.json\n",
+      ),
+    );
+    expect(steps[0]?.with).toEqual({
+      cache: "npm",
+      "cache-dependency-path": "frontend/app/package-lock.json",
+    });
+  });
+
+  it("turns a negated paths-ignore entry into a plain included path", () => {
+    const source =
+      'on:\n  push:\n    paths-ignore: ["docs/**", "!docs/api/**"]\njobs: {}\n';
+    expect(transformed(source).on.push).toEqual({
+      paths: ["frontend/**", "!frontend/docs/**", "frontend/docs/api/**"],
+    });
+  });
+
+  it("prefixes a step working-directory of ./ and keeps the slash", () => {
+    const steps = stepsOf(
+      jobWithSteps("      - run: ls\n        working-directory: ./\n"),
+    );
+    expect(steps[0]?.["working-directory"]).toBe("frontend/");
+  });
+
+  it("keeps a working-directory that YAML reads as a number", () => {
+    const steps = stepsOf(
+      jobWithSteps("      - run: ls\n        working-directory: 2026\n"),
+    );
+    expect(steps[0]?.["working-directory"]).toBe(2026);
+  });
+});
+
+describe("rootWorkflow: shapes it passes through", () => {
+  it("keeps on: workflow_dispatch as a string", () => {
+    const output = rootWorkflow(
+      "on: workflow_dispatch\njobs: {}\n",
+      CI_SOURCE_PATH,
+      "frontend",
+    );
+    expect((parse(output) as { on: unknown }).on).toBe("workflow_dispatch");
+  });
+
+  it("keeps a list of events without a paths filter as a list", () => {
+    const output = rootWorkflow(
+      "on: [workflow_dispatch, repository_dispatch]\njobs: {}\n",
+      CI_SOURCE_PATH,
+      "frontend",
+    );
+    expect((parse(output) as { on: unknown }).on).toEqual([
+      "workflow_dispatch",
+      "repository_dispatch",
+    ]);
+  });
+
+  it("keeps a job that calls a reusable workflow", () => {
+    const source =
+      "on:\n  workflow_dispatch:\njobs:\n  call:\n    uses: ./.github/workflows/build.yml\n";
+    const output = rootWorkflow(source, CI_SOURCE_PATH, "frontend");
+    expect((parse(output) as { jobs: unknown }).jobs).toEqual({
+      call: { uses: "./.github/workflows/build.yml" },
+    });
+  });
+
+  it("writes only the header for a file holding a comment", () => {
+    const output = rootWorkflow("# placeholder\n", CI_SOURCE_PATH, "frontend");
+    expect(firstLine(output)).toBe(CI_HEADER);
+    expect(output).toContain("# placeholder");
+  });
+
+  it.each([
+    [
+      "a scalar paths filter",
+      'on:\n  push:\n    paths: "src/**"\njobs: {}\n',
+      (workflow: Record<string, unknown>) => workflow.on,
+      { push: { paths: "src/**" } },
+    ],
+    [
+      "a scalar paths-ignore filter",
+      'on:\n  push:\n    paths-ignore: "docs/**"\njobs: {}\n',
+      (workflow: Record<string, unknown>) => workflow.on,
+      { push: { "paths-ignore": "docs/**" } },
+    ],
+    [
+      "a paths list without strings",
+      "on:\n  push:\n    paths: [7, true]\njobs: {}\n",
+      (workflow: Record<string, unknown>) => workflow.on,
+      { push: { paths: [7, true] } },
+    ],
+    [
+      "a step that is not a map",
+      "on:\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - just-a-string\n",
+      (workflow: Record<string, unknown>) => workflow.jobs,
+      { a: { "runs-on": "ubuntu-latest", steps: ["just-a-string"] } },
+    ],
+    [
+      "a job that is not a map",
+      "on:\n  workflow_dispatch:\njobs:\n  a: later\n",
+      (workflow: Record<string, unknown>) => workflow.jobs,
+      { a: "later" },
+    ],
+    [
+      "a workflow without on",
+      "jobs:\n  a: later\n",
+      (workflow: Record<string, unknown>) => workflow.on,
+      undefined,
+    ],
+    [
+      "a workflow without jobs",
+      "on:\n  workflow_dispatch:\n",
+      (workflow: Record<string, unknown>) => workflow.jobs,
+      undefined,
+    ],
+  ])("passes through %s", (_name, source, pick, expected) => {
+    const output = rootWorkflow(source, CI_SOURCE_PATH, "frontend");
+    expect(pick(parse(output) as Record<string, unknown>)).toEqual(expected);
+  });
+});
+
+describe("writeRootWorkflows: files it does not own", () => {
+  afterEach(removeTempDirs);
+
+  it("copies only the .yml files of the project workflows", async () => {
+    const { repo, project } = await repository();
+    await put(project, ".github/workflows/README.md", "# Workflows\n");
+    await writeRootWorkflows({
+      projectDir: project,
+      repositoryPath: "frontend",
+    });
+    expect((await readdir(join(repo, ".github/workflows"))).sort()).toEqual([
+      "gato-ci.yml",
+      "gato-e2e.yml",
+    ]);
+  });
+
+  it("leaves a root file outside the gato- names even with the project header", async () => {
+    const { repo, project } = await repository();
+    const deploy = `${CI_HEADER}\nname: deploy\n`;
+    await put(repo, ".github/workflows/deploy.yml", deploy);
+    await writeRootWorkflows({
+      projectDir: project,
+      repositoryPath: "frontend",
+    });
+    expect(await text(repo, ".github/workflows/deploy.yml")).toBe(deploy);
+  });
+});

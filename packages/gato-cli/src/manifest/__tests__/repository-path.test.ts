@@ -185,6 +185,11 @@ describe("readState above a project", () => {
     expect(await errorOf(readState(tmp))).toBe(NOT_A_PROJECT(tmp));
   });
 
+  it("adds no hint for a folder that does not exist", async () => {
+    const missing = join(tmp, "missing");
+    expect(await errorOf(readState(missing))).toBe(NOT_A_PROJECT(missing));
+  });
+
   it("adds no hint when no child folder holds a GatoJS project", async () => {
     await mkdir(join(tmp, "frontend/.gato"), { recursive: true });
     await mkdir(join(tmp, "backend"));

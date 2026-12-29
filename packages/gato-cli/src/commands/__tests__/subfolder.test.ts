@@ -396,3 +396,18 @@ describe("subfolder after the project moved", () => {
     ]);
   });
 });
+
+describe("subfolder next to a root gato-ci.yml of the repository", () => {
+  it("skips the file it did not write and says so", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(repo, ".github/workflows/gato-ci.yml", "name: ours\n");
+    const { code, lines } = await run(project);
+    expect(code).toBe(0);
+    expect(lines).toContain(
+      "Skipped ../.github/workflows/gato-ci.yml: not written by GatoJS",
+    );
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).toBe(
+      "name: ours\n",
+    );
+  });
+});
