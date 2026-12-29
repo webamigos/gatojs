@@ -232,6 +232,29 @@ describe("scripts/install-git-hooks.mjs with core.hooksPath already set", () => 
   );
 });
 
+describe("scripts/install-git-hooks.mjs with core.hooksPath only in the global git config", () => {
+  it(
+    "installs the hooks in the repository's own config",
+    () => {
+      const repo = path.join(root, "repo");
+      fs.mkdirSync(repo);
+      const globalConfig = path.join(root, "global.gitconfig");
+      fs.writeFileSync(globalConfig, "[core]\n\thooksPath = /x/hooks\n");
+      expect(git(repo, "init", "-q").status).toBe(0);
+      makeProject(repo);
+
+      const result = install(repo, { GIT_CONFIG_GLOBAL: globalConfig });
+
+      expect(result.status).toBe(0);
+      expect(git(repo, "config", "--local", "core.hooksPath").stdout).toBe(
+        ".husky/_\n",
+      );
+      expect(fs.existsSync(path.join(repo, ".husky/_/pre-commit"))).toBe(true);
+    },
+    TIMEOUT,
+  );
+});
+
 describe("scripts/install-git-hooks.mjs without husky", () => {
   it.each([
     ["no node_modules folder", false],
