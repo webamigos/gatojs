@@ -25,6 +25,7 @@ describe("account extension points", () => {
     "account.two-factor-disabled",
     "account.backup-codes-regenerated",
     "account.backup-code-used",
+    "account.sessions-revoked",
   ])("lists %s as an experimental event described as user-scoped", (name) => {
     expect(manifest.events?.[name]?.stability).toBe("experimental");
     expect(manifest.events?.[name]?.description).toContain(

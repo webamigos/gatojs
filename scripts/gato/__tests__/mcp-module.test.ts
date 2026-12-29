@@ -20,7 +20,7 @@ describe("the mcp manifest", () => {
   it("names the module, is at 0.1.1 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "mcp",
-      version: "0.2.0",
+      version: "0.2.1",
       requires: [],
       requiresCore: expect.stringMatching(/^>=\d+\.\d+\.\d+$/),
     });
@@ -100,7 +100,7 @@ describe("the mcp manifest", () => {
       modules: Record<string, { manifest: { version: string } }>;
     };
 
-    expect(modules.mcp?.manifest.version).toBe("0.2.0");
+    expect(modules.mcp?.manifest.version).toBe("0.2.1");
   });
 
   it("stays out of the core manifest", () => {
