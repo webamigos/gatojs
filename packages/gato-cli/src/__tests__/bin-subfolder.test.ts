@@ -216,6 +216,12 @@ const PROJECT_COMMANDS: Case[] = [
       contains: "gato-task",
     },
   },
+  {
+    command: "subfolder",
+    args: () => ["subfolder"],
+    code: 0,
+    prints: "The project is at the root of its git repository; nothing to do.",
+  },
 ];
 
 describe("every command that reads the project works in its subfolders", () => {
