@@ -735,7 +735,7 @@ describe("the code of a domain error", () => {
     "is shown for a step that throws a declared code (dry run: %s)",
     async (dryRun) => {
       const definition = savedThen(async () => {
-        throw codedError("workflows.history-exists");
+        throw codedError("core.invalid-input");
       });
 
       const report = await runImport(definition, {
@@ -747,7 +747,7 @@ describe("the code of a domain error", () => {
         step: "setups",
         row: 1,
         sourceId: "17",
-        error: "DomainError workflows.history-exists",
+        error: "DomainError core.invalid-input",
       });
     },
   );
@@ -883,6 +883,38 @@ describe("the values of the rows", () => {
     expect(report.problems.length + (report.failure === null ? 0 : 1)).toBe(1);
     expect(shown).not.toContain(SECRET);
     expect(shown).not.toContain("Confidential");
+  });
+
+  it("are not in the report or the logs after a domain error whose code has the shape but no message", async () => {
+    const written: unknown[] = [];
+    for (const level of ["debug", "info", "warn", "error"] as const) {
+      vi.spyOn(logger, level).mockImplementation((...entry: unknown[]) => {
+        written.push(entry);
+      });
+      vi.spyOn(console, level).mockImplementation((...entry: unknown[]) => {
+        written.push(entry);
+      });
+    }
+    vi.spyOn(console, "log").mockImplementation((...entry: unknown[]) => {
+      written.push(entry);
+    });
+    const definition = stepThat(async (_tx, row) => {
+      throw codedError(`workflows.${row.title}`);
+    });
+
+    const report = await runImport(definition, {
+      ...intoA({ setups: [{ ...THREE_ROWS[0], title: "acme-payroll" }] }),
+      dryRun: false,
+    });
+
+    expect(report.failure).toEqual({
+      step: "setups",
+      row: 1,
+      sourceId: "17",
+      error: "DomainError",
+    });
+    const shown = inspect([report, written], { depth: null, showHidden: true });
+    expect(shown).not.toContain("acme-payroll");
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "uploads",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
   "requiresCore": ">=0.106.0",
   "requires": ["storage"],

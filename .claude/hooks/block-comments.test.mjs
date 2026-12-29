@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -502,3 +503,204 @@ test(
       assert.match(result.stderr, /^Blocked: this edit adds code comments\./);
     }),
 );
+
+const NOTE_CONTENT = "// note\nexport const a = 1;\n";
+const BLOCKED_PREFIX = /^Blocked: this edit adds code comments\./;
+
+const runWriteInSession = ({ sessionDir, cwd, filePath }) =>
+  spawnSync(process.execPath, [blockCommentsHook], {
+    cwd,
+    input: JSON.stringify({
+      tool_name: "Write",
+      tool_input: { file_path: filePath, content: NOTE_CONTENT },
+      cwd,
+    }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: sessionDir },
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+
+const withRealRoot = (run) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "block comments ")));
+  try {
+    run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const STATE_JSON = JSON.stringify({
+  modules: { core: { version: "0.112.0", files: {} } },
+});
+
+const markProject = (dir) => {
+  mkdirSync(join(dir, ".gato"), { recursive: true });
+  writeFileSync(join(dir, ".gato", "state.json"), STATE_JSON);
+};
+
+const markGitRoot = (dir) => mkdirSync(join(dir, ".git"), { recursive: true });
+
+const withCheckoutUnderGenerated = (marker, run) =>
+  withRealRoot((root) => {
+    const app = join(root, "generated", "app");
+    mkdirSync(app, { recursive: true });
+    if (marker === "state") {
+      markProject(app);
+    }
+    if (marker === "git") {
+      markGitRoot(app);
+    }
+    run({ root, app });
+  });
+
+for (const filePath of ["src/a.ts", "<checkout>/src/a.ts"]) {
+  test(`the CLI blocks a comment in ${filePath} of a project checked out under a folder named generated`, () =>
+    withCheckoutUnderGenerated("state", ({ app }) => {
+      const result = runWriteInSession({
+        sessionDir: app,
+        cwd: app,
+        filePath: filePath.replace("<checkout>", app),
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, BLOCKED_PREFIX);
+    }));
+
+  test(`the CLI blocks a comment in ${filePath} of a git checkout without state under a folder named generated`, () =>
+    withCheckoutUnderGenerated("git", ({ app }) => {
+      const result = runWriteInSession({
+        sessionDir: app,
+        cwd: app,
+        filePath: filePath.replace("<checkout>", app),
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, BLOCKED_PREFIX);
+    }));
+
+  test(`the CLI blocks a comment in ${filePath} of a session folder under a folder named generated without project or git`, () =>
+    withCheckoutUnderGenerated("none", ({ app }) => {
+      const result = runWriteInSession({
+        sessionDir: app,
+        cwd: app,
+        filePath: filePath.replace("<checkout>", app),
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, BLOCKED_PREFIX);
+    }));
+}
+
+for (const exempt of [
+  "src/components/ui/a.ts",
+  "src/generated/a.ts",
+  "node_modules/x/a.ts",
+]) {
+  test(`the CLI allows a comment in the exempt ${exempt} of a project under a folder named generated`, () =>
+    withCheckoutUnderGenerated("state", ({ app }) => {
+      const result = runWriteInSession({
+        sessionDir: app,
+        cwd: app,
+        filePath: join(app, exempt),
+      });
+      assert.equal(result.status, 0);
+      assert.equal(result.stderr, "");
+    }));
+}
+
+const writeThroughSymlinkInSession = ({ dir, link, target }) => {
+  mkdirSync(join(dir, dirname(target)), { recursive: true });
+  mkdirSync(join(dir, dirname(link)), { recursive: true });
+  writeFileSync(join(dir, target), "export const a = 1;\n");
+  symlinkSync(
+    relative(dirname(join(dir, link)), join(dir, target)),
+    join(dir, link),
+  );
+  return runWriteInSession({
+    sessionDir: dir,
+    cwd: dir,
+    filePath: join(dir, link),
+  });
+};
+
+test(
+  "the CLI blocks a comment in a non-exempt path that is a symlink to an exempt file, in a project under a folder named generated",
+  skipOnWindows,
+  () =>
+    withCheckoutUnderGenerated("state", ({ app }) => {
+      const result = writeThroughSymlinkInSession({
+        dir: app,
+        link: "src/a.ts",
+        target: "src/components/ui/a.ts",
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, BLOCKED_PREFIX);
+    }),
+);
+
+test(
+  "the CLI blocks a comment in an exempt path that is a symlink to a non-exempt file, in a project under a folder named generated",
+  skipOnWindows,
+  () =>
+    withCheckoutUnderGenerated("state", ({ app }) => {
+      const result = writeThroughSymlinkInSession({
+        dir: app,
+        link: "src/components/ui/a.ts",
+        target: "src/lib/a.ts",
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, BLOCKED_PREFIX);
+    }),
+);
+
+test("the CLI judges a file outside the session folder by its name alone, so a folder named generated above it does not exempt it", () =>
+  withRealRoot((root) => {
+    const app = join(root, "app");
+    mkdirSync(app, { recursive: true });
+    mkdirSync(join(root, "generated"), { recursive: true });
+    const result = runWriteInSession({
+      sessionDir: app,
+      cwd: app,
+      filePath: join(root, "generated", "x.ts"),
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, BLOCKED_PREFIX);
+  }));
+
+test("the CLI judges a file against its project below the git root, not against the git root", () =>
+  withRealRoot((root) => {
+    const repo = join(root, "repo");
+    const app = join(repo, "generated", "app");
+    markGitRoot(repo);
+    mkdirSync(app, { recursive: true });
+    markProject(app);
+    const result = runWriteInSession({
+      sessionDir: repo,
+      cwd: repo,
+      filePath: join(app, "src", "a.ts"),
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, BLOCKED_PREFIX);
+  }));
+
+for (const filePath of ["src/widgets/a.ts", "<checkout>/src/widgets/a.ts"]) {
+  test(
+    `the CLI blocks a comment in ${filePath} of a git project where src/widgets is a folder symlink to the exempt components/ui`,
+    skipOnWindows,
+    () =>
+      withRealRoot((root) => {
+        const app = join(root, "app");
+        markGitRoot(app);
+        mkdirSync(join(app, "src", "components", "ui"), { recursive: true });
+        symlinkSync(
+          join("components", "ui"),
+          join(app, "src", "widgets"),
+          "junction",
+        );
+        const result = runWriteInSession({
+          sessionDir: app,
+          cwd: app,
+          filePath: filePath.replace("<checkout>", app),
+        });
+        assert.equal(result.status, 2);
+        assert.match(result.stderr, BLOCKED_PREFIX);
+      }),
+  );
+}

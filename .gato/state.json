@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.160.0",
+  "gatoVersion": "0.160.1",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 28,
   "project": {
@@ -782,10 +782,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.15.0",
+      "version": "0.15.1",
       "manifest": {
         "name": "uploads",
-        "version": "0.15.0",
+        "version": "0.15.1",
         "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"
@@ -876,10 +876,10 @@
       "files": {}
     },
     "workflows": {
-      "version": "0.8.0",
+      "version": "0.8.1",
       "manifest": {
         "name": "workflows",
-        "version": "0.8.0",
+        "version": "0.8.1",
         "description": "Statuses and transitions of a record, described in code, with a history of every change",
         "requires": [],
         "requiresCore": ">=0.109.3",

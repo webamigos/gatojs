@@ -3,8 +3,14 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { inputBaseDir, runHook } from "./hook-failure.mjs";
-import { gitRootOf, phaseDirOf, realPathOf } from "./project-dir.mjs";
+import { inputBaseDir, runHook, sessionDirOf } from "./hook-failure.mjs";
+import {
+  gitRootOf,
+  pathsInside,
+  phaseDirOf,
+  projectRelativePaths,
+  realPathOf,
+} from "./project-dir.mjs";
 
 export const PHASE_FILE = join(".gato", "phase");
 export const LEGACY_PHASE_FILE = join(".superpowers", "phase");
@@ -31,14 +37,19 @@ const isEntrypoint =
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 
 function decide(input, filePath) {
-  const sessionDir =
-    process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
+  const sessionDir = sessionDirOf(input);
   const baseDir = inputBaseDir(input);
+  const givenFile = resolve(baseDir, filePath);
   const realFile = realPathOf(filePath, baseDir);
-  const judgedInputs = [resolve(baseDir, filePath), realFile].map((path) => ({
-    ...input,
-    tool_input: { ...input.tool_input, file_path: path },
-  }));
+  const projectForms = [
+    ...projectRelativePaths(givenFile, sessionDir),
+    ...projectRelativePaths(realFile, sessionDir),
+  ];
+  const formsSeenFrom = (dir) => [
+    ...projectForms,
+    ...pathsInside(dir, givenFile),
+    ...pathsInside(dir, realFile),
+  ];
   const phaseDirs = [
     phaseDirOf(realFile),
     gitRootOf(realFile),
@@ -47,7 +58,9 @@ function decide(input, filePath) {
   const lockingPhaseFile = PHASE_FILES.find((phaseFile) =>
     phaseDirs.some((dir) => {
       const phase = readPhase(dir, phaseFile);
-      return judgedInputs.some((judged) => isBlocked(judged, phase));
+      return formsSeenFrom(dir).some((form) =>
+        isBlocked({ tool_input: { file_path: form } }, phase),
+      );
     }),
   );
   if (!lockingPhaseFile) {
