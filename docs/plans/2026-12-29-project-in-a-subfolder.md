@@ -254,6 +254,10 @@ Added after the mutation run of T3:
 30. Several GatoJS projects in one repository share one `core.hooksPath`, so only one project's git hooks run. `gato doctor --files` in `<repo>/frontend` with `repositoryPath` `frontend`: `core.hooksPath` unset → the line `Git hooks are not installed in the repository: run npm run prepare in frontend/.`; set to `admin/.husky/_` → the line `Git hooks of frontend/ do not run: core.hooksPath of the repository is "admin/.husky/_". One repository runs the git hooks of one project.`; set to `frontend/.husky/_` → no line. Both lines are warnings (exit code unchanged). A real fix (one dispatcher at the root) is a follow-up.
 31. A workflow that GitHub would reject or that has no steps to rewrite passes through: `on: workflow_dispatch`, `on: [workflow_dispatch, repository_dispatch]`, `paths: "src/**"` (a scalar), a job that calls a reusable workflow (`uses:` without `steps`), a non-map step, a file with only a comment → no throw, the value unchanged. Files other than `*.yml` in `.github/workflows/` (`README.md`) are not copied.
 
+Owner decision on #726:
+
+32. The root copies of `pr-title.yml` and `security-secret-scan.yml` run on every pull request and push: `rootWorkflow` adds no `paths` filter to their triggers (a backend-only pull request still gets its title check and its secret scan). An existing `paths`/`paths-ignore` filter in them is still rewritten as in Behavior 5. The choice is by file name of the source (`<R>/.github/workflows/pr-title.yml`, `<R>/.github/workflows/security-secret-scan.yml`); every other copy keeps the added `paths: ["R/**"]`. The rest of the transform (working directory, prefixes, header) is unchanged for these two.
+
 ### Mutations to kill
 
 - `rootWorkflow` without `cache-dependency-path` → Behavior 4 fails.
@@ -268,6 +272,7 @@ Added after the mutation run of T3:
 - A short `on` form left as it is → Behavior 23 fails.
 - CRLF compared as a difference → Behavior 25 fails.
 - The old header not treated as own when the project moved → Behavior 26 fails.
+- The two whole-repository workflows filtered again, or every workflow left unfiltered → Behavior 32 fails.
 
 Gates: `npm run verify` (includes `turbo run test` for `gato-cli`); `packages/create-gato-app/scripts/smoke-pack.sh`; the `gato-code-review` skill.
 
