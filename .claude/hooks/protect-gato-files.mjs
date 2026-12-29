@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { inputBaseDir, runHook } from "./hook-failure.mjs";
 import { gitRootOf, projectDirOf, realPathOf } from "./project-dir.mjs";
 
 export const PROTECTION_MODE = "block";
@@ -116,25 +117,13 @@ function readHeadLine(path) {
   return readFileSync(path, "utf8").split("\n", 1)[0];
 }
 
-function readInput() {
-  try {
-    return JSON.parse(readFileSync(0, "utf8"));
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return {};
-    }
-    throw error;
-  }
-}
-
-function decisionFor(input) {
-  const filePath = input?.tool_input?.file_path;
-  if (typeof filePath !== "string" || filePath === "") {
+function decisionFor(input, filePath) {
+  if (filePath === "") {
     return { action: "allow" };
   }
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
-  const realFile = realPathOf(filePath);
+  const realFile = realPathOf(filePath, inputBaseDir(input));
   const projectDir = projectDirOf(
     gitRootOf(realFile) === null ? sessionDir : realFile,
   );
@@ -164,8 +153,7 @@ const isEntrypoint =
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 
 if (isEntrypoint) {
-  const { status, stdout, stderr } = hookOutput(decisionFor(readInput()));
-  process.stdout.write(stdout);
-  process.stderr.write(stderr);
-  process.exitCode = status;
+  runHook("protect-gato-files", (input, filePath) =>
+    hookOutput(decisionFor(input, filePath)),
+  );
 }

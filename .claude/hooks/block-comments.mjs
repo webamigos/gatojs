@@ -2,15 +2,19 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { inputBaseDir, runHook } from "./hook-failure.mjs";
+import { realPathOf } from "./project-dir.mjs";
 
-const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/;
+const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/i;
 const EXEMPT_PATH = /(^|\/)(node_modules|generated|components\/ui)\//;
-const ALLOWED = /^(#!|\/\/\/ <reference|\/\/ @vitest-environment|\/\/ cache-scope:|\/\/ WHY:|\/\* WHY:|\/\/ @ts-expect-error|\/\/ prettier-ignore|\/\/ eslint-(disable|enable)|\/\* eslint-(disable|enable)|\{?\/\* eslint-disable)/;
+const ALLOWED =
+  /^(#!|\/\/\/ <reference|\/\/ @vitest-environment|\/\/ cache-scope:|\/\/ WHY:|\/\* WHY:|\/\/ @ts-expect-error|\/\/ prettier-ignore|\/\/ eslint-(disable|enable)|\/\* eslint-(disable|enable)|\{?\/\* eslint-disable)/;
 
 const STRING = /(["'`])(?:\\.|(?!\1)[^\\])*\1/y;
 const REGEX = /\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\])*\]|[^/\\[])+\/(?!\*)[a-z]*/y;
 const BLOCK_COMMENT = /\/\*.*?(?:\*\/|$)/y;
-const BEFORE_REGEX = /(?:[(,=:[!&|?{;]|=>|(?<![\w$.])(?:return|typeof|case|of|in|throw|await|yield|else|do|void))$/;
+const BEFORE_REGEX =
+  /(?:[(,=:[!&|?{;]|=>|(?<![\w$.])(?:return|typeof|case|of|in|throw|await|yield|else|do|void))$/;
 const NON_NULL_ASSERTION = /[\w$)\]]!$/;
 
 function matchAt(pattern, line, index) {
@@ -21,7 +25,9 @@ function matchAt(pattern, line, index) {
 function regexAt(line, index, codeBefore) {
   const before = codeBefore.trimEnd();
   const startsRegex =
-    before === "" ? !/[\s>]/.test(line[index + 1] ?? "") : BEFORE_REGEX.test(before) && !NON_NULL_ASSERTION.test(before);
+    before === ""
+      ? !/[\s>]/.test(line[index + 1] ?? "")
+      : BEFORE_REGEX.test(before) && !NON_NULL_ASSERTION.test(before);
   return startsRegex ? matchAt(REGEX, line, index) : undefined;
 }
 
@@ -33,7 +39,9 @@ function stripLiterals(line) {
       return `${code}//`;
     }
     const comment = matchAt(BLOCK_COMMENT, line, index);
-    const literal = comment ? undefined : (matchAt(STRING, line, index) ?? regexAt(line, index, code));
+    const literal = comment
+      ? undefined
+      : (matchAt(STRING, line, index) ?? regexAt(line, index, code));
     code += comment ?? (literal ? '""' : line[index]);
     index += (comment ?? literal ?? line[index]).length;
   }
@@ -43,7 +51,10 @@ function stripLiterals(line) {
 const WHY_MAX_LINES = 3;
 
 function isComment(line) {
-  const code = stripLiterals(line).replace(/\/\*\s*(turbopack|webpack)\w*:[^*]*\*\//g, "");
+  const code = stripLiterals(line).replace(
+    /\/\*\s*(turbopack|webpack)\w*:[^*]*\*\//g,
+    "",
+  );
   return /^(\/\/|\/\*|\*|\{\/\*)/.test(code) || /\s\/\/|\/\*/.test(code);
 }
 
@@ -63,7 +74,10 @@ export function commentLines(source) {
       inBlock = !line.includes("*/");
       continue;
     }
-    if (why && (why.block || (/^\/\/(?!\/)/.test(line) && !/^\/\/ WHY:/.test(line)))) {
+    if (
+      why &&
+      (why.block || (/^\/\/(?!\/)/.test(line) && !/^\/\/ WHY:/.test(line)))
+    ) {
       why.lines += 1;
       if (why.lines > WHY_MAX_LINES) {
         found.push(line);
@@ -111,7 +125,10 @@ export function check({ tool_name, tool_input }) {
     return [];
   }
   if (tool_name === "Edit") {
-    return addedComments(tool_input.old_string ?? "", tool_input.new_string ?? "");
+    return addedComments(
+      tool_input.old_string ?? "",
+      tool_input.new_string ?? "",
+    );
   }
   if (tool_name === "Write") {
     const before = existsSync(path) ? readFileSync(path, "utf8") : "";
@@ -120,19 +137,34 @@ export function check({ tool_name, tool_input }) {
   return [];
 }
 
-const isEntrypoint = process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+const isEntrypoint =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 
-if (isEntrypoint) {
-  const added = check(JSON.parse(readFileSync(0, "utf8")));
-  if (added.length > 0) {
-    process.stderr.write(
+function decide(input, filePath) {
+  const added = check({
+    ...input,
+    tool_input: {
+      ...input.tool_input,
+      file_path: realPathOf(filePath, inputBaseDir(input)),
+    },
+  });
+  if (added.length === 0) {
+    return { status: 0, stdout: "", stderr: "" };
+  }
+  return {
+    status: 2,
+    stdout: "",
+    stderr:
       [
         "Blocked: this edit adds code comments. The code must explain itself.",
         "Rename, extract a function or a named constant instead. Lines found:",
         ...added.slice(0, 10).map((line) => `  ${line}`),
         `Only a non-obvious reason the code cannot show may stay, as \`// WHY: …\` in at most ${WHY_MAX_LINES} lines.`,
       ].join("\n") + "\n",
-    );
-    process.exit(2);
-  }
+  };
+}
+
+if (isEntrypoint) {
+  runHook("block-comments", decide);
 }

@@ -44,7 +44,7 @@ function findRepositoryRoot(): string {
 
 const repositoryRoot = findRepositoryRoot();
 const isRepository = existsSync(join(repositoryRoot, "gato/gato.json"));
-const taskMode = readTaskMode(repositoryRoot);
+const taskMode = readTaskMode(process.cwd());
 
 function readGateConfig(path: string): GateConfig {
   return parseGateConfig(readFileSync(path, "utf8"), path);
