@@ -1,61 +1,61 @@
-# Recenzja szkicu dokumentacji CLI (wejście do części 2 dokumentacji)
+# Review of the CLI documentation draft (input to part 2 of the documentation)
 
-Data: 2026-10-30. Szkic powstał 2026-10-29 na `main` sprzed scalenia planu 3 (commit `5b2d308`): pliki `docs/12-cli-wa.md` i `docs/12b-rozwoj-kitu.md`, decyzje D28–D36 i poprawki w 02, 02b, 07, 09, 11, README i `znane-ograniczenia.md`. Szkic nie trafił do repozytorium. Dwóch niezależnych recenzentów porównało go z kodem `kit/cli/src` z `5b2d308`. Ta notatka zbiera ich ustalenia, żeby wykonawca części 2 nie musiał ich odkrywać ponownie. Każde ustalenie trzeba sprawdzić jeszcze raz na kodzie z `main` po planie 3, bo plan 3 zmienił generator (`ciSteps`, region `wa:ci-integration`, `auditSinks`) i manifesty.
+Date: 2026-10-30. The draft was written on 2026-10-29 on `main` before plan 3 was merged (commit `5b2d308`): the files `docs/12-cli-wa.md` and `docs/12b-rozwoj-kitu.md`, decisions D28–D36 and edits to 02, 02b, 07, 09, 11, README and `znane-ograniczenia.md`. The draft never made it into the repository. Two independent reviewers compared it with the `kit/cli/src` code at `5b2d308`. This note collects their findings so that whoever carries out part 2 does not have to discover them again. Every finding must be checked once more against the code on `main` after plan 3, because plan 3 changed the generator (`ciSteps`, the `wa:ci-integration` region, `auditSinks`) and the manifests.
 
-## Twierdzenia szkicu niezgodne z kodem
+## Claims in the draft that do not match the code
 
-### CLI w projekcie (`12-cli-wa.md`)
+### The CLI in a project (`12-cli-wa.md`)
 
-1. `wa list` przy błędzie źródła kitu (zła ścieżka, `ext::sh`, nieudany `git clone`, pusty `WA_KIT_SOURCE`) wypisuje `Dostępne: nie udało się pobrać kitu (<powód>)` na stdout i kończy się kodem 0 (`bin.ts`, `listCommand`). Szkic przypisywał tym komunikatom kod 1.
-2. `wa add` najpierw pobiera kit (`addFromSource` → `resolveKitSource`), a dopiero potem sprawdza „już zainstalowany” i „moduł projektu”. `wa add core --kit /nonexist` daje błąd źródła, nie odmowę. Przy domyślnym `kitRepo` nawet odmowa wymaga sieci.
-3. Sprzątanie po błędzie `wa add`: katalog, w którym został obcy plik, daje linię `Nie udało się posprzątać: <katalog> (ENOTEMPTY)` (test w `add-rollback.test.ts`). Pierwotny błąd to surowy komunikat Node po angielsku, np. `EEXIST: file already exists, mkdir …`.
-4. Hash bez treści regionów dotyczy tylko plików z `REGION_FILES` (`generate/targets.ts`). Wszystkie należą do `core`, więc dla plików usuwanego modułu każda zmiana bajtu się liczy.
-5. Pusta wartość opcji jest błędem tylko dla `--kit` (`optionalValue` w `args.ts`). `--title=` daje pustą nazwę, `--admin-email=` pusty `ADMIN_EMAIL=`, `--modules=` sam rdzeń, `--locales=` błąd `--locales: …`. Komunikat „wymaga wartości” pada też, gdy po opcji stoi inna opcja albo wartość zaczyna się od `-`.
-6. `kitOnly` zawiera też `.superpowers/**` i `.claude/handoffs/**`.
-7. `managedFiles` (`package.json`, `package-lock.json`) mają w `files` znacznik `managed`, nie hash.
-8. Kit z lokalnego klonu: lista plików pochodzi z `git ls-files` (indeks), ale treść z drzewa roboczego (`copyFiles`). Niezacommitowane zmiany śledzonych plików trafiają do projektu, nowe pliki przed `git add` nie. `resolveKitSource` porównuje tylko `version`, nie commit ani tag. `add` wymaga, żeby klon był repozytorium git (`<ścieżka> nie jest repozytorium git`), `list` nie.
-9. Szkic cytował zły test dla sprzątania w `create`. Sprzątanie sprawdza `describe("create: błąd podczas składania")` w `create.test.ts`; nieznany moduł pada przed `mkdir`.
-10. Brakujące komunikaty: `<ścieżka> nie jest repozytorium git`, `<polecenie> zakończone kodem <n>`, `spawn <cmd> ENOENT`, `kit/modules/<plik>: name "<x>" nie zgadza się z nazwą pliku`, błędy walidacji `projectModules`, surowy błąd Zod przy uszkodzonym `.wa/kit.json` albo `kit/kit.json`, `Użycie: …` w tabeli.
+1. On a kit source error (wrong path, `ext::sh`, failed `git clone`, empty `WA_KIT_SOURCE`) `wa list` prints `Dostępne: nie udało się pobrać kitu (<powód>)` to stdout and exits with code 0 (`bin.ts`, `listCommand`). The draft gave these messages exit code 1.
+2. `wa add` first fetches the kit (`addFromSource` → `resolveKitSource`) and only then checks "already installed" and "project module". `wa add core --kit /nonexist` gives a source error, not a refusal. With the default `kitRepo` even the refusal needs the network.
+3. Cleanup after a `wa add` error: a directory in which a foreign file was left gives the line `Nie udało się posprzątać: <katalog> (ENOTEMPTY)` (test in `add-rollback.test.ts`). The original error is a raw Node message in English, e.g. `EEXIST: file already exists, mkdir …`.
+4. The hash without region contents applies only to files in `REGION_FILES` (`generate/targets.ts`). All of them belong to `core`, so for the files of a module being removed every changed byte counts.
+5. An empty option value is an error only for `--kit` (`optionalValue` in `args.ts`). `--title=` gives an empty name, `--admin-email=` an empty `ADMIN_EMAIL=`, `--modules=` the core alone, `--locales=` the error `--locales: …`. The "requires a value" message also appears when the option is followed by another option or the value starts with `-`.
+6. `kitOnly` also contains `.superpowers/**` and `.claude/handoffs/**`.
+7. `managedFiles` (`package.json`, `package-lock.json`) have the marker `managed` in `files`, not a hash.
+8. Kit from a local clone: the file list comes from `git ls-files` (the index), but the content from the working tree (`copyFiles`). Uncommitted changes to tracked files reach the project, new files before `git add` do not. `resolveKitSource` compares only `version`, not the commit or the tag. `add` requires the clone to be a git repository (`<ścieżka> nie jest repozytorium git`), `list` does not.
+9. The draft cited the wrong test for the cleanup in `create`. The cleanup is checked by `describe("create: błąd podczas składania")` in `create.test.ts`; an unknown module fails before `mkdir`.
+10. Missing messages: `<ścieżka> nie jest repozytorium git`, `<polecenie> zakończone kodem <n>`, `spawn <cmd> ENOENT`, `kit/modules/<plik>: name "<x>" nie zgadza się z nazwą pliku`, `projectModules` validation errors, a raw Zod error for a corrupted `.wa/kit.json` or `kit/kit.json`, `Użycie: …` in the table.
 
-### Rozwój kitu (`12b-rozwoj-kitu.md`), decyzje i poprawki
+### Developing the kit (`12b-gatojs-development.md`), decisions and edits
 
-11. Nieaktualny bundel zatrzymuje job `cli` już w kroku „Kit state and generated files are up to date”, bo `npm run verify --prefix kit/cli` przebudowuje bundel, a ten krok robi `git diff --exit-code` na całym drzewie. Krok „Bundle is up to date” w praktyce nie może się nie udać.
-12. W `kit/modules/*.json` test własności (`checkOwnership`) zgłasza wzorce z `{` (`brace`) i wzorce bez dopasowań (`empty`). Zdanie D02 „manifest może wymieniać feature z wyprzedzeniem” dotyczy tylko generatora, czyli `projectModules`.
-13. Trzeci język wymaga zmian w `kit/cli/src/generate/registry.ts` (typy `("pl" | "en")[]`) i w `kit/cli/src/commands/kit-sync.ts` (zawsze zapisuje `["pl", "en"]`).
-14. Test własności widzi tylko pliki z indeksu gita: nowy plik przed `git add` jest niewidoczny i test przechodzi.
-15. Test własności działa na prawdziwym repozytorium (`REPO_ROOT`), nie na kopii fikstury.
-16. D35: nic nie zabrania dopisania testu do `placeholderFiles`; „nigdy w testach” to konwencja.
-17. `requires` czytają też `list` i `readKitState` (walidacja `projectModules`); `compose` czyta też test własności (`composeOutsideModule`).
-18. `kit/modules/core.json` `files` zaczyna się od `.claude/agents/test-reviewer.md`.
-19. 02b „Pozostałych pól generator nie używa”: `readKitState` w ścieżce `wa generate` czyta `requires` modułów projektu.
-20. Pliki generowane nie mają właściciela; zdanie „wszystkie pliki należą do `core`” wymaga wyjątku.
+11. An outdated bundle stops the `cli` job already in the "Kit state and generated files are up to date" step, because `npm run verify --prefix kit/cli` rebuilds the bundle and that step runs `git diff --exit-code` on the whole tree. In practice the "Bundle is up to date" step cannot fail.
+12. In `kit/modules/*.json` the ownership test (`checkOwnership`) reports patterns with `{` (`brace`) and patterns without matches (`empty`). The D02 sentence "a manifest may list a feature in advance" applies only to the generator, that is to `projectModules`.
+13. A third language needs changes in `kit/cli/src/generate/registry.ts` (types `("pl" | "en")[]`) and in `kit/cli/src/commands/kit-sync.ts` (always writes `["pl", "en"]`).
+14. The ownership test sees only files in the git index: a new file before `git add` is invisible and the test passes.
+15. The ownership test runs on the real repository (`REPO_ROOT`), not on a copy of a fixture.
+16. D35: nothing forbids adding a test to `placeholderFiles`; "never in tests" is a convention.
+17. `requires` is also read by `list` and `readKitState` (validation of `projectModules`); `compose` is also read by the ownership test (`composeOutsideModule`).
+18. `files` in `kit/modules/core.json` starts with `.claude/agents/test-reviewer.md`.
+19. 02b "The generator does not use the other fields": `readKitState` on the `wa generate` path reads `requires` of project modules.
+20. Generated files have no owner; the sentence "all files belong to `core`" needs an exception.
 
-### Nieaktualne zdania sprzed planu 2 w obecnej dokumentacji
+### Outdated sentences from before plan 2 in the current documentation
 
-21. D02 i jego wiersz w indeksie: „własność plików w `.wa/kit.json`”; źródłem są manifesty `kit/modules/<x>.json`.
-22. D03 i 02b (tabela objawów): „wzorzec w `.wa/kit.json`” dla modułu kitu; w kicie wzorzec trafia do `kit/modules/<x>.json` i przechodzi przez `wa kit sync`.
-23. `decyzje.md`, statusy: przykład „na przykład przy planie 2” jest nieaktualny.
-24. README, tabela planów: wersje kitu i modułów istnieją; zaplanowane są aktualizacja projektu do nowszej wersji kitu i scalanie zmian.
-25. 11, l. ~234: trzy pliki generowane w ignorach, nie dwa. 11, l. ~258: słowo „Obecnie”.
-26. 02 (słownik) i README: „Moduł: wpis w `.wa/kit.json` z manifestem” wymaga dopisku o `kit/modules/<nazwa>.json`.
-27. Brak decyzji planu 2 D3 (puste, statyczne workspaces `packages/*` i `apps/*`) w rejestrze decyzji.
-28. `kit/README.md`, „Rozwój kitu”: bramka CLI pomija lint.
+21. D02 and its row in the index: "file ownership in `.wa/kit.json`"; the source is the manifests `kit/modules/<x>.json`.
+22. D03 and 02b (symptom table): "a pattern in `.wa/kit.json`" for a kit module; in the kit the pattern goes into `kit/modules/<x>.json` and passes through `wa kit sync`.
+23. `decyzje.md`, statuses: the example "for instance in plan 2" is outdated.
+24. README, table of plans: kit and module versions exist; updating a project to a newer kit version and merging changes are planned.
+25. 11, l. ~234: three generated files in the ignore files, not two. 11, l. ~258: the word "Currently".
+26. 02 (glossary) and README: "Module: an entry in `.wa/kit.json` with a manifest" needs a note about `kit/modules/<nazwa>.json`.
+27. Plan 2 decision D3 (empty, static workspaces `packages/*` and `apps/*`) is missing from the decision register.
+28. `kit/README.md`, "Developing the kit": the CLI gate leaves out lint.
 
-## Zachowania pominięte w szkicu
+## Behaviour the draft left out
 
-- `create`: błędy po złożeniu (zapis `.env`, `git init`, `--setup`) niczego nie cofają; przy błędzie setupu commit już istnieje, a kolejne kroki się nie wypisują.
-- `create`: pytanie o setup pada nawet przy komplecie opcji bez `--yes`; w CI kończy się `Brak terminala: użyj --yes`.
-- `create`: kolejność walidacji (parsowanie → slug → katalog → kit → pytania → moduły); zła odpowiedź na pytanie o języki kończy komendę bez ponowienia.
-- `create`: `--title` i `--admin-email` nie są walidowane ani escapowane; `--title 'Acme "Q"'` psuje składnię `src/shared/config/project.ts`. Tytuł zawierający `wa-app` albo `wa_app` zostanie dodatkowo podmieniony.
-- `create --setup` bez adresu admina: kolejne kroki to tylko `cd` i `npm run dev`, bez przypomnienia o `admin:create`.
-- `create --no-install`: `package-lock.json` ma `"name": "wa-app"` i zależności kitu do pierwszego `npm install`.
-- `create` kopiuje bity uprawnień plików z kitu; klon z one-linera nie jest usuwany; błąd sprzątania jest połykany.
-- `add`: zależność, którą projekt ma w innej sekcji, trafia do obu sekcji bez ostrzeżenia; podpowiedź migracji pada zawsze, z nazwą z argumentu; pusty `WA_KIT_SOURCE` rozwiązuje się do katalogu bieżącego.
-- `remove`: brak cofania (stan częściowy domyka ponowne `wa remove`); usuwa zależność modułu także wtedy, gdy projekt miał ją wcześniej albo zmienił wersję; nie potrzebuje kitu ani sieci; wpis `files` będący katalogiem daje `EISDIR`, pod zwykłym plikiem `ENOTDIR`.
-- `generate` i `kit sync` ignorują nadmiarowe argumenty i opcje; `wa kit` bez `sync` daje `Użycie: …`.
+- `create`: errors after assembly (writing `.env`, `git init`, `--setup`) roll nothing back; on a setup error the commit already exists and the next steps are not printed.
+- `create`: the setup question is asked even with every option given but without `--yes`; in CI it ends with `Brak terminala: użyj --yes`.
+- `create`: validation order (parsing → slug → directory → kit → questions → modules); a wrong answer to the languages question ends the command without asking again.
+- `create`: `--title` and `--admin-email` are neither validated nor escaped; `--title 'Acme "Q"'` breaks the syntax of `src/shared/config/project.ts`. A title containing `wa-app` or `wa_app` is replaced as well.
+- `create --setup` without an admin address: the next steps are only `cd` and `npm run dev`, with no reminder about `admin:create`.
+- `create --no-install`: `package-lock.json` has `"name": "wa-app"` and the kit's dependencies until the first `npm install`.
+- `create` copies file permission bits from the kit; the clone from the one-liner is not removed; a cleanup error is swallowed.
+- `add`: a dependency the project has in another section ends up in both sections without a warning; the migration hint always appears, with the name from the argument; an empty `WA_KIT_SOURCE` resolves to the current directory.
+- `remove`: no rollback (running `wa remove` again finishes a partial state); removes a module's dependency also when the project had it before or changed its version; needs neither the kit nor the network; a `files` entry that is a directory gives `EISDIR`, one under a regular file `ENOTDIR`.
+- `generate` and `kit sync` ignore extra arguments and options; `wa kit` without `sync` gives `Użycie: …`.
 
-## Ustalone przy uruchomieniu (2026-10-29/30)
+## Found while running (2026-10-29/30)
 
-- `git ls-remote --tags origin` nie zwraca żadnego tagu: one-liner z `--branch v0.1.0` oraz `wa add`/`wa list` z domyślnym źródłem kończą się błędem pobierania.
-- Generator przy `{{projectSlug}}` w `env[].example` daje np. `DEMO_TOKEN=acme-app_demo_` (fikstura `kit/cli/src/__tests__/fixtures/kit`).
-- `ci/uploads.integration-steps.yml` jest w `placeholderFiles`: projekt `acme-app` z modułem `uploads` tworzy bucket `acme-app-uploads` w fragmencie CI, w regionie `wa:ci-integration` i w `docker-compose.yml`.
+- `git ls-remote --tags origin` returns no tags: the one-liner with `--branch v0.1.0` and `wa add`/`wa list` with the default source end with a fetch error.
+- With `{{projectSlug}}` in `env[].example` the generator produces e.g. `DEMO_TOKEN=acme-app_demo_` (fixture `kit/cli/src/__tests__/fixtures/kit`).
+- `ci/uploads.integration-steps.yml` is in `placeholderFiles`: a project `acme-app` with the `uploads` module creates the bucket `acme-app-uploads` in the CI fragment, in the `wa:ci-integration` region and in `docker-compose.yml`.

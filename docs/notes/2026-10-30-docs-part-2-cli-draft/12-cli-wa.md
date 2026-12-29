@@ -1,16 +1,16 @@
-# CLI `wa`: tworzenie projektu i moduły
+# The `wa` CLI: creating a project and modules
 
-Po przeczytaniu będziesz wiedzieć:
+After reading this you will know:
 
-- jak założyć nowy projekt z kitu komendą `wa create` i co dzieje się po kolei w trakcie składania;
-- jak dodać, usunąć i wypisać moduły kitu w istniejącym projekcie (`wa add`, `wa remove`, `wa list`);
-- skąd CLI bierze kod kitu i dlaczego wersja kitu musi się zgadzać z wersją projektu;
-- co chroni projekt przed częściowo wykonaną komendą i czego CLI nie chroni;
-- jak odczytać komunikaty błędów CLI.
+- how to set up a new project from the kit with `wa create` and what happens, step by step, during assembly;
+- how to add, remove and list kit modules in an existing project (`wa add`, `wa remove`, `wa list`);
+- where the CLI gets the kit code from and why the kit version must match the project's version;
+- what protects the project from a partly executed command and what the CLI does not protect against;
+- how to read the CLI's error messages.
 
-Zweryfikowano z kodem: 5b2d308, 2026-10-29
+Verified against the code: 5b2d308, 2026-10-29
 
-Źródła:
+Sources:
 
 - `kit/cli/src/bin.ts`
 - `kit/cli/src/args.ts`
@@ -18,59 +18,59 @@ Zweryfikowano z kodem: 5b2d308, 2026-10-29
 - `kit/cli/src/commands/add.ts`
 - `kit/cli/src/commands/remove.ts`
 - `kit/cli/src/commands/list.ts`
-- `kit/cli/src/assemble/` (kopiowanie, hashe, placeholdery, `package.json`, nazwy projektu, zależności modułów)
+- `kit/cli/src/assemble/` (copying, hashes, placeholders, `package.json`, project names, module dependencies)
 - `kit/cli/src/kit/source.ts`
 - `kit/cli/src/kit/files.ts`
 - `kit/cli/src/kit/kit-config.ts`
 - `kit/cli/src/manifest/kit-state.ts`
 - `kit/cli/src/process/prompter.ts`
 - `kit/cli/src/process/runner.ts`
-- `kit/cli/src/commands/__tests__/` (testy komend)
+- `kit/cli/src/commands/__tests__/` (command tests)
 - `kit/kit.json`
 - `kit/modules/core.json`
 - `kit/README.md`
 - `package.json`
 
-Ten plik opisuje CLI z perspektywy osoby, która zakłada projekt albo zmienia jego zestaw modułów. Jak zbudowane są manifesty, `kit/kit.json`, hashe i bundel CLI oraz jak rozwijać samo CLI, opisuje [12b-rozwoj-kitu.md](12b-rozwoj-kitu.md). Komendę `wa generate` opisuje [02b-rejestr-i-generator.md](02b-rejestr-i-generator.md#wa-generate). Pojęcia moduł, feature, manifest i rejestr modułów wyjaśnia [słownik](README.md#slownik).
+This file describes the CLI from the point of view of a person who sets up a project or changes its set of modules. How the manifests, `kit/kit.json`, the hashes and the CLI bundle are built, and how to develop the CLI itself, is described in [12b-gatojs-development.md](12b-gatojs-development.md). The `wa generate` command is described in [02b-rejestr-i-generator.md](02b-rejestr-i-generator.md#wa-generate). The terms module, feature, manifest and module registry are explained in the [glossary](README.md#slownik).
 
-„(sprawdzone)” znaczy tu, że zachowanie potwierdził przebieg bundla `.wa/bin/wa.mjs` z commitu z nagłówka na kopii kitu albo na fiksturze `kit/cli/src/__tests__/fixtures/kit` zapisanej jako repozytorium git w katalogu tymczasowym.
+"(verified)" here means that the behaviour was confirmed by running the `.wa/bin/wa.mjs` bundle from the commit in the header on a copy of the kit or on the `kit/cli/src/__tests__/fixtures/kit` fixture saved as a git repository in a temporary directory.
 
 <a id="komendy"></a>
 
-## Komendy w skrócie
+## Commands at a glance
 
-CLI to jeden plik, `.wa/bin/wa.mjs`, zapisany w repozytorium kitu i w każdym projekcie. W projekcie uruchamia go skrypt `wa` z `package.json` (`node .wa/bin/wa.mjs`), więc każdą komendę wywołujesz jako `npm run wa -- <komenda>`. Poza projektem, przy zakładaniu nowego, uruchamiasz bundel bezpośrednio z klonu kitu: `node <klon>/.wa/bin/wa.mjs create <katalog>`.
+The CLI is a single file, `.wa/bin/wa.mjs`, stored in the kit repository and in every project. In a project it is run by the `wa` script from `package.json` (`node .wa/bin/wa.mjs`), so you call every command as `npm run wa -- <komenda>`. Outside a project, when setting up a new one, you run the bundle directly from a kit clone: `node <klon>/.wa/bin/wa.mjs create <katalog>`.
 
-| Komenda | Gdzie | Co robi |
+| Command | Where | What it does |
 | --- | --- | --- |
-| `wa create <katalog> [opcje]` | z klonu kitu | Składa nowy projekt: rdzeń i wybrane moduły ([wa create](#wa-create)). |
-| `wa add <moduł> [--kit <źródło>] [--no-install]` | w projekcie | Kopiuje pliki modułu kitu i modułów, których wymaga ([wa add](#wa-add)). |
-| `wa remove <moduł> [--force] [--no-install]` | w projekcie | Usuwa pliki modułu kitu i jego zależności npm ([wa remove](#wa-remove)). |
-| `wa list [--kit <źródło>]` | w projekcie | Wypisuje moduły zainstalowane, dostępne w kicie i moduły projektu ([wa list](#wa-list)). |
-| `wa generate` | w projekcie i w kicie | Odświeża pliki generowane ([02b](02b-rejestr-i-generator.md#wa-generate)). |
-| `wa kit sync` | tylko w kicie | Przepisuje `.wa/kit.json` kitu z manifestów ([12b](12b-rozwoj-kitu.md#kit-sync)). |
+| `wa create <katalog> [opcje]` | from a kit clone | Assembles a new project: the core and the chosen modules ([wa create](#wa-create)). |
+| `wa add <moduł> [--kit <źródło>] [--no-install]` | in a project | Copies the files of a kit module and of the modules it requires ([wa add](#wa-add)). |
+| `wa remove <moduł> [--force] [--no-install]` | in a project | Removes the files of a kit module and its npm dependencies ([wa remove](#wa-remove)). |
+| `wa list [--kit <źródło>]` | in a project | Lists the installed modules, the modules available in the kit and the project modules ([wa list](#wa-list)). |
+| `wa generate` | in a project and in the kit | Refreshes the generated files ([02b](02b-rejestr-i-generator.md#wa-generate)). |
+| `wa kit sync` | only in the kit | Rewrites the kit's `.wa/kit.json` from the manifests ([12b](12b-gatojs-development.md#kit-sync)). |
 
-Każda komenda działa w katalogu bieżącym procesu. Każdy błąd kończy się wypisaniem komunikatu na stderr i kodem wyjścia 1; lista komunikatów jest w [Referencji](#referencja-komunikaty). Nieznana komenda wypisuje linię `Użycie: …` z podsumowaniem wszystkich komend (sprawdzone).
+Every command works in the process's current directory. Every error ends with a message on stderr and exit code 1; the list of messages is in the [Reference](#referencja-komunikaty). An unknown command prints a `Użycie: …` line with a summary of all commands (verified).
 
 <a id="wa-create"></a>
 
-## `wa create`: nowy projekt
+## `wa create`: a new project
 
-### Uruchomienie
+### Running it
 
-`create` potrzebuje klonu repozytorium kitu, bo kopiuje pliki śledzone przez git w tym klonie (`git ls-files`). Kit nie jest publikowany w rejestrze npm ([D28](decyzje.md#d28)), więc projekt zakładasz jedną linią, która klonuje wybrany tag i uruchamia bundel z klonu:
+`create` needs a clone of the kit repository, because it copies the files tracked by git in that clone (`git ls-files`). The kit is not published to the npm registry ([D28](decyzje.md#d28)), so you set up a project with one line that clones the chosen tag and runs the bundle from the clone:
 
 ```bash
 KIT_DIR=$(mktemp -d) && git clone --depth 1 --branch v0.1.0 https://github.com/webamigos/wa-kit.git "$KIT_DIR" && node "$KIT_DIR/.wa/bin/wa.mjs" create <nazwa>
 ```
 
-`kit/README.md` nazywa tę linię `create-wa-app`; to nazwa w dokumentacji, nie osobny program. Zamiast `v0.1.0` podaj tag wersji, którą chcesz. Tag ustawia człowiek po scaleniu wydania do `main` ([12b](12b-rozwoj-kitu.md#wydanie)); zanim powstanie, `git clone` kończy się błędem, a projekt założysz z lokalnego klonu kitu opcją `--kit` ([znane-ograniczenia.md](znane-ograniczenia.md#tagi-kitu)).
+`kit/README.md` calls this line `create-wa-app`; it is a name in the documentation, not a separate program. Instead of `v0.1.0`, give the tag of the version you want. A human sets the tag after the release is merged into `main` ([12b](12b-gatojs-development.md#wydanie)); until it exists, `git clone` fails, and you set up the project from a local kit clone with the `--kit` option ([znane-ograniczenia.md](znane-ograniczenia.md#tagi-kitu)).
 
-Bez `--kit` CLI bierze kit z katalogu, w którym leży uruchomiony bundel (dwa poziomy nad `.wa/bin/wa.mjs`). Bundel z projektu nie ma obok siebie kitu, więc `npm run wa -- create …` w projekcie kończy się błędem `Uruchom create z klonu wa-kit albo podaj --kit <ścieżka>`.
+Without `--kit` the CLI takes the kit from the directory where the running bundle lives (two levels above `.wa/bin/wa.mjs`). The bundle in a project has no kit next to it, so `npm run wa -- create …` in a project fails with `Uruchom create z klonu wa-kit albo podaj --kit <ścieżka>`.
 
-### Nazwa katalogu i opcje
+### Directory name and options
 
-Ostatni człon ścieżki katalogu staje się slugiem projektu. Musi pasować do wzorca:
+The last segment of the directory path becomes the project slug. It must match the pattern:
 
 `kit/cli/src/assemble/project-names.ts`
 
@@ -78,87 +78,87 @@ Ostatni człon ścieżki katalogu staje się slugiem projektu. Musi pasować do 
 const SLUG_PATTERN = /^[a-z][a-z0-9-]{1,49}$/;
 ```
 
-Ze slugu powstają trzy nazwy, które zastępują placeholdery kitu ([12b](12b-rozwoj-kitu.md#placeholdery)):
+Three names are derived from the slug, and they replace the kit's placeholders ([12b](12b-gatojs-development.md#placeholdery)):
 
-| Nazwa | Jak powstaje | Przykład dla `acme-app` | Przykładowe miejsca |
+| Name | How it is made | Example for `acme-app` | Example places |
 | --- | --- | --- | --- |
-| Nazwa wyświetlana | `--title` albo slug z wielką literą na początku każdego członu | `Acme App` | `src/shared/config/project.ts`, nadawca w `EMAIL_FROM` w `.env.example`, `.wa/kit.json` (`project.name`) |
-| Slug | ostatni człon ścieżki | `acme-app` | `package.json` (`name`), `src/shared/config/project.ts`, `.wa/kit.json` (`project.slug`) |
-| Snake | slug z `_` zamiast `-` | `acme_app` | nazwy baz: `acme_app` (`docker-compose.yml`, `.env.example`), `acme_app_test` (testy integracyjne), `acme_app_e2e` (e2e) |
+| Display name | `--title`, or the slug with a capital letter at the start of each segment | `Acme App` | `src/shared/config/project.ts`, the sender in `EMAIL_FROM` in `.env.example`, `.wa/kit.json` (`project.name`) |
+| Slug | the last path segment | `acme-app` | `package.json` (`name`), `src/shared/config/project.ts`, `.wa/kit.json` (`project.slug`) |
+| Snake | the slug with `_` instead of `-` | `acme_app` | database names: `acme_app` (`docker-compose.yml`, `.env.example`), `acme_app_test` (integration tests), `acme_app_e2e` (e2e) |
 
-Dzięki temu każdy projekt na tej samej maszynie ma własne bazy, a nie wspólne `wa_app_test` ([D35](decyzje.md#d35)). Pełną listę plików z placeholderami podaje `placeholderFiles` w `kit/kit.json`.
+Thanks to this, every project on the same machine has its own databases instead of a shared `wa_app_test` ([D35](decyzje.md#d35)). The full list of files with placeholders is `placeholderFiles` in `kit/kit.json`.
 
-Opcje (`parseCreateArgs` w `kit/cli/src/args.ts`):
+Options (`parseCreateArgs` in `kit/cli/src/args.ts`):
 
-| Opcja | Znaczenie | Bez opcji |
+| Option | Meaning | Without the option |
 | --- | --- | --- |
-| `--modules a,b` | Moduły kitu oprócz rdzenia. `--modules ""` oznacza tylko rdzeń. | Pytanie o moduły; z `--yes` tylko rdzeń. |
-| `--locales pl,en` | Języki aplikacji. Dozwolone `pl` i `en`, `pl` jest wymagany, bez powtórzeń. | Pytanie; z `--yes` `pl,en`. |
-| `--title <tekst>` | Nazwa wyświetlana. | Pytanie z nazwą ze slugu jako domyślną; z `--yes` nazwa ze slugu. |
-| `--admin-email <email>` | Adres pierwszego admina: trafia do `ADMIN_EMAIL` w `.env` i do `admin:create` przy `--setup`. | Pytanie (puste = pomiń); z `--yes` brak. |
-| `--yes` | Bez pytań: brakujące opcje dostają wartości domyślne. | Pytania w terminalu. |
-| `--setup` | Po instalacji uruchamia bazę, migrację i `admin:create`. | Pytanie `[t/N]`, zadawane tylko wtedy, gdy jest instalacja; z `--yes` bez setupu. |
-| `--no-install` | Bez `npm install`. Nie łączy się z `--setup`. | `npm install` w projekcie. |
-| `--no-git` | Bez `git init` i pierwszego commita. | `git init` i commit. |
-| `--kit <ścieżka>` | Klon kitu, z którego powstaje projekt. Pusta wartość to błąd. | Katalog bundla ([wyżej](#wa-create)). |
+| `--modules a,b` | Kit modules besides the core. `--modules ""` means the core only. | A question about modules; with `--yes`, the core only. |
+| `--locales pl,en` | The app's languages. `pl` and `en` are allowed, `pl` is required, no repeats. | A question; with `--yes`, `pl,en`. |
+| `--title <tekst>` | Display name. | A question with the name from the slug as the default; with `--yes`, the name from the slug. |
+| `--admin-email <email>` | The first admin's address: goes to `ADMIN_EMAIL` in `.env` and to `admin:create` with `--setup`. | A question (empty = skip); with `--yes`, none. |
+| `--yes` | No questions: missing options get default values. | Questions in the terminal. |
+| `--setup` | After the install, starts the database, the migration and `admin:create`. | A `[t/N]` question, asked only when there is an install; with `--yes`, no setup. |
+| `--no-install` | No `npm install`. Can't be combined with `--setup`. | `npm install` in the project. |
+| `--no-git` | No `git init` and no first commit. | `git init` and a commit. |
+| `--kit <ścieżka>` | The kit clone the project is made from. An empty value is an error. | The bundle's directory ([above](#wa-create)). |
 
-Pytania czyta `readlinePrompter` z `kit/cli/src/process/prompter.ts`. Bez terminala (na przykład w CI albo z przekierowanym wejściem) pierwsze pytanie kończy się błędem `Brak terminala: użyj --yes`, a katalog projektu nie powstaje (sprawdzone). Odpowiedzi `t`, `tak`, `y` i `yes` (bez względu na wielkość liter) oznaczają zgodę.
+The questions are read by `readlinePrompter` from `kit/cli/src/process/prompter.ts`. Without a terminal (for example in CI or with redirected input) the first question fails with `Brak terminala: użyj --yes`, and the project directory is not created (verified). The answers `t`, `tak`, `y` and `yes` (case-insensitive) mean yes.
 
-Moduł z `--modules` ciągnie za sobą moduły z pola `requires` swojego manifestu, a rdzeń jest dodawany zawsze (`resolveModules` w `kit/cli/src/assemble/resolve-modules.ts`). Nieznana nazwa kończy się błędem `Nieznany moduł: <nazwa>. Dostępne: <lista>` przed utworzeniem czegokolwiek. Kit w wersji z nagłówka ma tylko moduł `core`, więc lista po `Dostępne:` jest pusta (sprawdzone).
+A module from `--modules` brings along the modules from the `requires` field of its manifest, and the core is always added (`resolveModules` in `kit/cli/src/assemble/resolve-modules.ts`). An unknown name fails with `Nieznany moduł: <nazwa>. Dostępne: <lista>` before anything is created. The kit at the version in the header has only the `core` module, so the list after `Dostępne:` is empty (verified).
 
 <a id="create-przebieg"></a>
 
-### Przebieg
+### Steps
 
 ```mermaid
 flowchart TD
-    check["katalog pusty albo nie istnieje<br/>klon ma kit/kit.json"] --> ask["pytania albo wartości domyślne"]
-    ask --> resolve["resolveModules<br/>core + wybrane + wymagane"]
-    resolve --> assemble["składanie: kopiowanie plików z placeholderami,<br/>package.json, .wa/kit.json, wa generate"]
-    assemble -->|"błąd"| discard["usunięcie złożonych plików"]
-    assemble --> env[".env z losowym BETTER_AUTH_SECRET"]
+    check["directory empty or missing<br/>clone has kit/kit.json"] --> ask["questions or default values"]
+    ask --> resolve["resolveModules<br/>core + chosen + required"]
+    resolve --> assemble["assembly: copying files with placeholders,<br/>package.json, .wa/kit.json, wa generate"]
+    assemble -->|"error"| discard["removal of the assembled files"]
+    assemble --> env[".env with a random BETTER_AUTH_SECRET"]
     env --> gitinit["git init"]
     gitinit --> install["npm install"]
-    install --> commit["pierwszy commit"]
-    commit --> setup["--setup: docker compose, migracja, admin:create"]
-    setup --> steps["wypisanie kolejnych kroków"]
+    install --> commit["first commit"]
+    commit --> setup["--setup: docker compose, migration, admin:create"]
+    setup --> steps["printing the next steps"]
 ```
 
-1. **Katalog docelowy.** Katalog, który istnieje i ma jakikolwiek wpis (także ukryty plik), kończy komendę błędem `Katalog <ścieżka> istnieje i nie jest pusty`, zanim padnie pytanie albo uruchomi się jakiekolwiek polecenie. Pusty istniejący katalog jest akceptowany. Sprawdzenie powtarza się po pytaniach, więc plik, który pojawi się w trakcie odpowiadania, też przerwie komendę.
-2. **Składanie.** CLI kopiuje pliki wybranych modułów z klonu kitu. Pomija pliki tylko dla kitu (`kitOnly` w `kit/kit.json`: `kit/`, `docs/`, `.wa/kit.json`, `prisma/migrations/.gitignore`, workflowy kitu) i pliki generowane, bo te odtwarza generator. W plikach z listy `placeholderFiles` podmienia placeholdery na nazwy projektu i zapisuje hash każdego skopiowanego pliku ([12b](12b-rozwoj-kitu.md#hashe)). `package.json` dostaje slug jako `name`, wersję `0.1.0` i zależności będące sumą zależności wybranych manifestów ([D29](decyzje.md#d29)). Na końcu CLI zapisuje `.wa/kit.json` z wersją kitu, adresem repozytorium, nazwami, językami i pustym `projectModules`, a potem uruchamia `wa generate`.
-3. **Błąd w trakcie składania** usuwa katalog projektu, a gdy katalog istniał wcześniej (pusty), usuwa jego zawartość. Test: „nieznany moduł kończy się błędem i nie zostawia katalogu” w `kit/cli/src/commands/__tests__/create.test.ts`.
-4. **`.env`.** Kopia `.env.example` z `BETTER_AUTH_SECRET` ustawionym na 32 losowe bajty w base64url (43 znaki) i z `ADMIN_EMAIL`, jeśli podano adres. Plik ma uprawnienia `0600` (sprawdzone). `.env.example` zostaje bez sekretu.
-5. **`git init`**, gdy nie podano `--no-git`.
-6. **`npm install`**, gdy nie podano `--no-install`. Lockfile jest skopiowany z kitu, a `npm install` dopasowuje go do `package.json` projektu. Błąd instalacji kończy komendę komunikatem `Projekt utworzony w <ścieżka>, ale npm install się nie powiódł. Uruchom: cd <ścieżka> && npm install`, a katalog zostaje.
-7. **Pierwszy commit** `chore: initial commit from wa-kit v<wersja>` (z `--no-verify`, czyli bez hooków husky). Brak `user.name` albo `user.email` w konfiguracji gita nie przerywa komendy: CLI wypisuje `Uwaga: nie utworzono commita (…). Skonfiguruj git i zrób commit ręcznie.`
-8. **`--setup`** (albo odpowiedź „t” na pytanie): `docker compose up -d --wait`, `npx prisma migrate dev --name init` i, jeśli podano adres admina, `npm run admin:create -- --email <adres>`. Domyślnie setupu nie ma, bo na maszynach deweloperów porty Postgresa i mailpit bywają zajęte ([D33](decyzje.md#d33), [01-uruchomienie.md](01-uruchomienie.md#typowe-problemy)).
-9. **Kolejne kroki.** CLI wypisuje polecenia do uruchomienia: `cd <ścieżka>`, bez setupu także `docker compose up -d`, `npx prisma migrate dev --name init` i `npm run admin:create -- --email <adres albo twój-email>`, a na końcu `npm run dev`.
+1. **Target directory.** A directory that exists and has any entry (also a hidden file) ends the command with the error `Katalog <ścieżka> istnieje i nie jest pusty`, before any question is asked or any command runs. An empty existing directory is accepted. The check is repeated after the questions, so a file that appears while you answer also stops the command.
+2. **Assembly.** The CLI copies the files of the chosen modules from the kit clone. It skips kit-only files (`kitOnly` in `kit/kit.json`: `kit/`, `docs/`, `.wa/kit.json`, `prisma/migrations/.gitignore`, the kit's workflows) and generated files, because the generator recreates those. In the files listed in `placeholderFiles` it replaces the placeholders with the project's names, and it records the hash of every copied file ([12b](12b-gatojs-development.md#hashe)). `package.json` gets the slug as `name`, version `0.1.0`, and dependencies that are the union of the chosen manifests' dependencies ([D29](decyzje.md#d29)). Finally the CLI writes `.wa/kit.json` with the kit version, the repository address, the names, the languages and an empty `projectModules`, and then runs `wa generate`.
+3. **An error during assembly** removes the project directory, and when the directory existed before (empty), it removes its contents. Test: "nieznany moduł kończy się błędem i nie zostawia katalogu" (an unknown module fails and leaves no directory) in `kit/cli/src/commands/__tests__/create.test.ts`.
+4. **`.env`.** A copy of `.env.example` with `BETTER_AUTH_SECRET` set to 32 random bytes in base64url (43 characters) and with `ADMIN_EMAIL`, if an address was given. The file has `0600` permissions (verified). `.env.example` stays without the secret.
+5. **`git init`**, unless `--no-git` was given.
+6. **`npm install`**, unless `--no-install` was given. The lockfile is copied from the kit, and `npm install` adjusts it to the project's `package.json`. An install error ends the command with the message `Projekt utworzony w <ścieżka>, ale npm install się nie powiódł. Uruchom: cd <ścieżka> && npm install`, and the directory stays.
+7. **The first commit** `chore: initial commit from wa-kit v<wersja>` (with `--no-verify`, that is without the husky hooks). A missing `user.name` or `user.email` in the git configuration does not stop the command: the CLI prints `Uwaga: nie utworzono commita (…). Skonfiguruj git i zrób commit ręcznie.`
+8. **`--setup`** (or the answer "t" to the question): `docker compose up -d --wait`, `npx prisma migrate dev --name init` and, if an admin address was given, `npm run admin:create -- --email <adres>`. There is no setup by default, because the Postgres and mailpit ports are often taken on developer machines ([D33](decyzje.md#d33), [01-uruchomienie.md](01-uruchomienie.md#typowe-problemy)).
+9. **Next steps.** The CLI prints the commands to run: `cd <ścieżka>`, without the setup also `docker compose up -d`, `npx prisma migrate dev --name init` and `npm run admin:create -- --email <adres albo twój-email>`, and finally `npm run dev`.
 
-### Co dostaje projekt
+### What the project gets
 
-Projekt ma ten sam układ katalogów co kit ([D02](decyzje.md#d02)), z tymi różnicami (sprawdzone na projekcie `acme-app`):
+The project has the same directory layout as the kit ([D02](decyzje.md#d02)), with these differences (verified on an `acme-app` project):
 
-| W projekcie | Różnica względem kitu |
+| In the project | Difference from the kit |
 | --- | --- |
-| `kit/`, `docs/` | Nie ma. Dokumentacja leży tylko w repozytorium kitu, a projekt wskazuje ją tekstem w `README.md` i `AGENTS.md`. |
-| `prisma/migrations/` | Nie ma katalogu ani pliku `.gitignore`, który w kicie ignoruje migracje. Pierwsza migracja projektu trafia do repozytorium ([03b](03b-schemat-i-migracje.md#migracje-w-projekcie), [D13](decyzje.md#d13)). |
-| `.wa/kit.json` | Nazwa i slug projektu, wybrane języki, wybrane moduły z hashami plików w `files` ([12b](12b-rozwoj-kitu.md#hashe)). |
-| `package.json` | `name` równy slugowi, `version` `0.1.0`, zależności wybranych modułów. |
-| `src/i18n/locales.generated.ts` | Tylko wybrane języki. Przy `--locales pl` pliki `en.json` zostają w projekcie, ale aplikacja ich nie ładuje ([D32](decyzje.md#d32)). |
-| `.env` | Gotowy do startu, z losowym sekretem. |
-| `.wa/bin/wa.mjs` | Ten sam bundel co w kicie: należy do rdzenia, więc projekt uruchamia generator i `wa add` bez budowania CLI. |
+| `kit/`, `docs/` | Absent. The documentation lives only in the kit repository, and the project points to it in text in `README.md` and `AGENTS.md`. |
+| `prisma/migrations/` | Neither the directory nor the `.gitignore` file that ignores migrations in the kit exists. The project's first migration goes into the repository ([03b](03b-schemat-i-migracje.md#migracje-w-projekcie), [D13](decyzje.md#d13)). |
+| `.wa/kit.json` | The project's name and slug, the chosen languages, the chosen modules with file hashes in `files` ([12b](12b-gatojs-development.md#hashe)). |
+| `package.json` | `name` equal to the slug, `version` `0.1.0`, the dependencies of the chosen modules. |
+| `src/i18n/locales.generated.ts` | Only the chosen languages. With `--locales pl` the `en.json` files stay in the project, but the app does not load them ([D32](decyzje.md#d32)). |
+| `.env` | Ready to start, with a random secret. |
+| `.wa/bin/wa.mjs` | The same bundle as in the kit: it belongs to the core, so the project runs the generator and `wa add` without building the CLI. |
 
-Po `create` dalej postępujesz jak w [01-uruchomienie.md](01-uruchomienie.md#pierwsze-uruchomienie) od kroku z Dockerem; `npm install` i `.env` są już gotowe.
+After `create` you continue as in [01-uruchomienie.md](01-uruchomienie.md#pierwsze-uruchomienie) from the Docker step; `npm install` and `.env` are already done.
 
 <a id="zrodlo-kitu"></a>
 
-## Źródło kitu dla `add` i `list`
+## The kit source for `add` and `list`
 
-`wa add` i `wa list` czytają manifesty i pliki z repozytorium kitu w wersji projektu. Źródło wybiera `resolveKitSource` w `kit/cli/src/kit/source.ts`, w tej kolejności:
+`wa add` and `wa list` read the manifests and files from the kit repository at the project's version. The source is chosen by `resolveKitSource` in `kit/cli/src/kit/source.ts`, in this order:
 
-1. opcja `--kit <źródło>`;
-2. zmienna środowiskowa `WA_KIT_SOURCE`;
-3. `kitRepo` z `.wa/kit.json` projektu (domyślnie `https://github.com/webamigos/wa-kit.git`).
+1. the `--kit <źródło>` option;
+2. the `WA_KIT_SOURCE` environment variable;
+3. `kitRepo` from the project's `.wa/kit.json` (by default `https://github.com/webamigos/wa-kit.git`).
 
 `kit/cli/src/kit/source.ts`
 
@@ -166,71 +166,71 @@ Po `create` dalej postępujesz jak w [01-uruchomienie.md](01-uruchomienie.md#pie
 const REMOTE_PREFIXES = ["https://", "ssh://", "file://", "git@"];
 ```
 
-- **Źródło zdalne** (zaczyna się od jednego z prefiksów) CLI klonuje do katalogu tymczasowego poleceniem `git clone --depth 1 --branch v<kitVersion>`, gdzie `kitVersion` pochodzi z `.wa/kit.json`. Katalog tymczasowy znika po komendzie. Brak dostępu albo brak tagu daje komunikat `Nie udało się pobrać wa-kit v<wersja> z <adres>. Sprawdź dostęp (gh auth status) albo podaj --kit <ścieżka>`. Nad nim zostaje wyjście gita, na przykład `fatal: … v0.1.0 …`, bo polecenia potomne piszą wprost do terminala (sprawdzone).
-- **Ścieżka lokalna** musi wskazywać klon kitu z `kit/kit.json`, a jego `version` musi być równa `kitVersion` projektu. Inna wersja kończy się błędem `Kit w <ścieżka> ma wersję <x>, projekt używa <y>`.
-- **Odrzucane źródła:** wartość zaczynająca się od `-` (żeby nie stała się opcją gita) i wartość z `://` albo `::` spoza listy prefiksów, na przykład `ext::sh`. Komunikat: `Nieprawidłowe źródło wa-kit: <źródło>`.
+- **A remote source** (one that starts with one of the prefixes) is cloned by the CLI into a temporary directory with `git clone --depth 1 --branch v<kitVersion>`, where `kitVersion` comes from `.wa/kit.json`. The temporary directory disappears after the command. No access or a missing tag gives the message `Nie udało się pobrać wa-kit v<wersja> z <adres>. Sprawdź dostęp (gh auth status) albo podaj --kit <ścieżka>`. Above it stays git's output, for example `fatal: … v0.1.0 …`, because child commands write straight to the terminal (verified).
+- **A local path** must point to a kit clone with `kit/kit.json`, and its `version` must equal the project's `kitVersion`. A different version fails with `Kit w <ścieżka> ma wersję <x>, projekt używa <y>`.
+- **Rejected sources:** a value starting with `-` (so that it does not become a git option) and a value with `://` or `::` outside the list of prefixes, for example `ext::sh`. Message: `Nieprawidłowe źródło wa-kit: <źródło>`.
 
-Wymóg równej wersji wynika z modelu kitu: projekt dostaje kod jednej wersji kitu, a narzędzia do przejścia na nowszą wersję w CLI nie ma ([README](README.md#plany)). Moduł z nowszego kitu skopiowałby pliki, które zakładają nowszy rdzeń.
+The equal-version requirement follows from the kit's model: a project gets the code of one kit version, and the CLI has no tool to move to a newer version ([README](README.md#plany)). A module from a newer kit would copy files that assume a newer core.
 
 <a id="wa-add"></a>
 
-## `wa add`: dodanie modułu kitu
+## `wa add`: adding a kit module
 
 ```bash
 npm run wa -- add <moduł>
 ```
 
-1. **Odmowy przed zmianami.** Moduł już zainstalowany (`Moduł <x> jest już zainstalowany`), nazwa zajęta przez moduł projektu (`Moduł <x> jest modułem projektu; zmień jego nazwę albo usuń wpis z projectModules`), nieznana nazwa (`Nieznany moduł: …`).
-2. **Zestaw modułów.** Moduł i wszystkie moduły z jego `requires`, których projekt nie ma.
-3. **Kolizje.** Jeśli na ścieżce któregokolwiek pliku z zestawu coś już jest (plik, katalog albo symlink, także wiszący), komenda kończy się błędem `Pliki już istnieją, przerwano bez zmian:` z listą ścieżek i niczego nie zmienia (sprawdzone). CLI nie nadpisuje plików projektu.
-4. **Kopiowanie** z placeholderami według nazw z `.wa/kit.json` projektu i z hashami plików, dopisanie zależności npm do `package.json`, zapis `.wa/kit.json`.
-5. **`wa generate`**, potem `npm install` (bez `--no-install`).
-6. **Podpowiedź migracji:** ostatnia linia wyjścia to `npx prisma migrate dev --name add-<moduł>`. Migrację tworzysz i commitujesz sam, bo moduł może dodać plik schematu i relacje w regionach ([03b](03b-schemat-i-migracje.md#migracje-w-projekcie)).
+1. **Refusals before any change.** The module is already installed (`Moduł <x> jest już zainstalowany`), the name is taken by a project module (`Moduł <x> jest modułem projektu; zmień jego nazwę albo usuń wpis z projectModules`), an unknown name (`Nieznany moduł: …`).
+2. **The set of modules.** The module and all the modules from its `requires` that the project does not have.
+3. **Collisions.** If something already exists at the path of any file from the set (a file, a directory or a symlink, also a dangling one), the command fails with `Pliki już istnieją, przerwano bez zmian:` and a list of paths, and changes nothing (verified). The CLI does not overwrite the project's files.
+4. **Copying** with placeholders according to the names from the project's `.wa/kit.json` and with file hashes, adding the npm dependencies to `package.json`, writing `.wa/kit.json`.
+5. **`wa generate`**, then `npm install` (unless `--no-install`).
+6. **Migration hint:** the last line of the output is `npx prisma migrate dev --name add-<moduł>`. You create and commit the migration yourself, because the module may add a schema file and relations in the regions ([03b](03b-schemat-i-migracje.md#migracje-w-projekcie)).
 
-**Zależność, którą projekt już ma w innej wersji,** zostaje w wersji projektu. CLI wypisuje wtedy ostrzeżenie (sprawdzone):
+**A dependency that the project already has in another version** stays at the project's version. The CLI then prints a warning (verified):
 
 ```text
 Uwaga: left-pad (dependencies) ma w projekcie ^1.0.0, moduł demo wymaga ^1.3.0; zostaje wersja projektu
 ```
 
-Wersje porównywane są osobno w `dependencies` i `devDependencies`. Przy kilku modułach w jednym wywołaniu każdy jest porównywany z `package.json` po dodaniu poprzednich. Ostrzeżenie nie przerywa komendy: sprawdź, czy moduł działa z wersją projektu.
+Versions are compared separately in `dependencies` and `devDependencies`. With several modules in one call, each is compared with `package.json` after the previous ones were added. The warning does not stop the command: check that the module works with the project's version.
 
-**Błąd w trakcie kroku 4** (na przykład brak miejsca na dysku, plik tylko do odczytu, plik w miejscu katalogu modułu) cofa zmiany: CLI usuwa skopiowane pliki i katalogi, które sam utworzył, jeśli zostały puste, oraz przywraca `package.json` i `.wa/kit.json`, jeśli ich treść różni się od oryginału. Każdy krok sprzątania działa niezależnie; krok, który się nie uda, CLI wypisuje jako `Nie udało się posprzątać: <ścieżka> (<kod błędu>)` i na końcu rzuca pierwotny błąd. Testy: `kit/cli/src/commands/__tests__/add-rollback.test.ts` i `add-fs-failures.test.ts`.
+**An error during step 4** (for example no disk space, a read-only file, a file in place of a module directory) rolls the changes back: the CLI removes the copied files and the directories it created itself, if they are left empty, and restores `package.json` and `.wa/kit.json` if their content differs from the original. Each cleanup step works independently; a step that fails is printed by the CLI as `Nie udało się posprzątać: <ścieżka> (<kod błędu>)`, and at the end it throws the original error. Tests: `kit/cli/src/commands/__tests__/add-rollback.test.ts` and `add-fs-failures.test.ts`.
 
-**Błąd w `wa generate` albo `npm install`** nie cofa zmian, bo stan jest już spójny: pliki są skopiowane, a `.wa/kit.json` je opisuje. Powtórz `npm run wa -- generate` albo `npm install`. Przy błędzie instalacji komunikat to `Moduł dodany, ale npm install się nie powiódł. Uruchom: npm install`.
+**An error in `wa generate` or `npm install`** does not roll the changes back, because the state is already consistent: the files are copied and `.wa/kit.json` describes them. Repeat `npm run wa -- generate` or `npm install`. On an install error the message is `Moduł dodany, ale npm install się nie powiódł. Uruchom: npm install`.
 
 <a id="wa-remove"></a>
 
-## `wa remove`: usunięcie modułu kitu
+## `wa remove`: removing a kit module
 
 ```bash
 npm run wa -- remove <moduł>
 ```
 
-1. **Odmowy przed zmianami:**
+1. **Refusals before any change:**
    - `core`: `Nie można usunąć rdzenia`;
-   - moduł projektu: `Moduł <x> należy do projektu; wa remove usuwa tylko moduły kitu. Usuń jego pliki i wpis w projectModules ręcznie`;
-   - moduł niezainstalowany: `Moduł <x> nie jest zainstalowany`;
-   - moduł wymagany przez inny moduł kitu albo projektu: `Moduł <x> jest wymagany przez: <lista>` (sprawdzone).
-2. **Ścieżki poza projektem.** Każda ścieżka z `files` modułu, która po rozwiązaniu symlinków wychodzi poza katalog projektu, kończy komendę błędem `Ścieżka poza projektem: <ścieżka>` przed usunięciem czegokolwiek.
-3. **Zmienione pliki.** CLI liczy hash każdego pliku modułu i porównuje go z hashem z `.wa/kit.json`. Jeśli choć jeden się różni, bez `--force` komenda kończy się błędem `Zmienione pliki modułu <x> (użyj --force):` z listą plików i niczego nie usuwa ([D31](decyzje.md#d31)). Zmiana wyłącznie wewnątrz regionu `wa:*` nie liczy się jako zmiana, bo hash pomija treść regionów. Plik, którego już nie ma, nie blokuje komendy.
-4. **Usunięcie** plików modułu i pustych katalogów nad nimi, aż do pierwszego niepustego. Sprzątanie katalogów nie przechodzi przez symlinki i nigdy nie usuwa katalogu projektu.
-5. **`package.json`.** Znikają zależności usuwanego modułu, których nie deklaruje żaden pozostały moduł kitu ani moduł projektu.
-6. **Zapis `.wa/kit.json`** bez modułu, `wa generate`, `npm install` (bez `--no-install`) i ostatnia linia `npx prisma migrate dev --name remove-<moduł>`.
+   - a project module: `Moduł <x> należy do projektu; wa remove usuwa tylko moduły kitu. Usuń jego pliki i wpis w projectModules ręcznie`;
+   - a module that is not installed: `Moduł <x> nie jest zainstalowany`;
+   - a module required by another kit or project module: `Moduł <x> jest wymagany przez: <lista>` (verified).
+2. **Paths outside the project.** Any path from the module's `files` that, after resolving symlinks, leads outside the project directory ends the command with the error `Ścieżka poza projektem: <ścieżka>` before anything is removed.
+3. **Changed files.** The CLI computes the hash of every module file and compares it with the hash from `.wa/kit.json`. If even one differs, without `--force` the command fails with `Zmienione pliki modułu <x> (użyj --force):` and a list of files, and removes nothing ([D31](decyzje.md#d31)). A change only inside a `wa:*` region does not count as a change, because the hash skips the regions' content. A file that no longer exists does not block the command.
+4. **Removal** of the module's files and of the empty directories above them, up to the first non-empty one. The directory cleanup does not follow symlinks and never removes the project directory.
+5. **`package.json`.** The removed module's dependencies that no remaining kit module or project module declares are dropped.
+6. **Writing `.wa/kit.json`** without the module, `wa generate`, `npm install` (unless `--no-install`) and the last line `npx prisma migrate dev --name remove-<moduł>`.
 
-`--force` usuwa pliki modułu razem z lokalnymi zmianami. Zanim go użyjesz, przenieś zmiany, które chcesz zachować.
+`--force` removes the module's files together with local changes. Before you use it, move the changes you want to keep.
 
-**Bezpieczeństwo.** `wa remove` ufa treści `.wa/kit.json`: usunie każdy plik z `files` modułu, którego hash zgadza się z zapisanym. `.wa/kit.json` z niezaufanego źródła przejrzyj przed użyciem komendy. Komenda nie jest odporna na równoległe zmiany katalogu projektu przez inny proces. Plik modułu, który sam jest symlinkiem, znika jak zwykły plik: usunięty zostaje link, a nie jego cel.
+**Security.** `wa remove` trusts the content of `.wa/kit.json`: it will remove every file from the module's `files` whose hash matches the recorded one. Review a `.wa/kit.json` from an untrusted source before using the command. The command is not resistant to concurrent changes of the project directory by another process. A module file that is itself a symlink disappears like a regular file: the link is removed, not its target.
 
 <a id="wa-list"></a>
 
-## `wa list`: stan modułów
+## `wa list`: module status
 
 ```bash
 npm run wa -- list
 ```
 
-Wynik dla projektu z kitu, który ma tylko rdzeń (sprawdzone):
+Output for a project from a kit that has only the core (verified):
 
 ```text
 Zainstalowane:
@@ -238,90 +238,90 @@ Zainstalowane:
 Dostępne: brak
 ```
 
-- **Zainstalowane:** moduły kitu z `.wa/kit.json` z wersjami, `core` pierwszy.
-- **Dostępne:** moduły z manifestów kitu w wersji projektu, których projekt nie ma, z opisem i listą `requires`. Gdy kitu nie da się pobrać, linia brzmi `Dostępne: nie udało się pobrać kitu (<powód>)`, a komenda i tak kończy się kodem 0, bo stan projektu wypisała.
-- **Projektu:** moduły z `projectModules` z opisem. Sekcja pojawia się tylko wtedy, gdy projekt je ma ([09](09-nowy-modul.md#krok-3)).
+- **Zainstalowane** (installed): the kit modules from `.wa/kit.json` with their versions, `core` first.
+- **Dostępne** (available): modules from the kit's manifests at the project's version that the project does not have, with a description and the `requires` list. When the kit can't be fetched, the line reads `Dostępne: nie udało się pobrać kitu (<powód>)`, and the command still ends with code 0, because it has printed the project's state.
+- **Projektu** (project): modules from `projectModules` with a description. The section appears only when the project has any ([09](09-nowy-modul.md#krok-3)).
 
 <a id="moduly-projektu"></a>
 
-## Moduły projektu a CLI
+## Project modules and the CLI
 
-Funkcja napisana w projekcie ma wpis w `projectModules` w `.wa/kit.json` ([krok 3 tutorialu](09-nowy-modul.md#krok-3), [D34](decyzje.md#d34)). Komendy traktują ją tak:
+A feature written in the project has an entry in `projectModules` in `.wa/kit.json` ([step 3 of the tutorial](09-nowy-modul.md#krok-3), [D34](decyzje.md#d34)). The commands treat it like this:
 
-| Komenda | Moduł projektu |
+| Command | Project module |
 | --- | --- |
-| `wa generate` | Rejestruje go po modułach kitu, alfabetycznie, i wypełnia jego regiony. |
-| `wa add` | Odmawia dodania modułu kitu o tej samej nazwie. |
-| `wa remove` | Odmawia usunięcia; plikami i wpisem zajmujesz się ręcznie. Nie usuwa modułu kitu, którego moduł projektu wymaga w `requires`, ani zależności npm, które moduł projektu deklaruje. |
-| `wa list` | Wypisuje go w sekcji „Projektu”. |
-| `wa kit sync` | Zachowuje wpisy bez zmian. |
+| `wa generate` | Registers it after the kit modules, alphabetically, and fills its regions. |
+| `wa add` | Refuses to add a kit module with the same name. |
+| `wa remove` | Refuses to remove it; you handle its files and entry by hand. Does not remove a kit module that a project module requires in `requires`, nor the npm dependencies that a project module declares. |
+| `wa list` | Lists it in the "Projektu" section. |
+| `wa kit sync` | Keeps the entries unchanged. |
 
 <a id="referencja"></a>
 
-## Referencja
+## Reference
 
 <a id="referencja-opcje"></a>
 
-### Opcje i argumenty
+### Options and arguments
 
-Każda komenda przyjmuje dokładnie tyle argumentów pozycyjnych, ile podaje tabela. Opcje parsuje `node:util` `parseArgs`; jego błędy CLI tłumaczy na polskie komunikaty (`translateParseError` w `kit/cli/src/args.ts`).
+Each command takes exactly as many positional arguments as the table says. Options are parsed by `node:util` `parseArgs`; the CLI translates its errors into Polish messages (`translateParseError` in `kit/cli/src/args.ts`).
 
-| Komenda | Argumenty pozycyjne | Opcje z wartością | Opcje bez wartości |
+| Command | Positional arguments | Options with a value | Options without a value |
 | --- | --- | --- | --- |
-| `create` | 1: katalog | `--modules`, `--locales`, `--title`, `--admin-email`, `--kit` | `--yes`, `--setup`, `--no-install`, `--no-git` |
-| `add` | 1: moduł | `--kit` | `--no-install` |
-| `remove` | 1: moduł | brak | `--force`, `--no-install` |
-| `list` | 0 | `--kit` | brak |
-| `generate` | 0 (nadmiarowe są pomijane) | brak | brak |
-| `kit sync` | 0 (nadmiarowe są pomijane) | brak | brak |
+| `create` | 1: directory | `--modules`, `--locales`, `--title`, `--admin-email`, `--kit` | `--yes`, `--setup`, `--no-install`, `--no-git` |
+| `add` | 1: module | `--kit` | `--no-install` |
+| `remove` | 1: module | none | `--force`, `--no-install` |
+| `list` | 0 | `--kit` | none |
+| `generate` | 0 (extra ones are ignored) | none | none |
+| `kit sync` | 0 (extra ones are ignored) | none | none |
 
-Zmienna środowiskowa `WA_KIT_SOURCE` działa jak `--kit` w `add` i `list`, gdy opcji nie podano. W `create` nie działa.
+The `WA_KIT_SOURCE` environment variable works like `--kit` in `add` and `list` when the option is not given. It does not work in `create`.
 
 <a id="referencja-komunikaty"></a>
 
-### Komunikaty
+### Messages
 
-Każdy komunikat z tej tabeli kończy komendę kodem 1. Komunikaty `wa generate` są w [02b](02b-rejestr-i-generator.md#referencja-komunikaty).
+Every message in this table ends the command with code 1. The `wa generate` messages are in [02b](02b-rejestr-i-generator.md#referencja-komunikaty).
 
-| Komenda | Sytuacja | Komunikat |
+| Command | Situation | Message |
 | --- | --- | --- |
-| każda | brak argumentu pozycyjnego | `Podaj katalog projektu` (`create`), `Podaj nazwę modułu` (`add`, `remove`) |
-| każda | nadmiarowy argument | `Nieoczekiwany argument: <wartość>` |
-| każda | nieznana opcja | `Nieznana opcja: <opcja>` |
-| każda | opcja z wartością bez wartości, także `--kit=` i `--kit ""` | `Opcja <opcja> wymaga wartości` |
-| każda | wartość przy opcji bez wartości, na przykład `--force=1` | `Opcja <opcja> nie przyjmuje wartości` |
-| `add`, `remove`, `list` | brak `.wa/kit.json` w katalogu | `Brak .wa/kit.json w <katalog> — to nie jest projekt wa-kit` |
-| `create` | niepoprawne `--locales` | `--locales: dozwolone pl,en; pl jest wymagany` |
-| `create` | `--setup` z `--no-install` | `--setup wymaga instalacji zależności (bez --no-install)` |
-| `create` | zła nazwa katalogu | `Nazwa projektu "<slug>": dozwolone małe litery, cyfry i myślniki, pierwsza litera, 2–50 znaków` |
-| `create` | niepusty katalog | `Katalog <ścieżka> istnieje i nie jest pusty` |
-| `create` | brak klonu kitu | `Uruchom create z klonu wa-kit albo podaj --kit <ścieżka>` |
-| `create` | pytanie bez terminala | `Brak terminala: użyj --yes` |
-| `create`, `add` | nieznany moduł | `Nieznany moduł: <nazwa>. Dostępne: <lista>` |
-| `create` | błąd `npm install` | `Projekt utworzony w <ścieżka>, ale npm install się nie powiódł. Uruchom: cd <ścieżka> && npm install` |
-| `add`, `list` | źródło kitu nie do przyjęcia | `Nieprawidłowe źródło wa-kit: <źródło>` |
-| `add`, `list` | nieudany `git clone` | `Nie udało się pobrać wa-kit v<wersja> z <adres>. Sprawdź dostęp (gh auth status) albo podaj --kit <ścieżka>` |
-| `add`, `list` | ścieżka bez `kit/kit.json` | `Brak kit/kit.json w <ścieżka> — to nie jest repozytorium wa-kit` |
-| `add`, `list` | inna wersja lokalnego kitu | `Kit w <ścieżka> ma wersję <x>, projekt używa <y>` |
-| `add` | moduł zainstalowany | `Moduł <x> jest już zainstalowany` |
-| `add` | nazwa zajęta przez moduł projektu | `Moduł <x> jest modułem projektu; zmień jego nazwę albo usuń wpis z projectModules` |
-| `add` | kolizja plików | `Pliki już istnieją, przerwano bez zmian:` i lista ścieżek |
-| `add` | błąd `npm install` | `Moduł dodany, ale npm install się nie powiódł. Uruchom: npm install` |
-| `remove` | rdzeń | `Nie można usunąć rdzenia` |
-| `remove` | moduł projektu | `Moduł <x> należy do projektu; wa remove usuwa tylko moduły kitu. Usuń jego pliki i wpis w projectModules ręcznie` |
-| `remove` | moduł niezainstalowany | `Moduł <x> nie jest zainstalowany` |
-| `remove` | moduł wymagany | `Moduł <x> jest wymagany przez: <lista>` |
-| `remove` | ścieżka poza projektem | `Ścieżka poza projektem: <ścieżka>` |
-| `remove` | zmienione pliki bez `--force` | `Zmienione pliki modułu <x> (użyj --force):` i lista plików |
-| `remove` | błąd `npm install` | `Moduł usunięty, ale npm install się nie powiódł. Uruchom: npm install` |
+| any | missing positional argument | `Podaj katalog projektu` (`create`), `Podaj nazwę modułu` (`add`, `remove`) |
+| any | extra argument | `Nieoczekiwany argument: <wartość>` |
+| any | unknown option | `Nieznana opcja: <opcja>` |
+| any | an option that takes a value without one, also `--kit=` and `--kit ""` | `Opcja <opcja> wymaga wartości` |
+| any | a value for an option without a value, for example `--force=1` | `Opcja <opcja> nie przyjmuje wartości` |
+| `add`, `remove`, `list` | no `.wa/kit.json` in the directory | `Brak .wa/kit.json w <katalog> — to nie jest projekt wa-kit` |
+| `create` | invalid `--locales` | `--locales: dozwolone pl,en; pl jest wymagany` |
+| `create` | `--setup` with `--no-install` | `--setup wymaga instalacji zależności (bez --no-install)` |
+| `create` | bad directory name | `Nazwa projektu "<slug>": dozwolone małe litery, cyfry i myślniki, pierwsza litera, 2–50 znaków` |
+| `create` | non-empty directory | `Katalog <ścieżka> istnieje i nie jest pusty` |
+| `create` | no kit clone | `Uruchom create z klonu wa-kit albo podaj --kit <ścieżka>` |
+| `create` | a question without a terminal | `Brak terminala: użyj --yes` |
+| `create`, `add` | unknown module | `Nieznany moduł: <nazwa>. Dostępne: <lista>` |
+| `create` | `npm install` error | `Projekt utworzony w <ścieżka>, ale npm install się nie powiódł. Uruchom: cd <ścieżka> && npm install` |
+| `add`, `list` | unacceptable kit source | `Nieprawidłowe źródło wa-kit: <źródło>` |
+| `add`, `list` | failed `git clone` | `Nie udało się pobrać wa-kit v<wersja> z <adres>. Sprawdź dostęp (gh auth status) albo podaj --kit <ścieżka>` |
+| `add`, `list` | a path without `kit/kit.json` | `Brak kit/kit.json w <ścieżka> — to nie jest repozytorium wa-kit` |
+| `add`, `list` | a different version of the local kit | `Kit w <ścieżka> ma wersję <x>, projekt używa <y>` |
+| `add` | module installed | `Moduł <x> jest już zainstalowany` |
+| `add` | name taken by a project module | `Moduł <x> jest modułem projektu; zmień jego nazwę albo usuń wpis z projectModules` |
+| `add` | file collision | `Pliki już istnieją, przerwano bez zmian:` and a list of paths |
+| `add` | `npm install` error | `Moduł dodany, ale npm install się nie powiódł. Uruchom: npm install` |
+| `remove` | the core | `Nie można usunąć rdzenia` |
+| `remove` | project module | `Moduł <x> należy do projektu; wa remove usuwa tylko moduły kitu. Usuń jego pliki i wpis w projectModules ręcznie` |
+| `remove` | module not installed | `Moduł <x> nie jest zainstalowany` |
+| `remove` | required module | `Moduł <x> jest wymagany przez: <lista>` |
+| `remove` | path outside the project | `Ścieżka poza projektem: <ścieżka>` |
+| `remove` | changed files without `--force` | `Zmienione pliki modułu <x> (użyj --force):` and a list of files |
+| `remove` | `npm install` error | `Moduł usunięty, ale npm install się nie powiódł. Uruchom: npm install` |
 
-Linie, które nie kończą komendy błędem:
+Lines that do not end the command with an error:
 
-| Komenda | Linia | Kiedy |
+| Command | Line | When |
 | --- | --- | --- |
-| `create` | `Uwaga: nie utworzono commita (<powód>). Skonfiguruj git i zrób commit ręcznie.` | `git commit` się nie udał. |
-| `add` | `Uwaga: <pakiet> (<sekcja>) ma w projekcie <wersja>, moduł <x> wymaga <wersja>; zostaje wersja projektu` | Konflikt wersji zależności. |
-| `add` | `Nie udało się posprzątać: <ścieżka> (<kod albo komunikat>)` | Nieudany krok cofania; po nich pada pierwotny błąd. |
-| `add` | `npx prisma migrate dev --name add-<moduł>` | Sukces. |
-| `remove` | `npx prisma migrate dev --name remove-<moduł>` | Sukces. |
-| `list` | `Dostępne: nie udało się pobrać kitu (<powód>)` | Kitu nie da się pobrać; kod wyjścia 0. |
+| `create` | `Uwaga: nie utworzono commita (<powód>). Skonfiguruj git i zrób commit ręcznie.` | `git commit` failed. |
+| `add` | `Uwaga: <pakiet> (<sekcja>) ma w projekcie <wersja>, moduł <x> wymaga <wersja>; zostaje wersja projektu` | A dependency version conflict. |
+| `add` | `Nie udało się posprzątać: <ścieżka> (<kod albo komunikat>)` | A failed rollback step; the original error follows them. |
+| `add` | `npx prisma migrate dev --name add-<moduł>` | Success. |
+| `remove` | `npx prisma migrate dev --name remove-<moduł>` | Success. |
+| `list` | `Dostępne: nie udało się pobrać kitu (<powód>)` | The kit can't be fetched; exit code 0. |
