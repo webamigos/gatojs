@@ -425,6 +425,20 @@
       "original": "parts.find((part) => part.type === type)?.value",
       "replacement": "parts.find(part => part.type === type).value",
       "reason": "equivalent: formatToParts returns every requested part type, so find never returns undefined"
+    },
+    {
+      "file": "src/features/workflows/services/seed-transition.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{ select: { timezone: true } }",
+      "replacement": "{}",
+      "reason": "equivalent: Prisma reads an empty relation select as every scalar field, so timezone still comes back"
+    },
+    {
+      "file": "src/features/workflows/services/audit-transition.ts",
+      "mutator": "ConditionalExpression",
+      "original": "channel !== undefined",
+      "replacement": "true",
+      "reason": "equivalent: an undefined channel is filled again by the default origin in trackAudit (the principal's channel, or SYSTEM in the job scope)"
     }
   ]
 }

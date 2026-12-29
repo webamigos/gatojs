@@ -48,7 +48,9 @@
     "src/shared/lib/jobs/cron.ts": 2,
     "src/shared/lib/jobs/job-id.ts": 1,
     "src/shared/lib/jobs/registry.ts": 1,
-    "src/shared/lib/timezone/timezone.ts": 3
+    "src/shared/lib/timezone/timezone.ts": 3,
+    "src/features/workflows/services/seed-transition.ts": 1,
+    "src/features/workflows/services/audit-transition.ts": 1
   },
   "legacyAllowlist": [
     "docs/plans",

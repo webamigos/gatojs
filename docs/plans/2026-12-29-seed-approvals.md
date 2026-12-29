@@ -101,16 +101,17 @@ The fixture: `invoiceWorkflow` (`src/features/workflows/__tests__/invoice-workfl
 5. `{ organizationId: A, userId: X }` (`X` is a member of B only) → `"core.denied"`; no row in A or B.
 6. `{ organizationId: B, userId: X }` with `recordId: R` (A's record) → `"workflows.record-not-found"`; `R` unchanged, no row in A.
 7. `U1` approving own `R` → `"invoices.own-invoice"`.
-8. `D` with `from: "draft"` while `R` is `submitted` → `"workflows.status-changed"`.
+8. `D` with `from: "submitted"` while `R` is `approved` → `"workflows.status-changed"` (with `from: "draft"` the engine refuses first with `workflows.transition-not-allowed`, because `approve` starts only from `submitted`).
 9. A member of A whose user is banned (`activeUserWhere` false) → `"core.denied"`.
 10. A global `superadmin` without a membership in A → `"core.denied"`.
 11. `U1` runs `submit` on a `draft` invoice (no approvals) → `to: "submitted"`, `announce` once, audit `"workflow.status_changed"` with `channel` `"SYSTEM"`.
 12. `TARGET_ENV=production` → rejects with `Error` `seeding is not allowed in TARGET_ENV=production`; no query reaches `member` (no row anywhere).
 13. Inside `runInJobScope(...)` → `Error` `seedTransition runs only in a script, outside a request, a command and a job`; no row.
 14. Inside `runInOrganizationScope(A, ...)` → the same `Error`; no row.
+    Inside `runInRequestOrganization({ organizationId: A }, ...)` and `runCommandInOrganization(...)` → the same `Error`; no row (a request and a command keep their organization in another store).
 15. `memberContext({ organizationId: "o1", timezone: "Europe/Warsaw" }, { userId: "u1", role: "admin" })` → `{ userId: "u1", organizationId: "o1", orgRole: "admin", memberRole: "admin", userRole: "user", serviceMode: false, impersonatedBy: null, timezone: "Europe/Warsaw" }`.
 16. Callers test: a fixture `src/app/x/page.ts` importing `@/features/workflows/seed` → `forbiddenCallers(root)` = `["src/app/x/page.ts"]`; a `"use server"` file and a `"use client"` file → listed; a file re-exporting it → listed; `src/features/x/scripts/seed.ts` and `scripts/seed-demo.ts` → `[]`; the real repository → `[]`.
-17. Worker safety: a worker file importing `@/features/workflows/seed` → `findWorkerGraphViolations(root)` has no line for it; and the import graph of `src/features/workflows/seed.ts` contains no `server-only` and no `next-intl` (a new assertion: `server-only` is not in the worker rules, `scripts/lib/architecture/worker-graph.ts:45-59`, and `tsx` cannot load it).
+17. Worker safety: a worker file importing `@/features/workflows/seed` → `findWorkerGraphViolations(root)` has no line for it; and the static import graph of `src/features/workflows/seed.ts` contains no `server-only` and no `next-intl` (a dynamic `import()` inside a job handler, as in `webhooks/jobs.ts`, never loads in a script) (a new assertion: `server-only` is not in the worker rules, `scripts/lib/architecture/worker-graph.ts:45-59`, and `tsx` cannot load it).
 18. The existing tests of `digest-recipients` and `send-waiting-digests` pass unchanged.
 
 ### Mutations to kill
