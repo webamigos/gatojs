@@ -1,6 +1,7 @@
 export type PullRequest = { number: number; closingIssues: number[] };
 export type ModuleVersion = { version: string; requiresCore?: string };
 export type ReleaseInput = {
+  version: string;
   repository: string;
   currentBody: string;
   pulls: PullRequest[];
@@ -13,6 +14,7 @@ export type ReleaseInput = {
 export const GENERATED_MARKER = "<!-- gato:release-body -->";
 export const RELEASE_NOTES_URL = "https://docs.gatojs.com/release-notes";
 
+const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 const REFERENCE = String.raw`(?:\[#\d+\]\([^)\s]*\)|#\d+)`;
 const CLOSES_LIST = new RegExp(`, closes ${REFERENCE}(?: ${REFERENCE})*`, "g");
 const TRAILING_PULL_NUMBER = /\(#(\d+)\)\s*$/;
@@ -76,6 +78,15 @@ function withRealCloses(
     .join("\n");
 }
 
+export function releaseNotesUrl(version: string): string {
+  const match = RELEASE_VERSION.exec(version);
+  if (!match) {
+    throw new Error(`Not a release version: "${version}"`);
+  }
+  const [, major, minor, patch] = match;
+  return `${RELEASE_NOTES_URL}#gatojs-${major}-${minor}-${patch}`;
+}
+
 export function moduleVersionLines(
   before: Record<string, ModuleVersion>,
   after: Record<string, ModuleVersion>,
@@ -110,6 +121,7 @@ export function pullNumbersFromSubjects(subjects: string[]): number[] {
 }
 
 export function renderReleaseBody(input: ReleaseInput): string {
+  const notesUrl = releaseNotesUrl(input.version);
   const markerAt = input.currentBody.indexOf(GENERATED_MARKER);
   const semanticPart =
     markerAt === -1 ? input.currentBody : input.currentBody.slice(0, markerAt);
@@ -125,7 +137,7 @@ export function renderReleaseBody(input: ReleaseInput): string {
   const sections = [
     GENERATED_MARKER,
     ...(items.length > 0 ? [`Modules: ${items.join(", ")}`] : []),
-    `Release notes: ${RELEASE_NOTES_URL}`,
+    `Release notes: ${notesUrl}`,
   ];
   const generated = `${sections.join("\n\n")}\n`;
   return list === "" ? generated : `${list}\n\n${generated}`;

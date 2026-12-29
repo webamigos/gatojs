@@ -153,6 +153,7 @@ function releaseBody(
   const previous = previousTag(tag);
   const body = currentBody(tag);
   const rendered = bodies.renderReleaseBody({
+    version: tag.replace(/^v/, ""),
     repository: REPOSITORY,
     currentBody: body,
     pulls: pullsBetween(bodies, previous, tag),
