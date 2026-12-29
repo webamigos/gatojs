@@ -37,7 +37,7 @@ No new user-visible messages. F2 returns the existing `core.denied` ("You do not
 
 **Branch:** `fix/mcp-revoke-and-resend-invitation` · Depends on: none · Status: in progress
 
-Versions: core 0.109.4 → 0.109.5, mcp 0.2.0 → 0.2.1 (`requiresCore: ">=0.109.5"`, because it subscribes to the new core event).
+Versions: core 0.110.0 → 0.110.1, mcp 0.2.0 → 0.2.1 (`requiresCore: ">=0.110.1"`, because it subscribes to the new core event). Rebased on `main` at `9fd660dc5` (core 0.110.0 from #719).
 
 Seams:
 

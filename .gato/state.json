@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.110.0",
+      "version": "0.110.1",
       "manifest": {
         "name": "core",
-        "version": "0.110.0",
+        "version": "0.110.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -598,7 +598,7 @@
         "version": "0.2.1",
         "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
         "requires": [],
-        "requiresCore": ">=0.109.5",
+        "requiresCore": ">=0.110.1",
         "files": [
           "prisma/schema/mcp.prisma",
           "src/app/[locale]/(auth)/oauth/**",
