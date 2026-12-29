@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, sep } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { gitRootOf, projectDirOf, realPathOf } from "./project-dir.mjs";
 
 export const PROTECTION_MODE = "block";
 
@@ -14,6 +15,7 @@ const GENERATED_HEADERS = [
 const PROJECT_OWNED_HASHES = new Set(["managed", "seed"]);
 const STATE_PATH = ".gato/state.json";
 const STATE_EDIT_MESSAGE = `${STATE_PATH} is written by the CLI (gato add, remove, update, eject, generate). Edit it by hand only for projectModules or ejected reasons.`;
+export const UNREADABLE_STATE_MESSAGE = `is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- ${STATE_PATH}), then edit again.`;
 
 export function relativeToProject(projectDir, filePath) {
   const path = relative(projectDir, filePath);
@@ -89,37 +91,19 @@ export function hookOutput({ action, message }) {
   return { status: 0, stdout: "", stderr: "" };
 }
 
-function findUp(path, matches) {
-  let dir = path;
-  while (!matches(dir)) {
-    if (dir === dirname(dir)) {
-      return null;
-    }
-    dir = dirname(dir);
-  }
-  return dir;
-}
-
-function realPathOf(path) {
-  const absolute = resolve(path);
-  const existing = findUp(absolute, existsSync);
-  return existing && join(realpathSync(existing), relative(existing, absolute));
-}
-
-function workingCopyOf(realPath) {
-  return findUp(dirname(realPath), (dir) => existsSync(join(dir, ".git")));
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function readState(projectDir) {
-  const file = join(projectDir, STATE_FILE);
-  if (!existsSync(file)) {
-    return null;
-  }
   try {
-    return JSON.parse(readFileSync(file, "utf8"));
+    const state = JSON.parse(
+      readFileSync(join(projectDir, STATE_FILE), "utf8"),
+    );
+    return isPlainObject(state) ? state : { unreadable: true };
   } catch (error) {
     if (error instanceof SyntaxError) {
-      return null;
+      return { unreadable: true };
     }
     throw error;
   }
@@ -151,19 +135,22 @@ function decisionFor(input) {
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
   const realFile = realPathOf(filePath);
-  const projectDir =
-    (realFile && workingCopyOf(realFile)) ?? realPathOf(sessionDir);
-  if (
-    realFile &&
-    projectDir &&
-    relativeToProject(projectDir, realFile) === STATE_PATH
-  ) {
-    return { action: "ask", message: STATE_EDIT_MESSAGE };
-  }
-  const state = projectDir && readState(projectDir);
-  const path = state && realFile && relativeToProject(projectDir, realFile);
+  const projectDir = projectDirOf(
+    gitRootOf(realFile) === null ? sessionDir : realFile,
+  );
+  const path = projectDir && relativeToProject(projectDir, realFile);
   if (!path) {
     return { action: "allow" };
+  }
+  if (path === STATE_PATH) {
+    return { action: "ask", message: STATE_EDIT_MESSAGE };
+  }
+  const state = readState(projectDir);
+  if (state?.unreadable) {
+    return {
+      action: "ask",
+      message: `${STATE_PATH} in ${projectDir} ${UNREADABLE_STATE_MESSAGE}`,
+    };
   }
   return decide(
     classifyPath(state, path, readHeadLine(realFile)),
