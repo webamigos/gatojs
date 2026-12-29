@@ -1,6 +1,7 @@
 import { compareCodePoint, compareModuleNames } from "../compare.js";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import type { Dirent } from "node:fs";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { assertSupportedGatoFormat } from "../source/format.js";
 import { stateSchema } from "./schema.js";
@@ -39,6 +40,29 @@ export function parseStateFile(raw: string): GatoState {
   return stateSchema.parse(fromGatoKeys(JSON.parse(raw)));
 }
 
+async function childProjectHint(dir: string): Promise<string[]> {
+  let entries: Dirent[];
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+  const projects = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => existsSync(join(dir, name, GATO_STATE_PATH)));
+  if (projects.length !== 1) {
+    return [];
+  }
+  const [child] = projects;
+  return [
+    `Found a GatoJS project in ${child}/. Run the command there: cd ${child}`,
+  ];
+}
+
 export async function readState(projectDir: string): Promise<GatoState> {
   let raw: string;
   try {
@@ -49,7 +73,10 @@ export async function readState(projectDir: string): Promise<GatoState> {
         throw new Error(LEGACY_LAYOUT_MESSAGE);
       }
       throw new Error(
-        `No ${GATO_STATE_PATH} in ${projectDir}; this is not a GatoJS project`,
+        [
+          `No ${GATO_STATE_PATH} in ${projectDir}; this is not a GatoJS project`,
+          ...(await childProjectHint(projectDir)),
+        ].join("\n"),
       );
     }
     throw error;
@@ -114,6 +141,9 @@ export function renderState(state: GatoState): string {
       gatoRepo: state.kitRepo,
       gatoFormat: state.kitFormat,
       project: state.project,
+      ...(state.repositoryPath === undefined
+        ? {}
+        : { repositoryPath: state.repositoryPath }),
       locales: state.locales,
       defaultLocale: state.defaultLocale,
       modules: sortedModules,

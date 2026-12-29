@@ -27,6 +27,8 @@ import { eject, undoEjectFromSource } from "./commands/eject.js";
 import { readlinePrompter } from "./process/prompter.js";
 import { spawnRunner } from "./process/runner.js";
 import { stateSync } from "./commands/state-sync.js";
+import { subfolder } from "./commands/subfolder.js";
+import { execGit } from "./process/git.js";
 import { generate } from "./generate/index.js";
 import { linkAgentSkills, skillLinkMessages } from "./skills/links.js";
 import type { SkillLinkReport } from "./skills/links.js";
@@ -163,6 +165,9 @@ async function main(argv: string[]): Promise<number> {
     const { changed } = await stateSync(projectDir);
     printLine(changed ? `Updated ${GATO_STATE_PATH}` : "No changes");
     return 0;
+  }
+  if (command === "subfolder") {
+    return subfolder({ projectDir, log: printLine, runGit: execGit });
   }
   if (command === "skills") {
     printSkillLinks(

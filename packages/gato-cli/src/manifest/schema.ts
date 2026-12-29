@@ -112,6 +112,10 @@ export const stateObjectSchema = z.object({
     // WHY: a state without `project` comes from a project assembled before the name was recorded;
     // its files hold the old placeholder values, so updates must keep substituting them.
     .default({ name: "WA App", slug: "wa-app" }),
+  repositoryPath: z
+    .string()
+    .regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\\]+$/)
+    .optional(),
   locales: localesSchema.default(["pl", "en"]),
   defaultLocale: z.string().optional(),
   modules: z.record(

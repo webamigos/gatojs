@@ -1,3 +1,5 @@
+import { upToRepositoryRoot } from "../manifest/repository-path.js";
+
 export const INVALID_SETTINGS_JSON = Symbol("invalid settings json");
 
 export type AgentsDoctorInput = {
@@ -6,9 +8,10 @@ export type AgentsDoctorInput = {
   skillDirs: string[];
   skillLinks: string[];
   agentsMdBytes: number | null;
+  repository?: { prefix: string; rootSettings: unknown | null } | null;
 };
 
-const REQUIRED_HOOKS = [
+export const REQUIRED_HOOKS = [
   "block-comments",
   "protect-tests",
   "protect-gato-files",
@@ -41,6 +44,40 @@ function runsShippedScript(command: string, hook: string): boolean {
   return new RegExp(
     `(?:^|[\\s"'/])\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`,
   ).test(command);
+}
+
+function escapedForRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function runsProjectScript(
+  command: string,
+  prefix: string,
+  hook: string,
+): boolean {
+  return new RegExp(
+    `(?:^|[\\s"'])(?:\\$CLAUDE_PROJECT_DIR/|\\./)?${escapedForRegExp(prefix)}/\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`,
+  ).test(command);
+}
+
+function rootSessionWarnings(
+  repository: AgentsDoctorInput["repository"],
+): string[] {
+  if (repository === null || repository === undefined) {
+    return [];
+  }
+  const { prefix, rootSettings } = repository;
+  const commands = hooksDisabled(rootSettings)
+    ? []
+    : preToolUseCommands(rootSettings);
+  const covered = REQUIRED_HOOKS.every((hook) =>
+    commands.some((command) => runsProjectScript(command, prefix, hook)),
+  );
+  return covered
+    ? []
+    : [
+        `A session started in the repository root does not run the hooks of ${prefix}/.claude/settings.json. Start the agent in ${prefix}/, or add the block that npx gato subfolder prints to ${upToRepositoryRoot(prefix)}/.claude/settings.json.`,
+      ];
 }
 
 function hooksDisabled(settings: unknown): boolean {
@@ -96,6 +133,7 @@ export function agentsReport(input: AgentsDoctorInput): {
       .map(
         (name) => `no Claude link for ${name}; run npm run gato -- skills link`,
       ),
+    ...rootSessionWarnings(input.repository),
   ];
   const lines = [...problems, ...warnings];
   return {

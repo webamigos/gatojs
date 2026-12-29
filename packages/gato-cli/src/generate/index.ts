@@ -25,6 +25,12 @@ import { checkNavIcons, renderNavIcons } from "./nav-icons.js";
 import { listPublicFiles, renderPublicFiles } from "./public-files.js";
 import { registeredFeatures } from "./registered-features.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
+import { writeRootWorkflows } from "./root-workflows.js";
+import {
+  checkRepositoryPath,
+  type RepositoryPathCheck,
+} from "../manifest/repository-path.js";
+import { execGit, type GitRunner } from "../process/git.js";
 
 const DATA_REGISTRY = "src/modules.data.generated.ts";
 const SERVER_ONLY_REGISTRY = "src/server-registry.generated.ts";
@@ -236,12 +242,50 @@ async function assertCoreMessageFiles(
   }
 }
 
-export async function generate(projectDir: string): Promise<{
+async function rootWorkflowsOf(
+  projectDir: string,
+  check: RepositoryPathCheck | null,
+): Promise<{ changed: string[]; notes: string[] }> {
+  if (check === null) {
+    return { changed: [], notes: [] };
+  }
+  if (check.kind !== "match") {
+    return { changed: [], notes: [check.message] };
+  }
+  const { written, removed, skipped } = await writeRootWorkflows({
+    projectDir,
+    repositoryPath: check.repositoryPath,
+  });
+  return {
+    changed: written,
+    notes: [
+      ...removed.map((path) => `Removed ${path}`),
+      ...skipped.map((path) => `Skipped ${path}: not written by GatoJS`),
+    ],
+  };
+}
+
+export async function generate(
+  projectDir: string,
+  options: { runGit?: GitRunner } = {},
+): Promise<{
   changed: string[];
   skillLinks: SkillLinkReport;
   notes: string[];
 }> {
   const state = await readState(projectDir);
+  const runGit = options.runGit ?? execGit;
+  const rootCheck =
+    state.repositoryPath === undefined
+      ? null
+      : await checkRepositoryPath({
+          projectDir,
+          repositoryPath: state.repositoryPath,
+          runGit,
+        });
+  if (rootCheck?.kind === "mismatch") {
+    throw new Error(rootCheck.message);
+  }
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir, manifests);
@@ -315,12 +359,14 @@ export async function generate(projectDir: string): Promise<{
     projectDir,
     platform: process.platform,
   });
+  const rootWorkflows = await rootWorkflowsOf(projectDir, rootCheck);
   return {
-    changed: changed.map((p) => p.file),
+    changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,
     notes: [
       ...navIcons.notes,
       ...(await unregisteredWorkflowsNotes(projectDir, features)),
+      ...rootWorkflows.notes,
     ],
   };
 }

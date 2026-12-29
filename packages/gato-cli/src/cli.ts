@@ -25,6 +25,7 @@ const COMMANDS = [
   "doctor",
   "eject",
   "new",
+  "subfolder",
 ];
 
 export function usage(): string {
@@ -53,6 +54,7 @@ export function usage(): string {
     `  ${GATO_COMMAND} eject --undo <file> [--source <path|url>]`,
     `  ${GATO_COMMAND} state sync`,
     `  ${GATO_COMMAND} skills link`,
+    `  ${GATO_COMMAND} subfolder`,
     `  ${GATO_COMMAND} help`,
     `  ${GATO_COMMAND} version`,
     "",
