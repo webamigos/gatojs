@@ -2,9 +2,11 @@
 
 import { getLocale } from "next-intl/server";
 import { revalidatePath } from "next/cache";
+import { env } from "@/env";
 import { BETTER_AUTH_DEFAULT_INVITATION_LIFETIME_MS } from "@/shared/lib/auth/invitation-lifetime";
 import { sendInvitationMail } from "@/shared/lib/auth/invitation-mail";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
+import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { decideRoleAssignment } from "@/shared/lib/auth/role-assignment";
 import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
@@ -47,6 +49,9 @@ const resendInvitation = defineCommand({
     emit,
   ): Promise<ResendInvitationResult> => {
     const { organizationId, userId, userRole, memberRole } = context;
+    if (!env.MULTI_ORG && !isGlobalAdmin(userRole)) {
+      return failure("core.denied");
+    }
     const invitation = await prisma.invitation.findFirst({
       where: { id: invitationId, organizationId, status: "pending" },
       select: {

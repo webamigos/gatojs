@@ -92,6 +92,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `account.backup-codes-regenerated` | account | experimental | A user created new backup codes, never with the codes; the previous ones no longer work (user-scoped: organizationId is null) |  |
 | `account.password-changed` | account | stable | A user's password was changed or reset, with whether the other sessions were revoked (user-scoped: organizationId is null) |  |
 | `account.profile-updated` | account | stable | A user's profile was written: field names, never values (user-scoped: organizationId is null); name and image limits are checked again after module hooks |  |
+| `account.sessions-revoked` | account | experimental | A user ended their own sessions: all of them, or all but the current one (currentSessionKept) (user-scoped: organizationId is null) |  |
 | `account.two-factor-disabled` | account | experimental | A user turned off two-factor authentication; emitted after the step that ends the other sessions (user-scoped: organizationId is null) |  |
 | `account.two-factor-enabled` | account | experimental | A user turned on two-factor authentication with a first code; emitted after the step that ends the other sessions (user-scoped: organizationId is null) |  |
 | `api-keys.created` | api-keys | stable | An API key was created in the organization | yes |

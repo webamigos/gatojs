@@ -6,7 +6,7 @@
   "files": ["src/features/partners/**", "src/app/[locale]/(app)/partners/**"],
   "dependencies": {},
   "devDependencies": {},
-  "env": [],
+  "env": [{ "name": "PARTNERS_REGION", "example": "eu" }],
   "schemaRelations": [],
   "compose": null,
   "ciSteps": null,

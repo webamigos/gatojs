@@ -96,10 +96,22 @@ apply_customized() {
       }
       fs.writeFileSync(file, text.replace(line, name + "=" + value));
     };
+    const setOrAddVariable = (file, name, value) => {
+      const text = fs.readFileSync(file, "utf8");
+      const line = new RegExp("^" + name + "=.*$", "m");
+      if (line.test(text)) {
+        fs.writeFileSync(file, text.replace(line, name + "=" + value));
+        return;
+      }
+      const separator = text === "" || text.endsWith("\n") ? "" : "\n";
+      fs.writeFileSync(file, text + separator + name + "=" + value + "\n");
+    };
     setVariable(".env.example", "MULTI_ORG", "true");
     setVariable(".env.example", "MAIL_PROVIDER", "partners");
     if (fs.existsSync(".env")) {
       setVariable(".env", "MULTI_ORG", "true");
+      setOrAddVariable(".env", "MAIL_PROVIDER", "partners");
+      setOrAddVariable(".env", "AUTH_PUBLIC_SIGNUP", "true");
     }
   '
 }

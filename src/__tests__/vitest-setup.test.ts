@@ -41,6 +41,20 @@ const staticImportSpecifiersOfSetup = () => {
     );
 };
 
+const topLevelCallIndex = (callee: string) => {
+  const source = ts.createSourceFile(
+    "vitest.setup.ts",
+    readFileSync(join(vitestConfigDir, "vitest.setup.ts"), "utf8"),
+    ts.ScriptTarget.Latest,
+  );
+  return source.statements.findIndex(
+    (statement) =>
+      ts.isExpressionStatement(statement) &&
+      ts.isCallExpression(statement.expression) &&
+      statement.expression.expression.getText(source) === callee,
+  );
+};
+
 beforeEach(() => {
   globalConfigBeforeTest = fc.readConfigureGlobal();
 });
@@ -122,6 +136,14 @@ describe("vitest.setup.ts", () => {
     await import("../../vitest.setup");
 
     expect(process.env.LOG_LEVEL).toBe("warn");
+  });
+
+  it("hides the project's env files from GatoJS tests after loading them", () => {
+    const loadsEnvFiles = topLevelCallIndex("dotenv.config");
+    const hidesProjectEnv = topLevelCallIndex("hideProjectEnvFromGatoTest");
+
+    expect(loadsEnvFiles).toBeGreaterThanOrEqual(0);
+    expect(hidesProjectEnv).toBeGreaterThan(loadsEnvFiles);
   });
 
   it("does not statically import fast-check, so ordinary test files do not pay for loading it", () => {
