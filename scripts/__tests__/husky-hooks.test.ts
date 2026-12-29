@@ -29,10 +29,10 @@ afterEach(() => {
 });
 
 function cleanEnv() {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && !key.startsWith("GIT_") && key !== "HUSKY") {
-      env[key] = value;
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (key.startsWith("GIT_") || key === "HUSKY") {
+      delete env[key];
     }
   }
   return {
