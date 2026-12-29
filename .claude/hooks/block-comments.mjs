@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { inputBaseDir, runHook, sessionDirOf } from "./hook-failure.mjs";
-import { projectRelativePath, realPathOf } from "./project-dir.mjs";
+import { projectRelativePaths, realPathOf } from "./project-dir.mjs";
 
 const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/i;
 const EXEMPT_PATH = /(^|\/)(node_modules|generated|components\/ui)\//;
@@ -155,8 +155,8 @@ function decide(input, filePath) {
     { ...input, tool_input: { ...input.tool_input, file_path: absolute } },
     realFile,
     [
-      projectRelativePath(absolute, sessionDir),
-      projectRelativePath(realFile, sessionDir),
+      ...projectRelativePaths(absolute, sessionDir),
+      ...projectRelativePaths(realFile, sessionDir),
     ],
   );
   if (added.length === 0) {

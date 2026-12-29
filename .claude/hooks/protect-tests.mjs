@@ -6,8 +6,9 @@ import { pathToFileURL } from "node:url";
 import { inputBaseDir, runHook, sessionDirOf } from "./hook-failure.mjs";
 import {
   gitRootOf,
+  pathsInside,
   phaseDirOf,
-  projectRelativePath,
+  projectRelativePaths,
   realPathOf,
 } from "./project-dir.mjs";
 
@@ -38,14 +39,17 @@ const isEntrypoint =
 function decide(input, filePath) {
   const sessionDir = sessionDirOf(input);
   const baseDir = inputBaseDir(input);
+  const givenFile = resolve(baseDir, filePath);
   const realFile = realPathOf(filePath, baseDir);
-  const judgedInputs = [resolve(baseDir, filePath), realFile].map((path) => ({
-    ...input,
-    tool_input: {
-      ...input.tool_input,
-      file_path: projectRelativePath(path, sessionDir),
-    },
-  }));
+  const projectForms = [
+    ...projectRelativePaths(givenFile, sessionDir),
+    ...projectRelativePaths(realFile, sessionDir),
+  ];
+  const formsSeenFrom = (dir) => [
+    ...projectForms,
+    ...pathsInside(dir, givenFile),
+    ...pathsInside(dir, realFile),
+  ];
   const phaseDirs = [
     phaseDirOf(realFile),
     gitRootOf(realFile),
@@ -54,7 +58,9 @@ function decide(input, filePath) {
   const lockingPhaseFile = PHASE_FILES.find((phaseFile) =>
     phaseDirs.some((dir) => {
       const phase = readPhase(dir, phaseFile);
-      return judgedInputs.some((judged) => isBlocked(judged, phase));
+      return formsSeenFrom(dir).some((form) =>
+        isBlocked({ tool_input: { file_path: form } }, phase),
+      );
     }),
   );
   if (!lockingPhaseFile) {
