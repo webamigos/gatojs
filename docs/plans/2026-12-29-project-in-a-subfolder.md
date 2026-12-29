@@ -126,7 +126,7 @@ Gates: `npm run verify` (includes `npm run test:hooks`); the `gato-code-review` 
 
 ## T2. Git hooks and task scripts in a subfolder
 
-**Branch:** `fix/git-hooks-and-task-scripts-in-subfolder` · Depends on: T1 (version file) · Status: todo
+**Branch:** `fix/git-hooks-and-task-scripts-in-subfolder` · Depends on: T1 (version file) · Status: done (#723, `core` 0.112.0)
 
 Versions: `core` minor.
 
