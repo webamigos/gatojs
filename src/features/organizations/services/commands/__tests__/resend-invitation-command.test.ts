@@ -302,6 +302,7 @@ beforeEach(() => {
   delivered.length = 0;
   intlState.locale = "en";
   mockEnv.APP_URL = "https://app.example.com/";
+  mockEnv.MULTI_ORG = true;
   mockGetOrgContext.mockReset();
   mockGetOrgContext.mockResolvedValue(OWNER_CONTEXT);
   mockRevalidatePath.mockReset();
@@ -1145,5 +1146,149 @@ describe("resendInvitationCommand: how often", () => {
       success: true,
       data: { invitationId: id },
     });
+  });
+});
+
+describe("resendInvitationCommand: with one organization only a global admin may send", () => {
+  beforeEach(() => {
+    mockEnv.MULTI_ORG = false;
+  });
+
+  it.each([
+    ["an owner, an invitation valid until tomorrow", OWNER_CONTEXT, TOMORROW],
+    ["an owner, an expired invitation", OWNER_CONTEXT, YESTERDAY],
+    ["an admin, an invitation valid until tomorrow", ADMIN_CONTEXT, TOMORROW],
+    ["an admin, an expired invitation", ADMIN_CONTEXT, YESTERDAY],
+  ])(
+    "%s of the organization without a global role is denied and nothing changes",
+    async (_name, context, expiresAt) => {
+      mockGetOrgContext.mockResolvedValue(context);
+      const id = addInvitation({ expiresAt });
+
+      expect(await resendInvitationCommand({ invitationId: id })).toEqual(
+        DENIED,
+      );
+      expect(stored(id)?.expiresAt).toEqual(expiresAt);
+      expect(outbox.sent).toEqual([]);
+      expect(delivered).toEqual([]);
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it("an owner without a global role is denied before the invitation is read", async () => {
+    const id = addInvitation();
+
+    expect(await resendInvitationCommand({ invitationId: id })).toEqual(DENIED);
+    expect(database.prisma.invitation.findFirst).not.toHaveBeenCalled();
+    expect(database.prisma.invitation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("an owner without a global role gets the same denial for an id that does not exist", async () => {
+    expect(
+      await resendInvitationCommand({
+        invitationId: testId("no-such-invitation"),
+      }),
+    ).toEqual(DENIED);
+  });
+
+  it.each([
+    [
+      "a global admin who is a member",
+      { ...MEMBER_CONTEXT, userRole: "admin" },
+    ],
+    [
+      "a global admin who is the owner",
+      { ...OWNER_CONTEXT, userRole: "admin" },
+    ],
+    [
+      "a superadmin who is a member",
+      { ...MEMBER_CONTEXT, userRole: "superadmin" },
+    ],
+  ])("%s sends it and it lasts 48 hours from now", async (_name, context) => {
+    mockGetOrgContext.mockResolvedValue(context);
+    const id = addInvitation({ expiresAt: YESTERDAY });
+
+    expect(await resendInvitationCommand({ invitationId: id })).toEqual({
+      success: true,
+      data: { invitationId: id },
+    });
+    expect(expiryOf(id)).toBe(IN_48_HOURS);
+    expect(outbox.sent.map(({ to }) => to)).toEqual(["bob@example.com"]);
+  });
+
+  it("a superadmin in service mode sends it with the confirmation", async () => {
+    mockGetOrgContext.mockResolvedValue(SERVICE_CONTEXT);
+    const id = addInvitation();
+
+    expect(
+      await resendInvitationCommand(
+        { invitationId: id },
+        { serviceModeConfirmed: true, organizationId: ORG_A },
+      ),
+    ).toEqual({ success: true, data: { invitationId: id } });
+    expect(expiryOf(id)).toBe(IN_48_HOURS);
+  });
+
+  it("a superadmin in service mode still needs the confirmation", async () => {
+    mockGetOrgContext.mockResolvedValue(SERVICE_CONTEXT);
+    const id = addInvitation();
+
+    expect(await resendInvitationCommand({ invitationId: id })).toEqual(
+      UNCONFIRMED,
+    );
+    expect(expiryOf(id)).toBe("2026-12-24T12:00:00.000Z");
+  });
+
+  it("a global admin of organization A gets no invitation of organization B", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...OWNER_CONTEXT,
+      userRole: "admin",
+    });
+    const foreign = addInvitation({ organizationId: ORG_B });
+
+    expect(await resendInvitationCommand({ invitationId: foreign })).toEqual(
+      NOT_PENDING,
+    );
+    expect(expiryOf(foreign)).toBe("2026-12-24T12:00:00.000Z");
+    expect(outbox.sent).toEqual([]);
+  });
+
+  it("an owner acting as another user is still blocked as impersonation", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...OWNER_CONTEXT,
+      userRole: "admin",
+      impersonatedBy: testId("support"),
+    });
+    const id = addInvitation();
+
+    expect(await resendInvitationCommand({ invitationId: id })).toMatchObject({
+      success: false,
+      code: "core.impersonation-blocked",
+    });
+    expect(expiryOf(id)).toBe("2026-12-24T12:00:00.000Z");
+  });
+});
+
+describe("resendInvitationCommand: with many organizations the organization role decides", () => {
+  it.each([
+    ["an owner", OWNER_CONTEXT],
+    ["an admin", ADMIN_CONTEXT],
+  ])("%s without a global role sends it", async (_name, context) => {
+    mockGetOrgContext.mockResolvedValue(context);
+    const id = addInvitation();
+
+    expect(await resendInvitationCommand({ invitationId: id })).toEqual({
+      success: true,
+      data: { invitationId: id },
+    });
+    expect(expiryOf(id)).toBe(IN_48_HOURS);
+  });
+
+  it("a member without a global role is denied", async () => {
+    mockGetOrgContext.mockResolvedValue(MEMBER_CONTEXT);
+    const id = addInvitation();
+
+    expect(await resendInvitationCommand({ invitationId: id })).toEqual(DENIED);
+    expect(expiryOf(id)).toBe("2026-12-24T12:00:00.000Z");
   });
 });

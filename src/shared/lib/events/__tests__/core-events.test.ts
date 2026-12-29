@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { coreEvents } from "../core-events";
+import { isUserEventSchema } from "../define-events";
 
 function accepts(name: keyof typeof coreEvents, payload: unknown): boolean {
   return coreEvents[name].safeParse(payload).success;
 }
 
 describe("coreEvents", () => {
-  it("declares exactly the twenty-six core events", () => {
+  it("declares exactly the twenty-seven core events", () => {
     expect(Object.keys(coreEvents).sort()).toEqual([
       "account.backup-code-used",
       "account.backup-codes-regenerated",
       "account.password-changed",
       "account.profile-updated",
+      "account.sessions-revoked",
       "account.two-factor-disabled",
       "account.two-factor-enabled",
       "auth.signed-up",
@@ -368,6 +370,36 @@ describe("coreEvents", () => {
 
     it("rejects a payload without email", () => {
       expect(accepts("auth.signed-up", { userId: "u1" })).toBe(false);
+    });
+  });
+
+  describe("account.sessions-revoked", () => {
+    it("accepts userId and whether the current session was kept", () => {
+      expect(
+        accepts("account.sessions-revoked", {
+          userId: "u1",
+          currentSessionKept: false,
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects a payload without currentSessionKept", () => {
+      expect(accepts("account.sessions-revoked", { userId: "u1" })).toBe(false);
+    });
+
+    it("rejects a currentSessionKept that is not a boolean", () => {
+      expect(
+        accepts("account.sessions-revoked", {
+          userId: "u1",
+          currentSessionKept: "no",
+        }),
+      ).toBe(false);
+    });
+
+    it("is a user event", () => {
+      expect(isUserEventSchema(coreEvents["account.sessions-revoked"])).toBe(
+        true,
+      );
     });
   });
 });

@@ -1010,3 +1010,112 @@ describe("eventsPlugin: update-member-role without a known previous role", () =>
     },
   );
 });
+
+describe("eventsPlugin: a person who ends their own sessions", () => {
+  const OWN_SESSION = {
+    user: { id: "u1" },
+    session: { impersonatedBy: null },
+  };
+
+  it.each([
+    ["/revoke-sessions", false],
+    ["/revoke-other-sessions", true],
+  ])(
+    "%s emits account.sessions-revoked for the person with currentSessionKept %s",
+    async (path, currentSessionKept) => {
+      const results = await runAfter({
+        path,
+        returned: { status: true },
+        session: OWN_SESSION,
+      });
+
+      expect(emitEvent.mock.calls).toEqual([
+        [
+          { organizationId: null, actorUserId: "u1", impersonatedBy: null },
+          "account.sessions-revoked",
+          { userId: "u1", currentSessionKept },
+        ],
+      ]);
+      expect(results).toEqual([undefined]);
+      expect(mockLogger.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it("takes the person who acts on their behalf from the session", async () => {
+    await runAfter({
+      path: "/revoke-sessions",
+      returned: { status: true },
+      session: { user: { id: "u1" }, session: { impersonatedBy: "admin-1" } },
+    });
+
+    expect(emitEvent.mock.calls).toEqual([
+      [
+        { organizationId: null, actorUserId: "u1", impersonatedBy: "admin-1" },
+        "account.sessions-revoked",
+        { userId: "u1", currentSessionKept: false },
+      ],
+    ]);
+  });
+
+  it.each([
+    ["/revoke-sessions", { status: false }],
+    ["/revoke-other-sessions", { status: false }],
+    ["/revoke-sessions", { status: "true" }],
+    ["/revoke-sessions", null],
+    ["/revoke-sessions", new APIError("INTERNAL_SERVER_ERROR")],
+    ["/revoke-other-sessions", new APIError("UNAUTHORIZED")],
+  ])("%s that answered %j emits nothing", async (path, returned) => {
+    await runAfter({ path, returned, session: OWN_SESSION });
+
+    expect(emitEvent).not.toHaveBeenCalled();
+  });
+
+  it.each(["/revoke-sessions", "/revoke-other-sessions"])(
+    "%s without a session read before the change emits nothing",
+    async (path) => {
+      await runAfter({ path, returned: { status: true } });
+
+      expect(emitEvent).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["/revoke-session", "/sign-out", "/list-sessions"])(
+    "%s that ended a session emits nothing",
+    async (path) => {
+      await runAfter({
+        path,
+        returned: { status: true },
+        session: OWN_SESSION,
+      });
+
+      expect(emitEvent).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["/revoke-sessions", "/revoke-other-sessions"])(
+    "%s has exactly one after hook",
+    (path) => {
+      expect(matching("after", path)).toHaveLength(1);
+    },
+  );
+
+  it("a failing emit is logged and the answer is unchanged", async () => {
+    emitEvent.mockRejectedValue(new Error("bus down"));
+
+    const results = await runAfter({
+      path: "/revoke-sessions",
+      returned: { status: true },
+      session: OWN_SESSION,
+    });
+
+    expect(results).toEqual([undefined]);
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      "Auth event failed",
+      expect.objectContaining({
+        path: "/revoke-sessions",
+        event: "account.sessions-revoked",
+        userId: "u1",
+      }),
+    );
+  });
+});
