@@ -209,6 +209,11 @@ describe("assemble-fixtures.sh customized", () => {
       "src/gato.proxy.ts",
       "src/features/legal/legal.config.ts",
       "src/features/partners/signup.ts",
+      "src/features/partners/devtools.ts",
+      "src/features/partners/client-slots.ts",
+      "src/features/partners/audit-sink.ts",
+      "src/features/partners/log-sink.ts",
+      "src/features/partners/env.ts",
       "src/app/[locale]/(app)/partners/page.tsx",
     ]) {
       expect({
@@ -221,7 +226,7 @@ describe("assemble-fixtures.sh customized", () => {
     });
   });
 
-  it("turns many organizations on in both env files, sends the example mail through the project and keeps the other variables", () => {
+  it("turns many organizations on in both env files, sends the mail of both through the project, opens sign-up in .env and keeps the other variables", () => {
     writeProjectFile(
       ".env.example",
       "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=\nMULTI_ORG=false\nSMTP_HOST=\n",
@@ -237,16 +242,18 @@ describe("assemble-fixtures.sh customized", () => {
       "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=partners\nMULTI_ORG=true\nSMTP_HOST=\n",
     );
     expect(readProjectFile(".env")).toBe(
-      "AUTH_PUBLIC_SIGNUP=false\nMAIL_PROVIDER=console\nMULTI_ORG=true\nSMTP_HOST=\n",
+      "AUTH_PUBLIC_SIGNUP=true\nMAIL_PROVIDER=partners\nMULTI_ORG=true\nSMTP_HOST=\n",
     );
   });
 
-  it("accepts an .env without a MAIL_PROVIDER line and adds none", () => {
+  it("appends MAIL_PROVIDER and AUTH_PUBLIC_SIGNUP to an .env that has no such lines", () => {
     writeProjectFile(".env.example", "MULTI_ORG=false\nMAIL_PROVIDER=\n");
     writeProjectFile(".env", "MULTI_ORG=false\n");
 
     expect(assemble("customized")).toMatchObject({ status: 0, stderr: "" });
-    expect(readProjectFile(".env")).toBe("MULTI_ORG=true\n");
+    expect(readProjectFile(".env")).toBe(
+      "MULTI_ORG=true\nMAIL_PROVIDER=partners\nAUTH_PUBLIC_SIGNUP=true\n",
+    );
   });
 
   it.each([
