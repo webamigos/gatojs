@@ -1,17 +1,21 @@
 import { existsSync } from "node:fs";
 import { realpath } from "node:fs/promises";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
 export type GitRunner = (
   args: string[],
   cwd: string,
 ) => Promise<{ code: number; stdout: string }>;
 
-export type EnclosingRepository = { root: string; prefix: string };
+export type EnclosingRepository = {
+  root: string;
+  prefix: string;
+  name: string;
+};
 
 const NOT_IGNORED = 1;
 
-async function realPathOf(path: string): Promise<string> {
+export async function realPathOf(path: string): Promise<string> {
   try {
     return await realpath(path);
   } catch {
@@ -30,6 +34,24 @@ function nearestWithGit(dir: string): string | null {
   return parent === dir ? null : nearestWithGit(parent);
 }
 
+export function pathFrom(root: string, target: string): string {
+  return relative(root, target).split(sep).join("/");
+}
+
+function withoutLineEnd(stdout: string): string {
+  return stdout.replace(/\r?\n$/, "");
+}
+
+async function repositoryName(
+  root: string,
+  cwd: string,
+  runGit: GitRunner,
+): Promise<string> {
+  const { stdout } = await runGit(["rev-parse", "--git-common-dir"], cwd);
+  const commonDir = resolve(cwd, withoutLineEnd(stdout));
+  return basename(basename(commonDir) === ".git" ? dirname(commonDir) : root);
+}
+
 export async function enclosingRepository(input: {
   projectDir: string;
   homeDir: string;
@@ -42,7 +64,7 @@ export async function enclosingRepository(input: {
     return null;
   }
   const topLevel = await runGit(["rev-parse", "--show-toplevel"], cwd);
-  const root = topLevel.stdout.replace(/\r?\n$/, "");
+  const root = withoutLineEnd(topLevel.stdout);
   if (topLevel.code !== 0 || root === "") {
     return null;
   }
@@ -55,5 +77,9 @@ export async function enclosingRepository(input: {
   if (ignored.code !== NOT_IGNORED) {
     return null;
   }
-  return { root, prefix: relative(realRoot, target).split(sep).join("/") };
+  return {
+    root,
+    prefix: pathFrom(realRoot, target),
+    name: await repositoryName(root, cwd, runGit),
+  };
 }

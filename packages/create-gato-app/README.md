@@ -89,6 +89,8 @@ The order follows the rule "refuse before anything is written":
    generated password is printed once, so without a terminal the wizard skips `admin:create` with an info line,
    unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
+   In an existing repository there is no `git init` and no commit; see
+   [Inside an existing repository](#inside-an-existing-repository).
 10. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
    and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
     password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
@@ -116,16 +118,34 @@ exits with 0. There is no `node_modules`, Docker, migration or first commit: the
 
 When the target is in a git repository (for example `frontend/` next to `backend/`), the project becomes a part of it:
 
-- No `git init` and no commit: you review and commit the files in your repository.
-- The project name comes from the repository's folder (`acme/frontend` gives `acme`); the wizard asks for it, and
-  `--name` sets it. When the repository's folder gives no valid name, the target's folder does.
-- At the end it runs `gato subfolder`, which copies the project's workflows to `.github/workflows/gato-*.yml` in the
-  repository root. When that fails, the wizard warns and the next steps contain `npx gato subfolder`. GatoJS versions
-  before 0.161.0 cannot do this: the wizard warns and skips it.
-- The next steps name the repository and the command that prints the hooks for agent sessions started in its root.
+- **No `git init` and no commit:** you review and commit the files in your repository.
+- **The project name** comes from the repository's folder (`acme/frontend` gives `acme`; a linked worktree uses the main
+  checkout); the wizard asks for it, and `--name` sets it. When that gives no valid name, the target's folder does.
+- **Workflows:** at the end it runs `gato subfolder`, which copies the project's workflows to
+  `.github/workflows/gato-*.yml` in the repository root, and shows as warnings the files it skipped. When it fails, the
+  wizard warns and the next steps contain `npx gato subfolder`. GatoJS versions before 0.161.0 cannot do this: the wizard
+  warns and skips it.
+- **Git hooks:** `npm install` sets `core.hooksPath` of the repository to the project's hooks, so they run for every
+  commit in the repository; the next steps say so and how to turn them off (`git config --unset core.hooksPath`). A
+  repository that already sets `core.hooksPath` or has its own files in `.git/hooks` keeps its hooks (with a GatoJS
+  version whose core is 0.113.2 or newer), and the wizard warns that the project's are not installed. Ctrl+C that
+  removes the project also removes its `core.hooksPath`.
+- **Ignored files:** when a rule of the repository (such as `lib/` in the root `.gitignore`) hides files of the project,
+  the next steps give their number, an example and the rule. Change it before you commit.
+- **npm workspaces:** when npm treats the target as a workspace of the repository (`"workspaces": ["apps/*"]`), the
+  wizard stops with exit code 1 before it installs anything, because a GatoJS project needs its own
+  `package-lock.json`. Add for example `"!apps/web"` to `workspaces` and run it again.
+- **Agent sessions:** the next steps name the command that prints the hooks for sessions started in the repository root.
 
 The project still gets its own repository when the enclosing one is your home folder or ignores the target.
 `--no-git` skips the lookup: no `git init`, no commit and no workflows in the repository root.
+
+Known limits:
+
+- When git fails on the existing `.git` (for example a folder of another owner), the project gets its own repository.
+- `--no-git` does not stop `npm install` from installing the git hooks.
+- Two projects in one repository share the names of the root workflows, so the second one gets none; a warning
+  `Skipped …` names each file.
 
 ## Flags
 
@@ -221,7 +241,8 @@ The smoke script packs `gato-cli` and `create-gato-app`, installs both tarballs 
 from this checkout (with and without `--cli-source <gato-cli tarball>`), and checks versions, the `gato-cli` tarball's
 file list, the exact pin, generated secrets, `COMPOSE_PROJECT_NAME`, the storage answers and the mail answer in
 `.env`, and that ports set in the shell are saved in `.env` with their URLs. It also checks that `npm ci` accepts the lockfile of a `--skip-install` project (`npm ci --dry-run`), and that a project created inside an existing repository gets its
-workflows in the repository root, without its own `.git` or a new commit. With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
+workflows in the repository root, without its own `.git` or a new commit, that files hidden by the root `.gitignore` are
+named, that a second project gets the `Skipped` warning, and that a home folder does not count as a repository. With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
 `checkEnv` from `@gatojs/env` inside the project.
 `SMOKE_INSTALL=1` also lets the wizard install a project with `--skip-docker` (one commit, clean tree, next steps that start Docker), checks that the
 projects' `gato` is the packed one, and runs the wizard against a busy `DB_PORT` set in the shell environment. CI runs the same script in `.github/workflows/packages.yml`.

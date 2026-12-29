@@ -6,7 +6,7 @@ import type {
 } from "./args.js";
 import { defaultLocaleProblem, listOf, localesProblem } from "./locale-code.js";
 import { mailModules } from "./mail-modules.js";
-import { projectNameProblem } from "./project-name.js";
+import { nameProblem } from "./project-name.js";
 import { withRequired, type KitModule } from "./source-modules.js";
 import {
   adminEmailError,
@@ -127,8 +127,7 @@ export async function askProjectName(
     message: "Project name",
     defaultValue: suggested,
     placeholder: suggested,
-    validate: (value) =>
-      orUndefined(projectNameProblem(".", ".", nameOf(value))),
+    validate: (value) => orUndefined(nameProblem(nameOf(value))),
   });
   return nameOf(answer);
 }

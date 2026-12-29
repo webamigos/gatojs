@@ -16,12 +16,7 @@ export function suggestProjectName(name: string): string | null {
   return PROJECT_NAME_PATTERN.test(suggestion) ? suggestion : null;
 }
 
-export function projectNameProblem(
-  cwd: string,
-  target: string,
-  givenName?: string | null,
-): string | null {
-  const name = givenName ?? basename(resolve(cwd, target));
+export function nameProblem(name: string): string | null {
   if (PROJECT_NAME_PATTERN.test(name)) {
     return null;
   }
@@ -30,13 +25,25 @@ export function projectNameProblem(
   return `Project name "${name}": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters${hint}`;
 }
 
+export function projectNameProblem(
+  cwd: string,
+  target: string,
+  name?: string | null,
+): string | null {
+  return nameProblem(name ?? basename(resolve(cwd, target)));
+}
+
+export function assertName(name: string): void {
+  const problem = nameProblem(name);
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+}
+
 export function assertProjectName(
   cwd: string,
   target: string,
   name?: string | null,
 ): void {
-  const problem = projectNameProblem(cwd, target, name);
-  if (problem !== null) {
-    throw new Error(problem);
-  }
+  assertName(name ?? basename(resolve(cwd, target)));
 }

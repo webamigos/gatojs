@@ -20,8 +20,10 @@ import {
   nodeRangesFromPackageJson,
   readKitPackageJson,
 } from "./source-engines.js";
+import { isAtLeast } from "./source-version.js";
 import { checkNodeVersion } from "./node-version.js";
 import {
+  assertName,
   assertProjectName,
   projectNameProblem,
   suggestProjectName,
@@ -64,7 +66,6 @@ const NO_TERMINAL =
   "No terminal for questions: pass --yes to accept defaults (and flags such as --modules or --admin-email for the rest).";
 const LAST_KIT_CREATOR = "0.3.19";
 const FIRST_GATO_VERSION = "0.60.0";
-const FIRST_GATO_MINOR = 60;
 const CANCELLED =
   "Cancelled. Nothing was created. Run npx create-gato-app again to start over.";
 const STOPPED = "Stopped. Nothing was created.";
@@ -120,13 +121,8 @@ function refusalFor(version: string): StopError {
   );
 }
 
-function isBeforeFirstGatoRelease(version: string): boolean {
-  const [major, minor] = version.split(".").map(Number) as [number, number];
-  return major === 0 && minor < FIRST_GATO_MINOR;
-}
-
 function assertSupportedGatoVersion(version: string | null): void {
-  if (version !== null && isBeforeFirstGatoRelease(version)) {
+  if (version !== null && !isAtLeast(version, FIRST_GATO_VERSION)) {
     throw refusalFor(version);
   }
 }
@@ -335,9 +331,7 @@ function repositoryAround(
 }
 
 function nameFrom(repository: EnclosingRepository | null): string | null {
-  return repository === null
-    ? null
-    : suggestProjectName(basename(repository.root));
+  return repository === null ? null : suggestProjectName(repository.name);
 }
 
 async function slugOf(
@@ -360,7 +354,7 @@ async function create(
   const deps: CliDeps = { ...runDeps, ui: withSingleIntro(runDeps.ui) };
   assertSupportedGatoVersion(parsedArgs.gatoVersion);
   if (parsedArgs.name !== null) {
-    assertProjectName(deps.cwd, ".", parsedArgs.name);
+    assertName(parsedArgs.name);
   }
   const args: ProjectArgs = {
     ...parsedArgs,
