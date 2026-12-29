@@ -432,10 +432,10 @@ index 675dc3b..bb187d5 100644
  
  - **Design doc**: [główny dokument projektowy kitu](superpowers/specs/2026-10-26-wa-kit-design.md) z 2026-10-26.
  - **Plan 1**: [plan budowy rdzenia](superpowers/plans/2026-10-26-wa-kit-plan-1-core.md).
-+- **Plan 2**: [plan CLI](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md) z decyzjami D1–D12 zaakceptowanymi przez Jakuba 2026-10-28 (numeracja planu, inna niż w tym rejestrze), oraz plany poprawek po nim: [drobiazgi](superpowers/plans/2026-10-28-wa-kit-cli-drobiazgi.md) i [ograniczenia `wa add`](superpowers/plans/2026-10-28-wa-kit-cli-ograniczenia-add.md).
++- **Plan 2**: [plan CLI](superpowers/plans/2026-10-27-wa-kit-plan-2-cli.md) z decyzjami D1–D12 zaakceptowanymi przez opiekuna projektu 2026-10-28 (numeracja planu, inna niż w tym rejestrze), oraz plany poprawek po nim: [drobiazgi](superpowers/plans/2026-10-28-wa-kit-cli-drobiazgi.md) i [ograniczenia `wa add`](superpowers/plans/2026-10-28-wa-kit-cli-ograniczenia-add.md).
  - **Handoff, ruling**: handoff to notatka przekazania pracy między sesjami. [Handoff planu 1](superpowers/notes/2026-10-26-plan-1-handoff.md) zawiera rulingi R1–R22, czyli decyzje podjęte w trakcie wykonania planu 1. Pozostałe handoffy (z 2026-10-27, godz. 12:09 i 17:05) leżą lokalnie, poza repozytorium.
- - **Spec superadmina**: projekt roli `superadmin` z decyzjami Jakuba 1–4. Plik leży lokalnie w `.superpowers/`, poza repozytorium. Jego treść, sprawdzoną z kodem, opisują wpisy D19–D22 i [04b-superadmin-i-tryb-serwisowy.md](04b-superadmin-i-tryb-serwisowy.md).
- - **Decyzje Jakuba do macierzy dostępu**: odpowiedzi na trzy pytania o dostęp (zapisane w handoffie z 17:05). Śledzonym zapisem są nazwy testów w `src/shared/lib/auth/__tests__/access-matrix.test.ts`, które cytują je jako „decyzja 1”, „decyzja 2” i „decyzja 3”.
+ - **Spec superadmina**: projekt roli `superadmin` z decyzjami opiekuna projektu 1–4. Plik leży lokalnie w `.superpowers/`, poza repozytorium. Jego treść, sprawdzoną z kodem, opisują wpisy D19–D22 i [04b-superadmin-i-tryb-serwisowy.md](04b-superadmin-i-tryb-serwisowy.md).
+ - **Decyzje opiekuna projektu do macierzy dostępu**: odpowiedzi na trzy pytania o dostęp (zapisane w handoffie z 17:05). Śledzonym zapisem są nazwy testów w `src/shared/lib/auth/__tests__/access-matrix.test.ts`, które cytują je jako „decyzja 1”, „decyzja 2” i „decyzja 3”.
 @@ -104,6 +105,15 @@ Pełny słownik jest w [README.md](README.md). W rejestrze najczęściej pojawia
  | [D25](#d25) | Testy adwersarialne | Jakość i proces |
  | [D26](#d26) | Mutation testing i bramka plików krytycznych | Jakość i proces |
@@ -519,7 +519,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D28 · CLI w `kit/cli`, dystrybuowane jako zacommitowany bundel `.wa/bin/wa.mjs` i `git clone` tagu kitu
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzje D1 i D2 planu 2, zaakceptowane 2026-10-28)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzje D1 i D2 planu 2, zaakceptowane 2026-10-28)
 +
 +**Kontekst.** Projekt ma powstawać z kitu jedną komendą i móc później dodawać moduły, a kit nie jest publikowany w żadnym rejestrze paczek ([D01](#d01)). W planie 1 CLI było workspace'em npm (`packages/cli`): główny lockfile i `Dockerfile` zależały od niego, więc projekt bez CLI miałby inny lockfile i nie zbudowałby obrazu Dockera.
 +
@@ -550,7 +550,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D29 · Zależności npm mają właścicieli jak pliki; `package.json` projektu to suma manifestów, a przy konflikcie wygrywa wersja projektu
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D4 planu 2); ostrzeżenie o konflikcie wersji i porównanie per sekcja z planu poprawek po planie 2 (PR #4)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D4 planu 2); ostrzeżenie o konflikcie wersji i porównanie per sekcja z planu poprawek po planie 2 (PR #4)
 +
 +**Kontekst.** Projekt z rdzeniem bez modułów nie powinien instalować zależności modułów, których nie ma, a `wa remove` musi wiedzieć, które pakiety może usunąć z `package.json`.
 +
@@ -576,7 +576,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D30 · Hashe plików w projekcie bez treści regionów; `package.json` i `package-lock.json` są zarządzane
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D5 planu 2)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D5 planu 2)
 +
 +**Kontekst.** `wa remove` ma odmówić usunięcia pliku zmienionego lokalnie, więc projekt musi pamiętać, jak wyglądał każdy skopiowany plik. Część plików zmienia jednak automat: regiony `wa:*` przepisuje `wa generate`, a `package.json` i lockfile zmieniają komendy modułów i `npm install`.
 +
@@ -597,7 +597,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D31 · `wa remove` działa „wszystko albo nic”; lokalne zmiany wymagają `--force`
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D9 planu 2)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D9 planu 2)
 +
 +**Kontekst.** Kod kitu w projekcie jest zwykłym kodem, który projekt może zmieniać ([D01](#d01)). Usunięcie modułu nie może po cichu skasować takich zmian ani zostawić modułu w połowie usuniętego.
 +
@@ -615,7 +615,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D32 · Języki projektu w `.wa/kit.json` i w pliku generowanym `src/i18n/locales.generated.ts`
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D7 planu 2)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D7 planu 2)
 +
 +**Kontekst.** Część projektów potrzebuje tylko polskiego. Lista języków nie może jednak wymagać ręcznej zmiany `src/i18n/config.ts`, bo ten plik należy do rdzenia ([D03](#d03)).
 +
@@ -636,7 +636,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D33 · Baza, migracja i pierwszy admin przy `wa create` są opcjonalne (`--setup`)
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D10 planu 2)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D10 planu 2)
 +
 +**Kontekst.** Uruchomienie Dockera i migracji w trakcie `create` zawodzi, gdy na maszynie dewelopera porty Postgresa albo mailpit są zajęte przez inny projekt.
 +
@@ -654,7 +654,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D34 · Funkcje projektu jako moduły projektu w `projectModules`
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D11 planu 2, ruling R3)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D11 planu 2, ruling R3)
 +
 +**Kontekst.** Funkcja napisana dla jednego klienta potrzebuje wpisu w rejestrze modułów ([D02](#d02)), ale sekcja `modules` w `.wa/kit.json` opisuje kod z kitu: wersje, hashe i to, co mogą zmieniać `wa add`, `wa remove` i przyszłe aktualizacje.
 +
@@ -672,7 +672,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D35 · Placeholdery to dosłowna podmiana napisów w plikach z listy
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D6 planu 2)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D6 planu 2)
 +
 +**Kontekst.** Kit jest działającą aplikacją o nazwie „WA App”, więc jego pliki zawierają tę nazwę, slug `wa-app` i nazwy baz `wa_app`. Projekt ma dostać własne nazwy, a pliki kitu muszą zostać zwykłym, działającym kodem bez składni szablonów.
 +
@@ -690,7 +690,7 @@ index 675dc3b..bb187d5 100644
 +
 +## D36 · Testy rdzenia sprawdzają tylko moduły rdzenia
 +
-+**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** Jakub (decyzja D12 planu 2, ruling R56)
++**Status:** obowiązuje · **Data:** 2026-10-28 · **Kto zdecydował:** opiekun projektu (decyzja D12 planu 2, ruling R56)
 +
 +**Kontekst.** Testy rdzenia porównują rejestr modułów z literałem: macierz dostępu, nawigacja, menu boczne. Gdyby objęły cały rejestr, każda funkcja projektu albo nowy moduł kitu wymagałyby zmiany plików rdzenia, czego zabrania [D03](#d03).
 +

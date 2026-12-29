@@ -112,16 +112,16 @@ A module from `--modules` brings along the modules from the `requires` field of 
 
 ```mermaid
 flowchart TD
-    check["katalog pusty albo nie istnieje<br/>klon ma kit/kit.json"] --> ask["pytania albo wartości domyślne"]
-    ask --> resolve["resolveModules<br/>core + wybrane + wymagane"]
-    resolve --> assemble["składanie: kopiowanie plików z placeholderami,<br/>package.json, .wa/kit.json, wa generate"]
-    assemble -->|"błąd"| discard["usunięcie złożonych plików"]
-    assemble --> env[".env z losowym BETTER_AUTH_SECRET"]
+    check["directory empty or missing<br/>clone has kit/kit.json"] --> ask["questions or default values"]
+    ask --> resolve["resolveModules<br/>core + chosen + required"]
+    resolve --> assemble["assembly: copying files with placeholders,<br/>package.json, .wa/kit.json, wa generate"]
+    assemble -->|"error"| discard["removal of the assembled files"]
+    assemble --> env[".env with a random BETTER_AUTH_SECRET"]
     env --> gitinit["git init"]
     gitinit --> install["npm install"]
-    install --> commit["pierwszy commit"]
-    commit --> setup["--setup: docker compose, migracja, admin:create"]
-    setup --> steps["wypisanie kolejnych kroków"]
+    install --> commit["first commit"]
+    commit --> setup["--setup: docker compose, migration, admin:create"]
+    setup --> steps["printing the next steps"]
 ```
 
 1. **Target directory.** A directory that exists and has any entry (also a hidden file) ends the command with the error `Katalog <ścieżka> istnieje i nie jest pusty`, before any question is asked or any command runs. An empty existing directory is accepted. The check is repeated after the questions, so a file that appears while you answer also stops the command.
