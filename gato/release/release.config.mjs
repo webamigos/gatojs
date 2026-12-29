@@ -1,3 +1,6 @@
+import createPreset from "conventional-changelog-conventionalcommits";
+import { onlyClosingReferences } from "./closing-references.mjs";
+
 export default {
   branches: ["main"],
   repositoryUrl: "git@github.com:webamigos/gatojs.git",
@@ -15,7 +18,13 @@ export default {
     ],
     [
       "@semantic-release/release-notes-generator",
-      { preset: "conventionalcommits" },
+      {
+        preset: "conventionalcommits",
+        // WHY: the preset prints every #n of a commit body after "closes", also without a closing keyword.
+        writerOpts: {
+          transform: onlyClosingReferences(createPreset().writer.transform),
+        },
+      },
     ],
     [
       "@semantic-release/exec",

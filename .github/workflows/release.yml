@@ -75,6 +75,15 @@ jobs:
             echo "version=$after" >> "$GITHUB_OUTPUT"
           fi
 
+      # WHY: a failed body must not stop the image publish.
+      - name: Release body
+        if: steps.released.outputs.version != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.released.outputs.version }}
+        run: node scripts/gato/release-body-cli.ts "v$VERSION" --apply
+
   image:
     name: Publish the release image
     needs: release
