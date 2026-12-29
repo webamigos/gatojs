@@ -56,7 +56,7 @@ function subscriberOf(name: string): Subscriber | undefined {
   ];
 }
 
-function userEvent(name: string, payload: unknown): UserDomainEvent {
+function userEvent(name: string, payload: object): UserDomainEvent {
   return {
     id: "event-1",
     occurredAt: "2027-01-15T10:00:00.000Z",
