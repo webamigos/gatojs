@@ -27,7 +27,7 @@ The other customizations named in the request (own role or permission in `organi
 - B. Add `clearProjectEnv()` to `admin-import-users.test.ts` only. Smallest diff, but the next test that forgets the call breaks projects again.
 - C. Make the env check accept a disabled module's transport in tests. Rejected: it weakens a production check for a test concern.
 
-Limit of A: a variable the project sets in the shell or in CI secrets (not in an env file) still reaches GatoJS tests.
+Limits of A: a variable the project sets only in the shell or in CI secrets (no env file declares it) still reaches GatoJS tests; a variable an env file declares is removed whatever its source, also when the shell exported it too.
 
 ## Waves
 
