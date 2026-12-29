@@ -2,7 +2,7 @@
 
 Source: an automated review of `webamigos/gatojs-examples` PR #9 (a project updated to GatoJS 0.160.0). The files it commented on are GatoJS files, so the fixes go here. Base: `main` at `186f85c78` (`core` 0.112.0, `workflows` 0.8.0). Task mode: strict (`npm run task:mode`). One task, one PR.
 
-Integration branch: none. Status: proposed. Branch: `fix/review-findings-0-160`. Versions: `core` 0.112.1, `workflows` 0.8.1.
+Integration branch: none. Status: proposed. Branch: `fix/review-findings-0-160`. Versions: `core` 0.112.1, `workflows` 0.8.1, `uploads` 0.15.1 (an import test of uploads changes in review round 1).
 
 ## Verified current state
 
