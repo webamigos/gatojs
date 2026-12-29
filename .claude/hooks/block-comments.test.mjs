@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import process from "node:process";
 import { URL, fileURLToPath } from "node:url";
@@ -451,3 +451,54 @@ for (const subfolder of ["", "e2e", "e2e/"]) {
       assert.equal(result.stderr, "");
     }));
 }
+
+const writeThroughSymlink = ({ dir, link, target }) => {
+  mkdirSync(join(dir, dirname(target)), { recursive: true });
+  mkdirSync(join(dir, dirname(link)), { recursive: true });
+  writeFileSync(join(dir, target), "export const a = 1;\n");
+  symlinkSync(
+    relative(dirname(join(dir, link)), join(dir, target)),
+    join(dir, link),
+  );
+  return runBlockComments({
+    stdin: JSON.stringify({
+      tool_name: "Write",
+      tool_input: {
+        file_path: join(dir, link),
+        content: "// note\nexport const a = 1;\n",
+      },
+      cwd: dir,
+    }),
+    cwd: dir,
+  });
+};
+
+test(
+  "the CLI blocks a comment written to a text path that is a symlink to a .ts file",
+  skipOnWindows,
+  () =>
+    withTempDirs(({ inputDir }) => {
+      const result = writeThroughSymlink({
+        dir: inputDir,
+        link: "notes/a.txt",
+        target: "src/a.ts",
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /^Blocked: this edit adds code comments\./);
+    }),
+);
+
+test(
+  "the CLI blocks a comment written to an exempt path that is a symlink to a non-exempt file",
+  skipOnWindows,
+  () =>
+    withTempDirs(({ inputDir }) => {
+      const result = writeThroughSymlink({
+        dir: inputDir,
+        link: "src/components/ui/a.ts",
+        target: "src/lib/a.ts",
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /^Blocked: this edit adds code comments\./);
+    }),
+);

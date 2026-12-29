@@ -623,7 +623,7 @@ test(
     }),
 );
 
-for (const subfolder of ["", "e2e", "e2e/"]) {
+for (const subfolder of ["", "e2e", "e2e/", "e2e/fixtures"]) {
   test(`the CLI allows silently an empty file path in the implement phase with the input cwd "<folder>/${subfolder}"`, () =>
     withProjectDir((dir) => {
       enterImplementPhase(dir, NEW_PHASE);
@@ -635,3 +635,27 @@ for (const subfolder of ["", "e2e", "e2e/"]) {
       assert.equal(result.stderr.toString(), "");
     }));
 }
+
+test(
+  "the CLI blocks an edit of a production path that is a symlink to a test file",
+  {
+    skip:
+      process.platform === "win32" && "symlinks need extra rights on Windows",
+  },
+  () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      mkdirSync(join(dir, "src", "x", "__tests__"), { recursive: true });
+      writeFileSync(
+        join(dir, "src", "x", "__tests__", "a.test.ts"),
+        "export {};\n",
+      );
+      symlinkSync(
+        join("__tests__", "a.test.ts"),
+        join(dir, "src", "x", "lib.ts"),
+      );
+      const blocked = runInProject(dir, "src/x/lib.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);

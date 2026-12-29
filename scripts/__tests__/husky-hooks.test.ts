@@ -218,3 +218,34 @@ describe("the shipped commit-msg hook", () => {
     TIMEOUT,
   );
 });
+
+describe("the shipped commit-msg hook in a linked worktree", () => {
+  it(
+    "passes a POSIX absolute message path to commitlint unchanged",
+    () => {
+      const frontend = path.join(repo, "frontend");
+      const message = `${repo}/.git/worktrees/wt/COMMIT_EDITMSG`;
+      write(
+        path.join(frontend, ".husky/commit-msg"),
+        fs.readFileSync(path.join(repoRoot, ".husky/commit-msg"), "utf8"),
+      );
+      write(
+        path.join(frontend, "package.json"),
+        '{"name":"app","private":true}\n',
+      );
+      fakeBin(frontend, "commitlint", 0);
+
+      const result = spawnSync(
+        "sh",
+        [path.join(frontend, ".husky/commit-msg"), message],
+        { cwd: repo, encoding: "utf8", env: cleanEnv(), timeout: TIMEOUT },
+      );
+
+      expect(result.status).toBe(0);
+      expect(calls()).toEqual([
+        { name: "commitlint", cwd: frontend, args: `--edit ${message}` },
+      ]);
+    },
+    TIMEOUT,
+  );
+});

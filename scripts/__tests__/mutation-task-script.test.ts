@@ -811,6 +811,37 @@ describe("mutation-task script with an integration Stryker config", () => {
   );
 
   it(
+    "keeps the unit Vitest config when the Stryker config names an empty Vitest config file",
+    () => {
+      write(
+        "stryker.empty-vitest.config.json",
+        JSON.stringify({
+          testRunner: "vitest",
+          vitest: { configFile: "" },
+          checkers: ["typescript"],
+          incremental: true,
+          mutate: ["scripts/lib/**/*.ts"],
+          ignorePatterns: ["reports", "node_modules"],
+          timeoutMS: 15000,
+        }),
+      );
+
+      const result = run(
+        "scripts/lib/x.ts",
+        "--dry-print",
+        "--config",
+        "stryker.empty-vitest.config.json",
+      );
+
+      expect(result.status).toBe(0);
+      expect(relatedConfig()).toContain(
+        'import base from "../../vitest.config";',
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
     "keeps the unit Vitest config without --config",
     () => {
       const result = run("scripts/lib/x.ts", "--dry-print");

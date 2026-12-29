@@ -1335,3 +1335,16 @@ for (const subfolder of ["", "e2e", "e2e/", "src/shared/lib"]) {
       );
     }));
 }
+
+test("the CLI judges a relative path against the process folder when the input cwd is not a string", () =>
+  withProject(state, ({ project }) => {
+    assertBlocked(
+      runHook({
+        sessionDir: project,
+        cwd: 42,
+        spawnCwd: project,
+        filePath: "src/shared/lib/audit.ts",
+      }),
+      AUDIT_MESSAGE,
+    );
+  }));

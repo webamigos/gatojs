@@ -299,3 +299,29 @@ describe("scripts/install-git-hooks.mjs without husky", () => {
     TIMEOUT,
   );
 });
+
+describe("scripts/install-git-hooks.mjs when Husky cannot install", () => {
+  it(
+    "exits non-zero when frontend/.husky is a regular file",
+    () => {
+      const repo = path.join(root, "repo");
+      const frontend = path.join(repo, "frontend");
+      fs.mkdirSync(frontend, { recursive: true });
+      expect(git(repo, "init", "-q").status).toBe(0);
+      fs.writeFileSync(path.join(frontend, ".husky"), "not a folder\n");
+      fs.writeFileSync(
+        path.join(frontend, "package.json"),
+        '{"name":"app","private":true}\n',
+      );
+      fs.symlinkSync(
+        path.join(repoRoot, "node_modules"),
+        path.join(frontend, "node_modules"),
+      );
+
+      const result = install(frontend);
+
+      expect(result.status).not.toBe(0);
+    },
+    TIMEOUT,
+  );
+});
