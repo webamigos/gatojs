@@ -13,7 +13,10 @@ vi.mock("@/gato.config", async () => {
 vi.mock("@/server-registry.generated", async () => {
   const { requestsRegistry } =
     await import("../../__tests__/requests-module-fixture");
-  return requestsRegistry();
+  return {
+    ...requestsRegistry(),
+    ...(await import("@/test/message-registry")).messageRegistry(),
+  };
 });
 vi.mock("@/modules.data.generated", async () => {
   const { paidInvoiceModules } =

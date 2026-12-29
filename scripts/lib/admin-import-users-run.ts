@@ -92,7 +92,7 @@ async function readActor(
 // WHY: the message of the first error can quote the person, so only its name is kept, without a cause.
 function stoppedAt(row: number, error: unknown): ImportCommandError {
   return new ImportCommandError(
-    `The import stopped at row ${row}: ${importErrorName(error)}. The people of the rows before it are saved. Correct the cause and do a dry run of the same file: it lists a person who was left without a membership, and --add-memberships finishes that person.`,
+    `The import stopped at row ${row}: ${importErrorName(error, {})}. The people of the rows before it are saved. Correct the cause and do a dry run of the same file: it lists a person who was left without a membership, and --add-memberships finishes that person.`,
   );
 }
 

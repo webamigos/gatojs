@@ -308,3 +308,242 @@ test(
       );
     }),
 );
+
+const withRealRoot = (run) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "project relative ")));
+  try {
+    run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const skipOnWindows = {
+  skip: process.platform === "win32" && "symlinks need extra rights on Windows",
+};
+
+test("the module exports projectRelativePath as a function", () => {
+  assert.equal(typeof projectDir.projectRelativePath, "function");
+});
+
+test("projectRelativePath gives the path relative to the project that holds .gato/state.json, not to the fallback folder", () =>
+  withRealRoot((root) => {
+    writeFile(root, "generated/app/.gato/state.json", STATE);
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/app/src/a.ts"),
+        root,
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives the path relative to the project below the git root, not to the git root", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/generated/app/.gato/state.json", STATE);
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "repo/generated/app/src/a.ts"),
+        join(root, "repo"),
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives the path relative to the git root when no project holds the file", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "generated", "app", ".git"), { recursive: true });
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/app/src/a.ts"),
+        root,
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives the path relative to the fallback folder without a project and a git root", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "generated", "app"), { recursive: true });
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/app/src/a.ts"),
+        join(root, "generated/app"),
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives only the file name of a path outside its root", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "app"), { recursive: true });
+    mkdirSync(join(root, "generated"), { recursive: true });
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/x.ts"),
+        join(root, "app"),
+      ),
+      "x.ts",
+    );
+  }));
+
+test(
+  "projectRelativePath keeps the name of a symlink instead of its target",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "generated/app/.gato/state.json", STATE);
+      writeFile(root, "generated/app/src/components/ui/a.ts", "export {};\n");
+      symlinkSync(
+        join("components", "ui", "a.ts"),
+        join(root, "generated/app/src/link.ts"),
+      );
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "generated/app/src/link.ts"),
+          root,
+        ),
+        "src/link.ts",
+      );
+    }),
+);
+
+test(
+  "projectRelativePath gives the same path through a folder symlink as through the real folder",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "real/generated/app/.gato/state.json", STATE);
+      writeFile(root, "real/plain/src/a.ts", "export {};\n");
+      symlinkSync(join(root, "real"), join(root, "link"), "junction");
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "link/generated/app/src/a.ts"),
+          join(root, "real"),
+        ),
+        "src/a.ts",
+      );
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "link/plain/src/a.ts"),
+          join(root, "real/plain"),
+        ),
+        "src/a.ts",
+      );
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "real/plain/src/a.ts"),
+          join(root, "link/plain"),
+        ),
+        "src/a.ts",
+      );
+    }),
+);
+
+test("the module exports projectRelativePaths and pathsInside as functions", () => {
+  assert.equal(typeof projectDir.projectRelativePaths, "function");
+  assert.equal(typeof projectDir.pathsInside, "function");
+});
+
+test(
+  "projectRelativePaths gives the typed form and the real form of a path through a folder symlink inside the project",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "p/.gato/state.json", STATE);
+      mkdirSync(join(root, "p", "src", "real-dir"), { recursive: true });
+      symlinkSync("real-dir", join(root, "p", "src", "link-dir"), "junction");
+      assert.deepEqual(
+        projectDir.projectRelativePaths(
+          join(root, "p/src/link-dir/a.ts"),
+          root,
+        ),
+        ["src/link-dir/a.ts", "src/real-dir/a.ts"],
+      );
+    }),
+);
+
+test(
+  "projectRelativePaths gives the same project-relative path in both forms through a symlink to the project folder",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "p/.gato/state.json", STATE);
+      mkdirSync(join(root, "p", "src"), { recursive: true });
+      symlinkSync(join(root, "p"), join(root, "alias"), "junction");
+      assert.deepEqual(
+        projectDir.projectRelativePaths(join(root, "alias/src/a.ts"), root),
+        ["src/a.ts", "src/a.ts"],
+      );
+    }),
+);
+
+test("projectRelativePaths gives the path relative to a nested .git below __tests__ in both forms", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "p", ".git"), { recursive: true });
+    mkdirSync(join(root, "p", "src", "__tests__", "repo", ".git"), {
+      recursive: true,
+    });
+    assert.deepEqual(
+      projectDir.projectRelativePaths(
+        join(root, "p/src/__tests__/repo/h.ts"),
+        root,
+      ),
+      ["h.ts", "h.ts"],
+    );
+  }));
+
+test("pathsInside gives the path relative to the folder even when a nested .git lies between them", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "p", ".git"), { recursive: true });
+    mkdirSync(join(root, "p", "src", "__tests__", "repo", ".git"), {
+      recursive: true,
+    });
+    const forms = projectDir.pathsInside(
+      join(root, "p"),
+      join(root, "p/src/__tests__/repo/h.ts"),
+    );
+    assert.ok(forms.includes("src/__tests__/repo/h.ts"), String(forms));
+  }));
+
+test("pathsInside gives no form for a path outside the folder", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "p"), { recursive: true });
+    mkdirSync(join(root, "q"), { recursive: true });
+    assert.deepEqual(
+      projectDir.pathsInside(join(root, "p"), join(root, "q/a.ts")),
+      [],
+    );
+  }));
+
+test(
+  "pathsInside gives the path relative to a folder reached through a folder symlink",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      mkdirSync(join(root, "p", "src", "__tests__"), { recursive: true });
+      symlinkSync(join(root, "p"), join(root, "alias"), "junction");
+      const forms = projectDir.pathsInside(
+        join(root, "alias"),
+        join(root, "p/src/__tests__/a.ts"),
+      );
+      assert.ok(forms.includes("src/__tests__/a.ts"), String(forms));
+    }),
+);
+
+test(
+  "pathsInside gives the typed and the real form of a path through a folder symlink inside the folder",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      mkdirSync(join(root, "p", "src", "__tests__"), { recursive: true });
+      symlinkSync("__tests__", join(root, "p", "src", "link"), "junction");
+      const forms = projectDir.pathsInside(
+        join(root, "p"),
+        join(root, "p/src/link/a.ts"),
+      );
+      assert.ok(forms.includes("src/link/a.ts"), String(forms));
+      assert.ok(forms.includes("src/__tests__/a.ts"), String(forms));
+    }),
+);

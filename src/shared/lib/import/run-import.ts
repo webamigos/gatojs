@@ -1,3 +1,5 @@
+import { defaultLocale } from "@/i18n/config";
+import { loadMessages } from "@/i18n/load-messages";
 import { gatoConfig } from "@/server-registry.generated";
 import { isSuspended } from "@/shared/lib/auth/account-status";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
@@ -180,6 +182,7 @@ async function writeUntilFailure(
   rows: readonly CheckedRow[],
   report: ImportReport,
   write: (row: CheckedRow) => Promise<ImportRowResult>,
+  messages: Record<string, unknown>,
 ): Promise<ImportFailure | null> {
   for (const row of rows) {
     try {
@@ -189,7 +192,7 @@ async function writeUntilFailure(
         step: row.step.name,
         row: row.row,
         sourceId: row.sourceId,
-        error: importErrorName(error),
+        error: importErrorName(error, messages),
       };
     }
   }
@@ -201,12 +204,18 @@ async function rehearse(
   report: ImportReport,
   write: WriteRow,
   timeout: number,
+  messages: Record<string, unknown>,
 ): Promise<ImportFailure | null> {
   try {
     return await prisma.$transaction(
       async (tx) => {
         throw new DryRunEnd(
-          await writeUntilFailure(rows, report, (row) => write(tx, row)),
+          await writeUntilFailure(
+            rows,
+            report,
+            (row) => write(tx, row),
+            messages,
+          ),
         );
       },
       { timeout },
@@ -257,6 +266,7 @@ export async function runImport(
   if (problems.length > 0) {
     return report;
   }
+  const messages = await loadMessages(defaultLocale);
 
   const job = jobContext(input, timezone);
   const ctx = stepContext(definition.key, input, job, report);
@@ -270,9 +280,12 @@ export async function runImport(
     runInJobScope(() =>
       runInImportScope({ dryRun }, async (scope) => {
         const failure = dryRun
-          ? await rehearse(rows, report, write, timeoutMs)
-          : await writeUntilFailure(rows, report, (row) =>
-              saveRow(row, scope, write, timeoutMs),
+          ? await rehearse(rows, report, write, timeoutMs, messages)
+          : await writeUntilFailure(
+              rows,
+              report,
+              (row) => saveRow(row, scope, write, timeoutMs),
+              messages,
             );
         const { eventsDropped, auditDropped } = scope;
         return { ...report, failure, eventsDropped, auditDropped };

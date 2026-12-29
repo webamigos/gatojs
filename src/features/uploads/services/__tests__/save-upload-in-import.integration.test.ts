@@ -15,7 +15,10 @@ vi.mock("@/gato.config", () => ({
 vi.mock("@/server-registry.generated", async () => {
   const { recordingUploadsRegistry } =
     await import("./server-upload-registry.fixture");
-  return recordingUploadsRegistry();
+  return {
+    ...recordingUploadsRegistry(),
+    ...(await import("@/test/message-registry")).messageRegistry(),
+  };
 });
 vi.mock("@/modules.data.generated", async (importOriginal) => {
   const { withTestPurposes } = await import("./server-upload-registry.fixture");

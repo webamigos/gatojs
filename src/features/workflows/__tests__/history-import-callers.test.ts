@@ -2,85 +2,20 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolvedPath } from "../../../../scripts/lib/architecture/import-specifiers";
 import {
-  listFiles,
-  readRepoFile,
-} from "../../../../scripts/lib/architecture/repo-files";
+  forbiddenCallers,
+  type GuardedEntry,
+} from "../../../../scripts/lib/architecture/entry-callers";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../../..");
-const ENTRY = "src/features/workflows/import";
-const ENTRY_FILE = `${ENTRY}.ts`;
-const IMPORT_MODULES = [
-  ENTRY,
-  "src/features/workflows/services/import-status-history",
-];
-const APP_DIRECTORY = "src/app/";
-const DIRECTIVES = ["use server", "use client"];
-const SOURCE_FILE = /\.tsx?$/;
-const TEST_FILE = /(\/__tests__\/|\.(test|spec)\.tsx?$)/;
-
-interface Use {
-  specifier: string;
-  passesOn: boolean;
-}
-
-function specifierOf(node: ts.Expression | undefined): string {
-  return node !== undefined && ts.isStringLiteralLike(node) ? node.text : "";
-}
-
-function importIn(node: ts.Node): Use | undefined {
-  if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) {
-    return { specifier: specifierOf(node.moduleSpecifier), passesOn: false };
-  }
-  if (ts.isExportDeclaration(node) && !node.isTypeOnly) {
-    return { specifier: specifierOf(node.moduleSpecifier), passesOn: true };
-  }
-  const isDynamic =
-    ts.isCallExpression(node) &&
-    node.expression.kind === ts.SyntaxKind.ImportKeyword;
-  return isDynamic
-    ? { specifier: specifierOf(node.arguments[0]), passesOn: false }
-    : undefined;
-}
-
-function isDirective(node: ts.Node): boolean {
-  return (
-    ts.isExpressionStatement(node) &&
-    ts.isStringLiteral(node.expression) &&
-    DIRECTIVES.includes(node.expression.text)
-  );
-}
-
-function isForbidden(file: string, source: string): boolean {
-  const uses: Use[] = [];
-  let isClosed = file.startsWith(APP_DIRECTORY);
-  const visit = (node: ts.Node): void => {
-    isClosed ||= isDirective(node);
-    const found = importIn(node);
-    if (found !== undefined) {
-      uses.push(found);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false));
-  return uses.some(
-    ({ specifier, passesOn }) =>
-      (isClosed || passesOn) &&
-      IMPORT_MODULES.includes(resolvedPath(file, specifier) ?? ""),
-  );
-}
-
-function forbiddenCallers(root: string): string[] {
-  return listFiles(
-    root,
-    "src",
-    (file) =>
-      SOURCE_FILE.test(file) && !TEST_FILE.test(file) && file !== ENTRY_FILE,
-  ).filter((file) => isForbidden(file, readRepoFile(root, file)));
-}
+const ENTRY: GuardedEntry = {
+  entryFile: "src/features/workflows/import.ts",
+  modules: [
+    "src/features/workflows/import",
+    "src/features/workflows/services/import-status-history",
+  ],
+};
 
 const IMPORT =
   'import { importStatusHistory } from "@/features/workflows/import";\n';
@@ -141,10 +76,35 @@ describe("the check of who imports the history import", () => {
       "src/features/invoices/services/history.ts",
       'export { importStatusHistory } from "@/features/workflows/import";\n',
     ],
+    [
+      "a file of the app that imports a type and the function in one declaration",
+      "src/app/x/page.ts",
+      'import { type ImportedChange, importStatusHistory } from "@/features/workflows/import";\n',
+    ],
+    [
+      "a file that imports it and exports it again",
+      "src/features/invoices/services/history.ts",
+      `${IMPORT}export { importStatusHistory };\n`,
+    ],
+    [
+      "a file that imports it and exports it again under another name",
+      "src/features/invoices/services/history.ts",
+      `${IMPORT}export { importStatusHistory as run };\n`,
+    ],
+    [
+      "a file that imports it under another name and exports that name",
+      "src/features/invoices/services/history.ts",
+      'import { importStatusHistory as run } from "@/features/workflows/import";\nexport { run };\n',
+    ],
+    [
+      "a file that imports the whole entry and exports it again",
+      "src/features/invoices/services/history.ts",
+      'import * as history from "@/features/workflows/import";\nexport { history };\n',
+    ],
   ])("names %s", (_what, file, source) => {
     write(file, source);
 
-    expect(forbiddenCallers(root)).toEqual([file]);
+    expect(forbiddenCallers(root, ENTRY)).toEqual([file]);
   });
 
   it.each([
@@ -161,19 +121,105 @@ describe("the check of who imports the history import", () => {
       '"use server";\nimport { runTransition } from "@/features/workflows/api";\n',
     ],
     ["a test", "src/app/api/import/__tests__/route.test.ts", IMPORT],
+    [
+      "a file of the app that imports only a type by a type specifier",
+      "src/app/x/page.ts",
+      'import { type ImportedChange } from "@/features/workflows/import";\n',
+    ],
+    [
+      "a file that passes on only a type by a type specifier",
+      "src/features/invoices/services/history.ts",
+      'export { type ImportedChange } from "@/features/workflows/import";\n',
+    ],
+    [
+      "a file that imports it and exports it again only as a type",
+      "src/features/invoices/services/history.ts",
+      `${IMPORT}export { type importStatusHistory };\n`,
+    ],
+    [
+      "a file that imports it and exports something else",
+      "src/features/invoices/services/history.ts",
+      `${IMPORT}const other = 1;\nexport { other };\n`,
+    ],
   ])("accepts %s", (_what, file, source) => {
     write(file, source);
 
-    expect(forbiddenCallers(root)).toEqual([]);
+    expect(forbiddenCallers(root, ENTRY)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a file that imports the default export and exports it again",
+      "src/features/invoices/services/history.ts",
+      'import history from "@/features/workflows/import";\nexport { history };\n',
+    ],
+    [
+      "a file of the app that imports the default export next to a type",
+      "src/app/x/page.ts",
+      'import history, { type ImportedChange } from "@/features/workflows/import";\n',
+    ],
+    [
+      "a file of the app with an empty import of the entry",
+      "src/app/x/page.ts",
+      'import {} from "@/features/workflows/import";\n',
+    ],
+  ])("names %s", (_what, file, source) => {
+    write(file, source);
+
+    expect(forbiddenCallers(root, ENTRY)).toEqual([file]);
+  });
+
+  it.each([
+    [
+      "a file that passes on only a type by a type-only export",
+      "src/features/invoices/services/history.ts",
+      'export type { ImportedChange } from "@/features/workflows/import";\n',
+    ],
+    [
+      "a file that imports it and exports it again by a type-only export",
+      "src/features/invoices/services/history.ts",
+      `${IMPORT}export type { importStatusHistory };\n`,
+    ],
+    [
+      "a feature file without a directive that imports the entry for its side effects",
+      "src/features/invoices/services/history.ts",
+      'import "@/features/workflows/import";\n',
+    ],
+    [
+      "a feature file without a directive that loads the entry later",
+      "src/features/invoices/services/history.ts",
+      'export const f = () => import("@/features/workflows/import");\n',
+    ],
+    [
+      "a file of the app that passes the path to a function other than import",
+      "src/app/x/page.ts",
+      'const x = load("@/features/workflows/import");\n',
+    ],
+    [
+      "a script outside src with a server directive",
+      "scripts/x.ts",
+      `"use server";\n${IMPORT}`,
+    ],
+    ["a test next to a page", "src/app/x/page.test.ts", IMPORT],
+    ["a backup that is not a source file", "src/app/x/page.ts.bak", IMPORT],
+    [
+      "a file of the app that loads a module named by a variable",
+      "src/app/x/page.ts",
+      'const name = "x";\nexport const f = () => import(name);\n',
+    ],
+  ])("accepts %s", (_what, file, source) => {
+    write(file, source);
+
+    expect(forbiddenCallers(root, ENTRY)).toEqual([]);
   });
 });
 
 describe("the import of a history in this project", () => {
   it("has its own entry", () => {
-    expect(fs.existsSync(path.join(repoRoot, ENTRY_FILE))).toBe(true);
+    expect(fs.existsSync(path.join(repoRoot, ENTRY.entryFile))).toBe(true);
   });
 
   it("is used by no server action, route, page or client component, and is not passed on", () => {
-    expect(forbiddenCallers(repoRoot)).toEqual([]);
+    expect(forbiddenCallers(repoRoot, ENTRY)).toEqual([]);
   });
 });

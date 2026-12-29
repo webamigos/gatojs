@@ -47,5 +47,5 @@ export function importErrorMessage(error: unknown): string {
   return error instanceof ImportRefusedError ||
     error instanceof ImportCommandError
     ? error.message
-    : `The import failed: ${importErrorName(error)}`;
+    : `The import failed: ${importErrorName(error, {})}`;
 }

@@ -1177,10 +1177,21 @@ describe("resendInvitationCommand: with one organization only a global admin may
 
   it("an owner without a global role is denied before the invitation is read", async () => {
     const id = addInvitation();
+    const readBeforeCheck = new Error("read before the permission check");
+    const { invitation } = database.prisma;
+    for (const method of [
+      "findFirst",
+      "findUnique",
+      "findFirstOrThrow",
+      "findUniqueOrThrow",
+      "findMany",
+      "update",
+      "updateMany",
+    ] as const) {
+      invitation[method].mockRejectedValue(readBeforeCheck);
+    }
 
     expect(await resendInvitationCommand({ invitationId: id })).toEqual(DENIED);
-    expect(database.prisma.invitation.findFirst).not.toHaveBeenCalled();
-    expect(database.prisma.invitation.updateMany).not.toHaveBeenCalled();
   });
 
   it("an owner without a global role gets the same denial for an id that does not exist", async () => {
