@@ -2,6 +2,7 @@ import { planRootWorkflows } from "../generate/root-workflows.js";
 import { checkRepositoryPath } from "../manifest/repository-path.js";
 import { readState } from "../manifest/state.js";
 import { repositoryLocation, type GitRunner } from "../process/git.js";
+import { gitHooksLines, gitHooksState } from "../process/git-hooks.js";
 
 type LayoutReport = { lines: string[]; exitCode: 0 | 1 };
 
@@ -53,8 +54,12 @@ export async function repositoryLayoutReport(input: {
     (path) =>
       `Root workflow ${path} is not written by GatoJS; npx gato generate leaves it alone`,
   );
+  const hooks = gitHooksLines(
+    await gitHooksState({ root: check.root, repositoryPath, runGit }),
+    repositoryPath,
+  );
   return {
-    lines: [...outOfDate, ...skipped],
+    lines: [...outOfDate, ...skipped, ...hooks],
     exitCode: outOfDate.length > 0 ? 1 : 0,
   };
 }

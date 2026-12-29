@@ -1,7 +1,7 @@
 import { repositoryLocation, type GitRunner } from "../process/git.js";
 
 export type RepositoryPathCheck =
-  | { kind: "match"; repositoryPath: string }
+  | { kind: "match"; repositoryPath: string; root: string }
   | { kind: "mismatch"; message: string }
   | { kind: "no-repository"; message: string };
 
@@ -39,5 +39,5 @@ export async function checkRepositoryPath(input: {
       message: `repositoryPath is "${repositoryPath}", but the project is ${actualPlace(location.prefix)}. ${RUN_SUBFOLDER}`,
     };
   }
-  return { kind: "match", repositoryPath };
+  return { kind: "match", repositoryPath, root: location.root };
 }

@@ -141,7 +141,7 @@ function filterTrigger(
     }
     return;
   }
-  if (!trigger.has(PATHS) && trigger.has(PATHS_IGNORE)) {
+  if (!trigger.has(PATHS) && isSeq(trigger.get(PATHS_IGNORE, true))) {
     replaceIgnoredPaths(document, trigger, repositoryPath);
     return;
   }

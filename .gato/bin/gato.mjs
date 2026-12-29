@@ -30340,7 +30340,7 @@ async function checkRepositoryPath(input2) {
       message: `repositoryPath is "${repositoryPath}", but the project is ${actualPlace(location.prefix)}. ${RUN_SUBFOLDER}`
     };
   }
-  return { kind: "match", repositoryPath };
+  return { kind: "match", repositoryPath, root: location.root };
 }
 
 // src/generate/root-workflows.ts
@@ -30427,7 +30427,7 @@ function filterTrigger(document, pair, repositoryPath) {
     }
     return;
   }
-  if (!trigger.has(PATHS) && trigger.has(PATHS_IGNORE)) {
+  if (!trigger.has(PATHS) && (0, import_yaml.isSeq)(trigger.get(PATHS_IGNORE, true))) {
     replaceIgnoredPaths(document, trigger, repositoryPath);
     return;
   }
@@ -32413,6 +32413,36 @@ function localCliLines(input2) {
 // src/doctor/mode.ts
 var FILE_PROTECTION_MODE = "block";
 
+// src/process/git-hooks.ts
+async function gitHooksState(input2) {
+  const { exitCode, stdout } = await input2.runGit(
+    ["config", "--local", "core.hooksPath"],
+    input2.root
+  );
+  const hooksPath = exitCode === 0 ? stdout.trim() : "";
+  if (hooksPath === "") {
+    return { kind: "unset" };
+  }
+  if (hooksPath === `${input2.repositoryPath}/.husky/_`) {
+    return { kind: "installed" };
+  }
+  return { kind: "other", hooksPath };
+}
+function gitHooksNotInstalledLine(repositoryPath) {
+  return `Git hooks are not installed in the repository: run npm run prepare in ${repositoryPath}/.`;
+}
+function gitHooksLines(state, repositoryPath) {
+  if (state.kind === "unset") {
+    return [gitHooksNotInstalledLine(repositoryPath)];
+  }
+  if (state.kind === "other") {
+    return [
+      `Git hooks of ${repositoryPath}/ do not run: core.hooksPath of the repository is "${state.hooksPath}". One repository runs the git hooks of one project.`
+    ];
+  }
+  return [];
+}
+
 // src/doctor/repository-layout.ts
 async function subfolderWithoutPath(projectDir2, runGit) {
   const location = await repositoryLocation(projectDir2, runGit);
@@ -32454,8 +32484,12 @@ async function repositoryLayoutReport(input2) {
   const skipped = plan.skipped.map(
     (path2) => `Root workflow ${path2} is not written by GatoJS; npx gato generate leaves it alone`
   );
+  const hooks = gitHooksLines(
+    await gitHooksState({ root: check3.root, repositoryPath, runGit }),
+    repositoryPath
+  );
   return {
-    lines: [...outOfDate, ...skipped],
+    lines: [...outOfDate, ...skipped, ...hooks],
     exitCode: outOfDate.length > 0 ? 1 : 0
   };
 }
@@ -37031,13 +37065,6 @@ function rootSettingsBlock(repositoryPath) {
     2
   );
 }
-async function gitHooksInstalled(root, repositoryPath, runGit) {
-  const { exitCode, stdout } = await runGit(
-    ["config", "--local", "core.hooksPath"],
-    root
-  );
-  return exitCode === 0 && stdout.trim() === `${repositoryPath}/.husky/_`;
-}
 async function subfolder(input2) {
   const { projectDir: projectDir2, log, runGit } = input2;
   const state = await readState(projectDir2);
@@ -37080,10 +37107,13 @@ async function subfolder(input2) {
     `A session started in the repository root reads only ${upToRepositoryRoot(repositoryPath)}/.claude/settings.json. Add these hooks to it:`
   );
   log(rootSettingsBlock(repositoryPath));
-  if (!await gitHooksInstalled(location.root, repositoryPath, runGit)) {
-    log(
-      `Git hooks are not installed in the repository: run npm run prepare in ${repositoryPath}/.`
-    );
+  const hooks = await gitHooksState({
+    root: location.root,
+    repositoryPath,
+    runGit
+  });
+  if (hooks.kind !== "installed") {
+    log(gitHooksNotInstalledLine(repositoryPath));
   }
   return 0;
 }

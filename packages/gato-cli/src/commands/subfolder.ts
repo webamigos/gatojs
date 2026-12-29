@@ -7,6 +7,10 @@ import {
 import { upToRepositoryRoot } from "../manifest/repository-path.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import { repositoryLocation, type GitRunner } from "../process/git.js";
+import {
+  gitHooksNotInstalledLine,
+  gitHooksState,
+} from "../process/git-hooks.js";
 
 function command(text: string): { type: "command"; command: string } {
   return { type: "command", command: text };
@@ -39,18 +43,6 @@ export function rootSettingsBlock(repositoryPath: string): string {
     null,
     2,
   );
-}
-
-async function gitHooksInstalled(
-  root: string,
-  repositoryPath: string,
-  runGit: GitRunner,
-): Promise<boolean> {
-  const { exitCode, stdout } = await runGit(
-    ["config", "--local", "core.hooksPath"],
-    root,
-  );
-  return exitCode === 0 && stdout.trim() === `${repositoryPath}/.husky/_`;
 }
 
 export async function subfolder(input: {
@@ -99,10 +91,13 @@ export async function subfolder(input: {
     `A session started in the repository root reads only ${upToRepositoryRoot(repositoryPath)}/.claude/settings.json. Add these hooks to it:`,
   );
   log(rootSettingsBlock(repositoryPath));
-  if (!(await gitHooksInstalled(location.root, repositoryPath, runGit))) {
-    log(
-      `Git hooks are not installed in the repository: run npm run prepare in ${repositoryPath}/.`,
-    );
+  const hooks = await gitHooksState({
+    root: location.root,
+    repositoryPath,
+    runGit,
+  });
+  if (hooks.kind !== "installed") {
+    log(gitHooksNotInstalledLine(repositoryPath));
   }
   return 0;
 }
