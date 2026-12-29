@@ -95,6 +95,36 @@ TypeScript (Stryker):
 - M3. `forbiddenCallers`: specifier-level `isTypeOnly` ignored (B14, B15) or applied to the whole declaration (B16); local export not traced (B17); type-only local export traced (B18); an unrelated local export counted (B18).
 - M4. Every existing mutant of the moved code stays killed.
 
+## Review round 1 (gato-code-review and gato-security-review)
+
+Found on the first implementation, verified against `origin/main` by running both hook versions on the same fixture:
+
+- R1. A folder symlink hides a segment: with `src/__tests__ -> support`, a write to `src/__tests__/helper.ts` passed `protect-tests`; with `src/widgets -> components/ui`, a comment in `src/widgets/a.ts` passed `block-comments`. Cause: Decision 1 resolved the folders of the given path, so the typed path was never judged.
+- R2. A nested `.git` (a fixture repository inside `__tests__/`) becomes the root and cuts off `__tests__/`.
+- R3. A symlink whose target lies in an `e2e/` folder of another repository was judged by the target's file name only.
+- R4. `loadMessages` ran inside the failure handler and, in a dry run, inside the transaction: a broken `src/gato.messages.ts` replaced the row failure and a cold load counted against `timeoutMs`.
+- R5. The three script callers (`scripts/lib/import-command.ts`, `admin-import-users.ts`, `admin-import-users-run.ts`) pass `{}` and so show no domain code.
+
+Decisions, replacing Decision 1 where they differ:
+
+6. **Logical and real forms.** Every path is judged in two forms: logical (the path as typed, its root found by walking the typed folders: outermost `.gato/state.json` up to the nearest `.git`, else that git root, else the session folder as given) and real (folders resolved, root from `phaseDirOf`, else the real session folder). A form outside its root is the file name. `block-comments` skips only when every form of the path and of its target is exempt.
+7. **`protect-tests` also judges inside the folder that holds the phase.** For each folder whose phase file says `implement`, the path and its target are also judged relative to that folder (as given and real), when they lie inside it. Block when any form is a test path. So a nested `.git` cannot cut off a segment that the locking folder sees, and a target in another repository is judged inside its own project.
+8. **Messages are loaded once per run**, after the rows are checked and before the first write, outside any transaction. A load error fails the run before anything is written.
+9. **Scripts show no domain code.** The script messages keep the bare name, as before #718: they are printed to the operator, but they do not need the code, and loading messages there means making three synchronous helpers async. `importErrorName(error, {})` stays, pinned by a test.
+
+Signatures added: `.claude/hooks/project-dir.mjs` `export function projectRelativePaths(path, fallbackDir): string[]` (`[logical, real]`; `projectRelativePath` stays the real form) and `export function pathsInside(dir, path): string[]` (the forms of `path`, as given and with real folders, relative to `dir` and to its real path, only those inside; `[]` when none).
+
+Behaviors added:
+
+- B25. `block-comments`, git project: folder symlink `src/widgets -> components/ui`, a write of `// note\nexport const a = 1;\n` to `src/widgets/a.ts` → exit 2.
+- B26. `protect-tests`, git project with `.gato/phase` = `implement`, session at the project: `src/__tests__` a folder symlink to `src/support`, a write to `src/__tests__/helper.ts` → exit 2; `e2e` a folder symlink to a folder outside the project, a write to `e2e/global-setup.ts` → exit 2; an empty `.git` file in `src/x/__tests__/fixtures/repo/`, a write to `src/x/__tests__/fixtures/repo/helper.ts` → exit 2; `src/lib.ts` a symlink to `<t>/other/e2e/helper.ts` where `<t>/other` has `.git` → exit 2.
+- B27. `protect-tests` in `<t>/e2e/app` (state file, phase `implement`): `src/shared` a folder symlink to `src/lib`, a write to `src/shared/x.ts` → exit 0.
+- B28. `projectRelativePaths`: `<t>/p` with `.gato/state.json`, `src/link-dir -> real-dir`: `<t>/p/src/link-dir/a.ts` → `["src/link-dir/a.ts", "src/real-dir/a.ts"]`; `<t>/alias -> <t>/p`: `<t>/alias/src/a.ts` → `["src/a.ts", "src/a.ts"]`; `.git` in `<t>/p` and in `<t>/p/src/__tests__/repo`: `<t>/p/src/__tests__/repo/h.ts` → `["h.ts", "h.ts"]`. `pathsInside("<t>/p", "<t>/p/src/__tests__/repo/h.ts")` contains `"src/__tests__/repo/h.ts"`; `pathsInside("<t>/p", "<t>/q/a.ts")` → `[]`.
+- B29. When `loadMessages` rejects with `new Error("messages unavailable")`, `runImport` (dry run and not) rejects with that error and no row of the import exists afterwards.
+- B30. `importErrorMessage(codedError("core.invalid-input"))` → `"The import failed: DomainError"`.
+
+Mutations added: H10 the logical form dropped (B25, B26 first two); H11 the locking-folder forms dropped (B26 nested `.git`); H12 the target's own-project form dropped (B26 last); M5 messages loaded inside the failure handler again (B29 ordering: no row written); M6 a script passes real messages (B30).
+
 ## Out of scope
 
 - `export default seedTransition` and `export const run = seedTransition` are not traced; the analysis is syntactic, as the review of the architecture tests says.
