@@ -249,6 +249,11 @@ Added after the code review of T3:
 28. Behavior 13 also accepts the braces form `${CLAUDE_PROJECT_DIR}/frontend/.claude/hooks/<hook>.mjs`.
 29. `gato doctor --files` with a root `gato-ci.yml` that the project wrote itself (no generated header) → the line `Root workflow ../.github/workflows/gato-ci.yml is not written by GatoJS; npx gato generate leaves it alone`, exit 0.
 
+Added after the mutation run of T3:
+
+30. Several GatoJS projects in one repository share one `core.hooksPath`, so only one project's git hooks run. `gato doctor --files` in `<repo>/frontend` with `repositoryPath` `frontend`: `core.hooksPath` unset → the line `Git hooks are not installed in the repository: run npm run prepare in frontend/.`; set to `admin/.husky/_` → the line `Git hooks of frontend/ do not run: core.hooksPath of the repository is "admin/.husky/_". One repository runs the git hooks of one project.`; set to `frontend/.husky/_` → no line. Both lines are warnings (exit code unchanged). A real fix (one dispatcher at the root) is a follow-up.
+31. A workflow that GitHub would reject or that has no steps to rewrite passes through: `on: workflow_dispatch`, `on: [workflow_dispatch, repository_dispatch]`, `paths: "src/**"` (a scalar), a job that calls a reusable workflow (`uses:` without `steps`), a non-map step, a file with only a comment → no throw, the value unchanged. Files other than `*.yml` in `.github/workflows/` (`README.md`) are not copied.
+
 ### Mutations to kill
 
 - `rootWorkflow` without `cache-dependency-path` → Behavior 4 fails.
