@@ -185,6 +185,11 @@ function checkRows(...users: unknown[]) {
   return check({ source: "old-app", users });
 }
 
+async function checkFile(content: unknown) {
+  const { checkPeopleFile } = await import("../admin-import-users-file");
+  return checkPeopleFile(content, { allowOwners: false });
+}
+
 function without(key: keyof typeof MAREK) {
   return Object.fromEntries(
     Object.entries(MAREK).filter(([name]) => name !== key),
@@ -267,6 +272,21 @@ describe("a file of people", () => {
     expect(report).toMatchObject({ created: 0, users: {} });
   });
 
+  it.each<[string, unknown]>([
+    ["cannot be compared", { length: { toString: 0 } }],
+    ["is 0", { length: 0 }],
+  ])(
+    "with an object as people whose length %s is told only that people must be a list",
+    async (_name, users) => {
+      await expect(checkFile({ source: "old-app", users })).resolves.toEqual({
+        people: [],
+        problems: [
+          { row: 0, field: "users", message: "must be a list of people" },
+        ],
+      });
+    },
+  );
+
   test.prop([fc.jsonValue()])(
     "with any other JSON gives problems and never people",
     async (content) => {
@@ -317,6 +337,49 @@ describe("a row", () => {
 
     expect(placesOf(report)).toEqual([{ row: 2, field }]);
     expect(report).toMatchObject({ created: 0, users: {} });
+  });
+
+  it.each<[string, unknown]>([
+    ["cannot be compared", { length: { toString: 0 } }],
+    ["is 255", { length: 255 }],
+  ])(
+    "with an object as email whose length %s is told only that it must be an email address",
+    async (_name, email) => {
+      await expect(
+        checkFile({ source: "old-app", users: [{ ...MAREK, email }] }),
+      ).resolves.toEqual({
+        people: [],
+        problems: [
+          { row: 1, field: "email", message: "must be an email address" },
+        ],
+      });
+    },
+  );
+
+  it("with a text of 255 characters that is no email address is told both, the address first", async () => {
+    await expect(
+      checkFile({
+        source: "old-app",
+        users: [{ ...MAREK, email: "a".repeat(255) }],
+      }),
+    ).resolves.toEqual({
+      people: [],
+      problems: [
+        { row: 1, field: "email", message: "must be an email address" },
+        { row: 1, field: "email", message: "is longer than 254 characters" },
+      ],
+    });
+  });
+
+  it("without an email is told only that it must be an email address", async () => {
+    await expect(
+      checkFile({ source: "old-app", users: [without("email")] }),
+    ).resolves.toEqual({
+      people: [],
+      problems: [
+        { row: 1, field: "email", message: "must be an email address" },
+      ],
+    });
   });
 
   it.each<[string, unknown]>([
