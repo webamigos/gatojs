@@ -1,5 +1,9 @@
 import { REQUIRED_HOOKS } from "../doctor/agents.js";
-import { writeRootWorkflows } from "../generate/root-workflows.js";
+import {
+  applyRootWorkflowPlan,
+  planRootWorkflows,
+  removeCopiesInsideProject,
+} from "../generate/root-workflows.js";
 import { upToRepositoryRoot } from "../manifest/repository-path.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import { repositoryLocation, type GitRunner } from "../process/git.js";
@@ -73,14 +77,21 @@ export async function subfolder(input: {
     log(
       `Removed repositoryPath "${recorded}" from ${GATO_STATE_PATH}: the project is at the root of its git repository.`,
     );
+    const removedInside = await removeCopiesInsideProject({
+      projectDir,
+      previousRepositoryPath: recorded,
+    });
+    removedInside.forEach((path) => log(`Removed ${path}`));
     return 0;
   }
-  await writeState(projectDir, { ...state, repositoryPath });
-  log(`Recorded repositoryPath "${repositoryPath}" in ${GATO_STATE_PATH}.`);
-  const { written, removed, skipped } = await writeRootWorkflows({
+  const plan = await planRootWorkflows({
     projectDir,
     repositoryPath,
+    previousRepositoryPath: state.repositoryPath,
   });
+  await writeState(projectDir, { ...state, repositoryPath });
+  log(`Recorded repositoryPath "${repositoryPath}" in ${GATO_STATE_PATH}.`);
+  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   written.forEach((path) => log(`Wrote ${path}`));
   removed.forEach((path) => log(`Removed ${path}`));
   skipped.forEach((path) => log(`Skipped ${path}: not written by GatoJS`));

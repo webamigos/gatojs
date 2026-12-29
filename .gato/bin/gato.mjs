@@ -27508,7 +27508,9 @@ var stateObjectSchema = external_exports.object({
   kitRepo: external_exports.string().default(DEFAULT_KIT_REPO),
   kitFormat: external_exports.number().int().positive().default(1),
   project: external_exports.object({ name: external_exports.string(), slug: external_exports.string() }).default({ name: "WA App", slug: "wa-app" }),
-  repositoryPath: external_exports.string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\\]+$/).optional(),
+  repositoryPath: external_exports.string().regex(
+    /^(?!\.{1,2}(?:\/|$))[^/\\\r\n]+(?:\/(?!\.{1,2}(?:\/|$))[^/\\\r\n]+)*$/
+  ).optional(),
   locales: localesSchema.default(["pl", "en"]),
   defaultLocale: external_exports.string().optional(),
   modules: external_exports.record(
@@ -30346,7 +30348,10 @@ var WORKFLOWS_DIR = ".github/workflows";
 var ROOT_PREFIX = "gato-";
 var WORKFLOW_EXTENSION = ".yml";
 var FILTERED_TRIGGERS = ["push", "pull_request", "pull_request_target"];
-var PATH_FILTERS = ["paths", "paths-ignore"];
+var PATHS = "paths";
+var PATHS_IGNORE = "paths-ignore";
+var CHECKOUT_ACTION = "actions/checkout@";
+var REPOSITORY_ROOT_DIR = ".";
 var PREFIXED_INPUTS = [
   "node-version-file",
   "context",
@@ -30394,17 +30399,41 @@ function prefixScalarIn(map2, key, repositoryPath, kept = []) {
     scalar.value = prefixedLines(scalar.value, repositoryPath, kept);
   }
 }
+function ignoredAsExcluded(pattern, repositoryPath) {
+  return pattern.startsWith("!") ? prefixed(pattern.slice(1), repositoryPath) : `!${prefixed(pattern, repositoryPath)}`;
+}
+function replaceIgnoredPaths(document, trigger, repositoryPath) {
+  const pair = trigger.items.find(
+    (item) => (0, import_yaml.isScalar)(item.key) && item.key.value === PATHS_IGNORE
+  );
+  if (pair === void 0) {
+    return;
+  }
+  const ignored = (0, import_yaml.isSeq)(pair.value) ? pair.value.items.flatMap((item) => {
+    const scalar = stringScalar(item);
+    return scalar === null ? [] : [scalar.value];
+  }) : [];
+  pair.key = document.createNode(PATHS);
+  pair.value = document.createNode([
+    `${repositoryPath}/**`,
+    ...ignored.map((pattern) => ignoredAsExcluded(pattern, repositoryPath))
+  ]);
+}
 function filterTrigger(document, pair, repositoryPath) {
   const trigger = mapOf(pair.value);
   if (trigger === null) {
     if (pair.value === null || (0, import_yaml.isScalar)(pair.value) && pair.value.value === null) {
-      pair.value = document.createNode({ paths: [`${repositoryPath}/**`] });
+      pair.value = document.createNode({ [PATHS]: [`${repositoryPath}/**`] });
     }
     return;
   }
-  const filters = PATH_FILTERS.filter((filter) => trigger.has(filter));
+  if (!trigger.has(PATHS) && trigger.has(PATHS_IGNORE)) {
+    replaceIgnoredPaths(document, trigger, repositoryPath);
+    return;
+  }
+  const filters = [PATHS, PATHS_IGNORE].filter((filter) => trigger.has(filter));
   if (filters.length === 0) {
-    trigger.set("paths", document.createNode([`${repositoryPath}/**`]));
+    trigger.set(PATHS, document.createNode([`${repositoryPath}/**`]));
     return;
   }
   for (const filter of filters) {
@@ -30419,7 +30448,34 @@ function filterTrigger(document, pair, repositoryPath) {
     }
   }
 }
+function shortFormEvents(node2) {
+  const single = stringScalar(node2);
+  if (single !== null) {
+    return [single.value];
+  }
+  if (!(0, import_yaml.isSeq)(node2)) {
+    return null;
+  }
+  const events = node2.items.flatMap((item) => {
+    const scalar = stringScalar(item);
+    return scalar === null ? [] : [scalar.value];
+  });
+  return events.length === node2.items.length ? events : null;
+}
+function expandShortForm(document) {
+  const events = shortFormEvents(document.get("on", true));
+  if (events === null || !events.some((event) => FILTERED_TRIGGERS.includes(event))) {
+    return;
+  }
+  document.set(
+    "on",
+    document.createNode(
+      Object.fromEntries(events.map((event) => [event, null]))
+    )
+  );
+}
 function filterTriggers(document, repositoryPath) {
+  expandShortForm(document);
   const on = mapOf(document.get("on", true));
   if (on === null) {
     return;
@@ -30468,9 +30524,9 @@ function setWorkflowWorkingDirectory(document, repositoryPath) {
     pair
   );
 }
-function isSetupNode(step) {
+function usesAction(step, action) {
   const uses = stringScalar(step.get("uses", true));
-  return uses !== null && uses.value.startsWith("actions/setup-node@");
+  return uses !== null && uses.value.startsWith(action);
 }
 function rewriteStep(step, repositoryPath) {
   prefixScalarIn(step, WORKING_DIRECTORY, repositoryPath);
@@ -30482,8 +30538,21 @@ function rewriteStep(step, repositoryPath) {
     prefixScalarIn(inputs, input2, repositoryPath);
   }
   prefixScalarIn(inputs, "path", repositoryPath, WHOLE_CHECKOUT_PATHS);
-  if (isSetupNode(step) && inputs.has("cache") && !inputs.has("cache-dependency-path")) {
+  if (usesAction(step, "actions/setup-node@") && inputs.has("cache") && !inputs.has("cache-dependency-path")) {
     inputs.set("cache-dependency-path", `${repositoryPath}/package-lock.json`);
+  }
+}
+function rewriteSteps(steps, repositoryPath) {
+  let checkedOut = false;
+  for (const step of steps) {
+    const map2 = mapOf(step);
+    if (map2 !== null) {
+      rewriteStep(map2, repositoryPath);
+      if (!checkedOut && map2.has("run") && !map2.has(WORKING_DIRECTORY)) {
+        map2.set(WORKING_DIRECTORY, REPOSITORY_ROOT_DIR);
+      }
+      checkedOut = checkedOut || usesAction(map2, CHECKOUT_ACTION);
+    }
   }
 }
 function rewriteJobs(document, repositoryPath) {
@@ -30500,12 +30569,7 @@ function rewriteJobs(document, repositoryPath) {
       }
       const steps = job.get("steps", true);
       if ((0, import_yaml.isSeq)(steps)) {
-        for (const step of steps.items) {
-          const map2 = mapOf(step);
-          if (map2 !== null) {
-            rewriteStep(map2, repositoryPath);
-          }
-        }
+        rewriteSteps(steps.items, repositoryPath);
       }
     }
   }
@@ -30530,6 +30594,10 @@ function rewriteHashFiles(document, repositoryPath) {
 }
 function rootWorkflow(source, sourcePath, repositoryPath) {
   const document = (0, import_yaml.parseDocument)(source);
+  const [error62] = document.errors;
+  if (error62 !== void 0) {
+    throw new Error(`${sourcePath} is not valid YAML: ${error62.message}`);
+  }
   filterTriggers(document, repositoryPath);
   setWorkflowWorkingDirectory(document, repositoryPath);
   rewriteJobs(document, repositoryPath);
@@ -30561,14 +30629,33 @@ async function namesIn(dir) {
     throw error62;
   }
 }
-function belongsTo(content, repositoryPath) {
-  return content.startsWith(headerPrefix(repositoryPath));
+function belongsTo(content, owners) {
+  return owners.some((owner) => content.startsWith(headerPrefix(owner)));
+}
+function withLf(content) {
+  return content.replace(/\r\n/g, "\n");
 }
 function rootPathFromProject(repositoryPath, name) {
   return `${upToRepositoryRoot(repositoryPath)}/${WORKFLOWS_DIR}/${name}`;
 }
+async function ownedCopies(dir, owners, kept) {
+  const owned = [];
+  for (const name of await namesIn(dir)) {
+    if (name.startsWith(ROOT_PREFIX) && name.endsWith(WORKFLOW_EXTENSION) && !kept.has(name)) {
+      const current = await readIfExists4(join10(dir, name));
+      if (current !== null && belongsTo(current, owners)) {
+        owned.push(name);
+      }
+    }
+  }
+  return owned;
+}
+function ownersOf(repositoryPath, previousRepositoryPath) {
+  return previousRepositoryPath === void 0 || previousRepositoryPath === repositoryPath ? [repositoryPath] : [repositoryPath, previousRepositoryPath];
+}
 async function planRootWorkflows(input2) {
   const { projectDir: projectDir2, repositoryPath } = input2;
+  const owners = ownersOf(repositoryPath, input2.previousRepositoryPath);
   const rootDir = join10(
     projectDir2,
     upToRepositoryRoot(repositoryPath),
@@ -30577,12 +30664,7 @@ async function planRootWorkflows(input2) {
   const sources = (await namesIn(join10(projectDir2, WORKFLOWS_DIR))).filter(
     (name) => name.endsWith(WORKFLOW_EXTENSION)
   );
-  const plan = {
-    written: [],
-    unchanged: [],
-    removed: [],
-    skipped: []
-  };
+  const plan = { written: [], removed: [], skipped: [] };
   const expected = /* @__PURE__ */ new Set();
   for (const name of sources) {
     const rootName = `${ROOT_PREFIX}${name}`;
@@ -30599,30 +30681,23 @@ async function planRootWorkflows(input2) {
       repositoryPath
     );
     const current = await readIfExists4(target);
-    if (current === null || belongsTo(current, repositoryPath) && current !== content) {
+    if (current === null) {
       plan.written.push({ path: path2, target, content });
-    } else if (current === content) {
-      plan.unchanged.push(path2);
-    } else {
+    } else if (!belongsTo(current, owners)) {
       plan.skipped.push(path2);
+    } else if (withLf(current) !== content) {
+      plan.written.push({ path: path2, target, content });
     }
   }
-  for (const rootName of await namesIn(rootDir)) {
-    const target = join10(rootDir, rootName);
-    if (rootName.startsWith(ROOT_PREFIX) && rootName.endsWith(WORKFLOW_EXTENSION) && !expected.has(rootName)) {
-      const current = await readIfExists4(target);
-      if (current !== null && belongsTo(current, repositoryPath)) {
-        plan.removed.push({
-          path: rootPathFromProject(repositoryPath, rootName),
-          target
-        });
-      }
-    }
+  for (const rootName of await ownedCopies(rootDir, owners, expected)) {
+    plan.removed.push({
+      path: rootPathFromProject(repositoryPath, rootName),
+      target: join10(rootDir, rootName)
+    });
   }
   return plan;
 }
-async function writeRootWorkflows(input2) {
-  const plan = await planRootWorkflows(input2);
+async function applyRootWorkflowPlan(plan) {
   for (const { target, content } of plan.written) {
     await mkdir5(join10(target, ".."), { recursive: true });
     await writeFile4(target, content);
@@ -30635,6 +30710,18 @@ async function writeRootWorkflows(input2) {
     removed: plan.removed.map(({ path: path2 }) => path2),
     skipped: plan.skipped
   };
+}
+async function removeCopiesInsideProject(input2) {
+  const dir = join10(input2.projectDir, WORKFLOWS_DIR);
+  const names = await ownedCopies(
+    dir,
+    [input2.previousRepositoryPath],
+    /* @__PURE__ */ new Set()
+  );
+  for (const name of names) {
+    await rm(join10(dir, name));
+  }
+  return names.map((name) => `${WORKFLOWS_DIR}/${name}`);
 }
 
 // src/generate/index.ts
@@ -30809,17 +30896,26 @@ async function assertCoreMessageFiles(projectDir2, locales2) {
     }
   }
 }
-async function rootWorkflowsOf(projectDir2, check3) {
+async function rootWorkflowsPlanOf(projectDir2, check3) {
   if (check3 === null) {
-    return { changed: [], notes: [] };
+    return null;
   }
   if (check3.kind !== "match") {
-    return { changed: [], notes: [check3.message] };
+    return check3.message;
   }
-  const { written, removed, skipped } = await writeRootWorkflows({
+  return planRootWorkflows({
     projectDir: projectDir2,
     repositoryPath: check3.repositoryPath
   });
+}
+async function applyRootWorkflows(plan) {
+  if (plan === null) {
+    return { changed: [], notes: [] };
+  }
+  if (typeof plan === "string") {
+    return { changed: [], notes: [plan] };
+  }
+  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   return {
     changed: written,
     notes: [
@@ -30839,6 +30935,7 @@ async function generate(projectDir2, options = {}) {
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
+  const rootPlan = await rootWorkflowsPlanOf(projectDir2, rootCheck);
   await assertCoreMessageFiles(projectDir2, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir2, manifests);
@@ -30909,7 +31006,7 @@ async function generate(projectDir2, options = {}) {
     projectDir: projectDir2,
     platform: process.platform
   });
-  const rootWorkflows = await rootWorkflowsOf(projectDir2, rootCheck);
+  const rootWorkflows = await applyRootWorkflows(rootPlan);
   return {
     changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,
@@ -32032,7 +32129,7 @@ function escapedForRegExp(text) {
 }
 function runsProjectScript(command2, prefix, hook) {
   return new RegExp(
-    `(?:^|[\\s"'])(?:\\$CLAUDE_PROJECT_DIR/|\\./)?${escapedForRegExp(prefix)}/\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`
+    `(?:^|[\\s"'])(?:\\$CLAUDE_PROJECT_DIR/|\\$\\{CLAUDE_PROJECT_DIR\\}/|\\./)?${escapedForRegExp(prefix)}/\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`
   ).test(command2);
 }
 function rootSessionWarnings(repository) {
@@ -36961,14 +37058,21 @@ async function subfolder(input2) {
     log(
       `Removed repositoryPath "${recorded}" from ${GATO_STATE_PATH}: the project is at the root of its git repository.`
     );
+    const removedInside = await removeCopiesInsideProject({
+      projectDir: projectDir2,
+      previousRepositoryPath: recorded
+    });
+    removedInside.forEach((path2) => log(`Removed ${path2}`));
     return 0;
   }
+  const plan = await planRootWorkflows({
+    projectDir: projectDir2,
+    repositoryPath,
+    previousRepositoryPath: state.repositoryPath
+  });
   await writeState(projectDir2, { ...state, repositoryPath });
   log(`Recorded repositoryPath "${repositoryPath}" in ${GATO_STATE_PATH}.`);
-  const { written, removed, skipped } = await writeRootWorkflows({
-    projectDir: projectDir2,
-    repositoryPath
-  });
+  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   written.forEach((path2) => log(`Wrote ${path2}`));
   removed.forEach((path2) => log(`Removed ${path2}`));
   skipped.forEach((path2) => log(`Skipped ${path2}: not written by GatoJS`));

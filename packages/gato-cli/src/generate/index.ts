@@ -25,7 +25,11 @@ import { checkNavIcons, renderNavIcons } from "./nav-icons.js";
 import { listPublicFiles, renderPublicFiles } from "./public-files.js";
 import { registeredFeatures } from "./registered-features.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
-import { writeRootWorkflows } from "./root-workflows.js";
+import {
+  applyRootWorkflowPlan,
+  planRootWorkflows,
+  type RootWorkflowPlan,
+} from "./root-workflows.js";
 import {
   checkRepositoryPath,
   type RepositoryPathCheck,
@@ -242,20 +246,32 @@ async function assertCoreMessageFiles(
   }
 }
 
-async function rootWorkflowsOf(
+async function rootWorkflowsPlanOf(
   projectDir: string,
   check: RepositoryPathCheck | null,
-): Promise<{ changed: string[]; notes: string[] }> {
+): Promise<RootWorkflowPlan | string | null> {
   if (check === null) {
-    return { changed: [], notes: [] };
+    return null;
   }
   if (check.kind !== "match") {
-    return { changed: [], notes: [check.message] };
+    return check.message;
   }
-  const { written, removed, skipped } = await writeRootWorkflows({
+  return planRootWorkflows({
     projectDir,
     repositoryPath: check.repositoryPath,
   });
+}
+
+async function applyRootWorkflows(
+  plan: RootWorkflowPlan | string | null,
+): Promise<{ changed: string[]; notes: string[] }> {
+  if (plan === null) {
+    return { changed: [], notes: [] };
+  }
+  if (typeof plan === "string") {
+    return { changed: [], notes: [plan] };
+  }
+  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   return {
     changed: written,
     notes: [
@@ -286,6 +302,7 @@ export async function generate(
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
+  const rootPlan = await rootWorkflowsPlanOf(projectDir, rootCheck);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir, manifests);
@@ -359,7 +376,7 @@ export async function generate(
     projectDir,
     platform: process.platform,
   });
-  const rootWorkflows = await rootWorkflowsOf(projectDir, rootCheck);
+  const rootWorkflows = await applyRootWorkflows(rootPlan);
   return {
     changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,

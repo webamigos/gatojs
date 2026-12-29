@@ -56,7 +56,7 @@ function runsProjectScript(
   hook: string,
 ): boolean {
   return new RegExp(
-    `(?:^|[\\s"'])(?:\\$CLAUDE_PROJECT_DIR/|\\./)?${escapedForRegExp(prefix)}/\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`,
+    `(?:^|[\\s"'])(?:\\$CLAUDE_PROJECT_DIR/|\\$\\{CLAUDE_PROJECT_DIR\\}/|\\./)?${escapedForRegExp(prefix)}/\\.claude/hooks/${hook}\\.mjs(?=$|[\\s"';&|])`,
   ).test(command);
 }
 

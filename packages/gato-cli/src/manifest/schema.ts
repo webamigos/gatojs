@@ -114,7 +114,9 @@ export const stateObjectSchema = z.object({
     .default({ name: "WA App", slug: "wa-app" }),
   repositoryPath: z
     .string()
-    .regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\\]+$/)
+    .regex(
+      /^(?!\.{1,2}(?:\/|$))[^/\\\r\n]+(?:\/(?!\.{1,2}(?:\/|$))[^/\\\r\n]+)*$/,
+    )
     .optional(),
   locales: localesSchema.default(["pl", "en"]),
   defaultLocale: z.string().optional(),
