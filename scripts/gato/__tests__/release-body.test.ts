@@ -236,6 +236,33 @@ describe("renderReleaseBody", () => {
       BEHAVIOR_1_BODY,
     );
   });
+
+  it("gives the same output for a current body without a trailing line break", () => {
+    expect(renderReleaseBody(input({ currentBody: SEM }))).toBe(
+      BEHAVIOR_1_BODY,
+    );
+  });
+
+  it("starts with the marker line when the current body is empty", () => {
+    expect(renderReleaseBody(input({ currentBody: "" }))).toBe(
+      "<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes\n",
+    );
+  });
+
+  it("lists closed issues in ascending order", () => {
+    const body = renderReleaseBody(
+      unchangedInput({
+        currentBody: SEED_HEADER + SEED_LINE + "\n",
+        pulls: [{ number: 721, closingIssues: [10, 9] }],
+      }),
+    );
+
+    expect(body).toBe(
+      SEED_HEADER +
+        "* **workflows:** run a transition ([#721](https://github.com/webamigos/gatojs/issues/721)) ([0831b11](https://github.com/webamigos/gatojs/commit/0831b11)), closes [#9](https://github.com/webamigos/gatojs/issues/9) [#10](https://github.com/webamigos/gatojs/issues/10)" +
+        NOTES_ONLY,
+    );
+  });
 });
 
 describe("moduleVersionLines", () => {
@@ -294,6 +321,15 @@ describe("moduleVersionLines", () => {
   it("returns nothing when no version changed", () => {
     expect(moduleVersionLines(MODULES_AFTER, MODULES_AFTER)).toEqual([]);
   });
+
+  it("keeps core first when core is given first next to a name that sorts before it", () => {
+    expect(
+      moduleVersionLines(
+        {},
+        { core: { version: "0.110.1" }, "api-keys": { version: "0.3.1" } },
+      ),
+    ).toEqual(["core 0.110.1", "api-keys 0.3.1"]);
+  });
 });
 
 describe("packageVersionLines", () => {
@@ -315,6 +351,15 @@ describe("packageVersionLines", () => {
   it("returns nothing when no version changed", () => {
     expect(packageVersionLines(PACKAGES_BEFORE, PACKAGES_BEFORE)).toEqual([]);
   });
+
+  it("lists new packages given in name order", () => {
+    expect(
+      packageVersionLines(
+        {},
+        { "create-gato-app": "0.6.32", "gato-cli": "0.51.0" },
+      ),
+    ).toEqual(["create-gato-app 0.6.32", "gato-cli 0.51.0"]);
+  });
 });
 
 describe("pullNumbersFromSubjects", () => {
@@ -329,6 +374,12 @@ describe("pullNumbersFromSubjects", () => {
         "fix: (#5) not at the end",
       ]),
     ).toEqual([719, 721]);
+  });
+
+  it("takes a reference followed only by spaces and not one followed by text", () => {
+    expect(
+      pullNumbersFromSubjects(["fix: w (#9)abc", "feat: x (#721) "]),
+    ).toEqual([721]);
   });
 });
 
