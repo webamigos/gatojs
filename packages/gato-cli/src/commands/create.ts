@@ -45,6 +45,7 @@ export type CreateOptions = {
   locales: string[] | null;
   defaultLocale: string | null;
   title: string | null;
+  name?: string | null;
   adminEmail: string | null;
   yes: boolean;
   setup: boolean;
@@ -403,7 +404,7 @@ export async function create(
   if (options.cliSource && !existsSync(options.cliSource)) {
     throw new Error(`--cli-source: ${options.cliSource} does not exist`);
   }
-  const names = projectNames(projectDir, options.title);
+  const names = projectNames(projectDir, options.title, options.name);
   const existed = existsSync(projectDir);
   if (await isNonEmptyDirectory(projectDir)) {
     throw new Error(`Directory ${projectDir} exists and is not empty`);
@@ -415,7 +416,7 @@ export async function create(
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;
   const resolved = resolveModules(answers.modules, available);
-  const finalNames = projectNames(projectDir, answers.title);
+  const finalNames = projectNames(projectDir, answers.title, options.name);
 
   if (await isNonEmptyDirectory(projectDir)) {
     throw new Error(`Directory ${projectDir} exists and is not empty`);

@@ -1,8 +1,9 @@
 import { chmod, readdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import type { CreateCliArgs } from "./args.js";
 import type { CliDeps } from "./cli.js";
 import { gatoCreateCommand } from "./delegate.js";
+import type { EnclosingRepository } from "./enclosing-repository.js";
 import {
   envEntries,
   randomSuffix,
@@ -18,6 +19,7 @@ import {
   shellQuote,
   type Outcome,
   type OwnDatabase,
+  type RepositoryOutcome,
 } from "./next-steps.js";
 import { untranslatedLocalesNote } from "./locale-code.js";
 import { settlePorts } from "./project-ports.js";
@@ -33,11 +35,19 @@ const S3_PROFILE = "s3";
 const DEFAULT_APP_URL = "http://localhost:3000";
 const DEFAULT_MAILPIT_UI_PORT = "8025";
 const JOBS_MODULE = "jobs";
+const SUBFOLDER_VERSION = "0.161.0";
+const SUBFOLDER_MINOR = 161;
 export const INTERRUPTED_EXIT_CODE = 130;
+
+export type WizardProject = {
+  slug: string;
+  repository: EnclosingRepository | null;
+};
 
 type Context = {
   deps: CliDeps;
   projectDir: string;
+  project: WizardProject;
   dockerStarted: boolean;
 };
 
@@ -46,7 +56,7 @@ function tail(result: SpawnResult): string {
   return output.split("\n").slice(-OUTPUT_TAIL_LINES).join("\n");
 }
 
-async function spawnQuiet(
+export async function spawnQuiet(
   deps: CliDeps,
   cwd: string,
   command: string,
@@ -99,6 +109,7 @@ async function assemble(
     gatoBin: deps.gatoBin,
     kitDir,
     projectDir,
+    slug: context.project.slug,
     answers,
     cliSource: args.cliSource,
   });
@@ -127,7 +138,7 @@ async function writeWizardEnv(
     existing,
     wizardEnvValues({
       existing,
-      slug: basename(context.projectDir),
+      slug: context.project.slug,
       suffix: randomSuffix(context.deps.randomBytes(SUFFIX_LENGTH)),
       storage: answers.storage,
       mail: answers.mail,
@@ -328,6 +339,35 @@ async function commit(context: Context, version: string): Promise<boolean> {
   return true;
 }
 
+function knowsSubfolders(version: string): boolean {
+  const [major, minor] = version.split(".").map(Number) as [number, number];
+  return major > 0 || minor >= SUBFOLDER_MINOR;
+}
+
+async function connectToRepository(
+  context: Context,
+  version: string,
+): Promise<RepositoryOutcome["subfolder"]> {
+  const { deps } = context;
+  if (!knowsSubfolders(version)) {
+    deps.ui.warn(
+      `GatoJS ${version} cannot run its workflows from a subfolder. Update to ${SUBFOLDER_VERSION} or newer, then run npx gato subfolder.`,
+    );
+    return "unsupported";
+  }
+  const result = await deps.ui.task(
+    "Connecting the project to its repository (gato subfolder)",
+    () => runQuiet(context, deps.nodePath, [deps.gatoBin, "subfolder"]),
+  );
+  if (result.code !== 0) {
+    deps.ui.warn(
+      `gato subfolder failed (${tail(result) || `exit ${result.code}`}); run npx gato subfolder in the project.`,
+    );
+    return "failed";
+  }
+  return "done";
+}
+
 async function readStateFile(
   projectDir: string,
   path: string,
@@ -387,11 +427,12 @@ async function setUp(
   kitDir: string,
 ): Promise<number> {
   const { deps, projectDir } = context;
+  const { repository } = context.project;
   const dockerAvailable = await checkDockerBeforeQuestions(deps, args);
   const shippedLocales = await readShippedLocales(kitDir);
   const answers = await collectAnswers({
     args,
-    slug: basename(projectDir),
+    slug: context.project.slug,
     modules: await readSourceModules(kitDir),
     shippedLocales,
     prompter: deps.prompter,
@@ -407,7 +448,7 @@ async function setUp(
   const profiles = profilesFor(answers);
   const outcome: Outcome = {
     dir: displayDir(deps.cwd, projectDir),
-    git: args.git,
+    git: args.git && repository === null,
     installed: false,
     committed: false,
     dockerUp: false,
@@ -420,6 +461,7 @@ async function setUp(
     appUrl: DEFAULT_APP_URL,
     mailpitUrl: null,
     hasJobs: hasJobs(answers),
+    repository: null,
   };
   const ownDatabase = answers.database.kind === "own";
   if (jobsWithoutRedis(answers)) {
@@ -440,7 +482,7 @@ async function setUp(
     outcome.dockerUp = await startDocker(context, profiles);
     failed = !outcome.dockerUp;
   }
-  if (args.git) {
+  if (outcome.git) {
     const init = await runQuiet(context, "git", ["init", "-q"]);
     if (init.code !== 0) {
       deps.ui.warn(
@@ -474,6 +516,12 @@ async function setUp(
   }
   if (outcome.git && outcome.installed) {
     outcome.committed = await commit(context, version);
+  }
+  if (repository !== null) {
+    outcome.repository = {
+      ...repository,
+      subfolder: await connectToRepository(context, version),
+    };
   }
   const projectEnv = { ...(await readProjectEnv(context)), ...deps.env };
   outcome.appUrl = projectEnv.APP_URL || DEFAULT_APP_URL;
@@ -514,8 +562,9 @@ export async function runWizard(
   kitDir: string,
   projectDir: string,
   createdByRun: boolean,
+  project: WizardProject,
 ): Promise<number> {
-  const context: Context = { deps, projectDir, dockerStarted: false };
+  const context: Context = { deps, projectDir, project, dockerStarted: false };
   try {
     return await setUp(context, args, kitDir);
   } catch (error) {

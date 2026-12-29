@@ -2,6 +2,12 @@ import { isAbsolute, relative } from "node:path";
 
 export type OwnDatabase = "none" | "configured" | "unconfigured";
 
+export type RepositoryOutcome = {
+  root: string;
+  prefix: string;
+  subfolder: "done" | "failed" | "unsupported";
+};
+
 export type Outcome = {
   dir: string;
   git: boolean;
@@ -17,6 +23,7 @@ export type Outcome = {
   appUrl: string;
   mailpitUrl: string | null;
   hasJobs: boolean;
+  repository: RepositoryOutcome | null;
 };
 
 const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
@@ -96,6 +103,21 @@ function databaseSteps(outcome: Outcome, platform: NodeJS.Platform): string[] {
     : [start];
 }
 
+function repositorySteps({
+  root,
+  prefix,
+  subfolder,
+}: RepositoryOutcome): string[] {
+  const review = `The project is in ${prefix}/ of the repository at ${root}. Review and commit it there.`;
+  if (subfolder === "done") {
+    return [
+      review,
+      `Agent sessions started in ${root} need the hooks of the project: npx gato subfolder prints them for ${root}/.claude/settings.json.`,
+    ];
+  }
+  return subfolder === "failed" ? ["npx gato subfolder", review] : [review];
+}
+
 export function nextSteps(
   outcome: Outcome,
   platform: NodeJS.Platform = process.platform,
@@ -113,7 +135,9 @@ export function nextSteps(
   if (!outcome.migrated) {
     steps.push("npx prisma migrate dev --name init");
   }
-  if (outcome.git && !outcome.committed) {
+  if (outcome.repository !== null) {
+    steps.push(...repositorySteps(outcome.repository));
+  } else if (outcome.git && !outcome.committed) {
     steps.push(platform === "win32" ? MANUAL_COMMIT_WINDOWS : MANUAL_COMMIT);
   }
   if (!outcome.adminCreated) {

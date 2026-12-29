@@ -27601,6 +27601,7 @@ function parseCreateArgs(argv) {
     locales: { type: "string" },
     "default-locale": { type: "string" },
     title: { type: "string" },
+    name: { type: "string" },
     "admin-email": { type: "string" },
     setup: { type: "boolean", default: false },
     yes: { type: "boolean", default: false },
@@ -27623,6 +27624,7 @@ function parseCreateArgs(argv) {
     locales: values.locales === void 0 ? null : parseLocales(values.locales),
     defaultLocale: parseDefaultLocale(values["default-locale"]),
     title: values.title ?? null,
+    name: optionalValue(values.name, "--name"),
     adminEmail: values["admin-email"] ?? null,
     yes: values.yes,
     setup: values.setup,
@@ -31741,8 +31743,8 @@ var SLUG_PATTERN = /^[a-z][a-z0-9-]{1,49}$/;
 function displayName(slug) {
   return slug.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
-function projectNames(target, title) {
-  const slug = basename2(target);
+function projectNames(target, title, name) {
+  const slug = name ?? basename2(target);
   if (!SLUG_PATTERN.test(slug)) {
     throw new Error(
       `Project name "${slug}": use lowercase letters, digits and hyphens, start with a letter, 2\u201350 characters`
@@ -32017,7 +32019,7 @@ async function create(options) {
   if (options.cliSource && !existsSync4(options.cliSource)) {
     throw new Error(`--cli-source: ${options.cliSource} does not exist`);
   }
-  const names = projectNames(projectDir2, options.title);
+  const names = projectNames(projectDir2, options.title, options.name);
   const existed = existsSync4(projectDir2);
   if (await isNonEmptyDirectory(projectDir2)) {
     throw new Error(`Directory ${projectDir2} exists and is not empty`);
@@ -32029,7 +32031,7 @@ async function create(options) {
   const answers = await collectAnswers(options, available, names);
   const runSetupSteps = options.install && answers.setup;
   const resolved = resolveModules(answers.modules, available);
-  const finalNames = projectNames(projectDir2, answers.title);
+  const finalNames = projectNames(projectDir2, answers.title, options.name);
   if (await isNonEmptyDirectory(projectDir2)) {
     throw new Error(`Directory ${projectDir2} exists and is not empty`);
   }
@@ -37276,7 +37278,7 @@ function usage() {
     `Usage: ${GATO_COMMAND} <command> [options]`,
     "",
     "Commands:",
-    `  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
+    `  npx gato-cli@latest create <dir> [--modules <a,b>] [--locales <codes>] [--default-locale <code>] [--title <title>] [--name <slug>] [--admin-email <email>] [--setup] [--yes] [--no-install] [--no-git] [--source <path>] [--cli-source <tarball>]`,
     `  ${GATO_COMMAND} add <module...> [--source <path|url>] [--no-install]`,
     `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
     `  ${GATO_COMMAND} list [--source <path|url>]`,
@@ -41893,7 +41895,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.52.0"
+  version: "0.53.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

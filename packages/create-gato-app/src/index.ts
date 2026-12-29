@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { clackPrompter, clackUi, plainUi } from "./clack-ui.js";
 import { run } from "./cli.js";
@@ -33,6 +33,7 @@ run(process.argv.slice(2), {
   gatoBin,
   env: process.env,
   cwd: process.cwd(),
+  homeDir: homedir(),
   packageVersion: packageJson.version,
   fetch: (url, init) => fetch(url, init),
   spawn: spawnProcess,

@@ -14,8 +14,9 @@ function displayName(slug: string): string {
 export function projectNames(
   target: string,
   title: string | null,
+  name?: string | null,
 ): ProjectNames {
-  const slug = basename(target);
+  const slug = name ?? basename(target);
   if (!SLUG_PATTERN.test(slug)) {
     throw new Error(
       `Project name "${slug}": use lowercase letters, digits and hyphens, start with a letter, 2–50 characters`,

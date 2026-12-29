@@ -5,6 +5,7 @@ export function gatoCreateCommand(input: {
   gatoBin: string;
   kitDir: string;
   projectDir: string;
+  slug: string;
   answers: Pick<
     Answers,
     "modules" | "locales" | "defaultLocale" | "title" | "adminEmail"
@@ -23,6 +24,7 @@ export function gatoCreateCommand(input: {
     `--locales=${answers.locales.join(",")}`,
     `--default-locale=${answers.defaultLocale}`,
     `--title=${answers.title}`,
+    `--name=${input.slug}`,
   ];
   if (answers.adminEmail !== null) {
     args.push(`--admin-email=${answers.adminEmail}`);
