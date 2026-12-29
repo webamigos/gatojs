@@ -20,7 +20,7 @@ function gitRevParse(flag) {
 }
 
 function configuredHooksPath() {
-  const result = spawnSync("git", ["config", "core.hooksPath"], {
+  const result = spawnSync("git", ["config", "--local", "core.hooksPath"], {
     encoding: "utf8",
   });
   if (result.error || result.status !== 0) {
