@@ -80,7 +80,7 @@ No message is shown to users of the app. All new texts are CLI, hook and script 
 
 ## T1. The agent hooks find the project of the edited file
 
-**Branch:** `fix/hooks-in-a-subfolder` · Depends on: none · Status: todo
+**Branch:** `fix/hooks-in-a-subfolder` · Depends on: none · Status: done (#719, `core` 0.110.0)
 
 Versions: `core` minor.
 
