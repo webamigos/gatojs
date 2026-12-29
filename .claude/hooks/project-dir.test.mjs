@@ -440,3 +440,79 @@ test(
       );
     }),
 );
+
+test("the module exports projectRelativePaths and pathsInside as functions", () => {
+  assert.equal(typeof projectDir.projectRelativePaths, "function");
+  assert.equal(typeof projectDir.pathsInside, "function");
+});
+
+test(
+  "projectRelativePaths gives the typed form and the real form of a path through a folder symlink inside the project",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "p/.gato/state.json", STATE);
+      mkdirSync(join(root, "p", "src", "real-dir"), { recursive: true });
+      symlinkSync("real-dir", join(root, "p", "src", "link-dir"), "junction");
+      assert.deepEqual(
+        projectDir.projectRelativePaths(
+          join(root, "p/src/link-dir/a.ts"),
+          root,
+        ),
+        ["src/link-dir/a.ts", "src/real-dir/a.ts"],
+      );
+    }),
+);
+
+test(
+  "projectRelativePaths gives the same project-relative path in both forms through a symlink to the project folder",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "p/.gato/state.json", STATE);
+      mkdirSync(join(root, "p", "src"), { recursive: true });
+      symlinkSync(join(root, "p"), join(root, "alias"), "junction");
+      assert.deepEqual(
+        projectDir.projectRelativePaths(join(root, "alias/src/a.ts"), root),
+        ["src/a.ts", "src/a.ts"],
+      );
+    }),
+);
+
+test("projectRelativePaths gives the path relative to a nested .git below __tests__ in both forms", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "p", ".git"), { recursive: true });
+    mkdirSync(join(root, "p", "src", "__tests__", "repo", ".git"), {
+      recursive: true,
+    });
+    assert.deepEqual(
+      projectDir.projectRelativePaths(
+        join(root, "p/src/__tests__/repo/h.ts"),
+        root,
+      ),
+      ["h.ts", "h.ts"],
+    );
+  }));
+
+test("pathsInside gives the path relative to the folder even when a nested .git lies between them", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "p", ".git"), { recursive: true });
+    mkdirSync(join(root, "p", "src", "__tests__", "repo", ".git"), {
+      recursive: true,
+    });
+    const forms = projectDir.pathsInside(
+      join(root, "p"),
+      join(root, "p/src/__tests__/repo/h.ts"),
+    );
+    assert.ok(forms.includes("src/__tests__/repo/h.ts"), String(forms));
+  }));
+
+test("pathsInside gives no form for a path outside the folder", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "p"), { recursive: true });
+    mkdirSync(join(root, "q"), { recursive: true });
+    assert.deepEqual(
+      projectDir.pathsInside(join(root, "p"), join(root, "q/a.ts")),
+      [],
+    );
+  }));

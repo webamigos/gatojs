@@ -761,3 +761,99 @@ test("the CLI judges a production edit against its project under a folder named 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+const runWriteInProject = (dir, relativePath) =>
+  spawnSync(process.execPath, [hookScript], {
+    cwd: dir,
+    input: JSON.stringify({
+      tool_name: "Write",
+      tool_input: {
+        file_path: join(dir, relativePath),
+        content: "export {};\n",
+      },
+      cwd: dir,
+    }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    timeout: 10_000,
+  });
+
+const withGitProjectInImplementPhase = (run) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "protect tests ")));
+  const app = join(root, "app");
+  try {
+    mkdirSync(join(app, ".git"), { recursive: true });
+    enterImplementPhase(app, NEW_PHASE);
+    run({ root, app });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+test(
+  "the CLI blocks a write to src/__tests__/helper.ts when src/__tests__ is a folder symlink to src/support",
+  skipOnWindows,
+  () =>
+    withGitProjectInImplementPhase(({ app }) => {
+      mkdirSync(join(app, "src", "support"), { recursive: true });
+      symlinkSync("support", join(app, "src", "__tests__"), "junction");
+      const blocked = runWriteInProject(app, "src/__tests__/helper.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);
+
+test(
+  "the CLI blocks a write to e2e/global-setup.ts when e2e is a folder symlink to a folder outside the project",
+  skipOnWindows,
+  () =>
+    withGitProjectInImplementPhase(({ root, app }) => {
+      mkdirSync(join(root, "outside"), { recursive: true });
+      symlinkSync(join(root, "outside"), join(app, "e2e"), "junction");
+      const blocked = runWriteInProject(app, "e2e/global-setup.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);
+
+test("the CLI blocks a write inside __tests__ when a fixture repository below it has its own .git file", () =>
+  withGitProjectInImplementPhase(({ app }) => {
+    const fixtureRepo = join(app, "src", "x", "__tests__", "fixtures", "repo");
+    mkdirSync(fixtureRepo, { recursive: true });
+    writeFileSync(join(fixtureRepo, ".git"), "");
+    const blocked = runWriteInProject(
+      app,
+      "src/x/__tests__/fixtures/repo/helper.ts",
+    );
+    assert.equal(blocked.status, 2);
+    assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+  }));
+
+test(
+  "the CLI blocks a write to src/lib.ts when it is a symlink to an e2e file of another git repository",
+  skipOnWindows,
+  () =>
+    withGitProjectInImplementPhase(({ root, app }) => {
+      const other = join(root, "other");
+      mkdirSync(join(other, ".git"), { recursive: true });
+      mkdirSync(join(other, "e2e"), { recursive: true });
+      writeFileSync(join(other, "e2e", "helper.ts"), "export {};\n");
+      mkdirSync(join(app, "src"), { recursive: true });
+      symlinkSync(join(other, "e2e", "helper.ts"), join(app, "src", "lib.ts"));
+      const blocked = runWriteInProject(app, "src/lib.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);
+
+test(
+  "the CLI allows a write to src/shared/x.ts when src/shared is a folder symlink to src/lib in a project under a folder named e2e",
+  skipOnWindows,
+  () =>
+    withCheckoutUnderE2e("state", ({ app }) => {
+      mkdirSync(join(app, "src", "lib"), { recursive: true });
+      symlinkSync("lib", join(app, "src", "shared"), "junction");
+      const result = runWriteInProject(app, "src/shared/x.ts");
+      assert.equal(result.status, 0);
+      assert.equal(result.stderr.toString(), "");
+    }),
+);

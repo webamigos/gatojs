@@ -679,3 +679,28 @@ test("the CLI judges a file against its project below the git root, not against 
     assert.equal(result.status, 2);
     assert.match(result.stderr, BLOCKED_PREFIX);
   }));
+
+for (const filePath of ["src/widgets/a.ts", "<checkout>/src/widgets/a.ts"]) {
+  test(
+    `the CLI blocks a comment in ${filePath} of a git project where src/widgets is a folder symlink to the exempt components/ui`,
+    skipOnWindows,
+    () =>
+      withRealRoot((root) => {
+        const app = join(root, "app");
+        markGitRoot(app);
+        mkdirSync(join(app, "src", "components", "ui"), { recursive: true });
+        symlinkSync(
+          join("components", "ui"),
+          join(app, "src", "widgets"),
+          "junction",
+        );
+        const result = runWriteInSession({
+          sessionDir: app,
+          cwd: app,
+          filePath: filePath.replace("<checkout>", app),
+        });
+        assert.equal(result.status, 2);
+        assert.match(result.stderr, BLOCKED_PREFIX);
+      }),
+  );
+}
