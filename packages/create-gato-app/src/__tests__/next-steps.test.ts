@@ -24,6 +24,7 @@ const NOTHING_DONE: Outcome = {
   appUrl: "http://localhost:3000",
   mailpitUrl: null,
   hasJobs: false,
+  repository: null,
 };
 
 const EVERYTHING_DONE: Outcome = {
@@ -41,6 +42,7 @@ const EVERYTHING_DONE: Outcome = {
   appUrl: "http://localhost:3000",
   mailpitUrl: "http://localhost:8025",
   hasJobs: false,
+  repository: null,
 };
 
 const OPEN_APP = "Open http://localhost:3000";
@@ -487,5 +489,92 @@ describe("nextSteps", () => {
     expect(
       nextSteps({ ...NOTHING_DONE, adminEmail: "a@b.co" }, "win32"),
     ).toContain("npm run admin:create -- --email a@b.co");
+  });
+});
+
+describe("nextSteps: a project inside a repository", () => {
+  const IN_REPOSITORY: Outcome = {
+    ...EVERYTHING_DONE,
+    dir: "frontend",
+    committed: false,
+    repository: { root: "/w/acme", prefix: "frontend", subfolder: "done" },
+  };
+  const REVIEW =
+    "The project is in frontend/ of the repository at /w/acme. Review and commit it there.";
+  const AGENTS =
+    "Agent sessions started in /w/acme need the hooks of the project: npx gato subfolder prints them for /w/acme/.claude/settings.json.";
+
+  it("names the repository and the hooks of agent sessions before npm run dev, and leaves the other steps", () => {
+    const steps = nextSteps(IN_REPOSITORY);
+    const dev = steps.indexOf("npm run dev");
+    expect(steps.filter((step) => step === REVIEW)).toHaveLength(1);
+    expect(steps.filter((step) => step === AGENTS)).toHaveLength(1);
+    expect(steps.indexOf(REVIEW)).toBeLessThan(dev);
+    expect(steps.indexOf(AGENTS)).toBeLessThan(dev);
+    expect(steps.filter((step) => step !== REVIEW && step !== AGENTS)).toEqual([
+      "cd frontend",
+      "npm run dev",
+      OPEN_AND_SIGN_IN,
+      MAILPIT,
+    ]);
+  });
+
+  it("names the whole path of a deeper project", () => {
+    const steps = nextSteps({
+      ...IN_REPOSITORY,
+      repository: { root: "/w/acme", prefix: "apps/web", subfolder: "done" },
+    });
+    expect(steps).toContain(
+      "The project is in apps/web/ of the repository at /w/acme. Review and commit it there.",
+    );
+    expect(steps).toContain(AGENTS);
+  });
+
+  it("a failed gato subfolder gives npx gato subfolder as a step and no step about agent sessions", () => {
+    const steps = nextSteps({
+      ...IN_REPOSITORY,
+      repository: { root: "/w/acme", prefix: "frontend", subfolder: "failed" },
+    });
+    expect(steps).toContain("npx gato subfolder");
+    expect(steps.indexOf("npx gato subfolder")).toBeLessThan(
+      steps.indexOf("npm run dev"),
+    );
+    expect(steps.some((step) => step.includes("Agent sessions"))).toBe(false);
+  });
+
+  it("an unsupported GatoJS gives no step about agent sessions", () => {
+    const steps = nextSteps({
+      ...IN_REPOSITORY,
+      repository: {
+        root: "/w/acme",
+        prefix: "frontend",
+        subfolder: "unsupported",
+      },
+    });
+    expect(steps.some((step) => step.includes("Agent sessions"))).toBe(false);
+  });
+
+  it.each(["done", "failed", "unsupported"] as const)(
+    "%s never proposes git add -A, installed or not",
+    (subfolder) => {
+      const repository = { root: "/w/acme", prefix: "frontend", subfolder };
+      for (const installed of [true, false]) {
+        for (const platform of ["darwin", "win32"] as const) {
+          const steps = nextSteps(
+            { ...NOTHING_DONE, installed, repository },
+            platform,
+          );
+          expect(steps.some((step) => step.includes("git add"))).toBe(false);
+          expect(steps).toContain("npm run dev");
+        }
+      }
+    },
+  );
+
+  it("without a repository names neither a repository nor gato subfolder", () => {
+    const steps = nextSteps(NOTHING_DONE);
+    expect(steps).toContain(COMMIT_LINE);
+    expect(steps.join("\n")).not.toContain("repository");
+    expect(steps.join("\n")).not.toContain("subfolder");
   });
 });

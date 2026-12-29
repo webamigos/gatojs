@@ -3,6 +3,7 @@ import {
   mkdir,
   mkdtemp,
   readFile,
+  realpath,
   rm,
   stat,
   writeFile,
@@ -27,6 +28,7 @@ import {
   type PromptRule,
   type ScriptedAnswer,
 } from "./fake-prompter.js";
+import { createRepository, gitOutput, isolatedGit } from "./git-fixture.js";
 import {
   base64Wrapped,
   KIT_COMPOSE,
@@ -138,6 +140,8 @@ type HarnessOptions = {
   legacySourceVersion?: string;
   bareSource?: boolean;
   platform?: NodeJS.Platform;
+  gatoVersion?: string;
+  realGit?: boolean;
 };
 
 type Harness = {
@@ -179,6 +183,7 @@ async function writeProject(
   extra: string,
   legacyState: boolean,
   compose: string,
+  gatoVersion: string,
 ): Promise<void> {
   await mkdir(projectDir, { recursive: true });
   await writeFile(join(projectDir, ".env"), `${PROJECT_ENV}${extra}`);
@@ -189,7 +194,7 @@ async function writeProject(
   await mkdir(join(projectDir, directory), { recursive: true });
   await writeFile(
     join(projectDir, directory, file),
-    JSON.stringify({ [key]: "0.9.0" }),
+    JSON.stringify({ [key]: gatoVersion }),
   );
 }
 
@@ -213,6 +218,12 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     await writeKit(kitDir, options.kitPackageJson);
   } else {
     await writeLegacyKit(kitDir, options.legacySourceVersion);
+  }
+  if (options.gatoVersion !== undefined) {
+    await writeFile(
+      join(kitDir, "gato", "gato.json"),
+      JSON.stringify({ version: options.gatoVersion, gatoFormat: 13 }),
+    );
   }
   const routes = options.routes ?? {};
   const busy = options.busy ?? [];
@@ -271,6 +282,9 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     if ((options.rejects ?? []).some((key) => name.startsWith(key))) {
       throw new Error(`spawn ${command} ENOENT`);
     }
+    if (options.realGit && command === "git") {
+      return isolatedGit(args, spawnOptions.cwd);
+    }
     const configured = Object.entries(options.results ?? {}).find(([key]) =>
       name.startsWith(key),
     )?.[1];
@@ -289,6 +303,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
         options.projectEnvExtra ?? "",
         options.legacyState ?? false,
         options.compose ?? KIT_COMPOSE,
+        options.gatoVersion ?? "0.9.0",
       );
     }
     if (name.startsWith("docker compose") && name.includes(" up")) {
@@ -329,6 +344,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     gatoBin: GATO,
     env: options.env ?? {},
     cwd,
+    homeDir: join(root, "home"),
     packageVersion: "9.8.7",
     fetch,
     spawn,
@@ -665,6 +681,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       "--locales=en",
       "--default-locale=en",
       "--title=My App",
+      "--name=my-app",
       `--source=${h.kitDir}`,
     ]);
     expect(create.stdio).toBe("pipe");
@@ -795,6 +812,7 @@ describe("run: lokalny kit z --yes --skip-docker", () => {
       "--locales=en",
       "--default-locale=en",
       "--title=My App",
+      "--name=my-app",
       "--admin-email=a@b.co",
       "--cli-source=/t/gato-cli.tgz",
       `--source=${h.kitDir}`,
@@ -1364,6 +1382,7 @@ describe("run: pytania interaktywne", () => {
       "--locales=pl",
       "--default-locale=pl",
       "--title=Sklep",
+      "--name=my-app",
       `--source=${h.kitDir}`,
     ]);
     expect(steps(h).filter((name) => name.startsWith("docker"))).toEqual([
@@ -5309,5 +5328,639 @@ describe("run: the ports of the shell and Docker started later", () => {
       WORKER,
       OPEN_AND_SIGN_IN,
     ]);
+  });
+});
+
+const SUBFOLDER = "/usr/local/bin/node /nm/gato-cli/dist/gato.mjs subfolder";
+const PROJECT_NAME = "Project name";
+const AGENT_SESSIONS = "Agent sessions started in";
+const SUPPORTED_VERSION = "0.161.0";
+
+type RepositoryHarness = Harness & { repo: string; target: string };
+
+async function repositoryHarness(
+  options: HarnessOptions & {
+    repoName?: string;
+    target?: string;
+    files?: Record<string, string>;
+  } = {},
+): Promise<RepositoryHarness> {
+  const { repoName = "acme", target = "frontend", files, ...rest } = options;
+  const h = await harness({
+    realGit: true,
+    gatoVersion: SUPPORTED_VERSION,
+    cwdName: repoName,
+    ...rest,
+  });
+  await createRepository(h.cwd, files);
+  h.projectDir = join(h.cwd, target);
+  return { ...h, repo: await realpath(h.cwd), target };
+}
+
+function create(h: RepositoryHarness, ...flags: string[]): Promise<number> {
+  return run(
+    [h.target, "--source", h.kitDir, "--yes", "--skip-docker", ...flags],
+    h.deps,
+  );
+}
+
+function createArguments(h: Harness): string[] {
+  return callNamed(h, GATO_CREATE).args;
+}
+
+function withoutGit(h: Harness): string[] {
+  return steps(h).filter((name) => !name.startsWith("git "));
+}
+
+function gitWrites(h: Harness): string[] {
+  return steps(h).filter((name) => /^git .*\b(init|add|commit)\b/.test(name));
+}
+
+async function subjectsOf(dir: string): Promise<string[]> {
+  return (await gitOutput(["log", "--format=%s"], dir)).split("\n");
+}
+
+describe("run: --name", () => {
+  it("names the project acme-portal in the folder frontend", async () => {
+    const h = await harness();
+    h.projectDir = join(h.cwd, "frontend");
+    await expect(
+      run(
+        [
+          "frontend",
+          "--name",
+          "acme-portal",
+          "--yes",
+          "--no-install",
+          "--skip-docker",
+          "--source",
+          h.kitDir,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(createArguments(h)).toEqual([
+      GATO,
+      "create",
+      join(h.cwd, "frontend"),
+      "--yes",
+      "--no-install",
+      "--no-git",
+      "--modules=",
+      "--locales=en",
+      "--default-locale=en",
+      "--title=Acme Portal",
+      "--name=acme-portal",
+      `--source=${h.kitDir}`,
+    ]);
+    expect(await projectEnv(h)).toContain(
+      "COMPOSE_PROJECT_NAME=acme-portal-abc9ad",
+    );
+  });
+
+  it("allows any folder name", async () => {
+    const h = await harness();
+    h.projectDir = join(h.cwd, "Front End");
+    await expect(
+      run(
+        [
+          "Front End",
+          "--name=acme-portal",
+          "--yes",
+          "--skip-install",
+          "--source",
+          h.kitDir,
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(createArguments(h)[2]).toBe(join(h.cwd, "Front End"));
+    expect(createArguments(h)).toContain("--name=acme-portal");
+  });
+
+  it("the prompt for the directory allows any folder name with --name", async () => {
+    const h = await harness();
+    const calls = usePrompter(h, wizardRules(h));
+    h.projectDir = join(h.cwd, "shop-app");
+    await expect(
+      run(
+        ["--name", "acme-portal", "--source", h.kitDir, "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(directoryValidator(calls)("Front End")).toBeUndefined();
+    expect(createArguments(h)).toContain("--name=acme-portal");
+  });
+
+  it("Bad_Name exits 1 with a suggestion, writes nothing and downloads nothing", async () => {
+    const h = await harness();
+    await expect(
+      run(["frontend", "--name", "Bad_Name", "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      'Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: bad-name',
+    ]);
+    expect(existsSync(join(h.cwd, "frontend"))).toBe(false);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.calls).toEqual([]);
+    expect(h.tempDirs).toEqual([]);
+  });
+
+  it.each([[["--name"]], [["--name="]]])(
+    "%j without a value exits 1 and runs nothing",
+    async (flags) => {
+      const h = await harness();
+      await expect(run(["frontend", "--yes", ...flags], h.deps)).resolves.toBe(
+        1,
+      );
+      expect(h.errors).toEqual(["--name needs a value"]);
+      expect(h.fetchCalls).toEqual([]);
+      expect(h.calls).toEqual([]);
+    },
+  );
+});
+
+describe("run: inside an existing repository", () => {
+  it("takes the name of the repository, runs gato subfolder last and never creates a repository or a commit", async () => {
+    const h = await repositoryHarness();
+    await expect(
+      run(
+        ["frontend", "--source", h.kitDir, "--yes", "--admin-email", "a@b.co"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(withoutGit(h)).toEqual([
+      DOCKER_INFO,
+      GATO_CREATE,
+      DOCKER_INFO,
+      COMPOSE_UP,
+      NPM_INSTALL,
+      MIGRATE,
+      ADMIN_CREATE,
+      SUBFOLDER,
+    ]);
+    expect(callNamed(h, SUBFOLDER)).toEqual({
+      command: NODE,
+      args: [GATO, "subfolder"],
+      cwd: h.projectDir,
+      stdio: "pipe",
+    });
+    expect(gitWrites(h)).toEqual([]);
+    expect(createArguments(h)).toContain("--name=acme");
+    expect(createArguments(h)).toContain("--title=Acme");
+    expect(await projectEnv(h)).toContain("COMPOSE_PROJECT_NAME=acme-abc9ad");
+    expect(existsSync(join(h.projectDir, ".git"))).toBe(false);
+    expect(await subjectsOf(h.repo)).toEqual(["existing commit"]);
+  });
+
+  it("stages nothing in the repository", async () => {
+    const h = await repositoryHarness();
+    await expect(create(h)).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=acme");
+    expect(await gitOutput(["diff", "--cached", "--name-only"], h.repo)).toBe(
+      "",
+    );
+  });
+
+  it("the next steps name the repository and the hooks before npm run dev, without a commit line", async () => {
+    const h = await repositoryHarness();
+    await expect(create(h)).resolves.toBe(0);
+    const review = `The project is in frontend/ of the repository at ${h.repo}. Review and commit it there.`;
+    const agents = `Agent sessions started in ${h.repo} need the hooks of the project: npx gato subfolder prints them for ${h.repo}/.claude/settings.json.`;
+    const next = nextStepsOf(h);
+    expect(next).toContain(review);
+    expect(next).toContain(agents);
+    expect(next.indexOf(review)).toBeLessThan(next.indexOf("npm run dev"));
+    expect(next.indexOf(agents)).toBeLessThan(next.indexOf("npm run dev"));
+    expect(next.some((step) => step.includes("git add"))).toBe(false);
+  });
+
+  it("finds the repository of a target given by its path, two folders deep", async () => {
+    const h = await harness({
+      realGit: true,
+      gatoVersion: SUPPORTED_VERSION,
+    });
+    const repo = join(h.root, "acme");
+    await createRepository(repo);
+    h.projectDir = join(repo, "apps", "web");
+    await expect(
+      run(
+        [h.projectDir, "--source", h.kitDir, "--yes", "--skip-docker"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=acme");
+    expect(callNamed(h, SUBFOLDER).cwd).toBe(h.projectDir);
+    expect(gitWrites(h)).toEqual([]);
+    expect(nextStepsOf(h)).toContain(
+      `The project is in apps/web/ of the repository at ${await realpath(repo)}. Review and commit it there.`,
+    );
+  });
+
+  it("--skip-install runs gato subfolder too", async () => {
+    const h = await repositoryHarness();
+    await expect(create(h, "--skip-install")).resolves.toBe(0);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, COMPLETE_LOCKFILE, SUBFOLDER]);
+    expect(gitWrites(h)).toEqual([]);
+    expect(nextStepsOf(h).some((step) => step.includes("git add"))).toBe(false);
+  });
+
+  it("a failed npm install still ends with gato subfolder and exit code 1", async () => {
+    const h = await repositoryHarness({
+      results: { [NPM_INSTALL]: { code: 1, stderr: "npm error" } },
+    });
+    await expect(create(h)).resolves.toBe(1);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL, SUBFOLDER]);
+    expect(gitWrites(h)).toEqual([]);
+  });
+
+  it("does not print the hook block of gato subfolder", async () => {
+    const h = await repositoryHarness({
+      results: { [SUBFOLDER]: { stdout: '{ "hooks": "PreToolUse" }' } },
+    });
+    await expect(create(h)).resolves.toBe(0);
+    expect(steps(h)).toContain(SUBFOLDER);
+    expect(output(h)).not.toContain("PreToolUse");
+  });
+
+  it("Ctrl+C before the end leaves gato subfolder unrun", async () => {
+    const h = await repositoryHarness();
+    interruptAt(h, INSTALL_TASK);
+    await expect(create(h)).resolves.toBe(130);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+    expect(gitWrites(h)).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(await subjectsOf(h.repo)).toEqual(["existing commit"]);
+  });
+});
+
+describe("run: the project name inside a repository", () => {
+  it.each([
+    ["Acme_Portal", "frontend", "--name=acme-portal"],
+    ["123", "frontend", "--name=frontend"],
+    ["acme", "Frontend", "--name=acme"],
+  ])(
+    "repository %s and folder %s give %s",
+    async (repoName, target, expected) => {
+      const h = await repositoryHarness({ repoName, target });
+      await expect(create(h)).resolves.toBe(0);
+      expect(createArguments(h)[2]).toBe(h.projectDir);
+      expect(createArguments(h)).toContain(expected);
+      expect(steps(h)).toContain(SUBFOLDER);
+    },
+  );
+
+  it("--name wins over the name of the repository", async () => {
+    const h = await repositoryHarness();
+    await expect(create(h, "--name", "shop")).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=shop");
+    expect(await projectEnv(h)).toContain("COMPOSE_PROJECT_NAME=shop-abc9ad");
+  });
+
+  it("a repository without a usable name leaves the folder's name to the rule", async () => {
+    const h = await repositoryHarness({ repoName: "123", target: "Frontend" });
+    await expect(create(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      'Project name "Frontend": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: frontend',
+    ]);
+    expect(steps(h)).not.toContain(GATO_CREATE);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("Bad_Name exits 1 and creates nothing", async () => {
+    const h = await repositoryHarness();
+    await expect(create(h, "--name", "Bad_Name")).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      'Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: bad-name',
+    ]);
+    expect(withoutGit(h)).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+});
+
+describe("run: the wizard asks for the project name", () => {
+  function nameQuestions(calls: PromptCall[]): PromptCall[] {
+    return calls.filter((call) => call.input.message === PROJECT_NAME);
+  }
+
+  it.each([
+    [
+      "acme-portal",
+      "--name=acme-portal",
+      "--title=Acme Portal",
+      "COMPOSE_PROJECT_NAME=acme-portal-abc9ad",
+    ],
+    ["", "--name=acme", "--title=Acme", "COMPOSE_PROJECT_NAME=acme-abc9ad"],
+  ])(
+    "inside a repository the answer %j gives %s",
+    async (answer, name, title, composeName) => {
+      const h = await repositoryHarness();
+      const calls = usePrompter(
+        h,
+        wizardRules(h, [{ method: "text", message: PROJECT_NAME, answer }]),
+      );
+      await expect(
+        run(["frontend", "--source", h.kitDir, "--skip-install"], h.deps),
+      ).resolves.toBe(0);
+      const asked = nameQuestions(calls);
+      expect(asked).toHaveLength(1);
+      expect(asked[0]?.input.defaultValue).toBe("acme");
+      expect(asked[0]?.input.placeholder).toBe("acme");
+      expect(createArguments(h)).toContain(name);
+      expect(createArguments(h)).toContain(title);
+      expect(await projectEnv(h)).toContain(composeName);
+    },
+  );
+
+  it("offers the folder's name when the repository has no usable one", async () => {
+    const h = await repositoryHarness({ repoName: "123" });
+    const calls = usePrompter(
+      h,
+      wizardRules(h, [{ method: "text", message: PROJECT_NAME, answer: "" }]),
+    );
+    await expect(
+      run(["frontend", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(nameQuestions(calls)[0]?.input.defaultValue).toBe("frontend");
+    expect(createArguments(h)).toContain("--name=frontend");
+  });
+
+  it("cancelling the question creates nothing", async () => {
+    const h = await repositoryHarness();
+    usePrompter(
+      h,
+      wizardRules(h, [
+        {
+          method: "text",
+          message: PROJECT_NAME,
+          answer: new CancelledError(),
+        },
+      ]),
+    );
+    await expect(
+      run(["frontend", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.uiLines).toContain(
+      "Cancelled. Nothing was created. Run npx create-gato-app again to start over.",
+    );
+    expect(withoutGit(h)).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(false);
+  });
+
+  it("does not ask with --name", async () => {
+    const h = await repositoryHarness();
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(
+      run(
+        [
+          "frontend",
+          "--name",
+          "acme-portal",
+          "--source",
+          h.kitDir,
+          "--skip-install",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nameQuestions(calls)).toEqual([]);
+    expect(createArguments(h)).toContain("--name=acme-portal");
+  });
+
+  it("does not ask with --yes", async () => {
+    const h = await repositoryHarness();
+    const calls = usePrompter(h, []);
+    await expect(create(h, "--skip-install")).resolves.toBe(0);
+    expect(calls).toEqual([]);
+    expect(createArguments(h)).toContain("--name=acme");
+  });
+
+  it("does not ask with --no-git", async () => {
+    const h = await repositoryHarness();
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(
+      run(
+        ["frontend", "--no-git", "--source", h.kitDir, "--skip-install"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(nameQuestions(calls)).toEqual([]);
+    expect(createArguments(h)).toContain("--name=frontend");
+  });
+
+  it("does not ask outside a repository", async () => {
+    const h = await harness();
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(nameQuestions(calls)).toEqual([]);
+    expect(createArguments(h)).toContain("--name=my-app");
+  });
+
+  it("does not ask without a terminal", async () => {
+    const h = await repositoryHarness({ interactive: false });
+    const calls = usePrompter(h, wizardRules(h));
+    await expect(run(["frontend", "--source", h.kitDir], h.deps)).resolves.toBe(
+      1,
+    );
+    expect(calls).toEqual([]);
+    expect(withoutGit(h)).toEqual([]);
+  });
+});
+
+describe("run: outside a repository nothing changes", () => {
+  it("spawns exactly the known commands in the known order", async () => {
+    const h = await harness();
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(0);
+    const quietly = (
+      command: string,
+      args: string[],
+      cwd: string,
+    ): SpawnCall => ({ command, args, cwd, stdio: "pipe" });
+    expect(h.calls).toEqual([
+      quietly("docker", ["info"], h.cwd),
+      quietly(
+        NODE,
+        [
+          GATO,
+          "create",
+          h.projectDir,
+          "--yes",
+          "--no-install",
+          "--no-git",
+          "--modules=",
+          "--locales=en",
+          "--default-locale=en",
+          "--title=My App",
+          "--name=my-app",
+          `--source=${h.kitDir}`,
+        ],
+        h.cwd,
+      ),
+      quietly("docker", ["info"], h.projectDir),
+      quietly("docker", ["compose", "up", "-d", "--wait"], h.projectDir),
+      quietly("git", ["init", "-q"], h.projectDir),
+      quietly("npm", ["install"], h.projectDir),
+      quietly(
+        "npx",
+        ["prisma", "migrate", "dev", "--name", "init"],
+        h.projectDir,
+      ),
+      quietly("git", ["add", "-A"], h.projectDir),
+      quietly(
+        "git",
+        [
+          "commit",
+          "-q",
+          "--no-verify",
+          "-m",
+          "chore: initial commit from GatoJS v0.9.0",
+        ],
+        h.projectDir,
+      ),
+    ]);
+  });
+
+  it("creates a repository with one commit, also on a GatoJS that knows subfolders", async () => {
+    const h = await harness({ realGit: true, gatoVersion: SUPPORTED_VERSION });
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(steps(h)).toEqual([
+      GATO_CREATE,
+      GIT_INIT,
+      NPM_INSTALL,
+      GIT_ADD,
+      "git commit -q --no-verify -m chore: initial commit from GatoJS v0.161.0",
+    ]);
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.161.0",
+    ]);
+  });
+});
+
+describe("run: a repository that does not count", () => {
+  async function expectOwnRepository(h: RepositoryHarness): Promise<void> {
+    expect(createArguments(h)).toContain("--name=frontend");
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+    expect(gitWrites(h)).toEqual([
+      GIT_INIT,
+      GIT_ADD,
+      "git commit -q --no-verify -m chore: initial commit from GatoJS v0.161.0",
+    ]);
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.161.0",
+    ]);
+    expect(await subjectsOf(h.repo)).toEqual(["existing commit"]);
+    expect(output(h)).not.toContain(AGENT_SESSIONS);
+  }
+
+  it("the home folder as a repository leaves the project its own repository", async () => {
+    const h = await repositoryHarness();
+    h.deps.homeDir = h.repo;
+    await expect(create(h)).resolves.toBe(0);
+    await expectOwnRepository(h);
+  });
+
+  it("a repository that ignores the target leaves the project its own repository", async () => {
+    const h = await repositoryHarness({
+      files: { ".gitignore": "frontend/\n" },
+    });
+    await expect(create(h)).resolves.toBe(0);
+    await expectOwnRepository(h);
+  });
+
+  it("a missing git does not stop the run", async () => {
+    const h = await repositoryHarness({ rejects: ["git "] });
+    await expect(create(h)).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=frontend");
+    expect(steps(h)).toContain(GIT_INIT);
+    expect(steps(h)).not.toContain(SUBFOLDER);
+  });
+
+  it("--no-git runs no git and no gato subfolder and takes the folder's name", async () => {
+    const h = await repositoryHarness();
+    await expect(create(h, "--no-git")).resolves.toBe(0);
+    expect(steps(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+    expect(createArguments(h)).toContain("--name=frontend");
+    expect(await projectEnv(h)).toContain(
+      "COMPOSE_PROJECT_NAME=frontend-abc9ad",
+    );
+    expect(await subjectsOf(h.repo)).toEqual(["existing commit"]);
+    expect(nextStepsOf(h).join("\n")).not.toContain("repository");
+    expect(output(h)).not.toContain(AGENT_SESSIONS);
+  });
+
+  it("--no-git keeps the rule for the folder's name", async () => {
+    const h = await repositoryHarness({ target: "Frontend" });
+    await expect(create(h, "--no-git")).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      'Project name "Frontend": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: frontend',
+    ]);
+    expect(h.calls).toEqual([]);
+  });
+});
+
+describe("run: gato subfolder on an older GatoJS or failing", () => {
+  it.each([
+    [
+      "0.160.1",
+      "GatoJS 0.160.1 cannot run its workflows from a subfolder. Update to 0.161.0 or newer, then run npx gato subfolder.",
+    ],
+    [
+      "0.99.9",
+      "GatoJS 0.99.9 cannot run its workflows from a subfolder. Update to 0.161.0 or newer, then run npx gato subfolder.",
+    ],
+  ])(
+    "GatoJS %s skips gato subfolder with a warning and exit code 0",
+    async (gatoVersion, warning) => {
+      const h = await repositoryHarness({ gatoVersion });
+      const warnings = recordWarnings(h);
+      await expect(create(h)).resolves.toBe(0);
+      expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+      expect(gitWrites(h)).toEqual([]);
+      expect(warnings).toEqual([warning]);
+      expect(nextStepsOf(h).join("\n")).not.toContain(AGENT_SESSIONS);
+    },
+  );
+
+  it.each(["0.161.0", "0.161.1", "0.162.0", "1.0.0"])(
+    "GatoJS %s runs gato subfolder without a warning",
+    async (gatoVersion) => {
+      const h = await repositoryHarness({ gatoVersion });
+      const warnings = recordWarnings(h);
+      await expect(create(h)).resolves.toBe(0);
+      expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL, SUBFOLDER]);
+      expect(warnings).toEqual([]);
+      expect(nextStepsOf(h).join("\n")).toContain(AGENT_SESSIONS);
+    },
+  );
+
+  it("a failure warns, adds npx gato subfolder to the next steps and keeps exit code 0", async () => {
+    const h = await repositoryHarness({
+      results: { [SUBFOLDER]: { code: 1, stderr: "boom" } },
+    });
+    const warnings = recordWarnings(h);
+    await expect(create(h)).resolves.toBe(0);
+    expect(warnings).toEqual([
+      "gato subfolder failed (boom); run npx gato subfolder in the project.",
+    ]);
+    expect(h.errors).toEqual([]);
+    expect(nextStepsOf(h)).toContain("npx gato subfolder");
+    expect(nextStepsOf(h).join("\n")).not.toContain(AGENT_SESSIONS);
+    expect(gitWrites(h)).toEqual([]);
+  });
+
+  it("a gato that cannot start warns the same way", async () => {
+    const h = await repositoryHarness({ rejects: [SUBFOLDER] });
+    const warnings = recordWarnings(h);
+    await expect(create(h)).resolves.toBe(0);
+    expect(warnings).toEqual([
+      "gato subfolder failed (spawn /usr/local/bin/node ENOENT); run npx gato subfolder in the project.",
+    ]);
+    expect(nextStepsOf(h)).toContain("npx gato subfolder");
   });
 });

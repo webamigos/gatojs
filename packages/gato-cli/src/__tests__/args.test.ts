@@ -22,6 +22,7 @@ describe("parseCreateArgs", () => {
       locales: null,
       defaultLocale: null,
       title: null,
+      name: null,
       adminEmail: null,
       yes: false,
       setup: false,
@@ -116,6 +117,7 @@ describe("parseCreateArgs --cli-source", () => {
       locales: null,
       defaultLocale: null,
       title: null,
+      name: null,
       adminEmail: null,
       yes: false,
       setup: false,
@@ -682,5 +684,25 @@ describe("the retired kit flags", () => {
     expect(
       parseUpdateArgs(["2.0.0", "--from-source", "/t", "--source", "/s"]),
     ).toMatchObject({ version: "2.0.0", kit: "/s", fromKit: "/t" });
+  });
+});
+
+describe("parseCreateArgs --name", () => {
+  it.each([
+    [["frontend", "--name", "acme-portal"]],
+    [["frontend", "--name=acme-portal"]],
+    [["--name", "acme-portal", "frontend"]],
+  ])("%j sets the name and keeps the target", (argv) => {
+    expect(parseCreateArgs(argv)).toMatchObject({
+      target: "frontend",
+      name: "acme-portal",
+      title: null,
+    });
+  });
+
+  it("--name without a value needs one", () => {
+    expect(messageOf(() => parseCreateArgs(["frontend", "--name"]))).toBe(
+      "Option --name needs a value",
+    );
   });
 });

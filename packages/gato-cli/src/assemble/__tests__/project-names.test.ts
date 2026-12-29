@@ -98,3 +98,53 @@ describe("projectNames", () => {
     },
   );
 });
+
+describe("projectNames with a name apart from the folder", () => {
+  it("the name gives the slug, the display name and the snake name", () => {
+    expect(projectNames("/tmp/frontend", null, "acme-portal")).toEqual({
+      name: "Acme Portal",
+      slug: "acme-portal",
+      snake: "acme_portal",
+    });
+  });
+
+  it("the title stays the display name", () => {
+    expect(projectNames("/tmp/frontend", "ACME", "acme-portal")).toEqual({
+      name: "ACME",
+      slug: "acme-portal",
+      snake: "acme_portal",
+    });
+  });
+
+  it.each([null, undefined])("the name %j takes the folder", (name) => {
+    expect(projectNames("/tmp/acme-shop", null, name)).toEqual({
+      name: "Acme Shop",
+      slug: "acme-shop",
+      snake: "acme_shop",
+    });
+  });
+
+  it("a folder outside the rule is allowed with a name", () => {
+    expect(projectNames("/tmp/Front End", null, "acme-portal").slug).toBe(
+      "acme-portal",
+    );
+  });
+
+  it.each(["Bad_Name", "a", "apps/web", ""])(
+    "the name %j is refused and quoted whole",
+    (name) => {
+      expect(() => projectNames("/tmp/frontend", null, name)).toThrow(
+        new Error(
+          `Project name "${name}": use lowercase letters, digits and hyphens, start with a letter, 2–50 characters`,
+        ),
+      );
+    },
+  );
+
+  test.prop([slugArbitrary, slugArbitrary])(
+    "a valid name wins over every folder",
+    (folder, name) => {
+      expect(projectNames(`/tmp/${folder}`, null, name).slug).toBe(name);
+    },
+  );
+});

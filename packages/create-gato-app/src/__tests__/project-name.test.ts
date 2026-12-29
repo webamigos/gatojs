@@ -90,3 +90,50 @@ describe("assertProjectName", () => {
     expect(() => assertProjectName(CWD, "good-name")).not.toThrow();
   });
 });
+
+describe("the project name given apart from the folder", () => {
+  it("a given name is checked instead of the folder", () => {
+    expect(projectNameProblem(CWD, "Shop App", "acme-portal")).toBeNull();
+    expect(projectNameProblem(CWD, "shop-app", "Bad_Name")).toBe(
+      `Project name "Bad_Name": ${RULE}\nTry: bad-name`,
+    );
+  });
+
+  it("a given name is checked whole, not by its last path segment", () => {
+    expect(projectNameProblem(CWD, "shop-app", "apps/web")).toBe(
+      `Project name "apps/web": ${RULE}\nTry: apps-web`,
+    );
+  });
+
+  it("an empty name is a problem, not a missing name", () => {
+    expect(projectNameProblem(CWD, "shop-app", "")).toBe(
+      `Project name "": ${RULE}`,
+    );
+  });
+
+  it.each([null, undefined])("the name %j checks the folder", (name) => {
+    expect(projectNameProblem(CWD, "shop-app", name)).toBeNull();
+    expect(projectNameProblem(CWD, "Shop App", name)).toBe(
+      `Project name "Shop App": ${RULE}\nTry: shop-app`,
+    );
+  });
+
+  it("assertProjectName throws for the given name and accepts any folder with a good one", () => {
+    expect(() => assertProjectName(CWD, "shop-app", "Bad_Name")).toThrow(
+      new Error(`Project name "Bad_Name": ${RULE}\nTry: bad-name`),
+    );
+    expect(() =>
+      assertProjectName(CWD, "Shop App", "acme-portal"),
+    ).not.toThrow();
+    expect(() => assertProjectName(CWD, "Shop App", null)).toThrow(
+      new Error(`Project name "Shop App": ${RULE}\nTry: shop-app`),
+    );
+  });
+
+  test.prop([
+    fc.stringMatching(/^[a-z][a-z0-9-]{1,49}$/),
+    fc.stringMatching(/^[A-Z][A-Za-z0-9 _]{0,20}$/),
+  ])("a valid name has no problem in any folder", (name, folder) => {
+    expect(projectNameProblem(CWD, folder, name)).toBeNull();
+  });
+});

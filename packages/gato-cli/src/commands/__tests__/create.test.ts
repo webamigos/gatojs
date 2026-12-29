@@ -1643,3 +1643,72 @@ describe("create: gato-cli dependency", () => {
     expect(await readdir(dir)).toEqual([]);
   });
 });
+
+describe("create: a name apart from the folder", () => {
+  it("writes acme-portal into the project in the folder frontend", async () => {
+    const dir = join(tmp, "frontend");
+    await create(opts({ target: dir, name: "acme-portal", yes: true }));
+    expect(JSON.parse(await read(dir, "package.json")).name).toBe(
+      "acme-portal",
+    );
+    expect(JSON.parse(await read(dir, "package-lock.json")).name).toBe(
+      "acme-portal",
+    );
+    expect((await readState(dir)).project).toEqual({
+      name: "Acme Portal",
+      slug: "acme-portal",
+    });
+    expect(await read(dir, "docker-compose.yml")).toContain(
+      "name: acme-portal",
+    );
+    expect(await read(dir, ".env")).toContain(
+      "DATABASE_URL=postgresql://postgres:postgres@localhost:5432/acme_portal",
+    );
+  });
+
+  it("offers the display name of the given name and keeps the slug with another title", async () => {
+    const dir = join(tmp, "frontend");
+    const { prompter, questions } = scriptedPrompter(["", "ACME"]);
+    await create(opts({ target: dir, name: "acme-portal", prompter }));
+    expect(
+      questions.find(({ question }) => question === "Display name")?.fallback,
+    ).toBe("Acme Portal");
+    expect((await readState(dir)).project).toEqual({
+      name: "ACME",
+      slug: "acme-portal",
+    });
+  });
+
+  it("allows a folder outside the name rule", async () => {
+    const dir = join(tmp, "Front_End");
+    await create(opts({ target: dir, name: "acme-portal", yes: true }));
+    expect((await readState(dir)).project.slug).toBe("acme-portal");
+  });
+
+  it("the name null takes the folder", async () => {
+    const dir = join(tmp, "acme-shop");
+    await create(opts({ target: dir, name: null, yes: true }));
+    expect((await readState(dir)).project.slug).toBe("acme-shop");
+  });
+
+  it("refuses Bad_Name and writes nothing", async () => {
+    const dir = join(tmp, "frontend");
+    expect(
+      await messageOf(
+        create(
+          opts({
+            target: dir,
+            name: "Bad_Name",
+            yes: true,
+            git: true,
+            install: true,
+          }),
+        ),
+      ),
+    ).toBe(
+      'Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2–50 characters',
+    );
+    expect(existsSync(dir)).toBe(false);
+    expect(commands()).toEqual([]);
+  });
+});
