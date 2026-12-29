@@ -38,12 +38,15 @@ function firstLine(text: string): string {
   return text.split("\n")[0] ?? "";
 }
 
+const CHECKOUT = "actions/checkout@v7";
+
 function stepsOf(source: string, repositoryPath = "frontend"): Step[] {
-  return transformed(source, repositoryPath).jobs.a.steps;
+  const steps = transformed(source, repositoryPath).jobs.a.steps;
+  return steps[0]?.uses === CHECKOUT ? steps.slice(1) : steps;
 }
 
 function jobWithSteps(steps: string): string {
-  return `on:\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n${steps}`;
+  return `on:\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: ${CHECKOUT}\n${steps}`;
 }
 
 describe("rootWorkflow: the setup-node workflow of Behavior 4", () => {
@@ -80,8 +83,8 @@ describe("rootWorkflow: the setup-node workflow of Behavior 4", () => {
     });
   });
 
-  it("leaves the run step unchanged", () => {
-    expect(stepsOf(SETUP_NODE_WORKFLOW)[1]).toEqual({ run: "npm ci" });
+  it("leaves the command of the run step unchanged", () => {
+    expect(stepsOf(SETUP_NODE_WORKFLOW)[1]?.run).toBe("npm ci");
   });
 
   it("uses a deeper repository path in the header, the filter and the defaults", () => {
@@ -112,11 +115,20 @@ describe("rootWorkflow: triggers", () => {
     });
   });
 
-  it("prefixes paths-ignore and adds no paths filter next to it", () => {
+  it("turns paths-ignore into a paths filter of the project folder without the ignored paths", () => {
     const source =
       'on:\n  pull_request:\n    paths-ignore: ["docs/**"]\njobs: {}\n';
     expect(transformed(source).on.pull_request).toEqual({
-      "paths-ignore": ["frontend/docs/**"],
+      paths: ["frontend/**", "!frontend/docs/**"],
+    });
+  });
+
+  it("keeps every ignored path of paths-ignore in order and the other keys of the trigger", () => {
+    const source =
+      'on:\n  push:\n    branches: [main]\n    paths-ignore: ["docs/**", "**/*.md"]\njobs: {}\n';
+    expect(transformed(source).on.push).toEqual({
+      branches: ["main"],
+      paths: ["frontend/**", "!frontend/docs/**", "!frontend/**/*.md"],
     });
   });
 
@@ -155,21 +167,36 @@ describe("rootWorkflow: triggers", () => {
   });
 
   it.each([
-    ["a single event", "on: push\njobs: {}\n", "push"],
+    [
+      "a single event",
+      "on: push\njobs: {}\n",
+      { push: { paths: ["frontend/**"] } },
+    ],
     [
       "a list of events",
-      "on: [push, pull_request]\njobs: {}\n",
-      ["push", "pull_request"],
+      "on: [push, workflow_dispatch]\njobs: {}\n",
+      { push: { paths: ["frontend/**"] }, workflow_dispatch: null },
     ],
-  ])("leaves on as %s", (_name, source, expected) => {
-    expect(
-      (
-        parse(rootWorkflow(source, CI_SOURCE_PATH, "frontend")) as {
-          on: unknown;
-        }
-      ).on,
-    ).toEqual(expected);
-  });
+    [
+      "a list of two filtered events",
+      "on: [push, pull_request]\njobs: {}\n",
+      {
+        push: { paths: ["frontend/**"] },
+        pull_request: { paths: ["frontend/**"] },
+      },
+    ],
+  ])(
+    "turns the short form of on as %s into the mapping form",
+    (_name, source, expected) => {
+      expect(
+        (
+          parse(rootWorkflow(source, CI_SOURCE_PATH, "frontend")) as {
+            on: unknown;
+          }
+        ).on,
+      ).toEqual(expected);
+    },
+  );
 });
 
 describe("rootWorkflow: working directories", () => {
@@ -624,5 +651,113 @@ describe("writeRootWorkflows", () => {
     expect(await text(repo, ".github/workflows/gato-notes.yml")).toBe(
       "name: notes\n",
     );
+  });
+});
+
+describe("rootWorkflow: run steps before the checkout", () => {
+  const DOCKER_PUBLISH_LIKE = [
+    "on:",
+    "  workflow_dispatch:",
+    "jobs:",
+    "  build:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - name: Image name",
+    '        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"',
+    "      - name: Tests before checkout",
+    "        run: npm test",
+    "        working-directory: e2e",
+    "      - uses: actions/checkout@v7",
+    "        with:",
+    "          persist-credentials: false",
+    "      - name: Build",
+    "        run: docker build .",
+    "      - uses: docker/setup-buildx-action@v4",
+    "  merge:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - name: Image name",
+    '        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"',
+    "      - uses: actions/download-artifact@v8",
+    "        with:",
+    "          path: ${{ runner.temp }}/digests",
+    "      - name: Push manifest",
+    "        run: docker buildx imagetools create",
+    "  pinned:",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - run: echo before",
+    "      - uses: actions/checkout@v4",
+    "      - run: echo after",
+    "",
+  ].join("\n");
+
+  function job(name: string): Step[] {
+    return transformed(DOCKER_PUBLISH_LIKE).jobs[name]?.steps ?? [];
+  }
+
+  it("runs a run step before the checkout in the repository root", () => {
+    expect(job("build")[0]).toEqual({
+      name: "Image name",
+      run: 'echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"',
+      "working-directory": ".",
+    });
+  });
+
+  it("prefixes the own working-directory of a run step before the checkout", () => {
+    expect(job("build")[1]?.["working-directory"]).toBe("frontend/e2e");
+  });
+
+  it("gives the checkout step no working-directory", () => {
+    expect(job("build")[2]).toEqual({
+      uses: "actions/checkout@v7",
+      with: { "persist-credentials": false },
+    });
+  });
+
+  it("leaves a run step after the checkout to the workflow default", () => {
+    expect(job("build")[3]).toEqual({ name: "Build", run: "docker build ." });
+  });
+
+  it("gives a uses step after the checkout no working-directory", () => {
+    expect(job("build")[4]).toEqual({ uses: "docker/setup-buildx-action@v4" });
+  });
+
+  it("runs every run step of a job without a checkout in the repository root", () => {
+    const steps = job("merge");
+    expect(steps[0]?.["working-directory"]).toBe(".");
+    expect(steps[2]).toEqual({
+      name: "Push manifest",
+      run: "docker buildx imagetools create",
+      "working-directory": ".",
+    });
+  });
+
+  it("gives a uses step of a job without a checkout no working-directory", () => {
+    expect(job("merge")[1]).toEqual({
+      uses: "actions/download-artifact@v8",
+      with: { path: "${{ runner.temp }}/digests" },
+    });
+  });
+
+  it("recognizes a checkout of any version", () => {
+    expect(job("pinned")).toEqual([
+      { run: "echo before", "working-directory": "." },
+      { uses: "actions/checkout@v4" },
+      { run: "echo after" },
+    ]);
+  });
+
+  it("runs the run step of the setup-node workflow, which has no checkout, in the repository root", () => {
+    expect(stepsOf(SETUP_NODE_WORKFLOW)[1]).toEqual({
+      run: "npm ci",
+      "working-directory": ".",
+    });
+  });
+
+  it("keeps the workflow default of the project folder", () => {
+    expect(transformed(DOCKER_PUBLISH_LIKE).defaults?.run).toEqual({
+      "working-directory": "frontend",
+    });
   });
 });

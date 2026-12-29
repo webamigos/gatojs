@@ -658,6 +658,38 @@ describe("agentsReport: a project in a subfolder of its repository", () => {
     });
   });
 
+  it("accepts the braces form of CLAUDE_PROJECT_DIR", () => {
+    const result = agentsReport(
+      input({
+        repository: {
+          prefix: "frontend",
+          rootSettings: rootSettingsNaming(
+            HOOKS.map(
+              (hook) =>
+                `node "\${CLAUDE_PROJECT_DIR}/frontend/.claude/hooks/${hook}.mjs"`,
+            ),
+          ),
+        },
+      }),
+    );
+    expect(result.lines).not.toContain(ROOT_SESSION_FRONTEND);
+  });
+
+  it("still needs all three hooks in the braces form", () => {
+    const result = agentsReport(
+      input({
+        repository: {
+          prefix: "frontend",
+          rootSettings: rootSettingsNaming([
+            'node "${CLAUDE_PROJECT_DIR}/frontend/.claude/hooks/block-comments.mjs"',
+            'node "${CLAUDE_PROJECT_DIR}/frontend/.claude/hooks/protect-tests.mjs"',
+          ]),
+        },
+      }),
+    );
+    expect(result.lines).toContain(ROOT_SESSION_FRONTEND);
+  });
+
   it("names a deeper folder and the root two levels up", () => {
     const result = agentsReport(
       input({ repository: { prefix: "apps/web", rootSettings: null } }),

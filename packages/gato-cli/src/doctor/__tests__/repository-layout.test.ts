@@ -243,3 +243,62 @@ describe("doctorFiles reports the repository layout", () => {
     expect(exitCode).toBe(0);
   });
 });
+
+const NOT_WRITTEN_BY_GATO =
+  "Root workflow ../.github/workflows/gato-ci.yml is not written by GatoJS; npx gato generate leaves it alone";
+
+describe("repositoryLayoutReport: a root copy checked out with CRLF line endings", () => {
+  it("counts it as up to date", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await upToDate(project, "frontend");
+    const path = join(repo, ".github/workflows/gato-ci.yml");
+    await writeFile(
+      path,
+      (await readFile(path, "utf8")).replace(/\n/g, "\r\n"),
+    );
+    const report = await repositoryLayoutReport({
+      projectDir: project,
+      runGit: execGit,
+    });
+    expect(report.lines.join("\n")).not.toContain("gato-ci.yml");
+    expect(report.exitCode).toBe(0);
+  });
+
+  it("still fails on a CRLF copy with other content", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await upToDate(project, "frontend");
+    const path = join(repo, ".github/workflows/gato-ci.yml");
+    await writeFile(
+      path,
+      `${(await readFile(path, "utf8")).replace(/\n/g, "\r\n")}# edited\r\n`,
+    );
+    const report = await repositoryLayoutReport({
+      projectDir: project,
+      runGit: execGit,
+    });
+    expect(report.lines).toContain(OUT_OF_DATE);
+    expect(report.exitCode).toBe(1);
+  });
+});
+
+describe("repositoryLayoutReport: a root gato-ci.yml the project wrote itself", () => {
+  it("says that generate leaves it alone and exits 0", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(repo, ".github/workflows/gato-ci.yml", "name: our own ci\n");
+    const report = await repositoryLayoutReport({
+      projectDir: project,
+      runGit: execGit,
+    });
+    expect(report.lines).toContain(NOT_WRITTEN_BY_GATO);
+    expect(report.lines).not.toContain(OUT_OF_DATE);
+    expect(report.exitCode).toBe(0);
+  });
+
+  it("gives doctorFiles the same line and exit 0", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(repo, ".github/workflows/gato-ci.yml", "name: our own ci\n");
+    const { exitCode, lines } = await doctorFilesLines(project);
+    expect(lines).toContain(NOT_WRITTEN_BY_GATO);
+    expect(exitCode).toBe(0);
+  });
+});

@@ -3,7 +3,11 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
+import {
+  makeTempDir,
+  removeTempDirs,
+  snapshotDir,
+} from "../../__tests__/helpers.js";
 import { execGit, type GitRunner } from "../../process/git.js";
 import { generate } from "../index.js";
 
@@ -216,5 +220,46 @@ describe("generate without repositoryPath", () => {
     const { changed } = await generate(project, { runGit: execGit });
     expect(existsSync(join(repo, ".github"))).toBe(false);
     expect(changed.filter((file) => file.includes(".github"))).toEqual([]);
+  });
+});
+
+describe("generate with a project workflow that is not valid YAML", () => {
+  it("fails with the file name and writes nothing", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(project, ".github/workflows/ci.yml", "on: [push\n");
+    const before = await snapshotDir(repo, [".git"]);
+    const message = await errorOf(generate(project, { runGit: execGit }));
+    expect(
+      message.startsWith(
+        "frontend/.github/workflows/ci.yml is not valid YAML: ",
+      ),
+    ).toBe(true);
+    expect(await snapshotDir(repo, [".git"])).toEqual(before);
+    expect(existsSync(join(project, "src/modules.generated.ts"))).toBe(false);
+    expect(existsSync(join(repo, ".github"))).toBe(false);
+  });
+
+  it("names the broken file of a deeper project", async () => {
+    const { project } = await projectIn("apps/web");
+    await put(project, ".github/workflows/helm.yml", "on: [push\n");
+    const message = await errorOf(generate(project, { runGit: execGit }));
+    expect(
+      message.startsWith(
+        "apps/web/.github/workflows/helm.yml is not valid YAML: ",
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("generate with a root copy checked out with CRLF line endings", () => {
+  it("does not rewrite the copy and does not report it", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await generate(project, { runGit: execGit });
+    const path = join(repo, ".github/workflows/gato-ci.yml");
+    const crlf = (await readFile(path, "utf8")).replace(/\n/g, "\r\n");
+    await writeFile(path, crlf);
+    const { changed } = await generate(project, { runGit: execGit });
+    expect(await readFile(path, "utf8")).toBe(crlf);
+    expect(changed).not.toContain("../.github/workflows/gato-ci.yml");
   });
 });

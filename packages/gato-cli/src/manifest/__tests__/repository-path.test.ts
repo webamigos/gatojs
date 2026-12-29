@@ -72,6 +72,13 @@ describe("the repositoryPath of .gato/state.json", () => {
     "/",
     "a\\b",
     "",
+    ".",
+    "a//b",
+    "a/./b",
+    "./frontend",
+    "frontend/",
+    "a\n..",
+    "frontend\nmain",
   ])("rejects %j", (repositoryPath) => {
     expect(() => parseStateFile(rawState({ repositoryPath }))).toThrow(
       /repositoryPath/,
