@@ -284,6 +284,20 @@ describe("seedTransition with a member who may approve", () => {
     expect(await statusOf(invoice)).toBe("submitted");
   });
 
+  it("refuses a transition the workflow does not declare", async () => {
+    const attempt = seedTransition(
+      invoiceWorkflow,
+      { organizationId: world.orgA, userId: world.head },
+      { recordId: invoice.id, transition: "pay", from: "submitted" },
+      async (_tx, change) => record(change),
+    );
+
+    expect(await codeOf(attempt)).toBe("workflows.transition-not-allowed");
+    expect(await allChanges()).toEqual([]);
+    expect(await statusOf(invoice)).toBe("submitted");
+    expect(announced).toEqual([]);
+  });
+
   it("refuses the author of the invoice", async () => {
     expect(await codeOf(approveAs(world.orgA, world.author))).toBe(
       "invoices.own-invoice",
