@@ -1,6 +1,6 @@
 # Profile rules refuse a value that is not a string: plan
 
-Source: a property test of `normalizeProviderProfile` failed in CI (seed `-288210887`, counterexample `{"length":{"toString":0}}`). Base: `main` at `9fe2525fd` (`core` 0.112.1). Task mode: strict. One task, one PR. Version: `core` 0.113.1, after #726 (0.113.0) is merged.
+Source: a property test of `normalizeProviderProfile` failed in CI (seed `-288210887`, counterexample `{"length":{"toString":0}}`). Base: `main` at `9fe2525fd` (`core` 0.112.1), then `9ac83629b` (0.113.0) merged in. Task mode: strict. One task, one PR. Version: `core` 0.113.1, after #726 (0.113.0) is merged.
 
 ## Verified current state
 
@@ -32,7 +32,7 @@ Out of scope: other `z.string().max()` schemas of the app.
 
 - The outer `z.string()` or the `pipe` removed → Behaviors 1 and 2 fail.
 - `.nullable()` removed → Behavior 5 fails.
-- Any rule of the inner schema removed → the existing tests of the rules fail.
+- Any rule of the inner schema removed → the existing tests of the rules fail, except `.min(1)`: `hasVisibleCharacter` refuses an empty name too, so only the issue list differs.
 
 ## Gates
 
