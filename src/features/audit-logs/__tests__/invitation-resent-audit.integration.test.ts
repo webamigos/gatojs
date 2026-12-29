@@ -1,9 +1,10 @@
 import { serializeSignedCookie } from "better-call";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requestState } = vi.hoisted(() => ({
-  requestState: { headers: new Headers() },
-}));
+const { requestState } = vi.hoisted(() => {
+  process.env.MULTI_ORG = "true";
+  return { requestState: { headers: new Headers() } };
+});
 
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => requestState.headers),
