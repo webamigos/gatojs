@@ -108,7 +108,8 @@ project is written (the directory question, the download) it prints `Stopped. No
 directory and has not started Docker, it removes the directory and prints `Stopped. Removed the partly created <dir>.`;
 otherwise (the directory existed before, Docker was started or the removal failed) it keeps the directory and prints
 `Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`, plus a hint to run
-`docker compose down -v` there when Docker was started.
+`docker compose down -v` there when Docker was started. In an existing repository, Ctrl+C during the last step
+(`gato subfolder`) keeps the directory and tells you to run `npx gato subfolder` there.
 
 `--skip-install` writes the files and completes `package-lock.json` with `npm install --package-lock-only`, so `npm ci`
 works at once. This needs the npm registry; when it fails, the wizard warns, asks you to run `npm install` and still
@@ -127,14 +128,16 @@ When the target is in a git repository (for example `frontend/` next to `backend
   warns and skips it.
 - **Git hooks:** `npm install` sets `core.hooksPath` of the repository to the project's hooks, so they run for every
   commit in the repository; the next steps say so and how to turn them off (`git config --unset core.hooksPath`). A
-  repository that already sets `core.hooksPath` or has its own files in `.git/hooks` keeps its hooks (with a GatoJS
-  version whose core is 0.113.2 or newer), and the wizard warns that the project's are not installed. Ctrl+C that
-  removes the project also removes its `core.hooksPath`.
+  repository that already sets `core.hooksPath` (also in your global git config) or has its own files in `.git/hooks`
+  keeps its hooks (with a GatoJS version whose core is 0.113.2 or newer), and the wizard warns that the project's are
+  not installed. Ctrl+C that removes the project also removes the `core.hooksPath` that this run set; a value from
+  before `npm install` stays.
 - **Ignored files:** when a rule of the repository (such as `lib/` in the root `.gitignore`) hides files of the project,
   the next steps give their number, an example and the rule. Change it before you commit.
 - **npm workspaces:** when npm treats the target as a workspace of the repository (`"workspaces": ["apps/*"]`), the
   wizard stops with exit code 1 before it installs anything, because a GatoJS project needs its own
-  `package-lock.json`. Add for example `"!apps/web"` to `workspaces` and run it again.
+  `package-lock.json`. It removes the files it wrote; an empty folder that you made before stays. Add for example
+  `"!apps/web"` to `workspaces` and run it again.
 - **Agent sessions:** the next steps name the command that prints the hooks for sessions started in the repository root.
 
 The project still gets its own repository when the enclosing one is your home folder or ignores the target.

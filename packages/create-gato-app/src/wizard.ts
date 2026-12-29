@@ -43,6 +43,7 @@ const DEFAULT_MAILPIT_UI_PORT = "8025";
 const JOBS_MODULE = "jobs";
 const SUBFOLDER_VERSION = "0.161.0";
 const REPORTED_BY_SUBFOLDER = /^(Skipped|Git hooks) /;
+const GIT_CONFIG_NOT_SET = 1;
 export const INTERRUPTED_EXIT_CODE = 130;
 
 export type WizardProject = {
@@ -57,6 +58,7 @@ type Context = {
   createdByRun: boolean;
   dockerStarted: boolean;
   projectComplete: boolean;
+  hooksPathUnsetBeforeInstall: boolean;
 };
 
 function tail(result: SpawnResult): string {
@@ -212,7 +214,23 @@ async function startDocker(
   return true;
 }
 
+function readHooksPath(
+  deps: CliDeps,
+  repository: EnclosingRepository,
+): Promise<SpawnResult> {
+  return spawnQuiet(deps, repository.root, "git", [
+    "config",
+    "--local",
+    "core.hooksPath",
+  ]);
+}
+
 async function install(context: Context): Promise<boolean> {
+  const { repository } = context.project;
+  if (repository !== null) {
+    const { code } = await readHooksPath(context.deps, repository);
+    context.hooksPathUnsetBeforeInstall = code === GIT_CONFIG_NOT_SET;
+  }
   const result = await context.deps.ui.task(
     "Installing dependencies (npm install)",
     () => runQuiet(context, "npm", ["install"]),
@@ -347,8 +365,22 @@ async function commit(context: Context, version: string): Promise<boolean> {
   return true;
 }
 
+async function removeProject({
+  deps,
+  projectDir,
+  createdByRun,
+}: Context): Promise<void> {
+  if (createdByRun) {
+    await deps.removeDir(projectDir);
+    return;
+  }
+  for (const name of await readdir(projectDir)) {
+    await deps.removeDir(join(projectDir, name));
+  }
+}
+
 async function assertOwnPackage(context: Context): Promise<void> {
-  const { deps, projectDir } = context;
+  const { projectDir } = context;
   const result = await runQuiet(context, "npm", ["prefix"]);
   const npmDir = result.stdout.trim();
   if (result.code !== 0 || npmDir === "") {
@@ -358,9 +390,7 @@ async function assertOwnPackage(context: Context): Promise<void> {
   if (path === "") {
     return;
   }
-  if (context.createdByRun) {
-    await deps.removeDir(projectDir);
-  }
+  await removeProject(context);
   throw new Error(
     `npm treats ${path} as a workspace of ${npmDir}, and a GatoJS project needs its own package-lock.json. Add "!${path}" to workspaces in ${npmDir}/package.json, then run create-gato-app again.`,
   );
@@ -593,25 +623,24 @@ const DOCKER_HINT =
   " Its Docker services may be running: stop them with docker compose down -v in that directory.";
 
 function keptMessage(context: Context): string {
-  const base = `Stopped. The partly created project is in ${displayDir(context.deps.cwd, context.projectDir)}; delete it before running create-gato-app again.`;
+  const dir = displayDir(context.deps.cwd, context.projectDir);
+  const base = context.projectComplete
+    ? `Stopped. The project in ${dir} is complete, but it may not be connected to its repository. Run npx gato subfolder there.`
+    : `Stopped. The partly created project is in ${dir}; delete it before running create-gato-app again.`;
   return context.dockerStarted ? `${base}${DOCKER_HINT}` : base;
 }
 
 async function removeGitHooks(context: Context): Promise<void> {
-  const { deps } = context;
+  const { deps, hooksPathUnsetBeforeInstall } = context;
   const { repository } = context.project;
-  if (repository === null) {
+  if (repository === null || !hooksPathUnsetBeforeInstall) {
     return;
   }
-  const { root, prefix } = repository;
-  const config = ["config", "--local"];
-  const { stdout } = await spawnQuiet(deps, root, "git", [
-    ...config,
-    "core.hooksPath",
-  ]);
-  if (stdout.trim() === `${prefix}/.husky/_`) {
-    await spawnQuiet(deps, root, "git", [
-      ...config,
+  const { stdout } = await readHooksPath(deps, repository);
+  if (stdout.trim() === `${repository.prefix}/.husky/_`) {
+    await spawnQuiet(deps, repository.root, "git", [
+      "config",
+      "--local",
       "--unset",
       "core.hooksPath",
     ]);
@@ -650,6 +679,7 @@ export async function runWizard(
     createdByRun,
     dockerStarted: false,
     projectComplete: false,
+    hooksPathUnsetBeforeInstall: false,
   };
   try {
     return await setUp(context, args, kitDir);

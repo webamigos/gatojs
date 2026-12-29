@@ -23,8 +23,8 @@ function gitRevParse(flag) {
   return result.stdout.replace(/\r?\n$/, "");
 }
 
-function configuredHooksPath() {
-  const result = spawnSync("git", ["config", "--local", "core.hooksPath"], {
+function configuredHooksPath(...scope) {
+  const result = spawnSync("git", ["config", ...scope, "core.hooksPath"], {
     encoding: "utf8",
   });
   if (result.error || result.status !== 0) {
@@ -72,10 +72,18 @@ function main() {
     process.stdout.write("No git repository: git hooks are not installed.\n");
     return 0;
   }
-  const hooksPath = configuredHooksPath();
+  const hooksPath = configuredHooksPath("--local");
   if (hooksPath !== null && hooksPath !== `${prefix}.husky/_`) {
     process.stdout.write(
       `core.hooksPath is already set to ${JSON.stringify(hooksPath)}; git hooks are not installed. Unset it (git config --unset core.hooksPath) to let GatoJS install them.\n`,
+    );
+    return 0;
+  }
+  const outsideHooksPath =
+    prefix !== "" && hooksPath === null ? configuredHooksPath() : null;
+  if (outsideHooksPath !== null) {
+    process.stdout.write(
+      `core.hooksPath is set to ${JSON.stringify(outsideHooksPath)} outside this repository; git hooks of GatoJS are not installed.\n`,
     );
     return 0;
   }
