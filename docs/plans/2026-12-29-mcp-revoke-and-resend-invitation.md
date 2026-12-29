@@ -19,7 +19,7 @@ No event exists for `/revoke-sessions` or `/revoke-other-sessions`. The smallest
 
 - `account.sessions-revoked`, `userEvent(z.object({ userId: z.string(), currentSessionKept: z.boolean() }))`, user-scoped (`organizationId: null`), `actorUserId` = the person, `impersonatedBy` from the session (always `null` in practice: both paths are refused while impersonating).
 - Emitted in an `after` hook of `eventsPlugin` on `/revoke-sessions` (`currentSessionKept: false`) and `/revoke-other-sessions` (`currentSessionKept: true`), only when the endpoint returned `{ status: true }` and a session was read before the change (`ctx.context.session`, like `two-factor-events-plugin.ts`, because `/revoke-sessions` deletes the current session).
-- Listed in `src/features/account/extension-points.json` as `experimental`, with "user-scoped: organizationId is null" in the description; `webhook-schemas.gato.json` updated.
+- Listed in `src/features/account/extension-points.json` as `experimental`, with "user-scoped: organizationId is null" in the description; `webhook-schemas.gato.json` stays the same (it lists only webhook events, no `account.*` event).
 - The MCP subscribers reuse the reason `credentials-changed` (as `users.banned` does), so the `mcp.disconnected` payload contract stays the same.
 - Not in this task: an audit-log row for `account.sessions-revoked` (a follow-up when wanted).
 
@@ -43,7 +43,7 @@ Seams:
 
 - `src/shared/lib/events/core-events.ts`: new key `"account.sessions-revoked": userEvent(z.object({ userId: z.string(), currentSessionKept: z.boolean() }))`.
 - `src/shared/lib/auth/events-plugin.ts`: `after` hook for `"/revoke-sessions"` and `"/revoke-other-sessions"` that calls `emitLogged(path, { origin: userEventOrigin({ userId, impersonatedBy }), name: "account.sessions-revoked", payload: { userId, currentSessionKept } })`.
-- `src/features/account/extension-points.json`: event entry; regenerated `EXTENSION_POINTS.md`, `src/extension-points.generated.ts`, `webhook-schemas.gato.json`.
+- `src/features/account/extension-points.json`: event entry; regenerated `EXTENSION_POINTS.md`, `src/extension-points.generated.ts` (`webhook-schemas.gato.json` unchanged).
 - `src/features/mcp/subscribers.ts`: subscribers `"users.sessions-revoked"` (id `mcp.end-grants-after-sessions-revoked`) and `"account.sessions-revoked"` (id `mcp.end-grants-after-own-sessions-revoked`), both `runsWhileModuleDisabled: true`, both `endGrants(event, { userId: event.payload.userId }, "credentials-changed")`.
 - `src/features/organizations/services/commands/resend-invitation-command.ts`: with `env.MULTI_ORG === false` and `!isGlobalAdmin(context.userRole)`, return `failure("core.denied")` before the first Prisma access.
 - Docs: `docs/20-mcp-module.md` (table "What ends a connection", "What changes nothing", "The module is turned off"), ADR-115 line 49.
@@ -53,7 +53,7 @@ Seams:
 F1, MCP connections (integration, `src/features/mcp/__tests__/`, on the real event bus and database):
 
 1. Person A has connections (consent + access token + refresh token) for app X in organization O1 and app Y in organization O2; a global admin runs `revokeUserSessionsCommand({ userId: A })` → `{ success: true, data: { userId: A } }`; afterwards A has 0 rows in `oauthConsent`, `oauthAccessToken`, `oauthRefreshToken`, `mcpConnectSelection`, `mcpGrantActivity`; two `mcp.disconnected` events with `reason: "credentials-changed"`, one with `organizationId: O1` and one with `organizationId: O2`.
-2. Same set-up plus person B with a connection to app X in O1 → after revoking A's sessions, B's consent, access token and refresh token are still there (1 row each).
+2. Same set-up plus person B with a connection to app X in O1 → after revoking A's sessions, B's consent, access token and refresh token are still there (1 consent, 2 access tokens, 1 refresh token, as the fixture stores them).
 3. A calls `/revoke-sessions` with their own session → `{ status: true }`; A has 0 consents and 0 tokens; B's rows unchanged; `account.sessions-revoked` emitted with payload `{ userId: A, currentSessionKept: false }`, `organizationId: null`, `actorUserId: A`, `impersonatedBy: null`.
 4. A calls `/revoke-other-sessions` → `{ status: true }`; A has 0 consents and 0 tokens; the event payload is `{ userId: A, currentSessionKept: true }`.
 5. The `mcp` module is disabled; revoking A's sessions (admin command or `/revoke-sessions`) still deletes A's consents and tokens (`runsWhileModuleDisabled`).
@@ -72,7 +72,7 @@ F2, `resendInvitationCommand` (unit with mocked I/O, and integration on the data
 
 13. `MULTI_ORG=false`, organization `owner` with `userRole: "user"`, pending invitation (expired or not) → `{ success: false, code: "core.denied", error: "You do not have permission" }`; `expiresAt` unchanged; no `users.invitation-resent` event; no mail; no Prisma read of the invitation (unit).
 14. `MULTI_ORG=false`, organization `admin` with `userRole: "user"` → the same `core.denied`, `expiresAt` unchanged.
-15. `MULTI_ORG=false`, global `admin` (also not a member, and `superadmin` in service mode with the confirmation) → `{ success: true, data: { invitationId } }`, `expiresAt` moved forward.
+15. `MULTI_ORG=false`, global `admin` who is a member (a global admin who is not a member has no organization context; a `superadmin` gets one in service mode and passes with the confirmation) → `{ success: true, data: { invitationId } }`, `expiresAt` moved forward.
 16. `MULTI_ORG=true`, organization `owner` with `userRole: "user"` → `{ success: true, data: { invitationId } }` (today's behaviour); organization `member` → `core.denied` (today's behaviour).
 17. Another organization: `MULTI_ORG=false`, a global admin whose active organization is O1 resends an invitation of O2 → `organizations.invitation-not-pending`, O2's `expiresAt` unchanged (today's isolation stays).
 18. Impersonation: unchanged, the command stays `blockedWhenImpersonating` → `core.impersonation-blocked`.
