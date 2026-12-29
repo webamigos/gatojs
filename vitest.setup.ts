@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import dotenv from "dotenv";
 import { installGatoRegistries } from "./src/test/gato-registries";
+import { hideProjectEnvFromGatoTest } from "./src/test/project-env";
 import "./src/test/wait-for-limit";
 
 dotenv.config({ path: [".env.local", ".env"], quiet: true });
+
+hideProjectEnvFromGatoTest();
 
 installGatoRegistries();
 

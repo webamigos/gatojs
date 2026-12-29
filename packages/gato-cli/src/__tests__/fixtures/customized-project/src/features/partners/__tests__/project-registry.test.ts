@@ -10,9 +10,17 @@ import {
   signupFieldDefinitions,
   signupHandlers,
 } from "@/modules.generated";
-import { mailTransportDescriptors } from "@/server-registry.generated";
+import {
+  auditSinks,
+  logSinks,
+  mailTransportDescriptors,
+  moduleEnvSchemas,
+} from "@/server-registry.generated";
+import { moduleDevtoolsTabs } from "@/devtools.generated";
 import { legalConfig } from "@/features/legal/legal.config";
 import { homePath } from "@/shared/lib/app/home-path";
+import { auditSink } from "../audit-sink";
+import { envSchema } from "../env";
 
 const keysOf = (entries: readonly { module: string }[]) =>
   entries.map(({ module }) => module);
@@ -47,7 +55,7 @@ describe("a test of the project sees the project", () => {
         .filter(({ module }) => module === "partners")
         .map(({ slot }) => slot)
         .sort(),
-    ).toEqual(["auth.sign-up.header", "dashboard.sections"]);
+    ).toEqual(["app.user-menu", "auth.sign-up.header", "dashboard.sections"]);
     expect(keysOf(moduleSubscribers)).toContain("partners");
     expect(JSON.stringify([...moduleCommandHooks])).toContain(
       "partners.limit-open-invitations",
@@ -60,6 +68,20 @@ describe("a test of the project sees the project", () => {
       module: "partners",
       enabled: true,
     });
+  });
+
+  it("its audit sink, its log sink and its environment variables", () => {
+    expect(auditSinks).toContain(auditSink);
+    expect(logSinks.map(({ name }) => name)).toContain("partners");
+    expect(moduleEnvSchemas).toContain(envSchema);
+  });
+
+  it("its dev console tab", () => {
+    expect(
+      moduleDevtoolsTabs
+        .filter(({ module }) => module === "partners")
+        .flatMap(({ value }) => value.map(({ id }) => id)),
+    ).toEqual(["partners.tab"]);
   });
 
   it("its messages in the languages of the project", async () => {
