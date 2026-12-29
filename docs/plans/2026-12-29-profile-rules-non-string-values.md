@@ -5,8 +5,8 @@ Source: a property test of `normalizeProviderProfile` failed in CI (seed `-28821
 ## Verified current state
 
 - zod 4.6.7 runs `.min()` and `.max()` on every value that has a `length`, also when `z.string()` already refused its type. For `{"length":{"toString":0}}` (valid JSON) the comparison throws `TypeError: Cannot convert object to primitive value`, so `safeParse` throws. `z.string({ abort: true })` does not help.
-- `userNameSchema` and `userImageSchema` (`src/shared/lib/auth/user-profile-rules.ts`) are built that way. Reached by: `profileProblems` (the better-auth database hooks in `profile-rules-plugin.ts` and `user-profile-prisma-extension.ts`), `safeImage` in `provider-profile.ts`, and the account, sign-up and invite form schemas.
-- Social sign-in itself is not affected: `profileImage` in `social-providers.ts` passes on only a string, and `cleanName` checks the type of the name. The effect elsewhere is an unhandled error instead of a refusal. No value passes the rules because of it.
+- `userNameSchema` and `userImageSchema` (`src/shared/lib/auth/user-profile-rules.ts`) are built that way. Reached by: `profileProblems` (the better-auth database hooks in `profile-rules-plugin.ts` and `user-profile-prisma-extension.ts`), `safeImage` in `provider-profile.ts`, the account, sign-up and invite form schemas, and the people import (`scripts/lib/admin-import-users-file.ts`).
+- Social sign-in itself is not affected: `profileImage` in `social-providers.ts` passes on only a string, and `cleanName` checks the type of the name. The effect elsewhere is an error instead of a refusal: a `TypeError` out of the better-auth hook and the people import, a generic failure from the account and invite commands (`runWithErrorHandling` catches it). No value passes the rules because of it.
 
 ## Decision
 
@@ -16,7 +16,7 @@ Out of scope: other `z.string().max()` schemas of the app.
 
 ## Files
 
-- `src/shared/lib/auth/user-profile-rules.ts`: `userNameSchema`, `userImageSchema` (same exports, same input and output types).
+- `src/shared/lib/auth/user-profile-rules.ts`: `userNameSchema`, `userImageSchema` (same exports, same parsed types). The schema class changes from `ZodString` to `ZodPipe`: string methods such as `.max()` can no longer be chained on the exported schemas, and `z.toJSONSchema(…, { io: "input" })` gives only `{"type":"string"}` without the limits. Nothing in the repository does either.
 
 ## Behaviors
 
