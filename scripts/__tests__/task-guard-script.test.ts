@@ -294,3 +294,85 @@ describe("task:guard wiring", () => {
     expect(agents).toMatch(/^npm run task:guard\b/m);
   });
 });
+
+describe("task-guard script in a project in a subfolder of the repository", () => {
+  function guardIn(subfolder: string, ...args: string[]) {
+    return spawnSync(tsx, [script, ...args], {
+      cwd: path.join(dir, subfolder),
+      encoding: "utf8",
+      env: isolatedEnv,
+    });
+  }
+
+  function subfolderRepositoryWithTestsCommit() {
+    git("init", "-q");
+    write("frontend/src/a/__tests__/b.test.ts", "export const b = 1;\n");
+    write("frontend/src/a/c.ts", "export const c = 1;\n");
+    write("backend/tests/__tests__/x.test.ts", "export const x = 1;\n");
+    return commit("tests");
+  }
+
+  it(
+    "exits 1 and prints a changed test file of the project relative to the project folder",
+    () => {
+      const base = subfolderRepositoryWithTestsCommit();
+      write("frontend/src/a/__tests__/b.test.ts", "export const b = 2;\n");
+      commit("implementation");
+
+      const result = guardIn("frontend", "--base", base);
+
+      expect(result.stdout).toBe(
+        `Test file changed since ${base}: src/a/__tests__/b.test.ts\n`,
+      );
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 1 for an uncommitted edit of a test file of the project, relative to the project folder",
+    () => {
+      const base = subfolderRepositoryWithTestsCommit();
+      write("frontend/src/a/__tests__/b.test.ts", "export const b = 2;\n");
+
+      const result = guardIn("frontend", "--base", base);
+
+      expect(result.stdout).toBe(
+        `Test file changed since ${base}: src/a/__tests__/b.test.ts\n`,
+      );
+      expect(result.status).toBe(1);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 0 when only a test file outside the project changed",
+    () => {
+      const base = subfolderRepositoryWithTestsCommit();
+      write("backend/tests/__tests__/x.test.ts", "export const x = 2;\n");
+      commit("backend");
+
+      const result = guardIn("frontend", "--base", base);
+
+      expect(result.stdout).toBe(`No test files changed since ${base}\n`);
+      expect(result.status).toBe(0);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits 0 when only a test file outside the project has an uncommitted or staged edit",
+    () => {
+      const base = subfolderRepositoryWithTestsCommit();
+      write("backend/tests/__tests__/x.test.ts", "export const x = 2;\n");
+      git("add", "backend/tests/__tests__/x.test.ts");
+      write("backend/tests/__tests__/x.test.ts", "export const x = 3;\n");
+
+      const result = guardIn("frontend", "--base", base);
+
+      expect(result.stdout).toBe(`No test files changed since ${base}\n`);
+      expect(result.status).toBe(0);
+    },
+    TIMEOUT,
+  );
+});

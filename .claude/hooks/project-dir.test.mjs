@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -284,3 +285,26 @@ test("projectDirOf does not count a .gato folder without state.json at the git r
     );
     assert.equal(projectDirOf(join(root, "repo/backend/app/main.py")), null);
   }));
+
+const caseInsensitiveTmp = (() => {
+  const probe = mkdtempSync(join(tmpdir(), "case probe "));
+  try {
+    writeFileSync(join(probe, "probe"), "");
+    return existsSync(join(probe, "PROBE"));
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+})();
+
+test(
+  "realPathOf returns the on-disk letter case of a path given in another case",
+  { skip: !caseInsensitiveTmp && "the temporary folder is case-sensitive" },
+  () =>
+    withRoot(({ root, real }) => {
+      mkdirSync(join(root, "repo", "frontend", "src"), { recursive: true });
+      assert.equal(
+        projectDir.realPathOf(join(root, "REPO", "frontend", "src", "a.ts")),
+        join(real, "repo", "frontend", "src", "a.ts"),
+      );
+    }),
+);

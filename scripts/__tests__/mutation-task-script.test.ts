@@ -751,3 +751,78 @@ describe("mutation-task script run from a package directory", () => {
     TIMEOUT,
   );
 });
+
+describe("mutation-task script with an integration Stryker config", () => {
+  const relatedConfig = () =>
+    fs.readFileSync(
+      path.join(dir, "reports/mutation-task/vitest.related.config.ts"),
+      "utf8",
+    );
+
+  beforeEach(() => {
+    write(
+      "vitest.config.ts",
+      'export default { test: { include: ["**/*.test.ts"], exclude: ["**/node_modules/**", "**/*.integration.test.ts"] } };\n',
+    );
+    write(
+      "vitest.integration.config.ts",
+      'export default { test: { include: ["**/*.integration.test.ts"] } };\n',
+    );
+    write(
+      "stryker.integration.config.json",
+      JSON.stringify({
+        testRunner: "vitest",
+        vitest: { configFile: "vitest.integration.config.ts" },
+        checkers: ["typescript"],
+        incremental: true,
+        mutate: ["scripts/lib/**/*.ts"],
+        ignorePatterns: ["reports", "node_modules"],
+        timeoutMS: 15000,
+      }),
+    );
+    write(
+      "scripts/lib/__tests__/x.integration.test.ts",
+      'import { expect, it } from "vitest";\nimport { b } from "../x";\nit("b", () => expect(b).toBe(2));\n',
+    );
+    git("add", "-A");
+    git("commit", "-q", "-m", "integration config");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+  });
+
+  it(
+    "picks the related tests with the Vitest config named in the Stryker config",
+    () => {
+      const result = run(
+        "scripts/lib/x.ts",
+        "--dry-print",
+        "--config",
+        "stryker.integration.config.json",
+      );
+
+      expect(result.status).toBe(0);
+      expect(relatedConfig()).toContain(
+        'import base from "../../vitest.integration.config";',
+      );
+      expect(relatedConfig()).toContain(
+        'const include = ["scripts/lib/__tests__/x.integration.test.ts"];',
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "keeps the unit Vitest config without --config",
+    () => {
+      const result = run("scripts/lib/x.ts", "--dry-print");
+
+      expect(result.status).toBe(0);
+      expect(relatedConfig()).toContain(
+        'import base from "../../vitest.config";',
+      );
+      expect(relatedConfig()).toContain(
+        'const include = ["scripts/lib/__tests__/x.test.ts"];',
+      );
+    },
+    TIMEOUT,
+  );
+});

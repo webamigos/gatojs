@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   realpathSync,
@@ -714,10 +716,27 @@ test("ownerOf skips a null module entry and finds the recording module", () => {
   );
 });
 
+const NOT_AN_OBJECT =
+  "The protect-gato-files hook could not check this edit: its input is not a JSON object. Fix the cause, then edit again.\n";
+
 for (const { label, stdin } of [
   { label: "stdin that is not JSON", stdin: "not json" },
   { label: "a null payload", stdin: "null" },
+  { label: "an array payload", stdin: "[]" },
+  { label: "a string payload", stdin: '"x"' },
+]) {
+  test(`the CLI blocks with the reason on ${label}`, () =>
+    withProject(state, ({ project }) => {
+      const result = runHookWithStdin(stdin, project);
+      assert.equal(result.status, 2);
+      assert.equal(result.stdout.toString(), "");
+      assert.equal(result.stderr.toString(), NOT_AN_OBJECT);
+    }));
+}
+
+for (const { label, stdin } of [
   { label: "an empty object payload", stdin: "{}" },
+  { label: "an object whose tool_input is empty", stdin: '{"tool_input":{}}' },
   {
     label: "an Edit without a file path",
     stdin: JSON.stringify({ tool_name: "Edit", tool_input: {} }),
@@ -769,13 +788,46 @@ test("the CLI falls back to the input cwd, not the process cwd, without CLAUDE_P
     );
   }));
 
-test("the CLI reports an unreadable .gato/state.json as a hook error with exit 1", () =>
+const assertHookFailed = (result, code) => {
+  const stderr = result.stderr.toString();
+  assert.equal(result.status, 2);
+  assert.equal(result.stdout.toString(), "");
+  assert.ok(
+    stderr.startsWith(
+      "The protect-gato-files hook could not check this edit: ",
+    ),
+    stderr,
+  );
+  assert.ok(stderr.includes(code), stderr);
+  assert.ok(stderr.endsWith(". Fix the cause, then edit again.\n"), stderr);
+};
+
+test("the CLI blocks with the reason when .gato/state.json is a folder", () =>
   withProject(undefined, ({ project }) => {
     mkdirSync(join(project, ".gato", "state.json"), { recursive: true });
-    const result = runInProject(project, "src/shared/lib/audit.ts");
-    assert.equal(result.status, 1);
-    assert.notEqual(result.stderr.toString(), "");
+    assertHookFailed(
+      runInProject(project, "src/shared/lib/audit.ts"),
+      "EISDIR",
+    );
   }));
+
+test(
+  "the CLI blocks with the reason when .gato/state.json cannot be read",
+  { skip: process.getuid?.() === 0 && "root reads a file without permissions" },
+  () =>
+    withProject(state, ({ project }) => {
+      const statePath = join(project, ".gato", "state.json");
+      chmodSync(statePath, 0o000);
+      try {
+        assertHookFailed(
+          runInProject(project, "src/shared/lib/audit.ts"),
+          "EACCES",
+        );
+      } finally {
+        chmodSync(statePath, 0o644);
+      }
+    }),
+);
 
 test("the CLI blocks an edit of the bundled CLI naming npm run gato -- eject", () =>
   withProject(state, ({ project }) => {
@@ -1221,3 +1273,53 @@ test("the CLI blocks a Gato file of a subfolder project when the git root has a 
       'src/shared/lib/audit.ts is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject src/shared/lib/audit.ts --reason "<why>"\n',
     );
   }));
+
+const caseInsensitiveTmp = (() => {
+  const probe = mkdtempSync(join(tmpdir(), "case probe "));
+  try {
+    writeFileSync(join(probe, "probe"), "");
+    return existsSync(join(probe, "PROBE"));
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+})();
+
+const skipOnCaseSensitive = {
+  skip: !caseInsensitiveTmp && "the temporary folder is case-sensitive",
+};
+
+test(
+  "the CLI blocks a Gato file given in another letter case on a case-insensitive file system",
+  skipOnCaseSensitive,
+  () =>
+    withProject(state, ({ project }) => {
+      assertBlocked(
+        runInProject(project, "SRC/shared/lib/audit.ts"),
+        AUDIT_MESSAGE,
+      );
+    }),
+);
+
+test(
+  "the CLI asks about .gato/state.json given in another letter case on a case-insensitive file system",
+  skipOnCaseSensitive,
+  () =>
+    withProject(state, ({ project }) => {
+      assertAskedAboutState(runInProject(project, ".GATO/STATE.JSON"));
+    }),
+);
+
+test("the CLI resolves a relative path against the input cwd, not the process folder", () =>
+  withSubfolderRepo(({ repo, frontend }) =>
+    withRoot((unrelated) => {
+      assertBlocked(
+        runHook({
+          sessionDir: repo,
+          cwd: frontend,
+          spawnCwd: unrelated,
+          filePath: "src/shared/lib/audit.ts",
+        }),
+        AUDIT_MESSAGE,
+      );
+    }),
+  ));

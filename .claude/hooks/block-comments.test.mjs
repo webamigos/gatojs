@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -41,9 +48,11 @@ test("allows required markers and WHY", () => {
 });
 
 test("allows a WHY that wraps onto up to three lines", () => {
-  const why = "// WHY: rejestr.io bills retries too,\n// so a retry needs its own\n// budget check.\nretry();";
+  const why =
+    "// WHY: rejestr.io bills retries too,\n// so a retry needs its own\n// budget check.\nretry();";
   assert.deepEqual(check(edit("", why)), []);
-  const block = "/* WHY: rejestr.io bills retries too,\n   so a retry needs its own check. */\nretry();";
+  const block =
+    "/* WHY: rejestr.io bills retries too,\n   so a retry needs its own check. */\nretry();";
   assert.deepEqual(check(edit("", block)), []);
 });
 
@@ -58,16 +67,25 @@ test("a new WHY right after another starts its own count", () => {
 });
 
 test("allows bundler directives", () => {
-  assert.deepEqual(check(edit("", "path.join(/*turbopackIgnore: true*/ dir);")), []);
+  assert.deepEqual(
+    check(edit("", "path.join(/*turbopackIgnore: true*/ dir);")),
+    [],
+  );
 });
 
 test("skips non-code and generated files", () => {
   assert.deepEqual(check(edit("", "// x", "README.md")), []);
-  assert.deepEqual(check(edit("", "// x", "apps/admin/src/components/ui/button.tsx")), []);
+  assert.deepEqual(
+    check(edit("", "// x", "apps/admin/src/components/ui/button.tsx")),
+    [],
+  );
 });
 
 test("checks a new file written whole", () => {
-  const write = { tool_name: "Write", tool_input: { file_path: "/nonexistent/y.ts", content: "// hi\nx();" } };
+  const write = {
+    tool_name: "Write",
+    tool_input: { file_path: "/nonexistent/y.ts", content: "// hi\nx();" },
+  };
   assert.equal(check(write).length, 1);
 });
 
@@ -81,10 +99,18 @@ test("the CLI exits 2 on a comment and 0 without one, from a path with a space",
   const root = mkdtempSync(join(tmpdir(), "hook-"));
   const dir = join(root, "dir with space");
   mkdirSync(dir);
+  const hooksDir = fileURLToPath(new URL(".", import.meta.url));
+  for (const name of readdirSync(hooksDir).filter(
+    (file) => file.endsWith(".mjs") && !file.endsWith(".test.mjs"),
+  )) {
+    copyFileSync(join(hooksDir, name), join(dir, name));
+  }
   const hook = join(dir, "block-comments.mjs");
-  copyFileSync(fileURLToPath(new URL("./block-comments.mjs", import.meta.url)), hook);
   const run = (new_string) =>
-    spawnSync(process.execPath, [hook], { input: JSON.stringify(edit("x();", new_string)), encoding: "utf8" });
+    spawnSync(process.execPath, [hook], {
+      input: JSON.stringify(edit("x();", new_string)),
+      encoding: "utf8",
+    });
   try {
     const blocked = run("// run x\nx();");
     assert.equal(blocked.status, 2);
@@ -116,10 +142,17 @@ function runHookOnWrite({ existing, content }) {
     writeFileSync(file_path, existing);
   }
   try {
-    return spawnSync(process.execPath, [fileURLToPath(new URL("./block-comments.mjs", import.meta.url))], {
-      input: JSON.stringify({ tool_name: "Write", tool_input: { file_path, content } }),
-      encoding: "utf8",
-    });
+    return spawnSync(
+      process.execPath,
+      [fileURLToPath(new URL("./block-comments.mjs", import.meta.url))],
+      {
+        input: JSON.stringify({
+          tool_name: "Write",
+          tool_input: { file_path, content },
+        }),
+        encoding: "utf8",
+      },
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -134,16 +167,25 @@ test("code after a regular expression with a comment opener is not a comment", (
 });
 
 test("the CLI allows a new file with a comment opener inside a regular expression", () => {
-  assert.equal(runHookOnWrite({ content: `${GLOB_LINE}\n${ADDED_LINE}` }).status, 0);
+  assert.equal(
+    runHookOnWrite({ content: `${GLOB_LINE}\n${ADDED_LINE}` }).status,
+    0,
+  );
 });
 
 test("the CLI allows a code line added to a file with a comment opener inside a regular expression", () => {
-  const result = runHookOnWrite({ existing: FEATURE_GLOB_SOURCE, content: `${FEATURE_GLOB_SOURCE}${ADDED_LINE}\n` });
+  const result = runHookOnWrite({
+    existing: FEATURE_GLOB_SOURCE,
+    content: `${FEATURE_GLOB_SOURCE}${ADDED_LINE}\n`,
+  });
   assert.equal(result.status, 0);
 });
 
 test("the CLI blocks a comment added below a regular expression with a comment opener", () => {
-  const result = runHookOnWrite({ existing: `${GLOB_LINE}\n`, content: `${GLOB_LINE}\n/* note */\n` });
+  const result = runHookOnWrite({
+    existing: `${GLOB_LINE}\n`,
+    content: `${GLOB_LINE}\n/* note */\n`,
+  });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /\/\* note \*\//);
 });
@@ -169,15 +211,20 @@ for (const line of [
 }
 
 test("reports every line of a block comment and not the code after it", () => {
-  assert.deepEqual(commentLines(`/* first\nsecond\nthird */\n${ADDED_LINE}`), ["/* first", "second", "third */"]);
-});
-
-test("reports every line of a block comment opened after a regular expression with a comment opener", () => {
-  assert.deepEqual(commentLines(`${URL_PATTERN_LINE} /* first\nsecond\nthird */\n${ADDED_LINE}`), [
-    `${URL_PATTERN_LINE} /* first`,
+  assert.deepEqual(commentLines(`/* first\nsecond\nthird */\n${ADDED_LINE}`), [
+    "/* first",
     "second",
     "third */",
   ]);
+});
+
+test("reports every line of a block comment opened after a regular expression with a comment opener", () => {
+  assert.deepEqual(
+    commentLines(
+      `${URL_PATTERN_LINE} /* first\nsecond\nthird */\n${ADDED_LINE}`,
+    ),
+    [`${URL_PATTERN_LINE} /* first`, "second", "third */"],
+  );
 });
 
 for (const line of [
@@ -191,10 +238,10 @@ for (const line of [
 }
 
 test("reports every line of a block comment opened after text that looks like a regular expression", () => {
-  assert.deepEqual(commentLines(`<p>Path: /api {/* first\nsecond */}</p>\n${ADDED_LINE}`), [
-    "<p>Path: /api {/* first",
-    "second */}</p>",
-  ]);
+  assert.deepEqual(
+    commentLines(`<p>Path: /api {/* first\nsecond */}</p>\n${ADDED_LINE}`),
+    ["<p>Path: /api {/* first", "second */}</p>"],
+  );
 });
 
 test("an escaped slash before a star inside a regular expression is not a comment", () => {
@@ -204,11 +251,154 @@ test("an escaped slash before a star inside a regular expression is not a commen
 
 test("the CLI judges an unclosed string with many backslashes without hanging", () => {
   const content = `const a = "${"\\".repeat(80)}`;
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL("./block-comments.mjs", import.meta.url))], {
-    input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: "/nonexistent/y.ts", content } }),
-    encoding: "utf8",
-    timeout: 5_000,
-  });
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./block-comments.mjs", import.meta.url))],
+    {
+      input: JSON.stringify({
+        tool_name: "Write",
+        tool_input: { file_path: "/nonexistent/y.ts", content },
+      }),
+      encoding: "utf8",
+      timeout: 5_000,
+    },
+  );
   assert.equal(result.signal, null);
   assert.equal(result.status, 0);
 });
+
+const blockCommentsHook = fileURLToPath(
+  new URL("./block-comments.mjs", import.meta.url),
+);
+
+const BLOCKED_NOTE =
+  "Blocked: this edit adds code comments. The code must explain itself.\nRename, extract a function or a named constant instead. Lines found:\n  // note\nOnly a non-obvious reason the code cannot show may stay, as `// WHY: …` in at most 3 lines.\n";
+
+const runBlockComments = ({ stdin, cwd }) =>
+  spawnSync(process.execPath, [blockCommentsHook], {
+    cwd,
+    input: stdin,
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+
+const withTempDirs = (run) => {
+  const root = mkdtempSync(join(tmpdir(), "block comments "));
+  try {
+    const inputDir = join(root, "input");
+    const processDir = join(root, "process");
+    mkdirSync(inputDir, { recursive: true });
+    mkdirSync(processDir, { recursive: true });
+    run({ root, inputDir, processDir });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const NOT_AN_OBJECT =
+  "The block-comments hook could not check this edit: its input is not a JSON object. Fix the cause, then edit again.\n";
+
+for (const stdin of ["not json", "null", "[]", '"x"']) {
+  test(`the CLI blocks with the reason when its input is ${stdin}, which is not a JSON object`, () =>
+    withTempDirs(({ processDir }) => {
+      const result = runBlockComments({ stdin, cwd: processDir });
+      assert.equal(result.status, 2);
+      assert.equal(result.stdout, "");
+      assert.equal(result.stderr, NOT_AN_OBJECT);
+    }));
+}
+
+for (const stdin of [
+  "{}",
+  '{"tool_input":{}}',
+  '{"tool_name":"Write","tool_input":{"file_path":42,"content":"// note\\n"}}',
+]) {
+  test(`the CLI allows silently a JSON object without a string file path: ${stdin}`, () =>
+    withTempDirs(({ processDir }) => {
+      const result = runBlockComments({ stdin, cwd: processDir });
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout, "");
+      assert.equal(result.stderr, "");
+    }));
+}
+
+test("check treats an upper-case code file extension as code", () => {
+  assert.deepEqual(
+    check({
+      tool_name: "Write",
+      tool_input: {
+        file_path: "src/a.TS",
+        content: "// note\nexport const a = 1;\n",
+      },
+    }),
+    ["// note"],
+  );
+});
+
+test("the CLI blocks a comment written to a file with an upper-case .TS extension", () =>
+  withTempDirs(({ processDir }) => {
+    const result = runBlockComments({
+      stdin: JSON.stringify({
+        tool_name: "Write",
+        tool_input: {
+          file_path: "src/a.TS",
+          content: "// note\nexport const a = 1;\n",
+        },
+        cwd: processDir,
+      }),
+      cwd: processDir,
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stderr, BLOCKED_NOTE);
+  }));
+
+test("the CLI reads the existing file of a relative path from the input cwd, not the process folder", () =>
+  withTempDirs(({ inputDir, processDir }) => {
+    const content = "// old note\nexport const a = 1;\n";
+    mkdirSync(join(inputDir, "src"), { recursive: true });
+    writeFileSync(join(inputDir, "src", "a.ts"), content);
+    const result = runBlockComments({
+      stdin: JSON.stringify({
+        tool_name: "Write",
+        tool_input: { file_path: "src/a.ts", content },
+        cwd: inputDir,
+      }),
+      cwd: processDir,
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+  }));
+
+test("the CLI counts a comment as added when only the process folder holds the relative path and the input cwd does not", () =>
+  withTempDirs(({ inputDir, processDir }) => {
+    const content = "// old note\nexport const a = 1;\n";
+    mkdirSync(join(processDir, "src"), { recursive: true });
+    writeFileSync(join(processDir, "src", "a.ts"), content);
+    const result = runBlockComments({
+      stdin: JSON.stringify({
+        tool_name: "Write",
+        tool_input: { file_path: "src/a.ts", content },
+        cwd: inputDir,
+      }),
+      cwd: processDir,
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /^Blocked: this edit adds code comments\./);
+    assert.match(result.stderr, /\/\/ old note/);
+  }));
+
+test("the CLI still resolves a relative path against the process folder when the input has no cwd", () =>
+  withTempDirs(({ processDir }) => {
+    const content = "// old note\nexport const a = 1;\n";
+    mkdirSync(join(processDir, "src"), { recursive: true });
+    writeFileSync(join(processDir, "src", "a.ts"), content);
+    const result = runBlockComments({
+      stdin: JSON.stringify({
+        tool_name: "Write",
+        tool_input: { file_path: "src/a.ts", content },
+      }),
+      cwd: processDir,
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+  }));
