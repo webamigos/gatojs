@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import * as projectDir from "./project-dir.mjs";
+
+const { gitRootOf, projectDirOf, phaseDirOf } = projectDir;
+
+const STATE = JSON.stringify({
+  modules: {
+    core: {
+      version: "0.109.4",
+      files: { "src/shared/lib/audit.ts": "0f1e" },
+    },
+  },
+});
+
+const writeFile = (root, relativePath, content) => {
+  mkdirSync(dirname(join(root, relativePath)), { recursive: true });
+  writeFileSync(join(root, relativePath), content);
+};
+
+const withRoot = (run) => {
+  const root = mkdtempSync(join(tmpdir(), "project dir "));
+  try {
+    run({ root, real: realpathSync(root) });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const withSubfolderRepo = (run) =>
+  withRoot(({ root, real }) => {
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/frontend/.gato/state.json", STATE);
+    writeFile(root, "repo/frontend/src/shared/lib/audit.ts", "export {};\n");
+    writeFile(root, "repo/backend/app/main.py", "print(1)\n");
+    run({ root, real });
+  });
+
+const withWorktree = (run) =>
+  withRoot(({ root, real }) => {
+    const main = join(root, "main");
+    const worktree = join(main, ".claude", "worktrees", "task");
+    mkdirSync(join(main, ".git", "worktrees", "task"), { recursive: true });
+    mkdirSync(worktree, { recursive: true });
+    writeFileSync(
+      join(worktree, ".git"),
+      `gitdir: ${join(main, ".git", "worktrees", "task")}\n`,
+    );
+    writeFile(worktree, "src/a.ts", "export {};\n");
+    run({ root, real });
+  });
+
+test("the module exports gitRootOf, projectDirOf and phaseDirOf as functions", () => {
+  assert.equal(typeof projectDir.gitRootOf, "function");
+  assert.equal(typeof projectDir.projectDirOf, "function");
+  assert.equal(typeof projectDir.phaseDirOf, "function");
+});
+
+test("gitRootOf returns the real path of the nearest folder with a .git folder", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      gitRootOf(join(root, "repo/frontend/src/shared/lib/audit.ts")),
+      join(real, "repo"),
+    );
+    assert.equal(
+      gitRootOf(join(root, "repo/backend/app/main.py")),
+      join(real, "repo"),
+    );
+  }));
+
+test("gitRootOf treats a worktree's .git file as the git root", () =>
+  withWorktree(({ root, real }) => {
+    assert.equal(
+      gitRootOf(join(root, "main/.claude/worktrees/task/src/a.ts")),
+      join(real, "main/.claude/worktrees/task"),
+    );
+  }));
+
+test("gitRootOf returns null for a file with no git folder above it", () =>
+  withRoot(({ root }) => {
+    writeFile(root, "app/src/a.ts", "export {};\n");
+    assert.equal(gitRootOf(join(root, "app/src/a.ts")), null);
+  }));
+
+test("gitRootOf resolves a symlinked folder before looking for .git", () =>
+  withSubfolderRepo(({ root, real }) => {
+    symlinkSync(join(root, "repo/frontend"), join(root, "link"), "junction");
+    assert.equal(
+      gitRootOf(join(root, "link/src/shared/lib/audit.ts")),
+      join(real, "repo"),
+    );
+  }));
+
+test("gitRootOf finds the git root of a file in a folder that does not exist yet", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      gitRootOf(join(root, "repo/frontend/src/new-dir/deep/new-file.ts")),
+      join(real, "repo"),
+    );
+  }));
+
+test("projectDirOf returns the subfolder that holds .gato/state.json below the git root", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend/src/shared/lib/audit.ts")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("projectDirOf returns the project for its own .gato/state.json", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend/.gato/state.json")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("projectDirOf returns the project folder itself when given the project folder", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("projectDirOf returns null for a file outside every GatoJS project in the repository", () =>
+  withSubfolderRepo(({ root }) => {
+    assert.equal(projectDirOf(join(root, "repo/backend/app/main.py")), null);
+  }));
+
+test("projectDirOf returns the project for a file in a folder that does not exist yet", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend/src/new-dir/new-file.ts")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("projectDirOf returns the git root when .gato/state.json sits at the git root", () =>
+  withRoot(({ root, real }) => {
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/.gato/state.json", STATE);
+    writeFile(root, "repo/src/shared/lib/audit.ts", "export {};\n");
+    assert.equal(
+      projectDirOf(join(root, "repo/src/shared/lib/audit.ts")),
+      join(real, "repo"),
+    );
+  }));
+
+test("projectDirOf prefers the outermost state over a fixture's state nested inside the repository", () =>
+  withRoot(({ root, real }) => {
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/.gato/state.json", STATE);
+    writeFile(root, "repo/packages/cli/fixtures/app/.gato/state.json", STATE);
+    writeFile(
+      root,
+      "repo/packages/cli/fixtures/app/src/shared/lib/audit.ts",
+      "export {};\n",
+    );
+    assert.equal(
+      projectDirOf(
+        join(root, "repo/packages/cli/fixtures/app/src/shared/lib/audit.ts"),
+      ),
+      join(real, "repo"),
+    );
+  }));
+
+test("projectDirOf returns a fixture's folder when the repository has no state of its own", () =>
+  withRoot(({ root, real }) => {
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/packages/cli/fixtures/app/.gato/state.json", STATE);
+    assert.equal(
+      projectDirOf(
+        join(root, "repo/packages/cli/fixtures/app/src/shared/lib/audit.ts"),
+      ),
+      join(real, "repo/packages/cli/fixtures/app"),
+    );
+  }));
+
+test("projectDirOf ignores a .gato/state.json above the git root", () =>
+  withRoot(({ root }) => {
+    writeFile(root, ".gato/state.json", STATE);
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/src/shared/lib/audit.ts", "export {};\n");
+    assert.equal(
+      projectDirOf(join(root, "repo/src/shared/lib/audit.ts")),
+      null,
+    );
+  }));
+
+test("projectDirOf ignores a state above the git root even when a subfolder has its own", () =>
+  withRoot(({ root, real }) => {
+    writeFile(root, ".gato/state.json", STATE);
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/frontend/.gato/state.json", STATE);
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend/src/a.ts")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("projectDirOf stops at a worktree's .git file and ignores the main checkout's state", () =>
+  withWorktree(({ root, real }) => {
+    writeFile(root, "main/.gato/state.json", STATE);
+    writeFile(root, "main/.claude/worktrees/task/.gato/state.json", STATE);
+    assert.equal(
+      projectDirOf(join(root, "main/.claude/worktrees/task/src/a.ts")),
+      join(real, "main/.claude/worktrees/task"),
+    );
+  }));
+
+test("projectDirOf returns null in a worktree without state even when the main checkout has one", () =>
+  withWorktree(({ root }) => {
+    writeFile(root, "main/.gato/state.json", STATE);
+    assert.equal(
+      projectDirOf(join(root, "main/.claude/worktrees/task/src/a.ts")),
+      null,
+    );
+  }));
+
+test("projectDirOf resolves a symlinked path to the real project folder", () =>
+  withSubfolderRepo(({ root, real }) => {
+    symlinkSync(join(root, "repo/frontend"), join(root, "link"), "junction");
+    assert.equal(
+      projectDirOf(join(root, "link/src/shared/lib/audit.ts")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("projectDirOf finds a project with state outside any git working copy", () =>
+  withRoot(({ root, real }) => {
+    writeFile(root, "app/.gato/state.json", STATE);
+    writeFile(root, "app/src/a.ts", "export {};\n");
+    assert.equal(projectDirOf(join(root, "app/src/a.ts")), join(real, "app"));
+    assert.equal(projectDirOf(join(root, "app")), join(real, "app"));
+  }));
+
+test("phaseDirOf returns the project folder of a file in a subfolder project", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      phaseDirOf(join(root, "repo/frontend/src/x/__tests__/a.test.ts")),
+      join(real, "repo/frontend"),
+    );
+  }));
+
+test("phaseDirOf falls back to the git root for a file outside every project", () =>
+  withSubfolderRepo(({ root, real }) => {
+    assert.equal(
+      phaseDirOf(join(root, "repo/backend/tests/__tests__/x.test.ts")),
+      join(real, "repo"),
+    );
+  }));
+
+test("phaseDirOf falls back to the worktree for a worktree without state", () =>
+  withWorktree(({ root, real }) => {
+    assert.equal(
+      phaseDirOf(join(root, "main/.claude/worktrees/task/src/a.ts")),
+      join(real, "main/.claude/worktrees/task"),
+    );
+  }));
+
+test("phaseDirOf returns null without a project and without a git root", () =>
+  withRoot(({ root }) => {
+    writeFile(root, "app/src/a.ts", "export {};\n");
+    assert.equal(phaseDirOf(join(root, "app/src/a.ts")), null);
+  }));
+
+test("projectDirOf does not count a .gato folder without state.json at the git root as a project", () =>
+  withSubfolderRepo(({ root, real }) => {
+    writeFile(root, "repo/.gato/phase", "implement\n");
+    assert.equal(
+      projectDirOf(join(root, "repo/frontend/src/a.ts")),
+      join(real, "repo/frontend"),
+    );
+    assert.equal(projectDirOf(join(root, "repo/backend/app/main.py")), null);
+  }));

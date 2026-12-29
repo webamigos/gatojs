@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -186,6 +187,20 @@ const assertAllowedSilently = (result) => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout.toString(), "");
   assert.equal(result.stderr.toString(), "");
+};
+
+const assertAsked = (result, message) => {
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr.toString(), "");
+  assert.deepEqual(JSON.parse(result.stdout.toString()), {
+    systemMessage: message,
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "ask",
+      permissionDecisionReason: message,
+      additionalContext: message,
+    },
+  });
 };
 
 const assertBlocked = (result, message) => {
@@ -466,10 +481,13 @@ test("the CLI allows every edit silently when the project has no .gato/state.jso
     );
   }));
 
-test("the CLI allows the edit silently when .gato/state.json is not valid JSON", () =>
+test("the CLI asks with the reason when .gato/state.json is not valid JSON", () =>
   withProject(undefined, ({ project }) => {
     writeFile(project, ".gato/state.json", '{ "modules": ');
-    assertAllowedSilently(runInProject(project, "src/shared/lib/audit.ts"));
+    assertAsked(
+      runInProject(project, "src/shared/lib/audit.ts"),
+      `.gato/state.json in ${realpathSync(project)} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+    );
   }));
 
 test("the CLI blocks a Gato file with exit 2 and the Gato message on stderr", () =>
@@ -661,19 +679,20 @@ test("the CLI uses the worktree state when the session started in a main checkou
     );
   }));
 
-test("the CLI ignores the state of a fixture nested inside a working copy without state", () =>
+test("the CLI blocks a Gato file of a project whose state sits in a subfolder of a working copy without state", () =>
   withRoot((root) => {
     const repo = join(root, "repo");
     const fixture = join(repo, "packages", "cli", "fixtures", "app");
     mkdirSync(join(repo, ".git"), { recursive: true });
     writeState(fixture, state);
     writeFile(fixture, "src/shared/lib/audit.ts", "export {};\n");
-    assertAllowedSilently(
+    assertBlocked(
       runHook({
         sessionDir: fixture,
         cwd: fixture,
         filePath: join(fixture, "src/shared/lib/audit.ts"),
       }),
+      AUDIT_MESSAGE,
     );
   }));
 
@@ -924,3 +943,281 @@ test("an edit of src/devtools.generated.ts is blocked as generated", () => {
     }
   });
 });
+
+const SUBFOLDER_STATE = {
+  modules: {
+    core: { version: "0.109.4", files: { "src/shared/lib/audit.ts": "0f1e" } },
+  },
+};
+
+const withSubfolderRepo = (run) =>
+  withRoot((root) => {
+    const repo = join(realpathSync(root), "repo");
+    const frontend = join(repo, "frontend");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    writeState(frontend, SUBFOLDER_STATE);
+    writeFile(frontend, "src/shared/lib/audit.ts", "export {};\n");
+    writeFile(repo, "backend/app/main.py", "print(1)\n");
+    run({ repo, frontend });
+  });
+
+test("the CLI blocks a Gato file of a subfolder project when the session started at the repository root", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    const result = runHook({
+      sessionDir: repo,
+      cwd: repo,
+      filePath: join(frontend, "src/shared/lib/audit.ts"),
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout.toString(), "");
+    assert.equal(
+      result.stderr.toString(),
+      'src/shared/lib/audit.ts is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject src/shared/lib/audit.ts --reason "<why>"\n',
+    );
+  }));
+
+test("the CLI blocks a Gato file of a subfolder project when the session started in the subfolder", () =>
+  withSubfolderRepo(({ frontend }) => {
+    const result = runHook({
+      sessionDir: frontend,
+      cwd: frontend,
+      filePath: join(frontend, "src/shared/lib/audit.ts"),
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout.toString(), "");
+    assert.equal(
+      result.stderr.toString(),
+      'src/shared/lib/audit.ts is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject src/shared/lib/audit.ts --reason "<why>"\n',
+    );
+  }));
+
+test("the CLI blocks a Gato file of a subfolder project given a path relative to the repository root", () =>
+  withSubfolderRepo(({ repo }) => {
+    assertBlocked(
+      runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: "frontend/src/shared/lib/audit.ts",
+      }),
+      AUDIT_MESSAGE,
+    );
+  }));
+
+test("the CLI blocks a new Gato file of a subfolder project written with Write", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    assertBlocked(
+      runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(frontend, "src/shared/lib/audit.ts"),
+        toolName: "Write",
+      }),
+      AUDIT_MESSAGE,
+    );
+  }));
+
+test("the CLI allows a project file of a subfolder project silently", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    assertAllowedSilently(
+      runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(frontend, "src/features/invoices/module.ts"),
+        toolName: "Write",
+      }),
+    );
+  }));
+
+for (const session of ["repo", "frontend"]) {
+  test(`the CLI allows a file outside every GatoJS project silently when the session started in ${session}`, () =>
+    withSubfolderRepo(({ repo, frontend }) => {
+      const sessionDir = session === "repo" ? repo : frontend;
+      assertAllowedSilently(
+        runHook({
+          sessionDir,
+          cwd: sessionDir,
+          filePath: join(repo, "backend/app/main.py"),
+        }),
+      );
+    }));
+}
+
+test("the CLI allows a file at a Gato path outside the subfolder project silently", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    writeFile(repo, "src/shared/lib/audit.ts", "export {};\n");
+    assertAllowedSilently(
+      runHook({
+        sessionDir: frontend,
+        cwd: frontend,
+        filePath: join(repo, "src/shared/lib/audit.ts"),
+      }),
+    );
+  }));
+
+test("the CLI asks about the state file of a subfolder project when the session started at the repository root", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    const result = runHook({
+      sessionDir: repo,
+      cwd: repo,
+      filePath: join(frontend, ".gato/state.json"),
+    });
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr.toString(), "");
+    const output = JSON.parse(result.stdout.toString());
+    assert.equal(output.hookSpecificOutput.permissionDecision, "ask");
+    assert.equal(
+      output.hookSpecificOutput.permissionDecisionReason,
+      ".gato/state.json is written by the CLI (gato add, remove, update, eject, generate). Edit it by hand only for projectModules or ejected reasons.",
+    );
+  }));
+
+for (const session of ["repo", "frontend"]) {
+  test(`the CLI asks with the reason when the subfolder project's state is not valid JSON and the session started in ${session}`, () =>
+    withSubfolderRepo(({ repo, frontend }) => {
+      writeFile(frontend, ".gato/state.json", '{ "modules": ');
+      const sessionDir = session === "repo" ? repo : frontend;
+      const result = runHook({
+        sessionDir,
+        cwd: sessionDir,
+        filePath: join(frontend, "src/shared/lib/audit.ts"),
+      });
+      assert.equal(result.status, 0);
+      assert.equal(result.stderr.toString(), "");
+      const output = JSON.parse(result.stdout.toString());
+      assert.equal(output.hookSpecificOutput.permissionDecision, "ask");
+      assert.equal(
+        output.hookSpecificOutput.permissionDecisionReason,
+        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+      );
+    }));
+}
+
+test("the CLI allows a file outside every project silently even when the subfolder project's state is not valid JSON", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    writeFile(frontend, ".gato/state.json", '{ "modules": ');
+    assertAllowedSilently(
+      runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(repo, "backend/app/main.py"),
+      }),
+    );
+  }));
+
+test("protect-gato-files exports UNREADABLE_STATE_MESSAGE", () => {
+  assert.notEqual(protectGatoFiles.UNREADABLE_STATE_MESSAGE, undefined);
+});
+
+test("the CLI judges a fixture file by the repository's outer state, which does not record it", () =>
+  withRoot((root) => {
+    const repo = join(realpathSync(root), "repo");
+    const fixture = join(repo, "packages", "cli", "fixtures", "app");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    writeState(repo, {
+      modules: { core: { version: "1", files: { "src/a.ts": "aa" } } },
+    });
+    writeState(fixture, SUBFOLDER_STATE);
+    writeFile(fixture, "src/shared/lib/audit.ts", "export {};\n");
+    for (const sessionDir of [repo, fixture]) {
+      assertAllowedSilently(
+        runHook({
+          sessionDir,
+          cwd: sessionDir,
+          filePath: join(fixture, "src/shared/lib/audit.ts"),
+        }),
+      );
+    }
+  }));
+
+test("the CLI still blocks a Gato file recorded by the repository's outer state next to a nested fixture", () =>
+  withRoot((root) => {
+    const repo = join(realpathSync(root), "repo");
+    const fixture = join(repo, "packages", "cli", "fixtures", "app");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    writeState(repo, {
+      modules: { core: { version: "1", files: { "src/a.ts": "aa" } } },
+    });
+    writeState(fixture, SUBFOLDER_STATE);
+    writeFile(repo, "src/a.ts", "export {};\n");
+    assertBlocked(
+      runHook({
+        sessionDir: fixture,
+        cwd: fixture,
+        filePath: join(repo, "src/a.ts"),
+      }),
+      'src/a.ts is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject src/a.ts --reason "<why>"',
+    );
+  }));
+
+test("the CLI ignores a state above the git root", () =>
+  withRoot((root) => {
+    const real = realpathSync(root);
+    const repo = join(real, "repo");
+    writeState(real, {
+      modules: {
+        core: {
+          version: "0.109.4",
+          files: { "repo/src/shared/lib/audit.ts": "0f1e" },
+        },
+      },
+    });
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    writeFile(repo, "src/shared/lib/audit.ts", "export {};\n");
+    for (const sessionDir of [repo, real]) {
+      assertAllowedSilently(
+        runHook({
+          sessionDir,
+          cwd: sessionDir,
+          filePath: join(repo, "src/shared/lib/audit.ts"),
+        }),
+      );
+    }
+  }));
+
+for (const content of ["null", "[]", '"x"']) {
+  test(`the CLI asks with the reason when the subfolder project's state holds ${content}, which is not an object`, () =>
+    withSubfolderRepo(({ repo, frontend }) => {
+      writeFile(frontend, ".gato/state.json", content);
+      const result = runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(frontend, "src/shared/lib/audit.ts"),
+      });
+      assert.equal(result.status, 0);
+      assert.equal(result.stderr.toString(), "");
+      const output = JSON.parse(result.stdout.toString());
+      assert.equal(output.hookSpecificOutput.permissionDecision, "ask");
+      assert.equal(
+        output.hookSpecificOutput.permissionDecisionReason,
+        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+      );
+    }));
+}
+
+test("the CLI allows an edit silently when the subfolder project's state is an object without modules", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    writeFile(frontend, ".gato/state.json", "{}");
+    assertAllowedSilently(
+      runHook({
+        sessionDir: repo,
+        cwd: repo,
+        filePath: join(frontend, "src/shared/lib/audit.ts"),
+      }),
+    );
+  }));
+
+test("the CLI blocks a Gato file of a subfolder project when the git root has a .gato folder without state", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    writeFile(repo, ".gato/phase", "implement\n");
+    const result = runHook({
+      sessionDir: repo,
+      cwd: repo,
+      filePath: join(frontend, "src/shared/lib/audit.ts"),
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout.toString(), "");
+    assert.equal(
+      result.stderr.toString(),
+      'src/shared/lib/audit.ts is a Gato file (owned by core). Use an extension point from EXTENSION_POINTS.md, or run: npm run gato -- eject src/shared/lib/audit.ts --reason "<why>"\n',
+    );
+  }));

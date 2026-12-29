@@ -39,7 +39,7 @@ Limits of A: a variable the project sets only in the shell or in CI secrets (no 
 
 **Branch:** `fix/shipped-tests-in-custom-projects` · Depends on: none · Status: in progress
 
-Versions: core 0.109.4 → 0.109.5 (`gato/modules/core.json`, `.gato/state.json`); the next core version after `main`, whichever of the parallel PRs merges second moves its version.
+Versions: core 0.110.0 → 0.111.0 (`gato/modules/core.json`, `.gato/state.json`; first planned as 0.109.4 → 0.109.5, moved after the parallel core change merged as 0.110.0).
 
 Seams:
 
