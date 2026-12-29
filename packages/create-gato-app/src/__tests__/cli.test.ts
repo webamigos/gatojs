@@ -212,6 +212,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
   const cwd = join(root, options.cwdName ?? "work");
   const kitDir = join(root, "kit");
   await mkdir(cwd, { recursive: true });
+  await mkdir(join(root, "home"), { recursive: true });
   if (options.bareSource) {
     await writeBareSource(kitDir);
   } else if (options.legacySourceVersion === undefined) {
@@ -5685,6 +5686,26 @@ describe("run: the wizard asks for the project name", () => {
     expect(createArguments(h)).toContain("--name=frontend");
   });
 
+  it("the directory question inside a repository still refuses Frontend without --name", async () => {
+    const h = await repositoryHarness();
+    const calls = usePrompter(
+      h,
+      wizardRules(h, [
+        { method: "text", message: PROJECT_DIRECTORY, answer: "frontend" },
+        { method: "text", message: PROJECT_NAME, answer: "" },
+      ]),
+    );
+    await expect(
+      run(["--source", h.kitDir, "--skip-install"], h.deps),
+    ).resolves.toBe(0);
+    expect(directoryValidator(calls)("Frontend")).toBe(
+      'Project name "Frontend": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: frontend',
+    );
+    expect(directoryValidator(calls)("frontend-2")).toBeUndefined();
+    expect(nameQuestions(calls)).toHaveLength(1);
+    expect(createArguments(h)).toContain("--name=acme");
+  });
+
   it("cancelling the question creates nothing", async () => {
     const h = await repositoryHarness();
     usePrompter(
@@ -5923,6 +5944,10 @@ describe("run: gato subfolder on an older GatoJS or failing", () => {
       expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
       expect(gitWrites(h)).toEqual([]);
       expect(warnings).toEqual([warning]);
+      expect(nextStepsOf(h)).toContain(
+        `The project is in frontend/ of the repository at ${h.repo}. Review and commit it there.`,
+      );
+      expect(nextStepsOf(h).join("\n")).not.toContain("gato subfolder");
       expect(nextStepsOf(h).join("\n")).not.toContain(AGENT_SESSIONS);
     },
   );
@@ -5949,6 +5974,9 @@ describe("run: gato subfolder on an older GatoJS or failing", () => {
       "gato subfolder failed (boom); run npx gato subfolder in the project.",
     ]);
     expect(h.errors).toEqual([]);
+    expect(nextStepsOf(h)).toContain(
+      `The project is in frontend/ of the repository at ${h.repo}. Review and commit it there.`,
+    );
     expect(nextStepsOf(h)).toContain("npx gato subfolder");
     expect(nextStepsOf(h).join("\n")).not.toContain(AGENT_SESSIONS);
     expect(gitWrites(h)).toEqual([]);

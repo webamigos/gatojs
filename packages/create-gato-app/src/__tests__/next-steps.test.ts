@@ -535,6 +535,8 @@ describe("nextSteps: a project inside a repository", () => {
       ...IN_REPOSITORY,
       repository: { root: "/w/acme", prefix: "frontend", subfolder: "failed" },
     });
+    expect(steps.filter((step) => step === REVIEW)).toHaveLength(1);
+    expect(steps.indexOf(REVIEW)).toBeLessThan(steps.indexOf("npm run dev"));
     expect(steps).toContain("npx gato subfolder");
     expect(steps.indexOf("npx gato subfolder")).toBeLessThan(
       steps.indexOf("npm run dev"),
@@ -542,7 +544,7 @@ describe("nextSteps: a project inside a repository", () => {
     expect(steps.some((step) => step.includes("Agent sessions"))).toBe(false);
   });
 
-  it("an unsupported GatoJS gives no step about agent sessions", () => {
+  it("an unsupported GatoJS names the repository, without npx gato subfolder or agent sessions", () => {
     const steps = nextSteps({
       ...IN_REPOSITORY,
       repository: {
@@ -551,6 +553,9 @@ describe("nextSteps: a project inside a repository", () => {
         subfolder: "unsupported",
       },
     });
+    expect(steps.filter((step) => step === REVIEW)).toHaveLength(1);
+    expect(steps.indexOf(REVIEW)).toBeLessThan(steps.indexOf("npm run dev"));
+    expect(steps.some((step) => step.includes("gato subfolder"))).toBe(false);
     expect(steps.some((step) => step.includes("Agent sessions"))).toBe(false);
   });
 

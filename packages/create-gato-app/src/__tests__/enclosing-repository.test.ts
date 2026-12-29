@@ -145,6 +145,38 @@ describe("enclosingRepository: repositories that do not count", () => {
     },
   );
 
+  it.each([
+    ["frontend/\n", "frontend"],
+    ["apps/web/\n", "apps/web"],
+    ["apps/\n", "apps/web"],
+  ])(
+    "the folder rule %j ignores the target %s that does not exist yet",
+    async (gitignore, target) => {
+      const repo = join(base, "acme");
+      await createRepository(repo, { ".gitignore": gitignore });
+      await expect(lookup(join(repo, target))).resolves.toBeNull();
+    },
+  );
+
+  it("a home folder given through a symlink is still the home folder", async () => {
+    const realHome = join(base, "real-home");
+    await createRepository(realHome);
+    await symlink(realHome, join(base, "linked-home"));
+    homeDir = join(base, "linked-home");
+    await expect(lookup(join(realHome, "frontend"))).resolves.toBeNull();
+    await expect(lookup(join(homeDir, "frontend"))).resolves.toBeNull();
+  });
+
+  it("a home folder that does not exist does not hide the repository", async () => {
+    const repo = join(base, "acme");
+    await createRepository(repo);
+    homeDir = join(base, "missing-home");
+    await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
+      root: repo,
+      prefix: "frontend",
+    });
+  });
+
   it("a repository that ignores another folder counts", async () => {
     const repo = join(base, "acme");
     await createRepository(repo, { ".gitignore": "sandbox/\n" });
