@@ -32,19 +32,24 @@ function isSafeImageAddress(value: string): boolean {
   );
 }
 
+// WHY: zod runs length checks also on a value whose type it refused, and an odd
+// `length` makes them throw, so the rules run only after the type check.
 export const userNameSchema = z
   .string()
-  .refine(hasNoLineOrParagraphSeparator)
-  .trim()
-  .min(1)
-  .max(USER_NAME_MAX_LENGTH)
-  .regex(WITHOUT_CONTROL_OR_FORMAT_CHARACTERS)
-  .refine(hasVisibleCharacter);
+  .pipe(
+    z
+      .string()
+      .refine(hasNoLineOrParagraphSeparator)
+      .trim()
+      .min(1)
+      .max(USER_NAME_MAX_LENGTH)
+      .regex(WITHOUT_CONTROL_OR_FORMAT_CHARACTERS)
+      .refine(hasVisibleCharacter),
+  );
 
 export const userImageSchema = z
   .string()
-  .max(USER_IMAGE_MAX_LENGTH)
-  .refine(isSafeImageAddress)
+  .pipe(z.string().max(USER_IMAGE_MAX_LENGTH).refine(isSafeImageAddress))
   .nullable();
 
 export type ProfileProblem = "INVALID_NAME" | "INVALID_IMAGE";

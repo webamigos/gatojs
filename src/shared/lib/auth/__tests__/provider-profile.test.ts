@@ -155,6 +155,16 @@ describe("normalizeProviderProfile image", () => {
     ).toBeNull();
   });
 
+  it("drops an object whose length cannot be compared to null and keeps the name", () => {
+    expect(
+      normalizeProviderProfile({
+        name: "Ada",
+        email: EMAIL,
+        image: { length: { toString: 0 } },
+      }),
+    ).toEqual({ name: "Ada", image: null });
+  });
+
   it("drops a 2049-character https address to null", () => {
     const image = `https://img.example.com/${"a".repeat(2049 - 24)}`;
     expect(image).toHaveLength(2049);
