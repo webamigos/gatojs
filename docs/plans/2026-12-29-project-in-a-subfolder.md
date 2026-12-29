@@ -126,7 +126,7 @@ Gates: `npm run verify` (includes `npm run test:hooks`); the `gato-code-review` 
 
 ## T2. Git hooks and task scripts in a subfolder
 
-**Branch:** `fix/git-hooks-and-task-scripts-in-subfolder` · Depends on: T1 (version file) · Status: todo
+**Branch:** `fix/git-hooks-and-task-scripts-in-subfolder` · Depends on: T1 (version file) · Status: done (#723, `core` 0.112.0)
 
 Versions: `core` minor.
 
@@ -198,15 +198,19 @@ Gates: `npm run verify`; `packages/create-gato-app/scripts/smoke-pack.sh` (run b
 
 **Branch:** `feat/gato-subfolder` · Depends on: T1, T2 · Status: todo
 
-Versions: `gato-cli` minor; `core` minor (the rebuilt `.gato/bin/gato.mjs` is a core file, `core.json:33`). `gatoFormat` stays: the new key is optional, and only this CLI writes it.
+Versions: `gato-cli` minor; `create-gato-app` patch (it pins `gato-cli`); `core` minor (the rebuilt `.gato/bin/gato.mjs` is a core file, `core.json:33`). `gatoFormat` stays: the new key is optional, and only this CLI writes it.
 
 Seams:
 
-- `packages/gato-cli/src/manifest/schema.ts`: `stateObjectSchema` gets `repositoryPath: z.string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$))[^\\]+$/).optional()` (a relative POSIX path without `..`).
+- `packages/gato-cli/src/manifest/schema.ts`: `stateObjectSchema` gets an optional `repositoryPath`: a relative POSIX path of one or more segments, each without `/`, `\` or a line break and not `.` or `..` (Behavior 27).
 - `packages/gato-cli/src/commands/subfolder.ts` (new): `export async function subfolder(input: { projectDir: string; log: (line: string) => void; runGit: GitRunner }): Promise<number>`; registered in `packages/gato-cli/src/cli.ts` and the usage text.
 - `packages/gato-cli/src/generate/root-workflows.ts` (new): `export function rootWorkflow(source: string, sourcePath: string, repositoryPath: string): string` (pure YAML transform with the `yaml` package, bundled) and `export async function writeRootWorkflows(input: { projectDir: string; repositoryPath: string }): Promise<{ written: string[]; removed: string[]; skipped: string[] }>`; called from `gato generate` when `repositoryPath` is set.
 - `packages/gato-cli/src/doctor/repository-layout.ts` (new): `export async function repositoryLayoutReport(input: { projectDir: string; runGit: GitRunner }): Promise<{ lines: string[]; exitCode: 0 | 1 }>`, part of `gato doctor --files`; `packages/gato-cli/src/doctor/agents.ts`: one more line in `agentsReport`.
-- `packages/gato-cli/src/manifest/state.ts:52`: one more line when no state is found.
+- `packages/gato-cli/src/manifest/state.ts:52`: one more line when no state is found. `renderState` writes `repositoryPath` right after `project` when it is set, and leaves the key out otherwise.
+- `packages/gato-cli/src/process/git.ts` (new): `export type GitRunner = (args: string[], cwd: string) => Promise<{ exitCode: number; stdout: string }>` (resolves on a non-zero exit; a missing `git` binary resolves with exit code 127); `export const execGit: GitRunner`; `export async function repositoryLocation(dir: string, runGit: GitRunner): Promise<{ root: string; prefix: string } | null>` (`git rev-parse --show-toplevel --show-prefix` in `dir`; `null` when git fails; `prefix` without the trailing slash: `"frontend"`, `""` at the root).
+- `generate(projectDir: string, options?: { runGit?: GitRunner })`: root files written go to `changed` as `../.github/workflows/gato-<name>.yml`; removed and skipped ones go to `notes` as `Removed ../.github/workflows/gato-<name>.yml` and `Skipped ../.github/workflows/gato-<name>.yml: not written by GatoJS`. `doctorFiles` and `doctorAgents` options get `runGit?: GitRunner` (default `execGit`). `AgentsDoctorInput` gets `repository: { prefix: string; rootSettings: unknown | null } | null` (`null` at the root of a repository or outside one; `rootSettings` parsed like `settings`).
+- A root file belongs to this project when its first line is the generated header naming `<repositoryPath>/.github/workflows/`. Only such files are overwritten or removed; any other `gato-*.yml` is skipped (so two GatoJS projects in one repository do not overwrite each other).
+- `rootWorkflow` rules, for a repository path `R`: a value is relative unless it starts with `/`, `~` or `$`; prefixing joins `R` and the value (`.` → `R`, `./docker` → `R/docker`, a trailing slash stays, `!x` → `!R/x`). Triggers `push`, `pull_request` and `pull_request_target` in the mapping form of `on`: `paths` and `paths-ignore` prefixed; a trigger with neither gets `paths: ["R/**"]`; any other form of `on` stays. `defaults.run.working-directory` of the workflow: `R` when absent, prefixed when set; of a job and of a step (`working-directory`): prefixed. Step `with`: `node-version-file`, `cache-dependency-path`, `context`, `file` prefixed; `path` prefixed line by line, except `.` and `./`; an `actions/setup-node` step with `cache` and without `cache-dependency-path` gets `cache-dependency-path: R/package-lock.json`. `hashFiles(...)` arguments in any string are prefixed. Comments of the source stay; the output is stable (a second transform of the same source gives the same bytes).
 
 ### Behaviors
 
@@ -215,8 +219,8 @@ Seams:
 1. `npx gato subfolder` in `<repo>/frontend` → exit 0; `.gato/state.json` has `"repositoryPath": "frontend"`; stdout starts with `Recorded repositoryPath "frontend" in .gato/state.json.\n` and lists each written file as `Wrote ../.github/workflows/gato-ci.yml\n`; then prints the `.claude/settings.json` block for the repository root with the commands `cd "$CLAUDE_PROJECT_DIR/frontend" && node .gato/bin/gato.mjs skills link`, `node "$CLAUDE_PROJECT_DIR/frontend/.claude/hooks/block-comments.mjs"`, `.../protect-tests.mjs` and `.../protect-gato-files.mjs`.
 2. `npx gato subfolder` in a project at the root of its repository → exit 0, stdout `The project is at the root of its git repository; nothing to do.\n`, state unchanged.
 3. Outside a git repository → exit 1, stderr `No git repository around <dir>. Run git init in the repository root first.\n`.
-4. `rootWorkflow` of `on:\n  push:\n    branches: [main]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: .nvmrc\n          cache: npm\n      - run: npm ci\n` from `frontend/.github/workflows/ci.yml` with `"frontend"` → first line `# generated by GatoJS from frontend/.github/workflows/ci.yml: edit that file and run npx gato generate`; `on.push.paths` = `["frontend/**"]`; `defaults.run.working-directory` = `frontend`; the step `with` = `{ node-version-file: frontend/.nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }`; the `run` step unchanged.
-5. `rootWorkflow` prefixes: `paths: ["src/**"]` → `["frontend/src/**"]`; `paths-ignore: ["docs/**"]` → `["frontend/docs/**"]` (and no `frontend/**` added to a `paths-ignore` filter); `context: .` → `context: frontend`; `file: docker/worker.Dockerfile` → `file: frontend/docker/worker.Dockerfile`; `hashFiles('docker/worker.Dockerfile')` → `hashFiles('frontend/docker/worker.Dockerfile')`; `path: playwright-report/` → `path: frontend/playwright-report/`; `working-directory: e2e` → `working-directory: frontend/e2e`.
+4. `rootWorkflow` of `on:\n  push:\n    branches: [main]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/setup-node@v7\n        with:\n          node-version-file: .nvmrc\n          cache: npm\n      - run: npm ci\n` from `frontend/.github/workflows/ci.yml` with `"frontend"` → first line `# generated by GatoJS from frontend/.github/workflows/ci.yml: edit that file and run npx gato generate`; `on.push.paths` = `["frontend/**"]`; `defaults.run.working-directory` = `frontend`; the step `with` = `{ node-version-file: frontend/.nvmrc, cache: npm, cache-dependency-path: frontend/package-lock.json }`; the `run` step keeps its command (its job has no checkout, so Behavior 22 adds `working-directory: .`).
+5. `rootWorkflow` prefixes: `paths: ["src/**"]` → `["frontend/src/**"]`; `paths-ignore: ["docs/**"]` → no `paths-ignore` key and `paths: ["frontend/**", "!frontend/docs/**"]` (GitHub forbids both keys on one event; without this the copy would run on every change outside the project) (changed after the code review); `context: .` → `context: frontend`; `file: docker/worker.Dockerfile` → `file: frontend/docker/worker.Dockerfile`; `hashFiles('docker/worker.Dockerfile')` → `hashFiles('frontend/docker/worker.Dockerfile')`; `path: playwright-report/` → `path: frontend/playwright-report/`; `working-directory: e2e` → `working-directory: frontend/e2e`.
 6. `rootWorkflow` leaves alone: `path: ~/.cache/ms-playwright`, `path: ${{ runner.temp }}/digests`, `working-directory: ${{ runner.temp }}/digests`, `path: ./` of a secret scan (→ stays `./`, the scan covers the whole repository), absolute paths.
 7. `gato generate` with `repositoryPath` writes one root file per `frontend/.github/workflows/*.yml`, named `gato-<name>.yml`; a second run changes no byte.
 8. A root file `gato-ci.yml` without the generated first line → not overwritten; stdout `Skipped ../.github/workflows/gato-ci.yml: not written by GatoJS\n`; exit 0.
@@ -228,6 +232,36 @@ Seams:
 14. `gato doctor` in `<repo>` (no state; `frontend/.gato/state.json` exists) → `No .gato/state.json in <repo>; this is not a GatoJS project\nFound a GatoJS project in frontend/. Run the command there: cd frontend\n`. With two such child folders: no second line.
 15. `.gato/state.json` with `"repositoryPath": "../x"` → every command exits 1 with the schema error for `repositoryPath`.
 16. A project without `repositoryPath` at the root of its repository: `gato generate` writes nothing outside the project (the existing generate tests pass).
+17. `npx gato subfolder` in `<repo>/frontend` when `git -C <repo> config --local core.hooksPath` is not `frontend/.husky/_` → the last stdout line is `Git hooks are not installed in the repository: run npm run prepare in frontend/.`; when it is `frontend/.husky/_` → no such line.
+18. A project at the root of its repository with `"repositoryPath": "frontend"` in its state: `npx gato subfolder` → exit 0, stdout `Removed repositoryPath "frontend" from .gato/state.json: the project is at the root of its git repository.\n`, the key gone; `gato generate` → exit 1, stderr `repositoryPath is "frontend", but the project is at the root of its git repository. Run npx gato subfolder.\n`; `gato doctor --files` → the same line, exit 1.
+19. `repositoryPath` `"frontend"` and no git repository around the project (a copy without `.git`): `gato generate` → exit 0, writes nothing outside the project, prints `repositoryPath is "frontend", but <projectDir> is not in a git repository; root workflows are not written.`; `gato doctor --files` → the same line, exit 0.
+20. The block printed in Behavior 1, after the `Wrote` lines: `A session started in the repository root reads only ../.claude/settings.json. Add these hooks to it:` and then `JSON.stringify({ hooks: { SessionStart: [{ hooks: [<skills link command>] }], PreToolUse: [{ matcher: "Edit|Write", hooks: [<the three hook commands>] }] } }, null, 2)`, each command as `{ "type": "command", "command": "..." }`.
+21. `gato doctor --agents` with the hooks of Behavior 13 present in `<repo>/.claude/settings.json` (all three `frontend/.claude/hooks/<hook>.mjs`) → no such line; the check needs all three. The line is a warning: exit code unchanged. At the root of a repository or outside one: no check.
+
+Added after the code review of T3:
+
+22. A `run` step runs in `R` only after the job has checked out the repository. `rootWorkflow`: a `run` step without its own `working-directory` that comes before the first `actions/checkout` step of its job, or sits in a job without one, gets `working-directory: .` (the docker-publish jobs `build`/`merge` set `IMAGE` before or without a checkout; a missing working folder fails the step). A `run` step after the checkout keeps no own key (the workflow default `R` applies). A `uses` step gets no `working-directory`.
+23. Short forms of `on`: `on: push` → `on: { push: { paths: ["frontend/**"] } }`; `on: [push, workflow_dispatch]` → `on: { push: { paths: ["frontend/**"] }, workflow_dispatch: null }`.
+24. A project workflow that is not valid YAML (`on: [push\n`) → `gato generate` exit 1, stderr starts with `frontend/.github/workflows/ci.yml is not valid YAML: `, and no file is written (neither the root copies nor the generated files of the project); `npx gato subfolder` → exit 1 with the same message, `.gato/state.json` unchanged.
+25. A root copy whose content differs from the expected one only by CRLF line endings (Git for Windows checks files out with `core.autocrlf`) counts as up to date: `gato generate` does not rewrite it, `gato doctor --files` prints no line for it.
+26. A moved project: `.gato/state.json` records `"repositoryPath": "frontend"`, the project now sits at `app/`, the root has `gato-ci.yml` and `gato-e2e.yml` with the `frontend/` header, the project has only `ci.yml` → `npx gato subfolder` records `app`, prints `Wrote ../.github/workflows/gato-ci.yml` (now with the `app/` header) and `Removed ../.github/workflows/gato-e2e.yml`. A project moved to the root of its repository (Behavior 18): `subfolder` also deletes the files in `<project>/.github/workflows/` named `gato-*.yml` whose first line is the header of the recorded path, and prints `Removed .github/workflows/gato-e2e.yml` for each.
+27. `repositoryPath` accepts only relative segments joined by single slashes: `frontend`, `apps/web` pass; `.`, `..`, `a//b`, `a/./b`, `frontend/`, `/abs`, `a\b`, `"a\n.."` and `""` fail.
+28. Behavior 13 also accepts the braces form `${CLAUDE_PROJECT_DIR}/frontend/.claude/hooks/<hook>.mjs`.
+29. `gato doctor --files` with a root `gato-ci.yml` that the project wrote itself (no generated header) → the line `Root workflow ../.github/workflows/gato-ci.yml is not written by GatoJS; npx gato generate leaves it alone`, exit 0.
+
+Added after the mutation run of T3:
+
+30. Several GatoJS projects in one repository share one `core.hooksPath`, so only one project's git hooks run. `gato doctor --files` in `<repo>/frontend` with `repositoryPath` `frontend`: `core.hooksPath` unset → the line `Git hooks are not installed in the repository: run npm run prepare in frontend/.`; set to `admin/.husky/_` → the line `Git hooks of frontend/ do not run: core.hooksPath of the repository is "admin/.husky/_". One repository runs the git hooks of one project.`; set to `frontend/.husky/_` → no line. Both lines are warnings (exit code unchanged). A real fix (one dispatcher at the root) is a follow-up.
+31. A workflow that GitHub would reject or that has no steps to rewrite passes through: `on: workflow_dispatch`, `on: [workflow_dispatch, repository_dispatch]`, `paths: "src/**"` (a scalar), a job that calls a reusable workflow (`uses:` without `steps`), a non-map step, a file with only a comment → no throw, the value unchanged. Files other than `*.yml` in `.github/workflows/` (`README.md`) are not copied.
+
+Owner decision on #726:
+
+32. The root copies of `pr-title.yml` and `security-secret-scan.yml` run on every pull request and push: `rootWorkflow` adds no `paths` filter to their triggers (a backend-only pull request still gets its title check and its secret scan). An existing `paths`/`paths-ignore` filter in them is still rewritten as in Behavior 5. The choice is by file name of the source (`<R>/.github/workflows/pr-title.yml`, `<R>/.github/workflows/security-secret-scan.yml`); every other copy keeps the added `paths: ["R/**"]`. The rest of the transform (working directory, prefixes, header) is unchanged for these two.
+33. Triggers without a map of their own, source `frontend/.github/workflows/ci.yml`: `on: {push, workflow_dispatch}` → `push` gets `paths: ["frontend/**"]` and `workflow_dispatch` stays `null`; `on: {push: main}` (a scalar GitHub would reject) → `push` stays `"main"`. For the source `frontend/.github/workflows/pr-title.yml`, `on:` with an empty `pull_request:` → `pull_request` stays `null`.
+34. Entries that are not strings: `paths-ignore: ["docs/**", 5]` of `push` → `paths: ["frontend/**", "!frontend/docs/**"]` and no `paths-ignore`; `on: [push, 5]` → the value stays the list `["push", 5]`.
+35. `<R>/.github/workflows` that is a file and not a folder: `writeRootWorkflows` rejects with the code `ENOTDIR` instead of reporting nothing to write.
+36. `readState` of a folder without `.gato/state.json` whose listing fails with `EACCES` rejects with that error, not with `No .gato/state.json in …`.
+37. `generate` that only reports a problem with `repositoryPath` (git missing) lists no changed file for it: a second run gives `changed: []` next to the note.
 
 ### Mutations to kill
 
@@ -238,6 +272,12 @@ Seams:
 - The removal of stale copies limited to nothing, or extended to every root file → Behavior 9 fails.
 - The prefix check removed → Behavior 10 fails.
 - Doctor exit 0 on a stale copy → Behavior 11 fails.
+- `working-directory: .` not set on a `run` step before the checkout → Behavior 22 fails.
+- `paths-ignore` only prefixed again → Behavior 5 fails.
+- A short `on` form left as it is → Behavior 23 fails.
+- CRLF compared as a difference → Behavior 25 fails.
+- The old header not treated as own when the project moved → Behavior 26 fails.
+- The two whole-repository workflows filtered again, or every workflow left unfiltered → Behavior 32 fails.
 
 Gates: `npm run verify` (includes `turbo run test` for `gato-cli`); `packages/create-gato-app/scripts/smoke-pack.sh`; the `gato-code-review` skill.
 
@@ -287,6 +327,7 @@ Versions: none. One pull request.
 - `guides/external-backend.mdx`: a new section "A project in a subfolder, next to your own backend": the layout `frontend/` + `backend/`, `dev.processes` with `cwd: "../backend"`, the root workflows, starting the agent in `frontend/` or adding the hook block to the root `.claude/settings.json`, and the `.env.example` rules: the project owns `.env.example` (`MULTI_ORG=true` and its own service variables belong there, `gato update` merges them), and a service's URL and secret are both set or both empty.
 - `cli/` pages: a new page for `gato subfolder`; `gato doctor` (the new lines); `create-gato-app` (`--name`).
 - `guides/ai-agents.mdx`: where to start the agent in a subfolder project.
+- `guides/external-backend.mdx`, root CI (from T3): only `.github/workflows/gato-*.yml` belong to GatoJS; `gato generate` never touches another root file and skips a `gato-*.yml` without its header. The project writes its own root workflow (for example `ci.yml`) with a `changes` job (`dorny/paths-filter` pinned to a SHA, `permissions: pull-requests: read`), its backend job, and an aggregate job `CI` with `needs: [...]` and `if: always()` that fails when a needed job failed or was cancelled; that aggregate is the required status check, because the `gato-*` copies run only when `frontend/**` changes (a path-filtered required check never reports on a backend-only pull request). Several GatoJS projects in one repository: one `core.hooksPath`, so only one project's git hooks run (`gato doctor --files` says which); the root copies of two projects share names (`gato-ci.yml`) and the second is skipped. A project's `*.yaml` workflows and local `uses: ./...` references are not rewritten.
 - `guides/ai-agents.mdx`: a GatoJS project nested inside another GatoJS checkout (a `.gato/state.json` in both, one git root) is judged by the outer state in the agent hooks (decision 1: the outermost state up to the git root wins), while the CLI's `findProjectDir` picks the nearest. Give the inner project its own git repository, or start it outside the outer checkout. Found in the review of #719; kept on purpose.
 - `release-notes.mdx`: one entry per released task.
 
@@ -306,8 +347,8 @@ The numbers are examples: each pull request takes the next free ones when it mer
 | ------------ | ------- | ---------- | ----------------- |
 | T1           | 0.110.0 | -          | -                 |
 | T2           | 0.111.0 | -          | -                 |
-| T3           | 0.112.0 | 0.52.0     | -                 |
-| T4           | 0.112.1 | 0.53.0     | 0.7.0             |
+| T3           | 0.113.0 | 0.52.0     | 0.6.33 (pin)      |
+| T4           | 0.113.1 | 0.53.0     | 0.7.0             |
 
 Every change of `core` also changes `.gato/state.json` (`gato state sync`) and the version literals in `scripts/gato/__tests__/*-release.test.ts`. `gatoFormat` stays.
 
@@ -323,6 +364,6 @@ Every change of `core` also changes `.gato/state.json` (`gato state sync`) and t
 
 ## Not checked
 
-- That Claude Code started in `<repo>` does not load `<repo>/frontend/.claude/settings.json` and does not find `frontend/.claude/skills`. Behavior 13 of T3 assumes it; check it with the current Claude Code before T3 starts.
+- ~~That Claude Code started in `<repo>` does not load `<repo>/frontend/.claude/settings.json` and does not find `frontend/.claude/skills`.~~ Checked 2026-12-29 in the Claude Code documentation, before T3. **Settings: not loaded.** "Claude Code reads the shared `.claude/settings.json` from the session's primary working directory, so to use a file committed at the repository root, start Claude Code there" (https://code.claude.com/docs/en/settings.md), and "Project settings in `.claude/settings.json` aren't inherited from parent directories the way CLAUDE.md files are" (https://code.claude.com/docs/en/large-codebases.md). So the `PreToolUse` and `SessionStart` hooks of `frontend/.claude/settings.json` do not run in a session started in `<repo>` (after `/cd frontend`, Claude Code v2.1.345 or later runs them, per https://code.claude.com/docs/en/hooks.md). **Skills: loaded later.** "Skills in a `.claude/skills/` directory below where you started don't load at startup. They load the first time Claude reads or edits a file in that subdirectory" (https://code.claude.com/docs/en/skills.md, "Load skills in monorepos and subdirectories"); `frontend/CLAUDE.md` loads the same way (https://code.claude.com/docs/en/memory.md). `$CLAUDE_PROJECT_DIR` is "the directory the session started in" (hooks.md). Design: the doctor check of Behavior 13 looks only at the hooks in `<repo>/.claude/settings.json`; skills need no check, but the block keeps the `skills link` command so that `frontend/.claude/skills` exists when Claude reaches `frontend/`. Not run against a live Claude Code session.
 - How `lint-staged` 15.5 treats staged files outside its own folder (`backend/app/main.py`). Behavior 6 of T2 checks only the working folder; add a case if it passes them to `eslint`.
 - Third-party actions with other path inputs in a project's own workflows. `rootWorkflow` handles the keys listed in T3 Behaviors 4 to 6; an unknown key stays as it is.

@@ -1,7 +1,11 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
-import { agentsReport, INVALID_SETTINGS_JSON } from "../doctor/agents.js";
+import {
+  agentsReport,
+  INVALID_SETTINGS_JSON,
+  type AgentsDoctorInput,
+} from "../doctor/agents.js";
 import { checkGatoFiles } from "../doctor/files.js";
 import type { GatoFilesReport } from "../doctor/files.js";
 import { declaresSchedules, jobsDoctorLines } from "../doctor/jobs.js";
@@ -9,10 +13,12 @@ import type { JobsDoctorInput } from "../doctor/jobs.js";
 import { probeJobsRedis } from "../doctor/jobs-probe.js";
 import { localCliLines } from "../doctor/local-cli.js";
 import { FILE_PROTECTION_MODE } from "../doctor/mode.js";
+import { repositoryLayoutReport } from "../doctor/repository-layout.js";
 import type { FileProtectionMode } from "../doctor/mode.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
 import type { GatoState } from "../manifest/schema.js";
 import { readState } from "../manifest/state.js";
+import { execGit, repositoryLocation, type GitRunner } from "../process/git.js";
 import {
   agentSkillNames,
   AGENT_SKILLS_DIR,
@@ -148,6 +154,7 @@ export async function doctorFiles(options: {
   cli: string;
   log: (line: string) => void;
   env?: ProcessEnv;
+  runGit?: GitRunner;
 }): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir } = options;
   const state = await readState(projectDir);
@@ -162,9 +169,16 @@ export async function doctorFiles(options: {
   });
   const coreMismatches = coreRangeMismatches(state);
   options.log(targetEnvReportLine(options.env ?? process.env));
+  const layout = await repositoryLayoutReport({
+    projectDir,
+    runGit: options.runGit ?? execGit,
+  });
   lines.forEach((line) => options.log(line));
   coreMismatches.forEach((line) => options.log(line));
-  return { exitCode: coreMismatches.length > 0 ? 1 : exitCode };
+  layout.lines.forEach((line) => options.log(line));
+  const failed =
+    exitCode === 1 || coreMismatches.length > 0 || layout.exitCode === 1;
+  return { exitCode: failed ? 1 : 0 };
 }
 
 type JobsProbe = typeof probeJobsRedis;
@@ -340,9 +354,26 @@ function parseSettings(source: Buffer | null): unknown {
   }
 }
 
+async function repositoryOf(
+  projectDir: string,
+  runGit: GitRunner,
+): Promise<AgentsDoctorInput["repository"]> {
+  const location = await repositoryLocation(projectDir, runGit);
+  if (location === null || location.prefix === "") {
+    return null;
+  }
+  return {
+    prefix: location.prefix,
+    rootSettings: parseSettings(
+      await readIfExists(join(location.root, ".claude/settings.json")),
+    ),
+  };
+}
+
 export async function doctorAgents(options: {
   projectDir: string;
   log: (line: string) => void;
+  runGit?: GitRunner;
 }): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir } = options;
   const phase = await readProjectFile(projectDir, ".gato/phase");
@@ -359,6 +390,7 @@ export async function doctorAgents(options: {
     skillDirs,
     skillLinks,
     agentsMdBytes: agentsMd === null ? null : agentsMd.byteLength,
+    repository: await repositoryOf(projectDir, options.runGit ?? execGit),
   });
   lines.forEach((line) => options.log(line));
   return { exitCode };
