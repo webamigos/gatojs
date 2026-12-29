@@ -118,9 +118,6 @@ function readHeadLine(path) {
 }
 
 function decisionFor(input, filePath) {
-  if (filePath === "") {
-    return { action: "allow" };
-  }
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
   const realFile = realPathOf(filePath, inputBaseDir(input));

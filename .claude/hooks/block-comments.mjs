@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { inputBaseDir, runHook } from "./hook-failure.mjs";
@@ -119,9 +120,13 @@ export function addedComments(before, after) {
   });
 }
 
-export function check({ tool_name, tool_input }) {
+export function check({ tool_name, tool_input }, realPath) {
   const path = tool_input?.file_path ?? "";
-  if (!CODE_FILE.test(path) || EXEMPT_PATH.test(path)) {
+  const paths = [path, realPath ?? path];
+  if (
+    !paths.some((candidate) => CODE_FILE.test(candidate)) ||
+    paths.every((candidate) => EXEMPT_PATH.test(candidate))
+  ) {
     return [];
   }
   if (tool_name === "Edit") {
@@ -142,13 +147,17 @@ const isEntrypoint =
   import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 
 function decide(input, filePath) {
-  const added = check({
-    ...input,
-    tool_input: {
-      ...input.tool_input,
-      file_path: realPathOf(filePath, inputBaseDir(input)),
+  const baseDir = inputBaseDir(input);
+  const added = check(
+    {
+      ...input,
+      tool_input: {
+        ...input.tool_input,
+        file_path: resolve(baseDir, filePath),
+      },
     },
-  });
+    realPathOf(filePath, baseDir),
+  );
   if (added.length === 0) {
     return { status: 0, stdout: "", stderr: "" };
   }

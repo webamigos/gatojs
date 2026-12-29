@@ -42,7 +42,7 @@ export function runHook(hookName, handle) {
     const input = readInputObject();
     const filePath = input.tool_input?.file_path;
     result =
-      typeof filePath === "string"
+      typeof filePath === "string" && filePath !== ""
         ? handle(input, filePath)
         : { status: 0, stdout: "", stderr: "" };
   } catch (error) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { inputBaseDir, runHook } from "./hook-failure.mjs";
@@ -33,20 +33,22 @@ const isEntrypoint =
 function decide(input, filePath) {
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
-  const realFile = realPathOf(filePath, inputBaseDir(input));
-  const resolvedInput = {
+  const baseDir = inputBaseDir(input);
+  const realFile = realPathOf(filePath, baseDir);
+  const judgedInputs = [resolve(baseDir, filePath), realFile].map((path) => ({
     ...input,
-    tool_input: { ...input.tool_input, file_path: realFile },
-  };
+    tool_input: { ...input.tool_input, file_path: path },
+  }));
   const phaseDirs = [
     phaseDirOf(realFile),
     gitRootOf(realFile),
     sessionDir,
   ].filter((dir) => dir !== null);
   const lockingPhaseFile = PHASE_FILES.find((phaseFile) =>
-    phaseDirs.some((dir) =>
-      isBlocked(resolvedInput, readPhase(dir, phaseFile)),
-    ),
+    phaseDirs.some((dir) => {
+      const phase = readPhase(dir, phaseFile);
+      return judgedInputs.some((judged) => isBlocked(judged, phase));
+    }),
   );
   if (!lockingPhaseFile) {
     return { status: 0, stdout: "", stderr: "" };
