@@ -135,7 +135,7 @@ Seams:
 - `scripts/install-git-hooks.mjs` (new; plain Node, no `tsx`, because `prepare` runs before anything is built): reads `git rev-parse --show-toplevel` and `--show-prefix` in the current folder; prefix `""` → runs Husky's `bin.js` with no argument in the current folder; prefix `frontend/` → runs `bin.js frontend/.husky` with `cwd` = the toplevel. Exported `export function huskyInvocation(prefix: string, toplevel: string): { cwd: string; args: string[] }` for the unit test.
 - `package.json`: `"prepare": "node scripts/install-git-hooks.mjs"`.
 - `.husky/pre-commit`: `cd "$(dirname -- "$0")/.."` then `lint-staged`. `.husky/commit-msg`: turns `$1` into an absolute path before the `cd`, then `npx --no -- commitlint --edit "$message"`.
-- `scripts/mutation-gate.ts`: the task mode and `isRepository` from `process.cwd()` (the project folder, where npm runs the script), not from the git root.
+- `scripts/mutation-gate.ts`: the task mode from `process.cwd()` (the project folder, where npm runs the script), not from the git root. `isRepository` stays on the git root, so a package folder of the GatoJS repository still counts as the repository (Behavior 13; changed in the implementation).
 - `scripts/task-guard.ts`: every `git diff` with `--relative`, so all paths are relative to the project and files outside it are left out.
 - Tests: `scripts/__tests__/install-git-hooks.test.ts` (new, shipped to projects), `scripts/__tests__/husky-hooks.test.ts` (new; real `git` in a temporary repository, fake `lint-staged` and `commitlint` in `node_modules/.bin` that write their working folder and arguments to a file), `scripts/__tests__/mutation-gate-script.test.ts`, `scripts/__tests__/task-guard-script.test.ts`.
 
@@ -166,6 +166,14 @@ Added from the review of #719 (T1), same hook files. Seams: a shared `.claude/ho
 20. `block-comments`: input `cwd` is a folder holding `src/a.ts` = `// old note\nexport const a = 1;\n`, process folder elsewhere, `Write` of `src/a.ts` with the same content → exit 0, stderr `""` (the existing comment is not counted as added). Without an input `cwd`, a relative path still resolves against the process folder, as before.
 21. `npm run test:mutation:task -- --config stryker.integration.config.json` used the unit Vitest config to pick the tests, so it never ran an integration test. In a temporary project with `vitest.config.ts` (include `**/*.test.ts`, exclude `**/*.integration.test.ts`), `vitest.integration.config.ts` (include `**/*.integration.test.ts`), `stryker.integration.config.json` with `"vitest": { "configFile": "vitest.integration.config.ts" }`, `scripts/lib/x.ts` and both `scripts/lib/__tests__/x.test.ts` and `scripts/lib/__tests__/x.integration.test.ts` importing it: `scripts/mutation-task.ts scripts/lib/x.ts --dry-print --config stryker.integration.config.json` → exit 0; `reports/mutation-task/vitest.related.config.ts` contains `import base from "../../vitest.integration.config";` and `const include = ["scripts/lib/__tests__/x.integration.test.ts"];`. Without `--config` → `import base from "../../vitest.config";` and `const include = ["scripts/lib/__tests__/x.test.ts"];` (unchanged).
 
+Added after the code review of T2:
+
+22. `core.hooksPath` of the repository is already set to another value (`.githooks`) → `node scripts/install-git-hooks.mjs` in `<repo>/frontend` (and at the root of a repository) → exit 0, stdout `core.hooksPath is already set to ".githooks"; git hooks are not installed. Unset it (git config --unset core.hooksPath) to let GatoJS install them.\n`, `core.hooksPath` still `.githooks`. Already set to the value it would write (`frontend/.husky/_`, `.husky/_`) → installs as usual, exit 0.
+23. A git repository without `node_modules/husky` (an install with `--omit=dev`) → exit 0, stdout `husky is not installed: git hooks are not installed.\n`, `core.hooksPath` not set.
+24. `.husky/commit-msg` run with the argument `C:/r/.git/COMMIT_EDITMSG` (a Windows absolute path) → the fake `commitlint` gets `--edit C:/r/.git/COMMIT_EDITMSG` unchanged.
+25. A symlink does not hide a test file: `.gato/phase` = `implement`, `src/x/a.test.ts` is a symlink to `src/x/lib.ts` → edit of `src/x/a.test.ts` → exit 2 with the phase message. `block-comments`: `src/a.ts` is a symlink to `notes/a.txt` → `Write` of `src/a.ts` with `// note\nexport const a = 1;\n` → exit 2.
+26. An empty `tool_input.file_path` (`""`) → exit 0, no output, in all three hooks, whatever the input `cwd` (also a `cwd` ending in `/e2e` with `.gato/phase` = `implement`).
+
 ### Mutations to kill
 
 - `huskyInvocation` keeps `cwd: "."` for a prefix → Behavior 3 fails.
@@ -178,6 +186,8 @@ Added from the review of #719 (T1), same hook files. Seams: a shared `.claude/ho
 - The `i` flag dropped from `TEST_PATH` or `CODE_FILE` → Behavior 18 fails.
 - A relative path resolved against the process folder again → Behaviors 19 and 20 fail.
 - `mutation-task` ignores `vitest.configFile` → Behavior 21 fails.
+- The `core.hooksPath` check removed → Behavior 22 fails (the value is overwritten).
+- The check of the resolved path only (not the path as given) → Behavior 25 fails.
 
 Gates: `npm run verify`; `packages/create-gato-app/scripts/smoke-pack.sh` (run by `.github/workflows/packages.yml:94`) (a generated project runs `prepare`); the `gato-code-review` skill.
 
@@ -300,13 +310,13 @@ Every change of `core` also changes `.gato/state.json` (`gato state sync`) and t
 
 ## Sizes
 
-| Task | Size | Why                                                                              |
-| ---- | ---- | -------------------------------------------------------------------------------- |
-| T1   | S    | Three hook files, one shared helper, about 20 hook tests                         |
-| T2   | M    | A new script, two hook bodies, two script fixes; the tests drive real `git`      |
-| T3   | L    | A new command, a YAML transform with many path keys, generate and doctor changes |
-| T4   | M    | Flags and a branch in the wizard; the smoke test covers it end to end            |
-| T5   | S    | Documentation only                                                               |
+| Task | Size | Why                                                                                                                       |
+| ---- | ---- | ------------------------------------------------------------------------------------------------------------------------- |
+| T1   | S    | Three hook files, one shared helper, about 20 hook tests                                                                  |
+| T2   | L    | A new script, two hook bodies, three script fixes, a shared failure guard for the agent hooks; the tests drive real `git` |
+| T3   | L    | A new command, a YAML transform with many path keys, generate and doctor changes                                          |
+| T4   | M    | Flags and a branch in the wizard; the smoke test covers it end to end                                                     |
+| T5   | S    | Documentation only                                                                                                        |
 
 ## Not checked
 
