@@ -1323,3 +1323,15 @@ test("the CLI resolves a relative path against the input cwd, not the process fo
       );
     }),
   ));
+
+for (const subfolder of ["", "e2e", "e2e/", "src/shared/lib"]) {
+  test(`the CLI allows silently an empty file path with the input cwd "<folder>/${subfolder}"`, () =>
+    withProject(state, ({ project }) => {
+      const cwd = join(project, subfolder);
+      mkdirSync(cwd, { recursive: true });
+      writeFile(project, ".gato/phase", "implement\n");
+      assertAllowedSilently(
+        runHook({ sessionDir: project, cwd, filePath: "" }),
+      );
+    }));
+}

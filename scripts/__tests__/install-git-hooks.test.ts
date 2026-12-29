@@ -176,3 +176,103 @@ describe("prepare script", () => {
     expect(pkg.scripts.prepare).toBe("node scripts/install-git-hooks.mjs");
   });
 });
+
+describe("scripts/install-git-hooks.mjs with core.hooksPath already set", () => {
+  const OTHER_HOOKS =
+    'core.hooksPath is already set to ".githooks"; git hooks are not installed. Unset it (git config --unset core.hooksPath) to let GatoJS install them.\n';
+
+  it.each([
+    ["at the repository root", ""],
+    ["in frontend/", "frontend"],
+  ])(
+    "keeps another core.hooksPath and says how to unset it for a project %s",
+    (_label, subfolder) => {
+      const repo = path.join(root, "repo");
+      const project = path.join(repo, subfolder);
+      fs.mkdirSync(project, { recursive: true });
+      expect(git(repo, "init", "-q").status).toBe(0);
+      expect(git(repo, "config", "core.hooksPath", ".githooks").status).toBe(0);
+      makeProject(project);
+
+      const result = install(project);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(OTHER_HOOKS);
+      expect(git(repo, "config", "core.hooksPath").stdout).toBe(".githooks\n");
+      expect(fs.existsSync(path.join(project, ".husky/_"))).toBe(false);
+    },
+    TIMEOUT,
+  );
+
+  it.each([
+    ["at the repository root", "", ".husky/_"],
+    ["in frontend/", "frontend", "frontend/.husky/_"],
+  ])(
+    "installs as usual when core.hooksPath already holds its own value for a project %s",
+    (_label, subfolder, hooksPath) => {
+      const repo = path.join(root, "repo");
+      const project = path.join(repo, subfolder);
+      fs.mkdirSync(project, { recursive: true });
+      expect(git(repo, "init", "-q").status).toBe(0);
+      expect(git(repo, "config", "core.hooksPath", hooksPath).status).toBe(0);
+      makeProject(project);
+
+      const result = install(project);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).not.toContain("already set");
+      expect(git(repo, "config", "core.hooksPath").stdout).toBe(
+        `${hooksPath}\n`,
+      );
+      expect(fs.existsSync(path.join(project, ".husky/_/pre-commit"))).toBe(
+        true,
+      );
+    },
+    TIMEOUT,
+  );
+});
+
+describe("scripts/install-git-hooks.mjs without husky", () => {
+  it.each([
+    ["no node_modules folder", false],
+    ["a node_modules folder without husky", true],
+  ])(
+    "exits 0 and says husky is not installed with %s",
+    (_label, withNodeModules) => {
+      const repo = path.join(root, "repo");
+      fs.mkdirSync(path.join(repo, ".husky"), { recursive: true });
+      fs.mkdirSync(path.join(repo, "scripts"));
+      fs.copyFileSync(script, path.join(repo, "scripts/install-git-hooks.mjs"));
+      fs.writeFileSync(
+        path.join(repo, "package.json"),
+        '{"name":"app","private":true}\n',
+      );
+      if (withNodeModules) {
+        fs.mkdirSync(path.join(repo, "node_modules/other"), {
+          recursive: true,
+        });
+      }
+      expect(git(repo, "init", "-q").status).toBe(0);
+
+      const result = spawnSync(
+        process.execPath,
+        [path.join(repo, "scripts/install-git-hooks.mjs")],
+        {
+          cwd: repo,
+          encoding: "utf8",
+          env: { ...cleanEnv(), NODE_PATH: "" },
+          timeout: TIMEOUT,
+        },
+      );
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        "husky is not installed: git hooks are not installed.\n",
+      );
+      const hooksPath = git(repo, "config", "core.hooksPath");
+      expect(hooksPath.status).toBe(1);
+      expect(hooksPath.stdout).toBe("");
+    },
+    TIMEOUT,
+  );
+});

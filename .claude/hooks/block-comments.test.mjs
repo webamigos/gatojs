@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -402,3 +403,51 @@ test("the CLI still resolves a relative path against the process folder when the
     assert.equal(result.status, 0);
     assert.equal(result.stderr, "");
   }));
+
+const skipOnWindows = {
+  skip: process.platform === "win32" && "symlinks need extra rights on Windows",
+};
+
+test(
+  "the CLI blocks a comment written to a .ts path that is a symlink to a text file",
+  skipOnWindows,
+  () =>
+    withTempDirs(({ inputDir }) => {
+      mkdirSync(join(inputDir, "notes"), { recursive: true });
+      mkdirSync(join(inputDir, "src"), { recursive: true });
+      writeFileSync(join(inputDir, "notes", "a.txt"), "plain text\n");
+      symlinkSync(join("..", "notes", "a.txt"), join(inputDir, "src", "a.ts"));
+      const result = runBlockComments({
+        stdin: JSON.stringify({
+          tool_name: "Write",
+          tool_input: {
+            file_path: join(inputDir, "src", "a.ts"),
+            content: "// note\nexport const a = 1;\n",
+          },
+          cwd: inputDir,
+        }),
+        cwd: inputDir,
+      });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /^Blocked: this edit adds code comments\./);
+    }),
+);
+
+for (const subfolder of ["", "e2e", "e2e/"]) {
+  test(`the CLI allows silently an empty file path with the input cwd "<folder>/${subfolder}"`, () =>
+    withTempDirs(({ inputDir }) => {
+      const cwd = join(inputDir, subfolder);
+      mkdirSync(cwd, { recursive: true });
+      const result = runBlockComments({
+        stdin: JSON.stringify({
+          tool_name: "Write",
+          tool_input: { file_path: "", content: "// note\n" },
+          cwd,
+        }),
+        cwd,
+      });
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout, "");
+      assert.equal(result.stderr, "");
+    }));
+}

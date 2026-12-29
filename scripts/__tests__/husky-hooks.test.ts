@@ -184,3 +184,37 @@ describe("the shipped git hooks in a project at the repository root", () => {
     TIMEOUT,
   );
 });
+
+describe("the shipped commit-msg hook", () => {
+  it(
+    "passes a Windows absolute message path to commitlint unchanged",
+    () => {
+      const frontend = path.join(repo, "frontend");
+      write(
+        path.join(frontend, ".husky/commit-msg"),
+        fs.readFileSync(path.join(repoRoot, ".husky/commit-msg"), "utf8"),
+      );
+      write(
+        path.join(frontend, "package.json"),
+        '{"name":"app","private":true}\n',
+      );
+      fakeBin(frontend, "commitlint", 0);
+
+      const result = spawnSync(
+        "sh",
+        [path.join(frontend, ".husky/commit-msg"), "C:/r/.git/COMMIT_EDITMSG"],
+        { cwd: repo, encoding: "utf8", env: cleanEnv(), timeout: TIMEOUT },
+      );
+
+      expect(result.status).toBe(0);
+      expect(calls()).toEqual([
+        {
+          name: "commitlint",
+          cwd: frontend,
+          args: "--edit C:/r/.git/COMMIT_EDITMSG",
+        },
+      ]);
+    },
+    TIMEOUT,
+  );
+});

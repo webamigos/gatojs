@@ -604,3 +604,34 @@ test("the CLI resolves a relative test path against the input cwd, not the proce
       rmSync(unrelated, { recursive: true, force: true });
     }
   }));
+
+test(
+  "the CLI blocks an edit of a test path that is a symlink to a production file",
+  {
+    skip:
+      process.platform === "win32" && "symlinks need extra rights on Windows",
+  },
+  () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      mkdirSync(join(dir, "src", "x"), { recursive: true });
+      writeFileSync(join(dir, "src", "x", "lib.ts"), "export {};\n");
+      symlinkSync("lib.ts", join(dir, "src", "x", "a.test.ts"));
+      const blocked = runInProject(dir, "src/x/a.test.ts");
+      assert.equal(blocked.status, 2);
+      assert.equal(blocked.stderr.toString(), BLOCKED_BY_GATO_PHASE);
+    }),
+);
+
+for (const subfolder of ["", "e2e", "e2e/"]) {
+  test(`the CLI allows silently an empty file path in the implement phase with the input cwd "<folder>/${subfolder}"`, () =>
+    withProjectDir((dir) => {
+      enterImplementPhase(dir, NEW_PHASE);
+      const cwd = join(dir, subfolder);
+      mkdirSync(cwd, { recursive: true });
+      const result = runHook({ sessionDir: dir, cwd, filePath: "" });
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout.toString(), "");
+      assert.equal(result.stderr.toString(), "");
+    }));
+}
