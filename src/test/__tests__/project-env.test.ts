@@ -185,7 +185,7 @@ describe("hideProjectEnvFromGatoTest", () => {
 
   it("keeps LOG_LEVEL, NODE_ENV and TARGET_ENV that the test run sets itself", () => {
     process.env.LOG_LEVEL = "silent";
-    process.env.NODE_ENV = "test";
+    Reflect.set(process.env, "NODE_ENV", "test");
     process.env.TARGET_ENV = "test";
     writeEnvFile(".env", [
       "LOG_LEVEL=debug",
