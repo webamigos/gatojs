@@ -77,6 +77,18 @@ describe("ignoredByRepository: rules that count", () => {
     });
   });
 
+  it("a rule with a line number of two digits counts", async () => {
+    await put(
+      ".gitignore",
+      "# 1\n# 2\n# 3\n# 4\n# 5\n# 6\n# 7\n# 8\n# 9\n# 10\n# 11\nlib/\n",
+    );
+    await expect(ignored([PAGE, AUDIT])).resolves.toEqual({
+      count: 1,
+      path: "frontend/src/shared/lib/audit.ts",
+      rule: ".gitignore:12: lib/",
+    });
+  });
+
   it("a rule in .git/info/exclude counts", async () => {
     await put(".git/info/exclude", "lib/\n");
     await expect(ignored([PAGE, AUDIT])).resolves.toEqual({

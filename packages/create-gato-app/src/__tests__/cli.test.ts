@@ -1,7 +1,9 @@
 import { existsSync } from "node:fs";
 import {
+  chmod,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -5342,6 +5344,7 @@ describe("run: the ports of the shell and Docker started later", () => {
 
 const SUBFOLDER = "/usr/local/bin/node /nm/gato-cli/dist/gato.mjs subfolder";
 const NPM_PREFIX = "npm prefix";
+const READ_HOOKS = "git config --local core.hooksPath";
 const UNSET_HOOKS = "git config --local --unset core.hooksPath";
 const PROJECT_HOOKS = "frontend/.husky/_";
 const PROJECT_NAME = "Project name";
@@ -6097,6 +6100,32 @@ describe("run: what gato subfolder reports", () => {
     expect(output(h)).not.toContain("PreToolUse");
   });
 
+  it("a line that only contains Skipped and Git hooks is not a warning", async () => {
+    const h = await repositoryHarness({
+      results: {
+        [SUBFOLDER]: { stdout: "Note: Skipped and Git hooks in the middle\n" },
+      },
+    });
+    const warnings = recordWarnings(h);
+    await expect(create(h)).resolves.toBe(0);
+    expect(warnings).toEqual([]);
+  });
+
+  it("skipped workflows alone do not hide that the hooks run for the repository", async () => {
+    const h = await repositoryHarness({
+      results: {
+        [SUBFOLDER]: {
+          stdout:
+            "Skipped .github/workflows/gato-ci.yml: not written by GatoJS\n",
+        },
+      },
+    });
+    await expect(create(h)).resolves.toBe(0);
+    expect(nextStepsOf(h)).toContain(
+      `The git hooks of the project now run for every commit in ${h.repo}. To turn them off: git config --unset core.hooksPath.`,
+    );
+  });
+
   it("an installed project says after the agent sessions that its hooks run for the repository", async () => {
     const h = await repositoryHarness({
       results: {
@@ -6266,6 +6295,122 @@ describe("run: Ctrl+C inside a repository", () => {
     expect(await hooksPathOf(h.repo)).toBe(hooksPath);
   });
 
+  it("reads core.hooksPath in the root after gato create and before npm install", async () => {
+    const h = await repositoryHarness();
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(create(h)).resolves.toBe(130);
+    const read = steps(h).indexOf(READ_HOOKS);
+    expect(read).toBeGreaterThan(steps(h).indexOf(GATO_CREATE));
+    expect(read).toBeLessThan(steps(h).indexOf(NPM_INSTALL));
+    expect(callNamed(h, READ_HOOKS).cwd).toBe(h.repo);
+  });
+
+  it.each([PROJECT_HOOKS, ".githooks"])(
+    "keeps the hooks when core.hooksPath was already %s before npm install",
+    async (before) => {
+      const h = await repositoryHarness();
+      await gitOutput(["config", "core.hooksPath", before], h.repo);
+      interruptInstall(h, PROJECT_HOOKS);
+      await expect(create(h)).resolves.toBe(130);
+      expect(existsSync(h.projectDir)).toBe(false);
+      expect(steps(h).filter((name) => name.includes("unset"))).toEqual([]);
+      expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+      expect(h.errors).toEqual([
+        "Stopped. Removed the partly created frontend.",
+      ]);
+    },
+  );
+
+  it("keeps a core.hooksPath that another checkout set during the run, before npm install", async () => {
+    const h = await repositoryHarness();
+    const spawn = h.deps.spawn;
+    h.deps.spawn = async (command, args, options) => {
+      const result = await spawn(command, args, options);
+      if (command === "npm" && args[0] === "prefix") {
+        await gitOutput(["config", "core.hooksPath", PROJECT_HOOKS], h.repo);
+      }
+      return result;
+    };
+    interruptAt(h, INSTALL_TASK);
+    await expect(create(h)).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(steps(h).filter((name) => name.includes("unset"))).toEqual([]);
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+
+  it.each<[string, string, string[]]>([
+    ["the assembly", ASSEMBLE_TASK, []],
+    ["the lockfile of --skip-install", LOCKFILE_TASK, ["--skip-install"]],
+  ])(
+    "during %s, without npm install, never unsets core.hooksPath",
+    async (_name, taskLabel, flags) => {
+      const h = await repositoryHarness();
+      await gitOutput(["config", "core.hooksPath", PROJECT_HOOKS], h.repo);
+      interruptAt(h, taskLabel);
+      await expect(create(h, ...flags)).resolves.toBe(130);
+      expect(existsSync(h.projectDir)).toBe(false);
+      expect(steps(h)).not.toContain(NPM_INSTALL);
+      expect(steps(h).filter((name) => name.includes("unset"))).toEqual([]);
+      expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+    },
+  );
+
+  it("a step after npm install removes the hooks that npm install set", async () => {
+    const h = await repositoryHarness();
+    const spawn = h.deps.spawn;
+    h.deps.spawn = async (command, args, options) => {
+      const result = await spawn(command, args, options);
+      if (command === "npm" && args[0] === "install") {
+        await gitOutput(["config", "core.hooksPath", PROJECT_HOOKS], h.repo);
+      }
+      return result;
+    };
+    interruptAt(h, MIGRATE_TASK);
+    await expect(
+      run(
+        [
+          "frontend",
+          "--source",
+          h.kitDir,
+          "--yes",
+          "--database",
+          "own",
+          "--database-url",
+          "postgresql://localhost:5432/app",
+        ],
+        h.deps,
+      ),
+    ).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(await hooksPathOf(h.repo)).toBe("");
+  });
+
+  it("a repository that does not count gets no git config call", async () => {
+    const h = await repositoryHarness();
+    h.deps.homeDir = h.repo;
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(create(h)).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(steps(h).filter((name) => name.startsWith("git config"))).toEqual(
+      [],
+    );
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+
+  it("a folder that cannot be removed keeps its hooks", async () => {
+    const h = await repositoryHarness();
+    h.deps.removeDir = async () => {
+      throw new Error("EBUSY: resource busy or locked");
+    };
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(create(h)).resolves.toBe(130);
+    expect(h.errors).toEqual([
+      "Stopped. The partly created project is in frontend; delete it before running create-gato-app again.",
+    ]);
+    expect(existsSync(h.projectDir)).toBe(true);
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+
   it("without core.hooksPath unsets nothing", async () => {
     const h = await repositoryHarness();
     interruptAt(h, INSTALL_TASK);
@@ -6300,28 +6445,45 @@ describe("run: Ctrl+C inside a repository", () => {
     expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
   });
 
-  it("during gato subfolder keeps the finished project and its hooks", async () => {
-    const h = await repositoryHarness();
-    const task = h.deps.ui.task;
-    h.deps.ui = {
-      ...h.deps.ui,
-      task: async (taskLabel, work) => {
-        const result = await task(taskLabel, work);
-        if (steps(h).includes(SUBFOLDER)) {
-          await gitOutput(["config", "core.hooksPath", PROJECT_HOOKS], h.repo);
-          throw new InterruptedError();
-        }
-        return result;
-      },
-    };
-    await expect(create(h)).resolves.toBe(130);
-    expect(h.errors).toEqual([
-      "Stopped. The partly created project is in frontend; delete it before running create-gato-app again.",
-    ]);
-    expect(h.removed).toEqual([]);
-    expect(existsSync(join(h.projectDir, ".env"))).toBe(true);
-    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
-  });
+  it.each<[string, string[], string]>([
+    [
+      "without Docker",
+      ["--skip-docker"],
+      "Stopped. The project in frontend is complete, but it may not be connected to its repository. Run npx gato subfolder there.",
+    ],
+    [
+      "with Docker",
+      [],
+      "Stopped. The project in frontend is complete, but it may not be connected to its repository. Run npx gato subfolder there. Its Docker services may be running: stop them with docker compose down -v in that directory.",
+    ],
+  ])(
+    "during gato subfolder %s keeps the finished project and its hooks and says how to connect it",
+    async (_name, flags, message) => {
+      const h = await repositoryHarness();
+      const task = h.deps.ui.task;
+      h.deps.ui = {
+        ...h.deps.ui,
+        task: async (taskLabel, work) => {
+          const result = await task(taskLabel, work);
+          if (steps(h).includes(SUBFOLDER)) {
+            await gitOutput(
+              ["config", "core.hooksPath", PROJECT_HOOKS],
+              h.repo,
+            );
+            throw new InterruptedError();
+          }
+          return result;
+        },
+      };
+      await expect(
+        run(["frontend", "--source", h.kitDir, "--yes", ...flags], h.deps),
+      ).resolves.toBe(130);
+      expect(h.errors).toEqual([message]);
+      expect(h.removed).toEqual([]);
+      expect(existsSync(join(h.projectDir, ".env"))).toBe(true);
+      expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+    },
+  );
 });
 
 function answerNpmPrefix(h: Harness, prefix: string): void {
@@ -6379,16 +6541,34 @@ describe("run: an npm workspace around the project", () => {
     ]);
   });
 
-  it("keeps a folder that existed before the run", async () => {
-    const h = await repositoryHarness({ target: "apps/web" });
+  it("empties a folder that existed before the run and keeps the folder itself", async () => {
+    const h = await repositoryHarness({
+      target: "apps/web",
+      projectFiles: { "src/app/page.tsx": "", ".husky/pre-commit": "" },
+    });
     await mkdir(h.projectDir, { recursive: true });
+    await chmod(h.projectDir, 0o750);
     answerNpmPrefix(h, h.repo);
     await expect(create(h)).resolves.toBe(1);
     expect(h.errors).toEqual([
       `npm treats apps/web as a workspace of ${h.repo}, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in ${h.repo}/package.json, then run create-gato-app again.`,
     ]);
-    expect(h.removed).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(true);
+    expect(await readdir(h.projectDir)).toEqual([]);
+    expect((await stat(h.projectDir)).mode & 0o777).toBe(0o750);
+  });
+
+  it("the next run into the same folder is not refused", async () => {
+    const h = await repositoryHarness({ target: "apps/web" });
+    await mkdir(h.projectDir, { recursive: true });
+    const spawn = h.deps.spawn;
+    answerNpmPrefix(h, h.repo);
+    await expect(create(h)).resolves.toBe(1);
+    h.deps.spawn = spawn;
+    h.errors.length = 0;
+    await expect(create(h)).resolves.toBe(0);
+    expect(h.errors).toEqual([]);
+    expect(existsSync(join(h.projectDir, ".env"))).toBe(true);
   });
 
   it("through a symlink the same folder is not a workspace", async () => {
@@ -6404,6 +6584,16 @@ describe("run: an npm workspace around the project", () => {
       NPM_INSTALL,
       SUBFOLDER,
     ]);
+  });
+
+  it("npm naming the same folder through a symlink is not a workspace", async () => {
+    const h = await repositoryHarness();
+    const link = join(h.root, "link");
+    await symlink(h.repo, link);
+    answerNpmPrefix(h, join(link, "frontend"));
+    await expect(create(h)).resolves.toBe(0);
+    expect(h.errors).toEqual([]);
+    expect(steps(h)).toContain(SUBFOLDER);
   });
 
   it("through a symlink a workspace is named by its path from the npm folder", async () => {
@@ -6423,6 +6613,14 @@ describe("run: an npm workspace around the project", () => {
       "failing",
       { results: { [NPM_PREFIX]: { code: 1, stderr: "npm error" } } },
     ],
+    [
+      "failing with a printed folder",
+      { results: { [NPM_PREFIX]: { code: 1, stdout: "/somewhere\n" } } },
+    ],
+    [
+      "printing an empty line",
+      { results: { [NPM_PREFIX]: { code: 0, stdout: "\n" } } },
+    ],
     ["that cannot start", { rejects: [NPM_PREFIX] }],
   ])("npm prefix %s lets the run go on", async (_name, options) => {
     const h = await repositoryHarness(options);
@@ -6434,6 +6632,8 @@ describe("run: an npm workspace around the project", () => {
       SUBFOLDER,
     ]);
     expect(h.errors).toEqual([]);
+    expect(h.removed).toEqual([]);
+    expect(existsSync(join(h.projectDir, ".env"))).toBe(true);
   });
 });
 

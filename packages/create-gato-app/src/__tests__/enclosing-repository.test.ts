@@ -90,6 +90,16 @@ describe("enclosingRepository: the repository around the target", () => {
     });
   });
 
+  it("keeps a line break in the name of the repository's folder", async () => {
+    const repo = join(base, "acme\nportal");
+    await createRepository(repo);
+    await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
+      root: repo,
+      prefix: "frontend",
+      name: "acme\nportal",
+    });
+  });
+
   it("finds a repository without any commit", async () => {
     const repo = join(base, "acme");
     await mkdir(repo);

@@ -255,6 +255,86 @@ describe("scripts/install-git-hooks.mjs with core.hooksPath only in the global g
   );
 });
 
+describe("scripts/install-git-hooks.mjs in a subfolder with core.hooksPath in the global git config", () => {
+  function makeRepository(hooksPath: string) {
+    const repo = path.join(root, "repo");
+    const frontend = path.join(repo, "frontend");
+    const globalConfig = path.join(root, "global.gitconfig");
+    fs.mkdirSync(frontend, { recursive: true });
+    fs.writeFileSync(globalConfig, `[core]\n\thooksPath = ${hooksPath}\n`);
+    expect(git(repo, "init", "-q").status).toBe(0);
+    makeProject(frontend);
+    return { repo, frontend, env: { GIT_CONFIG_GLOBAL: globalConfig } };
+  }
+
+  function expectGlobalInCharge(
+    result: ReturnType<typeof install>,
+    repo: string,
+    message: string,
+  ) {
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe(message);
+    const local = git(repo, "config", "--local", "core.hooksPath");
+    expect(local.status).toBe(1);
+    expect(local.stdout).toBe("");
+    expect(fs.existsSync(path.join(repo, "frontend/.husky/_"))).toBe(false);
+  }
+
+  it.each([
+    [
+      "/x/hooks",
+      'core.hooksPath is set to "/x/hooks" outside this repository; git hooks of GatoJS are not installed.\n',
+    ],
+    [
+      "frontend/.husky/_",
+      'core.hooksPath is set to "frontend/.husky/_" outside this repository; git hooks of GatoJS are not installed.\n',
+    ],
+  ])(
+    "leaves the global value %s in charge",
+    (hooksPath, message) => {
+      const { repo, frontend, env } = makeRepository(hooksPath);
+
+      expectGlobalInCharge(install(frontend, env), repo, message);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "names the global value, not the repository's own hooks, when both exist",
+    () => {
+      const { repo, frontend, env } = makeRepository("/x/hooks");
+      fs.mkdirSync(path.join(repo, ".git/hooks"), { recursive: true });
+      fs.writeFileSync(path.join(repo, ".git/hooks/pre-commit"), "#!/bin/sh\n");
+
+      expectGlobalInCharge(
+        install(frontend, env),
+        repo,
+        'core.hooksPath is set to "/x/hooks" outside this repository; git hooks of GatoJS are not installed.\n',
+      );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "installs as usual when the repository itself already has frontend/.husky/_",
+    () => {
+      const { repo, frontend, env } = makeRepository("/x/hooks");
+      expect(
+        git(repo, "config", "core.hooksPath", "frontend/.husky/_").status,
+      ).toBe(0);
+
+      const result = install(frontend, env);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).not.toContain("outside this repository");
+      expect(fs.existsSync(path.join(frontend, ".husky/_/pre-commit"))).toBe(
+        true,
+      );
+    },
+    TIMEOUT,
+  );
+});
+
 describe("scripts/install-git-hooks.mjs without husky", () => {
   it.each([
     ["no node_modules folder", false],
@@ -459,6 +539,42 @@ describe("scripts/install-git-hooks.mjs in a repository with its own hooks", () 
       expect(fs.existsSync(path.join(frontend, ".husky/_/pre-commit"))).toBe(
         true,
       );
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "names another core.hooksPath, not the hooks folder, when both exist",
+    () => {
+      const repo = makeRepository("repo");
+      writeHook(repo, "pre-commit");
+      expect(git(repo, "config", "core.hooksPath", ".githooks").status).toBe(0);
+      const frontend = makeFrontend(repo);
+
+      const result = install(frontend);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe(
+        'core.hooksPath is already set to ".githooks"; git hooks are not installed. Unset it (git config --unset core.hooksPath) to let GatoJS install them.\n',
+      );
+      expect(git(repo, "config", "core.hooksPath").stdout).toBe(".githooks\n");
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "exits non-zero and sets nothing when the hooks folder is a regular file",
+    () => {
+      const repo = makeRepository("repo");
+      fs.writeFileSync(path.join(repo, ".git/hooks"), "not a folder\n");
+      const frontend = makeFrontend(repo);
+
+      const result = install(frontend);
+
+      expect(result.status).not.toBe(0);
+      const hooksPath = git(repo, "config", "core.hooksPath");
+      expect(hooksPath.status).toBe(1);
+      expect(hooksPath.stdout).toBe("");
     },
     TIMEOUT,
   );
