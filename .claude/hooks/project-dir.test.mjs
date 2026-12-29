@@ -308,3 +308,135 @@ test(
       );
     }),
 );
+
+const withRealRoot = (run) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "project relative ")));
+  try {
+    run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+};
+
+const skipOnWindows = {
+  skip: process.platform === "win32" && "symlinks need extra rights on Windows",
+};
+
+test("the module exports projectRelativePath as a function", () => {
+  assert.equal(typeof projectDir.projectRelativePath, "function");
+});
+
+test("projectRelativePath gives the path relative to the project that holds .gato/state.json, not to the fallback folder", () =>
+  withRealRoot((root) => {
+    writeFile(root, "generated/app/.gato/state.json", STATE);
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/app/src/a.ts"),
+        root,
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives the path relative to the project below the git root, not to the git root", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "repo", ".git"), { recursive: true });
+    writeFile(root, "repo/generated/app/.gato/state.json", STATE);
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "repo/generated/app/src/a.ts"),
+        join(root, "repo"),
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives the path relative to the git root when no project holds the file", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "generated", "app", ".git"), { recursive: true });
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/app/src/a.ts"),
+        root,
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives the path relative to the fallback folder without a project and a git root", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "generated", "app"), { recursive: true });
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/app/src/a.ts"),
+        join(root, "generated/app"),
+      ),
+      "src/a.ts",
+    );
+  }));
+
+test("projectRelativePath gives only the file name of a path outside its root", () =>
+  withRealRoot((root) => {
+    mkdirSync(join(root, "app"), { recursive: true });
+    mkdirSync(join(root, "generated"), { recursive: true });
+    assert.equal(
+      projectDir.projectRelativePath(
+        join(root, "generated/x.ts"),
+        join(root, "app"),
+      ),
+      "x.ts",
+    );
+  }));
+
+test(
+  "projectRelativePath keeps the name of a symlink instead of its target",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "generated/app/.gato/state.json", STATE);
+      writeFile(root, "generated/app/src/components/ui/a.ts", "export {};\n");
+      symlinkSync(
+        join("components", "ui", "a.ts"),
+        join(root, "generated/app/src/link.ts"),
+      );
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "generated/app/src/link.ts"),
+          root,
+        ),
+        "src/link.ts",
+      );
+    }),
+);
+
+test(
+  "projectRelativePath gives the same path through a folder symlink as through the real folder",
+  skipOnWindows,
+  () =>
+    withRealRoot((root) => {
+      writeFile(root, "real/generated/app/.gato/state.json", STATE);
+      writeFile(root, "real/plain/src/a.ts", "export {};\n");
+      symlinkSync(join(root, "real"), join(root, "link"), "junction");
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "link/generated/app/src/a.ts"),
+          join(root, "real"),
+        ),
+        "src/a.ts",
+      );
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "link/plain/src/a.ts"),
+          join(root, "real/plain"),
+        ),
+        "src/a.ts",
+      );
+      assert.equal(
+        projectDir.projectRelativePath(
+          join(root, "real/plain/src/a.ts"),
+          join(root, "link/plain"),
+        ),
+        "src/a.ts",
+      );
+    }),
+);

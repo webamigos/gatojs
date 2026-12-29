@@ -10,6 +10,14 @@ class HistoryExistsError extends DomainError {
   name = "HistoryExistsError";
 }
 
+const MESSAGES = {
+  core: { errors: { "invalid-input": "Invalid input" } },
+  workflows: {
+    title: "Workflows",
+    errors: { "history-exists": "History exists", group: { a: "x" } },
+  },
+};
+
 function domainErrorWithCode(code: string): DomainError {
   return new DomainError("row 17 failed", { code });
 }
@@ -37,18 +45,19 @@ describe("importErrorName", () => {
     expect(
       importErrorName(
         new DomainError("x", { code: "workflows.history-exists" }),
+        MESSAGES,
       ),
     ).toBe("DomainError workflows.history-exists");
   });
 
   it("shows the code of a core error made by codedError", () => {
-    expect(importErrorName(codedError("core.invalid-input"))).toBe(
+    expect(importErrorName(codedError("core.invalid-input"), MESSAGES)).toBe(
       "DomainError core.invalid-input",
     );
   });
 
   it("shows only the name of a domain error without a code", () => {
-    expect(importErrorName(new DomainError("cannot save 4711"))).toBe(
+    expect(importErrorName(new DomainError("cannot save 4711"), MESSAGES)).toBe(
       "DomainError",
     );
   });
@@ -65,13 +74,16 @@ describe("importErrorName", () => {
     "workflows.history--exists",
     "workflows.anna@example.com",
   ])("hides a domain error code %j that is not a declared shape", (code) => {
-    expect(importErrorName(domainErrorWithCode(code))).toBe("DomainError");
+    expect(importErrorName(domainErrorWithCode(code), MESSAGES)).toBe(
+      "DomainError",
+    );
   });
 
   it("shows a subclass of a domain error by its own name and its code", () => {
     expect(
       importErrorName(
         new HistoryExistsError("x", { code: "workflows.history-exists" }),
+        MESSAGES,
       ),
     ).toBe("HistoryExistsError workflows.history-exists");
   });
@@ -80,6 +92,7 @@ describe("importErrorName", () => {
     expect(
       importErrorName(
         new HistoryExistsError("x", { code: "Confidential 4711" }),
+        MESSAGES,
       ),
     ).toBe("HistoryExistsError");
   });
@@ -93,7 +106,7 @@ describe("importErrorName", () => {
       { code, clientVersion: "7.0.0" },
     );
 
-    expect(importErrorName(error)).toBe(expected);
+    expect(importErrorName(error, MESSAGES)).toBe(expected);
   });
 
   it("shows only the name of a plain error with a code of the declared shape", () => {
@@ -101,7 +114,7 @@ describe("importErrorName", () => {
       code: "workflows.history-exists",
     });
 
-    expect(importErrorName(error)).toBe("Error");
+    expect(importErrorName(error, MESSAGES)).toBe("Error");
   });
 
   it("shows only the name of a plain error named like a domain error", () => {
@@ -110,7 +123,7 @@ describe("importErrorName", () => {
       code: "workflows.history-exists",
     });
 
-    expect(importErrorName(error)).toBe("DomainError");
+    expect(importErrorName(error, MESSAGES)).toBe("DomainError");
   });
 
   it("shows only the name of a TypeError with a code of the declared shape", () => {
@@ -118,27 +131,81 @@ describe("importErrorName", () => {
       code: "core.invalid-input",
     });
 
-    expect(importErrorName(error)).toBe("TypeError");
+    expect(importErrorName(error, MESSAGES)).toBe("TypeError");
   });
 
   it("names a rejection that is not an error unknown", () => {
     expect(
-      importErrorName({ name: "DomainError", code: "core.invalid-input" }),
+      importErrorName(
+        { name: "DomainError", code: "core.invalid-input" },
+        MESSAGES,
+      ),
     ).toBe("unknown");
   });
 
   test.prop([fc.oneof(withoutSeparator, withABadCharacterAfterTheSeparator)])(
     "never shows a domain error code that is not a declared shape",
     (code) => {
-      expect(importErrorName(domainErrorWithCode(code))).toBe("DomainError");
+      expect(importErrorName(domainErrorWithCode(code), MESSAGES)).toBe(
+        "DomainError",
+      );
     },
   );
 
   test.prop([fc.oneof(withoutSeparator, withABadCharacterAfterTheSeparator)])(
     "never shows such a code for a subclass of a domain error",
     (code) => {
-      expect(importErrorName(new HistoryExistsError("x", { code }))).toBe(
-        "HistoryExistsError",
+      expect(
+        importErrorName(new HistoryExistsError("x", { code }), MESSAGES),
+      ).toBe("HistoryExistsError");
+    },
+  );
+  it.each([
+    "workflows.acme-payroll",
+    "john.doe",
+    "workflows.title",
+    "workflows.group",
+    "workflows.constructor",
+    "users.history-exists",
+  ])(
+    "hides a code %j of the right shape that has no string message under errors",
+    (code) => {
+      expect(importErrorName(codedError(code), MESSAGES)).toBe("DomainError");
+    },
+  );
+
+  it("hides a code of the right shape on a subclass when it has no message", () => {
+    expect(
+      importErrorName(
+        new HistoryExistsError("x", { code: "workflows.acme-payroll" }),
+        MESSAGES,
+      ),
+    ).toBe("HistoryExistsError");
+  });
+
+  it("hides a declared code when the messages are empty", () => {
+    expect(importErrorName(codedError("workflows.history-exists"), {})).toBe(
+      "DomainError",
+    );
+  });
+
+  it("hides a code that has a message but breaks the shape", () => {
+    expect(
+      importErrorName(codedError("workflows.Upper"), {
+        workflows: { errors: { Upper: "x" } },
+      }),
+    ).toBe("DomainError");
+  });
+
+  test.prop([
+    fc
+      .stringMatching(/^[a-z]+(-[a-z]+)*$/)
+      .filter((name) => name !== "history-exists"),
+  ])(
+    "never shows a code of the right shape in a namespace that has no message for it",
+    (name) => {
+      expect(importErrorName(codedError(`workflows.${name}`), MESSAGES)).toBe(
+        "DomainError",
       );
     },
   );
