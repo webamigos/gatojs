@@ -58,7 +58,7 @@ const fileSchema = z.strictObject(
     ),
     users: z
       .array(z.unknown(), "must be a list of people")
-      .min(1, "must have at least one person"),
+      .pipe(z.array(z.unknown()).min(1, "must have at least one person")),
   },
   "must be an object with source and users",
 );
@@ -110,10 +110,15 @@ function rowSchema(allowOwners: boolean) {
       sourceId: exactText(
         "must be a text that is not empty, without spaces at either end",
       ),
-      email: z
-        .email("must be an email address")
-        .max(EMAIL_MAX_LENGTH, `is longer than ${EMAIL_MAX_LENGTH} characters`)
-        .transform((email) => email.toLowerCase()),
+      email: z.string("must be an email address").pipe(
+        z
+          .email("must be an email address")
+          .max(
+            EMAIL_MAX_LENGTH,
+            `is longer than ${EMAIL_MAX_LENGTH} characters`,
+          )
+          .transform((email) => email.toLowerCase()),
+      ),
       name: z
         .unknown()
         .refine(
