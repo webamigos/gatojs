@@ -112,3 +112,33 @@ An item is `<module> <version>[ (requires core <range>)]` or `<package> <version
 ## Gates
 
 `npm run task:guard`, `gato-code-review`, `npm run test:mutation:task -- scripts/gato/release-body.ts`, `npm test --prefix gato/release`, `npm run verify`. The backfill runs only after the PR's tests pass, with a dry run to `/tmp/release-bodies/` first.
+
+## Addendum: a link to the version's own entry
+
+The release notes page gives every version a stable anchor `gatojs-<major>-<minor>-<patch>` (`<a id="gatojs-0-159-0"></a>` above the entry, gatojs-docs PR #96). The heading anchor Mintlify builds from the full title is unknown when the release is cut; the version anchor is not. The body links to it.
+
+### Signatures
+
+```ts
+export type ReleaseInput = { version: string; /* the fields above */ };
+export const RELEASE_NOTES_URL = "https://docs.gatojs.com/release-notes";
+export function releaseNotesUrl(version: string): string;
+```
+
+`version` is the released version without the `v` of the tag (`"0.159.3"`). The CLI passes the tag without its leading `v`.
+
+### Behaviors
+
+14. `releaseNotesUrl("0.159.0")` → `"https://docs.gatojs.com/release-notes#gatojs-0-159-0"`; `"1.0.0"` → `"https://docs.gatojs.com/release-notes#gatojs-1-0-0"`; `"0.132.10"` → `"https://docs.gatojs.com/release-notes#gatojs-0-132-10"`. Property: for any non-negative integers `a`, `b`, `c`, `releaseNotesUrl(`${a}.${b}.${c}`)` is `"https://docs.gatojs.com/release-notes#gatojs-" + a + "-" + b + "-" + c`.
+15. Anything else throws an `Error` whose message contains the given value: `"v0.159.0"`, `"0.159"`, `"0.159.0.1"`, `""`, `"0.159.0-rc.1"`, `" 0.159.0"`, `"0.159.0 "`, `"0.159.x"`.
+16. `renderReleaseBody` with Behavior 1 input and `version: "0.159.3"` → exactly
+    `SEM + "\n\n<!-- gato:release-body -->\n\nModules: core 0.110.1, mcp 0.2.1 (requires core ≥ 0.110.1), gato-cli 0.51.0\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n"`.
+    Every body literal of Behaviors 1, 6 and 11 ends with `Release notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n` for `version: "0.159.3"`; `version: "0.160.0"` gives `…#gatojs-0-160-0\n`.
+17. Refresh of an old body: a `currentBody` of `SEM + "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes\n"` with `version: "0.159.3"` and no module or package change → `SEM + "\n\n<!-- gato:release-body -->\n\nRelease notes: https://docs.gatojs.com/release-notes#gatojs-0-159-3\n"`: one marker line, one `Release notes:` line. Idempotence (Behavior 2) still holds.
+18. `renderReleaseBody` with an invalid `version` (`"v0.159.3"`) throws.
+
+### Mutations to kill
+
+- the `-` separator or the `gatojs-` prefix of the anchor (14);
+- the `^`/`$` anchors or a digit class of the version pattern, or dropping the throw (15, 18);
+- the body still using the bare `RELEASE_NOTES_URL` (16, 17).
