@@ -7,6 +7,7 @@ import {
   nextSteps,
   shellQuote,
   type Outcome,
+  type RepositoryOutcome,
 } from "../next-steps.js";
 
 const NOTHING_DONE: Outcome = {
@@ -493,11 +494,18 @@ describe("nextSteps", () => {
 });
 
 describe("nextSteps: a project inside a repository", () => {
+  const IN_ACME: RepositoryOutcome = {
+    root: "/w/acme",
+    prefix: "frontend",
+    subfolder: "done",
+    gitHooks: false,
+    ignored: null,
+  };
   const IN_REPOSITORY: Outcome = {
     ...EVERYTHING_DONE,
     dir: "frontend",
     committed: false,
-    repository: { root: "/w/acme", prefix: "frontend", subfolder: "done" },
+    repository: IN_ACME,
   };
   const REVIEW =
     "The project is in frontend/ of the repository at /w/acme. Review and commit it there.";
@@ -522,7 +530,7 @@ describe("nextSteps: a project inside a repository", () => {
   it("names the whole path of a deeper project", () => {
     const steps = nextSteps({
       ...IN_REPOSITORY,
-      repository: { root: "/w/acme", prefix: "apps/web", subfolder: "done" },
+      repository: { ...IN_ACME, prefix: "apps/web" },
     });
     expect(steps).toContain(
       "The project is in apps/web/ of the repository at /w/acme. Review and commit it there.",
@@ -533,7 +541,7 @@ describe("nextSteps: a project inside a repository", () => {
   it("a failed gato subfolder gives npx gato subfolder as a step and no step about agent sessions", () => {
     const steps = nextSteps({
       ...IN_REPOSITORY,
-      repository: { root: "/w/acme", prefix: "frontend", subfolder: "failed" },
+      repository: { ...IN_ACME, subfolder: "failed" },
     });
     expect(steps.filter((step) => step === REVIEW)).toHaveLength(1);
     expect(steps.indexOf(REVIEW)).toBeLessThan(steps.indexOf("npm run dev"));
@@ -547,11 +555,7 @@ describe("nextSteps: a project inside a repository", () => {
   it("an unsupported GatoJS names the repository, without npx gato subfolder or agent sessions", () => {
     const steps = nextSteps({
       ...IN_REPOSITORY,
-      repository: {
-        root: "/w/acme",
-        prefix: "frontend",
-        subfolder: "unsupported",
-      },
+      repository: { ...IN_ACME, subfolder: "unsupported" },
     });
     expect(steps.filter((step) => step === REVIEW)).toHaveLength(1);
     expect(steps.indexOf(REVIEW)).toBeLessThan(steps.indexOf("npm run dev"));
@@ -562,7 +566,7 @@ describe("nextSteps: a project inside a repository", () => {
   it.each(["done", "failed", "unsupported"] as const)(
     "%s never proposes git add -A, installed or not",
     (subfolder) => {
-      const repository = { root: "/w/acme", prefix: "frontend", subfolder };
+      const repository = { ...IN_ACME, subfolder };
       for (const installed of [true, false]) {
         for (const platform of ["darwin", "win32"] as const) {
           const steps = nextSteps(
@@ -575,6 +579,65 @@ describe("nextSteps: a project inside a repository", () => {
       }
     },
   );
+
+  it("says after the agent sessions that the hooks run for the whole repository", () => {
+    const steps = nextSteps({
+      ...IN_REPOSITORY,
+      repository: { ...IN_ACME, gitHooks: true },
+    });
+    const hooks = steps.indexOf(
+      "The git hooks of the project now run for every commit in /w/acme. To turn them off: git config --unset core.hooksPath.",
+    );
+    expect(steps).toContain(AGENTS);
+    expect(hooks).toBeGreaterThan(steps.indexOf(AGENTS));
+  });
+
+  it("names no git hooks when the project did not install them", () => {
+    expect(nextSteps(IN_REPOSITORY).join("\n")).not.toContain("git hooks");
+  });
+
+  it.each(["done", "failed", "unsupported"] as const)(
+    "%s names the files ignored by a rule of the repository right before the review",
+    (subfolder) => {
+      const steps = nextSteps({
+        ...IN_REPOSITORY,
+        repository: {
+          ...IN_ACME,
+          subfolder,
+          ignored: {
+            count: 12,
+            path: "frontend/src/shared/lib/audit.ts",
+            rule: ".gitignore:1: lib/",
+          },
+        },
+      });
+      expect(steps).toContain(REVIEW);
+      expect(steps[steps.indexOf(REVIEW) - 1]).toBe(
+        "12 files of the project are ignored by git, for example frontend/src/shared/lib/audit.ts (.gitignore:1: lib/). Change that rule before you commit, or the project is incomplete for everybody else.",
+      );
+    },
+  );
+
+  it("writes one ignored file in the singular", () => {
+    const steps = nextSteps({
+      ...IN_REPOSITORY,
+      repository: {
+        ...IN_ACME,
+        ignored: {
+          count: 1,
+          path: "frontend/notes.md",
+          rule: ".git/info/exclude:3: *.md",
+        },
+      },
+    });
+    expect(steps).toContain(
+      "1 file of the project is ignored by git, for example frontend/notes.md (.git/info/exclude:3: *.md). Change that rule before you commit, or the project is incomplete for everybody else.",
+    );
+  });
+
+  it("without ignored files has no line about them", () => {
+    expect(nextSteps(IN_REPOSITORY).join("\n")).not.toContain("ignored by git");
+  });
 
   it("without a repository names neither a repository nor gato subfolder", () => {
     const steps = nextSteps(NOTHING_DONE);

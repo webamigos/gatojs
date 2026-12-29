@@ -6,10 +6,11 @@ import {
   realpath,
   rm,
   stat,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -142,6 +143,7 @@ type HarnessOptions = {
   platform?: NodeJS.Platform;
   gatoVersion?: string;
   realGit?: boolean;
+  projectFiles?: Record<string, string>;
 };
 
 type Harness = {
@@ -291,7 +293,7 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
     )?.[1];
     const result: SpawnResult = {
       code: 0,
-      stdout: "",
+      stdout: name === "npm prefix" ? `${spawnOptions.cwd}\n` : "",
       stderr: "",
       ...configured,
     };
@@ -306,6 +308,12 @@ async function harness(options: HarnessOptions = {}): Promise<Harness> {
         options.compose ?? KIT_COMPOSE,
         options.gatoVersion ?? "0.9.0",
       );
+      for (const [path, content] of Object.entries(
+        options.projectFiles ?? {},
+      )) {
+        await mkdir(dirname(join(projectDir, path)), { recursive: true });
+        await writeFile(join(projectDir, path), content);
+      }
     }
     if (name.startsWith("docker compose") && name.includes(" up")) {
       h.envAtComposeUp.push(await readFile(join(h.projectDir, ".env"), "utf8"));
@@ -5333,6 +5341,9 @@ describe("run: the ports of the shell and Docker started later", () => {
 });
 
 const SUBFOLDER = "/usr/local/bin/node /nm/gato-cli/dist/gato.mjs subfolder";
+const NPM_PREFIX = "npm prefix";
+const UNSET_HOOKS = "git config --local --unset core.hooksPath";
+const PROJECT_HOOKS = "frontend/.husky/_";
 const PROJECT_NAME = "Project name";
 const AGENT_SESSIONS = "Agent sessions started in";
 const SUPPORTED_VERSION = "0.161.0";
@@ -5374,7 +5385,7 @@ function withoutGit(h: Harness): string[] {
 }
 
 function gitWrites(h: Harness): string[] {
-  return steps(h).filter((name) => /^git .*\b(init|add|commit)\b/.test(name));
+  return steps(h).filter((name) => /^git (init|add|commit)\b/.test(name));
 }
 
 async function subjectsOf(dir: string): Promise<string[]> {
@@ -5506,6 +5517,7 @@ describe("run: inside an existing repository", () => {
     expect(withoutGit(h)).toEqual([
       DOCKER_INFO,
       GATO_CREATE,
+      NPM_PREFIX,
       DOCKER_INFO,
       COMPOSE_UP,
       NPM_INSTALL,
@@ -5574,7 +5586,12 @@ describe("run: inside an existing repository", () => {
   it("--skip-install runs gato subfolder too", async () => {
     const h = await repositoryHarness();
     await expect(create(h, "--skip-install")).resolves.toBe(0);
-    expect(withoutGit(h)).toEqual([GATO_CREATE, COMPLETE_LOCKFILE, SUBFOLDER]);
+    expect(withoutGit(h)).toEqual([
+      GATO_CREATE,
+      NPM_PREFIX,
+      COMPLETE_LOCKFILE,
+      SUBFOLDER,
+    ]);
     expect(gitWrites(h)).toEqual([]);
     expect(nextStepsOf(h).some((step) => step.includes("git add"))).toBe(false);
   });
@@ -5584,7 +5601,12 @@ describe("run: inside an existing repository", () => {
       results: { [NPM_INSTALL]: { code: 1, stderr: "npm error" } },
     });
     await expect(create(h)).resolves.toBe(1);
-    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL, SUBFOLDER]);
+    expect(withoutGit(h)).toEqual([
+      GATO_CREATE,
+      NPM_PREFIX,
+      NPM_INSTALL,
+      SUBFOLDER,
+    ]);
     expect(gitWrites(h)).toEqual([]);
   });
 
@@ -5601,7 +5623,7 @@ describe("run: inside an existing repository", () => {
     const h = await repositoryHarness();
     interruptAt(h, INSTALL_TASK);
     await expect(create(h)).resolves.toBe(130);
-    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_PREFIX, NPM_INSTALL]);
     expect(gitWrites(h)).toEqual([]);
     expect(existsSync(h.projectDir)).toBe(false);
     expect(await subjectsOf(h.repo)).toEqual(["existing commit"]);
@@ -5976,7 +5998,7 @@ describe("run: gato subfolder on an older GatoJS or failing", () => {
       const h = await repositoryHarness({ gatoVersion });
       const warnings = recordWarnings(h);
       await expect(create(h)).resolves.toBe(0);
-      expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+      expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_PREFIX, NPM_INSTALL]);
       expect(gitWrites(h)).toEqual([]);
       expect(warnings).toEqual([warning]);
       expect(nextStepsOf(h)).toContain(
@@ -5993,7 +6015,12 @@ describe("run: gato subfolder on an older GatoJS or failing", () => {
       const h = await repositoryHarness({ gatoVersion });
       const warnings = recordWarnings(h);
       await expect(create(h)).resolves.toBe(0);
-      expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL, SUBFOLDER]);
+      expect(withoutGit(h)).toEqual([
+        GATO_CREATE,
+        NPM_PREFIX,
+        NPM_INSTALL,
+        SUBFOLDER,
+      ]);
       expect(warnings).toEqual([]);
       expect(nextStepsOf(h).join("\n")).toContain(AGENT_SESSIONS);
     },
@@ -6036,5 +6063,396 @@ describe("run: gato subfolder on an older GatoJS or failing", () => {
       "gato subfolder failed (spawn /usr/local/bin/node ENOENT); run npx gato subfolder in the project.",
     ]);
     expect(nextStepsOf(h)).toContain("npx gato subfolder");
+  });
+});
+
+const HOOKS_RUN = "The git hooks of the project now run for every commit";
+
+describe("run: what gato subfolder reports", () => {
+  it("passes on the Skipped and Git hooks lines as warnings, in order, and shows no other line", async () => {
+    const h = await repositoryHarness({
+      results: {
+        [SUBFOLDER]: {
+          stdout: [
+            'Recorded repositoryPath "frontend" in .gato/state.json.',
+            "Skipped .github/workflows/gato-ci.yml: not written by GatoJS",
+            "Wrote .github/workflows/gato-e2e.yml",
+            "Skipped .github/workflows/gato-mutation.yml: not written by GatoJS",
+            '{ "hooks": "PreToolUse" }',
+            "Git hooks are not installed in the repository: run npm run prepare in frontend/.",
+            "",
+          ].join("\n"),
+        },
+      },
+    });
+    const warnings = recordWarnings(h);
+    await expect(create(h)).resolves.toBe(0);
+    expect(warnings).toEqual([
+      "Skipped .github/workflows/gato-ci.yml: not written by GatoJS",
+      "Skipped .github/workflows/gato-mutation.yml: not written by GatoJS",
+      "Git hooks are not installed in the repository: run npm run prepare in frontend/.",
+    ]);
+    expect(output(h)).not.toContain("Recorded repositoryPath");
+    expect(output(h)).not.toContain("Wrote .github");
+    expect(output(h)).not.toContain("PreToolUse");
+  });
+
+  it("an installed project says after the agent sessions that its hooks run for the repository", async () => {
+    const h = await repositoryHarness({
+      results: {
+        [SUBFOLDER]: { stdout: "Wrote .github/workflows/gato-ci.yml\n" },
+      },
+    });
+    await expect(create(h)).resolves.toBe(0);
+    const next = nextStepsOf(h);
+    const hooks = next.indexOf(
+      `The git hooks of the project now run for every commit in ${h.repo}. To turn them off: git config --unset core.hooksPath.`,
+    );
+    const agents = next.findIndex((step) => step.startsWith(AGENT_SESSIONS));
+    expect(agents).toBeGreaterThan(-1);
+    expect(hooks).toBeGreaterThan(agents);
+  });
+
+  it.each<[string, HarnessOptions, string[], number]>([
+    ["--skip-install", {}, ["--skip-install"], 0],
+    [
+      "a failed npm install",
+      { results: { [NPM_INSTALL]: { code: 1, stderr: "npm error" } } },
+      [],
+      1,
+    ],
+    [
+      "hooks of another project",
+      {
+        results: {
+          [SUBFOLDER]: {
+            stdout:
+              'Git hooks of frontend/ do not run: core.hooksPath of the repository is ".githooks". One repository runs the git hooks of one project.\n',
+          },
+        },
+      },
+      [],
+      0,
+    ],
+    [
+      "a failed gato subfolder",
+      { results: { [SUBFOLDER]: { code: 1, stderr: "boom" } } },
+      [],
+      0,
+    ],
+    ["GatoJS 0.160.1", { gatoVersion: "0.160.1" }, [], 0],
+  ])(
+    "%s says nothing about running hooks",
+    async (_name, options, flags, code) => {
+      const h = await repositoryHarness(options);
+      await expect(create(h, ...flags)).resolves.toBe(code);
+      expect(nextStepsOf(h).join("\n")).not.toContain(HOOKS_RUN);
+    },
+  );
+});
+
+describe("run: files of the project ignored by the repository", () => {
+  const AUDIT = "src/shared/lib/audit.ts";
+
+  function ruleQueries(h: Harness): SpawnCall[] {
+    return h.calls.filter(
+      (call) =>
+        call.command === "git" &&
+        call.args.includes("check-ignore") &&
+        call.args.includes("-v"),
+    );
+  }
+
+  it("names them right before the review and asks git before the install, in the root", async () => {
+    const h = await repositoryHarness({
+      files: { ".gitignore": "lib/\n" },
+      projectFiles: {
+        "src/shared/lib/utils.ts": "",
+        [AUDIT]: "",
+        "src/app/page.tsx": "",
+      },
+    });
+    await expect(create(h)).resolves.toBe(0);
+    const next = nextStepsOf(h);
+    const review = next.findIndex((step) =>
+      step.startsWith("The project is in frontend/"),
+    );
+    expect(review).toBeGreaterThan(-1);
+    expect(next[review - 1]).toBe(
+      "2 files of the project are ignored by git, for example frontend/src/shared/lib/audit.ts (.gitignore:1: lib/). Change that rule before you commit, or the project is incomplete for everybody else.",
+    );
+    const queries = ruleQueries(h);
+    expect(queries).toHaveLength(1);
+    expect(await realpath(queries[0]?.cwd ?? "")).toBe(h.repo);
+    const query = h.calls.indexOf(queries[0] as SpawnCall);
+    expect(query).toBeGreaterThan(h.calls.indexOf(callNamed(h, GATO_CREATE)));
+    expect(query).toBeLessThan(h.calls.indexOf(callNamed(h, NPM_INSTALL)));
+  });
+
+  it("a rule of the project itself gives no line", async () => {
+    const h = await repositoryHarness({
+      projectFiles: { ".gitignore": ".env\nlib/\n", [AUDIT]: "" },
+    });
+    await expect(create(h)).resolves.toBe(0);
+    expect(ruleQueries(h)).toHaveLength(1);
+    expect(nextStepsOf(h).join("\n")).not.toContain("ignored by git");
+  });
+
+  it("a failing git gives no line and does not stop the run", async () => {
+    const h = await repositoryHarness({
+      files: { ".gitignore": "lib/\n" },
+      projectFiles: { [AUDIT]: "" },
+    });
+    const spawn = h.deps.spawn;
+    h.deps.spawn = async (command, args, options) => {
+      const result = await spawn(command, args, options);
+      return args.includes("check-ignore") && args.includes("-v")
+        ? { ...result, code: 128 }
+        : result;
+    };
+    await expect(create(h)).resolves.toBe(0);
+    expect(ruleQueries(h)).toHaveLength(1);
+    expect(nextStepsOf(h).join("\n")).not.toContain("ignored by git");
+    expect(steps(h)).toContain(SUBFOLDER);
+  });
+});
+
+async function hooksPathOf(dir: string): Promise<string> {
+  const result = await isolatedGit(
+    ["config", "--local", "core.hooksPath"],
+    dir,
+  );
+  return result.stdout.trim();
+}
+
+function interruptInstall(h: RepositoryHarness, hooksPath: string): void {
+  const task = h.deps.ui.task;
+  h.deps.ui = {
+    ...h.deps.ui,
+    task: async (taskLabel, work) => {
+      const result = await task(taskLabel, work);
+      if (taskLabel === INSTALL_TASK) {
+        await gitOutput(["config", "core.hooksPath", hooksPath], h.repo);
+        throw new InterruptedError();
+      }
+      return result;
+    },
+  };
+}
+
+describe("run: Ctrl+C inside a repository", () => {
+  it("removes the project's core.hooksPath together with the folder", async () => {
+    const h = await repositoryHarness();
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(create(h)).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(callNamed(h, UNSET_HOOKS).cwd).toBe(h.repo);
+    expect(await hooksPathOf(h.repo)).toBe("");
+    expect(h.errors).toEqual(["Stopped. Removed the partly created frontend."]);
+  });
+
+  it.each([
+    ".githooks",
+    ".husky/_",
+    "backend/.husky/_",
+    "frontend/.husky",
+    "/x/frontend/.husky/_",
+  ])("never unsets core.hooksPath %s", async (hooksPath) => {
+    const h = await repositoryHarness();
+    interruptInstall(h, hooksPath);
+    await expect(create(h)).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(steps(h).filter((name) => name.includes("unset"))).toEqual([]);
+    expect(await hooksPathOf(h.repo)).toBe(hooksPath);
+  });
+
+  it("without core.hooksPath unsets nothing", async () => {
+    const h = await repositoryHarness();
+    interruptAt(h, INSTALL_TASK);
+    await expect(create(h)).resolves.toBe(130);
+    expect(steps(h).filter((name) => name.includes("unset"))).toEqual([]);
+  });
+
+  it("a folder that existed before the run stays with its hooks", async () => {
+    const h = await repositoryHarness();
+    await mkdir(h.projectDir);
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(create(h)).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(true);
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+
+  it("a folder kept because of Docker stays with its hooks", async () => {
+    const h = await repositoryHarness();
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(
+      run(["frontend", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(130);
+    expect(existsSync(h.projectDir)).toBe(true);
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+
+  it("with --no-git runs no git, also when the hooks are installed", async () => {
+    const h = await repositoryHarness();
+    interruptInstall(h, PROJECT_HOOKS);
+    await expect(create(h, "--no-git")).resolves.toBe(130);
+    expect(steps(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+
+  it("during gato subfolder keeps the finished project and its hooks", async () => {
+    const h = await repositoryHarness();
+    const task = h.deps.ui.task;
+    h.deps.ui = {
+      ...h.deps.ui,
+      task: async (taskLabel, work) => {
+        const result = await task(taskLabel, work);
+        if (steps(h).includes(SUBFOLDER)) {
+          await gitOutput(["config", "core.hooksPath", PROJECT_HOOKS], h.repo);
+          throw new InterruptedError();
+        }
+        return result;
+      },
+    };
+    await expect(create(h)).resolves.toBe(130);
+    expect(h.errors).toEqual([
+      "Stopped. The partly created project is in frontend; delete it before running create-gato-app again.",
+    ]);
+    expect(h.removed).toEqual([]);
+    expect(existsSync(join(h.projectDir, ".env"))).toBe(true);
+    expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+  });
+});
+
+function answerNpmPrefix(h: Harness, prefix: string): void {
+  const spawn = h.deps.spawn;
+  h.deps.spawn = async (command, args, options) => {
+    const result = await spawn(command, args, options);
+    return command === "npm" && args[0] === "prefix"
+      ? { ...result, stdout: `${prefix}\n` }
+      : result;
+  };
+}
+
+describe("run: an npm workspace around the project", () => {
+  it("stops before anything runs in the project and leaves the repository as it was", async () => {
+    const h = await repositoryHarness({ target: "apps/web" });
+    answerNpmPrefix(h, h.repo);
+    await expect(
+      run(["apps/web", "--source", h.kitDir, "--yes"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats apps/web as a workspace of ${h.repo}, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in ${h.repo}/package.json, then run create-gato-app again.`,
+    ]);
+    expect(withoutGit(h)).toEqual([DOCKER_INFO, GATO_CREATE, NPM_PREFIX]);
+    expect(callNamed(h, NPM_PREFIX)).toEqual({
+      command: "npm",
+      args: ["prefix"],
+      cwd: h.projectDir,
+      stdio: "pipe",
+    });
+    expect(gitWrites(h)).toEqual([]);
+    expect(h.removed).toEqual([h.projectDir]);
+    expect(existsSync(h.projectDir)).toBe(false);
+    expect(h.notes).toEqual([]);
+    expect(await gitOutput(["status", "--porcelain"], h.repo)).toBe("");
+    expect(await subjectsOf(h.repo)).toEqual(["existing commit"]);
+    expect(await hooksPathOf(h.repo)).toBe("");
+  });
+
+  it("--skip-install stops before the lockfile too", async () => {
+    const h = await repositoryHarness({ target: "apps/web" });
+    answerNpmPrefix(h, h.repo);
+    await expect(create(h, "--skip-install")).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats apps/web as a workspace of ${h.repo}, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in ${h.repo}/package.json, then run create-gato-app again.`,
+    ]);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_PREFIX]);
+  });
+
+  it("names the path from the npm folder, not from the repository", async () => {
+    const h = await repositoryHarness({ target: "js/apps/web" });
+    answerNpmPrefix(h, join(h.repo, "js"));
+    await expect(create(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats apps/web as a workspace of ${h.repo}/js, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in ${h.repo}/js/package.json, then run create-gato-app again.`,
+    ]);
+  });
+
+  it("keeps a folder that existed before the run", async () => {
+    const h = await repositoryHarness({ target: "apps/web" });
+    await mkdir(h.projectDir, { recursive: true });
+    answerNpmPrefix(h, h.repo);
+    await expect(create(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats apps/web as a workspace of ${h.repo}, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in ${h.repo}/package.json, then run create-gato-app again.`,
+    ]);
+    expect(h.removed).toEqual([]);
+    expect(existsSync(h.projectDir)).toBe(true);
+  });
+
+  it("through a symlink the same folder is not a workspace", async () => {
+    const h = await repositoryHarness();
+    const link = join(h.root, "link");
+    await symlink(h.repo, link);
+    h.deps.cwd = link;
+    answerNpmPrefix(h, join(h.repo, "frontend"));
+    await expect(create(h)).resolves.toBe(0);
+    expect(withoutGit(h)).toEqual([
+      GATO_CREATE,
+      NPM_PREFIX,
+      NPM_INSTALL,
+      SUBFOLDER,
+    ]);
+  });
+
+  it("through a symlink a workspace is named by its path from the npm folder", async () => {
+    const h = await repositoryHarness({ target: "apps/web" });
+    const link = join(h.root, "link");
+    await symlink(h.repo, link);
+    h.deps.cwd = link;
+    answerNpmPrefix(h, h.repo);
+    await expect(create(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats apps/web as a workspace of ${h.repo}, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in ${h.repo}/package.json, then run create-gato-app again.`,
+    ]);
+  });
+
+  it.each<[string, HarnessOptions]>([
+    [
+      "failing",
+      { results: { [NPM_PREFIX]: { code: 1, stderr: "npm error" } } },
+    ],
+    ["that cannot start", { rejects: [NPM_PREFIX] }],
+  ])("npm prefix %s lets the run go on", async (_name, options) => {
+    const h = await repositoryHarness(options);
+    await expect(create(h)).resolves.toBe(0);
+    expect(withoutGit(h)).toEqual([
+      GATO_CREATE,
+      NPM_PREFIX,
+      NPM_INSTALL,
+      SUBFOLDER,
+    ]);
+    expect(h.errors).toEqual([]);
+  });
+});
+
+describe("run: inside a linked worktree", () => {
+  it("takes the name of the main checkout", async () => {
+    const h = await harness({ realGit: true, gatoVersion: SUPPORTED_VERSION });
+    const worktree = join(h.root, "acme-feature");
+    await createRepository(join(h.root, "acme"));
+    await gitOutput(["worktree", "add", "-q", worktree], join(h.root, "acme"));
+    h.projectDir = join(worktree, "frontend");
+    await expect(
+      run(
+        [h.projectDir, "--source", h.kitDir, "--yes", "--skip-docker"],
+        h.deps,
+      ),
+    ).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=acme");
+    expect(nextStepsOf(h)).toContain(
+      `The project is in frontend/ of the repository at ${await realpath(worktree)}. Review and commit it there.`,
+    );
   });
 });

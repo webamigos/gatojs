@@ -55,6 +55,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
       root: repo,
       prefix: "frontend",
+      name: "acme",
     });
   });
 
@@ -64,6 +65,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(repo, "apps", "web"))).resolves.toEqual({
       root: repo,
       prefix: "apps/web",
+      name: "acme",
     });
   });
 
@@ -74,6 +76,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(repo, "apps", "web"))).resolves.toEqual({
       root: repo,
       prefix: "apps/web",
+      name: "acme",
     });
   });
 
@@ -83,6 +86,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(repo, "my apps", "web"))).resolves.toEqual({
       root: repo,
       prefix: "my apps/web",
+      name: "Acme Portal",
     });
   });
 
@@ -93,6 +97,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
       root: repo,
       prefix: "frontend",
+      name: "acme",
     });
   });
 
@@ -104,6 +109,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(inner, "apps", "web"))).resolves.toEqual({
       root: inner,
       prefix: "apps/web",
+      name: "inner",
     });
   });
 
@@ -115,6 +121,7 @@ describe("enclosingRepository: the repository around the target", () => {
     await expect(lookup(join(worktree, "frontend"))).resolves.toEqual({
       root: worktree,
       prefix: "frontend",
+      name: "acme",
     });
   });
 });
@@ -132,6 +139,7 @@ describe("enclosingRepository: repositories that do not count", () => {
     await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
       root: repo,
       prefix: "frontend",
+      name: "acme",
     });
   });
 
@@ -174,6 +182,7 @@ describe("enclosingRepository: repositories that do not count", () => {
     await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
       root: repo,
       prefix: "frontend",
+      name: "acme",
     });
   });
 
@@ -183,6 +192,7 @@ describe("enclosingRepository: repositories that do not count", () => {
     await expect(lookup(join(repo, "frontend"))).resolves.toEqual({
       root: repo,
       prefix: "frontend",
+      name: "acme",
     });
   });
 });
@@ -274,6 +284,7 @@ describe("enclosingRepository: a symlink in the path of the target", () => {
     await expect(lookup(join(base, "link", "apps", "web"))).resolves.toEqual({
       root: repo,
       prefix: "apps/web",
+      name: "acme",
     });
   });
 
@@ -283,7 +294,7 @@ describe("enclosingRepository: a symlink in the path of the target", () => {
     await symlink(join(base, "work"), join(base, "link"));
     await expect(
       lookup(join(base, "link", "acme", "apps", "web")),
-    ).resolves.toEqual({ root: repo, prefix: "apps/web" });
+    ).resolves.toEqual({ root: repo, prefix: "apps/web", name: "acme" });
   });
 
   it("a link from outside to a folder inside the repository gives the same root and prefix", async () => {
@@ -294,6 +305,7 @@ describe("enclosingRepository: a symlink in the path of the target", () => {
     await expect(lookup(join(base, "link", "web"))).resolves.toEqual({
       root: repo,
       prefix: "apps/web",
+      name: "acme",
     });
   });
 
@@ -309,5 +321,57 @@ describe("enclosingRepository: a symlink in the path of the target", () => {
     await mkdir(join(repo, "sandbox"));
     await symlink(join(repo, "sandbox"), join(base, "link"));
     await expect(lookup(join(base, "link", "web"))).resolves.toBeNull();
+  });
+});
+
+describe("enclosingRepository: the name", () => {
+  it("a linked worktree has the name of the main checkout", async () => {
+    const repo = join(base, "acme");
+    const worktree = join(base, "acme-feature");
+    await createRepository(repo);
+    await gitOutput(["worktree", "add", "-q", worktree], repo);
+    await expect(lookup(join(worktree, "apps", "web"))).resolves.toEqual({
+      root: worktree,
+      prefix: "apps/web",
+      name: "acme",
+    });
+  });
+
+  it("a submodule has the name of its own folder", async () => {
+    const library = join(base, "library");
+    const repo = join(base, "acme");
+    await createRepository(library);
+    await createRepository(repo);
+    await gitOutput(
+      [
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        library,
+        "portal",
+      ],
+      repo,
+    );
+    await expect(lookup(join(repo, "portal", "frontend"))).resolves.toEqual({
+      root: join(repo, "portal"),
+      prefix: "frontend",
+      name: "portal",
+    });
+  });
+
+  it("a worktree of a bare repository has the name of its own folder", async () => {
+    const repo = join(base, "acme");
+    const bare = join(base, "storage.git");
+    const worktree = join(base, "portal");
+    await createRepository(repo);
+    await gitOutput(["clone", "-q", "--bare", repo, bare], base);
+    await gitOutput(["worktree", "add", "-q", worktree], bare);
+    await expect(lookup(join(worktree, "frontend"))).resolves.toEqual({
+      root: worktree,
+      prefix: "frontend",
+      name: "portal",
+    });
   });
 });
