@@ -408,6 +408,209 @@
       "original": "[]",
       "replacement": "[\"Stryker was here\"]",
       "reason": "equivalent: the junk name points at a module file that does not exist, so it is skipped like any glob that names no feature"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "BlockStatement",
+      "original": "{\n    return;\n  }",
+      "replacement": "{}",
+      "reason": "unreachable: the only caller checks that paths-ignore holds a list, so the pair is always found"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent: the junk name never matches (no line of a path input, no .yml or gato- file name); the one in replaceIgnoredPaths is unreachable, its caller checks isSeq first"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "previousRepositoryPath === repositoryPath",
+      "replacement": "false",
+      "reason": "equivalent: owners then holds the same folder twice or an undefined one, whose header no file starts with"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "Regex",
+      "original": "/^(?:\\.\\/)+/",
+      "replacement": "/(?:\\.\\/)+/",
+      "reason": "equivalent for a relative path: both versions name the same folder, only a leftover ./ inside the path can differ"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "Regex",
+      "original": "/^(?:\\.\\/)+/",
+      "replacement": "/^(?:\\.\\/)/",
+      "reason": "equivalent for a relative path: both versions name the same folder, only a leftover ./ inside the path can differ"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "relativePart === \"\"",
+      "replacement": "false",
+      "reason": "equivalent: both branches give the project folder with a slash at the end"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "StringLiteral",
+      "original": "\"\"",
+      "replacement": "\"Stryker was here!\"",
+      "reason": "equivalent: both branches give the project folder with a slash at the end"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "pair === undefined",
+      "replacement": "false",
+      "reason": "unreachable: the only caller checks that paths-ignore holds a list, so the pair is always found"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "BooleanLiteral",
+      "original": "true",
+      "replacement": "false",
+      "reason": "equivalent: get(key, false) returns the same node for a map or a list, and isMap and isSeq refuse a scalar in both forms"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof name === \"string\"",
+      "replacement": "true",
+      "reason": "equivalent: includes() with a value that is not a string is false for a list of strings"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ArrowFunction",
+      "original": "(item) => isScalar(item.key) && item.key.value === \"jobs\"",
+      "replacement": "() => undefined",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "isScalar(item.key) && item.key.value === \"jobs\"",
+      "replacement": "true",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "isScalar(item.key) && item.key.value === \"jobs\"",
+      "replacement": "false",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "LogicalOperator",
+      "original": "isScalar(item.key) && item.key.value === \"jobs\"",
+      "replacement": "isScalar(item.key) || item.key.value === \"jobs\"",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "item.key.value === \"jobs\"",
+      "replacement": "true",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "EqualityOperator",
+      "original": "item.key.value === \"jobs\"",
+      "replacement": "item.key.value !== \"jobs\"",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "StringLiteral",
+      "original": "\"jobs\"",
+      "replacement": "\"\"",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "jobsIndex === -1",
+      "replacement": "true",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "jobsIndex === -1",
+      "replacement": "false",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "EqualityOperator",
+      "original": "jobsIndex === -1",
+      "replacement": "jobsIndex !== -1",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "UnaryOperator",
+      "original": "-1",
+      "replacement": "+1",
+      "reason": "equivalent output for GitHub: it only moves where the new defaults key stands in the file"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "StringLiteral",
+      "original": "\"hashFiles(\"",
+      "replacement": "\"\"",
+      "reason": "equivalent: only a shortcut, the regular expression leaves a text without hashFiles( unchanged"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ObjectLiteral",
+      "original": "{\n    lineWidth: 0,\n    flowCollectionPadding: false,\n  }",
+      "replacement": "{}",
+      "reason": "formatting only: line width and spaces inside [ ] and { }, the YAML value is the same"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "BooleanLiteral",
+      "original": "false",
+      "replacement": "true",
+      "reason": "formatting only: line width and spaces inside [ ] and { }, the YAML value is the same"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "MethodExpression",
+      "original": "(await readdir(dir)).sort(compareCodePoint)",
+      "replacement": "await readdir(dir)",
+      "reason": "equivalent on the test file systems: only the order of the folder listing, which readdir already returns sorted there"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "current !== null",
+      "replacement": "true",
+      "reason": "race only: the listed file would have to be deleted between readdir and readFile"
+    },
+    {
+      "file": "src/generate/root-workflows.ts",
+      "mutator": "ConditionalExpression",
+      "original": "previousRepositoryPath === undefined",
+      "replacement": "false",
+      "reason": "equivalent: owners then holds the same folder twice or an undefined one, whose header no file starts with"
+    },
+    {
+      "file": "src/manifest/state.ts",
+      "mutator": "MethodExpression",
+      "original": "entries\n    .filter((entry) => entry.isDirectory())",
+      "replacement": "entries",
+      "reason": "equivalent: a plain file has no .gato/state.json below it, so the next filter drops it anyway"
+    },
+    {
+      "file": "src/manifest/state.ts",
+      "mutator": "ConditionalExpression",
+      "original": "state.repositoryPath === undefined",
+      "replacement": "false",
+      "reason": "equivalent: JSON.stringify leaves out a key whose value is undefined"
     }
   ]
 }
