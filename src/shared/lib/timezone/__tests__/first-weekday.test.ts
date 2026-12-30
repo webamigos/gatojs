@@ -1,16 +1,57 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { firstWeekday } from "@/shared/lib/timezone";
 
-const WEEK_INFO = "getWeekInfo";
+const METHOD = "getWeekInfo";
+const PROPERTY = "weekInfo";
 
-const original = Object.getOwnPropertyDescriptor(
+const originalMethod = Object.getOwnPropertyDescriptor(
   Intl.Locale.prototype,
-  WEEK_INFO,
+  METHOD,
+);
+const originalProperty = Object.getOwnPropertyDescriptor(
+  Intl.Locale.prototype,
+  PROPERTY,
 );
 
+const WEEKS = new Map([
+  ["en", { firstDay: 7, weekend: [6, 7], minimalDays: 1 }],
+  ["pl", { firstDay: 1, weekend: [6, 7], minimalDays: 4 }],
+  ["ar", { firstDay: 6, weekend: [5, 6], minimalDays: 1 }],
+]);
+
+function weekOf(this: Intl.Locale) {
+  return WEEKS.get(this.baseName);
+}
+
+function removeBoth() {
+  Reflect.deleteProperty(Intl.Locale.prototype, METHOD);
+  Reflect.deleteProperty(Intl.Locale.prototype, PROPERTY);
+}
+
+function leaveOnlyTheMethod() {
+  removeBoth();
+  Object.defineProperty(Intl.Locale.prototype, METHOD, {
+    configurable: true,
+    writable: true,
+    value: weekOf,
+  });
+}
+
+function leaveOnlyTheProperty() {
+  removeBoth();
+  Object.defineProperty(Intl.Locale.prototype, PROPERTY, {
+    configurable: true,
+    get: weekOf,
+  });
+}
+
 afterEach(() => {
-  if (original) {
-    Object.defineProperty(Intl.Locale.prototype, WEEK_INFO, original);
+  removeBoth();
+  if (originalMethod) {
+    Object.defineProperty(Intl.Locale.prototype, METHOD, originalMethod);
+  }
+  if (originalProperty) {
+    Object.defineProperty(Intl.Locale.prototype, PROPERTY, originalProperty);
   }
 });
 
@@ -29,12 +70,39 @@ describe("firstWeekday", () => {
     expect(firstWeekday(locale)).toBe(day);
   });
 
+  it.each([
+    ["en", 0],
+    ["pl", 1],
+    ["ar", 6],
+  ])(
+    "starts the week in %s on day %i in a browser that has only the weekInfo property",
+    (locale, day) => {
+      leaveOnlyTheProperty();
+
+      expect(firstWeekday(locale)).toBe(day);
+    },
+  );
+
+  it.each([
+    ["en", 0],
+    ["pl", 1],
+    ["ar", 6],
+  ])(
+    "starts the week in %s on day %i in a browser that has only the getWeekInfo method",
+    (locale, day) => {
+      leaveOnlyTheMethod();
+
+      expect(firstWeekday(locale)).toBe(day);
+    },
+  );
+
   it.each(["en", "pl"])(
     "starts the week in %s on Monday in a browser that does not know the weeks",
     (locale) => {
-      expect(original).toBeDefined();
-      Reflect.deleteProperty(Intl.Locale.prototype, WEEK_INFO);
+      removeBoth();
 
+      expect(METHOD in Intl.Locale.prototype).toBe(false);
+      expect(PROPERTY in Intl.Locale.prototype).toBe(false);
       expect(firstWeekday(locale)).toBe(1);
     },
   );
