@@ -19,6 +19,10 @@ const STATE_EDIT_MESSAGE = `${STATE_PATH} is written by the CLI (gato add, remov
 export const UNREADABLE_STATE_MESSAGE =
   "is not valid JSON, so GatoJS cannot tell which files it owns.";
 
+function shellQuoted(text) {
+  return `'${text.replaceAll("'", "'\\''")}'`;
+}
+
 export function relativeToProject(projectDir, filePath) {
   const path = relative(projectDir, filePath);
   if (
@@ -136,7 +140,7 @@ function decisionFor(input, filePath) {
   if (state?.unreadable) {
     return {
       action: "ask",
-      message: `${STATE_PATH} in ${projectDir} ${UNREADABLE_STATE_MESSAGE} Fix the file (for example: git -C "${projectDir}" checkout -- ${STATE_PATH}), then edit again.`,
+      message: `${STATE_PATH} in ${projectDir} ${UNREADABLE_STATE_MESSAGE} Fix the file (for example: git -C ${shellQuoted(projectDir)} checkout -- ${STATE_PATH}), then edit again.`,
     };
   }
   return decide(
