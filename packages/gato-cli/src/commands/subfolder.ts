@@ -7,10 +7,7 @@ import {
 import { upToRepositoryRoot } from "../manifest/repository-path.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import { repositoryLocation, type GitRunner } from "../process/git.js";
-import {
-  gitHooksNotInstalledLine,
-  gitHooksState,
-} from "../process/git-hooks.js";
+import { gitHooksLines, gitHooksState } from "../process/git-hooks.js";
 
 function command(text: string): { type: "command"; command: string } {
   return { type: "command", command: text };
@@ -96,8 +93,6 @@ export async function subfolder(input: {
     repositoryPath,
     runGit,
   });
-  if (hooks.kind !== "installed") {
-    log(gitHooksNotInstalledLine(repositoryPath));
-  }
+  gitHooksLines(hooks, repositoryPath).forEach((line) => log(line));
   return 0;
 }
