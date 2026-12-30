@@ -327,6 +327,33 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible();
   });
 
+  test("the audit log is filtered by a typed first day, also after a reload", async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(!auditLogsInstalled, "the audit log is not installed");
+    const newYearInAnyLocale = /^(01\D01\D2026|2026\D01\D01)$/;
+    await signInThroughApi(page, baseURL!, E2E_ADMIN.email, E2E_ADMIN.password);
+    await page.goto("/audit-log");
+    await expect(page.locator("time").first()).not.toBeEmpty();
+    const firstDay = page.getByRole("textbox", {
+      name: t("common.day-from"),
+      exact: true,
+    });
+
+    await firstDay.fill("2026-01-01");
+    await firstDay.press("Enter");
+
+    await expect(page).toHaveURL(/[?&]from=2026-01-01(&|$)/);
+    await expect(firstDay).toHaveValue(newYearInAnyLocale);
+    await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible();
+
+    await page.reload();
+    await expect(page).toHaveURL(/[?&]from=2026-01-01(&|$)/);
+    await expect(firstDay).toHaveValue(newYearInAnyLocale);
+    await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible();
+  });
+
   test("a member has no organization settings link and /organization is not found", async ({
     page,
     baseURL,

@@ -399,8 +399,8 @@ describe("AuditLogView: pola dat od i do", () => {
       }),
     );
 
-    expect(screen.getByLabelText("Od")).toHaveValue("2026-10-29");
-    expect(screen.getByLabelText("Do")).toHaveValue("2026-10-30");
+    expect(screen.getByLabelText("Od")).toHaveValue("29.10.2026");
+    expect(screen.getByLabelText("Do")).toHaveValue("30.10.2026");
   });
 
   it("są puste, gdy schemat odrzucił datę z adresu", () => {
@@ -410,6 +410,159 @@ describe("AuditLogView: pola dat od i do", () => {
 
     expect(screen.getByLabelText("Od")).toHaveValue("");
     expect(screen.getByLabelText("Do")).toHaveValue("");
+  });
+});
+
+describe("AuditLogView: the range of days", () => {
+  const WRONG_ORDER = "Pierwszy dzień jest po ostatnim";
+  const WRONG_DATE = /^Wpisz datę, na przykład 31\.12\.\d{4}$/;
+
+  function expectEmptyRangeWithoutError() {
+    expect(screen.getByLabelText("Od")).toHaveValue("");
+    expect(screen.getByLabelText("Do")).toHaveValue("");
+    expect(screen.getByLabelText("Od")).not.toBeInvalid();
+    expect(screen.getByLabelText("Do")).not.toBeInvalid();
+    expect(screen.queryByText(WRONG_DATE)).toBeNull();
+    expect(screen.queryByText(WRONG_ORDER)).toBeNull();
+  }
+
+  it("is a group with the name of the date column", () => {
+    render(filterTree(FILTERS));
+
+    const group = screen.getByRole("group", { name: "Data" });
+    expect(group).toContainElement(screen.getByLabelText("Od"));
+    expect(group).toContainElement(screen.getByLabelText("Do"));
+    expect(screen.getByLabelText("Od")).toHaveAttribute("id", "audit-log-from");
+    expect(screen.getByLabelText("Do")).toHaveAttribute("id", "audit-log-to");
+  });
+
+  it("a first day goes once to the first page and keeps the other filters", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "page=3&action=member.invited";
+    render(filterTree({ ...FILTERS, page: 3, action: "member.invited" }));
+
+    await user.type(screen.getByLabelText("Od"), "17.12.2026");
+    expect(stableRouter.push).not.toHaveBeenCalled();
+    await user.tab();
+
+    const url = pushedUrl();
+    expect(url.pathname).toBe("/audit-log");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      action: "member.invited",
+      from: "2026-12-17",
+    });
+  });
+
+  it("another first day replaces the old one in the address", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "from=2026-12-01";
+    render(filterTree({ ...FILTERS, from: "2026-12-01" }));
+
+    await user.clear(screen.getByLabelText("Od"));
+    await user.type(screen.getByLabelText("Od"), "17.12.2026");
+    await user.tab();
+
+    expect(stableRouter.push.mock.calls).toEqual([
+      ["/audit-log?from=2026-12-17"],
+    ]);
+  });
+
+  it("a page that comes late keeps the given first day and the last day being typed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(filterTree(FILTERS));
+    await user.type(screen.getByLabelText("Od"), "17.12.2026");
+    await user.tab();
+    expect(screen.getByLabelText("Od")).toHaveValue("17.12.2026");
+    await user.type(screen.getByLabelText("Do"), "20.1");
+
+    rerender(filterTree({ ...FILTERS, from: "2026-12-17" }));
+    expect(screen.getByLabelText("Do")).toHaveValue("20.1");
+    expect(screen.getByLabelText("Do")).toHaveFocus();
+
+    rerender(
+      filterTree({ ...FILTERS, from: "2026-12-17", action: "member.invited" }),
+    );
+    expect(screen.getByLabelText("Od")).toHaveValue("17.12.2026");
+    expect(screen.getByLabelText("Do")).toHaveValue("20.1");
+    expect(screen.getByLabelText("Do")).toHaveFocus();
+  });
+
+  it("two corrected ends go to the address at once", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "page=3&to=2026-12-10";
+    render(filterTree({ ...FILTERS, page: 3, to: "2026-12-10" }));
+
+    await user.type(screen.getByLabelText("Od"), "11.12.2026");
+    await user.tab();
+    expect(screen.getByText(WRONG_ORDER)).toBeVisible();
+    expect(stableRouter.push).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText("Do"));
+    await user.type(screen.getByLabelText("Do"), "20.12.2026");
+    await user.tab();
+
+    expect(Object.fromEntries(pushedUrl().searchParams)).toEqual({
+      from: "2026-12-11",
+      to: "2026-12-20",
+    });
+  });
+
+  it.each([
+    ["Od", "from"],
+    ["Do", "to"],
+  ])(
+    "deleting the only day, %s, leaves no day in the address",
+    async (label, key) => {
+      const user = userEvent.setup();
+      currentSearch.value = `${key}=2026-12-17&page=2`;
+      render(filterTree({ ...FILTERS, page: 2, [key]: "2026-12-17" }));
+
+      await user.clear(screen.getByLabelText(label));
+      await user.tab();
+
+      expect(stableRouter.push.mock.calls).toEqual([["/audit-log"]]);
+    },
+  );
+
+  it("clearing the filters also empties a wrong date, every time", async () => {
+    const user = userEvent.setup();
+    const filtered = {
+      ...FILTERS,
+      action: "member.invited",
+      from: "2026-12-01",
+    };
+    currentSearch.value = "action=member.invited&from=2026-12-01";
+    const { rerender } = render(filterTree(filtered));
+    await user.type(screen.getByLabelText("Do"), "4.3.26");
+    await user.tab();
+    expect(screen.getByText(WRONG_DATE)).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
+    expect(stableRouter.push.mock.calls).toEqual([["/audit-log"]]);
+    rerender(filterTree(FILTERS));
+    expectEmptyRangeWithoutError();
+
+    rerender(filterTree({ ...FILTERS, action: "member.invited" }));
+    await user.type(screen.getByLabelText("Od"), "4.3.26");
+    await user.tab();
+    expect(screen.getByText(WRONG_DATE)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
+    rerender(filterTree(FILTERS));
+    expectEmptyRangeWithoutError();
+  });
+
+  it("clearing the filters right after a typed day empties it before the page has it", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "action=member.invited";
+    const { rerender } = render(
+      filterTree({ ...FILTERS, action: "member.invited" }),
+    );
+
+    await user.type(screen.getByLabelText("Od"), "17.12.2026");
+    await user.click(screen.getByRole("button", { name: "Wyczyść filtry" }));
+    rerender(filterTree(FILTERS));
+
+    expect(stableRouter.push.mock.lastCall).toEqual(["/audit-log"]);
+    expectEmptyRangeWithoutError();
   });
 });
 

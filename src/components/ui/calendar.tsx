@@ -15,6 +15,7 @@ import {
   dayToDateColumn,
   firstWeekday,
   fullDayText,
+  isCalendarDay,
   monthText,
   weekdayText,
 } from "@/shared/lib/timezone";
@@ -48,11 +49,12 @@ function CalendarChevron({ orientation }: ChevronProps) {
 }
 
 function CalendarDayButton({ className, ...props }: DayButtonProps) {
-  const { selected, today, outside } = props.modifiers;
+  const { selected, today, outside, inRange } = props.modifiers;
   return (
     <DayButton
       {...props}
       aria-current={today ? "date" : undefined}
+      data-in-range={inRange ? "" : undefined}
       className={cn(
         className,
         buttonVariants({
@@ -60,6 +62,7 @@ function CalendarDayButton({ className, ...props }: DayButtonProps) {
           size: "icon",
         }),
         "relative font-normal focus-visible:z-10 pointer-coarse:size-10",
+        inRange && !selected && "bg-accent text-accent-foreground",
         outside && !selected && "text-muted-foreground",
         today && "font-bold underline underline-offset-4",
       )}
@@ -69,12 +72,19 @@ function CalendarDayButton({ className, ...props }: DayButtonProps) {
 
 const COMPONENTS = { Chevron: CalendarChevron, DayButton: CalendarDayButton };
 
+function daysOfRange({ from, to }: { from: string; to: string }) {
+  return isCalendarDay(from) && isCalendarDay(to) && from <= to
+    ? { from: dayToDateColumn(from), to: dayToDateColumn(to) }
+    : undefined;
+}
+
 export interface CalendarProps {
   value: string | null;
   today: string;
   locale: string;
   min?: string;
   max?: string;
+  range?: { from: string; to: string };
   previousMonthLabel: string;
   nextMonthLabel: string;
   onChoose: (day: string) => void;
@@ -88,6 +98,7 @@ export function Calendar({
   locale,
   min = FIRST_DAY,
   max = LAST_DAY,
+  range,
   previousMonthLabel,
   nextMonthLabel,
   onChoose,
@@ -114,6 +125,7 @@ export function Calendar({
       startMonth={first}
       endMonth={last}
       disabled={[{ before: first }, { after: last }]}
+      modifiers={{ inRange: range && daysOfRange(range) }}
       autoFocus={autoFocus}
       className={className}
       classNames={CLASS_NAMES}

@@ -107,7 +107,7 @@ export function AuditLogView({
 }: AuditLogViewProps) {
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
-  const { update, setFilter, clear, isPending } =
+  const { update, setFilter, setDayRange, clear, clearCount, isPending } =
     useAuditLogUrlParams("/audit-log");
   const { sorting, onSortingChange } = useListSorting(filters, update);
 
@@ -187,7 +187,7 @@ export function AuditLogView({
     <div className="space-y-4">
       <Card>
         <CardContent>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-5 pb-2">
             <ActionFilterField
               value={filters.action}
               actions={organizationActions}
@@ -223,9 +223,10 @@ export function AuditLogView({
               />
             </FilterField>
             <DateRangeFilterFields
+              key={clearCount}
               from={filters.from}
               to={filters.to}
-              onChange={setFilter}
+              onChange={setDayRange}
             />
             {isFiltered && (
               <Button variant="ghost" size="sm" className="h-8" onClick={clear}>

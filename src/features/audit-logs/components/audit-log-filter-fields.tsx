@@ -2,8 +2,11 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  DayRangeField,
+  type DayRangeFieldProps,
+} from "@/shared/components/fields/day-range-field";
 import { SearchableSelect } from "@/shared/components/fields/searchable-select";
 import { cn } from "@/shared/lib/utils";
 
@@ -65,44 +68,12 @@ export function ActionFilterField({
   );
 }
 
-interface DateRangeFilterFieldsProps {
-  from: string | undefined;
-  to: string | undefined;
-  onChange: (key: "from" | "to", value: string) => void;
-}
+type DateRangeFilterFieldsProps = Pick<
+  DayRangeFieldProps,
+  "from" | "to" | "onChange"
+>;
 
-export function DateRangeFilterFields({
-  from,
-  to,
-  onChange,
-}: DateRangeFilterFieldsProps) {
+export function DateRangeFilterFields(props: DateRangeFilterFieldsProps) {
   const t = useTranslations("audit-logs");
-  return (
-    <>
-      <FilterField
-        label={t("filter-from")}
-        htmlFor="audit-log-from"
-        className="sm:w-[140px]"
-      >
-        <Input
-          id="audit-log-from"
-          type="date"
-          value={from ?? ""}
-          onChange={(event) => onChange("from", event.target.value)}
-        />
-      </FilterField>
-      <FilterField
-        label={t("filter-to")}
-        htmlFor="audit-log-to"
-        className="sm:w-[140px]"
-      >
-        <Input
-          id="audit-log-to"
-          type="date"
-          value={to ?? ""}
-          onChange={(event) => onChange("to", event.target.value)}
-        />
-      </FilterField>
-    </>
-  );
+  return <DayRangeField id="audit-log" label={t("col-date")} {...props} />;
 }

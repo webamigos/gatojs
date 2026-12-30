@@ -99,9 +99,8 @@ export function AccountAuditLogView({
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
   const actionLabel = useAuditActionLabel();
-  const { update, setFilter, clear, isPending } = useAuditLogUrlParams(
-    "/audit-log?tab=accounts",
-  );
+  const { update, setFilter, setDayRange, clear, clearCount, isPending } =
+    useAuditLogUrlParams("/audit-log?tab=accounts");
 
   const [columnVisibility, setColumnVisibility] =
     useColumnVisibility("audit-log-accounts");
@@ -150,7 +149,7 @@ export function AccountAuditLogView({
     <div className="space-y-4">
       <Card>
         <CardContent>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-5 pb-2">
             <ActionFilterField
               value={filters.action}
               actions={ACCOUNT_AUDIT_ACTIONS}
@@ -158,9 +157,10 @@ export function AccountAuditLogView({
               onChange={(value) => setFilter("action", value)}
             />
             <DateRangeFilterFields
+              key={clearCount}
               from={filters.from}
               to={filters.to}
-              onChange={setFilter}
+              onChange={setDayRange}
             />
             {isFiltered && (
               <Button variant="ghost" size="sm" className="h-8" onClick={clear}>

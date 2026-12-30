@@ -29,3 +29,13 @@ describe("messages of the accounts tab", () => {
     },
   );
 });
+
+describe("messages of the audit log filters", () => {
+  it.each(["filter-from", "filter-to"])(
+    "%s is gone from en and pl, because the shared field has its own texts",
+    (key) => {
+      expect(en).not.toHaveProperty([key]);
+      expect(pl).not.toHaveProperty([key]);
+    },
+  );
+});

@@ -1,12 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import { isBusy, isDimmed, slowPages } from "@/test/slow-pages";
@@ -67,7 +60,7 @@ function makeRow(
   };
 }
 
-function renderView(
+function viewTree(
   rows: AccountAuditLogRow[],
   {
     locale = "en",
@@ -79,7 +72,7 @@ function renderView(
     totalItems?: number;
   } = {},
 ) {
-  return render(
+  return (
     <TestIntlProvider
       locale={locale}
       messages={{
@@ -100,8 +93,12 @@ function renderView(
           filters={{ page: 1, pageSize: 25, tab: "accounts", ...filters }}
         />
       </TimezoneProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderView(...view: Parameters<typeof viewTree>) {
+  return render(viewTree(...view));
 }
 
 function bodyRow(index = 0): HTMLElement {
@@ -441,8 +438,8 @@ describe("AccountAuditLogView filters", () => {
     currentSearch.value = "tab=accounts&from=2026-10-29&to=2026-10-30";
     renderView([], { filters: { from: "2026-10-29", to: "2026-10-30" } });
 
-    expect(screen.getByLabelText("From")).toHaveValue("2026-10-29");
-    expect(screen.getByLabelText("To")).toHaveValue("2026-10-30");
+    expect(screen.getByLabelText("From")).toHaveValue("10/29/2026");
+    expect(screen.getByLabelText("To")).toHaveValue("10/30/2026");
   });
 
   it("leaves the date fields empty for a refused day in the address", () => {
@@ -557,17 +554,129 @@ describe("AccountAuditLogView filters", () => {
   it.each([
     ["From", "from"],
     ["To", "to"],
-  ])("the date %s stays on the accounts tab", (label, key) => {
-    renderView([]);
+  ])(
+    "the date %s goes once to the first page of the accounts tab and keeps the action",
+    async (label, key) => {
+      const user = userEvent.setup();
+      currentSearch.value = "tab=accounts&page=3&action=user.removed";
+      renderView([], { filters: { page: 3, action: "user.removed" } });
 
-    fireEvent.change(screen.getByLabelText(label), {
-      target: { value: "2026-12-17" },
-    });
+      await user.type(screen.getByLabelText(label), "12/17/2026");
+      expect(stableRouter.push).not.toHaveBeenCalled();
+      await user.tab();
+
+      const url = pushedUrl();
+      expect(url.pathname).toBe("/audit-log");
+      expect(Object.fromEntries(url.searchParams)).toEqual({
+        tab: "accounts",
+        action: "user.removed",
+        [key]: "2026-12-17",
+      });
+    },
+  );
+
+  it("another first date replaces the old one in the address", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "tab=accounts&from=2026-12-01";
+    renderView([], { filters: { from: "2026-12-01" } });
+
+    await user.clear(screen.getByLabelText("From"));
+    await user.type(screen.getByLabelText("From"), "12/17/2026");
+    await user.tab();
+
+    expect(stableRouter.push.mock.calls).toEqual([
+      ["/audit-log?tab=accounts&from=2026-12-17"],
+    ]);
+  });
+
+  it("a page that comes late keeps the given first date and the last date being typed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView([]);
+    await user.type(screen.getByLabelText("From"), "12/17/2026");
+    await user.tab();
+    expect(screen.getByLabelText("From")).toHaveValue("12/17/2026");
+    await user.type(screen.getByLabelText("To"), "20.1");
+
+    rerender(viewTree([], { filters: { from: "2026-12-17" } }));
+    expect(screen.getByLabelText("To")).toHaveValue("20.1");
+    expect(screen.getByLabelText("To")).toHaveFocus();
+
+    rerender(
+      viewTree([], {
+        filters: { from: "2026-12-17", action: "user.removed" },
+      }),
+    );
+    expect(screen.getByLabelText("From")).toHaveValue("12/17/2026");
+    expect(screen.getByLabelText("To")).toHaveValue("20.1");
+    expect(screen.getByLabelText("To")).toHaveFocus();
+  });
+
+  it("two corrected dates go to the address at once", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "tab=accounts&to=2026-12-10";
+    renderView([], { filters: { to: "2026-12-10" } });
+
+    await user.type(screen.getByLabelText("From"), "12/11/2026");
+    await user.tab();
+    expect(
+      screen.getByText("The first day is after the last one"),
+    ).toBeVisible();
+    expect(stableRouter.push).not.toHaveBeenCalled();
+    await user.clear(screen.getByLabelText("To"));
+    await user.type(screen.getByLabelText("To"), "12/20/2026");
+    await user.tab();
 
     expect(Object.fromEntries(pushedUrl().searchParams)).toEqual({
       tab: "accounts",
-      [key]: "2026-12-17",
+      from: "2026-12-11",
+      to: "2026-12-20",
     });
+  });
+
+  it.each([
+    ["From", "from"],
+    ["To", "to"],
+  ])(
+    "deleting the only date, %s, leaves only the tab in the address",
+    async (label, key) => {
+      const user = userEvent.setup();
+      currentSearch.value = `tab=accounts&${key}=2026-12-17&page=2`;
+      renderView([], { filters: { page: 2, [key]: "2026-12-17" } });
+
+      await user.clear(screen.getByLabelText(label));
+      await user.tab();
+
+      expect(Object.fromEntries(pushedUrl().searchParams)).toEqual({
+        tab: "accounts",
+      });
+    },
+  );
+
+  it("groups the dates under the name of the date column", () => {
+    renderView([]);
+
+    const group = screen.getByRole("group", { name: "Date" });
+    expect(group).toContainElement(screen.getByLabelText("From"));
+    expect(group).toContainElement(screen.getByLabelText("To"));
+  });
+
+  it("clearing the filters also empties a wrong date", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "tab=accounts&action=user.removed";
+    renderView([], { filters: { action: "user.removed" } });
+    await user.type(screen.getByLabelText("To"), "4.3.26");
+    await user.tab();
+    expect(screen.getByLabelText("To")).toBeInvalid();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(Object.fromEntries(pushedUrl().searchParams)).toEqual({
+      tab: "accounts",
+    });
+    expect(screen.getByLabelText("From")).toHaveValue("");
+    expect(screen.getByLabelText("To")).toHaveValue("");
+    expect(screen.getByLabelText("To")).not.toBeInvalid();
+    expect(screen.queryByText(/^Enter a date such as/)).toBeNull();
   });
 
   it("clearing the filters stays on the accounts tab", async () => {
