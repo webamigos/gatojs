@@ -131,6 +131,7 @@ Seams:
   - `export function getNavTree(entries: readonly NavEntry[], groups: Record<string, GatoNavGroup> | undefined): (NavEntry | NavGroup)[]`
   - `getNavEntries` and `isActiveEntry` stay as they are; `isActiveEntry` still gets all visible entries, so the longest address wins across groups.
 - `src/shared/components/sidebar-nav.tsx` (new, `"use client"`): the list, the link, the group and the menu of a group in the narrow sidebar. `app-sidebar.tsx` keeps the frame, the heading and the user menu.
+- `src/__tests__/architecture/nav-icons-match-the-registry.test.ts` also checks the icons of the project's `navGroups`, so a forgotten `gato generate` fails a test.
 - The label of a group is read like the label of a role: the language of the page, then the default language, then the id.
 
 ### Behaviors
