@@ -283,39 +283,87 @@ Gates: `npm run verify` (includes `turbo run test` for `gato-cli`); `packages/cr
 
 ## T4. `create-gato-app` inside an existing repository, and `--name`
 
-**Branch:** `feat/create-in-an-existing-repository` · Depends on: T3 · Status: todo
+**Branch:** `feat/create-in-an-existing-repository` · Depends on: T3 (merged, GatoJS 0.161.0) · Status: in progress
 
-Versions: `create-gato-app` minor; `gato-cli` minor (`gato create --name`); `core` patch for the rebuilt bundle.
+Versions: `create-gato-app` 0.7.0; `gato-cli` 0.53.0 (`gato create --name`); `core` 0.113.2 for the rebuilt bundle.
+
+### Decisions (2026-12-29, before the tests)
+
+1. **What counts as an enclosing repository.** `enclosingRepository` walks up from the parent of the target to the nearest folder with a `.git` entry (a folder, or a file in a worktree). Without one it returns `null` and starts no process, so a run outside a repository spawns the same commands as today. With one it asks git, from the nearest existing folder (`apps/` of `apps/web` may not exist yet). Git failing or missing → `null`.
+2. **Two repositories do not count:** one whose root is the home folder (dotfiles in git; both paths are compared after `realpath`), and one that ignores the target (`git check-ignore -q <target>/`; without the slash a rule such as `frontend/` does not match a folder that does not exist yet). There the run stays as it is today: its own `git init` and first commit.
+3. **`--no-git` skips the lookup.** The run is exactly as today, also the name from the folder.
+4. **The name.** `--name`, else the name of the enclosing repository's folder made valid with `suggestProjectName`, else the folder of the target. The wizard asks for the name only inside an enclosing repository and without `--name` and `--yes`. With `--name`, or a name from the repository, the folder of the target may have any name. The `Project directory` question keeps today's rule for a folder unless `--name` is given: it runs before the repository is known.
+5. **`gato subfolder` takes the place of the first commit,** at the end of the run (after the migration and the admin). An interrupted run therefore leaves no workflows in the repository root. It runs with the pinned `gato-cli`, also with `--skip-install`.
+6. **An older GatoJS.** A project below 0.161.0 has a bundled CLI that drops `repositoryPath`. The run skips `gato subfolder` and warns.
+7. **`gato subfolder` failing** warns and adds a next step; the exit code does not change, as for `git init` today. It also runs after a failed `npm install`. The line `The project is in …` is shown for `done`, `failed` and `unsupported`; only `failed` adds the step `npx gato subfolder`, because an unsupported GatoJS has no such command yet and the warning says what to do.
+8. **The hook block** is not printed by the wizard, because a framed note breaks copying JSON. A next step names the command that prints it.
+9. Out of scope: `git init` of `gato create` alone inside a repository.
 
 Seams:
 
-- `packages/create-gato-app/src/args.ts`: `CreateCliArgs.name: string | null`, `--name <slug>` in `USAGE`.
-- `packages/create-gato-app/src/project-name.ts`: `export function projectNameProblem(cwd: string, target: string, name?: string | null): string | null` (checks `name` when given).
-- `packages/create-gato-app/src/enclosing-repository.ts` (new): `export async function enclosingRepository(dir: string, runGit: GitRunner): Promise<{ root: string; prefix: string } | null>` (`git rev-parse --show-toplevel --show-prefix` in the target's parent).
-- `packages/create-gato-app/src/wizard.ts`: no `git init` and no commit inside an enclosing repository; `slug` from `--name`, else the enclosing repository's folder name, else the target's name; runs `gato subfolder` after install (question 2).
-- `packages/create-gato-app/src/delegate.ts`: passes `--name=<slug>`.
-- `packages/gato-cli/src/args.ts`, `packages/gato-cli/src/assemble/project-names.ts`: `export function projectNames(target: string, title: string | null, name?: string | null): ProjectNames`.
+- `packages/create-gato-app/src/args.ts`: `CreateCliArgs.name: string | null`; `OPTIONS.name`; in `USAGE`, right after `--title`: `  --name <slug>                project name when it differs from the folder (package.json, Docker, database)`.
+- `packages/create-gato-app/src/project-name.ts`: `projectNameProblem(cwd: string, target: string, name?: string | null): string | null` and `assertProjectName(cwd, target, name?)` check `name` when it is given and not `null`, else the folder.
+- `packages/create-gato-app/src/enclosing-repository.ts` (new): `export type GitRunner = (args: string[], cwd: string) => Promise<{ code: number; stdout: string }>`; `export type EnclosingRepository = { root: string; prefix: string }`; `export async function enclosingRepository(input: { projectDir: string; homeDir: string; runGit: GitRunner }): Promise<EnclosingRepository | null>`. `root` is what git prints; `prefix` is the path of the target from the root, with `/` and no slash at the end.
+- `packages/create-gato-app/src/cli.ts`: `CliDeps.homeDir: string`; finds the repository before the name check and passes `project: { slug: string; repository: EnclosingRepository | null }` to `runWizard` as its last argument.
+- `packages/create-gato-app/src/wizard.ts`: uses `project.slug` wherever it used `basename(projectDir)`; no `git init` and no commit with a repository.
+- `packages/create-gato-app/src/questions.ts`: `export async function askProjectName(prompter: Prompter, suggested: string): Promise<string>`: `prompter.text({ message: "Project name", defaultValue: suggested, placeholder: suggested, validate })`; an empty answer gives `suggested`; `validate` returns the text of `projectNameProblem`.
+- `packages/create-gato-app/src/next-steps.ts`: `Outcome.repository: { root: string; prefix: string; subfolder: "done" | "failed" | "unsupported" } | null`.
+- `packages/create-gato-app/src/delegate.ts`: `gatoCreateCommand` input gets `slug: string`; the arguments get `--name=<slug>` right after `--title=<title>`.
+- `packages/gato-cli/src/args.ts`: `--name <slug>` of `gato create`; `packages/gato-cli/src/commands/create.ts`: `CreateOptions.name?: string | null`; the usage line in `cli.ts` gets `[--name <slug>]` after `[--title <title>]`.
+- `packages/gato-cli/src/assemble/project-names.ts`: `projectNames(target: string, title: string | null, name?: string | null): ProjectNames`.
 
 ### Behaviors
 
 1. `create-gato-app frontend --name acme-portal --yes --no-install --skip-docker` in an empty folder → `frontend/package.json` `name` `"acme-portal"`; `.gato/state.json` `project` `{ "name": "Acme Portal", "slug": "acme-portal" }`; `.env` `COMPOSE_PROJECT_NAME` starts with `acme-portal-`.
-2. `--name Bad_Name` → exit 1, stderr `Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: bad-name\n`, nothing written.
+2. `--name Bad_Name` → exit 1, stderr `Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2-50 characters\nTry: bad-name\n`, nothing written and nothing downloaded. `--name` without a value and `--name=` → exit 1, `--name needs a value`.
 3. Target `<tmp>/acme/frontend` where `<tmp>/acme/.git` exists, no `--name`, `--yes` → slug `acme`; no `<tmp>/acme/frontend/.git`; `git -C <tmp>/acme log` shows no new commit; `.gato/state.json` has `"repositoryPath": "frontend"`; `<tmp>/acme/.github/workflows/gato-ci.yml` exists.
-4. The same run prints the next step `The project is in frontend/ of the repository at <tmp>/acme. Review and commit it there.` and no line about a first commit.
+4. The next steps of the same run contain `The project is in frontend/ of the repository at <root>. Review and commit it there.` and `Agent sessions started in <root> need the hooks of the project: npx gato subfolder prints them for <root>/.claude/settings.json.`, and no `git add -A` line. Both come before `npm run dev`.
 5. The same run with install → `git -C <tmp>/acme config core.hooksPath` → `frontend/.husky/_` (T2's `prepare`).
-6. Target outside any repository → unchanged: `git init` and the first commit `chore: initial commit from GatoJS v<version>`.
-7. `--no-git` inside a repository → no `repositoryPath`, no root workflows, no commit.
-8. `gato create frontend --name acme-portal --yes` (gato-cli alone) → `package.json` name `acme-portal`.
-9. The wizard question for the name, inside `<tmp>/acme`, offers `acme` as the default answer.
+6. Target outside any repository → unchanged: `git init`, the first commit `chore: initial commit from GatoJS v<version>`, the same spawned commands in the same order as before.
+7. `--no-git` inside a repository → no `repositoryPath`, no root workflows, no commit, slug from the target's folder.
+8. `gato create frontend --name acme-portal --yes` (gato-cli alone) → `package.json` name `acme-portal`, `.gato/state.json` slug `acme-portal`; `--name Bad_Name` → exit 1 with `Project name "Bad_Name": use lowercase letters, digits and hyphens, start with a letter, 2–50 characters`, nothing written.
+9. The wizard inside `<tmp>/acme` asks `Project name` with the default `acme`; the answer `acme-portal` gives the slug `acme-portal`. It does not ask outside a repository, with `--name`, or with `--yes`.
+10. `enclosingRepository`: target `<repo>/apps/web` with no `<repo>/apps` → `prefix` `apps/web`; the nearest of two nested repositories wins; a `.git` file counts; `root` equal to `homeDir` → `null`; an ignored target → `null`; git exiting with an error → `null`; no `.git` above → `null` and `runGit` is not called. A symlink in the path of the target does not change the result.
+11. Repository folder `Acme_Portal` → slug `acme-portal`; repository folder `123` → slug from the target's folder (`frontend`). Target folder `Frontend` inside `<tmp>/acme` with `--yes` → allowed, slug `acme`.
+12. GatoJS `0.160.1` as the source → `gato subfolder` is not run; warning `GatoJS 0.160.1 cannot run its workflows from a subfolder. Update to 0.161.0 or newer, then run npx gato subfolder.`; no step about agent sessions; exit code 0. `0.161.0` runs it.
+13. `gato subfolder` exits with 1 and `boom` → warning `gato subfolder failed (boom); run npx gato subfolder in the project.`; the next steps contain `npx gato subfolder`; exit code 0; no step about agent sessions.
+14. `git add` and `git commit` are never spawned with a repository, also after a successful install.
+
+### Second round, after the review (2026-12-29)
+
+The review ran the wizard against real repositories. It must not change somebody's repository in silence.
+
+15. **Hooks of the repository stay.** `scripts/install-git-hooks.mjs`, project in a subfolder, `core.hooksPath` not set, and the hooks folder (`<git common dir>/hooks`) has a file whose name does not end in `.sample` → `core.hooksPath` stays unset, husky does not run, exit 0, output `The repository has its own git hooks in <folder>; git hooks of GatoJS are not installed. Remove them and run npm run prepare to install the GatoJS hooks.\n`. Only `*.sample` files, an empty or a missing folder → installed as today. At the root of a repository nothing changes. `core.hooksPath` already `frontend/.husky/_` → installed as today. In a linked worktree the hooks folder of the main checkout counts. Seam: `export function ownGitHooks(names: string[]): boolean`.
+16. **The wizard passes on what `gato subfolder` skipped.** Each line of its output that starts with `Skipped ` or `Git hooks ` becomes one warning, unchanged and in order; exit code 0. Other lines are not shown.
+17. **The wizard says when its hooks run for the whole repository.** `gato subfolder` succeeded, the project is installed, and no line starts with `Git hooks ` → the next steps contain `The git hooks of the project now run for every commit in <root>. To turn them off: git config --unset core.hooksPath.`, after the line about agent sessions. Otherwise the line is not there. Field: `RepositoryOutcome.gitHooks: boolean`.
+18. **Files hidden by a rule of the repository.** After `gato create` and before the install the wizard asks git which files of the project are ignored by a rule outside the project folder (`git -c core.quotePath=false check-ignore -v -- <paths>` in the repository root; `-z` works only with `--stdin`, at most 1000 paths per call; a pattern that starts with `!` does not count, nor does a rule file under `<prefix>/`). With `lib/` in the root `.gitignore` the next steps contain, right before `The project is in …`: `<n> files of the project are ignored by git, for example <prefix>/src/shared/lib/audit.ts (.gitignore:1: lib/). Change that rule before you commit, or the project is incomplete for everybody else.` One file: `1 file of the project is ignored by git, for example …`. The example is the first path in sorted order. No such file → no line. Git failing here (exit code above 1) → no line. New module `packages/create-gato-app/src/ignored-files.ts`: `export async function ignoredByRepository(input: { repository: EnclosingRepository; files: string[]; runGit: GitRunner }): Promise<{ count: number; path: string; rule: string } | null>` (`files` relative to the project, `rule` is `.gitignore:1: lib/`). Field: `RepositoryOutcome.ignored`.
+19. **An interrupted run cleans up the hooks.** The wizard removes the partly created folder and `core.hooksPath` of the repository is `<prefix>/.husky/_` → `git config --local --unset core.hooksPath` runs in the root. Any other value stays. No repository → no git call.
+20. **An interruption during `gato subfolder` keeps the project,** which is complete by then: the message is the one for a kept project, the folder stays.
+21. **npm workspaces.** Inside a repository, after `gato create` and before anything runs in the project, `npm prefix` in the project folder gives another folder → the folder is removed when the run created it, exit 1, stderr `npm treats apps/web as a workspace of <npm prefix>, and a GatoJS project needs its own package-lock.json. Add "!apps/web" to workspaces in <npm prefix>/package.json, then run create-gato-app again.` The path is relative to that npm folder, with `/`; both sides are compared after `realpath`. Nothing in the repository changes: no install, no Docker, no hooks. `npm prefix` failing → the run goes on. Not called outside a repository.
+22. **A linked worktree** takes the name from the main checkout: `EnclosingRepository` gets `name: string`, the folder that holds the common git folder when that is called `.git`, else the folder of `root` (a submodule). Repository `acme`, worktree `acme-feature`, target `frontend` → slug `acme`.
+
+Third round, after the second review (2026-12-30):
+
+23. **Behavior 19 unsets only what this run set.** Inside a repository the wizard reads `git config --local core.hooksPath` in the root right before `npm install`. After an interruption it unsets the value only when nothing was set at that point and the value is now `<prefix>/.husky/_`. A value that was there before stays, also when it is `<prefix>/.husky/_`: another checkout of the same repository may use it. Interrupted before `npm install` → no `--unset`. Git failing at that read (an exit code other than 0 and 1) → the earlier value is unknown → no `--unset`.
+24. **A global `core.hooksPath` stays in charge in a subfolder.** `scripts/install-git-hooks.mjs`, project in a subfolder, nothing set with `--local`, `git config core.hooksPath` gives a value → husky does not run, no local value is written, exit 0, output `core.hooksPath is set to "<value>" outside this repository; git hooks of GatoJS are not installed.\n`. An empty value printed with exit code 0 counts as a value. This comes before the check of Behavior 15. At the root of a repository nothing changes.
+25. **The npm workspace refusal leaves the target as it was.** The target existed and was empty → its contents are removed and the folder itself stays, so the next run is not refused.
+26. **An interruption during `gato subfolder`** prints `Stopped. The project in <dir> is complete, but it may not be connected to its repository. Run npx gato subfolder there.` (with the Docker hint when Docker was started) instead of the message about a partly created project. Exit code 130 as before.
+
+Known limits, documented in the README: git failing on an existing `.git` gives the project its own repository; `--no-git` does not stop `npm install` from installing the git hooks; two projects in one repository share the names of the root workflows, so the second gets none (Behavior 16 shows it).
 
 ### Mutations to kill
 
 - `git init` still runs inside an enclosing repository → Behavior 3 fails (`frontend/.git` exists).
-- The commit still runs → Behavior 3 fails.
+- The commit still runs → Behaviors 3 and 14 fail.
 - `--name` ignored by `projectNames` → Behaviors 1 and 8 fail.
 - The repository folder's name not used as the default → Behavior 3 fails (slug `frontend`).
+- The home-folder or the ignored-target check removed → Behavior 10 fails.
+- The version check of Behavior 12 removed or off by one.
+- The `.sample` filter, the root-of-repository exception or the filter for rules of the project removed (Behaviors 15, 18).
+- The comparison of `core.hooksPath` before `--unset` removed (Behavior 19): it would delete a setting of the user.
+- The `npm prefix` comparison without `realpath`, or run after the install (Behavior 21).
 
-Gates: `npm run verify`; `packages/create-gato-app/scripts/smoke-pack.sh`; the `create-gato-app` package tests; the `gato-code-review` skill.
+Gates: `npm run verify`; `packages/create-gato-app/scripts/smoke-pack.sh`, extended with one project inside a repository; the `create-gato-app` and `gato-cli` package tests; Stryker and the mutation gate of both packages; the `gato-code-review` skill.
 
 ## T5. Documentation in `gatojs-docs`
 
@@ -348,7 +396,7 @@ The numbers are examples: each pull request takes the next free ones when it mer
 | T1           | 0.110.0 | -          | -                 |
 | T2           | 0.111.0 | -          | -                 |
 | T3           | 0.113.0 | 0.52.0     | 0.6.33 (pin)      |
-| T4           | 0.113.1 | 0.53.0     | 0.7.0             |
+| T4           | 0.113.2 | 0.53.0     | 0.7.0             |
 
 Every change of `core` also changes `.gato/state.json` (`gato state sync`) and the version literals in `scripts/gato/__tests__/*-release.test.ts`. `gatoFormat` stays.
 

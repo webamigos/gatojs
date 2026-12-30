@@ -9,6 +9,7 @@ describe("gatoCreateCommand", () => {
         gatoBin: "/g.mjs",
         kitDir: "/k",
         projectDir: "/w/acme-shop",
+        slug: "acme-shop",
         answers: {
           modules: ["uploads"],
           locales: ["pl", "en"],
@@ -31,6 +32,7 @@ describe("gatoCreateCommand", () => {
         "--locales=pl,en",
         "--default-locale=pl",
         "--title=Acme Shop",
+        "--name=acme-shop",
         "--admin-email=a@b.co",
         "--cli-source=/c.tgz",
         "--source=/k",
@@ -45,6 +47,7 @@ describe("gatoCreateCommand", () => {
         gatoBin: "/g.mjs",
         kitDir: "/k",
         projectDir: "/w/acme-shop",
+        slug: "acme-shop",
         answers: {
           modules: [],
           locales: ["pl"],
@@ -67,6 +70,7 @@ describe("gatoCreateCommand", () => {
         "--locales=pl",
         "--default-locale=pl",
         "--title=Acme Shop",
+        "--name=acme-shop",
         "--source=/k",
       ],
     });
@@ -78,6 +82,7 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/g.mjs",
       kitDir: "/k",
       projectDir: "/w/acme-shop",
+      slug: "acme-shop",
       answers: {
         modules: ["demo", "needs-demo", "uploads"],
         locales: ["pl"],
@@ -98,6 +103,7 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/g.mjs",
       kitDir: "/k",
       projectDir: "/w/app",
+      slug: "app",
       answers: {
         modules: [],
         locales: ["pl"],
@@ -119,6 +125,7 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/nm/gato-cli/dist/gato.mjs",
       kitDir: "/k",
       projectDir: "/w/app",
+      slug: "app",
       answers: {
         modules: [],
         locales: ["pl"],
@@ -137,6 +144,7 @@ describe("gatoCreateCommand", () => {
       gatoBin: "/g.mjs",
       kitDir: "/k",
       projectDir: "/w/app",
+      slug: "app",
       answers: {
         modules: [],
         locales: ["en", "pl", "cs"],
@@ -151,5 +159,38 @@ describe("gatoCreateCommand", () => {
     expect(
       args.filter((arg) => arg.startsWith("--default-locale")),
     ).toHaveLength(1);
+  });
+
+  it("passes the slug as --name= right after --title=, also when the folder has another name", () => {
+    const { args } = gatoCreateCommand({
+      nodePath: "/n",
+      gatoBin: "/g.mjs",
+      kitDir: "/k",
+      projectDir: "/w/acme/frontend",
+      slug: "acme-portal",
+      answers: {
+        modules: [],
+        locales: ["en"],
+        defaultLocale: "en",
+        title: "Acme",
+        adminEmail: "a@b.co",
+      },
+      cliSource: null,
+    });
+    expect(args).toEqual([
+      "/g.mjs",
+      "create",
+      "/w/acme/frontend",
+      "--yes",
+      "--no-install",
+      "--no-git",
+      "--modules=",
+      "--locales=en",
+      "--default-locale=en",
+      "--title=Acme",
+      "--name=acme-portal",
+      "--admin-email=a@b.co",
+      "--source=/k",
+    ]);
   });
 });

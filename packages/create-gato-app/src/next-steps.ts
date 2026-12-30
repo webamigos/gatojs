@@ -1,6 +1,15 @@
 import { isAbsolute, relative } from "node:path";
+import type { IgnoredFiles } from "./ignored-files.js";
 
 export type OwnDatabase = "none" | "configured" | "unconfigured";
+
+export type RepositoryOutcome = {
+  root: string;
+  prefix: string;
+  subfolder: "done" | "failed" | "unsupported";
+  gitHooks: boolean;
+  ignored: IgnoredFiles | null;
+};
 
 export type Outcome = {
   dir: string;
@@ -17,6 +26,7 @@ export type Outcome = {
   appUrl: string;
   mailpitUrl: string | null;
   hasJobs: boolean;
+  repository: RepositoryOutcome | null;
 };
 
 const SAFE_WORD = /^[A-Za-z0-9_./@%+=:,-]+$/;
@@ -96,6 +106,44 @@ function databaseSteps(outcome: Outcome, platform: NodeJS.Platform): string[] {
     : [start];
 }
 
+function ignoredFilesStep({ count, path, rule }: IgnoredFiles): string {
+  const files =
+    count === 1
+      ? "1 file of the project is"
+      : `${count} files of the project are`;
+  return `${files} ignored by git, for example ${path} (${rule}). Change that rule before you commit, or the project is incomplete for everybody else.`;
+}
+
+function repositorySteps({
+  root,
+  prefix,
+  subfolder,
+  gitHooks,
+  ignored,
+}: RepositoryOutcome): string[] {
+  const steps: string[] = [];
+  if (subfolder === "failed") {
+    steps.push("npx gato subfolder");
+  }
+  if (ignored !== null) {
+    steps.push(ignoredFilesStep(ignored));
+  }
+  steps.push(
+    `The project is in ${prefix}/ of the repository at ${root}. Review and commit it there.`,
+  );
+  if (subfolder === "done") {
+    steps.push(
+      `Agent sessions started in ${root} need the hooks of the project: npx gato subfolder prints them for ${root}/.claude/settings.json.`,
+    );
+  }
+  if (gitHooks) {
+    steps.push(
+      `The git hooks of the project now run for every commit in ${root}. To turn them off: git config --unset core.hooksPath.`,
+    );
+  }
+  return steps;
+}
+
 export function nextSteps(
   outcome: Outcome,
   platform: NodeJS.Platform = process.platform,
@@ -113,7 +161,9 @@ export function nextSteps(
   if (!outcome.migrated) {
     steps.push("npx prisma migrate dev --name init");
   }
-  if (outcome.git && !outcome.committed) {
+  if (outcome.repository !== null) {
+    steps.push(...repositorySteps(outcome.repository));
+  } else if (outcome.git && !outcome.committed) {
     steps.push(platform === "win32" ? MANUAL_COMMIT_WINDOWS : MANUAL_COMMIT);
   }
   if (!outcome.adminCreated) {

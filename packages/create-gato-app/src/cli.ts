@@ -1,7 +1,11 @@
 import { existsSync, readdirSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { parseCliArgs, USAGE, type CreateCliArgs } from "./args.js";
+import {
+  enclosingRepository,
+  type EnclosingRepository,
+} from "./enclosing-repository.js";
 import { formatRefusal, gatoFormatOf } from "./gato-format.js";
 import {
   fetchKitGatoJsonIfReadable,
@@ -16,11 +20,22 @@ import {
   nodeRangesFromPackageJson,
   readKitPackageJson,
 } from "./source-engines.js";
+import { isAtLeast } from "./source-version.js";
 import { checkNodeVersion } from "./node-version.js";
-import { assertProjectName, projectNameProblem } from "./project-name.js";
-import { CancelledError, type Prompter } from "./questions.js";
+import {
+  assertName,
+  assertProjectName,
+  projectNameProblem,
+  suggestProjectName,
+} from "./project-name.js";
+import { askProjectName, CancelledError, type Prompter } from "./questions.js";
 import { InterruptedError, type Ui } from "./ui.js";
-import { INTERRUPTED_EXIT_CODE, runWizard } from "./wizard.js";
+import {
+  INTERRUPTED_EXIT_CODE,
+  runWizard,
+  spawnQuiet,
+  type WizardProject,
+} from "./wizard.js";
 
 export type CliDeps = {
   platform: NodeJS.Platform;
@@ -29,6 +44,7 @@ export type CliDeps = {
   gatoBin: string;
   env: Record<string, string | undefined>;
   cwd: string;
+  homeDir: string;
   packageVersion: string;
   fetch: FetchLike;
   spawn: Spawn;
@@ -50,7 +66,6 @@ const NO_TERMINAL =
   "No terminal for questions: pass --yes to accept defaults (and flags such as --modules or --admin-email for the rest).";
 const LAST_KIT_CREATOR = "0.3.19";
 const FIRST_GATO_VERSION = "0.60.0";
-const FIRST_GATO_MINOR = 60;
 const CANCELLED =
   "Cancelled. Nothing was created. Run npx create-gato-app again to start over.";
 const STOPPED = "Stopped. Nothing was created.";
@@ -106,13 +121,8 @@ function refusalFor(version: string): StopError {
   );
 }
 
-function isBeforeFirstGatoRelease(version: string): boolean {
-  const [major, minor] = version.split(".").map(Number) as [number, number];
-  return major === 0 && minor < FIRST_GATO_MINOR;
-}
-
 function assertSupportedGatoVersion(version: string | null): void {
-  if (version !== null && isBeforeFirstGatoRelease(version)) {
+  if (version !== null && !isAtLeast(version, FIRST_GATO_VERSION)) {
     throw refusalFor(version);
   }
 }
@@ -188,9 +198,13 @@ function directoryOf(answer: string): string {
   return answer.trim() || DEFAULT_PROJECT_DIRECTORY;
 }
 
-function directoryProblem(cwd: string, answer: string): string | undefined {
+function directoryProblem(
+  cwd: string,
+  answer: string,
+  name: string | null,
+): string | undefined {
   const target = directoryOf(answer);
-  const nameProblem = projectNameProblem(cwd, target);
+  const nameProblem = projectNameProblem(cwd, target, name);
   if (nameProblem !== null) {
     return nameProblem;
   }
@@ -213,7 +227,7 @@ async function targetOf(deps: CliDeps, args: CreateCliArgs): Promise<string> {
     message: "Project directory",
     defaultValue: DEFAULT_PROJECT_DIRECTORY,
     placeholder: DEFAULT_PROJECT_DIRECTORY,
-    validate: (value) => directoryProblem(deps.cwd, value),
+    validate: (value) => directoryProblem(deps.cwd, value, args.name),
   });
   return directoryOf(answer);
 }
@@ -224,6 +238,7 @@ async function downloadAndRun(
   projectDir: string,
   token: string | null,
   createdByRun: boolean,
+  project: WizardProject,
 ): Promise<number> {
   const version = await resolveKitVersion({
     requested: args.gatoVersion,
@@ -254,7 +269,14 @@ async function downloadAndRun(
       }),
     );
     await assertGatoLayout(kitDir, version);
-    return await runWizard(deps, args, kitDir, projectDir, createdByRun);
+    return await runWizard(
+      deps,
+      args,
+      kitDir,
+      projectDir,
+      createdByRun,
+      project,
+    );
   } finally {
     await deps.removeDir(workDir);
   }
@@ -265,21 +287,64 @@ async function createFromDownload(
   args: ProjectArgs,
   projectDir: string,
   createdByRun: boolean,
+  project: WizardProject,
 ): Promise<number> {
   const token = await resolveToken({
     env: deps.env,
     ghAuthToken: deps.ghAuthToken,
   });
   try {
-    return await downloadAndRun(deps, args, projectDir, token, createdByRun);
+    return await downloadAndRun(
+      deps,
+      args,
+      projectDir,
+      token,
+      createdByRun,
+      project,
+    );
   } catch (error) {
     if (!(error instanceof GitHubTokenRejectedError)) {
       throw error;
     }
     // WHY: the kit repository is public, so a stale or wrong token should not block the download.
     deps.error(TOKEN_RETRY_WARNING);
-    return await downloadAndRun(deps, args, projectDir, null, createdByRun);
+    return await downloadAndRun(
+      deps,
+      args,
+      projectDir,
+      null,
+      createdByRun,
+      project,
+    );
   }
+}
+
+function repositoryAround(
+  deps: CliDeps,
+  projectDir: string,
+): Promise<EnclosingRepository | null> {
+  return enclosingRepository({
+    projectDir,
+    homeDir: deps.homeDir,
+    runGit: (args, cwd) => spawnQuiet(deps, cwd, "git", args),
+  });
+}
+
+function nameFrom(repository: EnclosingRepository | null): string | null {
+  return repository === null ? null : suggestProjectName(repository.name);
+}
+
+async function slugOf(
+  deps: CliDeps,
+  args: CreateCliArgs,
+  repository: EnclosingRepository | null,
+  suggested: string,
+): Promise<string> {
+  if (repository === null || args.name !== null || args.yes) {
+    return suggested;
+  }
+  deps.ui.intro(INTRO);
+  return askProjectName(deps.prompter, suggested);
 }
 
 async function create(
@@ -288,26 +353,35 @@ async function create(
 ): Promise<number> {
   const deps: CliDeps = { ...runDeps, ui: withSingleIntro(runDeps.ui) };
   assertSupportedGatoVersion(parsedArgs.gatoVersion);
+  if (parsedArgs.name !== null) {
+    assertName(parsedArgs.name);
+  }
   const args: ProjectArgs = {
     ...parsedArgs,
     target: await targetOf(deps, parsedArgs),
   };
-  assertProjectName(deps.cwd, args.target);
   const projectDir = resolve(deps.cwd, args.target);
+  const repository = args.git ? await repositoryAround(deps, projectDir) : null;
+  const name = args.name ?? nameFrom(repository);
+  assertProjectName(deps.cwd, args.target, name);
   const createdByRun = !existsSync(projectDir);
   await assertEmptyTarget(projectDir);
   if (!args.yes && !deps.interactive) {
     throw new StopError(NO_TERMINAL);
   }
+  const project: WizardProject = {
+    slug: await slugOf(deps, args, repository, name ?? basename(projectDir)),
+    repository,
+  };
   if (args.source === null) {
-    return createFromDownload(deps, args, projectDir, createdByRun);
+    return createFromDownload(deps, args, projectDir, createdByRun, project);
   }
   const kitDir = resolve(deps.cwd, args.source);
   checkNode(deps, args, await readKitPackageJson(kitDir));
   assertSupportedFormat(deps, args, null, await localGatoJson(kitDir));
   await assertGatoLayout(kitDir, null);
   deps.ui.intro(INTRO);
-  return runWizard(deps, args, kitDir, projectDir, createdByRun);
+  return runWizard(deps, args, kitDir, projectDir, createdByRun, project);
 }
 
 export async function run(argv: string[], deps: CliDeps): Promise<number> {

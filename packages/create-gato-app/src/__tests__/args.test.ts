@@ -10,6 +10,7 @@ const DEFAULTS: CreateCliArgs = {
   locales: null,
   defaultLocale: null,
   title: null,
+  name: null,
   adminEmail: null,
   yes: false,
   setup: false,
@@ -946,6 +947,7 @@ describe("USAGE", () => {
       "--locales",
       "--default-locale",
       "--title",
+      "--name",
       "--admin-email",
       "--yes",
       "--setup",
@@ -1516,5 +1518,36 @@ describe("parseCliArgs: --database-url with characters that need percent-encodin
       database: "own",
       databaseUrl: "postgresql://us%24er@h/app",
     });
+  });
+});
+
+describe("parseCliArgs: --name", () => {
+  it.each([
+    [["my-app", "--name", "acme-portal"]],
+    [["my-app", "--name=acme-portal"]],
+    [["--name", "acme-portal", "my-app"]],
+  ])("%j sets the name and keeps the directory", (argv) => {
+    expect(parseCliArgs(argv)).toStrictEqual({
+      ...DEFAULTS,
+      name: "acme-portal",
+    });
+  });
+
+  it.each([
+    [["my-app", "--name"]],
+    [["my-app", "--name="]],
+    [["my-app", "--name", ""]],
+    [["my-app", "--name", "--yes"]],
+  ])("%j needs a value", (argv) => {
+    expect(() => parseCliArgs(argv)).toThrow(new Error("--name needs a value"));
+  });
+
+  it("USAGE describes --name right after --title", () => {
+    const lines = USAGE.split("\n");
+    const title = lines.indexOf("  --title <text>               display name");
+    expect(title).toBeGreaterThan(-1);
+    expect(lines[title + 1]).toBe(
+      "  --name <slug>                project name when it differs from the folder (package.json, Docker, database)",
+    );
   });
 });

@@ -1,8 +1,13 @@
 import { chmod, readdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join, relative } from "node:path";
 import type { CreateCliArgs } from "./args.js";
 import type { CliDeps } from "./cli.js";
 import { gatoCreateCommand } from "./delegate.js";
+import {
+  pathFrom,
+  realPathOf,
+  type EnclosingRepository,
+} from "./enclosing-repository.js";
 import {
   envEntries,
   randomSuffix,
@@ -10,14 +15,17 @@ import {
   SUFFIX_LENGTH,
   wizardEnvValues,
 } from "./env-file.js";
+import { ignoredByRepository, type IgnoredFiles } from "./ignored-files.js";
 import type { SpawnResult } from "./source-download.js";
 import { readSourceModules } from "./source-modules.js";
+import { isAtLeast } from "./source-version.js";
 import {
   displayDir,
   nextSteps,
   shellQuote,
   type Outcome,
   type OwnDatabase,
+  type RepositoryOutcome,
 } from "./next-steps.js";
 import { untranslatedLocalesNote } from "./locale-code.js";
 import { settlePorts } from "./project-ports.js";
@@ -33,12 +41,24 @@ const S3_PROFILE = "s3";
 const DEFAULT_APP_URL = "http://localhost:3000";
 const DEFAULT_MAILPIT_UI_PORT = "8025";
 const JOBS_MODULE = "jobs";
+const SUBFOLDER_VERSION = "0.161.0";
+const REPORTED_BY_SUBFOLDER = /^(Skipped|Git hooks) /;
+const GIT_CONFIG_NOT_SET = 1;
 export const INTERRUPTED_EXIT_CODE = 130;
+
+export type WizardProject = {
+  slug: string;
+  repository: EnclosingRepository | null;
+};
 
 type Context = {
   deps: CliDeps;
   projectDir: string;
+  project: WizardProject;
+  createdByRun: boolean;
   dockerStarted: boolean;
+  projectComplete: boolean;
+  hooksPathUnsetBeforeInstall: boolean;
 };
 
 function tail(result: SpawnResult): string {
@@ -46,7 +66,7 @@ function tail(result: SpawnResult): string {
   return output.split("\n").slice(-OUTPUT_TAIL_LINES).join("\n");
 }
 
-async function spawnQuiet(
+export async function spawnQuiet(
   deps: CliDeps,
   cwd: string,
   command: string,
@@ -99,6 +119,7 @@ async function assemble(
     gatoBin: deps.gatoBin,
     kitDir,
     projectDir,
+    slug: context.project.slug,
     answers,
     cliSource: args.cliSource,
   });
@@ -127,7 +148,7 @@ async function writeWizardEnv(
     existing,
     wizardEnvValues({
       existing,
-      slug: basename(context.projectDir),
+      slug: context.project.slug,
       suffix: randomSuffix(context.deps.randomBytes(SUFFIX_LENGTH)),
       storage: answers.storage,
       mail: answers.mail,
@@ -193,7 +214,23 @@ async function startDocker(
   return true;
 }
 
+function readHooksPath(
+  deps: CliDeps,
+  repository: EnclosingRepository,
+): Promise<SpawnResult> {
+  return spawnQuiet(deps, repository.root, "git", [
+    "config",
+    "--local",
+    "core.hooksPath",
+  ]);
+}
+
 async function install(context: Context): Promise<boolean> {
+  const { repository } = context.project;
+  if (repository !== null) {
+    const { code } = await readHooksPath(context.deps, repository);
+    context.hooksPathUnsetBeforeInstall = code === GIT_CONFIG_NOT_SET;
+  }
   const result = await context.deps.ui.task(
     "Installing dependencies (npm install)",
     () => runQuiet(context, "npm", ["install"]),
@@ -328,6 +365,86 @@ async function commit(context: Context, version: string): Promise<boolean> {
   return true;
 }
 
+async function removeProject({
+  deps,
+  projectDir,
+  createdByRun,
+}: Context): Promise<void> {
+  if (createdByRun) {
+    await deps.removeDir(projectDir);
+    return;
+  }
+  for (const name of await readdir(projectDir)) {
+    await deps.removeDir(join(projectDir, name));
+  }
+}
+
+async function assertOwnPackage(context: Context): Promise<void> {
+  const { projectDir } = context;
+  const result = await runQuiet(context, "npm", ["prefix"]);
+  const npmDir = result.stdout.trim();
+  if (result.code !== 0 || npmDir === "") {
+    return;
+  }
+  const path = pathFrom(await realPathOf(npmDir), await realPathOf(projectDir));
+  if (path === "") {
+    return;
+  }
+  await removeProject(context);
+  throw new Error(
+    `npm treats ${path} as a workspace of ${npmDir}, and a GatoJS project needs its own package-lock.json. Add "!${path}" to workspaces in ${npmDir}/package.json, then run create-gato-app again.`,
+  );
+}
+
+async function ignoredFiles(
+  { deps, projectDir }: Context,
+  repository: EnclosingRepository,
+): Promise<IgnoredFiles | null> {
+  const entries = await readdir(projectDir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return ignoredByRepository({
+    repository,
+    files: entries
+      .filter((entry) => !entry.isDirectory())
+      .map((entry) => relative(projectDir, join(entry.parentPath, entry.name))),
+    runGit: (args, cwd) => spawnQuiet(deps, cwd, "git", args),
+  });
+}
+
+async function connectToRepository(
+  context: Context,
+  version: string,
+): Promise<Pick<RepositoryOutcome, "subfolder" | "gitHooks">> {
+  const { deps } = context;
+  if (!isAtLeast(version, SUBFOLDER_VERSION)) {
+    deps.ui.warn(
+      `GatoJS ${version} cannot run its workflows from a subfolder. Update to ${SUBFOLDER_VERSION} or newer, then run npx gato subfolder.`,
+    );
+    return { subfolder: "unsupported", gitHooks: false };
+  }
+  context.projectComplete = true;
+  const result = await deps.ui.task(
+    "Connecting the project to its repository (gato subfolder)",
+    () => runQuiet(context, deps.nodePath, [deps.gatoBin, "subfolder"]),
+  );
+  if (result.code !== 0) {
+    deps.ui.warn(
+      `gato subfolder failed (${tail(result) || `exit ${result.code}`}); run npx gato subfolder in the project.`,
+    );
+    return { subfolder: "failed", gitHooks: false };
+  }
+  const reported = result.stdout
+    .split("\n")
+    .filter((line) => REPORTED_BY_SUBFOLDER.test(line));
+  reported.forEach((line) => deps.ui.warn(line));
+  return {
+    subfolder: "done",
+    gitHooks: !reported.some((line) => line.startsWith("Git hooks ")),
+  };
+}
+
 async function readStateFile(
   projectDir: string,
   path: string,
@@ -387,11 +504,12 @@ async function setUp(
   kitDir: string,
 ): Promise<number> {
   const { deps, projectDir } = context;
+  const { repository } = context.project;
   const dockerAvailable = await checkDockerBeforeQuestions(deps, args);
   const shippedLocales = await readShippedLocales(kitDir);
   const answers = await collectAnswers({
     args,
-    slug: basename(projectDir),
+    slug: context.project.slug,
     modules: await readSourceModules(kitDir),
     shippedLocales,
     prompter: deps.prompter,
@@ -402,12 +520,17 @@ async function setUp(
     deps.ui.info(localesNote);
   }
   await assemble(context, args, kitDir, answers);
+  let ignored: IgnoredFiles | null = null;
+  if (repository !== null) {
+    await assertOwnPackage(context);
+    ignored = await ignoredFiles(context, repository);
+  }
   const envText = await writeWizardEnv(context, answers);
   const version = await gatoVersionOf(projectDir);
   const profiles = profilesFor(answers);
   const outcome: Outcome = {
     dir: displayDir(deps.cwd, projectDir),
-    git: args.git,
+    git: args.git && repository === null,
     installed: false,
     committed: false,
     dockerUp: false,
@@ -420,6 +543,7 @@ async function setUp(
     appUrl: DEFAULT_APP_URL,
     mailpitUrl: null,
     hasJobs: hasJobs(answers),
+    repository: null,
   };
   const ownDatabase = answers.database.kind === "own";
   if (jobsWithoutRedis(answers)) {
@@ -440,7 +564,7 @@ async function setUp(
     outcome.dockerUp = await startDocker(context, profiles);
     failed = !outcome.dockerUp;
   }
-  if (args.git) {
+  if (outcome.git) {
     const init = await runQuiet(context, "git", ["init", "-q"]);
     if (init.code !== 0) {
       deps.ui.warn(
@@ -475,6 +599,16 @@ async function setUp(
   if (outcome.git && outcome.installed) {
     outcome.committed = await commit(context, version);
   }
+  if (repository !== null) {
+    const { subfolder, gitHooks } = await connectToRepository(context, version);
+    outcome.repository = {
+      root: repository.root,
+      prefix: repository.prefix,
+      subfolder,
+      gitHooks: gitHooks && outcome.installed,
+      ignored,
+    };
+  }
   const projectEnv = { ...(await readProjectEnv(context)), ...deps.env };
   outcome.appUrl = projectEnv.APP_URL || DEFAULT_APP_URL;
   if (outcome.dockerUp && usesLocalMailpit(answers)) {
@@ -489,15 +623,36 @@ const DOCKER_HINT =
   " Its Docker services may be running: stop them with docker compose down -v in that directory.";
 
 function keptMessage(context: Context): string {
-  const base = `Stopped. The partly created project is in ${displayDir(context.deps.cwd, context.projectDir)}; delete it before running create-gato-app again.`;
+  const dir = displayDir(context.deps.cwd, context.projectDir);
+  const base = context.projectComplete
+    ? `Stopped. The project in ${dir} is complete, but it may not be connected to its repository. Run npx gato subfolder there.`
+    : `Stopped. The partly created project is in ${dir}; delete it before running create-gato-app again.`;
   return context.dockerStarted ? `${base}${DOCKER_HINT}` : base;
 }
 
-async function interruptedMessage(
-  context: Context,
-  createdByRun: boolean,
-): Promise<string> {
-  if (!createdByRun || context.dockerStarted) {
+async function removeGitHooks(context: Context): Promise<void> {
+  const { deps, hooksPathUnsetBeforeInstall } = context;
+  const { repository } = context.project;
+  if (repository === null || !hooksPathUnsetBeforeInstall) {
+    return;
+  }
+  const { stdout } = await readHooksPath(deps, repository);
+  if (stdout.trim() === `${repository.prefix}/.husky/_`) {
+    await spawnQuiet(deps, repository.root, "git", [
+      "config",
+      "--local",
+      "--unset",
+      "core.hooksPath",
+    ]);
+  }
+}
+
+async function interruptedMessage(context: Context): Promise<string> {
+  if (
+    !context.createdByRun ||
+    context.dockerStarted ||
+    context.projectComplete
+  ) {
     return keptMessage(context);
   }
   try {
@@ -505,6 +660,7 @@ async function interruptedMessage(
   } catch {
     return keptMessage(context);
   }
+  await removeGitHooks(context);
   return `Stopped. Removed the partly created ${displayDir(context.deps.cwd, context.projectDir)}.`;
 }
 
@@ -514,15 +670,24 @@ export async function runWizard(
   kitDir: string,
   projectDir: string,
   createdByRun: boolean,
+  project: WizardProject,
 ): Promise<number> {
-  const context: Context = { deps, projectDir, dockerStarted: false };
+  const context: Context = {
+    deps,
+    projectDir,
+    project,
+    createdByRun,
+    dockerStarted: false,
+    projectComplete: false,
+    hooksPathUnsetBeforeInstall: false,
+  };
   try {
     return await setUp(context, args, kitDir);
   } catch (error) {
     if (!(error instanceof InterruptedError)) {
       throw error;
     }
-    deps.error(await interruptedMessage(context, createdByRun));
+    deps.error(await interruptedMessage(context));
     return INTERRUPTED_EXIT_CODE;
   }
 }

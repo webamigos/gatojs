@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CreateCliArgs } from "../args.js";
 import type { KitModule } from "../source-modules.js";
 import {
+  askProjectName,
   CancelledError,
   collectAnswers,
   displayName,
@@ -55,6 +56,7 @@ const BASE: CreateCliArgs = {
   locales: null,
   defaultLocale: null,
   title: null,
+  name: null,
   adminEmail: null,
   yes: false,
   setup: false,
@@ -2780,5 +2782,74 @@ describe("collectAnswers: without Docker", () => {
         dockerAvailable: true,
       }),
     ).resolves.toMatchObject({ database: { kind: "docker" }, setup: true });
+  });
+});
+
+describe("askProjectName", () => {
+  const RULE =
+    "use lowercase letters, digits and hyphens, start with a letter, 2-50 characters";
+
+  it("asks Project name with the suggestion as the default and returns the answer", async () => {
+    const { prompter, calls } = scriptedPrompter([
+      { method: "text", answer: "acme-portal" },
+    ]);
+    await expect(askProjectName(prompter, "acme")).resolves.toBe("acme-portal");
+    expect(calls).toEqual([
+      {
+        method: "text",
+        input: {
+          message: "Project name",
+          defaultValue: "acme",
+          placeholder: "acme",
+          validate: expect.any(Function),
+        },
+      },
+    ]);
+  });
+
+  it("an empty answer gives the suggestion", async () => {
+    const { prompter } = scriptedPrompter([{ method: "text", answer: "" }]);
+    await expect(askProjectName(prompter, "acme")).resolves.toBe("acme");
+  });
+
+  it.each([
+    [" acme-portal ", "acme-portal"],
+    ["  ", "acme"],
+  ])(
+    "the answer %j gives %s and passes the validation",
+    async (answer, name) => {
+      const { prompter, calls } = scriptedPrompter([
+        { method: "text", answer },
+      ]);
+      await expect(askProjectName(prompter, "acme")).resolves.toBe(name);
+      const validate = validatorOf(callFor(calls, "Project name"));
+      expect(validate(answer)).toBeUndefined();
+    },
+  );
+
+  it("validates the answer with the project-name rule and accepts the empty default", async () => {
+    const { prompter, calls } = scriptedPrompter([
+      { method: "text", answer: "acme-portal" },
+    ]);
+    await askProjectName(prompter, "acme");
+    const validate = validatorOf(callFor(calls, "Project name"));
+    expect(validate("Bad_Name")).toBe(
+      `Project name "Bad_Name": ${RULE}\nTry: bad-name`,
+    );
+    expect(validate("a")).toBe(`Project name "a": ${RULE}`);
+    expect(validate("apps/web")).toBe(
+      `Project name "apps/web": ${RULE}\nTry: apps-web`,
+    );
+    expect(validate("acme-portal")).toBeUndefined();
+    expect(validate("")).toBeUndefined();
+  });
+
+  it("passes a cancelled prompt on", async () => {
+    const { prompter } = scriptedPrompter([
+      { method: "text", answer: new CancelledError() },
+    ]);
+    await expect(askProjectName(prompter, "acme")).rejects.toBeInstanceOf(
+      CancelledError,
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { realpathSync } from "node:fs";
+import { readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -11,6 +11,10 @@ export function huskyInvocation(prefix, toplevel) {
   return { cwd: toplevel, args: [`${prefix}.husky`] };
 }
 
+export function ownGitHooks(names) {
+  return names.some((name) => !name.endsWith(".sample"));
+}
+
 function gitRevParse(flag) {
   const result = spawnSync("git", ["rev-parse", flag], { encoding: "utf8" });
   if (result.error || result.status !== 0) {
@@ -19,14 +23,34 @@ function gitRevParse(flag) {
   return result.stdout.replace(/\r?\n$/, "");
 }
 
-function configuredHooksPath() {
-  const result = spawnSync("git", ["config", "--local", "core.hooksPath"], {
+function configuredHooksPath(...scope) {
+  const result = spawnSync("git", ["config", ...scope, "core.hooksPath"], {
     encoding: "utf8",
   });
   if (result.error || result.status !== 0) {
     return null;
   }
   return result.stdout.replace(/\r?\n$/, "");
+}
+
+function filesIn(folder) {
+  try {
+    return readdirSync(folder);
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+function folderOfOwnHooks() {
+  const commonDir = gitRevParse("--git-common-dir");
+  if (commonDir === null) {
+    return null;
+  }
+  const folder = path.resolve(commonDir, "hooks");
+  return ownGitHooks(filesIn(folder)) ? folder : null;
 }
 
 function huskyBin() {
@@ -48,10 +72,26 @@ function main() {
     process.stdout.write("No git repository: git hooks are not installed.\n");
     return 0;
   }
-  const hooksPath = configuredHooksPath();
+  const hooksPath = configuredHooksPath("--local");
   if (hooksPath !== null && hooksPath !== `${prefix}.husky/_`) {
     process.stdout.write(
       `core.hooksPath is already set to ${JSON.stringify(hooksPath)}; git hooks are not installed. Unset it (git config --unset core.hooksPath) to let GatoJS install them.\n`,
+    );
+    return 0;
+  }
+  const outsideHooksPath =
+    prefix !== "" && hooksPath === null ? configuredHooksPath() : null;
+  if (outsideHooksPath !== null) {
+    process.stdout.write(
+      `core.hooksPath is set to ${JSON.stringify(outsideHooksPath)} outside this repository; git hooks of GatoJS are not installed.\n`,
+    );
+    return 0;
+  }
+  const ownHooks =
+    prefix !== "" && hooksPath === null ? folderOfOwnHooks() : null;
+  if (ownHooks !== null) {
+    process.stdout.write(
+      `The repository has its own git hooks in ${ownHooks}; git hooks of GatoJS are not installed. Remove them and run npm run prepare to install the GatoJS hooks.\n`,
     );
     return 0;
   }

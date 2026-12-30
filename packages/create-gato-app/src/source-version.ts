@@ -23,6 +23,13 @@ function isGreater(a: Version, b: Version): boolean {
   return false;
 }
 
+export function isAtLeast(version: string, minimum: string): boolean {
+  const given = version.split(/[.-]/).map(Number);
+  const wanted = minimum.split(".").map(Number);
+  const index = wanted.findIndex((part, place) => part !== given[place]);
+  return index === -1 || (given[index] as number) > (wanted[index] as number);
+}
+
 export function highestSemverTag(tagNames: string[]): string | null {
   let highest: Version | null = null;
   for (const name of tagNames) {

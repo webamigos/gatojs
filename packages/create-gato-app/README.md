@@ -27,7 +27,7 @@ The order follows the rule "refuse before anything is written":
 1. **Checks the flags, the directory and the project name** (asked for when `<dir>` is missing, see above). The
    last segment of `<dir>` becomes the project
    name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters; a wrong name gets a
-   suggestion such as `Try: my-app`); the directory must be missing or empty. `--title` and `--admin-email` are validated here.
+   suggestion such as `Try: my-app`), unless `--name` gives another one; the directory must be missing or empty. `--title` and `--admin-email` are validated here.
 2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the latest release of `webamigos/gatojs` in one GitHub API
    call, `releases/latest`; without a release or with a release tag that is not `v<x.y.z>`, the highest `v<x.y.z>` tag) and
    **checks Node** against that version's `engines.node`, read from GitHub before the download. The refusal says
@@ -89,6 +89,8 @@ The order follows the rule "refuse before anything is written":
    generated password is printed once, so without a terminal the wizard skips `admin:create` with an info line,
    unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
+   In an existing repository there is no `git init` and no commit; see
+   [Inside an existing repository](#inside-an-existing-repository).
 10. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
    and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
     password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
@@ -106,11 +108,47 @@ project is written (the directory question, the download) it prints `Stopped. No
 directory and has not started Docker, it removes the directory and prints `Stopped. Removed the partly created <dir>.`;
 otherwise (the directory existed before, Docker was started or the removal failed) it keeps the directory and prints
 `Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`, plus a hint to run
-`docker compose down -v` there when Docker was started.
+`docker compose down -v` there when Docker was started. In an existing repository, Ctrl+C during the last step
+(`gato subfolder`) keeps the directory and tells you to run `npx gato subfolder` there.
 
 `--skip-install` writes the files and completes `package-lock.json` with `npm install --package-lock-only`, so `npm ci`
 works at once. This needs the npm registry; when it fails, the wizard warns, asks you to run `npm install` and still
 exits with 0. There is no `node_modules`, Docker, migration or first commit: the commit is left to you. `git init` still runs.
+
+## Inside an existing repository
+
+When the target is in a git repository (for example `frontend/` next to `backend/`), the project becomes a part of it:
+
+- **No `git init` and no commit:** you review and commit the files in your repository.
+- **The project name** comes from the repository's folder (`acme/frontend` gives `acme`; a linked worktree uses the main
+  checkout); the wizard asks for it, and `--name` sets it. When that gives no valid name, the target's folder does.
+- **Workflows:** at the end it runs `gato subfolder`, which copies the project's workflows to
+  `.github/workflows/gato-*.yml` in the repository root, and shows as warnings the files it skipped. When it fails, the
+  wizard warns and the next steps contain `npx gato subfolder`. GatoJS versions before 0.161.0 cannot do this: the wizard
+  warns and skips it.
+- **Git hooks:** `npm install` sets `core.hooksPath` of the repository to the project's hooks, so they run for every
+  commit in the repository; the next steps say so and how to turn them off (`git config --unset core.hooksPath`). A
+  repository that already sets `core.hooksPath` (also in your global git config) or has its own files in `.git/hooks`
+  keeps its hooks (with a GatoJS version whose core is 0.113.2 or newer), and the wizard warns that the project's are
+  not installed. Ctrl+C that removes the project also removes the `core.hooksPath` that this run set; a value from
+  before `npm install` stays.
+- **Ignored files:** when a rule of the repository (such as `lib/` in the root `.gitignore`) hides files of the project,
+  the next steps give their number, an example and the rule. Change it before you commit.
+- **npm workspaces:** when npm treats the target as a workspace of the repository (`"workspaces": ["apps/*"]`), the
+  wizard stops with exit code 1 before it installs anything, because a GatoJS project needs its own
+  `package-lock.json`. It removes the files it wrote; an empty folder that you made before stays. Add for example
+  `"!apps/web"` to `workspaces` and run it again.
+- **Agent sessions:** the next steps name the command that prints the hooks for sessions started in the repository root.
+
+The project still gets its own repository when the enclosing one is your home folder or ignores the target.
+`--no-git` skips the lookup: no `git init`, no commit and no workflows in the repository root.
+
+Known limits:
+
+- When git fails on the existing `.git` (for example a folder of another owner), the project gets its own repository.
+- `--no-git` does not stop `npm install` from installing the git hooks.
+- Two projects in one repository share the names of the root workflows, so the second one gets none; a warning
+  `Skipped …` names each file.
 
 ## Flags
 
@@ -120,6 +158,7 @@ exits with 0. There is no `node_modules`, Docker, migration or first commit: the
 | `--locales <codes>`                            | App languages, for example `en,pl,de` (default `en`).                                                                                                                                      |
 | `--default-locale <code>`                      | The default language (default: the first of `--locales`).                                                                                                                                  |
 | `--title <text>`                               | Display name (1-60 characters, no quotes, backslashes, `<`, `>`, `$`, backticks).                                                                                                          |
+| `--name <slug>`                                | Project name when it differs from the folder (`package.json`, Docker, the database). The folder may then have any name.                                                                    |
 | `--admin-email <email>`                        | First admin's email.                                                                                                                                                                       |
 | `--storage local\|s3`                          | File storage when `uploads` is chosen.                                                                                                                                                     |
 | `--s3-endpoint <url>`                          | S3 endpoint (default `http://localhost:9000`, local MinIO).                                                                                                                                |
@@ -156,6 +195,7 @@ npx create-gato-app@latest my-app --yes --mail-provider smtp --smtp-host smtp.ex
   --smtp-user app --smtp-pass …
 npx create-gato-app@latest my-app --yes --database own \
   --database-url postgresql://postgres:postgres@localhost:5432/my_app
+npx create-gato-app@latest frontend --name acme-portal
 npx create-gato-app@latest my-app --source ../gatojs --yes --skip-install --no-git
 ```
 
@@ -203,7 +243,9 @@ SMOKE_INSTALL=1 bash packages/create-gato-app/scripts/smoke-pack.sh "$PWD"
 The smoke script packs `gato-cli` and `create-gato-app`, installs both tarballs into an empty prefix, creates projects
 from this checkout (with and without `--cli-source <gato-cli tarball>`), and checks versions, the `gato-cli` tarball's
 file list, the exact pin, generated secrets, `COMPOSE_PROJECT_NAME`, the storage answers and the mail answer in
-`.env`, and that ports set in the shell are saved in `.env` with their URLs. It also checks that `npm ci` accepts the lockfile of a `--skip-install` project (`npm ci --dry-run`). With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
+`.env`, and that ports set in the shell are saved in `.env` with their URLs. It also checks that `npm ci` accepts the lockfile of a `--skip-install` project (`npm ci --dry-run`), and that a project created inside an existing repository gets its
+workflows in the repository root, without its own `.git` or a new commit, that files hidden by the root `.gitignore` are
+named, that a second project gets the `Skipped` warning, and that a home folder does not count as a repository. With `SMOKE_INSTALL=1` it also creates a project with `--mail-provider console` and checks its `.env` with
 `checkEnv` from `@gatojs/env` inside the project.
 `SMOKE_INSTALL=1` also lets the wizard install a project with `--skip-docker` (one commit, clean tree, next steps that start Docker), checks that the
 projects' `gato` is the packed one, and runs the wizard against a busy `DB_PORT` set in the shell environment. CI runs the same script in `.github/workflows/packages.yml`.

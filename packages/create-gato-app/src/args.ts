@@ -32,6 +32,7 @@ export type CreateCliArgs = {
   locales: string[] | null;
   defaultLocale: string | null;
   title: string | null;
+  name: string | null;
   adminEmail: string | null;
   yes: boolean;
   setup: boolean;
@@ -69,6 +70,7 @@ export const USAGE = [
   "  --locales <codes>            app locales, e.g. en,pl,de (default: en)",
   "  --default-locale <code>      default locale (default: the first of --locales)",
   "  --title <text>               display name",
+  "  --name <slug>                project name when it differs from the folder (package.json, Docker, database)",
   "  --admin-email <email>        first admin's email",
   "  --storage <local|s3>         file storage when a module that stores files is chosen",
   "  --s3-endpoint <url>          S3 endpoint (default http://localhost:9000, local MinIO)",
@@ -149,6 +151,7 @@ const OPTIONS = {
   locales: { type: "string" },
   "default-locale": { type: "string" },
   title: { type: "string" },
+  name: { type: "string" },
   "admin-email": { type: "string" },
   storage: { type: "string" },
   "s3-endpoint": { type: "string" },
@@ -520,6 +523,7 @@ export function parseCliArgs(argv: string[]): CliArgs {
     locales,
     defaultLocale: parseDefaultLocale(values["default-locale"], locales),
     title: parseTitle(values.title),
+    name: nonEmpty(values.name, "--name"),
     adminEmail: checked(
       values["admin-email"],
       "--admin-email",

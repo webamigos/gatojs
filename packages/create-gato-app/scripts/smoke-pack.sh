@@ -8,9 +8,12 @@ set -euo pipefail
 # The first project is created with free ports set in the shell: .env has to hold them, with the URLs that use them.
 # Without SMOKE_INSTALL it checks generated secrets, COMPOSE_PROJECT_NAME, storage and mail answers in .env,
 # and that npm ci accepts the lockfile of --skip-install projects (a dry run; the project with gato-cli from
-# the registry only when this version is published).
+# the registry only when this version is published). It also creates a project inside an existing repository: root
+# workflows, no nested repository, no new commit, files hidden by the repository's .gitignore, a second project, and a
+# home folder that is a repository.
 # SMOKE_INSTALL=1 lets the wizard install one project with --skip-docker (one clean commit, next steps that start Docker), checks the
-# projects' gato-cli, checks the .env of the default and the --mail-provider console projects with
+# projects' gato-cli, installs the project inside a repository (its git hooks become the repository's, unless the repository
+# has its own), checks the .env of the default and the --mail-provider console projects with
 # checkEnv, and runs the wizard against a busy DB_PORT set in the shell env (exit 1, port report, port not saved, no containers).
 
 kit_dir=$(cd "${1:?usage: smoke-pack.sh <gatojs-checkout>}" && pwd)
@@ -179,6 +182,79 @@ assert_env "$mail_app" MAIL_PROVIDER '^console$'
 assert_env "$mail_app" SMTP_URL '^$'
 [ "$(grep -c '^SMTP_URL=' "$mail_app/.env")" = "1" ] || fail "$mail_app/.env has more than one SMTP_URL line"
 assert_npm_ci "$mail_app"
+
+new_repository() {
+  mkdir -p "$1"
+  git -C "$1" init -q
+  git -C "$1" -c commit.gpgsign=false commit -q --no-verify --allow-empty -m "existing commit"
+}
+
+create_in_repository() {
+  "$creator" "$1" --source "$kit_dir" --yes --cli-source "$gato_tarball" "${@:2}" >"$work_dir/nested.log" 2>&1 ||
+    fail "create-gato-app failed in $1:"$'\n'"$(cat "$work_dir/nested.log")"
+}
+
+host_repo="$work_dir/acme"
+nested_app="$host_repo/frontend"
+new_repository "$host_repo"
+host_head=$(git -C "$host_repo" rev-parse HEAD)
+nested_flags=(--skip-install)
+if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
+  nested_flags=(--skip-docker)
+fi
+create_in_repository "$nested_app" "${nested_flags[@]}" "$@"
+[ "$(node -p "require('$nested_app/package.json').name")" = "acme" ] ||
+  fail "the project inside a repository is not named after the repository"
+[ "$(node -p "require('$nested_app/.gato/state.json').repositoryPath")" = "frontend" ] ||
+  fail "the project inside a repository has no repositoryPath \"frontend\""
+test -f "$host_repo/.github/workflows/gato-ci.yml" || fail "no gato-ci.yml in the repository root"
+[ ! -e "$nested_app/.git" ] || fail "the project inside a repository has its own .git"
+[ "$(git -C "$host_repo" rev-parse HEAD)" = "$host_head" ] || fail "the wizard committed to the existing repository"
+[ -z "$(git -C "$host_repo" diff --cached --name-only)" ] || fail "the wizard staged files in the existing repository"
+host_root=$(git -C "$host_repo" rev-parse --show-toplevel)
+assert_step "$work_dir/nested.log" "The project is in frontend/ of the repository at $host_root. Review and commit it there."
+grep -Fq "  Agent sessions started in $host_root need the hooks of the project: " "$work_dir/nested.log" ||
+  fail "next steps miss the hooks for agent sessions in the repository root"
+if grep -q "git add -A" "$work_dir/nested.log"; then
+  fail "next steps inside a repository propose git add -A"
+fi
+if grep -q "ignored by git" "$work_dir/nested.log"; then
+  fail "next steps name ignored files in a repository without ignore rules"
+fi
+if [ "${SMOKE_INSTALL:-0}" = "1" ]; then
+  [ "$(git -C "$host_repo" config --local core.hooksPath)" = "frontend/.husky/_" ] ||
+    fail "core.hooksPath of the existing repository is not frontend/.husky/_"
+
+  hooked_repo="$work_dir/hooked"
+  new_repository "$hooked_repo"
+  mkdir -p "$hooked_repo/.git/hooks"
+  printf '#!/bin/sh\n' >"$hooked_repo/.git/hooks/pre-commit"
+  chmod +x "$hooked_repo/.git/hooks/pre-commit"
+  create_in_repository "$hooked_repo/frontend" --skip-docker "$@"
+  test -d "$hooked_repo/frontend/node_modules" || fail "the wizard did not run npm install in $hooked_repo/frontend"
+  if git -C "$hooked_repo" config --local core.hooksPath; then
+    fail "core.hooksPath replaced the repository's own git hooks"
+  fi
+  grep -q "Warning: Git hooks are not installed" "$work_dir/nested.log" ||
+    fail "the wizard does not say that its git hooks are not installed"
+fi
+
+shared_repo="$work_dir/shared"
+new_repository "$shared_repo"
+echo "lib/" >"$shared_repo/.gitignore"
+create_in_repository "$shared_repo/web" --skip-install "$@"
+grep -Eq "^  [0-9]+ files of the project are ignored by git, for example web/.* \(\.gitignore:1: lib/\)\. " "$work_dir/nested.log" ||
+  fail "next steps miss the files hidden by lib/ in the root .gitignore:"$'\n'"$(cat "$work_dir/nested.log")"
+create_in_repository "$shared_repo/admin" --skip-install --name shared-admin "$@"
+grep -q "^Warning: Skipped .*gato-ci\.yml" "$work_dir/nested.log" ||
+  fail "a second project in the repository shows no Skipped warning:"$'\n'"$(cat "$work_dir/nested.log")"
+
+home_repo="$work_dir/home"
+new_repository "$home_repo"
+npm_cache=$(npm config get cache)
+HOME="$home_repo" npm_config_cache="$npm_cache" create_in_repository "$home_repo/home-app" --skip-install "$@"
+test -d "$home_repo/home-app/.git" || fail "a project in a home folder that is a repository has no repository of its own"
+[ ! -e "$home_repo/.github" ] || fail "the wizard wrote workflows to the home folder"
 
 # Checks a project's .env with checkEnv from @gatojs/env and the env schemas of the project's modules.
 check_project_env() {

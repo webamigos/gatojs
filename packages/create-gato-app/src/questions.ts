@@ -6,6 +6,7 @@ import type {
 } from "./args.js";
 import { defaultLocaleProblem, listOf, localesProblem } from "./locale-code.js";
 import { mailModules } from "./mail-modules.js";
+import { nameProblem } from "./project-name.js";
 import { withRequired, type KitModule } from "./source-modules.js";
 import {
   adminEmailError,
@@ -115,6 +116,20 @@ export function displayName(slug: string): string {
 
 function orUndefined(message: string | null): string | undefined {
   return message ?? undefined;
+}
+
+export async function askProjectName(
+  prompter: Prompter,
+  suggested: string,
+): Promise<string> {
+  const nameOf = (answer: string): string => answer.trim() || suggested;
+  const answer = await prompter.text({
+    message: "Project name",
+    defaultValue: suggested,
+    placeholder: suggested,
+    validate: (value) => orUndefined(nameProblem(nameOf(value))),
+  });
+  return nameOf(answer);
 }
 
 type Context = {

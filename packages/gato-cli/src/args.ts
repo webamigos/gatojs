@@ -9,6 +9,7 @@ export type CreateArgs = {
   locales: string[] | null;
   defaultLocale: string | null;
   title: string | null;
+  name: string | null;
   adminEmail: string | null;
   yes: boolean;
   setup: boolean;
@@ -99,6 +100,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     locales: { type: "string" },
     "default-locale": { type: "string" },
     title: { type: "string" },
+    name: { type: "string" },
     "admin-email": { type: "string" },
     setup: { type: "boolean", default: false },
     yes: { type: "boolean", default: false },
@@ -121,6 +123,7 @@ export function parseCreateArgs(argv: string[]): CreateArgs {
     locales: values.locales === undefined ? null : parseLocales(values.locales),
     defaultLocale: parseDefaultLocale(values["default-locale"]),
     title: values.title ?? null,
+    name: optionalValue(values.name, "--name"),
     adminEmail: values["admin-email"] ?? null,
     yes: values.yes,
     setup: values.setup,

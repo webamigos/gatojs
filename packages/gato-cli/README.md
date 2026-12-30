@@ -66,7 +66,8 @@ gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-
 | `--modules a,b` | GatoJS modules to install. `--modules ""` (and `--yes` without this option) means core only. |
 | `--locales <codes>` | App languages, for example `en,pl,de` (default `en`). |
 | `--default-locale <code>` | The default language (default: the first of `--locales`). |
-| `--title <text>` | Display name (default: from the directory name). |
+| `--title <text>` | Display name (default: from the project name). |
+| `--name <slug>` | Project name (`package.json`, Docker, database) when it differs from the directory name. |
 | `--admin-email <email>` | First admin's address. |
 | `--yes` | No questions; options you did not give get defaults. Required without a terminal. |
 | `--setup` | After install, start Docker, migrate and create the admin. Not with `--no-install`. |
