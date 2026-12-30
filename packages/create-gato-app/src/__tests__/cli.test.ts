@@ -6321,6 +6321,29 @@ describe("run: Ctrl+C inside a repository", () => {
     },
   );
 
+  it.each([2, 128, 127])(
+    "a failing read of core.hooksPath before npm install never unsets it (exit code %i)",
+    async (code) => {
+      const h = await repositoryHarness();
+      const spawn = h.deps.spawn;
+      let reads = 0;
+      h.deps.spawn = async (command, args, options) => {
+        const result = await spawn(command, args, options);
+        if ([command, ...args].join(" ") !== READ_HOOKS) {
+          return result;
+        }
+        reads += 1;
+        return reads === 1 ? { ...result, code, stdout: "" } : result;
+      };
+      interruptInstall(h, PROJECT_HOOKS);
+      await expect(create(h)).resolves.toBe(130);
+      expect(steps(h)).toContain(READ_HOOKS);
+      expect(existsSync(h.projectDir)).toBe(false);
+      expect(steps(h).filter((name) => name.includes("unset"))).toEqual([]);
+      expect(await hooksPathOf(h.repo)).toBe(PROJECT_HOOKS);
+    },
+  );
+
   it("keeps a core.hooksPath that another checkout set during the run, before npm install", async () => {
     const h = await repositoryHarness();
     const spawn = h.deps.spawn;

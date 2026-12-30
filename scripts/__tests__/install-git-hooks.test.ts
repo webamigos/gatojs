@@ -289,12 +289,34 @@ describe("scripts/install-git-hooks.mjs in a subfolder with core.hooksPath in th
       "frontend/.husky/_",
       'core.hooksPath is set to "frontend/.husky/_" outside this repository; git hooks of GatoJS are not installed.\n',
     ],
+    [
+      "",
+      'core.hooksPath is set to "" outside this repository; git hooks of GatoJS are not installed.\n',
+    ],
   ])(
-    "leaves the global value %s in charge",
+    "leaves the global value %j in charge",
     (hooksPath, message) => {
       const { repo, frontend, env } = makeRepository(hooksPath);
 
       expectGlobalInCharge(install(frontend, env), repo, message);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    "leaves a value from the system git config in charge",
+    () => {
+      const { repo, frontend, env } = makeRepository("/x/hooks");
+
+      expectGlobalInCharge(
+        install(frontend, {
+          GIT_CONFIG_SYSTEM: env.GIT_CONFIG_GLOBAL,
+          GIT_CONFIG_GLOBAL: "/dev/null",
+          GIT_CONFIG_NOSYSTEM: "0",
+        }),
+        repo,
+        'core.hooksPath is set to "/x/hooks" outside this repository; git hooks of GatoJS are not installed.\n',
+      );
     },
     TIMEOUT,
   );
