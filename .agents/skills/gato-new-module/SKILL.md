@@ -119,7 +119,7 @@ The field stays disabled until the promise settles. `false` or a rejection means
 
 A list that can grow reads one page at a time on the server (ADR-114). The state of the list (`page`, `pageSize`, `search`, `sortBy`, `sortDir`, your filters) is in the URL. Models: `src/features/users/` (the table and its state) and `src/features/organizations/` (stable cells, two reads next to the list).
 
-1. **Input:** in `contracts/<x>-list.schemas.ts` list the sort columns and write `read<X>ListFilters(input: unknown)` with `readListParams(input, { sortColumns, defaultSort })` from `@/shared/lib/list/list-params`. It returns safe values for any input. Read your own filter with `valueOrUndefined(schema, toRecord(input).<name>)` from the same file.
+1. **Input:** in `contracts/<x>-list.schemas.ts` list the sort columns and write `read<X>ListFilters(input: unknown)` with `readListParams(input, { sortColumns, defaultSort })` from `@/shared/lib/list/list-params`. It returns safe values for any input. Read your own filter with `valueOrUndefined(schema, toRecord(input).<name>)` from the same file. A filter by a person, a customer or a date: "A select and a date" below.
 2. **Query:** `list<X>Query(input: unknown)` in `services/queries/` calls the session guard, reads the filters itself and returns `loadPage(...)` from `@/shared/lib/list/load-page`, a `PaginatedResult`:
 
    ```ts
@@ -179,6 +179,39 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
    - Nothing shows "No results" for you. When `result.totalItems` is 0, show one of three texts inside `ListRegion` instead of the grid, checked in this order: a search or a filter is set, "no results"; `archived` is true (only with `readArchivedFilter`), "the archive is empty"; otherwise "no records yet". The "Archived" view does not count as a filter here.
 
 6. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
+
+## A select and a date
+
+Two ready fields for a form and for a list filter. Don't write your own, and don't use `<input type="date">`: it shows the language of the browser, not of the app. Models: the filters in `src/features/audit-logs/components/`, the form in `src/features/workflows/components/transition-fields.tsx`.
+
+**Choose one of many:** `SearchableSelect` from `@/shared/components/fields/searchable-select`, with `value: string | null` and `onChange`. For a few fixed choices keep `Select`.
+
+- Up to about 500 options the page passes them all: `options={[{ value, label }]}`.
+- Above that, or when the list grows with the data, it asks the server: `search={searchCustomers}`, where `const searchCustomers = fetchOptions("/api/customers/options")` (`@/shared/lib/options/fetch-options`) stands outside the component. Pass the chosen one as `selected={{ value, label }}`, read by a query limited to the organization; for an unknown id pass `null`.
+- The query ends with `take: OPTIONS_TO_READ` and `toOptionPage(rows)` (`@/shared/lib/options/option-page`), filters by `organizationId`, searches with `containsText` and orders by the name and then the `id`.
+- The route checks in this order, as `src/app/api/audit-logs/actors/route.ts` does: `isModuleEnabled` (404), `readOrgContextForApi` from `@/shared/lib/auth/api-org-context` (its `status`, 401 or 403), your permission (403), then the query with `readOptionsQuery(request)` in one `runInRequestOrganization`. Answer with `Cache-Control: private, no-store`. Don't use `requirePermission` there: it answers with a page.
+- The command checks the chosen id again, with `organizationId`. The list in the browser protects nothing.
+
+**A day** (due date, paid on) is the text `2026-03-04` in the field, the URL and the contract. It has no timezone, so never pass it through `new Date()`.
+
+| Place      | Use                                                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field      | `DayField` from `@/shared/components/fields/day-field`, with `value: string` (`""` is empty). It also gives back a text that is not a day, so the schema must check it |
+| Contract   | `calendarDaySchema`, `optionalCalendarDaySchema` (`""` becomes `null`) from `@/shared/lib/timezone/calendar-day-schemas`                                               |
+| Error text | `common.day-invalid` with `typedDayExample(today, locale)`                                                                                                             |
+| Column     | `DateTime @db.Date`; `dayToDateColumn(day)` to write, `dateColumnToDay(date)` to read                                                                                  |
+| Shown text | `formatCalendarDay(day, locale)`                                                                                                                                       |
+| Today      | `calendarDayInTimeZone(new Date(), context.timezone)`; in a component `useTimezone()`                                                                                  |
+
+The helpers without a path come from `@/shared/lib/timezone`. A moment (`createdAt`) is not a day: show it with `formatDateTime`.
+
+**A range of days in a list filter:** `DayRangeField` from `@/shared/components/fields/day-range-field`. It calls `onChange` once, only when both ends are right.
+
+- Read it with `...readDayRange(raw)` from `@/shared/lib/list/day-range` next to `readListParams`; other names in the URL: `readDayRange(raw, { from: "dueFrom", to: "dueTo" })`.
+- In the query both ends are included. For a moment: `createdAt: momentsOfDays({ from, to }, timezone)`. For a day: `dueOn: { gte: from && dayToDateColumn(from), lte: to && dayToDateColumn(to) }`.
+- Change both parameters in one `update` and delete `page`, as `setDayRange` in `src/features/audit-logs/components/use-audit-log-url-params.ts`. `setFilter` twice would load the list twice.
+- Its error takes no space: leave a gap of 20 px under it, as `gap-y-5 pb-2` in `audit-log-view.tsx`.
+- Not for a form: it keeps a wrong range to itself, and the form would send the older one. Use two `DayField`s and check the order in the schema.
 
 ## A document number
 
