@@ -109,7 +109,7 @@ Recommendation: (a). It works with paste, screen readers and phone keyboards, an
 - `31.02.2026` is an error and is never moved to March.
 - After a correct date the field shows the full form, `04.03.2026`.
 - The field is a normal text input with a separate calendar button. Focus alone does not open the calendar.
-- The first day of the week comes from `Intl.Locale.getWeekInfo()` (Monday in `pl`, Sunday in `en`), or Monday when the browser lacks it. MDN data: Chrome 130, Safari 17, Firefox 153. Our TypeScript has no type for it yet.
+- The first day of the week comes from `Intl.Locale.getWeekInfo()`, or the older property `weekInfo` (Monday in `pl`, Sunday in `en`), or Monday when the browser lacks both. MDN data: Chrome 130, Safari 17, Firefox 153. Our TypeScript has no type for it yet.
 
 ### D5. Values and errors in forms
 

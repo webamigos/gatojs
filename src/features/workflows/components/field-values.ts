@@ -1,10 +1,11 @@
+import { isCalendarDay } from "@/shared/lib/timezone";
 import type { TransitionFieldView } from "../contracts/status-view.types";
 
 // WHY: null is a choice that nobody made; an option can have an empty text as its value.
 export type EnteredValue = string | boolean | null;
 
 export type FieldProblem =
-  "field-required" | "field-invalid" | "number-invalid";
+  "field-required" | "field-invalid" | "number-invalid" | "day-invalid";
 
 const OTHER_SEPARATORS: ReadonlySet<string> = new Set([".", ","]);
 
@@ -93,6 +94,9 @@ export function fieldProblem(
   }
   if (Number.isNaN(value)) {
     return "number-invalid";
+  }
+  if (field.kind === "date" && !isCalendarDay(String(value))) {
+    return "day-invalid";
   }
   return isWithinLimits(field, value) ? undefined : "field-invalid";
 }

@@ -3,6 +3,7 @@ import {
   expect,
   test,
   type Browser,
+  type BrowserContextOptions,
   type Locator,
   type Page,
 } from "@playwright/test";
@@ -139,10 +140,16 @@ async function currentMonth(): Promise<string> {
   return rows[0].month;
 }
 
-async function openAs(browser: Browser, person: Person): Promise<Page> {
-  const context = await browser.newContext();
+async function openAs(
+  browser: Browser,
+  person: Person,
+  options: BrowserContextOptions = {},
+  beforeOpening: (page: Page) => void = () => {},
+): Promise<Page> {
+  const context = await browser.newContext(options);
   await context.addCookies(cookiesOf.get(person) ?? []);
   const page = await context.newPage();
+  beforeOpening(page);
   await page.goto(REQUESTS);
   return page;
 }
@@ -348,6 +355,46 @@ async function expectInsideOfWidth(
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+}
+
+async function approvedForAnna(browser: Browser, title: string): Promise<void> {
+  await submittedByBasia(browser, title);
+  const page = await openAs(browser, ANNA);
+  await approve(page, title);
+  await expect(status(rowOf(page, title), "Approved")).toBeVisible();
+  await page.context().close();
+}
+
+async function openPayment(page: Page, title: string): Promise<Locator> {
+  await openRequest(page, title);
+  await chooseIn(page, page.getByRole("main"), "Mark as paid");
+  const dialog = page.getByRole("dialog", { name: "Mark as paid" });
+  await expect(paymentDate(dialog)).toBeFocused();
+  return dialog;
+}
+
+function paymentDate(dialog: Locator): Locator {
+  return dialog.getByRole("textbox", { name: /^Payment date/ });
+}
+
+function calendarButton(dialog: Locator): Locator {
+  return dialog.getByRole("button", { name: "Open the calendar", exact: true });
+}
+
+function calendarOn(page: Page): Locator {
+  return page.getByRole("dialog", { name: "Calendar", exact: true });
+}
+
+async function chooseDay(
+  page: Page,
+  dialog: Locator,
+  day: string,
+): Promise<void> {
+  await calendarButton(dialog).click();
+  await calendarOn(page)
+    .getByRole("button", { name: day, exact: true })
+    .click();
+  await expect(calendarOn(page)).toBeHidden();
 }
 
 function amountField(page: Page): Locator {
@@ -734,7 +781,7 @@ test.describe("requests with a workflow on the overlay build", () => {
       page.getByText("This request still has open items", { exact: true }),
     ).toBeVisible();
     await expect(dialog).toBeVisible();
-    await expect(paidOn).toHaveValue("2027-03-05");
+    await expect(paidOn).toHaveValue("03/05/2027");
     await expect(note).toHaveValue("Only for the accountant");
 
     await removeItems("Paper");
@@ -748,6 +795,114 @@ test.describe("requests with a workflow on the overlay build", () => {
     await expect(
       page.getByRole("main").getByText("Only for the accountant"),
     ).toHaveCount(0);
+    await page.context().close();
+  });
+
+  for (const [timezoneId, title] of [
+    ["Pacific/Kiritimati", "Stapler"],
+    ["America/New_York", "Binder"],
+  ] as const) {
+    test(`the calendar chooses the day that was clicked on a computer in ${timezoneId}`, async ({
+      browser,
+    }) => {
+      await approvedForAnna(browser, title);
+      const page = await openAs(browser, ANNA, { timezoneId });
+      const dialog = await openPayment(page, title);
+      const paidOn = paymentDate(dialog);
+
+      await paidOn.fill("2026-03-04");
+      await chooseDay(page, dialog, "Wednesday, March 4, 2026");
+      await expect(paidOn).toHaveValue("03/04/2026");
+      await chooseDay(page, dialog, "Thursday, March 5, 2026");
+      await expect(paidOn).toHaveValue("03/05/2026");
+
+      if (timezoneId === "Pacific/Kiritimati") {
+        await pickMethod(
+          page,
+          dialog.getByRole("combobox", { name: /^Method/ }),
+        );
+        await dialog
+          .getByRole("button", { name: "Mark as paid", exact: true })
+          .click();
+        await expect(dialog).toBeHidden();
+        await expect(historyOn(page).nth(0)).toContainText(
+          "Payment date: Mar 5, 2026",
+        );
+      }
+      await page.context().close();
+    });
+  }
+
+  test("a day is chosen in the calendar with the keyboard only", async ({
+    browser,
+  }) => {
+    await approvedForAnna(browser, "Folder");
+    const page = await openAs(browser, ANNA);
+    const dialog = await openPayment(page, "Folder");
+    await page.keyboard.type("3/4/2026");
+
+    await page.keyboard.press("Tab");
+    await expect(calendarButton(dialog)).toBeFocused();
+    await page.keyboard.press("Enter");
+    const day = (name: string) =>
+      calendarOn(page).getByRole("button", { name, exact: true });
+    await expect(day("Wednesday, March 4, 2026")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(day("Thursday, March 5, 2026")).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(calendarOn(page)).toBeHidden();
+    await expect(paymentDate(dialog)).toHaveValue("03/05/2026");
+    await expect(calendarButton(dialog)).toBeFocused();
+    await expect(dialog).toBeVisible();
+    await page.context().close();
+  });
+
+  test("the code of the calendar comes with its first opening, breaks no content rule and fits a phone", async ({
+    browser,
+  }) => {
+    await approvedForAnna(browser, "Marker");
+    const scripts: Promise<string>[] = [];
+    const violations: string[] = [];
+    const page = await openAs(
+      browser,
+      ANNA,
+      { viewport: { width: 360, height: 740 } },
+      (opened) => {
+        opened.on("response", (response) => {
+          if (response.request().resourceType() === "script") {
+            scripts.push(response.text());
+          }
+        });
+        opened.on("console", (message) => {
+          if (message.text().includes("Content Security Policy")) {
+            violations.push(message.text());
+          }
+        });
+      },
+    );
+    const scriptsWithCalendar = async () =>
+      (await Promise.all(scripts)).filter((code) => code.includes("rdp-"))
+        .length;
+    const dialog = await openPayment(page, "Marker");
+    await page.waitForLoadState("networkidle");
+    expect(scripts.length).toBeGreaterThan(0);
+    expect(await scriptsWithCalendar()).toBe(0);
+
+    await calendarButton(dialog).click();
+
+    await expect(calendarOn(page).getByRole("grid")).toBeVisible();
+    expect(await scriptsWithCalendar()).toBeGreaterThan(0);
+    for (const part of [
+      calendarOn(page),
+      calendarOn(page).getByRole("grid"),
+      calendarOn(page).getByRole("button", { name: "Previous month" }),
+      calendarOn(page).getByRole("button", { name: "Next month" }),
+    ]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+      await expectInsideOfWidth(part, 360);
+    }
+    expect(violations).toEqual([]);
     await page.context().close();
   });
 
