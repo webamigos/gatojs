@@ -844,21 +844,91 @@ Gates: `npm run verify`; `npm run test:integration` for `workflows`; the GatoJS 
 
 **Branch:** `feat/day-range-field` · Depends on: T4 · Status: todo
 
-Seams:
+Versions: `core` next free minor; `audit-logs` next minor, `requiresCore` = T5 core. No new dependency, no migration.
 
-- `src/shared/components/fields/day-range-field.tsx`: `DayRangeField` with `id`, `label`, `from`, `to`, `onChange: (range: DayRange) => void`, `min`, `max`, `disabled`, `className`. Two `DayField`s in a group with a label.
-- `audit-log-filter-fields.tsx`: `DateRangeFilterFields` uses it on both pages. It changes both parameters in one `update` and removes `page`; `setFilter` can change only one.
+### Settled here
 
-Main behaviors:
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Where is it used? | In list filters only. A form uses two `DayField`s and checks the order in its schema | The field keeps a wrong range to itself, so a form would send the older range without a word |
+| `min`, `max`, `disabled` | Left out | No filter needs them; they can be added later without a change for anyone |
+| When is `onChange` called? | When both ends are a day or empty, the first is not after the last, and the pair differs from the last one given | One navigation for one change, and none for a mistake |
+| One end is wrong and the person corrects the other | Nothing is given until both are right; then both go in one call | The list never shows half of what the fields say |
+| Does the calendar of one end disable days beyond the other end? | No | Moving a range forward starts with a "From" after the old "To"; a blocked day would not say why |
+| Does the calendar mark the range? | Yes, the days from the first to the last, both included, when both are real days in order | D8 |
+| Labels | "From" and "To" are visible; the name of the group is for screen readers only (`aria-label`) | The filter bar has one row of labels |
+| Where is the error? | One text under both ends. A text that is not a day comes before the order | Two messages at once would not fit in the filter bar |
+| "Clear filters" with a wrong date in the field | It empties the field too | The URL does not have the wrong date, so without a change of the URL the field would stay as it is |
 
-1. Typing `17.12.2026` in "From" -> no navigation while typing, one on blur, with `from=2026-12-17` and no `page`.
-2. Clearing an end removes its parameter. One end alone is allowed.
-3. "From" after "To" -> `The first day is after the last one`, linked by `aria-describedby`; no navigation.
-4. The URL `?from=2026-03-31&to=2026-03-01` opened by hand -> an empty list and the same text.
-5. A half-typed date -> an error and no navigation.
-6. 360 px -> the two ends stand one under the other.
+### Seams
 
-Mutations: navigation on every change; the ends swapped in silence; `page` kept; the check of the order removed. Gates: as T2. The existing tests that send a `change` event to the native inputs are rewritten.
+- `src/shared/lib/list/day-range.ts`: `export interface DayRange { from: string | undefined; to: string | undefined }`; `readDayRange` returns it. The file imports `zod`, so client components import only the type.
+- `src/shared/components/fields/day-range-field.tsx` (new, `"use client"`):
+
+  ```ts
+  export interface DayRangeFieldProps {
+    id: string;
+    label: string;
+    from: string | undefined;
+    to: string | undefined;
+    onChange: (range: DayRange) => void;
+    className?: string;
+  }
+  export function DayRangeField(props: DayRangeFieldProps): JSX.Element;
+  ```
+
+  A `role="group"` with `aria-label={label}`, two labelled `DayField`s with the ids `<id>-from` and `<id>-to`, and the error with the id `<id>-error`.
+- `src/components/ui/calendar.tsx` and `day-field.tsx`: a new optional prop `range?: { from: string; to: string }`. The button of a day in it has `data-in-range` and the `accent` background; the chosen day keeps its own look. `DayField` only passes it on. A range that is not two real days in order is ignored.
+- `src/features/audit-logs/components/audit-log-filter-fields.tsx`: `DateRangeFilterFields` is `DayRangeField` with `id="audit-log"`, so the ids `audit-log-from` and `audit-log-to` stay, and `label` = `audit-logs.col-date`. `onChange: (range: DayRange) => void`.
+- `src/features/audit-logs/components/use-audit-log-url-params.ts`: also returns `setDayRange(range: DayRange)`, which sets or deletes `from` and `to` and deletes `page` in one `update`, and `clearCount: number`, which grows with each `clear`. Both views use `clearCount` as the `key` of the range field.
+
+Messages in `common`: `day-from`, `day-to`, `day-range-order` from the table. `filter-from` and `filter-to` go from `audit-logs` in `en` and `pl`: the pull request says so, because a project that overrides one of them must delete that override.
+
+### Tests (`test-writer`)
+
+New: `src/shared/components/fields/__tests__/day-range-field.test.tsx`; cases for `range` in `calendar.test.tsx`. Existing tests that change: `audit-log-view.test.tsx`, `account-audit-log-view.test.tsx` (the native inputs and their `change` events), `page-accounts-tab.test.tsx` (`toHaveValue("2026-12-18")` becomes `12/18/2026`), the release pins of `core` and `audit-logs`. One end-to-end test in the existing file of the audit log.
+
+### Behaviors
+
+`DayRangeField`, locale `en` unless said otherwise, clock at `2026-12-30T12:00:00Z`:
+
+1. `from="2026-12-01"`, `to="2026-12-31"` -> "From" shows `12/01/2026`, "To" shows `12/31/2026`; the group has the given name; no error; `onChange` is not called.
+2. Type `17.12.2026` in "From" (`pl`), then leave it -> no call while typing, then one: `{ from: "2026-12-17", to: undefined }`. Enter does the same.
+3. `from="2026-12-01"`, choose December 5 in the calendar of "To" -> one call `{ from: "2026-12-01", to: "2026-12-05" }`.
+4. Both set, delete the text of "To" and leave it -> `{ from: "2026-12-01", to: undefined }`; then the text of "From" -> `{ from: undefined, to: undefined }`.
+5. `to="2026-12-10"`, type `12/11/2026` in "From" -> no call; the text `The first day is after the last one` (`pl`: `Pierwszy dzień jest po ostatnim`); both inputs have `aria-invalid="true"` and `aria-describedby` with the id of that text.
+6. After 5, type `12/20/2026` in "To" -> one call `{ from: "2026-12-11", to: "2026-12-20" }`, no error.
+7. After 5, type `12/10/2026` in "From" -> `{ from: "2026-12-10", to: "2026-12-10" }`: the same day twice is a range.
+8. `from="2026-12-01"`, type `4.3.26` in "To" -> no call; `Enter a date such as 12/31/2026` (`pl`: `Wpisz datę, na przykład 31.12.2026`); only "To" is marked as wrong. Put back the old value (empty) -> no error and still no call.
+9. A wrong text in "To" and then a right day in "From" -> no call; the text about the date stays. Correct "To" -> one call with both.
+10. `from="2026-03-31"`, `to="2026-03-01"` from the page -> both are shown, with the error of 5, and no call.
+11. The page is late: "From" gives `2026-12-17` while `from` stays `undefined`; then "To" gives `2026-12-20` -> the second call is `{ from: "2026-12-17", to: "2026-12-20" }`. Then the late values come -> nothing changes and there is no call.
+12. The page gives other values (Back in the browser) -> both ends show them, and an error of the old ones goes away.
+13. Leave both fields without a change -> no call.
+14. `from="2026-12-03"`, `to="2026-12-05"`, open the calendar of "To" -> the days 3, 4 and 5 have `data-in-range`, 2 and 6 do not; only 5 has `aria-selected="true"`. With "To" empty no day has it.
+
+Audit log, the same on both pages:
+
+15. `?page=3&action=x`, "From" gives December 17 -> one navigation; the URL has `action=x` and `from=2026-12-17` and no `page`. On the accounts tab `tab=accounts` stays.
+16. Clear the last end -> neither `from` nor `to` is in the URL.
+17. `?from=2026-03-31&to=2026-03-01` -> an empty list and the text of 5.
+18. A wrong date in "To", another filter is set, "Clear filters" -> both ends are empty, no error.
+
+End to end (`core-auth`): type a first day, press Enter -> the address has `from=…`, the list loads, and a reload shows the same day.
+
+### Mutations to kill
+
+- `onChange` at every key, or called when nothing changed
+- the check of the order removed, or `>` changed to `>=`
+- the ends swapped, in the call or in the correction of the order
+- a wrong end given as `undefined`
+- only the changed end given, with the other one from the late page (Behavior 11)
+- `page` kept; `tab` lost; two navigations instead of one
+- `aria-describedby` or `aria-invalid` missing, or on both ends for one wrong date
+- an edge of the range not marked; the range marked with one end empty
+- "Clear filters" leaves the wrong text
+
+Gates: as T4, without the measurement of the bundle. In the browser also: 360 px (the ends one under the other, the error under both), the row of filters with and without the error, a slow page, Back and Forward.
 
 ## T6. Skill, router, documentation, ADR
 
