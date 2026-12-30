@@ -262,9 +262,18 @@ async function rootWorkflowsPlanOf(
   });
 }
 
-async function applyRootWorkflows(
-  plan: RootWorkflowPlan | string | null,
+async function assertRootWorkflowsRender(
+  projectDir: string,
+  check: RepositoryPathCheck | null,
+): Promise<void> {
+  await rootWorkflowsPlanOf(projectDir, check);
+}
+
+async function refreshRootWorkflows(
+  projectDir: string,
+  check: RepositoryPathCheck | null,
 ): Promise<{ changed: string[]; notes: string[] }> {
+  const plan = await rootWorkflowsPlanOf(projectDir, check);
   if (plan === null) {
     return { changed: [], notes: [] };
   }
@@ -302,7 +311,7 @@ export async function generate(
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
-  const rootPlan = await rootWorkflowsPlanOf(projectDir, rootCheck);
+  await assertRootWorkflowsRender(projectDir, rootCheck);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir, manifests);
@@ -376,7 +385,7 @@ export async function generate(
     projectDir,
     platform: process.platform,
   });
-  const rootWorkflows = await applyRootWorkflows(rootPlan);
+  const rootWorkflows = await refreshRootWorkflows(projectDir, rootCheck);
   return {
     changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,

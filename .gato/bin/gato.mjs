@@ -30916,7 +30916,11 @@ async function rootWorkflowsPlanOf(projectDir2, check3) {
     repositoryPath: check3.repositoryPath
   });
 }
-async function applyRootWorkflows(plan) {
+async function assertRootWorkflowsRender(projectDir2, check3) {
+  await rootWorkflowsPlanOf(projectDir2, check3);
+}
+async function refreshRootWorkflows(projectDir2, check3) {
+  const plan = await rootWorkflowsPlanOf(projectDir2, check3);
   if (plan === null) {
     return { changed: [], notes: [] };
   }
@@ -30943,7 +30947,7 @@ async function generate(projectDir2, options = {}) {
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
-  const rootPlan = await rootWorkflowsPlanOf(projectDir2, rootCheck);
+  await assertRootWorkflowsRender(projectDir2, rootCheck);
   await assertCoreMessageFiles(projectDir2, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir2, manifests);
@@ -31014,7 +31018,7 @@ async function generate(projectDir2, options = {}) {
     projectDir: projectDir2,
     platform: process.platform
   });
-  const rootWorkflows = await applyRootWorkflows(rootPlan);
+  const rootWorkflows = await refreshRootWorkflows(projectDir2, rootCheck);
   return {
     changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,
@@ -37089,14 +37093,14 @@ async function subfolder(input2) {
       log("The project is at the root of its git repository; nothing to do.");
       return 0;
     }
-    await writeState(projectDir2, withoutPath);
-    log(
-      `Removed repositoryPath "${recorded}" from ${GATO_STATE_PATH}: the project is at the root of its git repository.`
-    );
     const removedInside = await removeCopiesInsideProject({
       projectDir: projectDir2,
       previousRepositoryPath: recorded
     });
+    await writeState(projectDir2, withoutPath);
+    log(
+      `Removed repositoryPath "${recorded}" from ${GATO_STATE_PATH}: the project is at the root of its git repository.`
+    );
     removedInside.forEach((path2) => log(`Removed ${path2}`));
     return 0;
   }
@@ -37105,9 +37109,9 @@ async function subfolder(input2) {
     repositoryPath,
     previousRepositoryPath: state.repositoryPath
   });
+  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   await writeState(projectDir2, { ...state, repositoryPath });
   log(`Recorded repositoryPath "${repositoryPath}" in ${GATO_STATE_PATH}.`);
-  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   written.forEach((path2) => log(`Wrote ${path2}`));
   removed.forEach((path2) => log(`Removed ${path2}`));
   skipped.forEach((path2) => log(`Skipped ${path2}: not written by GatoJS`));
@@ -41895,7 +41899,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.53.0"
+  version: "0.53.1"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
