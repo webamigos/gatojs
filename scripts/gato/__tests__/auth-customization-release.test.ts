@@ -15,8 +15,8 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the auth customization release", () => {
-  it("has core at 0.113.3", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.113.3");
+  it("has core at 0.113.6", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.113.6");
   });
 
   it("has legal at 0.3.3 requiring core 0.91.2 or newer", () => {
@@ -46,15 +46,15 @@ describe("the versions of the auth customization release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(28);
   });
 
-  it("records core 0.113.3 and legal 0.3.3 in the repository's state", () => {
+  it("records core 0.113.6 and legal 0.3.3 in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.113.3");
+    expect(modules.core.version).toBe("0.113.6");
     expect(modules.legal.version).toBe("0.3.3");
   });
 
   it("leaves the unrelated modules on their versions", () => {
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.6");
-    expect(json("gato/modules/uploads.json").version).toBe("0.15.1");
+    expect(json("gato/modules/uploads.json").version).toBe("0.16.0");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.15.0");
     expect(json("gato/modules/jobs.json").version).toBe("0.15.16");
   });
