@@ -94,6 +94,27 @@ Import only `@/features/storage/api` and list `storage` in the `requires` of the
 - **Size of a written object:** `s3` does not enforce `maxBytes`. After the service has written, the job reads `objectSize(scope, key)` and deletes an object that is too large.
 - **Deleting too early:** a deleted object can be written again with the same link until its `expiresAt`. Use a new key for every link, and delete a refused object again after `expiresAt`.
 
+## Attach an uploaded file to a record
+
+List `uploads` in the `requires` of the module and put `<FileUpload>` from `@/features/uploads/components/file-upload` on the page. In service mode the person confirms once: pass the confirmation of the upload on to your command, called directly and not through `useServiceModeAction().run`, which would ask again.
+
+```tsx
+<FileUpload
+  purpose="offer"
+  accept=".pdf"
+  onUploaded={async (upload, { confirmation }) => {
+    const result = await attachOfferFileCommand(
+      { offerId, uploadId: upload.id },
+      confirmation,
+    );
+    setError(result.success ? null : result.error);
+    return result.success;
+  }}
+/>
+```
+
+The field stays disabled until the promise settles. `false` or a rejection means "not used": the field shows no success, and you show the error. The command still calls `assertServiceModeConfirmed` and looks up the upload with `organizationId`.
+
 ## A list page
 
 A list that can grow reads one page at a time on the server (ADR-114). The state of the list (`page`, `pageSize`, `search`, `sortBy`, `sortDir`, your filters) is in the URL. Models: `src/features/users/` (the table and its state) and `src/features/organizations/` (stable cells, two reads next to the list).
@@ -143,7 +164,21 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
    - Narrow windows: spread `LG_COLUMN` or `XL_COLUMN` into the `meta` of a less important column, and `stickyActionsColumn(label)` into the actions column (all from `list-columns`).
    - When a row action can remove the row from the page, `useRowFocus(ids)` and `rowControlProps` move the focus to the next row. They know the controls `role`, `remove`, `menu` and `cancel-invitation`. When the list disappears with its last row, pass a heading (`tabIndex={-1}`) as `useRowFocus(ids, headingRef)`: it takes the focus then.
    - Show "nothing here yet" only without a search and a filter. `DataTable` shows "No results" itself.
-5. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
+5. **A list without a table**, for example a grid of cards in a fixed order. Steps 1-3 stay, with these differences:
+   - No sort columns: build the filters from `readPage` and `textSchema` (also in `list-params`) instead of `readListParams`, and write a fixed `orderBy` that ends with a unique field:
+
+     ```ts
+     const raw = toRecord(input);
+     return {
+       ...readPage(raw, { pageSizes: [24], defaultPageSize: 24 }),
+       search: valueOrUndefined(textSchema, raw.search),
+     };
+     ```
+
+   - `ListRegion` goes around the grid (a `<ul>` with one `<li key={row.id}>` per card) and `ListPagination`, which gets the same sizes: `pageSizeOptions={[24]}`. With one size it shows no page size select.
+   - Nothing shows "No results" for you. When `result.totalItems` is 0, show one of three texts inside `ListRegion` instead of the grid, checked in this order: a search or a filter is set, "no results"; `archived` is true (only with `readArchivedFilter`), "the archive is empty"; otherwise "no records yet". The "Archived" view does not count as a filter here.
+
+6. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 
 ## A document number
 

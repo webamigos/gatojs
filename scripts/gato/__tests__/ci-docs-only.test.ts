@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { rootWorkflow } from "../../../packages/gato-cli/src/generate/root-workflows";
 import { globToRegExp } from "../../lib/architecture/glob";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
@@ -48,6 +49,7 @@ interface Job {
 }
 
 interface Workflow {
+  defaults?: { run?: { "working-directory"?: string } };
   jobs: Record<string, Job>;
 }
 
@@ -89,7 +91,7 @@ function findWorkflowProblems(file: string, workflow: Workflow): string[] {
   if (!changes || !classify) {
     problems.push(`${file}: missing job changes with step classify`);
   } else {
-    if (classify.run !== CANONICAL_CLASSIFIER) {
+    if (file !== "ci.yml" && classify.run !== CANONICAL_CLASSIFIER) {
       problems.push(`${file}: classify run differs from the canonical text`);
     }
     if (classify.env?.EVENT_NAME !== "${{ github.event_name }}") {
@@ -219,6 +221,8 @@ afterEach(() => {
 });
 
 interface ClassifierCase {
+  workflow?: string;
+  project?: string;
   baseFiles?: string[];
   write?: string[];
   remove?: string[];
@@ -249,7 +253,37 @@ function put(root: string, file: string, content: string): void {
   writeFileSync(full, content);
 }
 
+function classifierOf(
+  workflowFile: string,
+  project: string | undefined,
+): { script: string; workingDirectory: string } {
+  const source = readFileSync(
+    path.join(repoRoot, ".github/workflows", workflowFile),
+    "utf8",
+  );
+  const workflow = parse(
+    project === undefined
+      ? source
+      : rootWorkflow(
+          source,
+          `${project}/.github/workflows/${workflowFile}`,
+          project,
+        ),
+  ) as Workflow;
+  const step = workflow.jobs.changes?.steps?.find(
+    (entry) => entry.id === "classify",
+  );
+  return {
+    script: step?.run ?? "exit 1",
+    workingDirectory: workflow.defaults?.run?.["working-directory"] ?? ".",
+  };
+}
+
 function runClassifier(options: ClassifierCase): string {
+  const { script, workingDirectory } = classifierOf(
+    options.workflow ?? "ci.yml",
+    options.project,
+  );
   const root = mkdtempSync(path.join(tmpdir(), "docs-only-"));
   tempRoots.push(root);
   const temp = path.join(root, "runner-temp");
@@ -258,6 +292,7 @@ function runClassifier(options: ClassifierCase): string {
   mkdirSync(repo);
   git(repo, "init", "-q", "-b", "main");
   put(repo, "keep.txt", "keep");
+  put(repo, path.join(workingDirectory, "package.json"), "{}");
   for (const file of options.baseFiles ?? []) {
     put(repo, file, `content of ${file}`);
   }
@@ -286,8 +321,8 @@ function runClassifier(options: ClassifierCase): string {
   }
   const output = path.join(root, "github-output");
   writeFileSync(output, "");
-  execFileSync("bash", ["-e", "-c", CANONICAL_CLASSIFIER], {
-    cwd: repo,
+  execFileSync("bash", ["-e", "-c", script], {
+    cwd: path.join(repo, workingDirectory),
     stdio: "pipe",
     env: {
       NODE_ENV: "test",
@@ -303,95 +338,221 @@ function runClassifier(options: ClassifierCase): string {
   return line.replace(/^docs_only=/, "");
 }
 
-describe("docs-only classifier", () => {
-  it("is true for a single file under docs/", () => {
-    expect(runClassifier({ write: ["docs/specs/a.md"] })).toBe("true");
-  });
+describe.each(["ci.yml", "packages.yml"])(
+  "docs-only classifier of %s in a project at the root",
+  (workflow) => {
+    it("is true for a single file under docs/", () => {
+      expect(runClassifier({ workflow, write: ["docs/specs/a.md"] })).toBe(
+        "true",
+      );
+    });
 
-  it("is true for files under several docs/ subdirectories", () => {
-    expect(
-      runClassifier({
-        write: ["docs/specs/a.md", "docs/plans/b.md", "docs/adrs/c.md"],
-      }),
-    ).toBe("true");
-  });
+    it("is true for files under several docs/ subdirectories", () => {
+      expect(
+        runClassifier({
+          workflow,
+          write: ["docs/specs/a.md", "docs/plans/b.md", "docs/adrs/c.md"],
+        }),
+      ).toBe("true");
+    });
 
-  it("is false when a docs file changes together with src/app/page.tsx", () => {
-    expect(
-      runClassifier({ write: ["docs/specs/a.md", "src/app/page.tsx"] }),
-    ).toBe("false");
-  });
+    it("is false when a docs file changes together with src/app/page.tsx", () => {
+      expect(
+        runClassifier({
+          workflow,
+          write: ["docs/specs/a.md", "src/app/page.tsx"],
+        }),
+      ).toBe("false");
+    });
 
-  it("is false for README.md at the root", () => {
-    expect(runClassifier({ write: ["README.md"] })).toBe("false");
-  });
+    it("is false for README.md at the root", () => {
+      expect(runClassifier({ workflow, write: ["README.md"] })).toBe("false");
+    });
 
-  it("is false for docs-extra/a.md because the prefix is docs/", () => {
-    expect(runClassifier({ write: ["docs-extra/a.md"] })).toBe("false");
-  });
+    it("is false for docs-extra/a.md because the prefix is docs/", () => {
+      expect(runClassifier({ workflow, write: ["docs-extra/a.md"] })).toBe(
+        "false",
+      );
+    });
 
-  it("is false for a file moved from docs/a.md to src/a.md", () => {
-    expect(
-      runClassifier({
-        baseFiles: ["docs/a.md"],
-        move: [["docs/a.md", "src/a.md"]],
-      }),
-    ).toBe("false");
-  });
+    it("is false for a file moved from docs/a.md to src/a.md", () => {
+      expect(
+        runClassifier({
+          workflow,
+          baseFiles: ["docs/a.md"],
+          move: [["docs/a.md", "src/a.md"]],
+        }),
+      ).toBe("false");
+    });
 
-  it("is false for a file moved from src/a.md into docs/a.md", () => {
-    expect(
-      runClassifier({
-        baseFiles: ["src/a.md"],
-        move: [["src/a.md", "docs/a.md"]],
-      }),
-    ).toBe("false");
-  });
+    it("is false for a file moved from src/a.md into docs/a.md", () => {
+      expect(
+        runClassifier({
+          workflow,
+          baseFiles: ["src/a.md"],
+          move: [["src/a.md", "docs/a.md"]],
+        }),
+      ).toBe("false");
+    });
 
-  it("is true when docs/a.md is only deleted", () => {
-    expect(
-      runClassifier({ baseFiles: ["docs/a.md"], remove: ["docs/a.md"] }),
-    ).toBe("true");
-  });
+    it("is true when docs/a.md is only deleted", () => {
+      expect(
+        runClassifier({
+          workflow,
+          baseFiles: ["docs/a.md"],
+          remove: ["docs/a.md"],
+        }),
+      ).toBe("true");
+    });
 
-  it("is false for an empty diff", () => {
-    expect(runClassifier({})).toBe("false");
-  });
+    it("is false for an empty diff", () => {
+      expect(runClassifier({ workflow })).toBe("false");
+    });
 
-  it("is false for a push event even when only docs/a.md changed", () => {
-    expect(runClassifier({ write: ["docs/a.md"], eventName: "push" })).toBe(
+    it("is false for a push event even when only docs/a.md changed", () => {
+      expect(
+        runClassifier({ workflow, write: ["docs/a.md"], eventName: "push" }),
+      ).toBe("false");
+    });
+
+    it("is false for a workflow_dispatch event", () => {
+      expect(
+        runClassifier({
+          workflow,
+          write: ["docs/a.md"],
+          eventName: "workflow_dispatch",
+        }),
+      ).toBe("false");
+    });
+
+    it("is false and does not abort when the base branch does not exist", () => {
+      expect(
+        runClassifier({
+          workflow,
+          write: ["docs/a.md"],
+          baseRef: "no-such-branch",
+        }),
+      ).toBe("false");
+    });
+
+    it("is true for docs/a b.md with a space", () => {
+      expect(runClassifier({ workflow, write: ["docs/a b.md"] })).toBe("true");
+    });
+
+    it("is true for the non-ASCII path docs/café.md", () => {
+      expect(runClassifier({ workflow, write: ["docs/café.md"] })).toBe("true");
+    });
+
+    it("is false for docs/café.md together with src/a.ts", () => {
+      expect(
+        runClassifier({ workflow, write: ["docs/café.md", "src/a.ts"] }),
+      ).toBe("false");
+    });
+
+    it("is false for a non-ASCII path outside docs/", () => {
+      expect(runClassifier({ workflow, write: ["src/café.ts"] })).toBe("false");
+    });
+  },
+);
+
+describe("docs-only classifier of the root copy of ci.yml", () => {
+  it.each<[string, string, string[], string]>([
+    ["only its docs/ changed", "frontend", ["frontend/docs/a.md"], "true"],
+    [
+      "its docs/ and its code changed",
+      "frontend",
+      ["frontend/docs/a.md", "frontend/src/a.ts"],
       "false",
-    );
-  });
-
-  it("is false for a workflow_dispatch event", () => {
-    expect(
-      runClassifier({ write: ["docs/a.md"], eventName: "workflow_dispatch" }),
-    ).toBe("false");
-  });
-
-  it("is false and does not abort when the base branch does not exist", () => {
-    expect(
-      runClassifier({ write: ["docs/a.md"], baseRef: "no-such-branch" }),
-    ).toBe("false");
-  });
-
-  it("is true for docs/a b.md with a space", () => {
-    expect(runClassifier({ write: ["docs/a b.md"] })).toBe("true");
-  });
-
-  it("is true for the non-ASCII path docs/café.md", () => {
-    expect(runClassifier({ write: ["docs/café.md"] })).toBe("true");
-  });
-
-  it("is false for docs/café.md together with src/a.ts", () => {
-    expect(runClassifier({ write: ["docs/café.md", "src/a.ts"] })).toBe(
+    ],
+    [
+      "its docs/ and a file of the backend changed",
+      "frontend",
+      ["frontend/docs/a.md", "backend/a.py"],
       "false",
-    );
+    ],
+    [
+      "its docs/ and the docs/ of the repository changed",
+      "frontend",
+      ["frontend/docs/a.md", "docs/b.md"],
+      "false",
+    ],
+    [
+      "only the docs/ of the repository changed",
+      "frontend",
+      ["docs/b.md"],
+      "false",
+    ],
+    [
+      "only a folder that starts with docs changed",
+      "frontend",
+      ["frontend/docs-extra/a.md"],
+      "false",
+    ],
+    [
+      "only the same path deeper in the repository changed",
+      "frontend",
+      ["backend/frontend/docs/a.md"],
+      "false",
+    ],
+    [
+      "only a file in its docs/ with a space and an accent changed",
+      "frontend",
+      ["frontend/docs/café menu.md"],
+      "true",
+    ],
+    [
+      "only its docs/ changed two levels down",
+      "apps/web",
+      ["apps/web/docs/a.md"],
+      "true",
+    ],
+    [
+      "only its docs/ changed and its name has a dot",
+      "app.web",
+      ["app.web/docs/a.md"],
+      "true",
+    ],
+    [
+      "the changed folder matches its name only as a regular expression",
+      "app.web",
+      ["appXweb/docs/a.md"],
+      "false",
+    ],
+    [
+      "only its docs/ changed and its name has a star",
+      "app*web",
+      ["app*web/docs/a.md"],
+      "true",
+    ],
+    [
+      "the changed folder matches its name only as a glob",
+      "app*web",
+      ["appXweb/docs/a.md"],
+      "false",
+    ],
+    ["nothing changed", "frontend", [], "false"],
+  ])("when %s (project in %s)", (_name, project, write, docsOnly) => {
+    expect(runClassifier({ project, write })).toBe(docsOnly);
   });
 
-  it("is false for a non-ASCII path outside docs/", () => {
-    expect(runClassifier({ write: ["src/café.ts"] })).toBe("false");
+  it("is false for a file moved from the backend into its docs/", () => {
+    expect(
+      runClassifier({
+        project: "frontend",
+        baseFiles: ["backend/a.md"],
+        move: [["backend/a.md", "frontend/docs/a.md"]],
+      }),
+    ).toBe("false");
+  });
+
+  it("is false for a push that changed only docs/ of the project", () => {
+    expect(
+      runClassifier({
+        project: "frontend",
+        write: ["frontend/docs/a.md"],
+        eventName: "push",
+      }),
+    ).toBe("false");
   });
 });
 
@@ -551,13 +712,6 @@ describe("docs/ exceptions guard", () => {
 describe("changes job in the shipped ci.yml", () => {
   it("passes the structure checks", () => {
     expect(findWorkflowProblems("ci.yml", loadWorkflow("ci.yml"))).toEqual([]);
-  });
-
-  it("has the canonical classify step", () => {
-    const step = loadWorkflow("ci.yml").jobs.changes?.steps?.find(
-      (entry) => entry.id === "classify",
-    );
-    expect(step?.run).toBe(CANONICAL_CLASSIFIER);
   });
 
   it("gates integration with the simple if and needs changes", () => {

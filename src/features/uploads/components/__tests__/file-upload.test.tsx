@@ -6,10 +6,11 @@ import plAppMessages from "@/app/messages/pl.json";
 import plUploadsMessages from "@/features/uploads/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import type { UploadResponse } from "../../contracts/upload.types";
-import { FileUpload } from "../file-upload";
+import { FileUpload, type UploadedOptions } from "../file-upload";
 import { FakeXmlHttpRequest } from "./fake-xml-http-request";
 
-const onUploaded = vi.fn<(upload: UploadResponse) => void>();
+const onUploaded =
+  vi.fn<(upload: UploadResponse, options: UploadedOptions) => void>();
 
 const CREATED: UploadResponse = {
   id: "upl-1",
@@ -123,7 +124,9 @@ describe("FileUpload", () => {
     await answerNext(201, CREATED);
 
     await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1));
-    expect(onUploaded).toHaveBeenCalledWith(CREATED);
+    expect(onUploaded).toHaveBeenCalledWith(CREATED, {
+      confirmation: undefined,
+    });
     const preview = await screen.findByRole("img");
     expect(preview).toHaveAttribute("src", "/api/uploads/upl-1");
   });
@@ -168,7 +171,11 @@ describe("FileUpload", () => {
     });
     expect(request.url).toBe("/api/uploads/raw?purpose=avatar");
     await answerNext(201, CREATED);
-    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+    await waitFor(() =>
+      expect(onUploaded).toHaveBeenCalledWith(CREATED, {
+        confirmation: { serviceModeConfirmed: true, organizationId: "org-7" },
+      }),
+    );
   });
 
   it("w trybie serwisowym „Anuluj” nie wysyła żądania i nie woła onUploaded", async () => {
@@ -260,7 +267,11 @@ describe("FileUpload", () => {
     await user.upload(fileInput(container), pngFile());
     await answerNext(201, CREATED, 1);
 
-    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+    await waitFor(() =>
+      expect(onUploaded).toHaveBeenCalledWith(CREATED, {
+        confirmation: undefined,
+      }),
+    );
     expect(screen.queryByText("Plik jest za duży")).not.toBeInTheDocument();
     expect(requests).toHaveLength(2);
   });

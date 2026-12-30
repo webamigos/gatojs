@@ -291,3 +291,121 @@ describe("generate: gaps from the mutation run", () => {
     );
   });
 });
+
+const CI_WITH_REGION = [
+  "on:",
+  "  push:",
+  "    branches: [main]",
+  "jobs:",
+  "  integration:",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: npm ci",
+  "      # gato:ci-integration:start",
+  "      # gato:ci-integration:end",
+  "      - run: npm run test:integration",
+  "",
+].join("\n");
+const REDIS_STEPS =
+  "- name: Start Redis\n  run: docker compose up -d --wait redis\n";
+
+async function setDemoCiSteps(
+  project: string,
+  ciSteps: string | null,
+): Promise<void> {
+  const state = JSON.parse(await text(project, ".gato/state.json")) as {
+    modules: { demo: { manifest: Record<string, unknown> } };
+  };
+  state.modules.demo.manifest.ciSteps = ciSteps;
+  await put(project, ".gato/state.json", JSON.stringify(state, null, 2));
+}
+
+describe("generate when the ciSteps of a module change", () => {
+  it.each([["ci.yml"], ["mutation.yml"]])(
+    "writes a new step into the root copy of %s in one run",
+    async (name) => {
+      const { repo, project } = await projectIn("frontend");
+      await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
+      await put(project, `.github/workflows/${name}`, CI_WITH_REGION);
+      await put(project, "ci/redis.yml", REDIS_STEPS);
+      await generate(project, { runGit: execGit });
+      expect(await text(repo, `.github/workflows/gato-${name}`)).not.toContain(
+        "Start Redis",
+      );
+      await setDemoCiSteps(project, "ci/redis.yml");
+      const { changed } = await generate(project, { runGit: execGit });
+      expect(await text(repo, `.github/workflows/gato-${name}`)).toContain(
+        "- name: Start Redis\n        run: docker compose up -d --wait redis\n",
+      );
+      expect(changed).toContain(`.github/workflows/${name}`);
+      expect(changed).toContain(`../.github/workflows/gato-${name}`);
+      const second = await generate(project, { runGit: execGit });
+      expect(second.changed).toEqual([]);
+    },
+  );
+
+  it("writes the step into a root copy that did not exist before", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
+    await put(project, "ci/redis.yml", REDIS_STEPS);
+    await setDemoCiSteps(project, "ci/redis.yml");
+    await generate(project, { runGit: execGit });
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).toContain(
+      "- name: Start Redis",
+    );
+    const second = await generate(project, { runGit: execGit });
+    expect(second.changed).toEqual([]);
+  });
+
+  it("drops a removed step from the root copy in one run", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
+    await put(project, "ci/redis.yml", REDIS_STEPS);
+    await setDemoCiSteps(project, "ci/redis.yml");
+    await generate(project, { runGit: execGit });
+    await generate(project, { runGit: execGit });
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).toContain(
+      "- name: Start Redis",
+    );
+    await setDemoCiSteps(project, null);
+    const { changed } = await generate(project, { runGit: execGit });
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).not.toContain(
+      "Start Redis",
+    );
+    expect(changed).toContain("../.github/workflows/gato-ci.yml");
+    const second = await generate(project, { runGit: execGit });
+    expect(second.changed).toEqual([]);
+  });
+
+  it("writes nothing when a step breaks the YAML of ci.yml and succeeds after the repair", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
+    await put(project, "ci/redis.yml", '- name: "Start Redis\n');
+    await setDemoCiSteps(project, "ci/redis.yml");
+    const before = await snapshotDir(repo, [".git"]);
+    expect(await errorOf(generate(project, { runGit: execGit }))).toContain(
+      "frontend/.github/workflows/ci.yml is not valid YAML: ",
+    );
+    expect(await text(project, ".github/workflows/ci.yml")).toBe(
+      CI_WITH_REGION,
+    );
+    expect(await snapshotDir(repo, [".git"])).toEqual(before);
+    await put(project, "ci/redis.yml", REDIS_STEPS);
+    await generate(project, { runGit: execGit });
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).toContain(
+      "- name: Start Redis\n        run: docker compose up -d --wait redis\n",
+    );
+  });
+
+  it("changes no file when the project moved", async () => {
+    const { repo, project } = await projectIn("app", { recorded: "frontend" });
+    await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
+    await put(project, "ci/redis.yml", REDIS_STEPS);
+    await setDemoCiSteps(project, "ci/redis.yml");
+    const before = await snapshotDir(repo, [".git"]);
+    expect(await errorOf(generate(project, { runGit: execGit }))).toBe(
+      'repositoryPath is "frontend", but the project is at "app" in its git repository. Run npx gato subfolder.',
+    );
+    expect(await snapshotDir(repo, [".git"])).toEqual(before);
+  });
+});

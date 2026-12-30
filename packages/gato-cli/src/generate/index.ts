@@ -249,6 +249,7 @@ async function assertCoreMessageFiles(
 async function rootWorkflowsPlanOf(
   projectDir: string,
   check: RepositoryPathCheck | null,
+  pendingContents: ReadonlyMap<string, string>,
 ): Promise<RootWorkflowPlan | string | null> {
   if (check === null) {
     return null;
@@ -259,6 +260,7 @@ async function rootWorkflowsPlanOf(
   return planRootWorkflows({
     projectDir,
     repositoryPath: check.repositoryPath,
+    pendingContents,
   });
 }
 
@@ -302,7 +304,6 @@ export async function generate(
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
-  const rootPlan = await rootWorkflowsPlanOf(projectDir, rootCheck);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir, manifests);
@@ -366,6 +367,11 @@ export async function generate(
     });
   }
 
+  const rootPlan = await rootWorkflowsPlanOf(
+    projectDir,
+    rootCheck,
+    new Map(pending.map(({ file, next }) => [file, next])),
+  );
   const changed = pending.filter((p) => p.current !== p.next);
   for (const { file, next } of changed) {
     const target = join(projectDir, file);

@@ -174,4 +174,65 @@ describe("ListPagination", () => {
     expect(screen.getByRole("button", { name: "Forward" })).toBeInTheDocument();
     expect(await offeredSizes("Entries per page")).toEqual(["10", "50"]);
   });
+
+  it("shows no page size select when the only size is the current one", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "search=jan";
+    renderPagination({
+      result: {
+        items: [],
+        totalItems: 50,
+        totalPages: 3,
+        currentPage: 1,
+        pageSize: 24,
+      },
+      pageSizeOptions: [24],
+    });
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Rows per page")).not.toBeInTheDocument();
+    expect(screen.getByText("1–24 of 50")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(pushedParams()).toEqual({ search: "jan", page: "2" });
+  });
+
+  it("lets a person leave a size that the list does not offer", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "search=jan&pageSize=10&page=2";
+    renderPagination({
+      result: {
+        items: [],
+        totalItems: 50,
+        totalPages: 5,
+        currentPage: 2,
+        pageSize: 10,
+      },
+      pageSizeOptions: [24],
+    });
+
+    await user.click(screen.getByRole("combobox", { name: "Rows per page" }));
+    await user.click(await screen.findByRole("option", { name: "24" }));
+
+    expect(pushedParams()).toEqual({ search: "jan", pageSize: "24" });
+  });
+
+  it("shows the page size select when two sizes are offered", () => {
+    renderPagination({
+      result: {
+        items: [],
+        totalItems: 50,
+        totalPages: 5,
+        currentPage: 1,
+        pageSize: 10,
+      },
+      pageSizeOptions: [10, 25],
+    });
+
+    expect(screen.getByText("Rows per page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Rows per page" }),
+    ).toHaveTextContent("10");
+  });
 });

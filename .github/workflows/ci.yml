@@ -34,10 +34,16 @@ jobs:
           docs_only=false
           if [ "$EVENT_NAME" = "pull_request" ]; then
             changed_file="$RUNNER_TEMP/changed-paths"
-            if git diff -z --name-only --no-renames "origin/$BASE_REF"...HEAD > "$changed_file" \
-              && [ -s "$changed_file" ] \
-              && ! grep -zqv '^docs/' "$changed_file"; then
+            if project_prefix=$(git rev-parse --show-prefix) \
+              && git diff -z --name-only --no-renames "origin/$BASE_REF"...HEAD > "$changed_file" \
+              && [ -s "$changed_file" ]; then
               docs_only=true
+              while IFS= read -r -d '' changed_path; do
+                case "$changed_path" in
+                  "${project_prefix}docs/"*) ;;
+                  *) docs_only=false ;;
+                esac
+              done < "$changed_file"
             fi
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
@@ -51,7 +57,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           gato_version() {
-            git show "$1:.gato/state.json" | node -e '
+            git show "$1:./.gato/state.json" | node -e '
               const { gatoVersion } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
               if (typeof gatoVersion !== "string") throw new Error("no gatoVersion");
               console.log(gatoVersion);
