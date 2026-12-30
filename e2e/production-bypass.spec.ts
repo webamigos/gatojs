@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_ADMIN } from "./env";
 import { signInThroughApi, t } from "./helpers";
@@ -7,13 +9,9 @@ const ONE_PIXEL_PNG = Buffer.from(
   "base64",
 );
 
-const API_KEY_LABELS = {
-  create: t("api-keys.create"),
-  name: t("api-keys.form-name"),
-  organizationReadScope: t("api-keys.scopes.organizationRead"),
-  submit: t("api-keys.submit"),
-  secretTitle: t("api-keys.secret-title"),
-} as const;
+const sourceRoot = path.resolve(process.cwd(), "src/features");
+const uploadsInstalled = existsSync(path.join(sourceRoot, "uploads"));
+const apiKeysInstalled = existsSync(path.join(sourceRoot, "api-keys"));
 
 test.describe.configure({ mode: "serial" });
 
@@ -22,6 +20,7 @@ test.describe("withoutTenantScope in the production build", () => {
     page,
     baseURL,
   }) => {
+    test.skip(!uploadsInstalled, "the uploads module is not installed");
     await signInThroughApi(page, baseURL!, E2E_ADMIN.email, E2E_ADMIN.password);
 
     const upload = await page.request.post("/api/uploads", {
@@ -50,19 +49,27 @@ test.describe("withoutTenantScope in the production build", () => {
     request,
     baseURL,
   }) => {
+    test.skip(!apiKeysInstalled, "the api-keys module is not installed");
+    const labels = {
+      create: t("api-keys.create"),
+      name: t("api-keys.form-name"),
+      organizationReadScope: t("api-keys.scopes.organizationRead"),
+      submit: t("api-keys.submit"),
+      secretTitle: t("api-keys.secret-title"),
+    };
     await signInThroughApi(page, baseURL!, E2E_ADMIN.email, E2E_ADMIN.password);
 
     await page.goto("/api-keys");
-    await page.getByRole("button", { name: API_KEY_LABELS.create }).click();
-    const form = page.getByRole("dialog", { name: API_KEY_LABELS.create });
-    await form.getByLabel(API_KEY_LABELS.name).fill("e2e production bypass");
+    await page.getByRole("button", { name: labels.create }).click();
+    const form = page.getByRole("dialog", { name: labels.create });
+    await form.getByLabel(labels.name).fill("e2e production bypass");
     await form
-      .getByRole("checkbox", { name: API_KEY_LABELS.organizationReadScope })
+      .getByRole("checkbox", { name: labels.organizationReadScope })
       .click();
-    await form.getByRole("button", { name: API_KEY_LABELS.submit }).click();
+    await form.getByRole("button", { name: labels.submit }).click();
 
     const secretDialog = page.getByRole("dialog", {
-      name: API_KEY_LABELS.secretTitle,
+      name: labels.secretTitle,
     });
     await expect(secretDialog).toBeVisible();
     const secret = (
