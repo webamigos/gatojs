@@ -22,15 +22,15 @@ describe("the versions of the project locales release", () => {
     expect(legal.requiresCore).toBe(">=0.91.2");
   });
 
-  it("has gato-cli at 0.54.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.54.1");
+  it("has gato-cli at 0.54.2", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.54.2");
   });
 
-  it("has create-gato-app at 0.7.3 pinning gato-cli 0.54.1", () => {
+  it("has create-gato-app at 0.7.4 pinning gato-cli 0.54.2", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.7.3");
+    expect(creator.version).toBe("0.7.4");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.54.1",
+      "0.54.2",
     );
   });
 
