@@ -11,6 +11,14 @@ const script = path.join(repoRoot, "scripts/mutation-task.ts");
 
 const TIMEOUT = 120_000;
 
+const PRINT_RELATED = [
+  'import config from "./reports/mutation-task/vitest.related.config";',
+  'const env = { command: "serve", mode: "test" };',
+  'const loaded = await (typeof config === "function" ? config(env) : config);',
+  "console.log(JSON.stringify(loaded.test));",
+  "",
+].join("\n");
+
 let dir: string;
 
 function git(...args: string[]) {
@@ -162,10 +170,7 @@ describe("mutation-task script", () => {
         "export const a = 1;\nexport const b = 22;\nexport const c = 3;\n",
       );
       expect(run("scripts/lib/x.ts", "--dry-print").status).toBe(0);
-      write(
-        "print-related.ts",
-        'import config from "./reports/mutation-task/vitest.related.config";\nconsole.log(JSON.stringify(config.test));\n',
-      );
+      write("print-related.ts", PRINT_RELATED);
       const loaded = spawnSync(tsx, ["print-related.ts"], {
         cwd: dir,
         encoding: "utf8",
@@ -204,10 +209,7 @@ describe("mutation-task script", () => {
         run("scripts/lib/x.ts", "--dry-print", "--exclude-tests", "**/*")
           .status,
       ).toBe(0);
-      write(
-        "print-related.ts",
-        'import config from "./reports/mutation-task/vitest.related.config";\nconsole.log(JSON.stringify(config.test));\n',
-      );
+      write("print-related.ts", PRINT_RELATED);
       const loaded = spawnSync(tsx, ["print-related.ts"], {
         cwd: dir,
         encoding: "utf8",
@@ -235,10 +237,7 @@ describe("mutation-task script", () => {
         "export const a = 1;\nexport const b = 22;\nexport const c = 3;\n",
       );
       expect(run("scripts/lib/x.ts", "--dry-print").status).toBe(0);
-      write(
-        "print-related.ts",
-        'import config from "./reports/mutation-task/vitest.related.config";\nconsole.log(JSON.stringify(config.test));\n',
-      );
+      write("print-related.ts", PRINT_RELATED);
       const loaded = spawnSync(tsx, ["print-related.ts"], {
         cwd: dir,
         encoding: "utf8",

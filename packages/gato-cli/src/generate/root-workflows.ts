@@ -438,6 +438,7 @@ export async function planRootWorkflows(input: {
   projectDir: string;
   repositoryPath: string;
   previousRepositoryPath?: string;
+  pendingContents?: ReadonlyMap<string, string>;
 }): Promise<RootWorkflowPlan> {
   const { projectDir, repositoryPath } = input;
   const owners = ownersOf(repositoryPath, input.previousRepositoryPath);
@@ -456,10 +457,9 @@ export async function planRootWorkflows(input: {
     expected.add(rootName);
     const path = rootPathFromProject(repositoryPath, rootName);
     const target = join(rootDir, rootName);
-    const source = await readFile(
-      join(projectDir, WORKFLOWS_DIR, name),
-      "utf8",
-    );
+    const source =
+      input.pendingContents?.get(`${WORKFLOWS_DIR}/${name}`) ??
+      (await readFile(join(projectDir, WORKFLOWS_DIR, name), "utf8"));
     const content = rootWorkflow(
       source,
       `${repositoryPath}/${WORKFLOWS_DIR}/${name}`,
