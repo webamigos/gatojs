@@ -402,6 +402,13 @@ describe("a query of a model with a scope", () => {
     ]);
   });
 
+  it.each(["cache.request.delete(id);", "form.request.update({ title });"])(
+    "is also a call with an argument on another object: %s",
+    (statement) => {
+      expect(messagesOf(listing(statement))).toEqual([REPORTED]);
+    },
+  );
+
   it("in a comment or a string is not a use", () => {
     expect(
       messagesOf(
@@ -1005,6 +1012,9 @@ describe("a workflow or an archive of a model with a scope", () => {
   it.each([
     "return runTransition(requestWorkflow, context, input, within);",
     "return applyTransition(tx, requestWorkflow, actor, input);",
+    "return applyTransitionWithActor(tx, requestWorkflow, actor, input);",
+    "return runTransition(context, requestWorkflow, input, within);",
+    "return applyTransition(tx, actor, requestWorkflow, input);",
     "return runArchive(requestArchive, context, input, within);",
     "return runRestore(requestArchive, context, input, within);",
     "return getStatusHistoryQuery(requestWorkflow, id);",
@@ -1015,6 +1025,9 @@ describe("a workflow or an archive of a model with a scope", () => {
   it.each([
     "return runTransition(requestWorkflow, context, input, within);",
     "return applyTransition(tx, requestWorkflow, actor, input);",
+    "return applyTransitionWithActor(tx, requestWorkflow, actor, input);",
+    "return runTransition(context, requestWorkflow, input, within);",
+    "return applyTransition(tx, actor, requestWorkflow, input);",
     "return runArchive(requestArchive, context, input, within);",
     "return runRestore(requestArchive, context, input, within);",
     "return getStatusHistoryQuery(requestWorkflow, id);",
@@ -1031,6 +1044,7 @@ describe("a workflow or an archive of a model with a scope", () => {
   it.each([
     "return runTransition(customerWorkflow, context, input, within);",
     "return applyTransition(tx, customerWorkflow, actor, input);",
+    "return applyTransitionWithActor(tx, customerWorkflow, actor, input);",
     "return runArchive(customerArchive, context, input, within);",
     "return runRestore(customerArchive, context, input, within);",
     "return getStatusHistoryQuery(customerWorkflow, id);",
@@ -1205,11 +1219,14 @@ describe("a workflow or an archive of a model with a scope", () => {
   });
 });
 
-function problemsOf(files: Record<string, string>): string[] {
+function problemsOf(
+  files: Record<string, string>,
+  exceptions: Record<string, string> = {},
+): string[] {
   return findDataScopeProblems({
     files: sourcesOf(files),
     prismaSchema: SCHEMA,
-    exceptions: new Map(),
+    exceptions: new Map(Object.entries(exceptions)),
     shippedExceptions: {},
   });
 }
@@ -1267,16 +1284,38 @@ describe("a scope whose model cannot be read", () => {
     ).toEqual([REPORTED, UNREADABLE]);
   });
 
-  it("is never silent for a constant of the same file", () => {
+  it.each([
+    ["a constant", 'const NAME = "Request";', "model: NAME"],
+    ["a constant in short", 'const model = "Request";', "model"],
+    ["a constant as const", 'const NAME = "Request" as const;', "model: NAME"],
+  ])("is a problem for %s of the same file", (_name, constant, model) => {
     expect(
       problemsOf({
-        [SCOPE_FILE]: lines(
-          'const REQUEST_MODEL = "Request";',
-          "export const requestScope = defineDataScope({ model: REQUEST_MODEL, own });",
+        "src/features/requests/scope.ts": lines(
+          constant,
+          `export const requestScope = defineDataScope({ ${model}, own });`,
         ),
         [FILE]: listing(UNSCOPED_LIST)[FILE],
       }),
-    ).toHaveLength(1);
+    ).toEqual([UNREADABLE]);
+  });
+
+  it.each([
+    "src/features/requests/scope.ts",
+    "src/features/requests/scope.ts#<module>",
+    "src/features/requests/scope.ts#requestScope",
+  ])("is not excused by the exception %s, which is stale", (key) => {
+    expect(
+      problemsOf(
+        inScopeFile(
+          "export const requestScope = defineDataScope({ model: MODEL, own });",
+        ),
+        { [key]: "a reason" },
+      ).sort(),
+    ).toEqual([
+      `data-scope.project.json: withoutDataScope["${key}"] is stale. Remove the entry.`,
+      UNREADABLE,
+    ]);
   });
 
   it("is no problem in a test, or for another function", () => {
@@ -1338,6 +1377,29 @@ describe("the condition of a scope", () => {
   ])("is a problem %s", (_name, statement) => {
     expect(problemsOf(listing(statement))).toEqual([WIDENED]);
   });
+
+  it.each([
+    [
+      "spread",
+      `return prisma.request.findMany({ where: { ...${VISIBLE}, AND: [search] } });`,
+    ],
+    [
+      "in an OR",
+      `return prisma.request.findMany({ where: { OR: [${VISIBLE}, search] } });`,
+    ],
+  ])(
+    "is not excused %s by an exception, which is stale",
+    (_name, statement) => {
+      expect(
+        problemsOf(listing(statement), {
+          "src/features/requests/list.ts#listRequests": "a reason",
+        }).sort(),
+      ).toEqual([
+        'data-scope.project.json: withoutDataScope["src/features/requests/list.ts#listRequests"] is stale. Remove the entry.',
+        WIDENED,
+      ]);
+    },
+  );
 
   it("is a problem with the name of its own scope", () => {
     expect(
