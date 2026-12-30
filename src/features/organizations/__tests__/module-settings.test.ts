@@ -14,8 +14,6 @@ const SETTINGS_KEYS = [
   "timezone-label",
   "timezone-description",
   "timezone-app-default",
-  "timezone-search",
-  "timezone-empty",
   "timezone-save",
   "timezone-saving",
   "toast-timezone-saved",
@@ -141,6 +139,14 @@ describe("organizations module: settings messages", () => {
     expect(en).toHaveProperty([key], expect.any(String));
     expect(pl).toHaveProperty([key], expect.any(String));
   });
+
+  it.each(["timezone-search", "timezone-empty"])(
+    "%s is gone from en and pl, because the shared field has its own texts",
+    (key) => {
+      expect(en).not.toHaveProperty([key]);
+      expect(pl).not.toHaveProperty([key]);
+    },
+  );
 
   it("the English page title is Organization settings", () => {
     expect(en).toHaveProperty(["settings-title"], "Organization settings");

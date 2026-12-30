@@ -32,8 +32,6 @@ const messages = {
     "timezone-label": "Timezone",
     "timezone-description": "Dates of the organization use this zone.",
     "timezone-app-default": "Use the app default ({zone})",
-    "timezone-search": "Search zones",
-    "timezone-empty": "No zone found",
     "timezone-save": "Save zone",
     "timezone-saving": "Saving zone",
     "toast-timezone-saved": "Zone saved",
@@ -54,11 +52,11 @@ const OPTIONS: TimezoneOption[] = [
   },
 ];
 
-function renderForm(
+function formTree(
   props: { timezone: string | null; appTimezone: string },
   serviceMode = false,
 ) {
-  return render(
+  return (
     <TestIntlProvider locale="en" messages={messages}>
       <ServiceModeProvider
         active={serviceMode}
@@ -67,11 +65,15 @@ function renderForm(
       >
         <OrganizationTimezoneForm {...props} options={OPTIONS} />
       </ServiceModeProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
 }
 
-function trigger(): HTMLElement {
+function renderForm(...form: Parameters<typeof formTree>) {
+  return render(formTree(...form));
+}
+
+function zoneField(): HTMLElement {
   return screen.getByRole("combobox");
 }
 
@@ -79,7 +81,7 @@ async function choose(
   user: ReturnType<typeof userEvent.setup>,
   optionName: string,
 ) {
-  await user.click(trigger());
+  await user.click(zoneField());
   await user.click(await screen.findByRole("option", { name: optionName }));
 }
 
@@ -107,30 +109,32 @@ beforeEach(() => {
 });
 
 describe("OrganizationTimezoneForm", () => {
-  it("shows the app default with its zone when the organization has no zone", () => {
+  it("without a stored zone is empty with the app default as the placeholder, and saves null", async () => {
+    const user = userEvent.setup();
     renderForm({ timezone: null, appTimezone: "Europe/Warsaw" });
 
-    expect(trigger()).toHaveTextContent("Use the app default (Europe/Warsaw)");
+    expect(zoneField()).toHaveValue("");
+    expect(zoneField()).toHaveAttribute(
+      "placeholder",
+      "Use the app default (Europe/Warsaw)",
+    );
+    await save(user);
+
+    await waitFor(() => expect(mockCommand).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledWith({ timezone: null });
   });
 
-  it("shows the label of the stored zone", () => {
-    renderForm({ timezone: "America/New_York", appTimezone: "Europe/Warsaw" });
-
-    expect(trigger()).toHaveTextContent("(UTC-05:00) America/New_York");
-    expect(trigger()).not.toHaveTextContent("Use the app default");
-  });
-
-  it("lists the app default first and then every option", async () => {
+  it("shows the label of the stored zone and lists only the zones", async () => {
     const user = userEvent.setup();
-    renderForm({ timezone: null, appTimezone: "UTC" });
+    renderForm({ timezone: "America/New_York", appTimezone: "Europe/Warsaw" });
+    expect(zoneField()).toHaveValue("(UTC-05:00) America/New_York");
 
-    await user.click(trigger());
+    await user.click(zoneField());
 
     const names = (await screen.findAllByRole("option")).map(
-      (option) => option.textContent?.trim() ?? "",
+      (option) => option.textContent,
     );
     expect(names).toEqual([
-      "Use the app default (UTC)",
       "(UTC+00:00) UTC",
       "(UTC+01:00) Europe/Warsaw",
       "(UTC-05:00) America/New_York",
@@ -148,27 +152,41 @@ describe("OrganizationTimezoneForm", () => {
     expect(mockCommand).toHaveBeenCalledWith({ timezone: "America/New_York" });
   });
 
-  it("the chosen zone is shown on the trigger before saving", async () => {
+  it("the chosen zone is shown in the field before saving", async () => {
     const user = userEvent.setup();
     renderForm({ timezone: null, appTimezone: "Europe/Warsaw" });
 
     await choose(user, "(UTC+01:00) Europe/Warsaw");
 
     await waitFor(() =>
-      expect(trigger()).toHaveTextContent("(UTC+01:00) Europe/Warsaw"),
+      expect(zoneField()).toHaveValue("(UTC+01:00) Europe/Warsaw"),
     );
     expect(mockCommand).not.toHaveBeenCalled();
   });
 
-  it("choosing the app default sends null", async () => {
+  it("clearing the field goes back to the app default and saves null", async () => {
     const user = userEvent.setup();
     renderForm({ timezone: "America/New_York", appTimezone: "Europe/Warsaw" });
 
-    await choose(user, "Use the app default (Europe/Warsaw)");
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+    expect(zoneField()).toHaveValue("");
     await save(user);
 
     await waitFor(() => expect(mockCommand).toHaveBeenCalledTimes(1));
     expect(mockCommand).toHaveBeenCalledWith({ timezone: null });
+  });
+
+  it("keeps and saves the chosen zone when the page brings another stored zone", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderForm({ timezone: null, appTimezone: "UTC" });
+    await choose(user, "(UTC-05:00) America/New_York");
+
+    rerender(formTree({ timezone: "Europe/Warsaw", appTimezone: "UTC" }));
+
+    expect(zoneField()).toHaveValue("(UTC-05:00) America/New_York");
+    await save(user);
+    await waitFor(() => expect(mockCommand).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledWith({ timezone: "America/New_York" });
   });
 
   it("saving without a change sends the stored zone", async () => {
@@ -219,41 +237,34 @@ describe("OrganizationTimezoneForm", () => {
   it("the combobox is named by the timezone label", () => {
     renderForm({ timezone: null, appTimezone: "UTC" });
 
-    expect(screen.getByRole("combobox", { name: "Timezone" })).toBe(trigger());
+    expect(screen.getByRole("combobox", { name: "Timezone" })).toBe(
+      zoneField(),
+    );
   });
 
-  it("marks the stored zone as checked and the app default as not checked", async () => {
+  it("marks only the stored zone as chosen", async () => {
     const user = userEvent.setup();
     renderForm({ timezone: "Europe/Warsaw", appTimezone: "UTC" });
 
-    await user.click(trigger());
+    await user.click(zoneField());
+    await screen.findAllByRole("option");
 
     expect(
-      await screen.findByRole("option", { name: "(UTC+01:00) Europe/Warsaw" }),
-    ).toHaveAttribute("data-checked", "true");
-    expect(
-      screen.getByRole("option", { name: "Use the app default (UTC)" }),
-    ).toHaveAttribute("data-checked", "false");
-    expect(
-      screen.getByRole("option", { name: "(UTC-05:00) America/New_York" }),
-    ).toHaveAttribute("data-checked", "false");
+      screen
+        .getAllByRole("option", { selected: true })
+        .map((option) => option.textContent),
+    ).toEqual(["(UTC+01:00) Europe/Warsaw"]);
   });
 
-  it("marks the app default as checked when the organization has no zone", async () => {
+  it("shows a stored zone that is not in the list and does not lose it on saving", async () => {
     const user = userEvent.setup();
-    renderForm({ timezone: null, appTimezone: "UTC" });
+    renderForm({ timezone: "Old/Zone", appTimezone: "UTC" });
+    expect(zoneField()).toHaveValue("Old/Zone");
 
-    await user.click(trigger());
+    await save(user);
 
-    expect(
-      await screen.findByRole("option", { name: "Use the app default (UTC)" }),
-    ).toHaveAttribute("data-checked", "true");
-    expect(
-      screen.getByRole("option", { name: "(UTC+01:00) Europe/Warsaw" }),
-    ).toHaveAttribute("data-checked", "false");
-    expect(
-      screen.getByRole("option", { name: "(UTC+00:00) UTC" }),
-    ).toHaveAttribute("data-checked", "false");
+    await waitFor(() => expect(mockCommand).toHaveBeenCalledTimes(1));
+    expect(mockCommand).toHaveBeenCalledWith({ timezone: "Old/Zone" });
   });
 
   describe("saving state", () => {

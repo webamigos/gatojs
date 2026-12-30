@@ -60,8 +60,6 @@
   "timezone-label": "Strefa czasowa",
   "timezone-description": "Daty i zaplanowane zadania w tej organizacji używają tej strefy czasowej.",
   "timezone-app-default": "Użyj domyślnej strefy aplikacji ({zone})",
-  "timezone-search": "Szukaj strefy czasowej...",
-  "timezone-empty": "Nie znaleziono strefy czasowej.",
   "timezone-save": "Zapisz",
   "timezone-saving": "Zapisywanie...",
   "toast-timezone-saved": "Strefa czasowa zapisana",

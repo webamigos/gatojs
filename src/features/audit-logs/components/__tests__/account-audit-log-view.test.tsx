@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
   cleanup,
@@ -122,6 +122,15 @@ function pushedUrl(): URL {
   expect(stableRouter.push).toHaveBeenCalledTimes(1);
   return new URL(String(stableRouter.push.mock.calls[0][0]), "http://test");
 }
+
+beforeAll(() => {
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
+});
 
 beforeEach(() => {
   currentSearch.value = "tab=accounts";
@@ -416,11 +425,15 @@ describe("AccountAuditLogView filters", () => {
     "names the action filter in %s: %s, with and without a chosen action",
     (locale, name, all, chosen) => {
       renderView([], { locale });
-      expect(screen.getByRole("combobox", { name })).toHaveTextContent(all);
+      expect(screen.getByRole("combobox", { name })).toHaveValue("");
+      expect(screen.getByRole("combobox", { name })).toHaveAttribute(
+        "placeholder",
+        all,
+      );
       cleanup();
 
       renderView([], { locale, filters: { action: "user.removed" } });
-      expect(screen.getByRole("combobox", { name })).toHaveTextContent(chosen);
+      expect(screen.getByRole("combobox", { name })).toHaveValue(chosen);
     },
   );
 
@@ -462,7 +475,6 @@ describe("AccountAuditLogView filters", () => {
     [
       "en",
       [
-        "All",
         "Global role changed",
         "New backup codes created",
         "Password changed",
@@ -486,7 +498,6 @@ describe("AccountAuditLogView filters", () => {
         "Sesje unieważnione",
         "Utworzono nowe kody zapasowe",
         "Użytkownik usunięty",
-        "Wszystkie",
         "Wyłączono uwierzytelnianie dwuskładnikowe",
         "Wysłano link do resetu hasła",
         "Włączono uwierzytelnianie dwuskładnikowe",
@@ -506,7 +517,7 @@ describe("AccountAuditLogView filters", () => {
       await user.click(screen.getByRole("combobox"));
       const options = await screen.findAllByRole("option");
 
-      expect(options).toHaveLength(14);
+      expect(options).toHaveLength(13);
       expect(new Set(options.map((option) => option.textContent))).toEqual(
         new Set(expected),
       );
@@ -529,6 +540,18 @@ describe("AccountAuditLogView filters", () => {
       tab: "accounts",
       action: "user.role_changed",
     });
+  });
+
+  it("Clear in the action filter stays on the accounts tab and drops the page", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "tab=accounts&action=user.removed&page=2";
+    renderView([], { filters: { action: "user.removed", page: 2 } });
+
+    await user.click(screen.getByRole("button", { name: "Clear" }));
+
+    const url = pushedUrl();
+    expect(url.pathname).toBe("/audit-log");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ tab: "accounts" });
   });
 
   it.each([

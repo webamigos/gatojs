@@ -254,18 +254,27 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
       }),
     ).toBeVisible();
 
-    await page.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: /Europe\/Warsaw$/ }).click();
-    await page
-      .getByRole("button", { name: t("organizations.timezone-save") })
-      .click();
+    const timezone = page.getByRole("combobox", {
+      name: t("organizations.timezone-label"),
+    });
+    await timezone.focus();
+    await page.keyboard.type("europe/wars");
+    await expect(page.getByRole("option")).toHaveText([/Europe\/Warsaw$/]);
+    await page.keyboard.press("Enter");
+    await expect(timezone).toHaveValue(/Europe\/Warsaw$/);
+    await expect(timezone).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("button", { name: t("organizations.timezone-save") }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(
       page.getByText(t("organizations.toast-timezone-saved")),
     ).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("combobox").first()).toContainText(
-      "Europe/Warsaw",
+    await expect(page.getByRole("combobox").first()).toHaveValue(
+      /Europe\/Warsaw$/,
     );
 
     if (auditLogsInstalled) {
