@@ -394,7 +394,7 @@ Alternatives: (b) nothing in GatoJS, only the pattern in the guide: no protectio
 
 Recommendation: this version, marked `experimental`, as the last task.
 
-Decided by:
+Decided by: the owner, 2026-12-30, as recommended
 
 ### D15. Where it is enforced, and what a forgotten query does
 
@@ -420,7 +420,7 @@ Alternatives: (b) a Prisma extension that refuses or fills in the condition: the
 
 Recommendation: the static test now. The run time guard can come after 1.0 as an option of the same definition, so projects do not rewrite anything. It must never become the default without a major version. If the time before 1.0 is short, drop this item first: it only adds things.
 
-Decided by:
+Decided by: the owner, 2026-12-30, as recommended
 
 ### D16. How it fits the archive and approvals
 
@@ -432,7 +432,7 @@ Alternatives: (b) the scope adds the condition of the waiting list by itself: co
 
 Recommendation: as described.
 
-Decided by:
+Decided by: the owner, 2026-12-30, as recommended
 
 ## What is breaking after 1.0
 
