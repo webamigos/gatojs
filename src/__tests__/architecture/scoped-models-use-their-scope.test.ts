@@ -79,6 +79,32 @@ const SCOPE_FILE = "src/features/requests/request-scope.ts";
 
 const lines = (...rows: string[]) => rows.join("\n");
 
+const MODEL_AS_TEXT: [string, string][] = [
+  ["as const", 'model: "Request" as const'],
+  ["satisfies", 'model: "Request" satisfies string'],
+  ["parentheses", 'model: ("Request")'],
+  ["!", 'model: "Request"!'],
+  ["all of them", 'model: (("Request" as const) satisfies string)!'],
+];
+
+const DEFINITION_IN_THE_FILE: [string, (factory: string) => string][] = [
+  ["as const", (factory) => `${factory}({ model: "Request", own } as const)`],
+  [
+    "satisfies",
+    (factory) => `${factory}({ model: "Request", own } satisfies Definition)`,
+  ],
+  ["parentheses", (factory) => `${factory}(({ model: "Request", own }))`],
+  ["!", (factory) => `${factory}({ model: "Request", own }!)`],
+  ["a constant", (factory) => `${factory}(definition)`],
+  ["a constant as const", (factory) => `${factory}(definitionAsConst)`],
+  ["a constant and a cast", (factory) => `${factory}(definition as never)`],
+];
+
+const DEFINITIONS_IN_THE_FILE = lines(
+  'const definition = { model: "Request", own };',
+  'const definitionAsConst = { model: "Request", own } as const;',
+);
+
 const scopeOf = (model: string, name: string) =>
   lines(
     'import { defineDataScope } from "@/shared/lib/auth/data-scope";',
@@ -178,6 +204,40 @@ describe("findDataScopes", () => {
     ]);
   });
 
+  const REQUEST_SCOPE_FOUND = [
+    {
+      model: "Request",
+      name: "requestScope",
+      path: "src/features/requests/request-scope.ts",
+    },
+  ];
+
+  it.each(MODEL_AS_TEXT)("reads the model through %s", (_name, model) => {
+    expect(
+      findDataScopes(
+        sourcesOf({
+          [SCOPE_FILE]: `export const requestScope = defineDataScope({ ${model}, own });`,
+        }),
+      ),
+    ).toEqual(REQUEST_SCOPE_FOUND);
+  });
+
+  it.each(DEFINITION_IN_THE_FILE)(
+    "reads the definition through %s",
+    (_name, call) => {
+      expect(
+        findDataScopes(
+          sourcesOf({
+            [SCOPE_FILE]: lines(
+              DEFINITIONS_IN_THE_FILE,
+              `export const requestScope = ${call("defineDataScope")};`,
+            ),
+          }),
+        ),
+      ).toEqual(REQUEST_SCOPE_FOUND);
+    },
+  );
+
   it("does not take the definition of something else for a scope", () => {
     expect(
       findDataScopes(
@@ -261,9 +321,46 @@ describe("a query of a model with a scope", () => {
       "a condition of another function",
       "return prisma.request.findMany({ where: whereOf(context) });",
     ],
-    ["no arguments", "return prisma.request.findMany();"],
+    [
+      "a constant",
+      "const requests = prisma.request; return requests.findMany();",
+    ],
+    [
+      "a delegate taken from the client",
+      "const { request } = prisma; return request.findMany();",
+    ],
+    [
+      "a delegate taken from the client under another name",
+      "const { request: rows } = prisma; return rows.findMany();",
+    ],
+    ["a cast", "return (prisma.request as never).findMany();"],
+    ["satisfies", "return (prisma.request satisfies object).findMany();"],
+    ["a non-null assertion", "return prisma.request!.findMany();"],
   ])("through %s is reported", (_name, statement) => {
     expect(messagesOf(listing(statement))).toEqual([REPORTED]);
+  });
+
+  it.each(["findMany", "findFirst", "findFirstOrThrow", "count", "deleteMany"])(
+    "through %s without arguments is reported",
+    (method) => {
+      expect(messagesOf(listing(`return prisma.request.${method}();`))).toEqual(
+        [REPORTED],
+      );
+    },
+  );
+
+  it.each([
+    "findUnique",
+    "findUniqueOrThrow",
+    "aggregate",
+    "groupBy",
+    "update",
+    "updateMany",
+    "updateManyAndReturn",
+    "upsert",
+    "delete",
+  ])("is not a call of %s without arguments", (method) => {
+    expect(messagesOf(listing(`return http.request.${method}();`))).toEqual([]);
   });
 
   test.prop([fc.stringMatching(/^client[A-Za-z0-9_$]{0,8}$/)])(
@@ -395,6 +492,80 @@ describe("the import of a scope", () => {
     expect(messagesOf(listing(SCOPED(name), imports))).toEqual([]);
   });
 
+  it("passes through a file that exports it again", () => {
+    expect(
+      messagesOf(
+        listing(
+          SCOPED("requestScope"),
+          'import { requestScope } from "@/features/requests/api";',
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("passes from the index of a folder, next to a scope of the same name", () => {
+    expect(
+      messagesOf({
+        "src/features/requests/index.ts": scopeOf("Request", "requestScope"),
+        "src/features/customers/customer-scope.ts": scopeOf(
+          "Customer",
+          "requestScope",
+        ),
+        [FILE]: lines(
+          'import { requestScope } from "@/features/requests";',
+          `export function listRequests(context) { ${SCOPED("requestScope")} }`,
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it("passes for a scope that is the default export", () => {
+    expect(
+      messagesOf({
+        [SCOPE_FILE]:
+          'export default defineDataScope({ model: "Request", everyRecord: "a.b", own });',
+        [FILE]: lines(
+          'import visible from "./request-scope";',
+          `export function listRequests(context) { ${SCOPED("visible")} }`,
+        ),
+      }),
+    ).toEqual([]);
+  });
+
+  it("that is missing does not count", () => {
+    expect(messagesOf(listing(SCOPED("requestScope"), ""))).toEqual([REPORTED]);
+  });
+
+  it("from a file that exports again one of two scopes with its name does not count", () => {
+    expect(
+      messagesOf({
+        ...listing(
+          SCOPED("requestScope"),
+          'import { requestScope } from "@/features/shared/api";',
+        ),
+        "src/features/customers/customer-scope.ts": scopeOf(
+          "Customer",
+          "requestScope",
+        ),
+      }),
+    ).toEqual([REPORTED]);
+  });
+
+  it("of another model with the same name does not count", () => {
+    expect(
+      messagesOf({
+        "src/features/customers/customer-scope.ts": scopeOf(
+          "Customer",
+          "requestScope",
+        ),
+        ...listing(
+          SCOPED("requestScope"),
+          'import { requestScope } from "@/features/customers/customer-scope";',
+        ),
+      }),
+    ).toEqual([REPORTED]);
+  });
+
   it("of another model does not count", () => {
     expect(
       messagesOf({
@@ -464,6 +635,36 @@ describe("the function that is named", () => {
       "a method of a class",
       "export class Rows { all() { return prisma.request.findMany(); } }",
       "src/features/requests/list.ts#all",
+    ],
+    [
+      "a getter of a class",
+      "export class Rows { get all() { return prisma.request.findMany(); } }",
+      "src/features/requests/list.ts#all",
+    ],
+    [
+      "a property of a class",
+      "export class Rows { all = () => prisma.request.findMany(); }",
+      "src/features/requests/list.ts#all",
+    ],
+    [
+      "one name for the methods of two classes",
+      "class A { all() { return prisma.request.count(); } } class B { all() { return prisma.request.count(); } }",
+      "src/features/requests/list.ts#all",
+    ],
+    [
+      "a constructor",
+      "export class Rows { constructor() { prisma.request.findMany(); } }",
+      "src/features/requests/list.ts#constructor",
+    ],
+    [
+      "a default export without a name",
+      "export default function () { return prisma.request.findMany(); }",
+      "src/features/requests/list.ts#default",
+    ],
+    [
+      "a wrapped default export",
+      "export default cache(() => prisma.request.findMany());",
+      "src/features/requests/list.ts#default",
     ],
     [
       "the module, outside a function",
@@ -613,6 +814,50 @@ describe("a query of another model that brings the records along", () => {
       "the answer of an update",
       "return prisma.customer.update({ where: { id, organizationId }, data, include: { requests: true } });",
     ],
+    [
+      "the answer of a create",
+      "return prisma.customer.create({ data, include: { requests: true } });",
+    ],
+    [
+      "a query in a constant",
+      "const query = { include: { requests: true } }; return prisma.customer.findMany(query);",
+    ],
+    [
+      "an include in a constant",
+      "const include = { requests: true }; return prisma.customer.findMany({ include });",
+    ],
+    [
+      "an include in a constant with as const",
+      "const include = { requests: true } as const; return prisma.customer.findMany({ include });",
+    ],
+    [
+      "an include in a constant with satisfies",
+      "const include = { requests: true } satisfies Prisma.CustomerInclude; return prisma.customer.findMany({ include });",
+    ],
+    [
+      "the first of two includes",
+      "return prisma.customer.findMany({ include: id ? { requests: true } : { contacts: true } });",
+    ],
+    [
+      "the second of two includes",
+      "return prisma.customer.findMany({ include: id ? { contacts: true } : { requests: true } });",
+    ],
+    [
+      "an include under a condition",
+      "return prisma.customer.findMany({ include: { ...(id && { requests: true }) } });",
+    ],
+    [
+      "a constant spread into an include",
+      "const base = { requests: true }; return prisma.customer.findMany({ include: { contacts: true, ...base } });",
+    ],
+    [
+      "an include in a call",
+      "return prisma.customer.findMany({ include: Prisma.validator()({ requests: true }) });",
+    ],
+    [
+      "constants that refer to each other in a circle",
+      "const a = { include: b }; const b = { requests: c }; const c = { include: d }; const d = { customer: a }; return prisma.customer.findMany(a);",
+    ],
   ])("through %s is reported", (_name, statement) => {
     expect(messagesOf(listing(statement))).toEqual([REPORTED]);
   });
@@ -670,8 +915,47 @@ describe("a query of another model that brings the records along", () => {
       "another relation",
       "return prisma.customer.findMany({ include: { contacts: true, _count: { select: { contacts: true } } } });",
     ],
+    [
+      "a relation that is left out",
+      "return prisma.customer.findMany({ include: { requests: false } });",
+    ],
+    [
+      "a constant that spreads itself",
+      "const include = { ...include, contacts: true }; return prisma.customer.findMany({ include });",
+    ],
+    [
+      "a constant that is itself",
+      "const include = include; return prisma.customer.findMany({ include });",
+    ],
   ])("does not mean %s", (_name, statement) => {
     expect(messagesOf(listing(statement))).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a relation",
+      "export const read = () => prisma.user.findMany({ select: { createdRequests: true } });",
+    ],
+    [
+      "a count of every relation",
+      "export const read = () => prisma.customer.findMany({ include: { _count: true } });",
+    ],
+  ])("is found in a file that names only %s", (_name, source) => {
+    expect(
+      keysOf({ ...REQUEST_SCOPE, "src/features/reports/read.ts": source }),
+    ).toEqual(["src/features/reports/read.ts#read"]);
+  });
+
+  it("is found in the one of two functions whose include has it", () => {
+    expect(
+      keysOf({
+        ...REQUEST_SCOPE,
+        [FILE]: lines(
+          "export function a() { const include = { requests: true }; return prisma.customer.findMany({ include }); }",
+          "export function b() { const include = { contacts: true }; return prisma.contact.findMany({ include }); }",
+        ),
+      }),
+    ).toEqual(["src/features/requests/list.ts#a"]);
   });
 
   it("names the function for the model it reads too", () => {
@@ -705,7 +989,7 @@ describe("a workflow or an archive of a model with a scope", () => {
   };
   const IMPORTS = lines(
     IMPORT_SCOPE,
-    'import { runTransition } from "@/features/workflows/api";',
+    'import { applyTransition, runTransition } from "@/features/workflows/api";',
     'import { getStatusHistoryQuery } from "@/features/workflows/server";',
     'import { runArchive, runRestore } from "@/shared/lib/archive/run-archive";',
     'import { requestWorkflow } from "./request-workflow";',
@@ -720,6 +1004,7 @@ describe("a workflow or an archive of a model with a scope", () => {
 
   it.each([
     "return runTransition(requestWorkflow, context, input, within);",
+    "return applyTransition(tx, requestWorkflow, actor, input);",
     "return runArchive(requestArchive, context, input, within);",
     "return runRestore(requestArchive, context, input, within);",
     "return getStatusHistoryQuery(requestWorkflow, id);",
@@ -729,6 +1014,7 @@ describe("a workflow or an archive of a model with a scope", () => {
 
   it.each([
     "return runTransition(requestWorkflow, context, input, within);",
+    "return applyTransition(tx, requestWorkflow, actor, input);",
     "return runArchive(requestArchive, context, input, within);",
     "return runRestore(requestArchive, context, input, within);",
     "return getStatusHistoryQuery(requestWorkflow, id);",
@@ -744,6 +1030,7 @@ describe("a workflow or an archive of a model with a scope", () => {
 
   it.each([
     "return runTransition(customerWorkflow, context, input, within);",
+    "return applyTransition(tx, customerWorkflow, actor, input);",
     "return runArchive(customerArchive, context, input, within);",
     "return runRestore(customerArchive, context, input, within);",
     "return getStatusHistoryQuery(customerWorkflow, id);",
@@ -751,6 +1038,97 @@ describe("a workflow or an archive of a model with a scope", () => {
     "return register(requestWorkflow, requestArchive);",
   ])("of another model, or not run, passes: %s", (statement) => {
     expect(messagesOf(using(statement))).toEqual([]);
+  });
+
+  describe("in a file that names neither the model nor the scope", () => {
+    const FLOW = {
+      "src/features/flows/flow.ts":
+        'export const flow = defineWorkflow({ key: "a.b", model: "Request" });',
+    };
+    const IMPORT_FLOW = 'import { flow } from "@/features/flows/flow";';
+
+    it.each([
+      [
+        "a transition",
+        "src/app/x/go.ts",
+        "export const go = (context) => runTransition(flow, context);",
+        "src/app/x/go.ts#go",
+      ],
+      [
+        "a transition in the transaction of the caller",
+        "src/app/x/go.ts",
+        "export const go = (tx, actor) => applyTransition(tx, flow, actor);",
+        "src/app/x/go.ts#go",
+      ],
+      [
+        "a transition through the whole module",
+        "src/app/x/go.ts",
+        'import * as workflows from "@/features/workflows/api";\nexport const go = (context) => workflows.runTransition(flow, context);',
+        "src/app/x/go.ts#go",
+      ],
+      [
+        "the history",
+        "src/app/x/page.tsx",
+        "export const Page = () => <StatusHistory workflow={flow} />;",
+        "src/app/x/page.tsx#Page",
+      ],
+      [
+        "the history with a closing tag",
+        "src/app/x/page.tsx",
+        "export const Page = () => <StatusHistory workflow={flow}></StatusHistory>;",
+        "src/app/x/page.tsx#Page",
+      ],
+    ])("is reported for %s", (_name, file, source, key) => {
+      expect(
+        keysOf({
+          ...REQUEST_SCOPE,
+          ...FLOW,
+          [file]: lines(IMPORT_FLOW, source),
+        }),
+      ).toEqual([key]);
+    });
+  });
+
+  describe.each([
+    ["defineWorkflow", "runTransition"],
+    ["defineArchive", "runArchive"],
+  ])("defined by %s", (factory, runner) => {
+    const running = (definition: string) => ({
+      "src/features/requests/request-record.ts": definition,
+      ...listing(
+        `return ${runner}(requestRecord, context, input, within);`,
+        'import { requestRecord } from "./request-record";',
+      ),
+    });
+
+    it.each(MODEL_AS_TEXT)(
+      "is reported with a model through %s",
+      (_name, model) => {
+        expect(
+          messagesOf(
+            running(
+              `export const requestRecord = ${factory}({ key: "a.b", ${model} });`,
+            ),
+          ),
+        ).toEqual([REPORTED]);
+      },
+    );
+
+    it.each(DEFINITION_IN_THE_FILE)(
+      "is reported with a definition through %s",
+      (_name, call) => {
+        expect(
+          messagesOf(
+            running(
+              lines(
+                DEFINITIONS_IN_THE_FILE,
+                `export const requestRecord = ${call(factory)};`,
+              ),
+            ),
+          ),
+        ).toEqual([REPORTED]);
+      },
+    );
   });
 
   describe("with the history component on a page", () => {
@@ -824,6 +1202,193 @@ describe("a workflow or an archive of a model with a scope", () => {
     ).toEqual([
       "src/features/requests/archive-request-command.ts#archiveRequest",
     ]);
+  });
+});
+
+function problemsOf(files: Record<string, string>): string[] {
+  return findDataScopeProblems({
+    files: sourcesOf(files),
+    prismaSchema: SCHEMA,
+    exceptions: new Map(),
+    shippedExceptions: {},
+  });
+}
+
+describe("a scope whose model cannot be read", () => {
+  const UNREADABLE =
+    'src/features/requests/scope.ts: write the model of defineDataScope as a string, for example model: "Request". The test cannot read it otherwise.';
+  const inScopeFile = (...rows: string[]) => ({
+    "src/features/requests/scope.ts": lines(
+      'import { defineDataScope } from "@/shared/lib/auth/data-scope";',
+      'import { MODEL, model, base, definition } from "./contracts/names";',
+      ...rows,
+    ),
+  });
+
+  it.each([
+    ["an imported constant", "defineDataScope({ model: MODEL, own })"],
+    ["an imported constant in short", "defineDataScope({ model, own })"],
+    [
+      "a name of Prisma",
+      "defineDataScope({ model: Prisma.ModelName.Request, own })",
+    ],
+    ["a call", "defineDataScope({ model: modelOf(), own })"],
+    [
+      "a condition",
+      'defineDataScope({ model: large ? "Request" : "Customer", own })',
+    ],
+    ["a cast constant", "defineDataScope({ model: MODEL as never, own })"],
+    ["an imported definition", "defineDataScope(definition)"],
+    ["a spread definition", "defineDataScope({ ...base, own })"],
+  ])("because it is %s is a problem", (_name, call) => {
+    expect(
+      problemsOf(inScopeFile(`export const requestScope = ${call};`)),
+    ).toEqual([UNREADABLE]);
+  });
+
+  it("is a problem in a function that makes scopes", () => {
+    expect(
+      problemsOf(
+        inScopeFile(
+          "export function scopeFor(name) { return defineDataScope({ model: name, own }); }",
+        ),
+      ),
+    ).toEqual([UNREADABLE]);
+  });
+
+  it("is a problem next to a scope that is read and a query without it", () => {
+    expect(
+      problemsOf({
+        ...inScopeFile(
+          "export const otherScope = defineDataScope({ model: MODEL, own });",
+        ),
+        ...listing(UNSCOPED_LIST),
+      }).sort(),
+    ).toEqual([REPORTED, UNREADABLE]);
+  });
+
+  it("is never silent for a constant of the same file", () => {
+    expect(
+      problemsOf({
+        [SCOPE_FILE]: lines(
+          'const REQUEST_MODEL = "Request";',
+          "export const requestScope = defineDataScope({ model: REQUEST_MODEL, own });",
+        ),
+        [FILE]: listing(UNSCOPED_LIST)[FILE],
+      }),
+    ).toHaveLength(1);
+  });
+
+  it("is no problem in a test, or for another function", () => {
+    expect(
+      problemsOf({
+        "src/features/requests/__tests__/scope.ts":
+          "export const requestScope = defineDataScope({ model: MODEL, own });",
+        "src/features/requests/scope.test.ts":
+          "const requestScope = defineDataScope({ model: MODEL, own });",
+        "src/features/requests/other.ts":
+          "export const other = defineOther({ model: MODEL, own });",
+      }),
+    ).toEqual([]);
+  });
+
+  it("is no problem when the model is a string", () => {
+    expect(problemsOf(REQUEST_SCOPE)).toEqual([]);
+  });
+});
+
+describe("the condition of a scope", () => {
+  const WIDENED =
+    "src/features/requests/list.ts#listRequests spreads requestScope.where(...) or puts it in an OR. Pass the other conditions as filters.";
+  const VISIBLE = "requestScope.where(context, { organizationId })";
+
+  it.each([
+    [
+      "spread into a condition",
+      `return prisma.request.findMany({ where: { organizationId, ...${VISIBLE}, AND: [search] } });`,
+    ],
+    [
+      "spread as the last part",
+      `return prisma.request.findMany({ where: { AND: [search], ...${VISIBLE} } });`,
+    ],
+    [
+      "spread through a cast",
+      `return prisma.request.findMany({ where: { ...(${VISIBLE} as object), AND: [search] } });`,
+    ],
+    [
+      "spread under a condition",
+      `return prisma.request.findMany({ where: { organizationId, ...(id ? ${VISIBLE} : {}) } });`,
+    ],
+    [
+      "spread from a constant",
+      `const visible = ${VISIBLE}; return prisma.request.findMany({ where: { ...visible, AND: [search] } });`,
+    ],
+    [
+      "in an OR",
+      `return prisma.request.findMany({ where: { organizationId, OR: [${VISIBLE}, search] } });`,
+    ],
+    [
+      "in an OR from a constant",
+      `const visible = ${VISIBLE}; return prisma.request.findMany({ where: { organizationId, OR: [search, visible] } });`,
+    ],
+    [
+      "deeper in an OR",
+      `return prisma.request.findMany({ where: { organizationId, OR: [{ AND: [${VISIBLE}] }, search] } });`,
+    ],
+  ])("is a problem %s", (_name, statement) => {
+    expect(problemsOf(listing(statement))).toEqual([WIDENED]);
+  });
+
+  it("is a problem with the name of its own scope", () => {
+    expect(
+      problemsOf({
+        ...CUSTOMER_SCOPE,
+        [FILE]: lines(
+          IMPORT_CUSTOMER_SCOPE,
+          "export const listCustomers = (context) => prisma.customer.findMany({ where: { OR: [customerScope.where(context, {}), search] } });",
+        ),
+      }),
+    ).toEqual([
+      "src/features/requests/list.ts#listCustomers spreads customerScope.where(...) or puts it in an OR. Pass the other conditions as filters.",
+    ]);
+  });
+
+  it.each([
+    ["alone", `return prisma.request.findMany({ where: ${VISIBLE} });`],
+    [
+      "in an AND",
+      `return prisma.request.findMany({ where: { AND: [${VISIBLE}, search] } });`,
+    ],
+    [
+      "with an OR in its filters",
+      "return prisma.request.findMany({ where: requestScope.where(context, { organizationId, OR: [mine, search] }) });",
+    ],
+    [
+      "with filters that are spread",
+      "return prisma.request.findMany({ where: requestScope.where(context, { organizationId, ...filters }) });",
+    ],
+    [
+      "next to a page that is spread",
+      `return prisma.request.findMany({ ...page, where: ${VISIBLE} });`,
+    ],
+    [
+      "in a query that is spread",
+      `const query = { where: ${VISIBLE} }; return prisma.request.findMany({ ...query, take: 5 });`,
+    ],
+    [
+      "in a query whose rows are spread",
+      `return [...(await prisma.request.findMany({ where: ${VISIBLE} }))];`,
+    ],
+    [
+      "replaced by every, which has no condition",
+      'return prisma.request.findMany({ where: { organizationId, ...requestScope.every("nightly report") } });',
+    ],
+    [
+      "next to a spread where of something else",
+      `return prisma.request.findMany({ where: ${VISIBLE}, orderBy: { ...sorting.where(context) } });`,
+    ],
+  ])("is no problem %s", (_name, statement) => {
+    expect(problemsOf(listing(statement))).toEqual([]);
   });
 });
 

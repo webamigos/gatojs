@@ -15,7 +15,8 @@ vi.mock("@/modules.data.generated", async () => {
   return { modules: applyGatoConfig(requestsModules, requestsConfig) };
 });
 
-import type { Prisma } from "@/generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { prisma } from "@/shared/lib/prisma";
 import { DomainError } from "@/shared/utils/error-handling";
 import { defineDataScope, type PersonContext } from "../data-scope";
@@ -387,6 +388,14 @@ describe("every", () => {
   );
 });
 
+class Holder {
+  constructor(public userId?: string) {}
+}
+
+const { fields } = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: "postgresql://localhost/unused" }),
+}).invitation;
+
 const NO_OWN_CONDITION: [string, () => unknown][] = [
   ["undefined", () => undefined],
   ["an empty object", () => ({})],
@@ -501,9 +510,64 @@ const NO_OWN_CONDITION: [string, () => unknown][] = [
     "an empty in inside two negations",
     () => ({ NOT: { NOT: { inviterId: { in: [] } } } }),
   ],
+  ["only a mode", () => ({ email: { mode: "insensitive" } })],
+  ["only the default mode", () => ({ email: { mode: "default" } })],
+  [
+    "only a mode next to a condition",
+    () => ({ status: "open", email: { mode: "insensitive" } }),
+  ],
+  ["only a mode in NOT", () => ({ NOT: { email: { mode: "insensitive" } } })],
+  ["only a mode in not", () => ({ email: { not: { mode: "insensitive" } } })],
+  [
+    "only a mode under a relation",
+    () => ({ inviter: { email: { mode: "insensitive" } } }),
+  ],
+  [
+    "only a mode under some",
+    () => ({
+      inviter: { members: { some: { role: { mode: "insensitive" } } } },
+    }),
+  ],
+  ["contains with an empty text", () => ({ email: { contains: "" } })],
+  ["startsWith with an empty text", () => ({ email: { startsWith: "" } })],
+  ["endsWith with an empty text", () => ({ email: { endsWith: "" } })],
+  [
+    "contains with an empty text and a mode",
+    () => ({ email: { contains: "", mode: "insensitive" } }),
+  ],
+  [
+    "endsWith with an empty text next to a condition",
+    () => ({ email: { startsWith: "a", endsWith: "" } }),
+  ],
+  [
+    "endsWith with an empty text under a relation",
+    () => ({ inviter: { is: { email: { endsWith: "" } } } }),
+  ],
+  [
+    "contains with an empty text in NOT",
+    () => ({ NOT: { email: { contains: "" } } }),
+  ],
+  ["a promise for a column", () => ({ inviterId: Promise.resolve(MAREK) })],
+  ["a function for a column", () => ({ inviterId: () => MAREK })],
+  ["a class for a column", () => ({ inviterId: Holder })],
+  ["a Map", () => ({ inviterId: new Map([["equals", MAREK]]) })],
+  ["a Set in place of a list", () => ({ inviterId: { in: new Set([MAREK]) } })],
+  ["a text object", () => ({ inviterId: Object(MAREK) })],
+  [
+    "an instance of a class without its value",
+    () => ({ inviter: { members: { some: new Holder() } } }),
+  ],
+  [
+    "an instance of a class with its value",
+    () => ({ inviter: { members: { some: new Holder(MAREK) } } }),
+  ],
+  ["an instance of a class for a column", () => ({ inviterId: new Holder() })],
+  ["an instance of a class in AND", () => ({ AND: [new Holder(MAREK)] })],
+  ["an instance of a class in NOT", () => ({ NOT: new Holder(MAREK) })],
+  ["an instance of a class as the condition", () => new Holder(MAREK)],
 ];
 
-const OWN_CONDITIONS: [string, Prisma.InvitationWhereInput][] = [
+const OWN_CONDITIONS: [string, object][] = [
   ["some with an empty object", { inviter: { members: { some: {} } } }],
   ["none with an empty object", { inviter: { members: { none: {} } } }],
   ["isNot with an empty object", { inviter: { isNot: {} } }],
@@ -522,7 +586,7 @@ const OWN_CONDITIONS: [string, Prisma.InvitationWhereInput][] = [
   ],
   ["null", { expiresAt: null }],
   ["null in an operator", { expiresAt: { not: null } }],
-  ["is with null", { inviter: { is: null } } as object],
+  ["is with null", { inviter: { is: null } }],
   ["an empty text", { status: "" }],
   ["a date", { expiresAt: new Date("2026-12-01T10:00:00.000Z") }],
   [
@@ -533,6 +597,25 @@ const OWN_CONDITIONS: [string, Prisma.InvitationWhereInput][] = [
     "AND, OR and NOT with conditions",
     { AND: [{ status: "open" }], OR: [{ role: "1" }], NOT: { role: "2" } },
   ],
+  ["a text and its mode", { email: { equals: "a@b.c", mode: "insensitive" } }],
+  ["an empty text in equals", { email: { equals: "" } }],
+  ["contains with a text", { email: { contains: "a" } }],
+  ["startsWith with a space", { email: { startsWith: " " } }],
+  ["endsWith with a text", { email: { endsWith: "@a.example" } }],
+  [
+    "a record without a prototype",
+    Object.assign(Object.create(null), { inviterId: MAREK }),
+  ],
+  ["the database null of JSON", { keptValues: { equals: Prisma.DbNull } }],
+  ["the JSON null", { keptValues: { equals: Prisma.JsonNull } }],
+  ["any null of JSON", { keptValues: { equals: Prisma.AnyNull } }],
+  ["a null of JSON in NOT", { NOT: { keptValues: Prisma.DbNull } }],
+  ["a decimal", { total: { gt: new Prisma.Decimal("10.5") } }],
+  ["the decimal zero in a list", { total: { in: [new Prisma.Decimal(0)] } }],
+  ["empty bytes", { digest: new Uint8Array(0) }],
+  ["a buffer", { digest: { equals: Buffer.from("a") } }],
+  ["a field reference", { email: { equals: fields.role } }],
+  ["a field reference in NOT", { NOT: { email: { equals: fields.role } } }],
 ];
 
 const WRAPPINGS: Record<string, (condition: object) => object> = {
@@ -607,6 +690,9 @@ describe("own without a condition", () => {
       { inviterId: { notIn: [] } },
       { inviter: { is: {} } },
       { inviter: { members: { every: {} } } },
+      { email: { mode: "insensitive" } },
+      { email: { contains: "" } },
+      { inviterId: new Holder(MAREK) },
     ),
   ])("is refused at any depth", (wrappings, hole) => {
     expect(

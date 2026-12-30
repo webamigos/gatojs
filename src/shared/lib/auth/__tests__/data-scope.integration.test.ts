@@ -304,6 +304,51 @@ describe("the own requests of a person without a team", () => {
   });
 });
 
+describe("the own requests with a condition that Prisma drops", () => {
+  class Holder {
+    constructor(public inviterId?: string) {}
+  }
+
+  it.each([
+    ["only a mode", { email: { mode: "insensitive" } }],
+    ["an empty text", { email: { endsWith: "" } }],
+    ["an instance of a class without its value", { AND: [new Holder()] }],
+  ] as [string, Prisma.InvitationWhereInput][])(
+    "are an error for %s and never the requests of another person",
+    async (_name, condition) => {
+      const droppedScope = defineDataScope({
+        model: "Invitation",
+        everyRecord: "requests.view-all",
+        own: () => condition,
+      });
+      const noCondition = {
+        name: "DataScopeConditionError",
+        message: "own of the data scope of Invitation returned no condition.",
+      };
+
+      await expect(listed(marek, {}, droppedScope)).rejects.toMatchObject(
+        noCondition,
+      );
+      await expect(
+        runInRequestOrganization(marek, async () =>
+          droppedScope.assertVisible(prisma, marek, REQUEST_1),
+        ),
+      ).rejects.toMatchObject(noCondition);
+    },
+  );
+
+  it("may compare two columns", async () => {
+    const columnScope = defineDataScope({
+      model: "Invitation",
+      everyRecord: "requests.view-all",
+      own: () => ({ email: { equals: prisma.invitation.fields.role } }),
+    });
+    await storeRequest(REQUEST_4, anna, "same", "same");
+
+    expect(await listed(marek, {}, columnScope)).toEqual([REQUEST_4]);
+  });
+});
+
 describe("the own requests through a relation", () => {
   const teamScope = defineDataScope({
     model: "Invitation",
