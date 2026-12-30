@@ -24,6 +24,8 @@ Checked in the code, in Base UI 1.10.0 (rendered in jsdom), in Node 24.15 and ag
 | 10  | D9: 40 px on touch screens                                                    | Our inputs are 32 px high everywhere, and no code uses `pointer-coarse` yet                                                                                                                       | On touch screens the new fields are 40 px high, so they are taller than a text input next to them. See "Open decision"                                      |
 | 11  | "Not verified": the calendar's styles and our content security policy         | The default policy allows inline styles (`style-src 'self' 'unsafe-inline'` in `src/shared/lib/proxy/csp.ts`)                                                                                     | Small risk. T4 checks it once in the browser                                                                                                                |
 
+Found while writing the tests of T1: `formatTypedDay` reads the order and the separator from `2-digit` parts, because the field shows `04.03.2026`. In Yoruba these parts are divided by spaces only, so a locale without `.`, `/` or `-` gets `/`. `numberingSystem` and `timeZone` change nothing there and are left out. The length of the year is checked once, by the final `isCalendarDay`.
+
 Also seen: without `autoHighlight`, typing `por` and pressing Enter submits the form and loses the text. T2 turns `autoHighlight` on.
 
 ## Open decision
