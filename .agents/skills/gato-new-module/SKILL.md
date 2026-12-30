@@ -400,6 +400,43 @@ Both constants come from `@/shared/lib/archive/archive-state`. A mention counts 
 - In an import `runArchive` and `runRestore` throw: see "Import data from another app" in the skill `gato-extend`.
 - A list where most rows are archived can get slow. Add a partial index in a migration: `CREATE INDEX … ON "<table>" ("organization_id", "created_at") WHERE "archived_at" IS NULL`.
 
+## Who sees which record
+
+By default every member who can open a module sees all its records of the organization. When people should see only their own, define a scope next to the queries, in `src/features/<x>/services/<name>-scope.ts` (experimental, ADR-125):
+
+```ts
+import { defineDataScope } from "@/shared/lib/auth/data-scope";
+
+export const requestScope = defineDataScope({
+  model: "Request",
+  everyRecord: "requests.view-all",
+  own: ({ userId }) => ({ createdById: userId }),
+});
+```
+
+Declare the permission `requests.view-all` in `module.ts`. A person who has it sees every record, and so do a global administrator and service mode. Everybody else sees what `own` describes, which is any Prisma condition of the model:
+
+| Who sees it                        | `own`                                                       |
+| ---------------------------------- | ----------------------------------------------------------- |
+| the author                         | `{ createdById: userId }`                                   |
+| the author and the assigned person | `{ OR: [{ createdById: userId }, { assigneeId: userId }] }` |
+| the team                           | `{ team: { members: { some: { userId } } } }`               |
+| a customer, through own requests   | `{ requests: { some: { createdById: userId } } }`           |
+
+Use it in every query of the model:
+
+- **List, search, count, export:** `where: requestScope.where(context, { organizationId, ...filters })`. Never spread the result, and pass search conditions as `filters`: they cannot widen what the person sees.
+- **Page of one record, command, status change, archive, restore, status history:** `await requestScope.assertVisible(prisma, context, id)` first, or with the `tx` of the command. It throws `core.record-not-found`. For an archived record pass `{ archivedAt: anyArchiveState }` as the last argument.
+- **Job or API key:** there is no person, so `where: { organizationId, ...requestScope.every("nightly report") }`.
+
+`own` must always say something. `undefined`, `{}` and an empty list throw `DataScopeConditionError`, because Prisma drops them and the person would see everything. For a list of ids write `{ teamId: { in: teamIds } }`, not an `OR` built from it. The check does not know that an empty text in `contains` or `startsWith` matches everything.
+
+`src/__tests__/architecture/scoped-models-use-their-scope.test.ts` names the function that forgot the scope. An exception goes to `data-scope.project.json` with a reason: `{ "withoutDataScope": { "src/features/requests/services/export.ts#exportAll": "..." } }`. The test does not see a query built in a helper of another file, a condition on a relation in `where`, or raw SQL.
+
+- People who approve a record must see it: put that work in `own`, or give them `everyRecord`.
+- The link of an uploaded file checks the organization only. Serve secret files through your own route: `assertVisible`, then `openUpload`.
+- Test it: the author, another member, a person with the permission and another organization, for the list and for one record.
+
 ## Extending the user
 
 `User` belongs to authentication (better-auth, the `users` feature, the `auth` code, the admin scripts). Don't add columns to it and don't write it from a feature. Own a model instead:
