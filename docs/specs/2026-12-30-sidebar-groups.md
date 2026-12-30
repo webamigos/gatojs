@@ -68,11 +68,13 @@ export default defineGatoConfig({
 - The start stops with a clear message for: an id that does not exist, an entry in two groups, an empty `items`, a group without a label in one of the project's languages. An entry of a module that is turned off is allowed and skipped.
 
 Decided by: the owner, 2026-12-30
+
 ### D2. How does the icon of a group reach the browser?
 
 Alternatives: (a) `gato generate` also reads the icons of `navGroups`, as text, by the same rules as in `module.ts`; (b) a fixed set of icons for groups; (c) the group takes a component.
 Recommendation: (a). The person writes any lucide name and gets the same check and the same "Did you mean" as in a module. (c) would put React in the configuration, which the worker reads too.
 Decided by: the owner, 2026-12-30
+
 ### D3. When is a group open?
 
 Alternatives: (a) open until the person closes it, and the choice is remembered; (b) closed until the person opens it, and the choice is remembered; (c) only the group of the current page is open.
@@ -88,6 +90,7 @@ Decided by: the owner, 2026-12-30
 Alternatives: (a) the icon of the group opens a small menu next to it, with the name of the group and its pages; (b) the icons of all pages are shown without groups; (c) a click on the group widens the sidebar.
 Recommendation: (a). The narrow sidebar stays narrow and short. The icon of the group is marked when the current page is in it.
 Decided by: the owner, 2026-12-30
+
 ### D5. Where is the state remembered?
 
 Alternatives: (a) a cookie that the layout reads on the server; (b) `localStorage`; (c) the user's record in the database.
@@ -95,10 +98,12 @@ Recommendation: (a), as for the columns of a table. The first HTML already has t
 
 One cookie `sidebar`, for one year, `SameSite=Lax`, with `collapsed` and the ids of the groups that the person opened. It is checked with Zod; a wrong value counts as none. Unknown group ids are ignored. It has no personal data. The state is per browser.
 Decided by: the owner, 2026-12-30
+
 ### D6. The phone
 
 The drawer always shows full labels and groups, whatever the remembered width. This also repairs the drawer with icons only (see "Current state"). A choice of a page closes the drawer, as today.
 Decided by: the owner, 2026-12-30
+
 ### D7. Accessibility
 
 - The group is a `button` with `aria-expanded` and `aria-controls`; its pages are a list that comes right after it.
@@ -109,6 +114,7 @@ Decided by: the owner, 2026-12-30
 - No movement with `prefers-reduced-motion`.
 
 Decided by: the owner, 2026-12-30
+
 ### D8. Default groups
 
 Alternatives: (a) none, a project adds its own; (b) new projects start with a "Settings" group for users, API keys, audit log and organization.
