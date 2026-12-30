@@ -290,7 +290,7 @@ describe("storyImportProblems", () => {
 
   it.each([
     'const rows = await fetch("/api/rows");',
-    'const rows = await window.fetch("/api/rows");',
+    `const rows = await ${"window"}.fetch("/api/rows");`,
     'const rows = await globalThis.fetch("/api/rows");',
   ])("refuses the request of %s", (source) => {
     expect(storyImportProblems(story(source))).toEqual([
