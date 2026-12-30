@@ -164,7 +164,21 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
    - Narrow windows: spread `LG_COLUMN` or `XL_COLUMN` into the `meta` of a less important column, and `stickyActionsColumn(label)` into the actions column (all from `list-columns`).
    - When a row action can remove the row from the page, `useRowFocus(ids)` and `rowControlProps` move the focus to the next row. They know the controls `role`, `remove`, `menu` and `cancel-invitation`. When the list disappears with its last row, pass a heading (`tabIndex={-1}`) as `useRowFocus(ids, headingRef)`: it takes the focus then.
    - Show "nothing here yet" only without a search and a filter. `DataTable` shows "No results" itself.
-5. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
+5. **A list without a table**, for example a grid of cards in a fixed order. Steps 1-3 stay, with these differences:
+   - No sort columns: build the filters from `readPage` and `textSchema` (also in `list-params`) instead of `readListParams`, and write a fixed `orderBy` that ends with a unique field:
+
+     ```ts
+     const raw = toRecord(input);
+     return {
+       ...readPage(raw, { pageSizes: [24], defaultPageSize: 24 }),
+       search: valueOrUndefined(textSchema, raw.search),
+     };
+     ```
+
+   - `ListRegion` goes around the grid (a `<ul>` with one `<li key={row.id}>` per card) and `ListPagination`, which gets the same sizes: `pageSizeOptions={[24]}`. With one size it shows no page size select.
+   - Nothing shows "No results" for you. When `result.totalItems` is 0, show one of three texts inside `ListRegion` instead of the grid, checked in this order: a search or a filter is set, "no results"; `archived` is true (only with `readArchivedFilter`), "the archive is empty"; otherwise "no records yet". The "Archived" view does not count as a filter here.
+
+6. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 
 ## A document number
 
