@@ -4,12 +4,11 @@ import {
   createContext,
   useContext,
   useCallback,
-  useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import {
-  Box,
   ChevronUp,
   LogOut,
   Menu,
@@ -17,15 +16,19 @@ import {
   PanelLeftClose,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Link, usePathname, useRouter } from "@/i18n/routing";
-import { navIcons } from "@/nav-icons.generated";
+import gatoConfig from "@/gato.config";
+import { useRouter } from "@/i18n/routing";
 import { appName } from "@/shared/lib/app/identity";
 import { authClient } from "@/shared/lib/auth/client";
 import type { AccessContext } from "@/shared/lib/auth/permissions";
 import { getBranding } from "@/shared/lib/modules/branding";
-import { getNavEntries, isActiveEntry } from "@/shared/lib/modules/nav";
 import { ClientSlot } from "@/shared/components/client-slot";
 import { BrandLogo } from "@/shared/components/brand-logo";
+import {
+  SidebarNav,
+  useSidebarNav,
+  type SidebarNavState,
+} from "@/shared/components/sidebar-nav";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -33,6 +36,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { initials } from "@/shared/lib/initials";
+import {
+  DEFAULT_SIDEBAR_STATE,
+  sidebarCookie,
+  type SidebarState,
+} from "@/shared/lib/sidebar-state";
 import { cn } from "@/shared/lib/utils";
 
 interface SidebarContextType {
@@ -53,21 +61,73 @@ export function useSidebar() {
   return useContext(SidebarContext);
 }
 
-export function SidebarProvider({ children }: { children: React.ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  return (
-    <SidebarContext.Provider
-      value={{ collapsed, setCollapsed, mobileOpen, setMobileOpen }}
-    >
-      {children}
-    </SidebarContext.Provider>
-  );
+interface SidebarGroupsContextType {
+  rememberedGroups: readonly string[];
+  rememberGroup: (id: string, open: boolean) => void;
 }
 
-function NavIcon({ name }: { name: string }) {
-  const Icon = Object.hasOwn(navIcons, name) ? navIcons[name] : Box;
-  return <Icon className="h-4 w-4 shrink-0" />;
+const SidebarGroupsContext = createContext<SidebarGroupsContextType>({
+  rememberedGroups: [],
+  rememberGroup: () => {},
+});
+
+function withoutUnknownGroups(state: SidebarState): SidebarState {
+  const groups = gatoConfig.navGroups ?? {};
+  return {
+    ...state,
+    openGroups: state.openGroups.filter((id) => Object.hasOwn(groups, id)),
+  };
+}
+
+interface SidebarProviderProps {
+  saved?: SidebarState;
+  children: ReactNode;
+}
+
+export function SidebarProvider({
+  saved = DEFAULT_SIDEBAR_STATE,
+  children,
+}: SidebarProviderProps) {
+  const [state, setState] = useState(saved);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const latestState = useRef(state);
+  const save = useCallback((change: Partial<SidebarState>) => {
+    const next = withoutUnknownGroups({ ...latestState.current, ...change });
+    latestState.current = next;
+    setState(next);
+    document.cookie = sidebarCookie(next);
+  }, []);
+  const setCollapsed = useCallback(
+    (collapsed: boolean) => save({ collapsed }),
+    [save],
+  );
+  const rememberGroup = useCallback(
+    (id: string, open: boolean) => {
+      const others = latestState.current.openGroups.filter(
+        (other) => other !== id,
+      );
+      save({ openGroups: open ? [...others, id] : others });
+    },
+    [save],
+  );
+
+  return (
+    <SidebarContext.Provider
+      value={{
+        collapsed: state.collapsed,
+        setCollapsed,
+        mobileOpen,
+        setMobileOpen,
+      }}
+    >
+      <SidebarGroupsContext.Provider
+        value={{ rememberedGroups: state.openGroups, rememberGroup }}
+      >
+        {children}
+      </SidebarGroupsContext.Provider>
+    </SidebarContext.Provider>
+  );
 }
 
 function BrandHeading() {
@@ -103,30 +163,31 @@ interface AppSidebarProps {
   organizationSwitcher?: ReactNode;
 }
 
-export function AppSidebar({
+interface SidebarPanelProps extends AppSidebarProps {
+  nav: SidebarNavState;
+  toggleLabel: string;
+  onToggle: () => void;
+}
+
+function SidebarPanel({
   accessContext,
   userName,
   userEmail,
   footer,
   organizationSwitcher,
-}: AppSidebarProps) {
-  const pathname = usePathname();
+  nav,
+  toggleLabel,
+  onToggle,
+}: SidebarPanelProps) {
   const router = useRouter();
-  const { collapsed, setCollapsed, mobileOpen, setMobileOpen } = useSidebar();
+  const { collapsed, setMobileOpen } = useSidebar();
   const t = useTranslations();
-  const { userRole, orgRole, memberRole, multiOrg } = accessContext;
-  const entries = useMemo(
-    () => getNavEntries({ userRole, orgRole, memberRole, multiOrg }),
-    [userRole, orgRole, memberRole, multiOrg],
-  );
 
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
-    if (mobileOpen) {
-      setMobileOpen(false);
-    }
-  }, [mobileOpen, setMobileOpen]);
+    setMobileOpen(false);
+  }, [setMobileOpen]);
 
   const displayName = userName || t("sidebar.user-fallback");
 
@@ -136,23 +197,10 @@ export function AppSidebar({
     router.refresh();
   }
 
-  function handleNavClick() {
-    if (mobileOpen) {
-      setMobileOpen(false);
-    }
-  }
-
-  let toggleAriaLabel = t("sidebar.collapse");
-  if (mobileOpen) {
-    toggleAriaLabel = t("sidebar.close-menu");
-  } else if (collapsed) {
-    toggleAriaLabel = t("sidebar.expand");
-  }
-
-  const sidebarContent = (
+  return (
     <aside
       className={cn(
-        "sticky top-0 flex h-screen flex-col overflow-y-auto p-4 transition-all duration-200",
+        "sticky top-0 flex h-screen flex-col overflow-y-auto p-4 motion-safe:transition-all motion-safe:duration-200",
         "border-r border-sidebar-border text-sidebar-foreground [background:var(--sidebar-gradient)]",
         collapsed ? "w-16" : "w-64",
       )}
@@ -171,11 +219,12 @@ export function AppSidebar({
         <Button
           variant="ghost"
           size="icon"
-          className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          onClick={() =>
-            mobileOpen ? setMobileOpen(false) : setCollapsed(!collapsed)
-          }
-          aria-label={toggleAriaLabel}
+          className={cn(
+            "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            !collapsed && "-mr-2.5",
+          )}
+          onClick={onToggle}
+          aria-label={toggleLabel}
         >
           {collapsed ? (
             <PanelLeft className="h-4 w-4" />
@@ -189,31 +238,11 @@ export function AppSidebar({
         <div className="mb-4 empty:hidden">{organizationSwitcher}</div>
       )}
 
-      <nav className="flex-1 space-y-1">
-        {entries.map((entry) => {
-          const label = t(entry.labelPath);
-          const isActive = isActiveEntry(pathname, entry.href, entries);
-          return (
-            <Link
-              key={entry.href}
-              href={entry.href}
-              title={collapsed ? label : undefined}
-              onClick={handleNavClick}
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex items-center rounded-lg text-sm transition-colors",
-                collapsed ? "justify-center px-2 py-2" : "gap-3 px-3 py-2",
-                isActive
-                  ? "bg-sidebar-primary font-semibold text-sidebar-primary-foreground"
-                  : "font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              )}
-            >
-              <NavIcon name={entry.icon} />
-              {!collapsed && label}
-            </Link>
-          );
-        })}
-      </nav>
+      <SidebarNav
+        nav={nav}
+        collapsed={collapsed}
+        onNavigate={() => setMobileOpen(false)}
+      />
 
       <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger
@@ -267,10 +296,27 @@ export function AppSidebar({
       )}
     </aside>
   );
+}
+
+export function AppSidebar(props: AppSidebarProps) {
+  const sidebar = useSidebar();
+  const { collapsed, setCollapsed, mobileOpen, setMobileOpen } = sidebar;
+  const t = useTranslations("sidebar");
+  const nav = useSidebarNav({
+    accessContext: props.accessContext,
+    ...useContext(SidebarGroupsContext),
+  });
 
   return (
     <>
-      <div className="hidden md:block">{sidebarContent}</div>
+      <div className="hidden md:block">
+        <SidebarPanel
+          {...props}
+          nav={nav}
+          toggleLabel={collapsed ? t("expand") : t("collapse")}
+          onToggle={() => setCollapsed(!collapsed)}
+        />
+      </div>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div
@@ -278,8 +324,15 @@ export function AppSidebar({
             onClick={() => setMobileOpen(false)}
             aria-hidden
           />
-          <div className="relative h-full w-64 animate-in slide-in-from-left duration-200">
-            {sidebarContent}
+          <div className="relative h-full w-64 motion-safe:animate-in motion-safe:duration-200 motion-safe:slide-in-from-left">
+            <SidebarContext.Provider value={{ ...sidebar, collapsed: false }}>
+              <SidebarPanel
+                {...props}
+                nav={nav}
+                toggleLabel={t("close-menu")}
+                onToggle={() => setMobileOpen(false)}
+              />
+            </SidebarContext.Provider>
           </div>
         </div>
       )}

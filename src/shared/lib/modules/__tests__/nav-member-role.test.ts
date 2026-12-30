@@ -64,8 +64,15 @@ describe("getNavEntries with the member role", () => {
     );
 
     expect(entries).toEqual([
-      { href: "/files", labelPath: "uploads.nav", icon: "folder", order: 20 },
       {
+        id: "uploads.list",
+        href: "/files",
+        labelPath: "uploads.nav",
+        icon: "folder",
+        order: 20,
+      },
+      {
+        id: "uploads.all",
         href: "/files/all",
         labelPath: "uploads.nav-all",
         icon: "files",

@@ -343,7 +343,7 @@ const MARKDOWN_SECTIONS: readonly [CatalogKind, string, string][] = [
   [
     "navItems",
     "Nav items",
-    "Reorder or hide under `modules.<module>.nav` in `src/gato.config.ts`.",
+    "Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups`, in `src/gato.config.ts`.",
   ],
   [
     "slots",

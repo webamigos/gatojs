@@ -21,7 +21,11 @@ import {
 } from "./registry.js";
 import type { RegistryModule } from "./registry.js";
 import { exportsValue, tokenize } from "./module-source.js";
-import { checkNavIcons, renderNavIcons } from "./nav-icons.js";
+import {
+  checkNavIcons,
+  GATO_CONFIG_FILE,
+  renderNavIcons,
+} from "./nav-icons.js";
 import { listPublicFiles, renderPublicFiles } from "./public-files.js";
 import { registeredFeatures } from "./registered-features.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
@@ -47,7 +51,6 @@ const LOCALES_FILE = "src/i18n/locales.generated.ts";
 const MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 const PUBLIC_FILES_FILE = "src/public-files.generated.ts";
 const NAV_ICONS_FILE = "src/nav-icons.generated.ts";
-const GATO_CONFIG_FILE = "src/gato.config.ts";
 const GATO_COMPONENTS_FILE = "src/gato.components.ts";
 const GATO_MESSAGES_FILE = "src/gato.messages.ts";
 const PROJECT_WEBHOOK_SCHEMAS_FILE = "webhook-schemas.project.json";

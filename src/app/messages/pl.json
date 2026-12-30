@@ -58,6 +58,7 @@
     "forbidden": "Brak dostępu."
   },
   "sidebar": {
+    "main-menu": "Menu główne",
     "open-menu": "Otwórz menu",
     "close-menu": "Zamknij menu",
     "collapse": "Zwiń menu",

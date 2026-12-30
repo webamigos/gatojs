@@ -18,5 +18,13 @@ export default defineGatoConfig({
       permissions: ["requests.approve", "requests.approve-finance"],
     },
   },
+  navGroups: {
+    settings: {
+      label: { en: "Settings", pl: "Ustawienia" },
+      icon: "settings",
+      order: 90,
+      items: ["audit-logs.list", "api-keys.list"],
+    },
+  },
   security: { requestTenantGuard: "error" },
 });

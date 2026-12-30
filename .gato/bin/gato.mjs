@@ -29695,7 +29695,7 @@ var MARKDOWN_SECTIONS = [
   [
     "navItems",
     "Nav items",
-    "Reorder or hide under `modules.<module>.nav` in `src/gato.config.ts`."
+    "Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups`, in `src/gato.config.ts`."
   ],
   [
     "slots",
@@ -30007,8 +30007,10 @@ var ICON_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 var ICON_PROBLEM = 'write the nav icon as a string, for example icon: "receipt" (gato generate reads it as text)';
 var NAV_PROBLEM = "write nav as a list of objects in this file (gato generate reads the icons as text)";
 var DEFINITION_PROBLEM = "write the module as an object in this file: export default defineModule({ nav: [...] }) (gato generate reads the icons as text)";
+var GROUPS_PROBLEM = 'write navGroups in the object of defineGatoConfig in this file, after any spread, with each group as an object: navGroups: { settings: { icon: "settings", ... } } (gato generate reads the icons as text)';
 var NOT_INSTALLED_NOTE = "Icon names were not checked: lucide-react is not installed. Run npm install, then npm run gato -- generate";
 var NO_LIST_NOTE = "lucide-react is installed, but its icon list was not found, so icon names were not checked.";
+var GATO_CONFIG_FILE = "src/gato.config.ts";
 var LIBRARY_LISTS = [
   "dist/esm/dynamicIconImports.mjs",
   "dist/esm/dynamicIconImports.js"
@@ -30036,8 +30038,8 @@ function typeArgumentsEnd(tokens, opening) {
   }
   return tokens.length;
 }
-function defineModuleArgument(tokens, index) {
-  if (!isWord(tokens[index], "defineModule")) {
+function definitionArgument(tokens, index, defineFunction) {
+  if (!isWord(tokens[index], defineFunction)) {
     return null;
   }
   const opening = isPunctuation(tokens[index + 1], "<") ? typeArgumentsEnd(tokens, index + 1) + 1 : index + 1;
@@ -30046,33 +30048,37 @@ function defineModuleArgument(tokens, index) {
 function isDefaultExport(tokens, index) {
   return isWord(tokens[index], "default") && (isWord(tokens[index - 1], "export") || isWord(tokens[index - 1], "as") || isPunctuation(tokens[index - 1], "{") && isWord(tokens[index - 2], "export") && !isWord(tokens[index + 1], "as"));
 }
-function moduleDefinition(tokens) {
+function exportedDefinition(tokens, defineFunction) {
   const exported = tokens.findIndex(
     (_, index) => isDefaultExport(tokens, index)
   );
   if (exported !== -1 && isPunctuation(tokens[exported + 1], "{")) {
     return tokens.slice(exported + 1);
   }
-  const exportedArgument = defineModuleArgument(tokens, exported + 1);
+  const exportedArgument = definitionArgument(
+    tokens,
+    exported + 1,
+    defineFunction
+  );
   if (exported !== -1 && exportedArgument !== null) {
     return exportedArgument;
   }
-  const definitions = tokens.map((_, index) => defineModuleArgument(tokens, index)).filter((definition) => definition !== null);
+  const definitions = tokens.map((_, index) => definitionArgument(tokens, index, defineFunction)).filter((definition) => definition !== null);
   if (definitions.length === 1) {
     return definitions[0];
   }
-  const cannotHaveNav = exported === -1 || ["number", "string"].includes(tokens[exported + 1]?.kind ?? "");
-  return cannotHaveNav && definitions.length === 0 ? null : [];
+  const definesNothing = exported === -1 || ["number", "string"].includes(tokens[exported + 1]?.kind ?? "");
+  return definesNothing && definitions.length === 0 ? null : [];
 }
-function itemIcon(item) {
-  const { parts } = readBrackets(item, 0);
+function objectIcon(object2, problems) {
+  const { parts } = readBrackets(object2, 0);
   const property = lastPropertyThatCanSet(parts, "icon") ?? [];
   const value = propertyValue(property);
   if (value?.[0]?.kind === "string" && endsValue(value[1])) {
     return { icon: value[0].value };
   }
   const isOverwritten = parts.some((part) => propertyName(part) === "icon") && propertyName(property) === null;
-  return { problem: isOverwritten ? NAV_PROBLEM : ICON_PROBLEM };
+  return { problem: isOverwritten ? problems.overwritten : problems.icon };
 }
 function navItemIcons(nav) {
   const list2 = propertyValue(nav);
@@ -30088,7 +30094,10 @@ function navItemIcons(nav) {
   }
   const icons = [];
   for (const item of items) {
-    const result = itemIcon(item);
+    const result = objectIcon(item, {
+      icon: ICON_PROBLEM,
+      overwritten: NAV_PROBLEM
+    });
     if ("problem" in result) {
       return result;
     }
@@ -30097,7 +30106,7 @@ function navItemIcons(nav) {
   return { icons };
 }
 function readNavIcons(source) {
-  const definition = moduleDefinition(tokenize(source));
+  const definition = exportedDefinition(tokenize(source), "defineModule");
   if (definition === null) {
     return { icons: [] };
   }
@@ -30106,6 +30115,58 @@ function readNavIcons(source) {
   }
   const nav = lastPropertyThatCanSet(readBrackets(definition, 0).parts, "nav");
   return nav === void 0 ? { icons: [] } : navItemIcons(nav);
+}
+function objectParts(value) {
+  if (value === null || !isPunctuation(value[0], "{")) {
+    return null;
+  }
+  const { parts, end } = readBrackets(value, 0);
+  return endsValue(value[end + 1]) ? parts : null;
+}
+function groupIcons(navGroups) {
+  const setting = propertyValue(navGroups);
+  if (setting?.length === 1 && isWord(setting[0], "undefined")) {
+    return { icons: [] };
+  }
+  const groups = objectParts(setting);
+  if (groups === null) {
+    return { problem: GROUPS_PROBLEM };
+  }
+  const icons = [];
+  for (const property of groups) {
+    const group = propertyName(property);
+    const value = propertyValue(property);
+    if (group === null || value === null || objectParts(value) === null) {
+      return { problem: GROUPS_PROBLEM };
+    }
+    const result = objectIcon(value, {
+      icon: `write the icon of the group ${group} as a string, for example icon: "settings" (gato generate reads it as text)`,
+      overwritten: `write the icon of the group ${group} as a string after the spread, for example { ...base, icon: "settings" } (gato generate reads it as text)`
+    });
+    if ("problem" in result) {
+      return result;
+    }
+    icons.push({ group, icon: result.icon });
+  }
+  return { icons };
+}
+function mentionsNavGroups(tokens) {
+  return tokens.some(
+    (token, index) => isWord(token, "navGroups") || token.kind === "string" && token.value === "navGroups" && isPunctuation(tokens[index + 1], ":")
+  );
+}
+function readNavGroupIcons(source) {
+  const tokens = tokenize(source);
+  const definition = exportedDefinition(tokens, "defineGatoConfig");
+  if (definition === null) {
+    return { icons: [] };
+  }
+  const parts = isPunctuation(definition[0], "{") ? readBrackets(definition, 0).parts : null;
+  if (parts?.some((part) => propertyName(part) === "navGroups")) {
+    return groupIcons(lastPropertyThatCanSet(parts, "navGroups") ?? []);
+  }
+  const isFullyReadable = parts !== null && parts.every((part) => propertyName(part) !== null);
+  return !isFullyReadable && mentionsNavGroups(tokens) ? { problem: GROUPS_PROBLEM } : { icons: [] };
 }
 function iconExportName(name) {
   const words = name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1));
@@ -30178,6 +30239,25 @@ function uncheckedNotes(library, names) {
   }
   return [library.isInstalled ? NO_LIST_NOTE : NOT_INSTALLED_NOTE];
 }
+function unknownIconProblem(file2, owner, icon, known) {
+  return `${file2}: unknown icon "${icon}" in ${owner}.${iconSuggestion(icon, known ?? /* @__PURE__ */ new Set())} All names: https://lucide.dev/icons`;
+}
+function isKnownIcon(icon, known) {
+  return known === null ? ICON_NAME.test(icon) : known.has(icon);
+}
+async function checkNavGroupIcons(projectDir2, known) {
+  const source = await readIfExists3(join8(projectDir2, GATO_CONFIG_FILE));
+  const result = readNavGroupIcons(source ?? "");
+  if ("problem" in result) {
+    return { names: [], problems: [`${GATO_CONFIG_FILE}: ${result.problem}`] };
+  }
+  return {
+    names: result.icons.map(({ icon }) => icon),
+    problems: result.icons.filter(({ icon }) => !isKnownIcon(icon, known)).map(
+      ({ group, icon }) => unknownIconProblem(GATO_CONFIG_FILE, `the group ${group}`, icon, known)
+    )
+  };
+}
 async function checkNavIcons(projectDir2, state) {
   const library = await readIconLibrary(projectDir2);
   const known = library.names;
@@ -30196,21 +30276,23 @@ async function checkNavIcons(projectDir2, state) {
       continue;
     }
     for (const icon of result.icons) {
-      const isName = ICON_NAME.test(icon);
-      if (known === null ? isName : known.has(icon)) {
+      if (isKnownIcon(icon, known)) {
         names.push(icon);
-      } else if (isName && !feature.isModuleFileOwnedByProject) {
+      } else if (ICON_NAME.test(icon) && !feature.isModuleFileOwnedByProject) {
         names.push(icon);
         missing.add(
           `Module "${feature.moduleKey}" uses the icon "${icon}", which the installed lucide-react does not have. Run npm install.`
         );
       } else {
         problems.push(
-          `${file2}: unknown icon "${icon}" in module ${feature.name}.${iconSuggestion(icon, known ?? /* @__PURE__ */ new Set())} All names: https://lucide.dev/icons`
+          unknownIconProblem(file2, `module ${feature.name}`, icon, known)
         );
       }
     }
   }
+  const groups = await checkNavGroupIcons(projectDir2, known);
+  names.push(...groups.names);
+  problems.push(...groups.problems);
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));
   }
@@ -30741,7 +30823,6 @@ var LOCALES_FILE = "src/i18n/locales.generated.ts";
 var MESSAGES_TYPE_FILE = "src/i18n/messages.generated.ts";
 var PUBLIC_FILES_FILE = "src/public-files.generated.ts";
 var NAV_ICONS_FILE = "src/nav-icons.generated.ts";
-var GATO_CONFIG_FILE = "src/gato.config.ts";
 var GATO_COMPONENTS_FILE = "src/gato.components.ts";
 var GATO_MESSAGES_FILE = "src/gato.messages.ts";
 var PROJECT_WEBHOOK_SCHEMAS_FILE = "webhook-schemas.project.json";
@@ -41897,7 +41978,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.53.1"
+  version: "0.54.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

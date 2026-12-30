@@ -37,10 +37,12 @@ GatoJS stores only strictly necessary data in the browser: the better-auth sessi
 (`better-auth.session_token`, `better-auth.session_data`, `better-auth.dont_remember`, and `better-auth.admin_session`
 while an administrator impersonates someone), next-intl's `NEXT_LOCALE` when the visitor picks a language, and, when
 a signed-in person hides a column of a list, that choice: in `localStorage` (`data-table:columns:<list>`) and in the
-cookie `data-table-columns-<list>` (one year), so the server renders the right columns. Strictly necessary storage needs
-no consent (ePrivacy Directive Art. 5(3)), so with the default `cookieCategories: []` the module shows no banner. The
-privacy template lists these cookies; keep the list in step with what your project adds. A project created before core
-0.90.1 adds the row `data-table-columns-*` to its own `privacy.*.tsx`.
+cookie `data-table-columns-<list>` (one year), so the server renders the right columns. The cookie `sidebar` (one year)
+keeps whether a person made the menu narrow and which groups in it they opened, so the server renders the right menu.
+Strictly necessary storage needs no consent (ePrivacy Directive Art. 5(3)), so with the default `cookieCategories: []`
+the module shows no banner. The privacy template lists these cookies; keep the list in step with what your project adds.
+A project created before core 0.90.1 adds the row `data-table-columns-*` to its own `privacy.*.tsx`, and a project
+created before the `sidebar` cookie adds the row `sidebar`.
 
 ## Your own documents
 

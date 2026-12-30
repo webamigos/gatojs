@@ -14,6 +14,7 @@ import {
 } from "@/shared/components/app-sidebar";
 import { ColumnVisibilityProvider } from "@/components/ui/column-visibility-provider";
 import { readColumnVisibilityCookies } from "@/shared/lib/list/column-visibility";
+import { parseSidebarState, SIDEBAR_COOKIE } from "@/shared/lib/sidebar-state";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { ServiceModeBanner } from "@/shared/components/service-mode/service-mode-banner";
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
@@ -56,8 +57,11 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
   if (!user) {
     return redirect({ href: "/sign-in", locale });
   }
-  const requestCookies = await cookies();
-  const savedColumns = readColumnVisibilityCookies(requestCookies.getAll());
+  const requestCookies = (await cookies()).getAll();
+  const savedColumns = readColumnVisibilityCookies(requestCookies);
+  const savedSidebar = parseSidebarState(
+    requestCookies.find(({ name }) => name === SIDEBAR_COOKIE)?.value,
+  );
   const multiOrg = env.MULTI_ORG;
   const accessContext = {
     userRole: orgContext.userRole,
@@ -77,7 +81,7 @@ export default async function AppLayout({ children, params }: AppLayoutProps) {
         organizationId={orgContext.organizationId}
         organizationName={activeOrganizationName}
       >
-        <SidebarProvider>
+        <SidebarProvider saved={savedSidebar}>
           <ServiceModeBanner />
           <ImpersonationBanner
             active={impersonatedBy !== null}

@@ -137,6 +137,37 @@ describe.runIf(inGatoRepo)("shipped legal content", () => {
     },
   );
 
+  it.each([
+    [
+      "en",
+      "Remembers whether you made the menu narrow and which groups in it you opened.",
+      "1 year",
+    ],
+    [
+      "pl",
+      "Zapamiętuje, czy menu jest zwinięte i które grupy w nim są otwarte.",
+      "1 rok",
+    ],
+  ] as const)(
+    "privacy.%s describes the cookie with the state of the menu",
+    async (locale, purpose, lifetime) => {
+      const html = await renderDocumentHtml("privacy", locale);
+      const rows = [
+        ...new DOMParser()
+          .parseFromString(html, "text/html")
+          .querySelectorAll("tr"),
+      ]
+        .map((row) =>
+          Array.from(row.querySelectorAll("td"), (cell) =>
+            cell.textContent.trim(),
+          ),
+        )
+        .filter((cells) => cells[0] === "sidebar");
+
+      expect(rows).toEqual([["sidebar", purpose, lifetime]]);
+    },
+  );
+
   it("no content or config file carries the old placeholder app name", () => {
     const contentDir = path.join(featureDir, "content");
     const files = [
