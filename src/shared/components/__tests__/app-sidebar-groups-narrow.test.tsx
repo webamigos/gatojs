@@ -69,6 +69,12 @@ describe("a group in the narrow sidebar", () => {
     expect(heading()).toBeNull();
   });
 
+  it("shows its name as a tooltip", () => {
+    open("/dashboard", { saved: NARROW });
+
+    expect(group("Settings")).toHaveAttribute("title", "Settings");
+  });
+
   it("opens a small menu with the name of the group and its links", async () => {
     open("/dashboard", { saved: NARROW });
 

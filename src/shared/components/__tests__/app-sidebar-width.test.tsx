@@ -232,6 +232,16 @@ describe("the width of the sidebar", () => {
     expect(cookies()).toEqual([WIDE_COOKIE_WITH_SETTINGS]);
   });
 
+  it("a change of the width forgets the opened groups when the config has no groups", async () => {
+    render(page({ collapsed: false, openGroups: ["settings"] }));
+
+    await clickButton("Collapse menu");
+
+    expect(cookies()).toEqual([
+      "sidebar=%7B%22collapsed%22%3Atrue%2C%22openGroups%22%3A%5B%5D%7D",
+    ]);
+  });
+
   it("the narrow HTML from the server stays narrow in the browser, without a mismatch", async () => {
     const container = document.createElement("div");
     document.body.append(container);

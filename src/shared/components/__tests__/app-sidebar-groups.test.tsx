@@ -212,6 +212,16 @@ describe("a group that the person opens", () => {
     expect(cookies()).toEqual([RECORDS_COOKIE]);
   });
 
+  it("leaves a group opened by an earlier page open when the person closes the group of the current page", async () => {
+    open("/users");
+    goTo("/reports/archive");
+
+    await userEvent.click(group("Records"));
+
+    expect(group("Records")).toHaveAttribute("aria-expanded", "false");
+    expect(group("Settings")).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("stays open and remembered when the width changes", async () => {
     open("/dashboard");
 
@@ -258,6 +268,20 @@ describe("a group that the person opens", () => {
     );
 
     expect(cookies()).toEqual([NARROW_SETTINGS_COOKIE]);
+  });
+
+  it("named like a property of every object leaves the cookie when the width changes", async () => {
+    open("/dashboard", {
+      saved: { collapsed: false, openGroups: ["constructor"] },
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse menu" }),
+    );
+
+    expect(cookies()).toEqual([
+      "sidebar=%7B%22collapsed%22%3Atrue%2C%22openGroups%22%3A%5B%5D%7D",
+    ]);
   });
 });
 
