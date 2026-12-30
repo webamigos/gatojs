@@ -654,7 +654,7 @@ Versions: `core` next free minor; `workflows` next minor, `requiresCore` = T4 co
 
 ### Seams
 
-- `src/shared/lib/timezone/first-weekday.ts` (new): `export function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6`; 0 is Sunday. From `getWeekInfo().firstDay` (1 to 7), otherwise `1`. TypeScript 5.9 has no type for it, so the file declares the one it needs.
+- `src/shared/lib/timezone/first-weekday.ts` (new): `export function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6`; 0 is Sunday. From `getWeekInfo().firstDay` (1 to 7), else the property `weekInfo.firstDay` (Node 22, older Chromium), otherwise `1`. TypeScript 5.9 has no type for it, so the file declares the one it needs.
 - `src/shared/lib/timezone/calendar-texts.ts` (new). All use the Gregorian calendar, UTC and the digits of the locale; an invalid day throws `RangeError`, as in T1:
   - `export function fullDayText(day: string, locale: string): string` (`dateStyle: "full"`)
   - `export function monthText(day: string, locale: string): string` (`month: "long"`, `year: "numeric"`)
@@ -753,7 +753,7 @@ Notes for the test writer: use `TestIntlProvider` and `TimezoneProvider`, and `f
 **`firstWeekday`**
 
 1. `en` `0`, `pl` `1`, `en-GB` `1`, `de` `1`, `pt-BR` `0`, `ja` `0`, `he` `0`, `ar` `6`, `fa` `6`.
-2. Without `Intl.Locale.prototype.getWeekInfo` (removed for the test) -> `1` for `en` and `pl`.
+2. With only `getWeekInfo` or only the property `weekInfo` -> `en` `0`, `pl` `1`, `ar` `6`. Without both (removed for the test) -> `1` for `en` and `pl`.
 
 **`calendar-texts`** for `"2026-03-04"`
 
