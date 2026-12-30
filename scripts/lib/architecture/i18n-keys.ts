@@ -14,20 +14,27 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function leafKeys(messages: unknown, prefix: string): string[] {
+export function leafEntries(
+  messages: unknown,
+  prefix = "",
+): [key: string, value: unknown][] {
   if (!isPlainObject(messages)) {
-    return [prefix];
+    return [[prefix, messages]];
   }
   return Object.entries(messages).flatMap(([key, value]) =>
-    leafKeys(value, prefix ? `${prefix}.${key}` : key),
+    leafEntries(value, prefix ? `${prefix}.${key}` : key),
   );
+}
+
+function leafKeys(messages: unknown): string[] {
+  return leafEntries(messages).map(([key]) => key);
 }
 
 export function findMissingKeys(
   byLocale: Record<string, unknown>,
 ): MissingKey[] {
   const keysByLocale = Object.entries(byLocale).map(
-    ([locale, messages]) => [locale, new Set(leafKeys(messages, ""))] as const,
+    ([locale, messages]) => [locale, new Set(leafKeys(messages))] as const,
   );
   const allKeys = new Set(keysByLocale.flatMap(([, keys]) => [...keys]));
   return keysByLocale.flatMap(([locale, keys]) =>
@@ -38,7 +45,7 @@ export function findMissingKeys(
   );
 }
 
-function messageDirectories(root: string): string[] {
+export function messageDirectories(root: string): string[] {
   const featuresPath = path.join(root, FEATURES_DIRECTORY);
   const featureDirectories = fs.existsSync(featuresPath)
     ? fs
@@ -51,26 +58,37 @@ function messageDirectories(root: string): string[] {
   );
 }
 
+export function messageFile(directory: string, locale: string): string {
+  return `${directory}/${locale}.json`;
+}
+
+export function readMessagesByLocale(
+  root: string,
+  directory: string,
+  locales: readonly string[],
+): Record<string, unknown> {
+  return Object.fromEntries(
+    locales
+      .map((locale) => [locale, messageFile(directory, locale)] as const)
+      .filter(([, file]) => fs.existsSync(path.join(root, file)))
+      .map(([locale, file]) => [
+        locale,
+        JSON.parse(readRepoFile(root, file)) as unknown,
+      ]),
+  );
+}
+
 function checkDirectory(
   root: string,
   directory: string,
   locales: readonly string[],
 ): string[] {
-  const fileOf = (locale: string) => `${directory}/${locale}.json`;
-  const present = locales.filter((locale) =>
-    fs.existsSync(path.join(root, fileOf(locale))),
-  );
+  const byLocale = readMessagesByLocale(root, directory, locales);
   const missingFiles = locales
-    .filter((locale) => !present.includes(locale))
-    .map((locale) => `${fileOf(locale)}: file missing`);
-  const byLocale = Object.fromEntries(
-    present.map((locale) => [
-      locale,
-      JSON.parse(readRepoFile(root, fileOf(locale))) as unknown,
-    ]),
-  );
+    .filter((locale) => !Object.hasOwn(byLocale, locale))
+    .map((locale) => `${messageFile(directory, locale)}: file missing`);
   const missingKeys = findMissingKeys(byLocale).map(
-    ({ locale, key }) => `${fileOf(locale)}: ${key}`,
+    ({ locale, key }) => `${messageFile(directory, locale)}: ${key}`,
   );
   return [...missingFiles, ...missingKeys];
 }

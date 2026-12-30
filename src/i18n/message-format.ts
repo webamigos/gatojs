@@ -11,28 +11,38 @@ type MessagePlaceholders = {
   tags: Set<string>;
 };
 
-function collectPlaceholders(
-  elements: readonly MessageElement[],
+export type MessagePlural = {
+  argument: string;
+  type: Intl.PluralRuleType;
+  cases: string[];
+};
+
+function nestedElements(element: MessageElement): MessageElement[] {
+  if ("options" in element) {
+    return Object.values(element.options).flatMap((option) => option.value);
+  }
+  return "children" in element ? element.children : [];
+}
+
+function everyElement(elements: readonly MessageElement[]): MessageElement[] {
+  return elements.flatMap((element) => [
+    element,
+    ...everyElement(nestedElements(element)),
+  ]);
+}
+
+function collectPlaceholder(
+  element: MessageElement,
   found: MessagePlaceholders,
 ): void {
-  for (const element of elements) {
-    if (element.type === TAG_TYPE) {
-      found.tags.add(element.value);
-    } else if (
-      element.type !== LITERAL_TYPE &&
-      element.type !== POUND_TYPE &&
-      "value" in element
-    ) {
-      found.arguments.add(element.value);
-    }
-    if ("options" in element) {
-      for (const option of Object.values(element.options)) {
-        collectPlaceholders(option.value, found);
-      }
-    }
-    if ("children" in element) {
-      collectPlaceholders(element.children, found);
-    }
+  if (element.type === TAG_TYPE) {
+    found.tags.add(element.value);
+  } else if (
+    element.type !== LITERAL_TYPE &&
+    element.type !== POUND_TYPE &&
+    "value" in element
+  ) {
+    found.arguments.add(element.value);
   }
 }
 
@@ -53,7 +63,9 @@ function placeholdersOf(message: string): MessagePlaceholders | null {
     return null;
   }
   const found: MessagePlaceholders = { arguments: new Set(), tags: new Set() };
-  collectPlaceholders(ast, found);
+  for (const element of everyElement(ast)) {
+    collectPlaceholder(element, found);
+  }
   return found;
 }
 
@@ -71,4 +83,22 @@ export function messagePlaceholders(message: string): string[] | null {
     ...[...found.arguments].sort().map((name) => `{${name}}`),
     ...[...found.tags].sort().map((name) => `<${name}>`),
   ];
+}
+
+export function messagePlurals(message: string): MessagePlural[] | null {
+  const ast = parse(message);
+  if (ast === null) {
+    return null;
+  }
+  return everyElement(ast).flatMap((element) =>
+    "pluralType" in element
+      ? [
+          {
+            argument: element.value,
+            type: element.pluralType ?? "cardinal",
+            cases: Object.keys(element.options),
+          },
+        ]
+      : [],
+  );
 }
