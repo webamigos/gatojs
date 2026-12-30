@@ -59,7 +59,7 @@ Two jobs: a visual check by you (the agent) and evidence for the human who judge
    ```bash
    .agents/skills/gato-ui-screenshots/scripts/publish.sh <pr-number> <out-dir>
    ```
-   It appends a commit to the orphan branch `ui-screenshots` under `pr-<n>/` (created on first use; a plain push, never forced, and only fast-forward; unchanged images make no commit and the comment is still refreshed), then creates or edits the single PR comment that starts with `<!-- gato-ui-screenshots -->`. Images are linked as `https://raw.githubusercontent.com/<owner>/<repo>/<commit-sha>/pr-<n>/<file>.png`, pinned to the commit sha, so later commits never change what the comment shows. A rerun after more changes adds a new commit and rewrites the comment with the new sha. A push rejected as non-fast-forward means someone pushed meanwhile: run it again (it fetches first); never force.
+   It appends a commit to the orphan branch `ui-screenshots` under `pr-<n>/` (created on first use; a plain push, never forced, and only fast-forward; unchanged images make no commit and the comment is still refreshed), then creates or edits the single PR comment that starts with `<!-- gato-ui-screenshots -->`. Images are linked as `https://github.com/<owner>/<repo>/blob/<commit-sha>/pr-<n>/<file>.png?raw=true`, pinned to the commit sha, so later commits never change what the comment shows. A rerun after more changes adds a new commit and rewrites the comment with the new sha. A push rejected as non-fast-forward means someone pushed meanwhile: run it again (it fetches first); never force.
 7. **Report.** In the PR description or a reply: the list of screens and states, the problems found and fixed, the problems left, and that a human judges the final look.
 8. **Clean up.** Stop the app, stop and remove the Postgres container (`docker rm -f gato-shots-<pr>`), delete the output directory.
 
@@ -69,5 +69,5 @@ Two jobs: a visual check by you (the agent) and evidence for the human who judge
 
 ## Limits
 
-- GitHub has no API for uploading images to comments; the orphan branch is the workaround, and it works only in repositories where `raw.githubusercontent.com` can be read by the reviewers (a private repository shows broken images to anyone who is not signed in to a browser session with access; open the images through the repository then).
+- GitHub has no API for uploading images to comments; the orphan branch is the workaround. In a public repository everyone sees the images; in a private one only a reviewer who is signed in to GitHub in the browser and has access to the repository.
 - The script checks nothing by itself: the visual check in step 5 is yours.
