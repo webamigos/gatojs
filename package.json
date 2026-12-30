@@ -17,6 +17,8 @@
     "start": "next start",
     "lint": "eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "typecheck": "node node_modules/typescript-native/bin/tsc --noEmit --incremental false -p tsconfig.app.json && node node_modules/typescript-native/bin/tsc --noEmit --incremental false -p tsconfig.test.json",
+    "storybook": "npm run dev --workspace apps/storybook",
+    "storybook:build": "npm run build --workspace apps/storybook",
     "typecheck:classic": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.app.json && node node_modules/typescript/bin/tsc --noEmit -p tsconfig.test.json",
     "test": "tsx scripts/run-tests.ts unit",
     "test:all": "vitest run",

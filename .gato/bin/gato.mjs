@@ -28372,6 +28372,71 @@ async function copyFiles(input2) {
   return hashes;
 }
 
+// src/source/files.ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+var run = promisify(execFile);
+var GIT_FATAL_EXIT_CODE = 128;
+var REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/;
+function globToRegExp(glob) {
+  let source = "";
+  let index = 0;
+  while (index < glob.length) {
+    if (glob.startsWith("**/", index)) {
+      source += "(?:.*/)?";
+      index += 3;
+    } else if (glob.startsWith("**", index)) {
+      source += ".*";
+      index += 2;
+    } else if (glob[index] === "*") {
+      source += "[^/]*";
+      index += 1;
+    } else {
+      const char = glob[index];
+      source += REGEXP_SPECIAL.test(char) ? `\\${char}` : char;
+      index += 1;
+    }
+  }
+  return new RegExp(`^${source}$`);
+}
+function matchFiles(globs, files) {
+  const patterns = globs.map(globToRegExp);
+  return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
+}
+async function listSourceFiles(kitDir) {
+  let stdout;
+  try {
+    ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
+      maxBuffer: 64 * 1024 * 1024
+    }));
+  } catch (error62) {
+    if (error62.code === GIT_FATAL_EXIT_CODE) {
+      throw new Error(`${kitDir} is not a git repository`);
+    }
+    throw error62;
+  }
+  return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
+}
+async function assemblableFiles(kitDir, config2) {
+  const files = await listSourceFiles(kitDir);
+  const excluded = new Set(
+    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
+  );
+  return files.filter((file2) => !excluded.has(file2));
+}
+
+// src/assemble/repository-only.ts
+var WORKSPACE_OPTION = /(?:^|\s)(?:--workspace|-w)[=\s]+["']?([^\s"';&|]+)/g;
+function repositoryOnlyWorkspaces(globs) {
+  const patterns = globs.map(globToRegExp);
+  return (directory) => patterns.some((pattern) => pattern.test(`${directory}/package.json`));
+}
+function workspacesOfCommand(command2) {
+  return [...command2.matchAll(WORKSPACE_OPTION)].map(
+    ([, workspace]) => workspace.replace(/^\.\//, "").replace(/\/+$/, "")
+  );
+}
+
 // src/assemble/package-json.ts
 var SECTIONS = ["dependencies", "devDependencies"];
 var CLI_PACKAGE = "gato-cli";
@@ -28520,6 +28585,21 @@ function removeModuleScripts(packageJson, removed, remaining) {
   parsed.scripts = next;
   return serialize(parsed);
 }
+function withoutRepositoryScripts(packageJson, repositoryOnly) {
+  const parsed = JSON.parse(packageJson);
+  const existing = parsed.scripts ?? {};
+  const isRepositoryOnly = repositoryOnlyWorkspaces(repositoryOnly);
+  const next = Object.fromEntries(
+    Object.entries(existing).filter(
+      ([, command2]) => !workspacesOfCommand(command2).some(isRepositoryOnly)
+    )
+  );
+  if (Object.keys(next).length === Object.keys(existing).length) {
+    return packageJson;
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
 function stripUninstalledModuleScripts(packageJson, installed, catalog) {
   const parsed = JSON.parse(packageJson);
   const existing = parsed.scripts;
@@ -28542,59 +28622,6 @@ function stripUninstalledModuleScripts(packageJson, installed, catalog) {
   }
   parsed.scripts = next;
   return serialize(parsed);
-}
-
-// src/source/files.ts
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-var run = promisify(execFile);
-var GIT_FATAL_EXIT_CODE = 128;
-var REGEXP_SPECIAL = /[.*+?^${}()|[\]\\]/;
-function globToRegExp(glob) {
-  let source = "";
-  let index = 0;
-  while (index < glob.length) {
-    if (glob.startsWith("**/", index)) {
-      source += "(?:.*/)?";
-      index += 3;
-    } else if (glob.startsWith("**", index)) {
-      source += ".*";
-      index += 2;
-    } else if (glob[index] === "*") {
-      source += "[^/]*";
-      index += 1;
-    } else {
-      const char = glob[index];
-      source += REGEXP_SPECIAL.test(char) ? `\\${char}` : char;
-      index += 1;
-    }
-  }
-  return new RegExp(`^${source}$`);
-}
-function matchFiles(globs, files) {
-  const patterns = globs.map(globToRegExp);
-  return files.filter((file2) => patterns.some((pattern) => pattern.test(file2))).sort(compareCodePoint);
-}
-async function listSourceFiles(kitDir) {
-  let stdout;
-  try {
-    ({ stdout } = await run("git", ["-C", kitDir, "ls-files", "-z"], {
-      maxBuffer: 64 * 1024 * 1024
-    }));
-  } catch (error62) {
-    if (error62.code === GIT_FATAL_EXIT_CODE) {
-      throw new Error(`${kitDir} is not a git repository`);
-    }
-    throw error62;
-  }
-  return stdout.split("\0").filter(Boolean).sort(compareCodePoint);
-}
-async function assemblableFiles(kitDir, config2) {
-  const files = await listSourceFiles(kitDir);
-  const excluded = new Set(
-    matchFiles([...config2.gatoOnly, ...config2.generatedFiles], files)
-  );
-  return files.filter((file2) => !excluded.has(file2));
 }
 
 // src/assemble/resolve-modules.ts
@@ -31742,19 +31769,72 @@ function renderAgentsProject(input2) {
   ].join("\n");
 }
 
+// src/assemble/locked-packages.ts
+var ROOT = "";
+var MODULES = "node_modules";
+function namesIn2(section2) {
+  return typeof section2 === "object" && section2 !== null ? Object.keys(section2) : [];
+}
+function isOptionalPeer(entry2, name) {
+  const meta3 = entry2.peerDependenciesMeta;
+  return meta3?.[name]?.optional === true;
+}
+function neededNames(entry2) {
+  return [
+    ...namesIn2(entry2.dependencies),
+    ...namesIn2(entry2.devDependencies),
+    ...namesIn2(entry2.optionalDependencies),
+    ...namesIn2(entry2.peerDependencies).filter(
+      (name) => !isOptionalPeer(entry2, name)
+    )
+  ];
+}
+function installedPath(packages, from, name) {
+  const folders = from === ROOT ? [] : from.split("/");
+  for (let depth = folders.length; depth >= 0; depth -= 1) {
+    const path2 = [...folders.slice(0, depth), MODULES, name].join("/");
+    if (path2 in packages) {
+      return path2;
+    }
+  }
+  return void 0;
+}
+function isWorkspace(path2, entry2) {
+  return entry2.link === true || !path2.split("/").includes(MODULES);
+}
+function neededBy(packages, starts) {
+  const needed = /* @__PURE__ */ new Set();
+  const waiting = [...starts];
+  for (let path2 = waiting.pop(); path2 !== void 0; path2 = waiting.pop()) {
+    const entry2 = packages[path2];
+    if (entry2 === void 0 || needed.has(path2)) {
+      continue;
+    }
+    needed.add(path2);
+    const next = entry2.link === true ? [entry2.resolved] : neededNames(entry2).map((name) => installedPath(packages, path2, name));
+    waiting.push(...next.filter((found) => found !== void 0));
+  }
+  return needed;
+}
+
 // src/assemble/package-lock.ts
 var PROJECT_VERSION = "0.1.0";
-var ROOT = "";
-function isKitOnlyPath(path2, kitOnly) {
-  return kitOnly.some((pattern) => pattern.test(`${path2}/package.json`));
-}
-function withoutKitOnly(packages, kitOnly) {
-  const removed = new Set(
-    Object.keys(packages).filter((path2) => isKitOnlyPath(path2, kitOnly))
+var ROOT2 = "";
+function withoutRepositoryOnly(packages, isRepositoryOnly) {
+  const removed = new Set(Object.keys(packages).filter(isRepositoryOnly));
+  const remaining = Object.entries(packages).filter(
+    ([path2, { resolved }]) => !removed.has(path2) && !removed.has(resolved)
+  );
+  const neededByRemoved = neededBy(packages, [...removed]);
+  const neededByProject = neededBy(
+    packages,
+    remaining.filter(
+      ([path2, entry2]) => isWorkspace(path2, entry2) || !neededByRemoved.has(path2)
+    ).map(([path2]) => path2)
   );
   return Object.fromEntries(
-    Object.entries(packages).filter(
-      ([path2, entry2]) => !removed.has(path2) && !removed.has(entry2.resolved)
+    remaining.filter(
+      ([path2]) => !neededByRemoved.has(path2) || neededByProject.has(path2)
     )
   );
 }
@@ -31765,13 +31845,13 @@ function projectPackageLock(kitLock, input2) {
     lock.version = PROJECT_VERSION;
   }
   if (lock.packages !== void 0) {
-    const packages = withoutKitOnly(
+    const packages = withoutRepositoryOnly(
       lock.packages,
-      input2.kitOnly.map(globToRegExp)
+      repositoryOnlyWorkspaces(input2.kitOnly)
     );
-    const root = packages[ROOT];
+    const root = packages[ROOT2];
     if (root !== void 0) {
-      packages[ROOT] = {
+      packages[ROOT2] = {
         ...root,
         name: input2.names.slug,
         version: PROJECT_VERSION
@@ -31980,7 +32060,10 @@ async function assemble(input2) {
     withCliDependency(
       stripUninstalledModuleScripts(
         projectPackageJson(
-          await readFile12(packageJsonPath, "utf8"),
+          withoutRepositoryScripts(
+            await readFile12(packageJsonPath, "utf8"),
+            config2.gatoOnly
+          ),
           manifests,
           names
         ),
@@ -33162,7 +33245,10 @@ async function readSourceSnapshot(kitDir, modules, names) {
     files.set(PACKAGE_JSON3, {
       content: Buffer.from(
         projectPackageJson(
-          packageJson.content.toString("utf8"),
+          withoutRepositoryScripts(
+            packageJson.content.toString("utf8"),
+            config2.gatoOnly
+          ),
           manifests,
           names
         )
@@ -39334,7 +39420,7 @@ function schemaStatement(schemaName, withId) {
 function importLine({ name, from }) {
   return `import { ${name} } from ${JSON.stringify(from)};`;
 }
-function namesIn2(list2) {
+function namesIn3(list2) {
   return list2.split(",").map((name) => name.trim());
 }
 function bindsValue(clause, { name, from }) {
@@ -39342,8 +39428,8 @@ function bindsValue(clause, { name, from }) {
     return false;
   }
   const named = NAMED_SPECIFIERS.exec(clause)?.[1] ?? "";
-  const whole = namesIn2(clause.replace(NAMED_SPECIFIERS, ""));
-  return namesIn2(named).includes(name) || from === ZOD_IMPORT.from && (whole.includes(name) || whole.includes(`* as ${name}`));
+  const whole = namesIn3(clause.replace(NAMED_SPECIFIERS, ""));
+  return namesIn3(named).includes(name) || from === ZOD_IMPORT.from && (whole.includes(name) || whole.includes(`* as ${name}`));
 }
 function importsName(source, wanted) {
   return [...withoutText(source).matchAll(IMPORT_STATEMENT)].some(

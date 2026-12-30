@@ -1,0 +1,22 @@
+{
+  "name": "@gatojs/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Storybook of the GatoJS components",
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --port 6006 --no-open",
+    "build": "storybook build --output-dir dist",
+    "typecheck": "node ../../node_modules/typescript-native/bin/tsc --noEmit --incremental false -p tsconfig.json",
+    "check": "tsx check/run.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@storybook/addon-a11y": "^11.1.2",
+    "@storybook/addon-docs": "^11.1.2",
+    "@storybook/nextjs-vite": "^11.1.2",
+    "storybook": "^11.1.2",
+    "axe-core": "^4.10.3",
+    "tsx": "^4.23.16"
+  }
+}

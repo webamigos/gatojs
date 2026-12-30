@@ -1,0 +1,35 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Introduction" />
+
+# GatoJS components
+
+These are the components of [GatoJS](https://docs.gatojs.com), the starter for business applications in Next.js. Every example here is the real component from the GatoJS repository, with made-up data and without a server.
+
+Use the toolbar above a story to change the language (English or Polish) and the theme (light or dark). The texts that belong to a component follow the language. The example data stays in English.
+
+## Start a project
+
+```bash
+npx create-gato-app@latest my-app
+```
+
+There is nothing to copy from this page. A new project already has all these components as its own files:
+
+- `src/components/ui`: buttons, inputs, dialogs, tables and other basic parts
+- `src/shared/components/fields`: the searchable select and the fields for days
+- `src/shared/components`: the page header, the sidebar, the confirm dialog and the archive buttons
+
+Import them like any other file of the project:
+
+```tsx
+import { Button } from "@/components/ui/button";
+
+export function SaveButton() {
+  return <Button type="submit">Save changes</Button>;
+}
+```
+
+## Learn more
+
+The [documentation](https://docs.gatojs.com) describes how to build pages and lists with these components.

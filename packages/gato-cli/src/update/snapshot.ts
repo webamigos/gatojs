@@ -1,5 +1,8 @@
 import { readAssembledFile } from "../assemble/copy.js";
-import { projectPackageJson } from "../assemble/package-json.js";
+import {
+  projectPackageJson,
+  withoutRepositoryScripts,
+} from "../assemble/package-json.js";
 import type { ProjectNames } from "../assemble/project-names.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareModuleNames } from "../compare.js";
@@ -66,7 +69,10 @@ export async function readSourceSnapshot(
     files.set(PACKAGE_JSON, {
       content: Buffer.from(
         projectPackageJson(
-          packageJson.content.toString("utf8"),
+          withoutRepositoryScripts(
+            packageJson.content.toString("utf8"),
+            config.gatoOnly,
+          ),
           manifests,
           names,
         ),
