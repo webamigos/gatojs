@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { idSchema } from "@/shared/lib/ids";
+import { readDayRange } from "@/shared/lib/list/day-range";
 import {
   AUDIT_LOG_SORT_COLUMNS,
   type AuditLogFilters,
 } from "./audit-log.types";
 import {
-  readDateRange,
   readPage,
   textSchema,
   toRecord,
@@ -28,6 +28,6 @@ export const auditLogFiltersSchema: z.ZodType<AuditLogFilters, unknown> = z
       action: valueOrUndefined(textSchema, raw.action),
       entityType: valueOrUndefined(textSchema, raw.entityType),
       entityId: valueOrUndefined(textSchema, raw.entityId),
-      ...readDateRange(raw),
+      ...readDayRange(raw),
     } as AuditLogFilters);
   });

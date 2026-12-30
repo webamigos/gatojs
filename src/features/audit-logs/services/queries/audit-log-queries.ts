@@ -3,13 +3,13 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/shared/lib/prisma";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
+import { momentsOfDays } from "@/shared/lib/timezone";
 import type { PaginatedResult } from "@/shared/types/common";
 import {
   AUDIT_LOG_ACTOR_SELECT,
   loadImpersonators,
   toAuditLogRow,
 } from "../audit-log-mapper";
-import { createdAtRange } from "../created-at-range";
 import { auditLogFiltersSchema } from "../../contracts/audit-log.schemas";
 import type {
   AuditLogActorOption,
@@ -30,7 +30,7 @@ function buildWhere(
     action: filters.action,
     entityType: filters.entityType,
     entityId: filters.entityId,
-    createdAt: createdAtRange(filters, timeZone),
+    createdAt: momentsOfDays(filters, timeZone),
   };
 }
 

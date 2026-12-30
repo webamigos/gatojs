@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { getAdminUserOrNull } from "@/shared/lib/auth/helpers";
 import { prisma } from "@/shared/lib/prisma";
+import { momentsOfDays } from "@/shared/lib/timezone";
 import type { PaginatedResult } from "@/shared/types/common";
 import { accountAuditLogFiltersSchema } from "../../contracts/account-audit-log.schemas";
 import type {
@@ -11,7 +12,6 @@ import type {
   AccountAuditLogRow,
 } from "../../contracts/account-audit-log.types";
 import { loadImpersonators, type ImpersonatorsById } from "../audit-log-mapper";
-import { createdAtRange } from "../created-at-range";
 
 const PERSON_SELECT = { id: true, name: true } as const;
 
@@ -22,7 +22,7 @@ function buildWhere(
   return {
     action: filters.action,
     subjectUserId: filters.subjectUserId,
-    createdAt: createdAtRange(filters, timeZone),
+    createdAt: momentsOfDays(filters, timeZone),
   };
 }
 

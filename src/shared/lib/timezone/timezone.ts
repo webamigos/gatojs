@@ -109,10 +109,14 @@ function firstInstantFrom(localMidnight: number, timeZone: string): Date {
   return new Date(reachesMidnight(earlier) ? earlier : later);
 }
 
+function invalidCalendarDay(day: string): RangeError {
+  return new RangeError(`Invalid calendar day: ${day}`);
+}
+
 function utcMidnight(day: string): number {
   const parsed = parseCalendarDay(day);
   if (!parsed) {
-    throw new RangeError(`Invalid calendar day: ${day}`);
+    throw invalidCalendarDay(day);
   }
   const [year, month, date] = parsed;
   return Date.UTC(year, month - 1, date);
@@ -124,4 +128,49 @@ export function startOfDayInTimeZone(day: string, timeZone: string): Date {
 
 export function endOfDayInTimeZone(day: string, timeZone: string): Date {
   return firstInstantFrom(utcMidnight(day) + DAY_MS, timeZone);
+}
+
+const LAST_STORABLE_YEAR = 9999;
+
+export interface DayRange {
+  from?: string;
+  to?: string;
+}
+
+function endOfRange(day: string, timeZone: string): Date | undefined {
+  const end = endOfDayInTimeZone(day, timeZone);
+  // WHY: Prisma sends a five-digit year in a form Postgres rejects, and no row
+  // is that late, so such a range has no upper bound.
+  return end.getUTCFullYear() > LAST_STORABLE_YEAR ? undefined : end;
+}
+
+export function momentsOfDays(
+  { from, to }: DayRange,
+  timeZone: string,
+): { gte: Date | undefined; lt: Date | undefined } {
+  return {
+    gte: from === undefined ? undefined : startOfDayInTimeZone(from, timeZone),
+    lt: to === undefined ? undefined : endOfRange(to, timeZone),
+  };
+}
+
+export function dayToDateColumn(day: string): Date {
+  return new Date(utcMidnight(day));
+}
+
+export function dateColumnToDay(date: Date): string {
+  const day = date.toISOString().slice(0, "YYYY-MM-DD".length);
+  if (!isCalendarDay(day)) {
+    throw invalidCalendarDay(day);
+  }
+  return day;
+}
+
+export function formatCalendarDay(day: string, locale: string): string {
+  // WHY: a day has no time zone, so it is read and written in the same one and never moves.
+  return new Intl.DateTimeFormat(locale, {
+    calendar: "gregory",
+    dateStyle: "medium",
+    timeZone: "UTC",
+  }).format(dayToDateColumn(day));
 }

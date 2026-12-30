@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { offsetWindowFields } from "@/shared/lib/list/offset-window";
-import { isCalendarDay } from "@/shared/lib/timezone";
+import { calendarDaySchema } from "@/shared/lib/timezone/calendar-day-schemas";
 import { textSchema } from "./filter-values";
-
-const daySchema = z.iso.date().refine(isCalendarDay);
 
 export const auditEntryListInputSchema = z
   .object({
@@ -11,10 +9,10 @@ export const auditEntryListInputSchema = z
     action: textSchema
       .optional()
       .describe("Only this action, for example member.invited"),
-    from: daySchema
+    from: calendarDaySchema
       .optional()
       .describe("First day, YYYY-MM-DD in the timezone of the organization"),
-    to: daySchema
+    to: calendarDaySchema
       .optional()
       .describe(
         "Last day, included, YYYY-MM-DD in the timezone of the organization",
