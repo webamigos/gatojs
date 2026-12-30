@@ -215,7 +215,7 @@ describe("a click outside of the dialog", () => {
     expect(
       screen.getByRole("dialog", { name: "Mark as paid" }),
     ).toBeInTheDocument();
-    expect(control(dialog, "Payment date")).toHaveValue("2027-03-05");
+    expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
     expect(shownChoice(dialog, "Method")).toBe("Transfer");
     expect(control(dialog, "Note")).toHaveValue("ok");
     expect(action).not.toHaveBeenCalled();
@@ -395,9 +395,13 @@ describe("the fields while the change is saved", () => {
 });
 
 describe("the year of a date", () => {
-  it.each(["0026-03-05", "0202-03-05", "0999-12-31"])(
-    "before 1000 is a typing mistake and is refused: %s",
-    async (day) => {
+  it.each([
+    ["0026-03-05", "Enter a date such as 12/31/"],
+    ["0202-03-05", "Check this value"],
+    ["0999-12-31", "Check this value"],
+  ])(
+    "before 1000 is a typing mistake and is refused: %s (%s)",
+    async (day, message) => {
       const { user, action } = renderPayment(
         withFields({ ...PAID_ON, required: false }),
       );
@@ -410,7 +414,7 @@ describe("the year of a date", () => {
       await afterAWhile();
 
       expect(action).not.toHaveBeenCalled();
-      await expectError(date, "Check this value");
+      await expectError(date, message);
     },
   );
 

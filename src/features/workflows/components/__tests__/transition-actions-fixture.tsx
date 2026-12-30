@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { vi } from "vitest";
+import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { TestIntlProvider } from "@/test/intl";
 import type { OperationResult } from "@/shared/types/common";
@@ -74,6 +75,7 @@ export function renderActions({
   recordLabel,
   summary,
   forms,
+  timezone = "UTC",
 }: {
   locale?: WorkflowLocale;
   serviceMode?: boolean;
@@ -83,6 +85,7 @@ export function renderActions({
   recordLabel?: string;
   summary?: ReactNode;
   forms?: Record<string, ComponentType<TransitionFormProps>>;
+  timezone?: string;
 } = {}) {
   const action = vi.fn<Action>(async () => SUCCESS);
   const onChanged = vi.fn();
@@ -93,22 +96,24 @@ export function renderActions({
     shownSummary = summary,
   ) => (
     <TestIntlProvider locale={locale} messages={workflowMessages[locale]}>
-      <ServiceModeProvider
-        active={serviceMode}
-        organizationId={ORGANIZATION_ID}
-        organizationName="Acme"
-      >
-        <TransitionActions
-          action={action}
-          recordId={shownRecord}
-          recordLabel={recordLabel}
-          status={shownStatus}
-          transitions={shownTransitions}
-          summary={shownSummary}
-          forms={forms}
-          onChanged={listens ? onChanged : undefined}
-        />
-      </ServiceModeProvider>
+      <TimezoneProvider timezone={timezone}>
+        <ServiceModeProvider
+          active={serviceMode}
+          organizationId={ORGANIZATION_ID}
+          organizationName="Acme"
+        >
+          <TransitionActions
+            action={action}
+            recordId={shownRecord}
+            recordLabel={recordLabel}
+            status={shownStatus}
+            transitions={shownTransitions}
+            summary={shownSummary}
+            forms={forms}
+            onChanged={listens ? onChanged : undefined}
+          />
+        </ServiceModeProvider>
+      </TimezoneProvider>
     </TestIntlProvider>
   );
   const { container, rerender } = render(page(status));

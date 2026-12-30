@@ -11,6 +11,8 @@ vi.mock("@/i18n/routing", () => ({
 }));
 vi.mock("sonner", () => ({ toast }));
 
+// WHY: the library copies the methods of Date when it loads, and a fake Date has none to copy.
+import "react-day-picker";
 import type { OperationResult } from "@/shared/types/common";
 import { expectFocusToSettleOn, focusLikeABrowser } from "@/test/browser-focus";
 import type { TransitionView } from "../../contracts/status-view.types";
@@ -99,7 +101,7 @@ describe("the dialog of a transition with fields", () => {
     const note = control(dialog, "Note");
 
     expect(action).not.toHaveBeenCalled();
-    expect(date).toHaveAttribute("type", "date");
+    expect(date).toHaveAttribute("type", "text");
     expect(method).toHaveRole("combobox");
     expect(note.tagName).toBe("TEXTAREA");
     expect(comesBefore(date, method)).toBe(true);
@@ -140,17 +142,6 @@ describe("the dialog of a transition with fields", () => {
 
     await untilClosed();
     expect(action.mock.calls).toStrictEqual([[{ ...PAY_INPUT, values: {} }]]);
-  });
-
-  it("does not let a year have more than four digits", async () => {
-    const { user } = renderPayment(withFields(PAID_ON));
-
-    const dialog = await openPayment(user);
-
-    expect(control(dialog, "Payment date")).toHaveAttribute(
-      "max",
-      "9999-12-31",
-    );
   });
 
   it("shows no error before the first try", async () => {
@@ -592,38 +583,124 @@ describe("the keyboard of a phone", () => {
   );
 });
 
-describe("a date that is only half typed", () => {
-  // WHY: a browser shows such a date but gives an empty value; jsdom cannot hold one.
-  function halfTyped(field: HTMLElement, badInput: boolean): void {
-    Object.defineProperty(field, "validity", {
-      configurable: true,
-      value: { badInput, valid: !badInput },
-    });
+describe("a date", () => {
+  beforeEach(() => {
+    setClock("2027-03-01T12:00:00.000Z");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setClock(now: string): void {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
   }
 
+  it.each(["3/5/2027", "2027-03-05"])(
+    "typed as %s is sent as 2027-03-05",
+    async (text) => {
+      const { user, action } = renderPayment(withFields(PAID_ON));
+      const dialog = await openPayment(user);
+
+      await user.type(control(dialog, "Payment date"), text);
+      await confirm(user, dialog);
+
+      await untilClosed();
+      expect(action.mock.calls).toStrictEqual([
+        [{ ...PAY_INPUT, values: { paidOn: "2027-03-05" } }],
+      ]);
+    },
+  );
+
+  it("typed and sent with Enter is sent as the day", async () => {
+    const { user, action } = renderPayment(withFields(PAID_ON));
+    const dialog = await openPayment(user);
+
+    await user.type(control(dialog, "Payment date"), "3/5/2027{Enter}");
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...PAY_INPUT, values: { paidOn: "2027-03-05" } }],
+    ]);
+  });
+
+  it("chosen in the calendar is sent as the day, and the dialog stays open until then", async () => {
+    const { user, action } = renderPayment(withFields(PAID_ON));
+    const dialog = await openPayment(user);
+    await expectFocusToSettleOn(() => control(dialog, "Payment date"));
+
+    await user.click(dialog.getByRole("button", { name: "Open the calendar" }));
+    const calendar = within(
+      await screen.findByRole("dialog", { name: "Calendar" }),
+    );
+    await user.click(
+      await calendar.findByRole("button", { name: "Friday, March 5, 2027" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Calendar" })).toBeNull(),
+    );
+    expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
+    expect(action).not.toHaveBeenCalled();
+    await confirm(user, dialog);
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([
+      [{ ...PAY_INPUT, values: { paidOn: "2027-03-05" } }],
+    ]);
+  });
+
+  it("that is optional and empty has no key", async () => {
+    const { user, action } = renderPayment(
+      withFields({ ...PAID_ON, required: false }),
+    );
+    const dialog = await openPayment(user);
+
+    await confirm(user, dialog);
+
+    await untilClosed();
+    expect(action.mock.calls).toStrictEqual([[{ ...PAY_INPUT, values: {} }]]);
+  });
+
+  it("that is required and empty is missing, and gets the focus", async () => {
+    const { user, action } = renderPayment(withFields(PAID_ON));
+    const dialog = await openPayment(user);
+
+    await confirm(user, dialog);
+
+    await expectError(control(dialog, "Payment date"), REQUIRED);
+    await expectFocusToSettleOn(() =>
+      dialog.getByRole("textbox", { name: /^Payment date/ }),
+    );
+    expect(action).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ["an optional", false],
-    ["a required", true],
+    ["an optional", false, "3/5/27"],
+    ["a required", true, "3/5/27"],
+    ["an optional", false, "3/5/20270"],
+    ["a required", true, "3/5/20270"],
   ])(
-    "in %s field is a wrong value and is not dropped",
-    async (_what, required) => {
+    "in %s field (required: %s) typed as %s is not dropped, and the message shows a right one",
+    async (_what, required, text) => {
       const { user, action } = renderPayment(
         withFields({ ...PAID_ON, required }, NOTE),
       );
       const dialog = await openPayment(user);
       const date = control(dialog, "Payment date");
-      halfTyped(date, true);
-      expect(date).toHaveValue("");
+      await user.type(date, text);
 
       await confirm(user, dialog);
 
-      await expectError(date, INVALID);
+      await expectError(date, "Enter a date such as 12/31/2027");
+      expect(date).toHaveValue(text);
       expect(dialog.queryByText(REQUIRED)).toBeNull();
+      expect(dialog.queryByText(INVALID)).toBeNull();
+      await expectFocusToSettleOn(() => date);
       expect(action).not.toHaveBeenCalled();
       expect(toast.error).not.toHaveBeenCalled();
 
-      halfTyped(date, false);
-      await user.type(date, "2027-03-05");
+      await user.clear(date);
+      await user.type(date, "3/5/2027");
       await confirm(user, dialog);
       await untilClosed();
       expect(action.mock.calls).toStrictEqual([
@@ -631,6 +708,51 @@ describe("a date that is only half typed", () => {
       ]);
     },
   );
+
+  it("that is wrong has the Polish message and form of a date on a Polish page", async () => {
+    const { user, action } = renderPayment(withFields(PAID_ON), {
+      locale: "pl",
+    });
+    await choose(user, "Mark as paid", "Zmień status");
+    const dialog = within(await screen.findByRole("dialog"));
+
+    await user.type(control(dialog, "Payment date"), "5.3.27");
+    await confirm(user, dialog);
+
+    await expectError(
+      control(dialog, "Payment date"),
+      "Wpisz datę, na przykład 31.12.2027",
+    );
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("that is wrong has an example from the year of the organization, not of the server", async () => {
+    setClock("2027-12-31T23:30:00.000Z");
+    const { user } = renderPayment(withFields(PAID_ON), {
+      timezone: "Asia/Tokyo",
+    });
+    const dialog = await openPayment(user);
+
+    await user.type(control(dialog, "Payment date"), "3/5/27");
+    await confirm(user, dialog);
+
+    await expectError(
+      control(dialog, "Payment date"),
+      "Enter a date such as 12/31/2028",
+    );
+  });
+
+  it("before the year 1000 is a real day, so the message has no example", async () => {
+    const { user, action } = renderPayment(withFields(PAID_ON));
+    const dialog = await openPayment(user);
+
+    await user.type(control(dialog, "Payment date"), "0999-12-31");
+    await confirm(user, dialog);
+
+    await expectError(control(dialog, "Payment date"), INVALID);
+    expect(dialog.queryByText(/Enter a date such as/)).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+  });
 });
 
 describe("the check before the values are sent", () => {
@@ -785,7 +907,7 @@ describe("a refusal of the server", () => {
 
       await untilRefused(message);
       expect(onChanged).not.toHaveBeenCalled();
-      expect(control(dialog, "Payment date")).toHaveValue("2027-03-05");
+      expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
       expect(shownChoice(dialog, "Method")).toBe("Transfer");
       expect(control(dialog, "Note")).toHaveValue("ok");
       expect(dialog.queryByText(REQUIRED)).toBeNull();
@@ -851,7 +973,7 @@ describe("a refusal of the server", () => {
         ["Connection error. Please try again."],
       ]),
     );
-    expect(control(dialog, "Payment date")).toHaveValue("2027-03-05");
+    expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
     expect(shownChoice(dialog, "Method")).toBe("Transfer");
   });
 });
@@ -936,7 +1058,7 @@ describe("a transition with fields in service mode", () => {
     await answerServiceMode(user, "Cancel");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(action).not.toHaveBeenCalled();
-    expect(control(dialog, "Payment date")).toHaveValue("2027-03-05");
+    expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
     expect(shownChoice(dialog, "Method")).toBe("Transfer");
 
     await confirm(user, dialog);
@@ -971,7 +1093,7 @@ describe("the page behind the dialog", () => {
 
     showTransitions([APPROVE, withFields({ ...PAID_ON }, { ...METHOD })]);
 
-    expect(control(dialog, "Payment date")).toHaveValue("2027-03-05");
+    expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
     expect(control(dialog, "Note")).toBeInTheDocument();
     await confirm(user, dialog);
     await untilClosed();
@@ -1004,7 +1126,7 @@ describe("the page behind the dialog", () => {
 
     await user.keyboard("{Escape}");
 
-    expect(control(dialog, "Payment date")).toHaveValue("2027-03-05");
+    expect(control(dialog, "Payment date")).toHaveValue("03/05/2027");
     await act(async () => answer.resolve(SUCCESS));
     await untilClosed();
     expect(action).toHaveBeenCalledTimes(1);
@@ -1017,6 +1139,10 @@ describe("the dialog with the keyboard only", () => {
     const dialog = await openPayment(user);
     act(() => control(dialog, "Payment date").focus());
 
+    await user.tab();
+    expect(
+      dialog.getByRole("button", { name: "Open the calendar" }),
+    ).toHaveFocus();
     await user.tab();
     expect(control(dialog, "Method")).toHaveFocus();
     await user.tab();
