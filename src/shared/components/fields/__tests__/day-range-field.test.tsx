@@ -190,6 +190,15 @@ describe("DayRangeField: the two ends", () => {
     expect(end(to)).toHaveAttribute("id", "created-to");
   });
 
+  it("has the first day before the last one", () => {
+    renderRange();
+
+    expect(screen.getAllByRole("textbox").map(({ id }) => id)).toEqual([
+      "created-from",
+      "created-to",
+    ]);
+  });
+
   it("gives nothing when the person only goes through the fields", async () => {
     const { user, onChange } = renderRange({
       from: "2026-12-01",
@@ -394,6 +403,15 @@ describe("DayRangeField: a text that is not a day", () => {
     },
   );
 
+  it("shows an example of the year that the organization already has", async () => {
+    vi.setSystemTime(new Date("2026-12-31T23:30:00.000Z"));
+    const { user } = renderRange();
+
+    await enter(user, "To", "4.3.26");
+
+    expectWrong("To", "Enter a date such as 12/31/2027");
+  });
+
   it("is forgiven without a call when the old empty text is put back", async () => {
     const { user, onChange } = renderRange({ from: "2026-12-01" });
     await enter(user, "To", "4.3.26");
@@ -484,6 +502,56 @@ describe("DayRangeField: a value that the page changes", () => {
     expectNoError();
   });
 
+  it("gives the deleted first day also when the page never had it", async () => {
+    const { user, onChange } = renderLateRange();
+    await enter(user, "From", "12/17/2026");
+
+    await empty(user, "From");
+
+    expect(onChange.mock.calls).toEqual([
+      [{ from: "2026-12-17", to: undefined }],
+      [{ from: undefined, to: undefined }],
+    ]);
+  });
+
+  it("keeps a wrong text in the end whose given day comes late", async () => {
+    const { user, onChange, pageSets } = renderLateRange();
+    await enter(user, "From", "12/17/2026");
+    await enter(user, "From", "4.3.26");
+
+    pageSets({ from: "2026-12-17" });
+
+    expect(end("From")).toHaveValue("4.3.26");
+    expectWrong("From", WRONG_DATE);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a first day again after the page dropped it", async () => {
+    const { user, onChange, pageSets } = renderLateRange();
+    await enter(user, "From", "12/17/2026");
+
+    pageSets({ to: "2026-12-31" });
+    expect(end("From")).toHaveValue("");
+    expect(end("To")).toHaveValue("12/31/2026");
+    await enter(user, "From", "12/17/2026");
+
+    expect(onChange.mock.calls).toEqual([
+      [{ from: "2026-12-17", to: undefined }],
+      [{ from: "2026-12-17", to: "2026-12-31" }],
+    ]);
+  });
+
+  it("becomes empty when the page drops a day that came late", async () => {
+    const { user, onChange, pageSets } = renderLateRange();
+    await enter(user, "From", "12/17/2026");
+    pageSets({ from: "2026-12-17" });
+
+    pageSets({});
+
+    expect(end("From")).toHaveValue("");
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a wrong text and its error when the first day comes late", async () => {
     const { user, onChange, pageSets } = renderLateRange();
     await enter(user, "From", "12/17/2026");
@@ -571,6 +639,19 @@ describe("DayRangeField: the range in the calendar", () => {
       expect(chosenDays()).toEqual([chosen]);
     },
   );
+
+  it("is not marked by the old days when the new first day is refused", async () => {
+    const { user, onChange } = renderRange({
+      from: "2026-12-03",
+      to: "2026-12-05",
+    });
+    await enter(user, "From", "12/11/2026");
+    expect(onChange).not.toHaveBeenCalled();
+
+    await openCalendarOf(user, "To");
+
+    expect(markedDays()).toEqual([]);
+  });
 
   it.each([
     ["the last day is empty", { from: "2026-12-03" }],

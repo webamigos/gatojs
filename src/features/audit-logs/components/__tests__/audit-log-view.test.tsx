@@ -453,6 +453,40 @@ describe("AuditLogView: the range of days", () => {
     });
   });
 
+  it("another first day replaces the old one in the address", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "from=2026-12-01";
+    render(filterTree({ ...FILTERS, from: "2026-12-01" }));
+
+    await user.clear(screen.getByLabelText("Od"));
+    await user.type(screen.getByLabelText("Od"), "17.12.2026");
+    await user.tab();
+
+    expect(stableRouter.push.mock.calls).toEqual([
+      ["/audit-log?from=2026-12-17"],
+    ]);
+  });
+
+  it("a page that comes late keeps the given first day and the last day being typed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(filterTree(FILTERS));
+    await user.type(screen.getByLabelText("Od"), "17.12.2026");
+    await user.tab();
+    expect(screen.getByLabelText("Od")).toHaveValue("17.12.2026");
+    await user.type(screen.getByLabelText("Do"), "20.1");
+
+    rerender(filterTree({ ...FILTERS, from: "2026-12-17" }));
+    expect(screen.getByLabelText("Do")).toHaveValue("20.1");
+    expect(screen.getByLabelText("Do")).toHaveFocus();
+
+    rerender(
+      filterTree({ ...FILTERS, from: "2026-12-17", action: "member.invited" }),
+    );
+    expect(screen.getByLabelText("Od")).toHaveValue("17.12.2026");
+    expect(screen.getByLabelText("Do")).toHaveValue("20.1");
+    expect(screen.getByLabelText("Do")).toHaveFocus();
+  });
+
   it("two corrected ends go to the address at once", async () => {
     const user = userEvent.setup();
     currentSearch.value = "page=3&to=2026-12-10";

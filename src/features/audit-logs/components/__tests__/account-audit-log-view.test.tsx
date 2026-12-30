@@ -60,7 +60,7 @@ function makeRow(
   };
 }
 
-function renderView(
+function viewTree(
   rows: AccountAuditLogRow[],
   {
     locale = "en",
@@ -72,7 +72,7 @@ function renderView(
     totalItems?: number;
   } = {},
 ) {
-  return render(
+  return (
     <TestIntlProvider
       locale={locale}
       messages={{
@@ -93,8 +93,12 @@ function renderView(
           filters={{ page: 1, pageSize: 25, tab: "accounts", ...filters }}
         />
       </TimezoneProvider>
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderView(...view: Parameters<typeof viewTree>) {
+  return render(viewTree(...view));
 }
 
 function bodyRow(index = 0): HTMLElement {
@@ -570,6 +574,42 @@ describe("AccountAuditLogView filters", () => {
       });
     },
   );
+
+  it("another first date replaces the old one in the address", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "tab=accounts&from=2026-12-01";
+    renderView([], { filters: { from: "2026-12-01" } });
+
+    await user.clear(screen.getByLabelText("From"));
+    await user.type(screen.getByLabelText("From"), "12/17/2026");
+    await user.tab();
+
+    expect(stableRouter.push.mock.calls).toEqual([
+      ["/audit-log?tab=accounts&from=2026-12-17"],
+    ]);
+  });
+
+  it("a page that comes late keeps the given first date and the last date being typed", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderView([]);
+    await user.type(screen.getByLabelText("From"), "12/17/2026");
+    await user.tab();
+    expect(screen.getByLabelText("From")).toHaveValue("12/17/2026");
+    await user.type(screen.getByLabelText("To"), "20.1");
+
+    rerender(viewTree([], { filters: { from: "2026-12-17" } }));
+    expect(screen.getByLabelText("To")).toHaveValue("20.1");
+    expect(screen.getByLabelText("To")).toHaveFocus();
+
+    rerender(
+      viewTree([], {
+        filters: { from: "2026-12-17", action: "user.removed" },
+      }),
+    );
+    expect(screen.getByLabelText("From")).toHaveValue("12/17/2026");
+    expect(screen.getByLabelText("To")).toHaveValue("20.1");
+    expect(screen.getByLabelText("To")).toHaveFocus();
+  });
 
   it("two corrected dates go to the address at once", async () => {
     const user = userEvent.setup();

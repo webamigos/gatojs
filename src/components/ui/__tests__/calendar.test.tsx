@@ -417,6 +417,14 @@ describe("Calendar: a range", () => {
     ["without a first day", { from: "", to: "2026-03-05" }],
     ["with a text that is not a day", { from: "4.3.26", to: "2026-03-05" }],
     [
+      "with a last text that is not a day",
+      { from: "2026-03-03", to: "4.3.26" },
+    ],
+    [
+      "with a last day that does not exist",
+      { from: "2026-03-03", to: "2026-03-32" },
+    ],
+    [
       "with a day that does not exist",
       { from: "2026-02-30", to: "2026-03-05" },
     ],
