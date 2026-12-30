@@ -62,13 +62,13 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.17.0",
+      "version": "0.18.0",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.17.0",
+        "version": "0.18.0",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.116.0",
+        "requiresCore": ">=0.118.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
@@ -108,10 +108,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.117.0",
+      "version": "0.118.0",
       "manifest": {
         "name": "core",
-        "version": "0.117.0",
+        "version": "0.118.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
