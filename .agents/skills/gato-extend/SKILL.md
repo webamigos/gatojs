@@ -322,6 +322,8 @@ void main();
 
 `@/features/uploads/api` (`uploads` module) works in a command, a job, an import step and an `apiKeyRoute` handler. The first argument is the context you already have: from `getOrgContext()`, the `ctx` of an organization job, `ctx.job` in an import step, or the API key context.
 
+A query of your own that reads `Upload` (its name or size) uses `uploadScope` from the same file: `uploadScope.where(context, { organizationId, ...filters })` for a person, `...uploadScope.every("<reason>")` in a job.
+
 In a route, `context` is that first argument and `request` is the request:
 
 ```ts

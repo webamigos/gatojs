@@ -108,10 +108,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.120.2",
+      "version": "0.120.3",
       "manifest": {
         "name": "core",
-        "version": "0.120.2",
+        "version": "0.120.3",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -784,10 +784,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.16.2",
+      "version": "0.16.3",
       "manifest": {
         "name": "uploads",
-        "version": "0.16.2",
+        "version": "0.16.3",
         "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"
