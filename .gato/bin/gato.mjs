@@ -30679,10 +30679,7 @@ async function planRootWorkflows(input2) {
     expected.add(rootName);
     const path2 = rootPathFromProject(repositoryPath, rootName);
     const target = join10(rootDir, rootName);
-    const source = await readFile7(
-      join10(projectDir2, WORKFLOWS_DIR, name),
-      "utf8"
-    );
+    const source = input2.pendingContents?.get(`${WORKFLOWS_DIR}/${name}`) ?? await readFile7(join10(projectDir2, WORKFLOWS_DIR, name), "utf8");
     const content = rootWorkflow(
       source,
       `${repositoryPath}/${WORKFLOWS_DIR}/${name}`,
@@ -30904,7 +30901,7 @@ async function assertCoreMessageFiles(projectDir2, locales2) {
     }
   }
 }
-async function rootWorkflowsPlanOf(projectDir2, check3) {
+async function rootWorkflowsPlanOf(projectDir2, check3, pendingContents) {
   if (check3 === null) {
     return null;
   }
@@ -30913,14 +30910,11 @@ async function rootWorkflowsPlanOf(projectDir2, check3) {
   }
   return planRootWorkflows({
     projectDir: projectDir2,
-    repositoryPath: check3.repositoryPath
+    repositoryPath: check3.repositoryPath,
+    pendingContents
   });
 }
-async function assertRootWorkflowsRender(projectDir2, check3) {
-  await rootWorkflowsPlanOf(projectDir2, check3);
-}
-async function refreshRootWorkflows(projectDir2, check3) {
-  const plan = await rootWorkflowsPlanOf(projectDir2, check3);
+async function applyRootWorkflows(plan) {
   if (plan === null) {
     return { changed: [], notes: [] };
   }
@@ -30947,7 +30941,6 @@ async function generate(projectDir2, options = {}) {
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
-  await assertRootWorkflowsRender(projectDir2, rootCheck);
   await assertCoreMessageFiles(projectDir2, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir2, manifests);
@@ -31008,6 +31001,11 @@ async function generate(projectDir2, options = {}) {
       next: EMPTY_JSON_OBJECT
     });
   }
+  const rootPlan = await rootWorkflowsPlanOf(
+    projectDir2,
+    rootCheck,
+    new Map(pending.map(({ file: file2, next }) => [file2, next]))
+  );
   const changed = pending.filter((p) => p.current !== p.next);
   for (const { file: file2, next } of changed) {
     const target = join11(projectDir2, file2);
@@ -31018,7 +31016,7 @@ async function generate(projectDir2, options = {}) {
     projectDir: projectDir2,
     platform: process.platform
   });
-  const rootWorkflows = await refreshRootWorkflows(projectDir2, rootCheck);
+  const rootWorkflows = await applyRootWorkflows(rootPlan);
   return {
     changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,

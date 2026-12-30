@@ -249,6 +249,7 @@ async function assertCoreMessageFiles(
 async function rootWorkflowsPlanOf(
   projectDir: string,
   check: RepositoryPathCheck | null,
+  pendingContents: ReadonlyMap<string, string>,
 ): Promise<RootWorkflowPlan | string | null> {
   if (check === null) {
     return null;
@@ -259,21 +260,13 @@ async function rootWorkflowsPlanOf(
   return planRootWorkflows({
     projectDir,
     repositoryPath: check.repositoryPath,
+    pendingContents,
   });
 }
 
-async function assertRootWorkflowsRender(
-  projectDir: string,
-  check: RepositoryPathCheck | null,
-): Promise<void> {
-  await rootWorkflowsPlanOf(projectDir, check);
-}
-
-async function refreshRootWorkflows(
-  projectDir: string,
-  check: RepositoryPathCheck | null,
+async function applyRootWorkflows(
+  plan: RootWorkflowPlan | string | null,
 ): Promise<{ changed: string[]; notes: string[] }> {
-  const plan = await rootWorkflowsPlanOf(projectDir, check);
   if (plan === null) {
     return { changed: [], notes: [] };
   }
@@ -311,7 +304,6 @@ export async function generate(
   if (rootCheck?.kind === "mismatch") {
     throw new Error(rootCheck.message);
   }
-  await assertRootWorkflowsRender(projectDir, rootCheck);
   await assertCoreMessageFiles(projectDir, state.locales);
   const manifests = registeredModules(state);
   await assertRelationsAreNotEnums(projectDir, manifests);
@@ -375,6 +367,11 @@ export async function generate(
     });
   }
 
+  const rootPlan = await rootWorkflowsPlanOf(
+    projectDir,
+    rootCheck,
+    new Map(pending.map(({ file, next }) => [file, next])),
+  );
   const changed = pending.filter((p) => p.current !== p.next);
   for (const { file, next } of changed) {
     const target = join(projectDir, file);
@@ -385,7 +382,7 @@ export async function generate(
     projectDir,
     platform: process.platform,
   });
-  const rootWorkflows = await refreshRootWorkflows(projectDir, rootCheck);
+  const rootWorkflows = await applyRootWorkflows(rootPlan);
   return {
     changed: [...changed.map((p) => p.file), ...rootWorkflows.changed],
     skillLinks,
