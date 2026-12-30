@@ -86,7 +86,7 @@ function renderView(action: string) {
           sortBy: "createdAt",
           sortDir: "desc",
         }}
-        actors={[]}
+        selectedActor={null}
       />
     </TestIntlProvider>,
   );

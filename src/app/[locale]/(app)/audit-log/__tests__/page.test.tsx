@@ -4,12 +4,14 @@ import { render, screen } from "@testing-library/react";
 const {
   mockRequireModuleAccess,
   mockListAuditLogs,
-  mockListActors,
+  mockFindActor,
+  mockListAccountAuditLogs,
   SERVER_MESSAGES,
 } = vi.hoisted(() => ({
   mockRequireModuleAccess: vi.fn(),
   mockListAuditLogs: vi.fn(),
-  mockListActors: vi.fn(),
+  mockFindActor: vi.fn(),
+  mockListAccountAuditLogs: vi.fn(),
   SERVER_MESSAGES: {
     "audit-logs.title": "Dziennik zdarzeń",
     "audit-logs.description": "Historia zmian w organizacji.",
@@ -32,8 +34,15 @@ vi.mock("@/shared/lib/auth/require-module-access", () => ({
 }));
 vi.mock("@/features/audit-logs/services/queries/audit-log-queries", () => ({
   listAuditLogsQuery: mockListAuditLogs,
-  listAuditLogActorsQuery: mockListActors,
 }));
+vi.mock(
+  "@/features/audit-logs/services/queries/audit-log-actor-queries",
+  () => ({ findAuditLogActorQuery: mockFindActor }),
+);
+vi.mock(
+  "@/features/audit-logs/services/queries/account-audit-log-queries",
+  () => ({ listAccountAuditLogsQuery: mockListAccountAuditLogs }),
+);
 vi.mock("@/i18n/routing", () => ({ redirect: vi.fn(), Link: "a" }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/shared/lib/auth/request-auth", () => ({
@@ -44,7 +53,20 @@ vi.mock("@/shared/lib/auth/request-auth", () => ({
   })),
 }));
 vi.mock("@/features/audit-logs/components/audit-log-view", () => ({
-  AuditLogView: () => <section aria-label="audit log view" />,
+  AuditLogView: ({
+    selectedActor,
+  }: {
+    selectedActor: { value: string; label: string } | null;
+  }) => (
+    <section aria-label="audit log view">
+      {selectedActor === null
+        ? "no user chosen"
+        : `${selectedActor.value} ${selectedActor.label}`}
+    </section>
+  ),
+}));
+vi.mock("@/features/audit-logs/components/audit-log-tabs", () => ({
+  AuditLogTabs: () => <nav aria-label="audit log tabs" />,
 }));
 vi.mock("@/features/audit-logs/components/account-audit-log-view", () => ({
   AccountAuditLogView: () => <section aria-label="account audit log view" />,
@@ -52,11 +74,11 @@ vi.mock("@/features/audit-logs/components/account-audit-log-view", () => ({
 
 import AuditLogPage from "../page";
 
-async function renderPage() {
+async function renderPage(search: Record<string, string> = {}) {
   return render(
     await AuditLogPage({
       params: Promise.resolve({ locale: "pl" }),
-      searchParams: Promise.resolve({}),
+      searchParams: Promise.resolve(search),
     }),
   );
 }
@@ -76,7 +98,8 @@ describe("/audit-log", () => {
       page: 1,
       pageSize: 25,
     });
-    mockListActors.mockResolvedValue([]);
+    mockFindActor.mockResolvedValue(null);
+    mockListAccountAuditLogs.mockResolvedValue({ items: [] });
   });
 
   it("strona jest chroniona dostępem do modułu audit-logs", async () => {
@@ -110,5 +133,53 @@ describe("/audit-log", () => {
       screen.getByRole("heading", { level: 1 }).compareDocumentPosition(view) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("gives the user filter the name of the user in the address", async () => {
+    mockFindActor.mockImplementation(async (userId?: string) =>
+      userId === "01a27925-0900-7000-8000-000000000002"
+        ? {
+            value: "01a27925-0900-7000-8000-000000000002",
+            label: "Alan Turing",
+          }
+        : null,
+    );
+
+    await renderPage({ userId: "01a27925-0900-7000-8000-000000000002" });
+
+    expect(
+      screen.getByRole("region", { name: "audit log view" }),
+    ).toHaveTextContent("01a27925-0900-7000-8000-000000000002 Alan Turing");
+  });
+
+  it("looks for no user when the address has a text that is not an id", async () => {
+    await renderPage({ userId: "alan" });
+
+    expect(mockFindActor.mock.calls).toEqual([[undefined]]);
+    expect(
+      screen.getByRole("region", { name: "audit log view" }),
+    ).toHaveTextContent("no user chosen");
+  });
+
+  it("the accounts tab reads neither the organization's entries nor the name of a user", async () => {
+    mockRequireModuleAccess.mockResolvedValue({
+      userId: "user-1",
+      organizationId: "org-1",
+      orgRole: "owner",
+      userRole: "admin",
+      serviceMode: false,
+      timezone: "UTC",
+    });
+
+    await renderPage({
+      tab: "accounts",
+      userId: "01a27925-0900-7000-8000-000000000002",
+    });
+
+    expect(
+      screen.getByRole("region", { name: "account audit log view" }),
+    ).toBeInTheDocument();
+    expect(mockFindActor).not.toHaveBeenCalled();
+    expect(mockListAuditLogs).not.toHaveBeenCalled();
   });
 });

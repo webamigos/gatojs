@@ -12,7 +12,6 @@ import {
 } from "../audit-log-mapper";
 import { auditLogFiltersSchema } from "../../contracts/audit-log.schemas";
 import type {
-  AuditLogActorOption,
   AuditLogFilters,
   AuditLogRow,
 } from "../../contracts/audit-log.types";
@@ -62,18 +61,4 @@ export async function listAuditLogsQuery(
     currentPage: filters.page,
     pageSize: filters.pageSize,
   };
-}
-
-export async function listAuditLogActorsQuery(): Promise<
-  AuditLogActorOption[]
-> {
-  const { organizationId } = await requireModuleAccess(MODULE_KEY);
-
-  const users = await prisma.user.findMany({
-    where: { auditLogs: { some: { organizationId } } },
-    select: { id: true, name: true },
-    orderBy: { name: "asc" },
-  });
-
-  return users;
 }

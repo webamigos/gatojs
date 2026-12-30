@@ -89,11 +89,7 @@ function renderView(rows: AuditLogRow[]) {
   };
   return render(
     <TestIntlProvider locale="pl" messages={messages}>
-      <AuditLogView
-        result={result}
-        filters={FILTERS}
-        actors={[{ id: "u1", name: "Jan Kowalski" }]}
-      />
+      <AuditLogView result={result} filters={FILTERS} selectedActor={null} />
     </TestIntlProvider>,
   );
 }
@@ -164,7 +160,11 @@ describe("AuditLogView", () => {
       };
       const tree = (filters: AuditLogFilters) => (
         <TestIntlProvider locale="pl" messages={messages}>
-          <AuditLogView result={emptyResult} filters={filters} actors={[]} />
+          <AuditLogView
+            result={emptyResult}
+            filters={filters}
+            selectedActor={null}
+          />
         </TestIntlProvider>
       );
       const { rerender } = render(tree({ ...FILTERS, [key]: value }));
@@ -188,7 +188,11 @@ const EMPTY_RESULT: PaginatedResult<AuditLogRow> = {
 function filterTree(filters: AuditLogFilters) {
   return (
     <TestIntlProvider locale="pl" messages={messages}>
-      <AuditLogView result={EMPTY_RESULT} filters={filters} actors={[]} />
+      <AuditLogView
+        result={EMPTY_RESULT}
+        filters={filters}
+        selectedActor={null}
+      />
     </TestIntlProvider>
   );
 }
@@ -338,7 +342,7 @@ describe("AuditLogView: kolumna daty", () => {
               pageSize: 25,
             }}
             filters={FILTERS}
-            actors={[]}
+            selectedActor={null}
           />
         </TimezoneProvider>
       </TestIntlProvider>
@@ -508,7 +512,7 @@ describe("AuditLogView: waiting for the next page", () => {
         <AuditLogView
           result={result}
           filters={{ ...FILTERS, entityType: "delivery" }}
-          actors={[]}
+          selectedActor={null}
         />
       </TestIntlProvider>
     );

@@ -4,7 +4,7 @@ import {
   runInRequestOrganization,
   withoutTenantScope,
 } from "@/shared/lib/tenant-scope";
-import { readOrgContextForApi } from "./api-org-context";
+import { readOrgContextForApi } from "@/shared/lib/auth/api-org-context";
 import { openStoredObject, type StoredUpload } from "./stored-object";
 import {
   downloadHeaders,

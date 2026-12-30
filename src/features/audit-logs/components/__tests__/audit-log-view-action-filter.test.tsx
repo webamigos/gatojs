@@ -55,7 +55,7 @@ function viewTree(locale: "en" | "pl", action?: string) {
           sortDir: "desc",
           action,
         }}
-        actors={[]}
+        selectedActor={null}
       />
     </TestIntlProvider>
   );
@@ -65,10 +65,14 @@ function renderView(locale: "en" | "pl", action?: string) {
   render(viewTree(locale, action));
 }
 
+const ACTION_LABEL = { en: "Action", pl: "Akcja" } as const;
+
 async function openActionFilter(locale: "en" | "pl"): Promise<string[]> {
   const user = userEvent.setup();
   renderView(locale);
-  await user.click(screen.getByRole("combobox"));
+  await user.click(
+    screen.getByRole("combobox", { name: ACTION_LABEL[locale] }),
+  );
   const options = await screen.findAllByRole("option");
   return options.map((option) => option.textContent ?? "");
 }

@@ -62,17 +62,18 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.16.0",
+      "version": "0.17.0",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.16.0",
+        "version": "0.17.0",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.115.0",
+        "requiresCore": ">=0.116.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
-          "src/app/[locale]/(app)/audit-log/**"
+          "src/app/[locale]/(app)/audit-log/**",
+          "src/app/api/audit-logs/**"
         ],
         "dependencies": {},
         "devDependencies": {
@@ -107,10 +108,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.115.0",
+      "version": "0.116.0",
       "manifest": {
         "name": "core",
-        "version": "0.115.0",
+        "version": "0.116.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -782,15 +783,15 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.16.0",
+      "version": "0.16.1",
       "manifest": {
         "name": "uploads",
-        "version": "0.16.0",
+        "version": "0.16.1",
         "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"
         ],
-        "requiresCore": ">=0.106.0",
+        "requiresCore": ">=0.116.0",
         "files": [
           "prisma/schema/uploads.prisma",
           "src/features/uploads/**",

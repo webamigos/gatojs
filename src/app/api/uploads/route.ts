@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createUpload } from "@/features/uploads/services/commands/create-upload";
-import { readOrgContextForApi } from "@/features/uploads/services/api-org-context";
 import { maxUploadBytes } from "@/features/uploads/services/upload-purposes";
+import { readOrgContextForApi } from "@/shared/lib/auth/api-org-context";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 
 export const runtime = "nodejs";

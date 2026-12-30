@@ -290,6 +290,35 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     }
   });
 
+  test("the audit log is filtered by a user found with the keyboard, also after a reload", async ({
+    page,
+    baseURL,
+  }) => {
+    test.skip(!auditLogsInstalled, "the audit log is not installed");
+    await signInThroughApi(page, baseURL!, E2E_ADMIN.email, E2E_ADMIN.password);
+    await page.goto("/audit-log");
+
+    const actor = page.getByRole("combobox", {
+      name: t("audit-logs.filter-user"),
+    });
+    await expect(async () => {
+      await page.keyboard.press("Tab");
+      await expect(actor).toBeFocused({ timeout: 100 });
+    }).toPass();
+    await page.keyboard.type("Adm");
+    await expect(page.getByText(t("common.select-searching"))).toBeHidden();
+    await expect(page.getByRole("option")).toHaveText(["Admin"]);
+    await page.keyboard.press("Enter");
+
+    await expect(page).toHaveURL(/[?&]userId=[0-9a-f-]{36}(&|$)/);
+    await expect(actor).toHaveValue("Admin");
+    await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible();
+
+    await page.reload();
+    await expect(actor).toHaveValue("Admin");
+    await expect(page.getByRole("table").getByRole("row").nth(1)).toBeVisible();
+  });
+
   test("a member has no organization settings link and /organization is not found", async ({
     page,
     baseURL,

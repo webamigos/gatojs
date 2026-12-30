@@ -16,6 +16,7 @@
     "src/shared/lib/commands/",
     "src/shared/lib/jobs/",
     "src/shared/lib/timezone/",
+    "src/shared/lib/options/",
     "src/features/jobs/outbox/",
     "src/features/audit-logs/services/",
     "src/features/api-keys/services/",
@@ -439,6 +440,20 @@
       "original": "channel !== undefined",
       "replacement": "true",
       "reason": "equivalent: an undefined channel is filled again by the default origin in trackAudit (the principal's channel, or SYSTEM in the job scope)"
+    },
+    {
+      "file": "src/shared/lib/options/option-search.ts",
+      "mutator": "StringLiteral",
+      "original": "\"\"",
+      "replacement": "\"Stryker was here!\"",
+      "reason": "equivalent in use: the field calls type and retry only after open, and open always sets the searched text"
+    },
+    {
+      "file": "src/shared/lib/options/fetch-options.ts",
+      "mutator": "ConditionalExpression",
+      "original": "typeof value === \"object\"",
+      "replacement": "true",
+      "reason": "equivalent: a JSON primitive has no options array and no text value, so the later checks refuse it with the same error"
     }
   ]
 }

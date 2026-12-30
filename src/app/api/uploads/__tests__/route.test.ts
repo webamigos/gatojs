@@ -6,7 +6,7 @@ const { mockCreateUpload, mockReadOrgContext } = vi.hoisted(() => ({
   mockReadOrgContext: vi.fn(),
 }));
 
-vi.mock("@/features/uploads/services/api-org-context", () => ({
+vi.mock("@/shared/lib/auth/api-org-context", () => ({
   readOrgContextForApi: mockReadOrgContext,
 }));
 

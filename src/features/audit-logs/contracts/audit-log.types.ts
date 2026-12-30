@@ -48,8 +48,3 @@ export interface AuditLogRow {
   impersonatedBy: AuditLogImpersonator | null;
   correlationId?: string | null;
 }
-
-export interface AuditLogActorOption {
-  id: string;
-  name: string;
-}

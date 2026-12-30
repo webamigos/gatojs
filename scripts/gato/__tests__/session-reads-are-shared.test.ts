@@ -10,7 +10,7 @@ const DIRECT_READERS = [
   "src/app/[locale]/accept-invitation/[id]/page.tsx",
   "src/features/auth/services/commands/change-password-command.ts",
   "src/features/organizations/services/commands/accept-invitation-command.ts",
-  "src/features/uploads/services/api-org-context.ts",
+  "src/shared/lib/auth/api-org-context.ts",
   "src/shared/lib/auth/request-auth.ts",
 ];
 

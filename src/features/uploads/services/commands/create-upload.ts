@@ -19,7 +19,7 @@ import {
   uploadFormSchema,
 } from "../../contracts/upload.schemas";
 import type { CreateUploadResult } from "../../contracts/upload.types";
-import { readOrgContextForApi } from "../api-org-context";
+import { readOrgContextForApi } from "@/shared/lib/auth/api-org-context";
 import {
   storeUpload,
   UploadAbortedError,

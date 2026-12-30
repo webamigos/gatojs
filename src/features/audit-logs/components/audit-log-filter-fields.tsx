@@ -5,10 +5,7 @@ import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/shared/components/fields/searchable-select";
-import { FILTER_ALL } from "@/shared/hooks/use-list-url-params";
 import { cn } from "@/shared/lib/utils";
-
-export { FILTER_ALL };
 
 interface FilterFieldProps {
   label: string;
