@@ -93,6 +93,7 @@ beforeAll(async () => {
   generateClient(folder);
   sql = new Client({ connectionString });
   await sql.connect();
+  await sql.query("DROP TABLE IF EXISTS date_column_probe");
   await sql.query(
     "CREATE TABLE date_column_probe (id integer PRIMARY KEY, day date NOT NULL)",
   );

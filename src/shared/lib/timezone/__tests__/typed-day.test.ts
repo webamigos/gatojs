@@ -75,10 +75,9 @@ describe("formatTypedDay", () => {
     expect(formatTypedDay("2026-03-04", "fa-AF")).toBe("03/04/2026");
   });
 
-  it("writes an allowed separator in Yoruba, where Intl can put only spaces between the parts", () => {
-    const typed = formatTypedDay("2026-03-04", "yo");
-    expect(typed).toMatch(/^04[./-]03[./-]2026$/);
-    expect(parseTypedDay(typed, "yo")).toBe("2026-03-04");
+  it("writes a slash in Yoruba, where Intl puts only spaces between the parts", () => {
+    expect(formatTypedDay("2026-03-04", "yo")).toBe("04/03/2026");
+    expect(parseTypedDay("04/03/2026", "yo")).toBe("2026-03-04");
   });
 
   it("writes four digits of a year before 1000", () => {

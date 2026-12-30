@@ -156,7 +156,7 @@ Tests (`test-writer`):
 - New: `timezone/__tests__/{moments-of-days,format-calendar-day,date-column,typed-day,calendar-day-schemas}.test.ts`, `list/__tests__/day-range.test.ts`, all under `src/shared/lib/`.
 - `src/features/audit-logs/services/__tests__/created-at-range.test.ts` moves to `moments-of-days.test.ts` with every case kept.
 - `scripts/gato/__tests__/date-column.integration.test.ts` (new, repository only). It writes a Prisma schema with one model, `day DateTime @db.Date`, into a new folder under the git-ignored `reports/`, runs `npx prisma generate --schema <file>`, creates the table with SQL in the test database and drops it at the end. The folder must be inside the repository, so the client finds its packages, and outside `node_modules`, so Vitest compiles it.
-- Existing tests that must stay green unchanged: `audit-log.schemas.test.ts`, `account-audit-log.schemas.test.ts`, `list-audit-logs-tool.test.ts`, the audit log query tests, `status-history.test.tsx` (`Mar 5, 2027`).
+- Existing tests that must stay green unchanged: `audit-log.schemas.test.ts`, `account-audit-log.schemas.test.ts`, `list-audit-logs-tool.test.ts`, the audit log query tests, `src/features/workflows/services/queries/__tests__/status-history-values.integration.test.ts` (`Mar 5, 2027`, `5 mar 2027`).
 
 ### Behaviors
 
@@ -217,7 +217,7 @@ Tests (`test-writer`):
 **Modules**
 
 34. `auditLogFiltersSchema` and `accountAuditLogFiltersSchema` read `from` and `to` as before (existing tests).
-35. A kept date in the status history of a workflow: `Mar 5, 2027` in `en` (existing test).
+35. A kept date in the status history of a workflow: `Mar 5, 2027` in `en`, `5 mar 2027` in `pl` (existing test: `status-history-values.integration.test.ts`).
 36. `createdAtRange` and `readDateRange` no longer appear in `src`. The reviewer checks it with `grep`; no test.
 
 ### Mutations to kill
