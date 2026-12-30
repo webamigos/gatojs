@@ -9,7 +9,7 @@ import plUploadsMessages from "@/features/uploads/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
 import { TestIntlProvider } from "@/test/intl";
 import type { UploadResponse } from "../../contracts/upload.types";
-import { FileUpload } from "../file-upload";
+import { FileUpload, type UploadedOptions } from "../file-upload";
 import { FakeXmlHttpRequest } from "./fake-xml-http-request";
 
 const MESSAGES = {
@@ -28,7 +28,8 @@ const CREATED: UploadResponse = {
 };
 
 const requests = FakeXmlHttpRequest.requests;
-const onUploaded = vi.fn<(upload: UploadResponse) => void>();
+const onUploaded =
+  vi.fn<(upload: UploadResponse, options: UploadedOptions) => void>();
 
 function renderUpload({
   locale = "en",
@@ -251,14 +252,16 @@ describe("FileUpload with an empty file", () => {
     ).toMatch(/^(0|100)$/);
   });
 
-  it("shows the general error when the server refuses it", async () => {
+  it("says that the file is empty when the server refuses it", async () => {
     renderUpload();
     const request = await chooseEmptyFile();
     act(() => request.progress(0, 0));
 
     act(() => request.answer(400, { error: "empty" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(GENERIC);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The file is empty",
+    );
     expect(onUploaded).not.toHaveBeenCalled();
     await waitFor(expectReadyForAnotherFile);
   });
@@ -298,7 +301,11 @@ describe("FileUpload that is cancelled", () => {
     const second = await choose("second.ics");
     act(() => second.answer(201, CREATED));
 
-    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+    await waitFor(() =>
+      expect(onUploaded).toHaveBeenCalledWith(CREATED, {
+        confirmation: undefined,
+      }),
+    );
     expect(onUploaded).toHaveBeenCalledTimes(1);
   });
 
@@ -511,7 +518,11 @@ describe("FileUpload and a file name that is not valid Unicode", () => {
 
     expect(request.requestHeaders.get("x-file-name")).toBe(header);
     act(() => request.answer(201, CREATED));
-    await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+    await waitFor(() =>
+      expect(onUploaded).toHaveBeenCalledWith(CREATED, {
+        confirmation: undefined,
+      }),
+    );
     await waitFor(expectReadyForAnotherFile);
   });
 });
@@ -540,7 +551,11 @@ describe("FileUpload when sending throws", () => {
       broken.mockRestore();
       const next = await choose("second.ics");
       act(() => next.answer(201, CREATED));
-      await waitFor(() => expect(onUploaded).toHaveBeenCalledWith(CREATED));
+      await waitFor(() =>
+        expect(onUploaded).toHaveBeenCalledWith(CREATED, {
+          confirmation: undefined,
+        }),
+      );
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     },
   );

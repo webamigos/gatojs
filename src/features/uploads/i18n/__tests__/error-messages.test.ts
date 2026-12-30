@@ -85,6 +85,21 @@ describe("uploads messages of a running upload", () => {
   });
 });
 
+describe("uploads messages of the upload field", () => {
+  it.each([
+    ["file-label", "Wybierz plik", "Choose a file"],
+    ["saving", "Zapisuję…", "Saving…"],
+    [
+      "error-not-allowed-type",
+      "To nie jest plik dozwolonego typu ({types}). Sama zmiana rozszerzenia nie wystarczy.",
+      "This is not a file of an allowed type ({types}). A changed extension is not enough.",
+    ],
+  ])("%s reads %s in pl and %s in en", (key, pl, en) => {
+    expect(readMessages("pl")[key]).toBe(pl);
+    expect(readMessages("en")[key]).toBe(en);
+  });
+});
+
 describe("uploads error messages", () => {
   it.each(table)("%s reads %s in pl and %s in en", (key, pl, en) => {
     expect(readErrors("pl")[key]).toBe(pl);

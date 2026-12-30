@@ -5,14 +5,19 @@ import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { useServiceModeAction } from "@/shared/components/service-mode/use-service-mode-action";
+import type { ServiceModeConfirmation } from "@/shared/lib/auth/service-mode";
 import type { UploadResponse } from "../contracts/upload.types";
 import { type RunningSend, sendFile, type SendResult } from "./send-file";
 import { UploadProgress } from "./upload-progress";
 
+export interface UploadedOptions {
+  confirmation: ServiceModeConfirmation | undefined;
+}
+
 interface FileUploadProps {
   purpose: string;
   accept?: string;
-  onUploaded: (upload: UploadResponse) => void;
+  onUploaded: (upload: UploadResponse, options: UploadedOptions) => unknown;
 }
 
 // WHY: Node and common proxies end a request after 300 seconds; the browser
@@ -101,7 +106,7 @@ export function FileUpload({ purpose, accept, onUploaded }: FileUploadProps) {
       input.current?.focus();
     }
     if (created) {
-      onUploaded(created);
+      onUploaded(created, { confirmation: undefined });
     }
   }
 
