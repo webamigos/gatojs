@@ -29,8 +29,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  revision:
+    name: Resolve the commit to build
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.revision.outputs.commit }}
+      short: ${{ steps.revision.outputs.short }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Commit of the checkout
+        id: revision
+        run: |
+          commit=$(git rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "short=${commit:0:7}" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build image (${{ matrix.arch }})
+    needs: revision
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -51,7 +71,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.revision.outputs.commit }}
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@v4
@@ -67,6 +87,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.revision.outputs.commit }}
 
       - name: Build and push by digest
         id: build
@@ -95,7 +117,7 @@ jobs:
 
   merge:
     name: Publish multi-arch image
-    needs: build
+    needs: [revision, build]
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -127,7 +149,7 @@ jobs:
           flavor: latest=false
           tags: |
             type=edge,branch=main,enable=${{ !inputs.version }}
-            type=sha,prefix=sha-,enable=${{ !inputs.version && startsWith(github.ref, 'refs/heads/') }}
+            type=raw,value=sha-${{ needs.revision.outputs.short }},enable=${{ !inputs.version && startsWith(github.ref, 'refs/heads/') }}
             type=semver,pattern={{version}},value=${{ inputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
             type=raw,value=latest,enable=${{ inputs.version != '' || startsWith(github.ref, 'refs/tags/v') }}
@@ -164,13 +186,14 @@ jobs:
 
   detect-worker:
     name: Detect the worker image
+    needs: revision
     runs-on: ubuntu-latest
     outputs:
       present: ${{ steps.dockerfile.outputs.present }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.revision.outputs.commit }}
           persist-credentials: false
 
       - name: Worker Dockerfile exists
@@ -180,7 +203,7 @@ jobs:
 
   build-worker:
     name: Build worker image (${{ matrix.arch }})
-    needs: detect-worker
+    needs: [revision, detect-worker]
     if: ${{ needs.detect-worker.outputs.present == 'true' }}
     runs-on: ${{ matrix.runner }}
     permissions:
@@ -202,7 +225,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.revision.outputs.commit }}
           persist-credentials: false
 
       - uses: docker/setup-buildx-action@v4
@@ -218,6 +241,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
+          labels: |
+            org.opencontainers.image.revision=${{ needs.revision.outputs.commit }}
 
       - name: Build and push by digest
         id: build
@@ -247,7 +272,7 @@ jobs:
 
   merge-worker:
     name: Publish multi-arch worker image
-    needs: build-worker
+    needs: [revision, build-worker]
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -279,7 +304,7 @@ jobs:
           flavor: latest=false
           tags: |
             type=edge,branch=main,enable=${{ !inputs.version }}
-            type=sha,prefix=sha-,enable=${{ !inputs.version && startsWith(github.ref, 'refs/heads/') }}
+            type=raw,value=sha-${{ needs.revision.outputs.short }},enable=${{ !inputs.version && startsWith(github.ref, 'refs/heads/') }}
             type=semver,pattern={{version}},value=${{ inputs.version }}
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.version }}
             type=raw,value=latest,enable=${{ inputs.version != '' || startsWith(github.ref, 'refs/tags/v') }}

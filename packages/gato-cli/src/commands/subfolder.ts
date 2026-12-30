@@ -65,14 +65,14 @@ export async function subfolder(input: {
       log("The project is at the root of its git repository; nothing to do.");
       return 0;
     }
-    await writeState(projectDir, withoutPath);
-    log(
-      `Removed repositoryPath "${recorded}" from ${GATO_STATE_PATH}: the project is at the root of its git repository.`,
-    );
     const removedInside = await removeCopiesInsideProject({
       projectDir,
       previousRepositoryPath: recorded,
     });
+    await writeState(projectDir, withoutPath);
+    log(
+      `Removed repositoryPath "${recorded}" from ${GATO_STATE_PATH}: the project is at the root of its git repository.`,
+    );
     removedInside.forEach((path) => log(`Removed ${path}`));
     return 0;
   }
@@ -81,9 +81,9 @@ export async function subfolder(input: {
     repositoryPath,
     previousRepositoryPath: state.repositoryPath,
   });
+  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   await writeState(projectDir, { ...state, repositoryPath });
   log(`Recorded repositoryPath "${repositoryPath}" in ${GATO_STATE_PATH}.`);
-  const { written, removed, skipped } = await applyRootWorkflowPlan(plan);
   written.forEach((path) => log(`Wrote ${path}`));
   removed.forEach((path) => log(`Removed ${path}`));
   skipped.forEach((path) => log(`Skipped ${path}: not written by GatoJS`));

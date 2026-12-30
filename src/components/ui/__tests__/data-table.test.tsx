@@ -147,6 +147,65 @@ describe("DataTablePagination default labels", () => {
   });
 });
 
+describe("DataTablePagination page size select", () => {
+  it("is hidden with its label when the only size is the current one", async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn();
+    inLocale(
+      "en",
+      <DataTablePagination
+        {...PAGINATION}
+        pageSize={24}
+        total={50}
+        pageSizeOptions={[24]}
+        onPageChange={onPageChange}
+      />,
+    );
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Rows per page")).not.toBeInTheDocument();
+    expect(screen.getByText("1–24 of 50")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(onPageChange.mock.calls).toEqual([[2]]);
+  });
+
+  it("stays when the current size is not the only one offered, so it can be left", async () => {
+    const user = userEvent.setup();
+    const onPageSizeChange = vi.fn();
+    inLocale(
+      "en",
+      <DataTablePagination
+        {...PAGINATION}
+        pageSizeOptions={[24]}
+        onPageSizeChange={onPageSizeChange}
+      />,
+    );
+
+    expect(screen.getByText("Rows per page")).toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Rows per page" }));
+    await user.click(await screen.findByRole("option", { name: "24" }));
+
+    expect(onPageSizeChange.mock.calls).toEqual([[24]]);
+  });
+
+  it.each([
+    ["two sizes are offered", [10, 25]],
+    ["the list names no sizes", undefined],
+  ])("stays when %s", (_case, pageSizeOptions) => {
+    inLocale(
+      "en",
+      <DataTablePagination {...PAGINATION} pageSizeOptions={pageSizeOptions} />,
+    );
+
+    expect(screen.getByText("Rows per page")).toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "Rows per page" }),
+    ).toHaveTextContent("10");
+  });
+});
+
 describe("DataTable pagination footer", () => {
   it("uses the translated defaults in pl", () => {
     inLocale(

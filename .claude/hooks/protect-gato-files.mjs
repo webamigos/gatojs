@@ -16,7 +16,12 @@ const GENERATED_HEADERS = [
 const PROJECT_OWNED_HASHES = new Set(["managed", "seed"]);
 const STATE_PATH = ".gato/state.json";
 const STATE_EDIT_MESSAGE = `${STATE_PATH} is written by the CLI (gato add, remove, update, eject, generate). Edit it by hand only for projectModules or ejected reasons.`;
-export const UNREADABLE_STATE_MESSAGE = `is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- ${STATE_PATH}), then edit again.`;
+export const UNREADABLE_STATE_MESSAGE =
+  "is not valid JSON, so GatoJS cannot tell which files it owns.";
+
+function shellQuoted(text) {
+  return `'${text.replaceAll("'", "'\\''")}'`;
+}
 
 export function relativeToProject(projectDir, filePath) {
   const path = relative(projectDir, filePath);
@@ -135,7 +140,7 @@ function decisionFor(input, filePath) {
   if (state?.unreadable) {
     return {
       action: "ask",
-      message: `${STATE_PATH} in ${projectDir} ${UNREADABLE_STATE_MESSAGE}`,
+      message: `${STATE_PATH} in ${projectDir} ${UNREADABLE_STATE_MESSAGE} Fix the file (for example: git -C ${shellQuoted(projectDir)} checkout -- ${STATE_PATH}), then edit again.`,
     };
   }
   return decide(

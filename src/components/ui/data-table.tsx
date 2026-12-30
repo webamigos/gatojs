@@ -96,6 +96,8 @@ export function DataTablePagination({
   const pageSizeText = pageSizeLabel ?? t("rows-per-page");
   const previousText = previousLabel ?? t("previous");
   const nextText = nextLabel ?? t("next");
+  const sizes: readonly number[] = pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS;
+  const hasSizeChoice = sizes.length !== 1 || sizes[0] !== pageSize;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="text-sm text-muted-foreground">
@@ -106,24 +108,28 @@ export function DataTablePagination({
         )}
       </span>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="hidden text-sm text-muted-foreground sm:inline">
-          {pageSizeText}
-        </span>
-        <Select
-          value={String(pageSize)}
-          onValueChange={(v) => onPageSizeChange(Number(v))}
-        >
-          <SelectTrigger size="sm" aria-label={pageSizeText}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(pageSizeOptions ?? TABLE_PAGE_SIZE_OPTIONS).map((s) => (
-              <SelectItem key={s} value={String(s)}>
-                {s}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {hasSizeChoice && (
+          <>
+            <span className="hidden text-sm text-muted-foreground sm:inline">
+              {pageSizeText}
+            </span>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(v) => onPageSizeChange(Number(v))}
+            >
+              <SelectTrigger size="sm" aria-label={pageSizeText}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sizes.map((s) => (
+                  <SelectItem key={s} value={String(s)}>
+                    {s}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
         <Button
           ref={previousRef}
           variant="outline"

@@ -32,8 +32,8 @@ body="$marker"$'\n'"### UI screenshots"$'\n\n'"| Screen | Light | Dark |"$'\n'"|
 for light in "$work/pr-$pr"/*-light.png; do
   base="$(basename "$light" -light.png)"
   [ -f "$work/pr-$pr/$base-dark.png" ] || continue
-  url="https://raw.githubusercontent.com/$repo/$sha/pr-$pr"
-  body+="| $base | ![]($url/$base-light.png) | ![]($url/$base-dark.png) |"$'\n'
+  url="https://github.com/$repo/blob/$sha/pr-$pr"
+  body+="| $base | ![]($url/$base-light.png?raw=true) | ![]($url/$base-dark.png?raw=true) |"$'\n'
 done
 
 existing="$(gh api "repos/$repo/issues/$pr/comments" --paginate -q ".[] | select(.body | contains(\"$marker\")) | .id" | head -n1)"
