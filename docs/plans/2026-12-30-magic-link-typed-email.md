@@ -16,6 +16,7 @@ Through `SignInForm`, with the real form and only `authClient` faked:
 - the same with sign-in by password turned off, where the link button submits the form
 - typed after hydration → as today
 - an address given by the page (`email="ann@example.com"`) → as today
+- an address given by the page and changed before hydration → the request takes the address in the field
 - an empty or a wrong address → the message under the field, no request
 - "send again" → the same address as the first request, also when the field changed in between is not possible (the form is replaced)
 - "change the email" → the field can be edited and the next request takes the new address
