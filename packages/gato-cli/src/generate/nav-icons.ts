@@ -198,7 +198,11 @@ interface GroupIcon {
 type NavGroupIcons = { icons: GroupIcon[] } | { problem: string };
 
 function groupIcons(navGroups: readonly Token[]): NavGroupIcons {
-  const groups = objectParts(propertyValue(navGroups));
+  const setting = propertyValue(navGroups);
+  if (setting?.length === 1 && isWord(setting[0], "undefined")) {
+    return { icons: [] };
+  }
+  const groups = objectParts(setting);
   if (groups === null) {
     return { problem: GROUPS_PROBLEM };
   }

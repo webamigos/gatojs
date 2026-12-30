@@ -30124,7 +30124,11 @@ function objectParts(value) {
   return endsValue(value[end + 1]) ? parts : null;
 }
 function groupIcons(navGroups) {
-  const groups = objectParts(propertyValue(navGroups));
+  const setting = propertyValue(navGroups);
+  if (setting?.length === 1 && isWord(setting[0], "undefined")) {
+    return { icons: [] };
+  }
+  const groups = objectParts(setting);
   if (groups === null) {
     return { problem: GROUPS_PROBLEM };
   }

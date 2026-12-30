@@ -200,7 +200,7 @@ function SidebarPanel({
   return (
     <aside
       className={cn(
-        "sticky top-0 flex h-screen flex-col overflow-y-auto p-4 transition-all duration-200",
+        "sticky top-0 flex h-screen flex-col overflow-y-auto p-4 motion-safe:transition-all motion-safe:duration-200",
         "border-r border-sidebar-border text-sidebar-foreground [background:var(--sidebar-gradient)]",
         collapsed ? "w-16" : "w-64",
       )}
@@ -219,7 +219,10 @@ function SidebarPanel({
         <Button
           variant="ghost"
           size="icon"
-          className="text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          className={cn(
+            "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            !collapsed && "-mr-2.5",
+          )}
           onClick={onToggle}
           aria-label={toggleLabel}
         >
@@ -321,7 +324,7 @@ export function AppSidebar(props: AppSidebarProps) {
             onClick={() => setMobileOpen(false)}
             aria-hidden
           />
-          <div className="relative h-full w-64 animate-in slide-in-from-left duration-200">
+          <div className="relative h-full w-64 motion-safe:animate-in motion-safe:duration-200 motion-safe:slide-in-from-left">
             <SidebarContext.Provider value={{ ...sidebar, collapsed: false }}>
               <SidebarPanel
                 {...props}

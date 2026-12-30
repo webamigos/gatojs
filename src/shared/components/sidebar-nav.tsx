@@ -234,7 +234,7 @@ function NarrowGroup({ group, activeHref, onNavigate }: GroupProps) {
       <PopoverContent
         side="right"
         align="start"
-        className="w-56 gap-1 p-1 motion-reduce:data-closed:animate-none motion-reduce:data-open:animate-none"
+        className="max-h-(--available-height) w-56 gap-1 overflow-x-hidden overflow-y-auto p-1 motion-reduce:data-closed:animate-none motion-reduce:data-open:animate-none"
       >
         <PopoverTitle className="px-3 py-2">{label}</PopoverTitle>
         <ul className="space-y-1">
