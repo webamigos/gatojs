@@ -25,6 +25,7 @@
     ".github/workflows/release.yml",
     ".github/workflows/docker-platforms.yml",
     ".github/workflows/egress-check.yml",
+    ".github/workflows/storybook.yml",
     "src/__tests__/readme-modules.test.ts",
     "src/__tests__/gatojs-workflow-matrix.test.ts",
     "prisma/migrations/.gitignore",

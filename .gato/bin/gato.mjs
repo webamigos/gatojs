@@ -28426,7 +28426,7 @@ async function assemblableFiles(kitDir, config2) {
 }
 
 // src/assemble/repository-only.ts
-var WORKSPACE_OPTION = /(?:^|\s)(?:--workspace|-w)[=\s]+["']?([^\s"';&|]+)/g;
+var WORKSPACE_OPTION = /(?:--workspace|-w)[=\s]+["']?([^\s"';&|]+)/g;
 function repositoryOnlyWorkspaces(globs) {
   const patterns = globs.map(globToRegExp);
   return (directory) => patterns.some((pattern) => pattern.test(`${directory}/package.json`));
@@ -42064,7 +42064,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.54.0"
+  version: "0.54.1"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

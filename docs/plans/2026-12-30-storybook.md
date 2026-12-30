@@ -49,11 +49,17 @@ Behaviors: the accessibility check of Storybook (axe) finds no violation in any 
 - Workflow `.github/workflows/storybook.yml`, in `gatoOnly`. It runs when the diff touches `apps/storybook/**`, `src/components/**`, `src/shared/components/**`, `src/app/globals.css`, `src/app/messages/**` or the lockfile.
 - In a pull request: build, the accessibility check, `cf deploy --dry-run`. On `main`: also the deploy.
 - Without the secrets the deploy step on `main` is skipped with a notice, so `main` stays green until the owner adds them.
+- The Cloudflare CLI runs through `npx` with a fixed version, so nobody else installs it. The secrets are visible only to the two steps that need them.
 - `cloudflare.config.ts` in the package: worker `gatojs-ui`, domain `ui.gatojs.com`.
 
 ## S4. Documentation
 
-A page "Components" in the documentation with links and two or three embedded stories, and a link in the README.
+After the first deploy: a page "Components" in the documentation with links and two or three embedded stories, and a link in `.github/README.md`. The root `README.md` goes to projects, so it does not name it.
+
+## Found on the way
+
+- `gatoOnly` alone was not enough: the root scripts and the hoisted packages of the lockfile went to projects. The CLI now drops both by a general rule (gato-cli 0.54.1, create-gato-app 0.7.3).
+- The accessibility check found real problems: white on the primary colour of the dark theme has 4.11:1, two texts in this colour have less than 4.5:1, and a table row with details has an attribute that a plain table does not support. They are accepted with a reason and wait for a task of their own, because a new colour is visible in every project.
 
 ## Gates
 
