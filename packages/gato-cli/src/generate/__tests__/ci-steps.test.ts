@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   mkdir,
   mkdtemp,
@@ -465,3 +466,168 @@ describe("generate: region ci-integration w mutation.yml", () => {
     expect(changed).not.toContain(MUTATION_PATH);
   });
 });
+
+const INVOICES_STEPS = "src/features/invoices/ci-steps.yml";
+const NOT_A_LIST =
+  "src/features/invoices/ci-steps.yml must be a YAML list of workflow steps";
+
+const INVALID_STEPS: [string, string][] = [
+  ["a map", "steps: []\n"],
+  ["a text", "npm test\n"],
+  ["a list with a text", "- npm test\n"],
+  ["a text after a valid step", "- run: npm test\n- npm test\n"],
+  ["a text before a valid step", "- npm test\n- run: npm test\n"],
+  ["a list with an empty item", "- run: npm test\n-\n"],
+  ["a list inside the list", "- - run: npm test\n"],
+  ["an empty list", "[]\n"],
+  ["an empty file", ""],
+  ["only comments", "# start redis\n# later\n"],
+];
+
+async function invoicesProject(content: string): Promise<string> {
+  const dir = await makeProject({ invoices: { ciSteps: INVOICES_STEPS } });
+  await put(dir, INVOICES_STEPS, content);
+  return dir;
+}
+
+async function errorOf(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return "no error";
+}
+
+describe("generate: the content of a ciSteps file", () => {
+  it("fails on broken YAML with the name of the file and changes no file", async () => {
+    const dir = await invoicesProject('- name: "Start\n');
+    const before = await snapshotDir(dir);
+    expect(await errorOf(generate(dir))).toMatch(
+      /^src\/features\/invoices\/ci-steps\.yml is not valid YAML: \S/,
+    );
+    expect(await snapshotDir(dir)).toEqual(before);
+  });
+
+  it.each(INVALID_STEPS)(
+    "refuses %s and changes no file",
+    async (_name, content) => {
+      const dir = await invoicesProject(content);
+      const before = await snapshotDir(dir);
+      expect(await errorOf(generate(dir))).toBe(NOT_A_LIST);
+      expect(await snapshotDir(dir)).toEqual(before);
+    },
+  );
+
+  it("refuses the file when only mutation.yml takes the steps", async () => {
+    const dir = await invoicesProject("steps: []\n");
+    await rm(join(dir, ".github/workflows/ci.yml"));
+    await put(dir, MUTATION_PATH, MUTATION_YML);
+    expect(await errorOf(generate(dir))).toBe(NOT_A_LIST);
+    expect(await readMutation(dir)).toBe(MUTATION_YML);
+  });
+
+  it("keeps the comments and blank lines around a valid list", async () => {
+    const dir = await invoicesProject(
+      "# invoices\n\n- name: Start\n  run: ./start.sh # now\n\n# end\n\n",
+    );
+    await generate(dir);
+    expect(await readCi(dir)).toBe(
+      [
+        "jobs:",
+        "  integration:",
+        "    steps:",
+        "      - name: Install dependencies",
+        "        run: npm ci",
+        "",
+        "      # gato:ci-integration:start",
+        "      # invoices",
+        "",
+        "      - name: Start",
+        "        run: ./start.sh # now",
+        "",
+        "      # end",
+        "      # gato:ci-integration:end",
+        "",
+        "      - name: Integration tests",
+        "        run: npm run test:integration",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("does not check the keys of a step", async () => {
+    const dir = await invoicesProject("- nmae: Start\n  rnu: ./start.sh\n");
+    await generate(dir);
+    expect(await readCi(dir)).toContain(
+      "      # gato:ci-integration:start\n      - nmae: Start\n        rnu: ./start.sh\n      # gato:ci-integration:end\n",
+    );
+  });
+});
+
+describe("generate: ciSteps files of two modules", () => {
+  async function twoModules(alpha: string, invoices: string): Promise<string> {
+    const dir = await makeProject({
+      alpha: { ciSteps: "ci/alpha.yml" },
+      invoices: { ciSteps: INVOICES_STEPS },
+    });
+    await put(dir, "ci/alpha.yml", alpha);
+    await put(dir, INVOICES_STEPS, invoices);
+    return dir;
+  }
+
+  it("names the second file when only the second is not a list", async () => {
+    const dir = await twoModules("- run: alpha\n", "steps: []\n");
+    const before = await snapshotDir(dir);
+    expect(await errorOf(generate(dir))).toBe(NOT_A_LIST);
+    expect(await snapshotDir(dir)).toEqual(before);
+  });
+
+  it("names the second file when only the second is broken YAML", async () => {
+    const dir = await twoModules("- run: alpha\n", '- name: "Start\n');
+    expect(await errorOf(generate(dir))).toMatch(
+      /^src\/features\/invoices\/ci-steps\.yml is not valid YAML: /,
+    );
+  });
+
+  it("names the first file when only the first is not a list", async () => {
+    const dir = await twoModules("steps: []\n", "- run: invoices\n");
+    expect(await errorOf(generate(dir))).toBe(
+      "ci/alpha.yml must be a YAML list of workflow steps",
+    );
+  });
+});
+
+const repositoryRoot = join(import.meta.dirname, "../../../../..");
+const shippedManifests = join(repositoryRoot, "gato/modules");
+
+describe.skipIf(!existsSync(shippedManifests))(
+  "generate: the ciSteps files of GatoJS modules",
+  () => {
+    it("are the files of jobs and storage", async () => {
+      const files: string[] = [];
+      for (const name of await readdir(shippedManifests)) {
+        const manifest = JSON.parse(
+          await readFile(join(shippedManifests, name), "utf8"),
+        ) as { ciSteps?: string | null };
+        files.push(...(manifest.ciSteps ? [manifest.ciSteps] : []));
+      }
+      expect(files.sort()).toEqual([
+        "ci/jobs.integration-steps.yml",
+        "ci/storage.integration-steps.yml",
+      ]);
+    });
+
+    it.each([
+      ["ci/jobs.integration-steps.yml", "      - name: Start Redis\n"],
+      ["ci/storage.integration-steps.yml", "      - name: Start MinIO\n"],
+    ])("pass with %s", async (file, firstLine) => {
+      const dir = await makeProject({ invoices: { ciSteps: file } });
+      await put(dir, file, await readFile(join(repositoryRoot, file), "utf8"));
+      await generate(dir);
+      expect(await readCi(dir)).toContain(
+        `      # gato:ci-integration:start\n${firstLine}`,
+      );
+    });
+  },
+);

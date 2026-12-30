@@ -1,7 +1,11 @@
 import { appendFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  GLOBAL_HOOKS_CONFIG,
+  isolateGitConfig,
+} from "../../__tests__/git-config.js";
 import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
 import { doctorFiles } from "../../commands/doctor.js";
 import { writeRootWorkflows } from "../../generate/root-workflows.js";
@@ -18,6 +22,8 @@ const CI_SOURCE =
 
 const OUT_OF_DATE =
   "Root workflow ../.github/workflows/gato-ci.yml is out of date; run npx gato generate";
+const HOOKS_SET_OUTSIDE =
+  'Git hooks of frontend/ do not run: core.hooksPath is set to "/home/me/hooks" outside this repository.';
 const NOT_OPTED_IN =
   "The project is in frontend/ of its git repository; GitHub runs no workflow from frontend/.github. Run npx gato subfolder.";
 const AT_THE_ROOT =
@@ -78,7 +84,12 @@ async function doctorFilesLines(
   return { exitCode, lines };
 }
 
-afterEach(removeTempDirs);
+beforeEach(() => isolateGitConfig());
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await removeTempDirs();
+});
 
 describe("repositoryLayoutReport: root workflows", () => {
   it("passes when the root copies match the project workflows", async () => {
@@ -370,6 +381,40 @@ describe("doctorFiles: git hooks of a project in a subfolder", () => {
   });
 
   it("says nothing about git hooks when core.hooksPath is frontend/.husky/_", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await upToDate(project, "frontend");
+    await hooksPath(repo, "frontend/.husky/_");
+    const { exitCode, lines } = await doctorFilesLines(project);
+    expect(lines.join("\n")).not.toContain("Git hooks");
+    expect(exitCode).toBe(0);
+  });
+
+  it("warns that core.hooksPath is set outside the repository and exits 0", async () => {
+    await isolateGitConfig(GLOBAL_HOOKS_CONFIG);
+    const { project } = await projectIn("frontend");
+    await upToDate(project, "frontend");
+    const { exitCode, lines } = await doctorFilesLines(project);
+    expect(lines).toContain(HOOKS_SET_OUTSIDE);
+    expect(lines.join("\n")).not.toContain("npm run prepare");
+    expect(exitCode).toBe(0);
+  });
+
+  it("keeps exit 1 of a stale copy next to the warning about a path set outside", async () => {
+    await isolateGitConfig(GLOBAL_HOOKS_CONFIG);
+    const { repo, project } = await projectIn("frontend");
+    await upToDate(project, "frontend");
+    await appendFile(
+      join(repo, ".github/workflows/gato-ci.yml"),
+      "# edited by hand\n",
+    );
+    const { exitCode, lines } = await doctorFilesLines(project);
+    expect(lines).toContain(OUT_OF_DATE);
+    expect(lines).toContain(HOOKS_SET_OUTSIDE);
+    expect(exitCode).toBe(1);
+  });
+
+  it("says nothing about git hooks when frontend/.husky/_ wins over a global core.hooksPath", async () => {
+    await isolateGitConfig(GLOBAL_HOOKS_CONFIG);
     const { repo, project } = await projectIn("frontend");
     await upToDate(project, "frontend");
     await hooksPath(repo, "frontend/.husky/_");
