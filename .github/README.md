@@ -14,6 +14,7 @@ Website: **[gatojs.com](https://gatojs.com)** · For AI assistants and agents: [
 [![Built with Next.js 16](https://img.shields.io/badge/Next.js-16-555555.svg?logo=nextdotjs&logoColor=white&labelColor=000000)](https://nextjs.org)
 
 [Documentation](https://docs.gatojs.com) ·
+[Components](https://ui.gatojs.com) ·
 [Quick start](#-quick-start) ·
 [Example apps](https://github.com/webamigos/gatojs-examples) ·
 [How agents work](#-how-agents-work-in-gatojs) ·
@@ -234,6 +235,7 @@ The full list, with what shipped recently, is on the [roadmap page](https://docs
 
 - Rules for contributors and agents: [`AGENTS.md`](../AGENTS.md), [`CLAUDE.md`](../CLAUDE.md)
 - Documentation: **[docs.gatojs.com](https://docs.gatojs.com)**: quickstart, concepts, guides, modules, deployment and the CLI reference
+- Components: **[ui.gatojs.com](https://ui.gatojs.com)**: every UI component with its states, live
 - For AI assistants and agents: [gatojs.com/llms.txt](https://gatojs.com/llms.txt) and [docs.gatojs.com/llms-full.txt](https://docs.gatojs.com/llms-full.txt)
 - Guides for contributors: [docs.gatojs.com/contributing/overview](https://docs.gatojs.com/contributing/overview)
 - Decisions: [`docs/adrs/`](../docs/adrs/README.md) (ADR-01 to ADR-52 are the former decision log D01–D52); gotchas: [`docs/lessons.md`](../docs/lessons.md)
