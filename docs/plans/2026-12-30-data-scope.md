@@ -1,0 +1,93 @@
+# Who sees which record: plan
+
+Date: 2026-12-30 · Status: in progress · Branch `feat/data-scope`
+
+This is task T7 of [the plan for existing apps](2026-12-27-existing-app-import.md), decisions D14 to D16 of [its spec](../specs/2026-12-27-existing-app-import.md). The behaviors 1 to 12 and the mutations listed there hold. This file adds what the code of today needs.
+
+## Checked in the code
+
+| Claim                                                                | Status   | Evidence                                                                                            |
+| -------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| The tenant guard finds `organizationId` inside `AND`                 | verified | `src/shared/lib/tenant-scope/tenant-scope.ts:170`, `organization-scope-check.ts:116`                |
+| The archive filter finds `archivedAt` inside `AND`                   | verified | `COMBINATORS` in `src/shared/lib/archive/archive-conditions.ts:11`                                  |
+| `can()` throws for an unknown permission, but only when it is called | verified | `src/shared/lib/auth/permissions.ts`; the definition must check it earlier, with `permissionModule` |
+| `Upload` is read in seven more files than the list                   | verified | open, read, save, store, delete, the delete command and the cleanup job                             |
+| A context of an API key or a job has no `userId`                     | verified | `ApiKeyContext`, `OrganizationJobContext`                                                           |
+
+## Decisions
+
+1. **`own` is any Prisma condition of the model, made from the context.** So a team is `{ team: { members: { some: { userId } } } }`, and a record visible through another one is `{ requests: { some: { createdById: userId } } }`. No separate shapes, no list of teams in the context. `own` is synchronous.
+2. **`filters` must contain `organizationId`**, by type. The scope does not add it, because the rule is that each query names it.
+3. **The test counts every delegate method except the ones that only create.** `create`, `createMany` and `createManyAndReturn` show nobody a record. The receiver may have any name (`prisma`, `tx`, `database`).
+4. **An include or select is found through the Prisma schema**, also nested and inside `_count`.
+5. **Exceptions are a list with reasons, by `path#function`.** GatoJS keeps its own in the helper, a project in `data-scope.project.json`. An empty reason and a stale entry fail. `uploads` needs them for its technical reads: the link of a file checks the organization only (D15).
+6. **Not found by the test, and documented:** a query built in a helper of another file, a scope that is mentioned and not used, a condition on a relation in `where`, raw SQL.
+
+## Signatures
+
+`src/shared/lib/auth/data-scope.ts`:
+
+```ts
+export type PersonContext = Pick<
+  OrgContext,
+  "userId" | "organizationId" | "userRole" | "orgRole" | "memberRole"
+>;
+
+export function defineDataScope<Model extends ScopedModel>(definition: {
+  model: Model;
+  everyRecord: string;
+  own: (context: PersonContext) => WhereOf<Model>;
+}): DataScope<Model>;
+
+interface DataScope<Model> {
+  readonly model: Model;
+  where(
+    context: PersonContext,
+    filters: WhereOf<Model> & { organizationId: string },
+  ): { AND: WhereOf<Model>[] };
+  every(reason: string): Record<string, never>;
+  assertVisible(
+    db: DataScopeClient,
+    context: PersonContext,
+    id: string,
+    filters?: WhereOf<Model>,
+  ): Promise<void>;
+}
+```
+
+- `ScopedModel` is a model with `id` and `organizationId`; `WhereOf<Model>` is its `WhereInput`. `DataScopeClient` is `prisma` or a transaction.
+- `where` with the permission: `{ AND: [filters] }`. Without it: `{ AND: [filters, own] }`.
+- `where` and `assertVisible` with a missing or empty `userId` throw `DataScopeContextError`: `The data scope of Request needs a person. A job or an API key uses every("<reason>").`
+- `every("")` and `every("  ")` throw `DataScopeReasonError`: `every() of the data scope of Request needs a reason.`
+- An `own` that returns `undefined`, an empty object, or an object with an `undefined` value at the top level throws `DataScopeConditionError`: `own of the data scope of Request returned no condition.` Prisma drops such a condition, so the person would see everything.
+- An unknown `everyRecord` throws `UnknownPermissionError` in `defineDataScope`.
+- `assertVisible` throws `DomainError` with the code `core.record-not-found`, also for an id that is not a UUID, without a query. It selects only `id`.
+
+`scripts/lib/architecture/data-scopes.ts`:
+
+```ts
+export interface DataScopeSource {
+  path: string;
+  source: string;
+}
+export function findDataScopes(
+  files: readonly DataScopeSource[],
+): { model: string; name: string; path: string }[];
+export function findUnscopedUses(
+  files: readonly DataScopeSource[],
+  prismaSchema: string,
+): Finding[];
+export const DATA_SCOPE_EXCEPTIONS: Readonly<Record<string, string>>;
+```
+
+- `Finding.key` is `<path>#<function>`, the outermost named function, method or constant; one finding for a function and a model. A use outside any function has the key `<path>#<module>`.
+- `Finding.message`: `src/features/requests/list.ts#listRequests reads Request without its data scope. Use requestScope.where(...), requestScope.assertVisible(...) or requestScope.every("<reason>").`
+- A function passes when it calls `where`, `every` or `assertVisible` of a scope of that model, also under an import alias.
+- `runTransition`, `runArchive` and `getStatusHistoryQuery` count as a use of the model of the workflow or archive definition they get, when that definition is found in the files by its name.
+
+## Tasks
+
+1. Tests (test-writer): `src/shared/lib/auth/__tests__/data-scope.test.ts`, `data-scope.integration.test.ts`, `src/__tests__/architecture/scoped-models-use-their-scope.test.ts`.
+2. Code, and `uploadScope` in `src/features/uploads/services/upload-scope.ts` used by `list-uploads-query.ts`.
+3. ADR 125, `gato-new-module` ("Who sees which record"), the row in `EXTENSION_POINTS.md` if core surfaces are listed there, AGENTS.md within its budget.
+4. Review, mutations, versions (core minor, uploads patch), pull request; then the documentation site.
