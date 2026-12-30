@@ -1,8 +1,8 @@
 {
   "name": "workflows",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Statuses and transitions of a record, described in code, with a history of every change",
-  "requiresCore": ">=0.109.3",
+  "requiresCore": ">=0.114.0",
   "requires": [],
   "files": [
     "prisma/schema/workflows.prisma",
