@@ -1,8 +1,11 @@
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { loadConfigFromFile } from "vite";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   filterRelatedTests,
   mutateSpecs,
@@ -615,4 +618,105 @@ describe("relatedVitestConfigSource", () => {
     expect(source).toContain('const include = ["a.test.ts"];');
     expect(source).toContain("projects ? { projects } : { include }");
   });
+});
+
+describe.each([
+  ["a project without a package type", '{ "name": "tmp" }'],
+  ["an ES module project", '{ "name": "tmp", "type": "module" }'],
+])("the related Vitest config loaded by Vite in %s", (_name, packageJson) => {
+  const directories: string[] = [];
+
+  afterEach(() => {
+    for (const directory of directories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  async function load(baseSource: string, testFiles: string[] = ["b.test.ts"]) {
+    const directory = mkdtempSync(join(tmpdir(), "related-config-"));
+    directories.push(directory);
+    const configFile = join(directory, "vitest.related.config.ts");
+    writeFileSync(join(directory, "package.json"), packageJson);
+    writeFileSync(join(directory, "base.config.ts"), baseSource);
+    writeFileSync(
+      configFile,
+      relatedVitestConfigSource("./base.config", testFiles),
+    );
+    const loaded = await loadConfigFromFile(
+      { command: "serve", mode: "test" },
+      configFile,
+      directory,
+      "silent",
+    );
+    return loaded?.config as Record<string, unknown> | undefined;
+  }
+
+  it.each([
+    ["an object", "export default CONFIG;"],
+    ["a promise", "export default Promise.resolve(CONFIG);"],
+    ["a function", "export default () => CONFIG;"],
+    ["an async function", "export default async () => CONFIG;"],
+  ])("keeps the options of a base that exports %s", async (_kind, source) => {
+    const config =
+      '({ resolve: { alias: { "@": "/src" } }, test: { setupFiles: ["a.ts"], include: ["x"] } })';
+    expect(await load(source.replace("CONFIG", config))).toEqual({
+      resolve: { alias: { "@": "/src" } },
+      test: { setupFiles: ["a.ts"], include: ["b.test.ts"] },
+    });
+  });
+
+  it.each([
+    ["a function", "export default (env) => ({ test: { received: env } });"],
+    [
+      "an async function",
+      "export default async (env) => ({ test: { received: env } });",
+    ],
+  ])(
+    "calls %s with the config environment of Vitest",
+    async (_kind, source) => {
+      expect(await load(source)).toEqual({
+        test: {
+          received: { command: "serve", mode: "test" },
+          include: ["b.test.ts"],
+        },
+      });
+    },
+  );
+
+  it.each([
+    ["an object", "export default CONFIG;"],
+    ["an async function", "export default async () => CONFIG;"],
+  ])(
+    "gives each project of %s only its own tests and drops the others",
+    async (_kind, source) => {
+      const config =
+        '({ test: { projects: [{ test: { name: "app", include: ["src/**/*.test.ts"] } }, { test: { name: "node", include: ["scripts/**/*.test.ts"], setupFiles: ["a.ts"] } }] } })';
+      expect(
+        await load(source.replace("CONFIG", config), ["scripts/a.test.ts"]),
+      ).toEqual({
+        test: {
+          projects: [
+            {
+              test: {
+                name: "node",
+                include: ["scripts/a.test.ts"],
+                setupFiles: ["a.ts"],
+              },
+            },
+          ],
+        },
+      });
+    },
+  );
+
+  it.each([
+    ["a number", "export default 42;"],
+    ["a string", 'export default "x";'],
+    ["null", "export default null;"],
+  ])(
+    "names the config file when the base exports %s",
+    async (_kind, source) => {
+      await expect(load(source)).rejects.toThrow("./base.config");
+    },
+  );
 });

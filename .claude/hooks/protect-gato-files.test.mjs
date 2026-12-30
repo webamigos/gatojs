@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -488,7 +489,7 @@ test("the CLI asks with the reason when .gato/state.json is not valid JSON", () 
     writeFile(project, ".gato/state.json", '{ "modules": ');
     assertAsked(
       runInProject(project, "src/shared/lib/audit.ts"),
-      `.gato/state.json in ${realpathSync(project)} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+      `.gato/state.json in ${realpathSync(project)} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git -C "${realpathSync(project)}" checkout -- .gato/state.json), then edit again.`,
     );
   }));
 
@@ -1139,10 +1140,35 @@ for (const session of ["repo", "frontend"]) {
       assert.equal(output.hookSpecificOutput.permissionDecision, "ask");
       assert.equal(
         output.hookSpecificOutput.permissionDecisionReason,
-        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git -C "${frontend}" checkout -- .gato/state.json), then edit again.`,
       );
     }));
 }
+
+test("the suggested command restores the state of a subfolder project from the repository root", () =>
+  withSubfolderRepo(({ repo, frontend }) => {
+    const run = (command, args) => {
+      const result = spawnSync(command, args, { cwd: repo, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    rmSync(join(repo, ".git"), { recursive: true });
+    run("git", ["init", "-q"]);
+    run("git", ["add", "-A"]);
+    writeFile(frontend, ".gato/state.json", '{ "modules": ');
+    const result = runHook({
+      sessionDir: repo,
+      cwd: repo,
+      filePath: join(frontend, "src/shared/lib/audit.ts"),
+    });
+    const reason = JSON.parse(result.stdout.toString()).hookSpecificOutput
+      .permissionDecisionReason;
+    const [, command] = reason.match(/for example: (.+)\), then edit again/);
+    run("sh", ["-c", command]);
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(frontend, ".gato/state.json"), "utf8")),
+      SUBFOLDER_STATE,
+    );
+  }));
 
 test("the CLI allows a file outside every project silently even when the subfolder project's state is not valid JSON", () =>
   withSubfolderRepo(({ repo, frontend }) => {
@@ -1241,7 +1267,7 @@ for (const content of ["null", "[]", '"x"']) {
       assert.equal(output.hookSpecificOutput.permissionDecision, "ask");
       assert.equal(
         output.hookSpecificOutput.permissionDecisionReason,
-        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git checkout -- .gato/state.json), then edit again.`,
+        `.gato/state.json in ${frontend} is not valid JSON, so GatoJS cannot tell which files it owns. Fix the file (for example: git -C "${frontend}" checkout -- .gato/state.json), then edit again.`,
       );
     }));
 }

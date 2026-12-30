@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { rootWorkflow } from "../../../packages/gato-cli/src/generate/root-workflows";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -33,7 +34,11 @@ type Job = {
   steps: Step[];
 };
 
-type Workflow = { env?: Record<string, unknown>; jobs: Record<string, Job> };
+type Workflow = {
+  env?: Record<string, unknown>;
+  defaults?: { run?: { "working-directory"?: string } };
+  jobs: Record<string, Job>;
+};
 
 function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -41,6 +46,16 @@ function read(file: string): string {
 
 function workflow(name: string): Workflow {
   return parse(read(`.github/workflows/${name}`)) as Workflow;
+}
+
+function rootCopyOf(name: string, project: string): Workflow {
+  return parse(
+    rootWorkflow(
+      read(`.github/workflows/${name}`),
+      `${project}/.github/workflows/${name}`,
+      project,
+    ),
+  ) as Workflow;
 }
 
 let root: string;
@@ -176,8 +191,10 @@ function resolve(expression: unknown, event: Event): string {
   return value;
 }
 
-function classify(event: Event): Record<string, string> {
-  const { env, jobs } = workflow("ci.yml");
+function classify(event: Event, project?: string): Record<string, string> {
+  const { env, defaults, jobs } =
+    project === undefined ? workflow("ci.yml") : rootCopyOf("ci.yml", project);
+  const workingDirectory = defaults?.run?.["working-directory"] ?? ".";
   const job = jobs.changes as Job;
   const temp = path.join(root, "runner-temp");
   mkdirSync(temp, { recursive: true });
@@ -192,7 +209,7 @@ function classify(event: Event): Record<string, string> {
       ([name, value]) => [name, resolve(value, event)],
     );
     execFileSync("bash", ["-e", "-c", step.run], {
-      cwd: path.join(root, "repo"),
+      cwd: path.join(root, "repo", workingDirectory),
       stdio: "pipe",
       env: {
         NODE_ENV: "test",
@@ -310,6 +327,98 @@ describe("all_tests of a pull request", () => {
       all_tests: "true",
       docs_only: "false",
     });
+  });
+});
+
+describe("all_tests of a project whose base state is not JSON", () => {
+  it("is true at the root of the repository", () => {
+    repository({ [STATE]: "<<<<<<< ours\n" });
+    git("checkout", "-q", "-b", "feature");
+    commit({ [STATE]: state("1.0.0") });
+
+    expect(classify({ name: "pull_request", base: "main" }).all_tests).toBe(
+      "true",
+    );
+  });
+});
+
+function repositoryWithFrontend(files: Record<string, string> = {}): string {
+  mkdirSync(path.join(root, "repo"));
+  git("init", "-q", "-b", "main");
+  const base = commit({
+    "backend/a.py": "print(1)\n",
+    "frontend/package-lock.json": '{ "lockfileVersion": 3 }\n',
+    "frontend/src/a.ts": "export const a = 1;\n",
+    "frontend/.gato/state.json": state("0.1.0"),
+    ...files,
+  });
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  return base;
+}
+
+describe("all_tests of a project in frontend/", () => {
+  it.each<[string, Record<string, string>, string]>([
+    ["only its code changed", { "frontend/src/a.ts": "changed\n" }, "false"],
+    ["only the backend changed", { "backend/a.py": "print(2)\n" }, "false"],
+    [
+      "its gatoVersion changed from 0.1.0 to 0.2.0",
+      { "frontend/.gato/state.json": state("0.2.0") },
+      "true",
+    ],
+    [
+      "its package-lock.json changed",
+      { "frontend/package-lock.json": "{}\n" },
+      "true",
+    ],
+    [
+      "only the package-lock.json of the repository root changed",
+      { "package-lock.json": "{}\n" },
+      "false",
+    ],
+    [
+      "only the state of the repository root changed",
+      { ".gato/state.json": state("9.9.9") },
+      "false",
+    ],
+    [
+      "its state became broken",
+      { "frontend/.gato/state.json": "<<<<<<< ours\n" },
+      "true",
+    ],
+  ])("of a pull request when %s", (_name, files, allTests) => {
+    repositoryWithFrontend();
+    git("checkout", "-q", "-b", "feature");
+    commit(files);
+
+    expect(
+      classify({ name: "pull_request", base: "main" }, "frontend").all_tests,
+    ).toBe(allTests);
+  });
+
+  it("is true when its state in the base is not JSON", () => {
+    repositoryWithFrontend({ "frontend/.gato/state.json": "<<<<<<< ours\n" });
+    git("checkout", "-q", "-b", "feature");
+    commit({ "frontend/.gato/state.json": state("0.1.0") });
+
+    expect(
+      classify({ name: "pull_request", base: "main" }, "frontend").all_tests,
+    ).toBe("true");
+  });
+
+  it.each<[string, Record<string, string>, string]>([
+    ["only its code changed", { "frontend/src/a.ts": "x\n" }, "false"],
+    [
+      "its gatoVersion changed",
+      { "frontend/.gato/state.json": state("0.2.0") },
+      "true",
+    ],
+  ])("of a push when %s", (_name, files, allTests) => {
+    const before = repositoryWithFrontend();
+    commit(files);
+
+    expect(classify({ name: "push", before }, "frontend").all_tests).toBe(
+      allTests,
+    );
   });
 });
 
