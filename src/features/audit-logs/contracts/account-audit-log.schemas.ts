@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { idSchema } from "@/shared/lib/ids";
+import { readDayRange } from "@/shared/lib/list/day-range";
 import {
   AUDIT_LOG_TABS,
   type AccountAuditLogFilters,
 } from "./account-audit-log.types";
 import {
-  readDateRange,
   readPage,
   textSchema,
   toRecord,
@@ -25,6 +25,6 @@ export const accountAuditLogFiltersSchema: z.ZodType<
     ...readPage(raw),
     action: valueOrUndefined(textSchema, raw.action),
     subjectUserId: valueOrUndefined(idSchema, raw.subjectUserId),
-    ...readDateRange(raw),
+    ...readDayRange(raw),
   });
 });

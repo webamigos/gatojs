@@ -3,13 +3,13 @@ import "server-only";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { rowsOfWindow, toOffsetPage } from "@/shared/lib/list/offset-window";
 import { prisma } from "@/shared/lib/prisma";
+import { momentsOfDays } from "@/shared/lib/timezone";
 import type {
   AuditEntryList,
   AuditEntryListInput,
 } from "../../contracts/audit-entry-list.schemas";
 import type { AuditLogImpersonator } from "../../contracts/audit-log.types";
 import { loadImpersonators } from "../audit-log-mapper";
-import { createdAtRange } from "../created-at-range";
 
 function actorText(
   user: { name: string } | null,
@@ -33,7 +33,7 @@ export async function listAuditEntriesQuery({
     where: {
       organizationId,
       action,
-      createdAt: createdAtRange({ from, to }, timezone),
+      createdAt: momentsOfDays({ from, to }, timezone),
     },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: {

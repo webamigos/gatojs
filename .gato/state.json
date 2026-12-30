@@ -62,13 +62,13 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.15.0",
+      "version": "0.15.1",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.15.0",
+        "version": "0.15.1",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.92.0",
+        "requiresCore": ">=0.114.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.113.8",
+      "version": "0.114.0",
       "manifest": {
         "name": "core",
-        "version": "0.113.8",
+        "version": "0.114.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -876,13 +876,13 @@
       "files": {}
     },
     "workflows": {
-      "version": "0.8.1",
+      "version": "0.8.2",
       "manifest": {
         "name": "workflows",
-        "version": "0.8.1",
+        "version": "0.8.2",
         "description": "Statuses and transitions of a record, described in code, with a history of every change",
         "requires": [],
-        "requiresCore": ">=0.109.3",
+        "requiresCore": ">=0.114.0",
         "files": [
           "prisma/schema/workflows.prisma",
           "src/features/workflows/**",

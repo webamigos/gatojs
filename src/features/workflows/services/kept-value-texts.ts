@@ -1,6 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import type { StatusChange } from "@/generated/prisma/client";
-import { isCalendarDay } from "@/shared/lib/timezone";
+import { formatCalendarDay, isCalendarDay } from "@/shared/lib/timezone";
 import type {
   StatusHistoryValue,
   TransitionFieldView,
@@ -38,14 +38,6 @@ function storedValues(keptValues: Change["keptValues"]): Map<string, unknown> {
   );
 }
 
-function dayText(day: string, locale: string): string {
-  // WHY: a day has no time zone, so it is read and written in the same one and never moves.
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
-}
-
 function numberText(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     useGrouping: false,
@@ -59,7 +51,7 @@ function stringText(
   locale: string,
 ): string {
   if (kind === "date" && isCalendarDay(value)) {
-    return dayText(value, locale);
+    return formatCalendarDay(value, locale);
   }
   return options?.find((option) => option.value === value)?.label ?? value;
 }
