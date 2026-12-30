@@ -11,10 +11,9 @@ import { OAuthRequestExpired } from "./oauth-request-expired";
 import { useOAuthRequest } from "./use-oauth-request";
 
 export interface MagicLinkRequestProps {
-  email: string;
   next?: string;
   expiresInMinutes: number;
-  onValidate: () => Promise<boolean>;
+  readEmail: () => Promise<string | null>;
   primary?: boolean;
   children?: ReactNode;
   onSentChange?: (sent: boolean) => void;
@@ -50,10 +49,9 @@ function useResendCountdown(): {
 }
 
 export function MagicLinkRequest({
-  email,
   next,
   expiresInMinutes,
-  onValidate,
+  readEmail,
   primary,
   children,
   onSentChange,
@@ -100,10 +98,11 @@ export function MagicLinkRequest({
   }
 
   async function onRequest() {
-    if (sending || !(await onValidate())) {
+    if (sending) {
       return;
     }
-    if ((await requestLink(email)) === "sent") {
+    const email = await readEmail();
+    if (email !== null && (await requestLink(email)) === "sent") {
       setSentTo(email);
       onSentChange?.(true);
     }

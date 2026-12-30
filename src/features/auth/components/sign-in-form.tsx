@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Link, useRouter } from "@/i18n/routing";
@@ -76,14 +76,16 @@ export function SignInForm({
     register,
     handleSubmit,
     trigger,
-    control,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: initialEmail },
   });
 
-  const email = useWatch({ control, name: "email" });
+  async function readValidEmail(): Promise<string | null> {
+    return (await trigger("email")) ? getValues("email") : null;
+  }
 
   async function onSubmit(values: SignInValues) {
     setUnverifiedEmail(null);
@@ -234,10 +236,9 @@ export function SignInForm({
               </div>
             )}
             <MagicLinkRequest
-              email={email ?? ""}
               next={next}
               expiresInMinutes={magicLink.expiresInMinutes}
-              onValidate={() => trigger("email")}
+              readEmail={readValidEmail}
               onSentChange={setMagicLinkSent}
               primary={!passwordEnabled}
             >
