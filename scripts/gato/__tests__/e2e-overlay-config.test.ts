@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import overlayConfig from "../e2e/overlay/src/gato.config";
 
 const REQUESTS_SPEC = "**/gato/requests.spec.ts";
+const SIDEBAR_SPEC = "**/gato/sidebar-groups.spec.ts";
 
 async function projectsWith(spec: string): Promise<string[]> {
   vi.resetModules();
@@ -33,6 +34,17 @@ describe("the project config of the fixture build", () => {
       },
     });
   });
+
+  it("has one group of the menu", () => {
+    expect(overlayConfig.navGroups).toEqual({
+      settings: {
+        label: { en: "Settings", pl: "Ustawienia" },
+        icon: "settings",
+        order: 90,
+        items: ["audit-logs.list", "api-keys.list"],
+      },
+    });
+  });
 });
 
 describe("the browser test of the requests fixture", () => {
@@ -50,5 +62,23 @@ describe("the browser test of the requests fixture", () => {
 
     expect(await projectsWith("**/core-auth.spec.ts")).toEqual(["core-auth"]);
     expect(await projectsWith(REQUESTS_SPEC)).toEqual([]);
+  });
+});
+
+describe("the browser test of the groups of the menu", () => {
+  it("runs in multi-org on the fixture build", async () => {
+    vi.stubEnv(
+      "E2E_SERVER_ENTRY",
+      ".e2e-build/.next/standalone/.e2e-build/server.js",
+    );
+
+    expect(await projectsWith(SIDEBAR_SPEC)).toEqual(["multi-org"]);
+  });
+
+  it("does not run on the normal build, which has no groups", async () => {
+    vi.stubEnv("E2E_SERVER_ENTRY", undefined);
+
+    expect(await projectsWith("**/multi-org.spec.ts")).toEqual(["multi-org"]);
+    expect(await projectsWith(SIDEBAR_SPEC)).toEqual([]);
   });
 });

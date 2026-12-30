@@ -108,6 +108,7 @@ describe("getNavEntries: organization settings link", () => {
         coreClientModules,
       ).find((entry) => entry.href === "/organization"),
     ).toEqual({
+      id: "organizations.settings",
       href: "/organization",
       labelPath: "organizations.nav-settings",
       icon: "settings",

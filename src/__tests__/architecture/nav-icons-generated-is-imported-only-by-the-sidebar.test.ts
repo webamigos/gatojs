@@ -4,8 +4,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
-const SIDEBAR = "src/shared/components/app-sidebar.tsx";
-const HOW_TO_FIX = `Import navIcons in one place, ${SIDEBAR}, so public pages do not load the icons. If this project has its own sidebar, change SIDEBAR in this test to its path (first: npx gato eject <this test> --reason "own sidebar").`;
+const SIDEBAR = [
+  "src/shared/components/app-sidebar.tsx",
+  "src/shared/components/sidebar-nav.tsx",
+];
+const HOW_TO_FIX = `Import navIcons only in the sidebar (${SIDEBAR.join(", ")}), so public pages do not load the icons. If this project has its own sidebar, add its path to SIDEBAR in this test (first: npx gato eject <this test> --reason "own sidebar").`;
 
 function sourceFiles(directory: string): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((item) => {
@@ -38,7 +41,7 @@ describe("src/nav-icons.generated.ts", () => {
 
   it("is imported by no file other than the sidebar", () => {
     expect(
-      importers.filter((file) => file !== SIDEBAR),
+      importers.filter((file) => !SIDEBAR.includes(file)),
       HOW_TO_FIX,
     ).toEqual([]);
   });
