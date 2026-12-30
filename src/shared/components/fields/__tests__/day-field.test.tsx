@@ -427,9 +427,25 @@ describe("DayField: a value that the page changes", () => {
     expect(submittedDue()).toEqual([""]);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("opens the calendar on the given day before the page gives it back", async () => {
+    const { user } = renderLateField();
+    await user.type(field(), "7/4/2027");
+
+    const calendar = await openCalendar(user);
+
+    expect(calendar.getByRole("grid", { name: "July 2027" })).toBeVisible();
+    expect(chosenDays()).toEqual(["2027-07-04"]);
+  });
 });
 
 describe("DayField: the input", () => {
+  it("does not offer texts that the browser remembers", () => {
+    renderField();
+
+    expect(field()).toHaveAttribute("autocomplete", "off");
+  });
+
   it("has the id, the name, the marks and the description that the page gives", () => {
     const ref = vi.fn();
     render(
@@ -772,6 +788,24 @@ describe("DayField: choosing in the calendar", () => {
 });
 
 describe("DayField: a field that cannot be changed", () => {
+  it.each([
+    ["read-only", { readOnly: true }],
+    ["disabled", { disabled: true }],
+  ])("that becomes %s closes its open calendar", async (_state, lock) => {
+    const user = userEvent.setup();
+    const tree = (props: Partial<DayFieldProps>) => (
+      <Page>
+        <DueDate value="2026-03-04" {...props} />
+      </Page>
+    );
+    const { rerender } = render(tree({}));
+    await openCalendar(user);
+
+    rerender(tree(lock));
+
+    await calendarIsClosed();
+  });
+
   it("that is read-only keeps its text, has no calendar and is still sent", async () => {
     const { user, onChange } = renderField({
       value: "2026-03-04",

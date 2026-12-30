@@ -132,6 +132,35 @@ describe("Calendar: the month", () => {
     ).toHaveTextContent(/^4$/);
   });
 
+  it("announces the month in the language of the page", () => {
+    renderCalendar({ locale: "pl" });
+
+    expect(screen.getByRole("status")).toHaveTextContent(/^marzec 2026$/);
+  });
+
+  it("shows the number of the day in Persian digits on a Persian page", () => {
+    renderCalendar({ locale: "fa" });
+
+    expect(
+      within(
+        screen
+          .getAllByRole("gridcell")
+          .find((cell) => cell.getAttribute("data-day") === "2026-03-04")!,
+      ).getByRole("button"),
+    ).toHaveTextContent(/^۴$/);
+  });
+
+  it("has an arrow to the left for the previous month and to the right for the next one", () => {
+    renderCalendar();
+
+    expect(
+      dayButton(PREVIOUS).querySelector(".lucide-chevron-left"),
+    ).toBeInTheDocument();
+    expect(
+      dayButton(NEXT).querySelector(".lucide-chevron-right"),
+    ).toBeInTheDocument();
+  });
+
   it("marks only the chosen day as chosen and only today as today", () => {
     renderCalendar();
 
@@ -353,6 +382,13 @@ describe("Calendar: without a chosen day", () => {
 });
 
 describe("Calendar: the ends of the calendar", () => {
+  it("shows the first day of the year 100 and offers no previous month", () => {
+    renderCalendar({ value: "0100-01-01" });
+
+    expect(screen.getByRole("grid", { name: "January 100" })).toBeVisible();
+    expect(dayButton(PREVIOUS)).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("shows the last day of the year 9999 and offers no next month", async () => {
     const { user } = renderCalendar({ value: "9999-12-31", autoFocus: true });
 
