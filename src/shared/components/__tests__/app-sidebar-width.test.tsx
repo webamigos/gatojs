@@ -18,6 +18,9 @@ import accountEn from "@/features/account/i18n/en.json";
 import accountPl from "@/features/account/i18n/pl.json";
 import dashboardEn from "@/features/dashboard/i18n/en.json";
 import dashboardPl from "@/features/dashboard/i18n/pl.json";
+import type { GatoConfig } from "@/shared/lib/modules/gato-config";
+
+const { gatoConfig } = vi.hoisted(() => ({ gatoConfig: {} as GatoConfig }));
 
 vi.mock("@/i18n/routing", () => ({
   Link: ({
@@ -53,7 +56,7 @@ vi.mock("@/nav-icons.generated", () => ({ navIcons: {} }));
 vi.mock("@/shared/config/project", () => ({
   project: { name: "Sidebar Test Project", slug: "sidebar-test-project" },
 }));
-vi.mock("@/gato.config", () => ({ default: {} }));
+vi.mock("@/gato.config", () => ({ default: gatoConfig }));
 
 import { AppSidebar, MobileHeader, SidebarProvider } from "../app-sidebar";
 
@@ -210,6 +213,17 @@ describe("the width of the sidebar", () => {
   });
 
   it("a change of the width keeps the opened groups", async () => {
+    gatoConfig.navGroups = {
+      settings: {
+        label: { en: "Settings", pl: "Ustawienia" },
+        icon: "settings",
+        order: 90,
+        items: ["account.home"],
+      },
+    };
+    onTestFinished(() => {
+      delete gatoConfig.navGroups;
+    });
     render(page({ collapsed: false, openGroups: ["settings"] }));
 
     await clickButton("Collapse menu");

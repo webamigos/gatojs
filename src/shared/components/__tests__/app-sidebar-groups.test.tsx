@@ -239,6 +239,26 @@ describe("a group that the person opens", () => {
     expect(rows()).toEqual(CLOSED_ROWS);
     expect(cookies()).toEqual([]);
   });
+
+  it("that the menu does not have leaves the cookie when the person opens another group", async () => {
+    open("/dashboard", { saved: { collapsed: false, openGroups: ["gone"] } });
+
+    await userEvent.click(group("Settings"));
+
+    expect(cookies()).toEqual([SETTINGS_COOKIE]);
+  });
+
+  it("that the menu does not have leaves the cookie when the width changes", async () => {
+    open("/dashboard", {
+      saved: { collapsed: false, openGroups: ["gone", "settings"] },
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse menu" }),
+    );
+
+    expect(cookies()).toEqual([NARROW_SETTINGS_COOKIE]);
+  });
 });
 
 describe("the group of the current page", () => {

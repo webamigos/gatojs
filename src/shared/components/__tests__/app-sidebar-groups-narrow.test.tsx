@@ -189,4 +189,11 @@ describe("a group in the narrow sidebar", () => {
     expect(group("Records")).toHaveClass(CURRENT_LOOK);
     expect(group("Settings")).not.toHaveClass(CURRENT_LOOK);
   });
+
+  it("has aria-current only when the current page is in it", () => {
+    open("/users", { saved: NARROW });
+
+    expect(group("Settings")).toHaveAttribute("aria-current", "true");
+    expect(group("Records")).not.toHaveAttribute("aria-current");
+  });
 });
