@@ -47,10 +47,10 @@ const manifest = () => manifestSchema.parse(readJson("gato/modules/jobs.json"));
 const rootPackage = () => packageSchema.parse(readJson("package.json"));
 
 describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
-  it("is the jobs module 0.15.16 for core >=0.104.0 with no required modules", () => {
+  it("is the jobs module 0.15.17 for core >=0.104.0 with no required modules", () => {
     expect(manifest()).toMatchObject({
       name: "jobs",
-      version: "0.15.16",
+      version: "0.15.17",
       requiresCore: ">=0.104.0",
       description:
         "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
@@ -72,10 +72,10 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
 
   it("pins bullmq, ioredis, cron-parser, express and bull-board exactly", () => {
     expect(manifest().dependencies).toEqual({
-      "@bull-board/api": "9.14.0",
-      "@bull-board/express": "9.14.0",
-      bullmq: "6.9.0",
-      "cron-parser": "5.10.7",
+      "@bull-board/api": "9.15.1",
+      "@bull-board/express": "9.15.1",
+      bullmq: "6.9.3",
+      "cron-parser": "5.12.0",
       express: "5.3.0",
       ioredis: "6.2.0",
     });
@@ -101,11 +101,11 @@ describe.skipIf(!hasGatoManifest)("gato/modules/jobs.json", () => {
   it("pins the same versions as the root package.json", () => {
     const { dependencies, devDependencies } = rootPackage();
 
-    expect(dependencies.bullmq).toBe("6.9.0");
+    expect(dependencies.bullmq).toBe("6.9.3");
     expect(dependencies.ioredis).toBe("6.2.0");
     expect(dependencies.express).toBe("5.3.0");
-    expect(dependencies["@bull-board/api"]).toBe("9.14.0");
-    expect(dependencies["@bull-board/express"]).toBe("9.14.0");
+    expect(dependencies["@bull-board/api"]).toBe("9.15.1");
+    expect(dependencies["@bull-board/express"]).toBe("9.15.1");
     expect(devDependencies.esbuild).toBe("0.28.2");
     expect(devDependencies["@types/express"]).toBe("5.0.6");
     expect(manifest().dependencies.bullmq).toBe(dependencies.bullmq);

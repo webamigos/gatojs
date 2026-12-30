@@ -107,10 +107,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.113.2",
+      "version": "0.113.3",
       "manifest": {
         "name": "core",
-        "version": "0.113.2",
+        "version": "0.113.3",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -273,9 +273,9 @@
           "ioredis": "6.2.0",
           "lucide-react": "^0.577.0",
           "next": "16.5.3",
-          "next-intl": "^4.17.4",
+          "next-intl": "^4.17.5",
           "next-themes": "^0.4.6",
-          "nodemailer": "^10.6.8",
+          "nodemailer": "^10.6.11",
           "pg": "^8.20.0",
           "prisma": "^7.4.2",
           "react": "19.3.1",
@@ -379,10 +379,10 @@
       "files": {}
     },
     "jobs": {
-      "version": "0.15.16",
+      "version": "0.15.17",
       "manifest": {
         "name": "jobs",
-        "version": "0.15.16",
+        "version": "0.15.17",
         "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
         "requires": [],
         "requiresCore": ">=0.104.0",
@@ -396,10 +396,10 @@
           "ci/jobs.integration-steps.yml"
         ],
         "dependencies": {
-          "@bull-board/api": "9.14.0",
-          "@bull-board/express": "9.14.0",
-          "bullmq": "6.9.0",
-          "cron-parser": "5.10.7",
+          "@bull-board/api": "9.15.1",
+          "@bull-board/express": "9.15.1",
+          "bullmq": "6.9.3",
+          "cron-parser": "5.12.0",
           "express": "5.3.0",
           "ioredis": "6.2.0"
         },
@@ -523,10 +523,10 @@
       "files": {}
     },
     "mail-resend": {
-      "version": "0.1.2",
+      "version": "0.1.3",
       "manifest": {
         "name": "mail-resend",
-        "version": "0.1.2",
+        "version": "0.1.3",
         "description": "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)",
         "requires": [],
         "requiresCore": ">=0.74.0",
@@ -534,7 +534,7 @@
           "src/features/mail-resend/**"
         ],
         "dependencies": {
-          "resend": "^6.50.0"
+          "resend": "^6.51.2"
         },
         "devDependencies": {},
         "env": [
@@ -555,10 +555,10 @@
       "files": {}
     },
     "mail-ses": {
-      "version": "0.1.1",
+      "version": "0.1.2",
       "manifest": {
         "name": "mail-ses",
-        "version": "0.1.1",
+        "version": "0.1.2",
         "description": "Send mail through Amazon SES over the AWS API (MAIL_PROVIDER=ses)",
         "requires": [],
         "requiresCore": ">=0.74.0",
@@ -566,7 +566,7 @@
           "src/features/mail-ses/**"
         ],
         "dependencies": {
-          "@aws-sdk/client-sesv2": "^3.1194.0"
+          "@aws-sdk/client-sesv2": "^3.1197.0"
         },
         "devDependencies": {},
         "env": [
@@ -592,10 +592,10 @@
       "files": {}
     },
     "mcp": {
-      "version": "0.2.1",
+      "version": "0.2.2",
       "manifest": {
         "name": "mcp",
-        "version": "0.2.1",
+        "version": "0.2.2",
         "description": "OAuth authorization server that lets AI apps connect to the app over MCP",
         "requires": [],
         "requiresCore": ">=0.110.1",
@@ -608,10 +608,10 @@
           "src/features/mcp/**"
         ],
         "dependencies": {
-          "@better-auth/core": "1.7.31",
-          "@better-auth/mcp": "1.7.31",
-          "@better-auth/oauth-provider": "1.7.31",
-          "@modelcontextprotocol/server": "2.4.0"
+          "@better-auth/core": "1.7.32",
+          "@better-auth/mcp": "1.7.32",
+          "@better-auth/oauth-provider": "1.7.32",
+          "@modelcontextprotocol/server": "2.6.0"
         },
         "devDependencies": {},
         "env": [
@@ -700,10 +700,10 @@
       "files": {}
     },
     "storage": {
-      "version": "0.5.0",
+      "version": "0.5.1",
       "manifest": {
         "name": "storage",
-        "version": "0.5.0",
+        "version": "0.5.1",
         "description": "Object storage for other modules: local disk or S3, no UI",
         "requires": [],
         "requiresCore": ">=0.93.0",
@@ -715,8 +715,8 @@
           "ci/storage.integration-steps.yml"
         ],
         "dependencies": {
-          "@aws-sdk/client-s3": "^3.1194.0",
-          "@aws-sdk/s3-request-presigner": "^3.1194.0"
+          "@aws-sdk/client-s3": "^3.1197.0",
+          "@aws-sdk/s3-request-presigner": "^3.1197.0"
         },
         "devDependencies": {},
         "env": [
