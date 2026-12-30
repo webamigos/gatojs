@@ -249,6 +249,152 @@ describe("projectPackageLock", () => {
   });
 });
 
+describe("projectPackageLock with packages that only a removed workspace needs", () => {
+  const STORIES_ONLY = ["apps/stories/**"];
+  const STORIES_WORKSPACE = {
+    "apps/stories": {
+      name: "@gatojs/stories",
+      version: "0.0.0",
+      devDependencies: { "story-tool": "^1.0.0" },
+    },
+    "node_modules/@gatojs/stories": { resolved: "apps/stories", link: true },
+  };
+
+  function keysAfter(
+    root: Record<string, unknown>,
+    packages: Record<string, unknown>,
+  ): string[] {
+    return Object.keys(
+      apply(
+        {
+          name: "gato-project",
+          version: "9.9.9",
+          lockfileVersion: 3,
+          packages: {
+            "": { name: "gato-project", version: "9.9.9", ...root },
+            ...STORIES_WORKSPACE,
+            ...packages,
+          },
+        },
+        STORIES_ONLY,
+      ).packages,
+    );
+  }
+
+  it("drops a hoisted dependency of the removed workspace", () => {
+    expect(
+      keysAfter({}, { "node_modules/story-tool": { version: "1.0.0" } }),
+    ).toEqual([""]);
+  });
+
+  it("drops the dependencies of that dependency, also optional and nested ones", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "node_modules/parser": {
+            version: "1.0.0",
+            optionalDependencies: { "parser-linux": "1.0.0" },
+          },
+          "node_modules/parser-linux": { version: "1.0.0", optional: true },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { parser: "^1.0.0", picomatch: "^4.0.0" },
+          },
+          "node_modules/story-tool/node_modules/picomatch": {
+            version: "4.0.0",
+          },
+        },
+      ),
+    ).toEqual([""]);
+  });
+
+  it("drops two packages that need each other", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "node_modules/story-addon": {
+            version: "1.0.0",
+            peerDependencies: { "story-tool": "^1.0.0" },
+          },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { "story-addon": "^1.0.0" },
+          },
+        },
+      ),
+    ).toEqual([""]);
+  });
+
+  it("keeps a package that the project needs too, with its dependencies", () => {
+    expect(
+      keysAfter(
+        { devDependencies: { vite: "^8.0.0" } },
+        {
+          "node_modules/picomatch": { version: "4.0.0" },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { vite: "^8.0.0" },
+          },
+          "node_modules/vite": {
+            version: "8.0.0",
+            dependencies: { picomatch: "^4.0.0" },
+          },
+        },
+      ),
+    ).toEqual(["", "node_modules/picomatch", "node_modules/vite"]);
+  });
+
+  it("keeps a package that a remaining workspace needs", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "node_modules/@gatojs/env": ENV_LINK,
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { zod: "^4.3.6" },
+          },
+          "node_modules/zod": { version: "4.3.6" },
+          "packages/env": ENV_WORKSPACE,
+        },
+      ),
+    ).toEqual([
+      "",
+      "node_modules/@gatojs/env",
+      "node_modules/zod",
+      "packages/env",
+    ]);
+  });
+
+  it("keeps a package that the project needs as a peer or an optional dependency", () => {
+    expect(
+      keysAfter(
+        { dependencies: { next: "^16.4.0" } },
+        {
+          "node_modules/next": {
+            version: "16.4.0",
+            optionalDependencies: { sharp: "^0.35.0" },
+            peerDependencies: { react: "^19.0.0" },
+          },
+          "node_modules/react": { version: "19.0.0" },
+          "node_modules/sharp": { version: "0.35.0", optional: true },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { react: "^19.0.0", sharp: "^0.35.0" },
+          },
+        },
+      ),
+    ).toEqual([
+      "",
+      "node_modules/next",
+      "node_modules/react",
+      "node_modules/sharp",
+    ]);
+  });
+});
+
 function findRepoRoot(start: string): string {
   let dir = resolve(start);
   while (!(
