@@ -39,8 +39,9 @@ Locales `["pl", "en"]` unless stated otherwise.
 - `["cs", "en"]`: cs text equal to the English one with `one` and `other` → none; a translated cs text with `one` and `other` → no `few`
 - `["cs"]` with an `en.json` on disk: a copy → none; a translation without `few` → finding; variables are compared only among the listed locales
 - `["pt-BR", "en"]` works with a region in the code
-- a key or a file missing in one locale → nothing from this check
+- a key or a file missing in one locale → nothing about that key or file; the texts that exist are still checked
 - a value that is not a string (array, null, number) → skipped
+- a text with two plurals of the same variable, both incomplete → one finding for each
 - the repository's own files → `[]`; in `workflows` pl `emails.*.days` has `=0`, `one`, `few`, `many`, `other`, and 3 days read "od 3 dni", 5 days "od 5 dni"
 
 ## Mutations to kill

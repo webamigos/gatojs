@@ -7,6 +7,7 @@ const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
 const REAL_PROJECT_CHECKS = [
   "src/__tests__/architecture/i18n-keys-exist-in-every-locale.test.ts",
+  "src/__tests__/architecture/i18n-messages-match-in-every-locale.test.ts",
   "src/__tests__/architecture/email-message-keys-exist.test.ts",
   "src/__tests__/architecture/message-overrides-exist.test.ts",
   "src/shared/lib/commands/__tests__/error-code-coverage.project.test.ts",
