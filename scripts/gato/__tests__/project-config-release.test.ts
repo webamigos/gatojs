@@ -16,15 +16,15 @@ describe("the versions of the project config release", () => {
     expect(json("gato/modules/core.json").version).toBe("0.120.0");
   });
 
-  it("has gato-cli at 0.54.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.54.0");
+  it("has gato-cli at 0.54.1", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.54.1");
   });
 
-  it("has create-gato-app at 0.7.2 pinning gato-cli 0.54.0", () => {
+  it("has create-gato-app at 0.7.3 pinning gato-cli 0.54.1", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.7.2");
+    expect(creator.version).toBe("0.7.3");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.54.0",
+      "0.54.1",
     );
   });
 

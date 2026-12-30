@@ -1,31 +1,42 @@
-import { globToRegExp } from "../source/files.js";
+import {
+  isWorkspace,
+  neededBy,
+  type LockedPackages,
+} from "./locked-packages.js";
 import type { ProjectNames } from "./project-names.js";
-
-type LockEntry = { resolved?: unknown } & Record<string, unknown>;
+import { repositoryOnlyWorkspaces } from "./repository-only.js";
 
 type PackageLock = {
   name?: unknown;
   version?: unknown;
-  packages?: Record<string, LockEntry>;
+  packages?: LockedPackages;
 } & Record<string, unknown>;
 
 const PROJECT_VERSION = "0.1.0";
 const ROOT = "";
 
-function isKitOnlyPath(path: string, kitOnly: RegExp[]): boolean {
-  return kitOnly.some((pattern) => pattern.test(`${path}/package.json`));
-}
-
-function withoutKitOnly(
-  packages: Record<string, LockEntry>,
-  kitOnly: RegExp[],
-): Record<string, LockEntry> {
-  const removed = new Set<unknown>(
-    Object.keys(packages).filter((path) => isKitOnlyPath(path, kitOnly)),
+function withoutRepositoryOnly(
+  packages: LockedPackages,
+  isRepositoryOnly: (path: string) => boolean,
+): LockedPackages {
+  const removed = new Set(Object.keys(packages).filter(isRepositoryOnly));
+  const remaining = Object.entries(packages).filter(
+    ([path, { resolved }]) =>
+      !removed.has(path) && !removed.has(resolved as string),
+  );
+  const neededByRemoved = neededBy(packages, [...removed]);
+  const neededByProject = neededBy(
+    packages,
+    remaining
+      .filter(
+        ([path, entry]) =>
+          isWorkspace(path, entry) || !neededByRemoved.has(path),
+      )
+      .map(([path]) => path),
   );
   return Object.fromEntries(
-    Object.entries(packages).filter(
-      ([path, entry]) => !removed.has(path) && !removed.has(entry.resolved),
+    remaining.filter(
+      ([path]) => !neededByRemoved.has(path) || neededByProject.has(path),
     ),
   );
 }
@@ -40,9 +51,9 @@ export function projectPackageLock(
     lock.version = PROJECT_VERSION;
   }
   if (lock.packages !== undefined) {
-    const packages = withoutKitOnly(
+    const packages = withoutRepositoryOnly(
       lock.packages,
-      input.kitOnly.map(globToRegExp),
+      repositoryOnlyWorkspaces(input.kitOnly),
     );
     const root = packages[ROOT];
     if (root !== undefined) {

@@ -16,6 +16,7 @@ import {
   projectPackageJson,
   stripUninstalledModuleScripts,
   withCliDependency,
+  withoutRepositoryScripts,
 } from "../assemble/package-json.js";
 import { projectPackageLock } from "../assemble/package-lock.js";
 import {
@@ -251,7 +252,10 @@ async function assemble(input: {
     withCliDependency(
       stripUninstalledModuleScripts(
         projectPackageJson(
-          await readFile(packageJsonPath, "utf8"),
+          withoutRepositoryScripts(
+            await readFile(packageJsonPath, "utf8"),
+            config.gatoOnly,
+          ),
           manifests,
           names,
         ),

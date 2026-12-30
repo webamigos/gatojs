@@ -1,6 +1,10 @@
 import { compareCodePoint } from "../compare.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 import type { ProjectNames } from "./project-names.js";
+import {
+  repositoryOnlyWorkspaces,
+  workspacesOfCommand,
+} from "./repository-only.js";
 
 type Dependencies = Record<string, string>;
 type PackageJson = Record<string, unknown>;
@@ -205,6 +209,25 @@ export function removeModuleScripts(
     if (!stillDeclared.has(name)) {
       delete next[name];
     }
+  }
+  parsed.scripts = next;
+  return serialize(parsed);
+}
+
+export function withoutRepositoryScripts(
+  packageJson: string,
+  repositoryOnly: string[],
+): string {
+  const parsed = JSON.parse(packageJson) as PackageJson;
+  const existing = (parsed.scripts ?? {}) as Scripts;
+  const isRepositoryOnly = repositoryOnlyWorkspaces(repositoryOnly);
+  const next = Object.fromEntries(
+    Object.entries(existing).filter(
+      ([, command]) => !workspacesOfCommand(command).some(isRepositoryOnly),
+    ),
+  );
+  if (Object.keys(next).length === Object.keys(existing).length) {
+    return packageJson;
   }
   parsed.scripts = next;
   return serialize(parsed);
