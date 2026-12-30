@@ -5,13 +5,24 @@ import {
   type AccessContext,
 } from "@/shared/lib/auth/permissions";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
+import type { PerLocale } from "@/i18n/per-locale";
 import type { ModuleDef, ModuleNavItem } from "./define-module";
+import type { GatoNavGroup } from "./gato-config-nav";
 
 export interface NavEntry {
+  id?: string;
   href: string;
   labelPath: string;
   icon: string;
   order: number;
+}
+
+export interface NavGroup {
+  id: string;
+  label: PerLocale<string>;
+  icon: string;
+  order: number;
+  entries: NavEntry[];
 }
 
 const registry: readonly ModuleDef[] = clientModules;
@@ -31,6 +42,7 @@ export function getNavEntries(
       moduleDef.nav
         .filter((item) => canSeeItem(item, context))
         .map((item) => ({
+          id: item.id,
           href: item.href,
           labelPath: `${moduleDef.key}.${
             showMembersLabel && item.multiOrgLabelKey
@@ -42,6 +54,26 @@ export function getNavEntries(
         })),
     )
     .sort((a, b) => a.order - b.order);
+}
+
+export function getNavTree(
+  entries: readonly NavEntry[],
+  groups: Record<string, GatoNavGroup> | undefined,
+): (NavEntry | NavGroup)[] {
+  const navGroups = Object.entries(groups ?? {})
+    .map(([id, { label, icon, order, items }]): NavGroup => ({
+      id,
+      label,
+      icon,
+      order,
+      entries: items.flatMap((item) =>
+        entries.filter((entry) => entry.id === item),
+      ),
+    }))
+    .filter((group) => group.entries.length > 0);
+  const grouped = new Set(navGroups.flatMap((group) => group.entries));
+  const ungrouped = entries.filter((entry) => !grouped.has(entry));
+  return [...ungrouped, ...navGroups].sort((a, b) => a.order - b.order);
 }
 
 export function isActiveEntry(
