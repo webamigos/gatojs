@@ -858,11 +858,12 @@ Versions: `core` next free minor; `audit-logs` next minor, `requiresCore` = T5 c
 | Does the calendar mark the range? | Yes, the days from the first to the last, both included, when both are real days in order | D8 |
 | Labels | "From" and "To" are visible; the name of the group is for screen readers only (`aria-label`) | The filter bar has one row of labels |
 | Where is the error? | One text under both ends. A text that is not a day comes before the order | Two messages at once would not fit in the filter bar |
+| The page changes one end while the other holds a refused day | Both ends show the values of the page. A changed end that equals the last given value is only late and changes nothing | The field must not show a range that the list does not use |
 | "Clear filters" with a wrong date in the field | It empties the field too | The URL does not have the wrong date, so without a change of the URL the field would stay as it is |
 
 ### Seams
 
-- `src/shared/lib/list/day-range.ts`: `export interface DayRange { from: string | undefined; to: string | undefined }`; `readDayRange` returns it. The file imports `zod`, so client components import only the type.
+- `src/shared/lib/list/day-range.ts`: re-exports the type `DayRange` of `src/shared/lib/timezone` (one type, not two with the same name). The file imports `zod`, so client components import only the type.
 - `src/shared/components/fields/day-range-field.tsx` (new, `"use client"`):
 
   ```ts
