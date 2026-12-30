@@ -85,6 +85,14 @@ export const DATA_SCOPE_EXCEPTIONS: Readonly<Record<string, string>>;
 - A function passes when it calls `where`, `every` or `assertVisible` of a scope of that model, also under an import alias.
 - `runTransition`, `runArchive` and `getStatusHistoryQuery` count as a use of the model of the workflow or archive definition they get, when that definition is found in the files by its name.
 
+## Added after the tests were written
+
+1. `runRestore` and the component `<StatusHistory workflow={...}>` count as a use too, like `runTransition`, `runArchive` and `getStatusHistoryQuery`.
+2. `_count: true` in an include or select of a model reads every relation of that model, so it is a use of each related model with a scope.
+3. `DataScopeConditionError` also for an `undefined` at any depth of `own`, and for an empty object or an empty `AND` or `NOT` list at any depth. Allowed: an empty object under `some`, `none`, `every`, `is` and `isNot`, an empty `in` or `notIn` list, and an empty `OR` list, which matches nothing.
+4. `where` with another `organizationId` in `filters` than in the context throws `DataScopeOrganizationError`: `The filters of the data scope of Request name another organization.` The error does not repeat the id.
+5. Exceptions: `readDataScopeExceptions(source)` returns `{ exceptions, problems }`; `findDataScopeProblems({ files, prismaSchema, exceptions, shippedExceptions })` returns `string[]`; the file is `{ "withoutDataScope": { "<path>#<function>": "<reason>" } }`. A stale shipped exception fails only in the GatoJS repository.
+
 ## Tasks
 
 1. Tests (test-writer): `src/shared/lib/auth/__tests__/data-scope.test.ts`, `data-scope.integration.test.ts`, `src/__tests__/architecture/scoped-models-use-their-scope.test.ts`.
