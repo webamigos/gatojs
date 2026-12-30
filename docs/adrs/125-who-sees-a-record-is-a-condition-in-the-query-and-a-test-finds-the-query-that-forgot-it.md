@@ -15,7 +15,7 @@ Core has `defineDataScope` in `src/shared/lib/auth/data-scope.ts`. It is `experi
 - **Two answers.** A person with the permission `everyRecord` sees every record of the organization, and so do an administrator of the app and service mode. Everybody else sees what `own` describes. `own` is any Prisma condition of the model, so teams and records visible through another record need no feature of their own.
 - **The query asks.** `where(context, filters)` returns `{ AND: [filters, own] }`. It is not spread, because two `OR` keys would overwrite each other, and a search could then widen the result.
 - **It fails closed.** A context without a person, filters that name another organization, and an `own` that returns nothing throw an error.
-- **An empty condition is refused at any depth.** Prisma drops an empty `OR` inside `AND`, so `{ OR: teams.map(...) }` of a person without a team would show every record. Only the empty conditions that match nothing pass: `in: []`, `none: {}` and `isNot: {}`, and also `some: {}`, which is a real condition. Under a negation none of them pass.
+- **An empty condition is refused at any depth.** Prisma drops an empty `OR` inside `AND`, so `{ OR: teams.map(...) }` of a person without a team would show every record. Only an empty `in` list and an empty object under `some`, `none` and `isNot` pass, and under a negation not even these. An object with only `mode`, an empty text in `contains`, `startsWith` or `endsWith`, and an object that is not a plain value are refused too: on Postgres each of them returned every record.
 - **`every(reason)` is the visible way out** for a job or an API key, which have no person.
 - **`assertVisible` answers `core.record-not-found`**, the same as for an unknown id. It is for a page of one record, a command, a status change, an archive and the status history.
 - **A test looks for the query that forgot.** `scoped-models-use-their-scope.test.ts` reads the source. A function that reads, changes or deletes a model with a scope, or includes it through a relation, must call the scope. Exceptions have a reason: those of GatoJS in the helper of the test, those of a project in `data-scope.project.json`.
@@ -37,7 +37,7 @@ Core has `defineDataScope` in `src/shared/lib/auth/data-scope.ts`. It is `experi
 - A person who must approve a record has to see it. `own` contains that work, or the approver gets `everyRecord`. Nothing checks this: the sign of a mistake is an entry in "waiting for me" that opens as "not found".
 - The audit log and numbers in `_count` of an older page do not follow a new scope by themselves. The test names the second, the first has its own permission.
 
-Known limits of the test: it does not see a query built in a helper of another file, a scope that is called while its result is not used, a condition on a relation in `where`, a relation read with the fluent API (`prisma.customer.findUnique(...).requests()`), a nested write, or raw SQL.
+Known limits of the test: it does not see a query built in a helper of another file, a second query in a function that calls the scope once, a scope that is called while its result is not used, a delegate taken apart (`const { findMany } = prisma.request`), an include built by a function, a condition on a relation in `where`, a relation read with the fluent API (`prisma.customer.findUnique(...).requests()`), a nested write, or raw SQL.
 
 ## Enforcement
 

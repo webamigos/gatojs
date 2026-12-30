@@ -425,13 +425,13 @@ Declare the permission `requests.view-all` in `module.ts`. A person who has it s
 
 Use it in every query of the model:
 
-- **List, search, count, export:** `where: requestScope.where(context, { organizationId, ...filters })`. Never spread the result, and pass search conditions as `filters`: they cannot widen what the person sees.
+- **List, search, count, export:** `where: requestScope.where(context, { organizationId, ...filters })`. Never spread the result or put it in an `OR`. Pass search conditions as `filters`: they cannot widen what the person sees.
 - **Page of one record, command, status change, archive, restore, status history:** `await requestScope.assertVisible(prisma, context, id)` first, or with the `tx` of the command. It throws `core.record-not-found`. For an archived record pass `{ archivedAt: anyArchiveState }` as the last argument.
 - **Job or API key:** there is no person, so `where: { organizationId, ...requestScope.every("nightly report") }`.
 
-`own` must always say something. `undefined`, `{}` and an empty list throw `DataScopeConditionError`, because Prisma drops them and the person would see everything. For a list of ids write `{ teamId: { in: teamIds } }`, not an `OR` built from it. The check does not know that an empty text in `contains` or `startsWith` matches everything.
+`own` must always say something. `undefined`, `{}` and an empty list throw `DataScopeConditionError`, because Prisma drops them and the person would see everything. For a list of ids write `{ teamId: { in: teamIds } }`, not an `OR` built from it. An empty text in `contains`, `startsWith` or `endsWith` and a `mode` alone throw too. Compare with `equals` when you can: `%` and `_` in `contains` match any text.
 
-`src/__tests__/architecture/scoped-models-use-their-scope.test.ts` names the function that forgot the scope. An exception goes to `data-scope.project.json` with a reason: `{ "withoutDataScope": { "src/features/requests/services/export.ts#exportAll": "..." } }`. The test does not see a query built in a helper of another file, a condition on a relation in `where`, or raw SQL.
+`src/__tests__/architecture/scoped-models-use-their-scope.test.ts` names the function that forgot the scope. An exception goes to `data-scope.project.json` with a reason: `{ "withoutDataScope": { "src/features/requests/services/export.ts#exportAll": "..." } }`. One call of the scope covers its whole function, so keep one query in a function. The test does not see a query built in a helper of another file, a condition on a relation in `where`, `prisma.customer.findUnique(...).requests()`, a nested write, or raw SQL.
 
 - People who approve a record must see it: put that work in `own`, or give them `everyRecord`.
 - The link of an uploaded file checks the organization only. Serve secret files through your own route: `assertVisible`, then `openUpload`.

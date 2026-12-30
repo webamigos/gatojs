@@ -93,6 +93,17 @@ export const DATA_SCOPE_EXCEPTIONS: Readonly<Record<string, string>>;
 4. `where` with another `organizationId` in `filters` than in the context throws `DataScopeOrganizationError`: `The filters of the data scope of Request name another organization.` The error does not repeat the id.
 5. Exceptions: `readDataScopeExceptions(source)` returns `{ exceptions, problems }`; `findDataScopeProblems({ files, prismaSchema, exceptions, shippedExceptions })` returns `string[]`; the file is `{ "withoutDataScope": { "<path>#<function>": "<reason>" } }`. A stale shipped exception fails only in the GatoJS repository.
 
+## Added after the test review
+
+The review ran conditions on Postgres that pass the check and still match every record.
+
+1. `DataScopeConditionError` also for: an object whose only key is `mode`; an empty text in `contains`, `startsWith` or `endsWith`; any object that is not a plain record, a list or a known value. Known values: `Date`, a typed array or `Buffer`, `Prisma.Decimal`, the three JSON nulls of Prisma and a field reference. So a promise, a function, a `Map` and an instance of a class are refused, whatever is in them.
+2. A `defineDataScope` call whose `model` the architecture test cannot read is a problem of its own, not silence: `src/features/requests/scope.ts: write the model of defineDataScope as a string, for example model: "Request". The test cannot read it otherwise.` The test reads through `as const`, `satisfies`, parentheses and `!`, for scopes, workflows and archives. A definition held in a constant of the same file is read too.
+3. A result of `where` that is spread, or that stands inside an `OR` list, is a problem: `src/features/requests/list.ts#listRequests spreads requestScope.where(...) or puts it in an OR. Pass the other conditions as filters.`
+4. `applyTransition` counts as a use, like `runTransition`.
+5. A call without arguments counts only for `findMany`, `findFirst`, `findFirstOrThrow`, `count` and `deleteMany`: Prisma's other methods need one. So `http.request.delete()` is no finding.
+6. Limits that stay, written in the skill and the ADR: one scoped call covers its whole function, a delegate taken apart (`const { findMany } = prisma.request`, `prisma[model]`), a relation read with the fluent API, a nested write, an include built by a function.
+
 ## Tasks
 
 1. Tests (test-writer): `src/shared/lib/auth/__tests__/data-scope.test.ts`, `data-scope.integration.test.ts`, `src/__tests__/architecture/scoped-models-use-their-scope.test.ts`.
