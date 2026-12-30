@@ -1,6 +1,16 @@
 import ts from "typescript";
-import { z } from "zod";
-import { boundNames, parse, propertyName } from "./module-entry-points";
+import { PROJECT_FILE, PROJECT_SECTION } from "./data-scope-exceptions";
+import { readLocalValues } from "./local-values";
+import {
+  type DataScopeSource,
+  findDefinitions,
+  type ModelDefinition,
+  modelsNamed,
+  originalName,
+  type SourceUnit,
+  unitsWith,
+} from "./model-definitions";
+import { boundNames, propertyName } from "./module-entry-points";
 import {
   modelsReadAt,
   namesThatReach,
@@ -8,35 +18,16 @@ import {
   readQueryFile,
   type PrismaModels,
 } from "./prisma-queries";
-import {
-  applyProjectExceptions,
-  type Finding,
-  readProjectFile,
-} from "./project-exceptions";
-import {
-  DEFAULT_EXPORT,
-  type ImportedValue,
-  isProductionSource,
-  valueImports,
-} from "./source-imports";
-import { memberName } from "./user-writes";
+import { applyProjectExceptions, type Finding } from "./project-exceptions";
+import { unique } from "./repo-files";
+import { DEFAULT_EXPORT } from "./source-imports";
+import { scopesWidenedAt } from "./widened-scopes";
 
-export interface DataScopeSource {
-  path: string;
-  source: string;
-}
-
-interface ModelDefinition {
-  model: string;
-  name: string;
-  path: string;
-}
-
-interface SourceUnit {
-  path: string;
-  sourceFile: ts.SourceFile;
-  imports: ReadonlyMap<string, ImportedValue>;
-}
+export {
+  DATA_SCOPE_EXCEPTIONS,
+  readDataScopeExceptions,
+} from "./data-scope-exceptions";
+export type { DataScopeSource } from "./model-definitions";
 
 interface ModelUse {
   used: Set<string>;
@@ -48,167 +39,59 @@ interface Definitions {
   runnable: readonly ModelDefinition[];
 }
 
-const PROJECT_FILE = "data-scope.project.json";
-const PROJECT_SECTION = "withoutDataScope";
-const MALFORMED = `${PROJECT_FILE} must be JSON like { "${PROJECT_SECTION}": { "<path>#<function>": "<reason>" } }`;
+interface ScopeCall {
+  model: string;
+  name: string;
+  method: string;
+}
 
 const SCOPE_FACTORIES = ["defineDataScope"];
 const RUNNABLE_FACTORIES = ["defineWorkflow", "defineArchive"];
 const RUNNERS = [
   "runTransition",
+  "applyTransition",
+  "applyTransitionWithActor",
   "runArchive",
   "runRestore",
   "getStatusHistoryQuery",
 ];
 const HISTORY_COMPONENT = "StatusHistory";
 const HISTORY_WORKFLOW = "workflow";
-const SCOPE_METHODS = ["where", "every", "assertVisible"];
+const CONDITION_METHOD = "where";
+const SCOPE_METHODS = [CONDITION_METHOD, "every", "assertVisible"];
 const MODULE_LEVEL = "<module>";
-const MODULE_SUFFIX = /(\/index)?\.tsx?$/;
-
-const UPLOADS = "src/features/uploads/services";
-
-export const DATA_SCOPE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  [`${UPLOADS}/save-upload.ts#refusalBeforeWrite`]:
-    "Checks that the id chosen by server code is free in the organization. It selects the id only and answers uploads.exists.",
-  [`${UPLOADS}/store-upload.ts#isRecorded`]:
-    "Looks for the row that this same call has just written, after a commit without an answer. It returns a boolean.",
-  [`${UPLOADS}/delete-upload.ts#deleteRow`]:
-    "Part of deleteUpload, which server code calls also from a job or for an API key, without a person. It checks the organization, and the caller decides who may delete.",
-  [`${UPLOADS}/commands/upload-commands.ts#deleteUpload`]:
-    "The permission uploads.delete-others decides, not the scope. A person who has it without uploads.view-all can delete a file by its id, and a member learns that a file with a known id exists. No data of the file is returned.",
-  [`${UPLOADS}/open-upload.ts#openUpload`]:
-    "Server code calls it also from a job or for an API key, without a person. It checks the organization, and the caller checks the record that owns the file first (D15).",
-  [`${UPLOADS}/read-upload.ts#readUploadForDownload`]:
-    "The link of a file checks the organization only, and a public file has no session (D15). A project with secret files serves them through its own route.",
-  [`${UPLOADS}/jobs/delete-orphaned-uploads.ts#findOrphanKeysInNamespace`]:
-    "The cleanup job has no person. It must know the key of every file of the organization, or it would delete a file that is in use.",
-};
-
-function readUnit({ path, source }: DataScopeSource): SourceUnit {
-  const sourceFile = parse(path, source);
-  return {
-    path,
-    sourceFile,
-    imports: new Map(
-      sourceFile.statements.flatMap((statement) =>
-        valueImports(path, statement),
-      ),
-    ),
-  };
-}
-
-function unitsWith(
-  files: readonly DataScopeSource[],
-  texts: readonly string[],
-): SourceUnit[] {
-  return files
-    .filter(
-      ({ path, source }) =>
-        isProductionSource(path) && texts.some((text) => source.includes(text)),
-    )
-    .map(readUnit);
-}
-
-function originalName({ imports }: SourceUnit, node: ts.Node): string {
-  return ts.isIdentifier(node)
-    ? (imports.get(node.text)?.name ?? node.text)
-    : (memberName(node) ?? "");
-}
-
-function definedModel({ arguments: [options] }: ts.CallExpression): string[] {
-  if (options === undefined || !ts.isObjectLiteralExpression(options)) {
-    return [];
-  }
-  return options.properties.flatMap((property) =>
-    ts.isPropertyAssignment(property) &&
-    propertyName(property.name) === "model" &&
-    ts.isStringLiteralLike(property.initializer)
-      ? [property.initializer.text]
-      : [],
-  );
-}
-
-function variableNameOf(node: ts.Node): string {
-  if (ts.isSourceFile(node)) {
-    return DEFAULT_EXPORT;
-  }
-  return ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)
-    ? node.name.text
-    : variableNameOf(node.parent);
-}
-
-function findDefinitions(
-  files: readonly DataScopeSource[],
-  factories: readonly string[],
-): ModelDefinition[] {
-  return unitsWith(files, factories).flatMap((unit) => {
-    const found: ModelDefinition[] = [];
-    const visit = (node: ts.Node) => {
-      if (
-        ts.isCallExpression(node) &&
-        factories.includes(originalName(unit, node.expression))
-      ) {
-        for (const model of definedModel(node)) {
-          found.push({ model, name: variableNameOf(node), path: unit.path });
-        }
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(unit.sourceFile);
-    return found;
-  });
-}
 
 export function findDataScopes(
   files: readonly DataScopeSource[],
 ): ModelDefinition[] {
-  return findDefinitions(files, SCOPE_FACTORIES);
+  return findDefinitions(files, SCOPE_FACTORIES).definitions;
 }
 
-// WHY: a module can hand on a definition from its api.ts, so a path that is not the one of the
-// definition leaves the name to decide.
-function modelsNamed(
-  { imports, path }: SourceUnit,
-  node: ts.Node | undefined,
-  definitions: readonly ModelDefinition[],
-): Set<string> {
-  if (node === undefined || !ts.isIdentifier(node)) {
-    return new Set();
-  }
-  const imported = imports.get(node.text);
-  const sameName = definitions.filter(
-    ({ name }) => name === (imported?.name ?? node.text),
-  );
-  const modulePath = imported?.modulePath ?? path.replace(MODULE_SUFFIX, "");
-  const samePath = sameName.filter(
-    (definition) => definition.path.replace(MODULE_SUFFIX, "") === modulePath,
-  );
-  const named =
-    samePath.length > 0 || imported === undefined ? samePath : sameName;
-  return new Set(named.map(({ model }) => model));
-}
-
-function modelScopedAt(
+function scopeCallAt(
   unit: SourceUnit,
   node: ts.Node,
   scopes: readonly ModelDefinition[],
-): string | undefined {
-  if (!ts.isCallExpression(node)) {
-    return undefined;
-  }
-  const { expression } = node;
+): ScopeCall | undefined {
   if (
-    !ts.isPropertyAccessExpression(expression) ||
-    !SCOPE_METHODS.includes(expression.name.text)
+    !ts.isCallExpression(node) ||
+    !ts.isPropertyAccessExpression(node.expression)
   ) {
     return undefined;
   }
-  const models = [...modelsNamed(unit, expression.expression, scopes)];
-  return models.length === 1 ? models[0] : undefined;
+  const { expression: scope, name } = node.expression;
+  const method = name.text;
+  if (!SCOPE_METHODS.includes(method)) {
+    return undefined;
+  }
+  const [model, ...others] = modelsNamed(unit, scope, scopes);
+  return model === undefined || others.length > 0
+    ? undefined
+    : { model, name: scope.getText(), method };
 }
 
-function shownWorkflow(node: ts.JsxOpeningLikeElement): ts.Node | undefined {
+function shownWorkflow(
+  node: ts.JsxOpeningLikeElement,
+): ts.Expression | undefined {
   for (const attribute of node.attributes.properties) {
     if (
       ts.isJsxAttribute(attribute) &&
@@ -226,15 +109,17 @@ function modelsRunAt(
   unit: SourceUnit,
   node: ts.Node,
   runnable: readonly ModelDefinition[],
-): Iterable<string> {
+): string[] {
   if (ts.isCallExpression(node)) {
     return RUNNERS.includes(originalName(unit, node.expression))
-      ? modelsNamed(unit, node.arguments[0], runnable)
+      ? node.arguments.flatMap((argument) => [
+          ...modelsNamed(unit, argument, runnable),
+        ])
       : [];
   }
   return (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
     originalName(unit, node.tagName) === HISTORY_COMPONENT
-    ? modelsNamed(unit, shownWorkflow(node), runnable)
+    ? [...modelsNamed(unit, shownWorkflow(node), runnable)]
     : [];
 }
 
@@ -258,6 +143,22 @@ function ownName(node: ts.Node): string | undefined {
     : undefined;
 }
 
+function visitWithOwner(
+  { sourceFile }: SourceUnit,
+  see: (node: ts.Node, owner: ts.Node) => void,
+): void {
+  const visit = (node: ts.Node, outer: ts.Node | undefined) => {
+    const owner = outer ?? (ownName(node) === undefined ? undefined : node);
+    see(node, owner ?? sourceFile);
+    ts.forEachChild(node, (child) => visit(child, owner));
+  };
+  visit(sourceFile, undefined);
+}
+
+function keyOf({ path }: SourceUnit, owner: ts.Node): string {
+  return `${path}#${ownName(owner) ?? MODULE_LEVEL}`;
+}
+
 function usesByOwner(
   unit: SourceUnit,
   { scopes, runnable }: Definitions,
@@ -265,24 +166,20 @@ function usesByOwner(
 ): Map<ts.Node, ModelUse> {
   const queries = readQueryFile(unit.sourceFile, models);
   const uses = new Map<ts.Node, ModelUse>();
-  const visit = (node: ts.Node, outer: ts.Node | undefined) => {
-    const owner = outer ?? (ownName(node) === undefined ? undefined : node);
-    const key = owner ?? unit.sourceFile;
-    const use = uses.get(key) ?? { used: new Set(), scoped: new Set() };
-    uses.set(key, use);
+  visitWithOwner(unit, (node, owner) => {
+    const use = uses.get(owner) ?? { used: new Set(), scoped: new Set() };
+    uses.set(owner, use);
     for (const model of [
       ...modelsReadAt(queries, node),
       ...modelsRunAt(unit, node, runnable),
     ]) {
       use.used.add(model);
     }
-    const scoped = modelScopedAt(unit, node, scopes);
-    if (scoped !== undefined) {
-      use.scoped.add(scoped);
+    const call = scopeCallAt(unit, node, scopes);
+    if (call !== undefined) {
+      use.scoped.add(call.model);
     }
-    ts.forEachChild(node, (child) => visit(child, owner));
-  };
-  visit(unit.sourceFile, undefined);
+  });
   return uses;
 }
 
@@ -303,24 +200,19 @@ export function findUnscopedUses(
   }
   const scopeOf = new Map(scopes.map((scope) => [scope.model, scope]));
   const models = readPrismaModels(prismaSchema);
-  const definitions = {
-    scopes,
-    runnable: findDefinitions(files, RUNNABLE_FACTORIES),
-  };
+  const runnable = findDefinitions(files, RUNNABLE_FACTORIES).definitions;
   const texts = [
     ...namesThatReach(models, new Set(scopeOf.keys())),
     ...RUNNERS,
     HISTORY_COMPONENT,
   ];
   const findings = unitsWith(files, texts).flatMap((unit) =>
-    [...usesByOwner(unit, definitions, models)].flatMap(
-      ([owner, { used, scoped }]) => {
-        const key = `${unit.path}#${ownName(owner) ?? MODULE_LEVEL}`;
-        return [...used]
+    [...usesByOwner(unit, { scopes, runnable }, models)].flatMap(
+      ([owner, { used, scoped }]) =>
+        [...used]
           .filter((model) => !scoped.has(model))
           .flatMap((model) => scopeOf.get(model) ?? [])
-          .map((scope) => findingOf(key, scope));
-      },
+          .map((scope) => findingOf(keyOf(unit, owner), scope)),
     ),
   );
   return [
@@ -328,21 +220,34 @@ export function findUnscopedUses(
   ];
 }
 
-const projectFileSchema = z.strictObject({
-  [PROJECT_SECTION]: z.record(z.string(), z.string()).default({}),
-});
+function findUnreadableScopes(files: readonly DataScopeSource[]): string[] {
+  return findDefinitions(files, SCOPE_FACTORIES).unreadablePaths.map(
+    (path) =>
+      `${path}: write the model of defineDataScope as a string, for example model: "Request". The test cannot read it otherwise.`,
+  );
+}
 
-export function readDataScopeExceptions(source: string | null): {
-  exceptions: ReadonlyMap<string, string>;
-  problems: string[];
-} {
-  const projectFile = readProjectFile(projectFileSchema, source);
-  return projectFile === null
-    ? { exceptions: new Map(), problems: [MALFORMED] }
-    : {
-        exceptions: new Map(Object.entries(projectFile[PROJECT_SECTION])),
-        problems: [],
-      };
+function findWidenedScopes(files: readonly DataScopeSource[]): string[] {
+  const scopes = findDataScopes(files);
+  if (scopes.length === 0) {
+    return [];
+  }
+  return unitsWith(files, [`.${CONDITION_METHOD}`]).flatMap((unit) => {
+    const valueOf = readLocalValues(unit.sourceFile);
+    const conditionOf = (node: ts.Node) => {
+      const call = scopeCallAt(unit, node, scopes);
+      return call?.method === CONDITION_METHOD ? call.name : undefined;
+    };
+    const problems: string[] = [];
+    visitWithOwner(unit, (node, owner) => {
+      for (const name of scopesWidenedAt(valueOf, conditionOf, node)) {
+        problems.push(
+          `${keyOf(unit, owner)} spreads ${name}.where(...) or puts it in an OR. Pass the other conditions as filters.`,
+        );
+      }
+    });
+    return problems;
+  });
 }
 
 export function findDataScopeProblems({
@@ -356,11 +261,15 @@ export function findDataScopeProblems({
   exceptions: ReadonlyMap<string, string>;
   shippedExceptions: Readonly<Record<string, string>>;
 }): string[] {
-  return applyProjectExceptions(
-    `${PROJECT_FILE}: ${PROJECT_SECTION}`,
-    findUnscopedUses(files, prismaSchema).filter(
-      ({ key }) => !Object.hasOwn(shippedExceptions, key),
-    ),
-    exceptions,
+  const unscopedUses = findUnscopedUses(files, prismaSchema).filter(
+    ({ key }) => !Object.hasOwn(shippedExceptions, key),
   );
+  return [
+    ...unique([...findUnreadableScopes(files), ...findWidenedScopes(files)]),
+    ...applyProjectExceptions(
+      `${PROJECT_FILE}: ${PROJECT_SECTION}`,
+      unscopedUses,
+      exceptions,
+    ),
+  ];
 }

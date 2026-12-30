@@ -1,4 +1,10 @@
 import ts from "typescript";
+import {
+  type LocalValues,
+  possibleValues,
+  readLocalValues,
+  unwrapped,
+} from "./local-values";
 import { propertyName } from "./module-entry-points";
 import { memberName } from "./user-writes";
 
@@ -23,6 +29,13 @@ const METHODS_THAT_REACH_RECORDS: ReadonlySet<string> = new Set([
   "delete",
   "deleteMany",
 ]);
+const METHODS_WITHOUT_ARGUMENTS: ReadonlySet<string> = new Set([
+  "findMany",
+  "findFirst",
+  "findFirstOrThrow",
+  "count",
+  "deleteMany",
+]);
 const SELECTIONS: readonly string[] = ["include", "select"];
 const RELATION_COUNT = "_count";
 const MODEL_BLOCK = /^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm;
@@ -35,13 +48,10 @@ interface Relation {
 
 export type PrismaModels = ReadonlyMap<string, ReadonlyMap<string, Relation>>;
 
-type Values = ReadonlyMap<string, readonly ts.Expression[]>;
-
 interface QueryFile {
   delegates: ReadonlyMap<string, string>;
-  aliases: ReadonlyMap<string, string>;
   models: PrismaModels;
-  values: Values;
+  valueOf: LocalValues;
 }
 
 export function readPrismaModels(schema: string): PrismaModels {
@@ -66,122 +76,50 @@ export function delegateNameOf(model: string): string {
   return model.charAt(0).toLowerCase() + model.slice(1);
 }
 
-function unwrapped(node: ts.Expression): ts.Expression {
-  return ts.isParenthesizedExpression(node) ||
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isNonNullExpression(node) ||
-    ts.isTypeAssertionExpression(node)
-    ? unwrapped(node.expression)
-    : node;
-}
-
-function variablesOf(
-  sourceFile: ts.SourceFile,
-): (ts.VariableDeclaration & { initializer: ts.Expression })[] {
-  const found: (ts.VariableDeclaration & { initializer: ts.Expression })[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
-      found.push(
-        node as ts.VariableDeclaration & { initializer: ts.Expression },
-      );
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return found;
-}
-
-function takenMembers({
-  name,
-  initializer,
-}: ts.VariableDeclaration & { initializer: ts.Expression }): [
-  string,
-  string | undefined,
-][] {
-  if (ts.isIdentifier(name)) {
-    return [[name.text, memberName(unwrapped(initializer))]];
-  }
-  if (!ts.isObjectBindingPattern(name)) {
-    return [];
-  }
-  return name.elements.flatMap((element): [string, string | undefined][] =>
-    ts.isIdentifier(element.name)
-      ? [
-          [
-            element.name.text,
-            propertyName(element.propertyName ?? element.name),
-          ],
-        ]
-      : [],
-  );
-}
-
 export function readQueryFile(
   sourceFile: ts.SourceFile,
   models: PrismaModels,
 ): QueryFile {
-  const delegates = new Map(
-    [...models.keys()].map((model) => [delegateNameOf(model), model]),
-  );
-  const values = new Map<string, ts.Expression[]>();
-  const aliases = new Map<string, string>();
-  for (const variable of variablesOf(sourceFile)) {
-    const { name, initializer } = variable;
-    if (ts.isIdentifier(name)) {
-      values.set(name.text, [...(values.get(name.text) ?? []), initializer]);
-    }
-    for (const [local, member] of takenMembers(variable)) {
-      const model = member === undefined ? undefined : delegates.get(member);
-      if (model !== undefined) {
-        aliases.set(local, model);
-      }
-    }
-  }
-  return { delegates, aliases, models, values };
+  return {
+    delegates: new Map(
+      [...models.keys()].map((model) => [delegateNameOf(model), model]),
+    ),
+    models,
+    valueOf: readLocalValues(sourceFile),
+  };
 }
 
 function modelOfDelegate(
-  file: QueryFile,
+  { delegates, valueOf }: QueryFile,
   node: ts.Expression,
 ): string | undefined {
   const delegate = unwrapped(node);
-  return ts.isIdentifier(delegate)
-    ? file.aliases.get(delegate.text)
-    : file.delegates.get(memberName(delegate) ?? "");
+  const member = ts.isIdentifier(delegate)
+    ? valueOf(delegate)?.takenMember
+    : memberName(delegate);
+  return member === undefined ? undefined : delegates.get(member);
 }
 
 function objectsIn(
-  values: Values,
+  valueOf: LocalValues,
   expression: ts.Expression,
-  followed: ReadonlySet<string> = new Set(),
 ): ts.ObjectLiteralExpression[] {
-  const node = unwrapped(expression);
-  const inEach = (parts: readonly ts.Expression[], names = followed) =>
-    parts.flatMap((part) => objectsIn(values, part, names));
-  if (ts.isObjectLiteralExpression(node)) {
-    return [node];
-  }
-  if (ts.isIdentifier(node)) {
-    return followed.has(node.text)
-      ? []
-      : inEach(values.get(node.text) ?? [], new Set([...followed, node.text]));
-  }
-  if (ts.isConditionalExpression(node)) {
-    return inEach([node.whenTrue, node.whenFalse]);
-  }
-  if (ts.isBinaryExpression(node)) {
-    return inEach([node.left, node.right]);
-  }
-  return ts.isCallExpression(node) ? inEach(node.arguments) : [];
+  return possibleValues(valueOf, expression).flatMap((value) => {
+    if (ts.isObjectLiteralExpression(value)) {
+      return [value];
+    }
+    return ts.isCallExpression(value)
+      ? value.arguments.flatMap((argument) => objectsIn(valueOf, argument))
+      : [];
+  });
 }
 
 function entriesIn(
-  values: Values,
+  valueOf: LocalValues,
   expression: ts.Expression,
   opened: ReadonlySet<ts.Node> = new Set(),
 ): [string | undefined, ts.Expression][] {
-  return objectsIn(values, expression)
+  return objectsIn(valueOf, expression)
     .filter((object) => !opened.has(object))
     .flatMap((object) =>
       object.properties.flatMap(
@@ -194,7 +132,7 @@ function entriesIn(
           }
           return ts.isSpreadAssignment(property)
             ? entriesIn(
-                values,
+                valueOf,
                 property.expression,
                 new Set([...opened, object]),
               )
@@ -205,27 +143,27 @@ function entriesIn(
 }
 
 function selectionsIn(
-  values: Values,
+  valueOf: LocalValues,
   expression: ts.Expression,
 ): ts.Expression[] {
-  return entriesIn(values, expression)
+  return entriesIn(valueOf, expression)
     .filter(([name]) => name !== undefined && SELECTIONS.includes(name))
     .map(([, selection]) => selection);
 }
 
 function countedModels(
-  { models, values }: QueryFile,
+  { models, valueOf }: QueryFile,
   model: string,
   count: ts.Expression,
 ): string[] {
   const relations = models.get(model) ?? new Map<string, Relation>();
-  if (objectsIn(values, count).length === 0) {
+  if (objectsIn(valueOf, count).length === 0) {
     return [...relations.values()]
       .filter(({ isList }) => isList)
       .map((relation) => relation.model);
   }
-  return selectionsIn(values, count)
-    .flatMap((selection) => entriesIn(values, selection))
+  return selectionsIn(valueOf, count)
+    .flatMap((selection) => entriesIn(valueOf, selection))
     .flatMap(([name]) => relations.get(name ?? "")?.model ?? []);
 }
 
@@ -235,8 +173,8 @@ function broughtModels(
   query: ts.Expression,
   visited: Set<string>,
 ): string[] {
-  return selectionsIn(file.values, query)
-    .flatMap((selection) => entriesIn(file.values, selection))
+  return selectionsIn(file.valueOf, query)
+    .flatMap((selection) => entriesIn(file.valueOf, selection))
     .filter(([, value]) => value.kind !== ts.SyntaxKind.FalseKeyword)
     .flatMap(([name, value]) => {
       if (name === RELATION_COUNT) {
@@ -269,10 +207,15 @@ export function modelsReadAt(file: QueryFile, node: ts.Node): string[] {
     return [];
   }
   const { parent } = node;
-  const query =
-    ts.isCallExpression(parent) && parent.expression === node
-      ? parent.arguments[0]
-      : undefined;
+  const isCalled = ts.isCallExpression(parent) && parent.expression === node;
+  const query = isCalled ? parent.arguments[0] : undefined;
+  if (
+    isCalled &&
+    query === undefined &&
+    !METHODS_WITHOUT_ARGUMENTS.has(method)
+  ) {
+    return [];
+  }
   return [
     ...(onlyCreates ? [] : [model]),
     ...(query === undefined

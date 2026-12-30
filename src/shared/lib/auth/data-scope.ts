@@ -106,8 +106,10 @@ function delegateOf(db: DataScopeClient, model: string): VisibleRecordDelegate {
 // Its scope then has no known permission, and can() refuses every read through it.
 function belongsToDisabledModule(permission: string): boolean {
   const { modules }: GatoConfig = gatoConfig;
-  const [owner = ""] = permission.split(".");
-  return modules?.[owner]?.enabled === false;
+  return Object.entries(modules ?? {}).some(
+    ([key, { enabled }]) =>
+      enabled === false && permission.startsWith(`${key}.`),
+  );
 }
 
 function assertKnownPermission(permission: string): void {
