@@ -1,11 +1,17 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/gato.config", async () => ({
-  default: (await import("./data-scope-fixture")).requestsConfig,
+  default: {
+    ...(await import("./data-scope-fixture")).requestsConfig,
+    security: { requestTenantGuard: "error" },
+  },
 }));
 vi.mock("@/server-registry.generated", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server-registry.generated")>()),
-  gatoConfig: (await import("./data-scope-fixture")).requestsConfig,
+  gatoConfig: {
+    ...(await import("./data-scope-fixture")).requestsConfig,
+    security: { requestTenantGuard: "error" },
+  },
 }));
 vi.mock("@/modules.data.generated", async () => {
   const { applyGatoConfig } = await import("@/shared/lib/modules/gato-config");
