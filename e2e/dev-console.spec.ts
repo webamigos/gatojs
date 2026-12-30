@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import IntlMessageFormat from "intl-messageformat";
 import { messagesForLocale } from "@/features/devtools/client/messages";
@@ -17,6 +19,10 @@ function consoleText(key: string, values?: Record<string, string>): string {
 function tabName(key: string): RegExp {
   return new RegExp(`^${escapeRegExp(consoleText(key))}`);
 }
+
+const auditLogsInstalled = existsSync(
+  path.resolve(process.cwd(), "src/features/audit-logs"),
+);
 
 const CONSOLE_LABEL = consoleText("panel.label");
 const OPEN_BUTTON = "[data-gato-devtools-button]";
@@ -355,9 +361,11 @@ test.describe("dev console on a dev server with TARGET_ENV=local", () => {
 
     const eventDetails = await selectEntry(panel, EVENTS_TAB, "users.invited");
     await expect(eventDetails).toContainText("users.invited");
-    await expect(
-      eventDetails.getByText(consoleText("events.subscribersHeading")),
-    ).toBeVisible();
+    if (auditLogsInstalled) {
+      await expect(
+        eventDetails.getByText(consoleText("events.subscribersHeading")),
+      ).toBeVisible();
+    }
   });
 
   test("a refused invite shows the failed badge and the red dot on the button", async ({

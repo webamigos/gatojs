@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { expectDevtoolsAbsentFromBuild } from "./devtools-absence";
 import { E2E_ADMIN } from "./env";
@@ -14,6 +16,10 @@ import {
   signInThroughApi,
   t,
 } from "./helpers";
+
+const auditLogsInstalled = existsSync(
+  path.resolve(process.cwd(), "src/features/audit-logs"),
+);
 
 const EN_PREFIX = localePrefix("en");
 
@@ -41,14 +47,18 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await expect(page.getByText(LABELS.invited)).toBeVisible();
     await expect(page.getByRole("cell", { name: JAN.email })).toBeVisible();
 
-    await page.goto("/audit-log");
-    const auditRows = page.getByRole("table").getByRole("row");
-    await expect(
-      auditRows.filter({ hasText: t("audit-logs.action-member-invited") }),
-    ).toHaveCount(1);
-    await expect(
-      auditRows.filter({ hasText: t("audit-logs.action-invitation-accepted") }),
-    ).toHaveCount(0);
+    if (auditLogsInstalled) {
+      await page.goto("/audit-log");
+      const auditRows = page.getByRole("table").getByRole("row");
+      await expect(
+        auditRows.filter({ hasText: t("audit-logs.action-member-invited") }),
+      ).toHaveCount(1);
+      await expect(
+        auditRows.filter({
+          hasText: t("audit-logs.action-invitation-accepted"),
+        }),
+      ).toHaveCount(0);
+    }
 
     const mail = await getLastMail(JAN.email);
     const link = extractLink(mail, "/api/auth/reset-password/");
@@ -258,15 +268,17 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
       "Europe/Warsaw",
     );
 
-    await page.goto("/audit-log");
-    await expect(
-      page
-        .getByRole("table")
-        .getByRole("row")
-        .filter({
-          hasText: t("audit-logs.action-organization-timezone-changed"),
-        }),
-    ).toHaveCount(1);
+    if (auditLogsInstalled) {
+      await page.goto("/audit-log");
+      await expect(
+        page
+          .getByRole("table")
+          .getByRole("row")
+          .filter({
+            hasText: t("audit-logs.action-organization-timezone-changed"),
+          }),
+      ).toHaveCount(1);
+    }
   });
 
   test("a member has no organization settings link and /organization is not found", async ({
