@@ -51,6 +51,15 @@ function chosenDays(): (string | null)[] {
     .map((cell) => cell.getAttribute("data-day"));
 }
 
+function markedDays(): (string | null)[] {
+  return screen
+    .getAllByRole("gridcell")
+    .filter((cell) =>
+      within(cell).getByRole("button").hasAttribute("data-in-range"),
+    )
+    .map((cell) => cell.getAttribute("data-day"));
+}
+
 function todayNames(): (string | null)[] {
   return screen
     .getAllByRole("button")
@@ -362,6 +371,76 @@ describe("Calendar: the first and the last day", () => {
 
     expect(dayButton("Tuesday, March 3, 2026")).toHaveFocus();
     expect(onChoose).not.toHaveBeenCalled();
+  });
+});
+
+describe("Calendar: a range", () => {
+  it("marks the days from the first to the last one and chooses only the value", () => {
+    renderCalendar({
+      value: "2026-03-05",
+      range: { from: "2026-03-03", to: "2026-03-05" },
+    });
+
+    expect(markedDays()).toEqual(["2026-03-03", "2026-03-04", "2026-03-05"]);
+    expect(chosenDays()).toEqual(["2026-03-05"]);
+  });
+
+  it("of one day marks that day", () => {
+    renderCalendar({ range: { from: "2026-03-04", to: "2026-03-04" } });
+
+    expect(markedDays()).toEqual(["2026-03-04"]);
+  });
+
+  it("marks also the shown days of the next month", () => {
+    renderCalendar({ range: { from: "2026-03-30", to: "2026-04-02" } });
+
+    expect(markedDays()).toEqual([
+      "2026-03-30",
+      "2026-03-31",
+      "2026-04-01",
+      "2026-04-02",
+    ]);
+  });
+
+  it.each(["Pacific/Kiritimati", "America/New_York"])(
+    "marks the same days on a computer in %s",
+    (zone) => {
+      vi.stubEnv("TZ", zone);
+      renderCalendar({ range: { from: "2026-03-03", to: "2026-03-05" } });
+
+      expect(markedDays()).toEqual(["2026-03-03", "2026-03-04", "2026-03-05"]);
+    },
+  );
+
+  it.each([
+    ["without a last day", { from: "2026-03-03", to: "" }],
+    ["without a first day", { from: "", to: "2026-03-05" }],
+    ["with a text that is not a day", { from: "4.3.26", to: "2026-03-05" }],
+    [
+      "with a day that does not exist",
+      { from: "2026-02-30", to: "2026-03-05" },
+    ],
+    [
+      "with the first day after the last one",
+      { from: "2026-03-05", to: "2026-03-03" },
+    ],
+  ])("%s marks nothing", (_name, range) => {
+    renderCalendar({ range });
+
+    expect(screen.getByRole("grid", { name: "March 2026" })).toBeVisible();
+    expect(markedDays()).toEqual([]);
+  });
+
+  it("does not stop a click on a day in it or outside of it", async () => {
+    const { user, onChoose } = renderCalendar({
+      range: { from: "2026-03-03", to: "2026-03-05" },
+    });
+    expect(markedDays()).toEqual(["2026-03-03", "2026-03-04", "2026-03-05"]);
+
+    await user.click(dayButton("Tuesday, March 3, 2026"));
+    await user.click(dayButton("Monday, March 2, 2026"));
+
+    expect(onChoose.mock.calls).toEqual([["2026-03-03"], ["2026-03-02"]]);
   });
 });
 

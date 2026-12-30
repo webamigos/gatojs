@@ -347,8 +347,8 @@ describe("/audit-log day filters", () => {
     expect(mockPrisma.accountAuditLog.count.mock.lastCall?.[0]).toMatchObject(
       day,
     );
-    expect(screen.getByLabelText("From")).toHaveValue("2026-12-18");
-    expect(screen.getByLabelText("To")).toHaveValue("2026-12-18");
+    expect(screen.getByLabelText("From")).toHaveValue("12/18/2026");
+    expect(screen.getByLabelText("To")).toHaveValue("12/18/2026");
   });
 
   it("the accounts tab in service mode uses the timezone of the entered organization", async () => {
@@ -379,7 +379,55 @@ describe("/audit-log day filters", () => {
     const day = { where: { organizationId: ORG_ID, createdAt: WARSAW_DAY } };
     expect(mockPrisma.auditLog.findMany.mock.lastCall?.[0]).toMatchObject(day);
     expect(mockPrisma.auditLog.count.mock.lastCall?.[0]).toMatchObject(day);
-    expect(screen.getByLabelText("From")).toHaveValue("2026-12-18");
-    expect(screen.getByLabelText("To")).toHaveValue("2026-12-18");
+    expect(screen.getByLabelText("From")).toHaveValue("12/18/2026");
+    expect(screen.getByLabelText("To")).toHaveValue("12/18/2026");
+  });
+
+  describe("with the first day after the last one", () => {
+    const NOTHING_BETWEEN = {
+      gte: new Date("2026-03-30T22:00:00.000Z"),
+      lt: new Date("2026-03-01T23:00:00.000Z"),
+    };
+
+    function expectEmptyListWithTheReason() {
+      expect(screen.getByText("No entries")).toBeInTheDocument();
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByLabelText("From")).toHaveValue("03/31/2026");
+      expect(screen.getByLabelText("To")).toHaveValue("03/01/2026");
+      expect(
+        screen.getByText("The first day is after the last one"),
+      ).toBeInTheDocument();
+      expect(stableRouter.push).not.toHaveBeenCalled();
+    }
+
+    it("the accounts tab reads that range, is empty and says why", async () => {
+      signIn({
+        role: "admin",
+        memberRole: "member",
+        timezone: "Europe/Warsaw",
+      });
+      mockPrisma.accountAuditLog.findMany.mockResolvedValue([]);
+      mockPrisma.accountAuditLog.count.mockResolvedValue(0);
+
+      await renderPage("tab=accounts&from=2026-03-31&to=2026-03-01");
+
+      expect(mockPrisma.accountAuditLog.count.mock.lastCall?.[0]).toMatchObject(
+        { where: { createdAt: NOTHING_BETWEEN } },
+      );
+      expectEmptyListWithTheReason();
+    });
+
+    it("the organization tab reads that range, is empty and says why", async () => {
+      signIn({ role: "user", memberRole: "owner", timezone: "Europe/Warsaw" });
+      mockPrisma.auditLog.findMany.mockResolvedValue([]);
+      mockPrisma.auditLog.count.mockResolvedValue(0);
+
+      await renderPage("from=2026-03-31&to=2026-03-01");
+
+      expect(mockPrisma.auditLog.count.mock.lastCall?.[0]).toMatchObject({
+        where: { organizationId: ORG_ID, createdAt: NOTHING_BETWEEN },
+      });
+      expectEmptyListWithTheReason();
+    });
   });
 });
