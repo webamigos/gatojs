@@ -25,10 +25,13 @@ const NAV_PROBLEM =
   "write nav as a list of objects in this file (gato generate reads the icons as text)";
 const DEFINITION_PROBLEM =
   "write the module as an object in this file: export default defineModule({ nav: [...] }) (gato generate reads the icons as text)";
+const GROUPS_PROBLEM =
+  'write navGroups in the object of defineGatoConfig in this file, after any spread, with each group as an object: navGroups: { settings: { icon: "settings", ... } } (gato generate reads the icons as text)';
 const NOT_INSTALLED_NOTE =
   "Icon names were not checked: lucide-react is not installed. Run npm install, then npm run gato -- generate";
 const NO_LIST_NOTE =
   "lucide-react is installed, but its icon list was not found, so icon names were not checked.";
+export const GATO_CONFIG_FILE = "src/gato.config.ts";
 const LIBRARY_LISTS = [
   "dist/esm/dynamicIconImports.mjs",
   "dist/esm/dynamicIconImports.js",
@@ -64,11 +67,12 @@ function typeArgumentsEnd(tokens: readonly Token[], opening: number): number {
   return tokens.length;
 }
 
-function defineModuleArgument(
+function definitionArgument(
   tokens: readonly Token[],
   index: number,
+  defineFunction: string,
 ): Token[] | null {
-  if (!isWord(tokens[index], "defineModule")) {
+  if (!isWord(tokens[index], defineFunction)) {
     return null;
   }
   const opening = isPunctuation(tokens[index + 1], "<")
@@ -90,33 +94,41 @@ function isDefaultExport(tokens: readonly Token[], index: number): boolean {
   );
 }
 
-function moduleDefinition(tokens: readonly Token[]): Token[] | null {
+function exportedDefinition(
+  tokens: readonly Token[],
+  defineFunction: string,
+): Token[] | null {
   const exported = tokens.findIndex((_, index) =>
     isDefaultExport(tokens, index),
   );
   if (exported !== -1 && isPunctuation(tokens[exported + 1], "{")) {
     return tokens.slice(exported + 1);
   }
-  const exportedArgument = defineModuleArgument(tokens, exported + 1);
+  const exportedArgument = definitionArgument(
+    tokens,
+    exported + 1,
+    defineFunction,
+  );
   if (exported !== -1 && exportedArgument !== null) {
     return exportedArgument;
   }
   const definitions = tokens
-    .map((_, index) => defineModuleArgument(tokens, index))
+    .map((_, index) => definitionArgument(tokens, index, defineFunction))
     .filter((definition) => definition !== null);
   if (definitions.length === 1) {
     return definitions[0];
   }
-  const cannotHaveNav =
+  const definesNothing =
     exported === -1 ||
     ["number", "string"].includes(tokens[exported + 1]?.kind ?? "");
-  return cannotHaveNav && definitions.length === 0 ? null : [];
+  return definesNothing && definitions.length === 0 ? null : [];
 }
 
-function itemIcon(
-  item: readonly Token[],
+function objectIcon(
+  object: readonly Token[],
+  problems: { icon: string; overwritten: string },
 ): { icon: string } | { problem: string } {
-  const { parts } = readBrackets(item, 0);
+  const { parts } = readBrackets(object, 0);
   const property = lastPropertyThatCanSet(parts, "icon") ?? [];
   const value = propertyValue(property);
   if (value?.[0]?.kind === "string" && endsValue(value[1])) {
@@ -125,7 +137,7 @@ function itemIcon(
   const isOverwritten =
     parts.some((part) => propertyName(part) === "icon") &&
     propertyName(property) === null;
-  return { problem: isOverwritten ? NAV_PROBLEM : ICON_PROBLEM };
+  return { problem: isOverwritten ? problems.overwritten : problems.icon };
 }
 
 function navItemIcons(nav: readonly Token[]): NavIcons {
@@ -146,7 +158,10 @@ function navItemIcons(nav: readonly Token[]): NavIcons {
   }
   const icons: string[] = [];
   for (const item of items) {
-    const result = itemIcon(item);
+    const result = objectIcon(item, {
+      icon: ICON_PROBLEM,
+      overwritten: NAV_PROBLEM,
+    });
     if ("problem" in result) {
       return result;
     }
@@ -156,7 +171,7 @@ function navItemIcons(nav: readonly Token[]): NavIcons {
 }
 
 export function readNavIcons(source: string): NavIcons {
-  const definition = moduleDefinition(tokenize(source));
+  const definition = exportedDefinition(tokenize(source), "defineModule");
   if (definition === null) {
     return { icons: [] };
   }
@@ -165,6 +180,76 @@ export function readNavIcons(source: string): NavIcons {
   }
   const nav = lastPropertyThatCanSet(readBrackets(definition, 0).parts, "nav");
   return nav === undefined ? { icons: [] } : navItemIcons(nav);
+}
+
+function objectParts(value: readonly Token[] | null): Token[][] | null {
+  if (value === null || !isPunctuation(value[0], "{")) {
+    return null;
+  }
+  const { parts, end } = readBrackets(value, 0);
+  return endsValue(value[end + 1]) ? parts : null;
+}
+
+interface GroupIcon {
+  group: string;
+  icon: string;
+}
+
+type NavGroupIcons = { icons: GroupIcon[] } | { problem: string };
+
+function groupIcons(navGroups: readonly Token[]): NavGroupIcons {
+  const groups = objectParts(propertyValue(navGroups));
+  if (groups === null) {
+    return { problem: GROUPS_PROBLEM };
+  }
+  const icons: GroupIcon[] = [];
+  for (const property of groups) {
+    const group = propertyName(property);
+    const value = propertyValue(property);
+    if (group === null || value === null || objectParts(value) === null) {
+      return { problem: GROUPS_PROBLEM };
+    }
+    const result = objectIcon(value, {
+      icon: `write the icon of the group ${group} as a string, for example icon: "settings" (gato generate reads it as text)`,
+      overwritten: `write the icon of the group ${group} as a string after the spread, for example { ...base, icon: "settings" } (gato generate reads it as text)`,
+    });
+    if ("problem" in result) {
+      return result;
+    }
+    icons.push({ group, icon: result.icon });
+  }
+  return { icons };
+}
+
+function mentionsNavGroups(tokens: readonly Token[]): boolean {
+  return tokens.some(
+    (token, index) =>
+      isWord(token, "navGroups") ||
+      (token.kind === "string" &&
+        token.value === "navGroups" &&
+        isPunctuation(tokens[index + 1], ":")),
+  );
+}
+
+// WHY: a project may build its configuration from variables and spreads. Only navGroups has to be
+// readable, so the rest of the file is refused only when it holds navGroups out of reach.
+export function readNavGroupIcons(source: string): NavGroupIcons {
+  const tokens = tokenize(source);
+  const definition = exportedDefinition(tokens, "defineGatoConfig");
+  if (definition === null) {
+    return { icons: [] };
+  }
+  const parts = isPunctuation(definition[0], "{")
+    ? readBrackets(definition, 0).parts
+    : null;
+  if (parts?.some((part) => propertyName(part) === "navGroups")) {
+    return groupIcons(lastPropertyThatCanSet(parts, "navGroups") ?? []);
+  }
+  const isFullyReadable =
+    parts !== null && parts.every((part) => propertyName(part) !== null);
+  return !isFullyReadable && mentionsNavGroups(tokens)
+    ? { problem: GROUPS_PROBLEM }
+    : { icons: [] };
 }
 
 export function iconExportName(name: string): string {
@@ -268,6 +353,38 @@ function uncheckedNotes(
   return [library.isInstalled ? NO_LIST_NOTE : NOT_INSTALLED_NOTE];
 }
 
+function unknownIconProblem(
+  file: string,
+  owner: string,
+  icon: string,
+  known: ReadonlySet<string> | null,
+): string {
+  return `${file}: unknown icon "${icon}" in ${owner}.${iconSuggestion(icon, known ?? new Set())} All names: https://lucide.dev/icons`;
+}
+
+function isKnownIcon(icon: string, known: ReadonlySet<string> | null): boolean {
+  return known === null ? ICON_NAME.test(icon) : known.has(icon);
+}
+
+async function checkNavGroupIcons(
+  projectDir: string,
+  known: ReadonlySet<string> | null,
+): Promise<{ names: string[]; problems: string[] }> {
+  const source = await readIfExists(join(projectDir, GATO_CONFIG_FILE));
+  const result = readNavGroupIcons(source ?? "");
+  if ("problem" in result) {
+    return { names: [], problems: [`${GATO_CONFIG_FILE}: ${result.problem}`] };
+  }
+  return {
+    names: result.icons.map(({ icon }) => icon),
+    problems: result.icons
+      .filter(({ icon }) => !isKnownIcon(icon, known))
+      .map(({ group, icon }) =>
+        unknownIconProblem(GATO_CONFIG_FILE, `the group ${group}`, icon, known),
+      ),
+  };
+}
+
 export async function checkNavIcons(
   projectDir: string,
   state: GatoState,
@@ -289,21 +406,23 @@ export async function checkNavIcons(
       continue;
     }
     for (const icon of result.icons) {
-      const isName = ICON_NAME.test(icon);
-      if (known === null ? isName : known.has(icon)) {
+      if (isKnownIcon(icon, known)) {
         names.push(icon);
-      } else if (isName && !feature.isModuleFileOwnedByProject) {
+      } else if (ICON_NAME.test(icon) && !feature.isModuleFileOwnedByProject) {
         names.push(icon);
         missing.add(
           `Module "${feature.moduleKey}" uses the icon "${icon}", which the installed lucide-react does not have. Run npm install.`,
         );
       } else {
         problems.push(
-          `${file}: unknown icon "${icon}" in module ${feature.name}.${iconSuggestion(icon, known ?? new Set())} All names: https://lucide.dev/icons`,
+          unknownIconProblem(file, `module ${feature.name}`, icon, known),
         );
       }
     }
   }
+  const groups = await checkNavGroupIcons(projectDir, known);
+  names.push(...groups.names);
+  problems.push(...groups.problems);
   if (problems.length > 0) {
     throw new Error(problems.join("\n"));
   }

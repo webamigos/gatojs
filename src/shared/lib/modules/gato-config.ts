@@ -32,6 +32,7 @@ import type {
 import { appProblems, type GatoApp } from "./gato-config-app";
 import { authProblems, type GatoAuth } from "./gato-config-auth";
 import type { GatoDev } from "./gato-config-dev";
+import { navGroupProblems, type GatoNavGroup } from "./gato-config-nav";
 import { securityProblems, type GatoSecurity } from "./gato-config-security";
 
 export interface GatoNavOverride {
@@ -125,6 +126,7 @@ export interface GatoConfig {
   security?: GatoSecurity;
   auth?: GatoAuth;
   organizationRoles?: Record<string, GatoOrganizationRole>;
+  navGroups?: Record<string, GatoNavGroup>;
   dev?: GatoDev;
 }
 
@@ -152,15 +154,20 @@ export type ProjectGatoOrganizationRole = Omit<
   permissions: readonly (PermissionKey | (string & Record<never, never>))[];
 };
 
+export type ProjectGatoNavGroup = Omit<GatoNavGroup, "items"> & {
+  items: readonly (NavItemId | (string & Record<never, never>))[];
+};
+
 export interface ProjectGatoConfig extends Omit<
   GatoConfig,
-  "modules" | "organizationRoles"
+  "modules" | "organizationRoles" | "navGroups"
 > {
   modules?: CatalogKeyedMap<
     ModuleKey | typeof CORE_SLOTS_CONFIG_KEY,
     ProjectGatoModuleConfig
   >;
   organizationRoles?: Record<string, ProjectGatoOrganizationRole>;
+  navGroups?: Record<string, ProjectGatoNavGroup>;
 }
 
 export interface ModuleEntry<T> {
@@ -537,6 +544,7 @@ export function gatoConfigProblems(
     ...authProblems(config),
     ...roleCountProblems(config),
     ...localizedRolesProblems(modules, config),
+    ...navGroupProblems(modules, config, requiredLabelLocales),
     ...permissionKeyProblems(modules),
   ];
 }
