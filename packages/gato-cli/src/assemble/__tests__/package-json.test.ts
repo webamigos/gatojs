@@ -10,6 +10,7 @@ import {
   removeModuleScripts,
   stripUninstalledModuleScripts,
   withCliDependency,
+  withoutRepositoryScripts,
 } from "../package-json.js";
 import { manifestOf } from "./manifests.js";
 
@@ -1052,4 +1053,125 @@ describe("stripUninstalledModuleScripts", () => {
       expect(kept.length).toBe(Object.keys(scripts).length - 2);
     },
   );
+});
+
+describe("withoutRepositoryScripts", () => {
+  const REPOSITORY_ONLY = ["docs/**", "apps/stories/**"];
+
+  function scriptsAfter(scripts: Record<string, string>): unknown {
+    return JSON.parse(
+      withoutRepositoryScripts(JSON.stringify({ scripts }), REPOSITORY_ONLY),
+    ).scripts;
+  }
+
+  it.each([
+    ["--workspace with a space", "npm run dev --workspace apps/stories"],
+    ["--workspace with an equals sign", "npm run dev --workspace=apps/stories"],
+    ["-w", "npm run dev -w apps/stories"],
+    ["-w with an equals sign", "npm run dev -w=apps/stories"],
+    ["the option before the command", "npm -w apps/stories run dev"],
+    ["a leading ./", "npm run dev -w ./apps/stories"],
+    ["a trailing slash", "npm run dev -w apps/stories/"],
+    ["a leading ./ and a trailing slash", "npm run dev -w ./apps/stories/"],
+    ["double quotes", 'npm run dev --workspace "apps/stories"'],
+    ["single quotes", "npm run dev --workspace='./apps/stories/'"],
+    ["a semicolon after the path", "npm run dev -w apps/stories; echo done"],
+    ["an operator right after the path", "npm run dev -w apps/stories&&echo"],
+  ])("drops a script that names the workspace with %s", (_form, command) => {
+    expect(scriptsAfter({ dev: "next dev", stories: command })).toEqual({
+      dev: "next dev",
+    });
+  });
+
+  it.each([
+    [
+      "first",
+      "npm run build -w apps/stories && npm run build -w packages/env && next build",
+    ],
+    [
+      "last",
+      "next build && npm run build -w packages/env && npm run build -w apps/stories",
+    ],
+  ])(
+    "drops a chained command as a whole when the workspace comes %s",
+    (_position, command) => {
+      expect(scriptsAfter({ "build:all": command, dev: "next dev" })).toEqual({
+        dev: "next dev",
+      });
+    },
+  );
+
+  it.each([
+    ["a workspace that ships", "npm run build --workspace packages/env"],
+    ["a longer directory name", "npm run dev -w apps/stories-extra"],
+    ["the package name", "npm run dev --workspace @gatojs/stories"],
+    ["every workspace", "npm run build --workspaces apps/stories"],
+    ["another option that ends with -w", "tool --show-w apps/stories"],
+    ["the path without the option", "eslint apps/stories"],
+  ])("keeps a script that names %s", (_case, command) => {
+    expect(scriptsAfter({ check: command })).toEqual({ check: command });
+  });
+
+  it.each([
+    [
+      "no script of a repository-only workspace",
+      '{"name":"acme",\n\t"scripts": { "dev":"next dev" }}',
+    ],
+    ["no scripts", '{ "name":"acme" }\n\n'],
+  ])("returns a package.json with %s byte for byte", (_case, input) => {
+    expect(withoutRepositoryScripts(input, REPOSITORY_ONLY)).toBe(input);
+  });
+
+  it("returns the text byte for byte when nothing is repository-only", () => {
+    const input = '{"scripts":{"stories":"npm run dev -w apps/stories"}}';
+    expect(withoutRepositoryScripts(input, [])).toBe(input);
+  });
+
+  it("matches a path with a trailing slash against a rule for one file", () => {
+    expect(
+      withoutRepositoryScripts(
+        '{"scripts":{"stories":"npm run dev -w apps/stories/"}}',
+        ["apps/stories/package.json"],
+      ),
+    ).toBe('{\n  "scripts": {}\n}\n');
+  });
+
+  it("changes nothing else in package.json", () => {
+    expect(
+      withoutRepositoryScripts(
+        JSON.stringify({
+          name: "acme",
+          version: "1.2.3",
+          workspaces: ["packages/*", "apps/*"],
+          scripts: {
+            start: "next start",
+            stories: "npm run dev --workspace apps/stories",
+            build: "next build",
+          },
+          devDependencies: { vitest: "^4.0.0", eslint: "^9.0.0" },
+          dependencies: { next: "^16.0.0" },
+        }),
+        REPOSITORY_ONLY,
+      ),
+    ).toBe(`{
+  "name": "acme",
+  "version": "1.2.3",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "start": "next start",
+    "build": "next build"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.0",
+    "eslint": "^9.0.0"
+  },
+  "dependencies": {
+    "next": "^16.0.0"
+  }
+}
+`);
+  });
 });

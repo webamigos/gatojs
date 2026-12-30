@@ -393,6 +393,183 @@ describe("projectPackageLock with packages that only a removed workspace needs",
       "node_modules/sharp",
     ]);
   });
+
+  it("keeps a workspace link that the removed and a remaining workspace use, with its dependencies", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "apps/stories": {
+            name: "@gatojs/stories",
+            version: "0.0.0",
+            dependencies: { "@gatojs/env": "0.1.0", "story-tool": "^1.0.0" },
+          },
+          "node_modules/@gatojs/env": ENV_LINK,
+          "node_modules/@gatojs/mail": {
+            resolved: "packages/mail",
+            link: true,
+          },
+          "node_modules/story-tool": { version: "1.0.0" },
+          "node_modules/zod": { version: "4.3.6" },
+          "packages/env": ENV_WORKSPACE,
+          "packages/mail": {
+            name: "@gatojs/mail",
+            version: "0.1.0",
+            dependencies: { "@gatojs/env": "0.1.0" },
+          },
+        },
+      ),
+    ).toEqual([
+      "",
+      "node_modules/@gatojs/env",
+      "node_modules/@gatojs/mail",
+      "node_modules/zod",
+      "packages/env",
+      "packages/mail",
+    ]);
+  });
+
+  it("keeps the link of a remaining workspace that only the removed workspace uses", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "apps/stories": {
+            name: "@gatojs/stories",
+            version: "0.0.0",
+            dependencies: { "@gatojs/env": "0.1.0" },
+          },
+          "node_modules/@gatojs/env": ENV_LINK,
+          "node_modules/zod": { version: "4.3.6" },
+          "packages/env": ENV_WORKSPACE,
+        },
+      ),
+    ).toEqual([
+      "",
+      "node_modules/@gatojs/env",
+      "node_modules/zod",
+      "packages/env",
+    ]);
+  });
+
+  it("drops a package that the project names only as an optional peer", () => {
+    expect(
+      keysAfter(
+        { dependencies: { next: "^16.4.0" } },
+        {
+          "node_modules/next": {
+            version: "16.4.0",
+            peerDependencies: { sass: "^1.3.0" },
+            peerDependenciesMeta: { sass: { optional: true } },
+          },
+          "node_modules/sass": { version: "1.3.0" },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { sass: "^1.3.0" },
+          },
+        },
+      ),
+    ).toEqual(["", "node_modules/next"]);
+  });
+
+  it("keeps a required peer next to an optional one", () => {
+    expect(
+      keysAfter(
+        { dependencies: { next: "^16.4.0" } },
+        {
+          "node_modules/next": {
+            version: "16.4.0",
+            peerDependencies: {
+              react: "^19.0.0",
+              sass: "^1.3.0",
+              typescript: "^6.0.0",
+            },
+            peerDependenciesMeta: {
+              sass: { optional: true },
+              typescript: { optional: false },
+            },
+          },
+          "node_modules/react": { version: "19.0.0" },
+          "node_modules/sass": { version: "1.3.0" },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: {
+              react: "^19.0.0",
+              sass: "^1.3.0",
+              typescript: "^6.0.0",
+            },
+          },
+          "node_modules/typescript": { version: "6.0.0" },
+        },
+      ),
+    ).toEqual([
+      "",
+      "node_modules/next",
+      "node_modules/react",
+      "node_modules/typescript",
+    ]);
+  });
+
+  it("keeps the nested version that the project uses and drops the hoisted one", () => {
+    expect(
+      keysAfter(
+        { dependencies: { next: "^16.4.0" } },
+        {
+          "node_modules/next": {
+            version: "16.4.0",
+            dependencies: { picomatch: "^4.0.0" },
+          },
+          "node_modules/next/node_modules/picomatch": { version: "4.0.0" },
+          "node_modules/picomatch": { version: "2.0.0" },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { picomatch: "^2.0.0" },
+          },
+        },
+      ),
+    ).toEqual([
+      "",
+      "node_modules/next",
+      "node_modules/next/node_modules/picomatch",
+    ]);
+  });
+
+  it("keeps a package that nothing in the lockfile names, with a dependency it shares", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "node_modules/picomatch": { version: "4.0.0" },
+          "node_modules/story-tool": {
+            version: "1.0.0",
+            dependencies: { picomatch: "^4.0.0" },
+          },
+          "node_modules/unclaimed": {
+            version: "1.0.0",
+            dependencies: { picomatch: "^4.0.0" },
+          },
+        },
+      ),
+    ).toEqual(["", "node_modules/picomatch", "node_modules/unclaimed"]);
+  });
+
+  it("keeps a remaining workspace that is linked only inside the removed one", () => {
+    expect(
+      keysAfter(
+        {},
+        {
+          "apps/stories": {
+            name: "@gatojs/stories",
+            version: "0.0.0",
+            dependencies: { "@gatojs/env": "0.1.0" },
+          },
+          "apps/stories/node_modules/@gatojs/env": ENV_LINK,
+          "node_modules/zod": { version: "4.3.6" },
+          "packages/env": ENV_WORKSPACE,
+        },
+      ),
+    ).toEqual(["", "node_modules/zod", "packages/env"]);
+  });
 });
 
 function findRepoRoot(start: string): string {

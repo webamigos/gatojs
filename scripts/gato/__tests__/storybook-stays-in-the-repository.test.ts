@@ -150,7 +150,7 @@ afterAll(() => {
   for (const directory of temporary.splice(0)) {
     fs.rmSync(directory, { recursive: true, force: true });
   }
-});
+}, TIMEOUT);
 
 describe("the storybook package of this repository", () => {
   it("is in git under apps/storybook", () => {
