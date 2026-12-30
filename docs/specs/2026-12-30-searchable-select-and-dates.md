@@ -1,6 +1,6 @@
 # Searchable select and date fields: spec
 
-Date: 2026-12-30 · Status: draft
+Date: 2026-12-30 · Status: accepted
 
 Business apps built on GatoJS keep writing the same two things: a select with a search box, and a date field that agrees with the organization's day. Core should ship both once.
 
@@ -52,7 +52,7 @@ The timezone form keeps its app default: an empty select shows it as the placeho
 
 ## Decisions
 
-All are recommendations. `Decided by` lines are added when the owner answers.
+Accepted by the owner on 2026-12-30, as recommended.
 
 ### D1. What the searchable select is built on
 
@@ -251,10 +251,12 @@ Several values, presets for ranges, date with time, a date type in `gato new mod
 - The Base UI combobox was not tried inside our dialog or with a phone keyboard at 360 px.
 - The 3 KB for our own calendar and the limit of 500 options are estimates.
 
-## Open questions
+## Questions, answered
 
-1. [open] May core take `react-day-picker` as a new dependency? Recommendation: yes, loaded only when a calendar opens. Our own grid would save about 18 KB and cost us the accessibility work.
-2. [open] Should the audit log and the workflow dialog lose the native date input in the same release? Recommendation: yes. It fixes the language and the page load while typing, and gives each component real users. People on phones lose the system date wheel.
-3. [open] Should a two-digit year be refused? Recommendation: yes, with an example in the error. If people type a lot of dates by hand, we can later accept it for due dates only.
-4. [open] Is one value enough for the first version of the select? Recommendation: yes. Base UI supports several values, so it can be added without changing the callers.
-5. [open] Is this in the 1.0 scope? Recommendation: yes, all six tasks. If time is short, ship T1 to T3 first, because they need no new dependency.
+The owner answered "yes" to all five recommendations on 2026-12-30.
+
+1. May core take `react-day-picker` as a new dependency? Recommendation: yes, loaded only when a calendar opens. Our own grid would save about 18 KB and cost us the accessibility work.
+2. Should the audit log and the workflow dialog lose the native date input in the same release? Recommendation: yes. It fixes the language and the page load while typing, and gives each component real users. People on phones lose the system date wheel.
+3. Should a two-digit year be refused? Recommendation: yes, with an example in the error. If people type a lot of dates by hand, we can later accept it for due dates only.
+4. Is one value enough for the first version of the select? Recommendation: yes. Base UI supports several values, so it can be added without changing the callers.
+5. Is this in the 1.0 scope? Recommendation: yes, all six tasks. If time is short, ship T1 to T3 first, because they need no new dependency.
