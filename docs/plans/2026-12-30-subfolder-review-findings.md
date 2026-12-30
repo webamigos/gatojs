@@ -22,7 +22,7 @@ Integration branch: none. One pull request, `fix/subfolder-ci-and-generate`. Ver
 2. **State path:** `./` in the revision path. It works at the root too.
 3. **Generate:** check the location first, as today, and render the root copies after the regions are written. Nothing else in the order changes. A problem that today stops `generate` before any write (a location mismatch) still does.
 4. **Subfolder:** write the state after the copies. The message order on the screen may change with it.
-5. **Hint:** `git -C "<project folder>" checkout -- .gato/state.json`, with the detected folder.
+5. **Hint:** `git -C '<project folder>' checkout -- .gato/state.json`, with the detected folder.
 6. **Docker:** a first job resolves the commit once; every checkout uses it, the `sha-` tag and the revision label come from it. Without `ref` the tags are the same as today: `sha-` and the first 7 characters.
 7. **Mutation task:** the generated config resolves the export: an object, a promise, or a function (also async), which is called with Vitest's config environment. Another kind of export stops with an error that names the config file.
 
@@ -50,6 +50,7 @@ Integration branch: none. One pull request, `fix/subfolder-ci-and-generate`. Ver
 - a project with `repositoryPath: "frontend"` whose module gets a new `ciSteps` step: after one `generate`, `../.github/workflows/gato-ci.yml` contains that step, and a second `generate` reports no change
 - the same for a removed step
 - a location mismatch still throws before any file changes
+- a `ciSteps` file that makes `ci.yml` invalid YAML: `generate` throws before it writes any file and `ci.yml` is unchanged; after the file is repaired the next `generate` succeeds
 
 **4. Subfolder**
 
@@ -58,7 +59,8 @@ Integration branch: none. One pull request, `fix/subfolder-ci-and-generate`. Ver
 
 **5. Hint**
 
-- a broken `<repo>/frontend/.gato/state.json`, session in `<repo>`: the reason contains `git -C "<repo>/frontend" checkout -- .gato/state.json` with the real path
+- a broken `<repo>/frontend/.gato/state.json`, session in `<repo>`: the reason contains `git -C '<repo>/frontend' checkout -- .gato/state.json` with the real path
+- the printed command works in a real shell for a folder name with a space, `$HOME`, `"`, `'` and backticks: the path is in single quotes, an apostrophe is `'\''`
 
 **6. Docker** (a structural test of the YAML)
 
@@ -72,6 +74,7 @@ Integration branch: none. One pull request, `fix/subfolder-ci-and-generate`. Ver
 - the function receives `{ command: "serve", mode: "test" }`
 - a base that exports `42` → the load fails with a message that contains the config's import path
 - a base with `projects` keeps the behavior of today
+- a base project `{ resolve: { alias: { "@": "/src" } }, test: { include: ["x"] } }` still has `resolve.alias["@"]` = `/src`
 
 ## Mutations to kill
 

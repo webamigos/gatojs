@@ -709,6 +709,21 @@ describe.each([
     },
   );
 
+  it("keeps the own keys of a project", async () => {
+    expect(
+      await load(
+        'export default { test: { projects: [{ resolve: { alias: { "@": "/src" } }, test: { include: ["x"] } }] } };',
+        ["x"],
+      ),
+    ).toEqual({
+      test: {
+        projects: [
+          { resolve: { alias: { "@": "/src" } }, test: { include: ["x"] } },
+        ],
+      },
+    });
+  });
+
   it.each([
     ["a number", "export default 42;"],
     ["a string", 'export default "x";'],

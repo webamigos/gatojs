@@ -377,6 +377,26 @@ describe("generate when the ciSteps of a module change", () => {
     expect(second.changed).toEqual([]);
   });
 
+  it("writes nothing when a step breaks the YAML of ci.yml and succeeds after the repair", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
+    await put(project, "ci/redis.yml", '- name: "Start Redis\n');
+    await setDemoCiSteps(project, "ci/redis.yml");
+    const before = await snapshotDir(repo, [".git"]);
+    expect(await errorOf(generate(project, { runGit: execGit }))).toContain(
+      "frontend/.github/workflows/ci.yml is not valid YAML: ",
+    );
+    expect(await text(project, ".github/workflows/ci.yml")).toBe(
+      CI_WITH_REGION,
+    );
+    expect(await snapshotDir(repo, [".git"])).toEqual(before);
+    await put(project, "ci/redis.yml", REDIS_STEPS);
+    await generate(project, { runGit: execGit });
+    expect(await text(repo, ".github/workflows/gato-ci.yml")).toContain(
+      "- name: Start Redis\n        run: docker compose up -d --wait redis\n",
+    );
+  });
+
   it("changes no file when the project moved", async () => {
     const { repo, project } = await projectIn("app", { recorded: "frontend" });
     await put(project, ".github/workflows/ci.yml", CI_WITH_REGION);
