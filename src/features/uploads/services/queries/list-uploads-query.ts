@@ -1,6 +1,5 @@
 import "server-only";
 
-import { can } from "@/shared/lib/auth/permissions";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import {
   rowsOfWindow,
@@ -9,18 +8,16 @@ import {
 } from "@/shared/lib/list/offset-window";
 import { prisma } from "@/shared/lib/prisma";
 import type { UploadList } from "../../contracts/upload-list.schemas";
+import { uploadScope } from "../upload-scope";
 
 export async function listUploadsQuery(
   window: OffsetWindow,
 ): Promise<UploadList> {
   const context = await requireModuleAccess("uploads");
-  const { organizationId, userId } = context;
-  const visibleFiles = can(context, "uploads.view-all")
-    ? {}
-    : { uploadedById: userId };
+  const { organizationId } = context;
   const rows = await prisma.upload.findMany({
     ...rowsOfWindow(window),
-    where: { organizationId, ...visibleFiles },
+    where: uploadScope.where(context, { organizationId }),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
       id: true,

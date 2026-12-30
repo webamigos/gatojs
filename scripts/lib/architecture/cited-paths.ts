@@ -32,6 +32,7 @@ const PATTERN_MARKERS = /[<*{]/;
 const OPTIONAL_COMPANION_FILES = new Set([
   "AGENTS.project.md",
   "api-routes.project.json",
+  "data-scope.project.json",
   "mutation-gate.project.json",
   "mutation-gate.json",
   "src/gato.messages.ts",
