@@ -301,10 +301,18 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     const actor = page.getByRole("combobox", {
       name: t("audit-logs.filter-user"),
     });
-    await expect(async () => {
+    await expect(page.locator("time").first()).not.toBeEmpty();
+    let actorFocused = false;
+    for (let presses = 0; presses < 40 && !actorFocused; presses += 1) {
       await page.keyboard.press("Tab");
-      await expect(actor).toBeFocused({ timeout: 100 });
-    }).toPass();
+      actorFocused = await actor.evaluate(
+        (input) => input === document.activeElement,
+      );
+    }
+    expect(
+      actorFocused,
+      "40 presses of Tab did not reach the Actor field",
+    ).toBe(true);
     await page.keyboard.type("Adm");
     await expect(page.getByText(t("common.select-searching"))).toBeHidden();
     await expect(page.getByRole("option")).toHaveText(["Admin"]);
