@@ -8,21 +8,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, type ColumnDef } from "@/components/ui/data-table";
 import { DataTableColumnVisibility } from "@/components/ui/data-table-column-visibility";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
 import { useColumnVisibility } from "@/components/ui/use-column-visibility";
 import { MAX_SEARCH_LENGTH } from "@/shared/lib/list/search-limit";
 import { clientModules } from "@/modules.client.generated";
 import { useListSorting } from "@/shared/hooks/use-list-sorting";
 import type { ModuleDef } from "@/shared/lib/modules/define-module";
+import { SearchableSelect } from "@/shared/components/fields/searchable-select";
 import { ListRegion } from "@/shared/components/list/list-region";
+import { fetchOptions } from "@/shared/lib/options/fetch-options";
+import type { SelectOption } from "@/shared/lib/options/select-option";
 import type { PaginatedResult } from "@/shared/types/common";
 import {
-  type AuditLogActorOption,
   type AuditLogFilters,
   type AuditLogRow,
 } from "../contracts/audit-log.types";
@@ -30,7 +26,6 @@ import { ACCOUNT_ONLY_AUDIT_ACTIONS } from "../contracts/account-audit-log.types
 import {
   ActionFilterField,
   DateRangeFilterFields,
-  FILTER_ALL,
   FilterField,
 } from "./audit-log-filter-fields";
 import { AuditLogPagination } from "./audit-log-pagination";
@@ -46,9 +41,10 @@ import { useAuditLogUrlParams } from "./use-audit-log-url-params";
 interface AuditLogViewProps {
   result: PaginatedResult<AuditLogRow>;
   filters: AuditLogFilters;
-  actors: AuditLogActorOption[];
+  selectedActor: SelectOption | null;
 }
 
+const searchActors = fetchOptions("/api/audit-logs/actors");
 const accountOnlyActions: readonly string[] = ACCOUNT_ONLY_AUDIT_ACTIONS;
 const registry: readonly ModuleDef[] = clientModules;
 const organizationActions = registry
@@ -104,7 +100,11 @@ function TextFilterField({
   );
 }
 
-export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
+export function AuditLogView({
+  result,
+  filters,
+  selectedActor,
+}: AuditLogViewProps) {
   const t = useTranslations("audit-logs");
   const tc = useTranslations("common");
   const { update, setFilter, clear, isPending } =
@@ -183,8 +183,6 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
     filters.to,
   );
 
-  const selectedActor = actors.find((actor) => actor.id === filters.userId);
-
   return (
     <div className="space-y-4">
       <Card>
@@ -210,32 +208,20 @@ export function AuditLogView({ result, filters, actors }: AuditLogViewProps) {
               value={filters.entityId}
               onCommit={(value) => setFilter("entityId", value)}
             />
-            {actors.length > 0 && (
-              <FilterField
-                label={t("filter-user")}
-                htmlFor="audit-log-user"
-                className="sm:w-[160px]"
-              >
-                <Select
-                  value={filters.userId ?? FILTER_ALL}
-                  onValueChange={(value) => setFilter("userId", value)}
-                >
-                  <SelectTrigger id="audit-log-user" className="w-full">
-                    <span className="min-w-0 truncate">
-                      {selectedActor?.name ?? t("all")}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
-                    <SelectItem value={FILTER_ALL}>{t("all")}</SelectItem>
-                    {actors.map((actor) => (
-                      <SelectItem key={actor.id} value={actor.id}>
-                        {actor.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            )}
+            <FilterField
+              label={t("filter-user")}
+              htmlFor="audit-log-user"
+              className="sm:w-[160px]"
+            >
+              <SearchableSelect
+                id="audit-log-user"
+                value={filters.userId ?? null}
+                onChange={(value) => setFilter("userId", value)}
+                search={searchActors}
+                selected={selectedActor}
+                placeholder={t("all")}
+              />
+            </FilterField>
             <DateRangeFilterFields
               from={filters.from}
               to={filters.to}

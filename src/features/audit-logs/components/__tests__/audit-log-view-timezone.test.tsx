@@ -77,7 +77,7 @@ function renderIn(timezone: string, createdAt = "2026-03-29T01:30:00Z") {
   return render(
     <TestIntlProvider locale="pl" messages={messages}>
       <TimezoneProvider timezone={timezone}>
-        <AuditLogView result={result} filters={FILTERS} actors={[]} />
+        <AuditLogView result={result} filters={FILTERS} selectedActor={null} />
       </TimezoneProvider>
     </TestIntlProvider>,
   );

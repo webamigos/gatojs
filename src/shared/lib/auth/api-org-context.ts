@@ -1,10 +1,13 @@
 import { headers } from "next/headers";
-import { isSuspended } from "@/shared/lib/auth/account-status";
+import { isSuspended } from "./account-status";
 import {
   getOrgContext,
   NoOrganizationError,
-} from "@/shared/lib/auth/org-context";
-import type { ApiOrgContextResult } from "../contracts/upload.types";
+  type OrgContext,
+} from "./org-context";
+
+export type ApiOrgContextResult =
+  { ok: true; context: OrgContext } | { ok: false; status: 401 | 403 };
 
 async function hasActiveSession(): Promise<boolean> {
   const { auth } = await import("@/shared/lib/auth");

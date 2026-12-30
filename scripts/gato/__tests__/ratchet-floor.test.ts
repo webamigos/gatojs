@@ -281,13 +281,13 @@ describe("readCurrentState", () => {
     expect(state.strykerBreak).toBe(75);
     expect(
       Object.values(state.allowedPerFile).reduce((sum, n) => sum + n, 0),
-    ).toBe(55);
-    expect(Object.keys(state.allowedPerFile)).toHaveLength(25);
+    ).toBe(57);
+    expect(Object.keys(state.allowedPerFile)).toHaveLength(27);
   });
 
   it("reads the critical prefixes including the ratchet directory", () => {
     const state = readCurrentState(".");
-    expect(state.critical).toHaveLength(53);
+    expect(state.critical).toHaveLength(54);
     expect(state.critical).toContain("src/shared/lib/archive/");
     expect(state.critical).toContain("src/features/numbering/");
     expect(state.critical).toContain("src/features/workflows/");
@@ -345,8 +345,8 @@ describe("ratchet floor of the repository", () => {
     expect(parsed.critical).toContain("scripts/gato/ratchet/");
     expect(
       Object.values(parsed.allowedPerFile).reduce((sum, n) => sum + n, 0),
-    ).toBe(58);
-    expect(Object.keys(parsed.allowedPerFile)).toHaveLength(27);
+    ).toBe(60);
+    expect(Object.keys(parsed.allowedPerFile)).toHaveLength(29);
     expect(parsed.legacyAllowlist).toHaveLength(48);
   });
 

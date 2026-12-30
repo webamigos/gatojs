@@ -10,7 +10,7 @@ import corePl from "@/app/messages/pl.json";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   SearchableSelect,
-  type SearchableSelectProps,
+  type SelectFromPageProps,
 } from "../searchable-select";
 
 type Locale = "en" | "pl";
@@ -43,7 +43,7 @@ function CountryField({
   value: initial,
   onChange,
   ...props
-}: Partial<SearchableSelectProps>) {
+}: Partial<SelectFromPageProps>) {
   const [value, setValue] = useState<string | null>(initial ?? null);
   return (
     <>
@@ -64,7 +64,7 @@ function CountryField({
 }
 
 function renderField(
-  props: Partial<SearchableSelectProps> = {},
+  props: Partial<SelectFromPageProps> = {},
   locale: Locale = "en",
 ) {
   const onChange = vi.fn();
@@ -488,7 +488,7 @@ describe("SearchableSelect: a value that changes later than the choice", () => {
     const onChange = vi.fn();
     const tree = (
       value: string | null,
-      options: SearchableSelectProps["options"] = COUNTRIES,
+      options: SelectFromPageProps["options"] = COUNTRIES,
     ) => (
       <Messages locale="en">
         <form aria-label="Address">
@@ -648,7 +648,7 @@ describe("SearchableSelect: a value that changes later than the choice", () => {
   describe("with a label handed in by the page", () => {
     function renderLabelledField() {
       const tree = (
-        page: Pick<SearchableSelectProps, "value" | "selected" | "options">,
+        page: Pick<SelectFromPageProps, "value" | "selected" | "options">,
       ) => (
         <Messages locale="en">
           <SearchableSelect

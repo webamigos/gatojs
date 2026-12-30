@@ -8,10 +8,8 @@ import { AuditLogView } from "@/features/audit-logs/components/audit-log-view";
 import { accountAuditLogFiltersSchema } from "@/features/audit-logs/contracts/account-audit-log.schemas";
 import { auditLogFiltersSchema } from "@/features/audit-logs/contracts/audit-log.schemas";
 import { listAccountAuditLogsQuery } from "@/features/audit-logs/services/queries/account-audit-log-queries";
-import {
-  listAuditLogActorsQuery,
-  listAuditLogsQuery,
-} from "@/features/audit-logs/services/queries/audit-log-queries";
+import { findAuditLogActorQuery } from "@/features/audit-logs/services/queries/audit-log-actor-queries";
+import { listAuditLogsQuery } from "@/features/audit-logs/services/queries/audit-log-queries";
 
 interface AuditLogPageProps {
   params: Promise<{ locale: string }>;
@@ -49,9 +47,10 @@ export default async function AuditLogPage({
     );
   }
 
-  const [result, actors] = await Promise.all([
+  const filters = auditLogFiltersSchema.parse(rawFilters);
+  const [result, selectedActor] = await Promise.all([
     listAuditLogsQuery(rawFilters),
-    listAuditLogActorsQuery(),
+    findAuditLogActorQuery(filters.userId),
   ]);
 
   return (
@@ -60,8 +59,8 @@ export default async function AuditLogPage({
       {canReadAccounts && <AuditLogTabs active="organization" />}
       <AuditLogView
         result={result}
-        filters={auditLogFiltersSchema.parse(rawFilters)}
-        actors={actors}
+        filters={filters}
+        selectedActor={selectedActor}
       />
     </div>
   );

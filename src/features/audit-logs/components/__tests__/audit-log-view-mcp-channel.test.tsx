@@ -66,7 +66,7 @@ function renderView(row: AuditLogRow, locale: "en" | "pl" = "en") {
           sortBy: "createdAt",
           sortDir: "desc",
         }}
-        actors={[]}
+        selectedActor={null}
       />
     </TestIntlProvider>,
   );

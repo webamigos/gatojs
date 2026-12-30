@@ -394,53 +394,451 @@ Gates: `npm run verify`; `npm run test:e2e` (`core-auth`, `impersonation`); `npm
 
 **Branch:** `feat/searchable-select-server` · Depends on: T2 · Status: todo
 
-Seams:
+Versions: `core` next free minor; `audit-logs` next minor, `requiresCore` = T3 core; `uploads` next patch, `requiresCore` = T3 core (not in the table of versions: it loses a helper that moves to core). No new dependency, no migration.
 
-- `src/shared/lib/options/option-page.ts`: `OPTIONS_LIMIT = 20`; `interface OptionPage { options: SelectOption[]; hasMore: boolean }`; `type SearchOptions = (query: string, signal: AbortSignal) => Promise<OptionPage>`; `toOptionPage(rows: readonly SelectOption[]): OptionPage` for the 21 rows a query reads.
-- `src/shared/lib/options/read-options-query.ts` (server): `readOptionsQuery(request: Request): string | undefined`, from the parameter `query`, through `textSchema` of `list-params.ts`.
-- `src/shared/lib/options/fetch-options.ts` (browser): `fetchOptions(path: string): SearchOptions`. It refuses a status other than 2xx, a redirect and a body of another shape.
-- `SearchableSelect`: `options` or `search`, never both, as a union of types. Search results are not filtered again in the browser (`filter={null}`). A `ComboboxStatus` part is added.
-- `src/app/api/audit-logs/actors/route.ts` (`GET`). `gato/modules/audit-logs.json` gets `src/app/api/audit-logs/**` in `files`. Order: `isModuleEnabled` or `404`, session or `401`, `checkModuleAccess("audit-logs")` or `403`, `readOptionsQuery`, then the query in `runInRequestOrganization`. `src/app/api/uploads/route.ts` with `readOrgContextForApi` is the model for the `401`; a module must not import it, so decide in the detailed plan whether that helper moves to core.
-- `listAuditLogActorsQuery` is replaced by a search with a limit, and by a query for the name of the actor in the URL. `AuditLogView` takes `selectedActor` instead of `actors`.
+### Settled here
 
-Main behaviors:
+| Question | Decision | Reason |
+| --- | --- | --- |
+| Does `readOrgContextForApi` move to core? | Yes, with its result type. `uploads` imports it from core and its own file goes | A module must not import another one, and two copies of a session check would drift apart |
+| Where is the logic of the search (delay, order, abort)? | In `src/shared/lib/options/option-search.ts`, without React | Stryker covers `src/shared/lib/**/*.ts`, but neither `src/shared/components` nor `src/shared/hooks` |
+| When is the older search aborted? | At the key that changes the text, not 250 ms later | Otherwise an answer to the older text can arrive during the delay |
+| What does Enter do while the list still shows options for an older text? | Nothing: no choice, no submit | The old options stay and `autoHighlight` marks the first one, so Enter would choose a wrong person |
+| What stays in the list after an error? | No options, only the message and the button | The old options belong to another text |
+| How does a keyboard user try again? | Enter in the field, besides the button | Focus stays in the input |
+| Which label wins in `search` mode? | `selected` or the option the person picked, never the results | A newer name in the results changes the chosen object, and Base UI then resets the text being typed (found in T2) |
+| What does the field show for an unknown id in the URL? | The id itself, as T2 does for an unknown action | The filter is active and can be cleared; the text is the same for an unknown id and for one of another organization |
+| Is the user filter hidden when there are no actors? | No, it is always shown | The page no longer knows whether there are any |
 
-1. Opening the list searches with `""` without a delay. Typing `a`, `an`, `ann` within 250 ms -> one more search, `ann`.
-2. The answer for `an` arrives after the answer for `ann` -> the list shows `ann`. The signal of the older search is aborted.
-3. 21 rows -> 20 options, `hasMore: true` and the text `Type more to narrow the list`. 20 rows -> `hasMore: false` and no text.
-4. Loading -> the old options stay, status `Searching…`. No rows -> `Nothing found`. An error -> `The list could not be loaded` and `Try again`, which repeats the same query. The chosen value stays.
-5. `readOptionsQuery`: `?query=%20ann%20` -> `"ann"`; no parameter, 201 characters or a null character -> `undefined`.
-6. Route: module off -> `404`; no session -> `401`; a member -> `403`; an admin -> `200`.
-7. Isolation (integration): organizations A and B, each with an actor named `Ann`. A search from A -> only A's actor. A URL with the id of B's actor -> no name, and nothing says that the actor exists. `%` finds only a name that has `%` in it.
+### Seams
 
-Mutations: the `organizationId` filter removed; `take: 21` changed to 20; the check of the answer's order removed; the module or role check removed; `containsText` removed.
+- `src/shared/lib/options/option-page.ts` (new):
+  - `export const OPTIONS_LIMIT = 20`
+  - `export const OPTIONS_TO_READ = 21`: the `take` of a query.
+  - `export interface OptionPage { options: SelectOption[]; hasMore: boolean }`
+  - `export type SearchOptions = (query: string, signal: AbortSignal) => Promise<OptionPage>`
+  - `export function toOptionPage(rows: readonly SelectOption[]): OptionPage`
+- `src/shared/lib/options/read-options-query.ts` (new, `import "server-only"`): `export function readOptionsQuery(request: Request): string | undefined`. The parameter `query` through `valueOrUndefined(textSchema, …)` from `list-params.ts`.
+- `src/shared/lib/options/fetch-options.ts` (new, for the browser, no `zod`): `export function fetchOptions(path: string): SearchOptions`. It calls `fetch(url, { signal, redirect: "error", headers: { Accept: "application/json" } })`.
+- `src/shared/lib/options/option-search.ts` (new, no React):
 
-Propose `src/shared/lib/options/` for the critical list in `mutation-gate.json`; a human adds it. Gates: as T2, plus `npm run test:integration` and the `gato-security-review` skill.
+  ```ts
+  export const SEARCH_DELAY_MS = 250;
+  export interface OptionSearchState {
+    phase: "searching" | "ready" | "failed";
+    options: readonly SelectOption[];
+    hasMore: boolean;
+  }
+  export interface OptionSearch {
+    state: () => OptionSearchState;
+    subscribe: (listener: () => void) => () => void;
+    open: (search: SearchOptions, text: string) => void;
+    type: (search: SearchOptions, text: string) => void;
+    retry: (search: SearchOptions) => void;
+    close: () => void;
+  }
+  export function createOptionSearch(): OptionSearch;
+  ```
+
+  `state()` returns the same object until something changes, so the component can use `useSyncExternalStore`. The component creates one per field and calls `close()` when it unmounts.
+- `src/shared/components/fields/searchable-select.tsx`: the props become a union. All other props of T2 stay.
+
+  ```ts
+  interface SearchableSelectBaseProps { /* the props of T2 without `options` */ }
+  export interface SelectFromPageProps extends SearchableSelectBaseProps {
+    options: readonly SelectOption[];
+    search?: undefined;
+  }
+  export interface SelectFromServerProps extends SearchableSelectBaseProps {
+    search: SearchOptions;
+    options?: undefined;
+  }
+  export type SearchableSelectProps = SelectFromPageProps | SelectFromServerProps;
+  ```
+
+- `src/components/ui/combobox.tsx`: adds and exports `ComboboxStatus` (`data-slot="combobox-status"`), styled as `ComboboxEmpty`.
+- `src/shared/lib/auth/api-org-context.ts` (moved from `src/features/uploads/services/api-org-context.ts`, behavior unchanged):
+  - `export type ApiOrgContextResult = { ok: true; context: OrgContext } | { ok: false; status: 401 | 403 }` (leaves `upload.types.ts`)
+  - `export async function readOrgContextForApi(): Promise<ApiOrgContextResult>`
+  - Importers to change: `src/app/api/uploads/route.ts`, `src/features/uploads/services/read-upload.ts`, `src/features/uploads/services/commands/create-upload.ts`.
+- `src/features/audit-logs/services/queries/audit-log-actor-queries.ts` (new, `import "server-only"`). Both functions call `requireModuleAccess("audit-logs")` first, because `server-entrypoints-guard.test.ts` requires a guard in every query:
+  - `export async function searchAuditLogActorsQuery(search: string | undefined): Promise<OptionPage>`. `prisma.user.findMany` with `where: { auditLogs: { some: { organizationId } }, name: containsText(search) }` (no `name` filter without `search`), `orderBy: [{ name: "asc" }, { id: "asc" }]`, `take: OPTIONS_TO_READ`, `select` of `id` and `name`; the option is `{ value: id, label: name }`.
+  - `export async function findAuditLogActorQuery(userId: string | undefined): Promise<SelectOption | null>`, with the same organization filter. `undefined` gives `null` without a query.
+- `listAuditLogActorsQuery` and `AuditLogActorOption` are deleted.
+- `src/app/api/audit-logs/actors/route.ts` (new): `export async function GET(request: Request): Promise<Response>`, `runtime = "nodejs"`. In this order:
+
+  | Step | Answer when it fails |
+  | --- | --- |
+  | `isModuleEnabled("audit-logs")` | `404`, no body |
+  | `readOrgContextForApi()` | `401` `{ "error": "unauthorized" }` without a session or for a suspended account; `403` `{ "error": "forbidden" }` without an active organization |
+  | `checkModuleAccess("audit-logs")` | `403` `{ "error": "forbidden" }` |
+  | `runInRequestOrganization(context, () => searchAuditLogActorsQuery(readOptionsQuery(request)))` | `200` with the `OptionPage` as JSON |
+
+  Every answer has `Cache-Control: private, no-store`, because the names are personal data. An error of the database is not caught.
+- `gato/modules/audit-logs.json`: `src/app/api/audit-logs/**` joins `files`.
+- `src/app/[locale]/(app)/audit-log/page.tsx`: parses the filters once and calls `findAuditLogActorQuery(filters.userId)` next to `listAuditLogsQuery`. The accounts tab calls neither.
+- `AuditLogView`: `selectedActor: SelectOption | null` replaces `actors`. The user filter is a `SearchableSelect` with `id="audit-log-user"`, `value={filters.userId ?? null}`, `selected={selectedActor}`, `placeholder={t("all")}`, `search={fetchOptions("/api/audit-logs/actors")}` (one function made outside the component) and `onChange={(value) => setFilter("userId", value)}`.
+- `audit-log-filter-fields.tsx` stops exporting `FILTER_ALL`: nothing in the module uses it any more. `use-list-url-params.ts` keeps it.
+- Messages in `common`: `select-searching`, `select-more`, `select-error`, `select-retry`, with the texts of the table.
+
+How the component uses them:
+
+- In `search` mode the root gets `items={state.options}` and `filter={null}`; the label comes from `chosenOption(current, [], labelled)`.
+- Opening calls `open`: with the typed text when typing opened the list, otherwise with `""`. The text of the chosen label is never a query.
+- Only a change by the person calls `type` (reason `input-change`), and only when the list is open. Clear in an open list calls `open` with `""`. Changes that Base UI makes itself (after a choice, on blur, on close) start nothing.
+- One `ComboboxStatus`, below the list and always mounted while the list is open, holds `Searching…`, `Type more to narrow the list` or the error. `ComboboxEmpty` has its text only when `phase` is `ready`; without this rule it says `Nothing found` before the first answer.
+- The `Try again` button is outside the status element and keeps the focus in the input (`onMouseDown` prevented, as Base UI does for Clear).
+- While the list is open and `phase` is not `ready`, Enter calls `preventDefault()` and `preventBaseUIHandler()`; in `failed` it also retries.
+- The input has `maxLength={MAX_SEARCH_LENGTH}` in `search` mode. The server ignores a longer text and would answer with the unfiltered first page.
+- With `options` nothing changes, and there is no `ComboboxStatus`.
+
+### Tests (`test-writer`)
+
+New:
+
+- `src/shared/lib/options/__tests__/{option-page,read-options-query,fetch-options,option-search}.test.ts`
+- `src/shared/components/fields/__tests__/searchable-select-search.test.tsx`
+- `src/app/api/audit-logs/actors/__tests__/route.test.ts` and `route.integration.test.ts` (model: `src/app/api/uploads/__tests__/route-request-scope.integration.test.ts`, with `requestTenantGuard: "error"`)
+- `src/features/audit-logs/services/queries/__tests__/audit-log-actor-queries.integration.test.ts`
+
+Existing tests that change:
+
+| File | Change |
+| --- | --- |
+| `src/shared/components/fields/__tests__/searchable-select.test.tsx` | types only: `Partial<SelectFromPageProps>`; every case stays |
+| `src/features/audit-logs/components/__tests__/audit-log-view-user-filter.test.tsx` | Behaviors 37 to 40 |
+| `audit-log-view-action-filter.test.tsx` (same folder) | `actors` prop; `getByRole("combobox")` needs `{ name: "Action" }`, since the user filter is now always there |
+| `audit-log-view.test.tsx`, `audit-log-view-{labels,mcp-channel,system-channel,timezone,impersonation}.test.tsx` | `actors={…}` becomes `selectedActor={null}` |
+| `src/app/[locale]/(app)/audit-log/__tests__/page.test.tsx` | mocks `audit-log-actor-queries` |
+| `src/features/audit-logs/services/queries/__tests__/audit-log-queries.integration.test.ts` | the five tests of `listAuditLogActorsQuery` move to the new file |
+| `src/features/uploads/services/__tests__/api-org-context.test.ts` | moves to `src/shared/lib/auth/__tests__/`, every case kept |
+| `src/app/api/uploads/__tests__/route.test.ts`, `route-module-disabled.test.ts`; `src/features/uploads/services/commands/__tests__/create-upload.test.ts`, `create-upload-event.test.ts`, `create-upload-module-disabled.test.ts` | the path of `api-org-context` |
+| `scripts/gato/__tests__/session-reads-are-shared.test.ts` | the path in `DIRECT_READERS` |
+| `scripts/gato/__tests__/tenant-guard-entrypoints.test.ts` | "exactly eight" becomes nine; `src/app/api/audit-logs/actors/route.ts#GET …` comes before the `uploads` routes |
+| `auth-customization-release`, `rbac-custom-roles-release`, `user-events-release` in `scripts/gato/__tests__/` | also the version of `uploads`; `user-events-release` also its `requiresCore` |
+| `e2e/core-auth.spec.ts` | Behavior 41 is added |
+
+Notes for the test writer: Base UI adds an invisible `\u2060` to the first text of a status element for 200 ms, so wait for exact texts with `findBy…`. `ComboboxStatus` and `ComboboxEmpty` both have `role="status"`: find the text, then check `closest('[role="status"]')`. In component tests give `search` as a `vi.fn()` and answer with `Promise.withResolvers()`; use fake timers with `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`.
+
+### Behaviors
+
+**`toOptionPage`**
+
+1. 21 rows with the values `1` to `21` -> `options` has 20 rows, the last is `20`; `hasMore: true`.
+2. 20 rows -> 20 options, `hasMore: false`. `[]` -> `{ options: [], hasMore: false }`. `OPTIONS_LIMIT` is `20`, `OPTIONS_TO_READ` is `21`.
+
+**`readOptionsQuery`**, for `http://localhost/api/x` with:
+
+3. `?query=%20ann%20` -> `"ann"`. `?query=50%25` -> `"50%"`. 200 letters `a` -> the same 200 letters.
+4. No parameter, `?query=`, `?query=%20`, 201 letters `a`, `?query=a%00b` and `?search=ann` -> `undefined`.
+
+**`fetchOptions`**, with a mocked `fetch`
+
+5. `fetchOptions("/api/x")("ann", signal)` -> one call of `/api/x?query=ann` with the same `signal` and `redirect: "error"`; the answer `{ options: [{ value: "1", label: "Ann" }], hasMore: false }` is returned as it is.
+6. `"Łódź & co"` -> `/api/x?query=%C5%81%C3%B3d%C5%BA+%26+co`. `""` -> `/api/x`. The path `/api/x?kind=a` with `"ann"` -> `/api/x?kind=a&query=ann`; with `""` -> `/api/x?kind=a`.
+7. Status 401, 403, 404 or 500 -> rejects with an `Error`, `Options request failed: 403` (the status of the answer), also when the body has the right shape.
+8. A 200 with `[]`, `null`, `{}`, `{ "options": [] }`, `{ "options": {}, "hasMore": false }`, `{ "options": [], "hasMore": "no" }`, `{ "options": [{ "value": 1, "label": "Ann" }], "hasMore": false }`, `{ "options": [{ "value": "1" }], "hasMore": false }` or `{ "options": [null], "hasMore": false }` -> rejects with `Options response has another shape`.
+9. A body that is not JSON, a network error and an aborted signal -> rejects.
+
+**`createOptionSearch`**, with fake timers. `ANN` is `{ value: "1", label: "Ann" }`, `ADA` is `{ value: "2", label: "Ada" }`.
+
+10. New -> `state()` is `{ phase: "ready", options: [], hasMore: false }`.
+11. `open(search, "")` -> `search` is called at once with `""` and a signal that is not aborted; `phase` `searching`, `options` `[]`. The answer `{ options: [ADA, ANN], hasMore: true }` -> `{ phase: "ready", options: [ADA, ANN], hasMore: true }`.
+12. After 11: `type("a")`, 100 ms, `type("an")`, 100 ms, `type("ann")` -> `phase` is `searching` from the first key and `options` stay `[ADA, ANN]`. 249 ms after the last key `search` has 1 call; at 250 ms it has 2, the second with `"ann"`.
+13. `type(" ann ")` -> searches `"ann"`. Then `type("ann ")` while `ann` is searched or answered -> no new search, no abort, the same `state()`.
+14. The search for `an` runs, then `type("ann")` -> the signal of `an` is aborted at once. The late answer for `an`, before or after the answer for `ann`, changes nothing; the answer for `ann` is shown. A late rejection for `an` does not give `failed`.
+15. A rejection of the newest search -> `{ phase: "failed", options: [], hasMore: false }`. `retry` -> at once one search with the same text, `phase` `searching`; its answer gives `ready`. After a failure of `ann`, `type("ann")` changes nothing, `type("an")` searches after 250 ms.
+16. `close()` while a search runs -> its signal is aborted and its answer is ignored; `options` stay as they are. `close()` during the delay -> no search follows.
+17. `open` after `close` -> `options` `[]` and `searching` at once.
+18. `subscribe` -> the listener is called when the state changes, and not after it is unsubscribed. Without a change `state()` returns the same object.
+
+**`SearchableSelect` with `search`**. Label: Person. Locale `en`, unless said.
+
+19. Rendered closed -> `search` is not called. A click -> one call with `""`, the status `Searching…` (`pl`: `Szukam…`), no `Nothing found`. After the answer `Ada`, `Ann` -> two options in this order, no status text.
+20. `value="1"`, `selected={{ value: "1", label: "Ann" }}`, click -> the query is `""`, not `Ann`; the input shows `Ann`; the option `Ann` has `aria-selected="true"`.
+21. Tab to the closed, empty field and type `a` -> the list opens with one search, `"a"`, without a delay and without a search for `""`. Typing `nn` within 250 ms -> one more search, `"ann"`.
+22. The answer to `xyz` is the option `Ann` -> `Ann` is shown: the browser does not filter again.
+23. `hasMore: true` -> `Type more to narrow the list` (`pl`: `Wpisz więcej, aby zawęzić listę`) after the options; `false` -> no such text. An answer without options -> `Nothing found`.
+24. A failed search -> `The list could not be loaded` (`pl`: `Nie udało się wczytać listy`) in an element with `role="status"`, a button `Try again` (`pl`: `Spróbuj ponownie`), no options, no `Nothing found`. The value of the field stays; `onChange` is not called.
+25. A click on `Try again` -> a search with the same text; the list stays open and the input keeps the focus. Enter in the input after a failure does the same and does not submit the form.
+26. With options for `""` on the screen: type `ann` and press Enter before the answer -> no `onChange`, no submit, the list stays open. After the answer `Ann`, Enter -> `onChange("1")` once, the input shows `Ann`. A second Enter submits the form once.
+27. A click on an old option while the status is `Searching…` -> that option is chosen.
+28. Click, the answer `Ada`, `Ann`, Arrow Down twice, Enter -> `onChange("1")`. After the choice no search starts.
+29. `value="1"` with `selected` Ann; open, the answer is `Ada`, `Ann`; close with Escape; open again, the answer is `Ann`, `Ada`; Enter -> `onChange` is never called with `"2"`, and the field shows `Ann`.
+30. `value="1"`, `selected` `Old name`; type `x` over the text; the answer has `{ value: "1", label: "New name" }` -> the input still shows `x`. Leaving the field -> `Old name`.
+31. After a choice from the results the next search does not contain the option -> the field still shows its label after it is left.
+32. The page renders again with a new `search` function while the list is open -> no new search. The next key uses the new function.
+33. Escape, Tab or a choice while a search runs -> its signal is aborted. Unmounting the field -> aborted too, and no search follows after a pending delay.
+34. `disabled` or `readOnly` -> click, typing and arrows call no `search`. Deleting the whole text of a closed field -> `onChange(null)`, no search. `Clear` in an open list -> `onChange(null)` and a search with `""`.
+35. The input has `maxlength="200"` with `search`, and no `maxlength` with `options`.
+
+**Route `GET /api/audit-logs/actors`** (unit; module registry, session and query mocked, the role rule not mocked)
+
+36. In this order, and the query is called only for `200`:
+
+| Request | Answer |
+| --- | --- |
+| module off, also without a session | `404`, empty body; the session is not read |
+| no session; a suspended account | `401`, `{ "error": "unauthorized" }`, no `Location` header |
+| a session without an active organization | `403`, `{ "error": "forbidden" }` |
+| role `member` | `403`, `{ "error": "forbidden" }` |
+| role `admin`, `owner`; a superadmin in service mode without a confirmation | `200` and the `OptionPage` |
+| `?query=%20ann%20` | the query gets `"ann"`; with 201 letters it gets `undefined` |
+| any of the above | `Cache-Control` is `private, no-store` |
+
+**Audit log page**
+
+37. Without a user in the URL -> the combobox `Actor` (`pl`: `Autor`) is empty with the placeholder `All` (`pl`: `Wszystkie`), also when the organization has no entries. With `selectedActor` `Alan Turing` -> the value `Alan Turing`.
+38. `userId` in the URL and `selectedActor={null}` -> the field shows the id, and there is a `Clear` button.
+39. With `page=3`, choosing `Ada Lovelace` with the id `01a27925-0900-7000-8000-000000000001` -> one navigation, to `userId=01a27925-0900-7000-8000-000000000001` without `page`. `Clear` -> one navigation without `userId` and `page`.
+40. Opening the list requests `/api/audit-logs/actors`; the page itself makes no such request before.
+41. Playwright, keyboard only, as the first administrator on `/audit-log`: Tab to the field `Actor`, type the first three letters of the own name, wait for the option, Enter -> the URL has `userId`, the field shows the name, the table has rows. After a reload the field shows the same name.
+
+**Queries on the database** (integration). Organizations A and B.
+
+42. A has an actor `Ann` and B has another actor `Ann`. A search for `ann` from A -> only the id of A's actor. The same through the route.
+43. `findAuditLogActorQuery` from A: the id of A's actor -> `{ value: id, label: "Ann" }`; the id of B's actor -> `null`; an id that does not exist -> `null`; a member of A without an entry -> `null`. `undefined` -> `null`, and `prisma.user` is not called.
+44. An actor with entries in A and B -> found from both, once each. Several entries of one person -> one option. An entry without a user -> nothing.
+45. Names `100% Ann`, `100 Ann`, `a_b`, `axb`: `%` -> only `100% Ann`; `_` -> only `a_b`. `ANN` finds `Ann`.
+46. 21 actors `Person 01` to `Person 21`, created in the reverse order -> 20 options, `Person 01` to `Person 20`, `hasMore: true`. With 20 actors -> `hasMore: false`. `undefined` lists all of them.
+47. A `member` -> both queries reject with `NEXT_NOT_FOUND`, and `prisma.user.findMany` is not called.
+
+### Mutations to kill
+
+By Stryker (`option-page.ts`, `read-options-query.ts`, `fetch-options.ts`, `option-search.ts`, `api-org-context.ts`, `audit-log-actor-queries.ts`, `route.ts`):
+
+- The `organizationId` filter removed from the search -> 42; from the name of the actor -> 43.
+- `take` 20 instead of 21, `>` turned into `>=` -> 1, 2 and 46.
+- `containsText` replaced by a plain `contains` -> 45. The second key of `orderBy` removed -> two actors with one name must come in the order of their ids (add to 46).
+- The module check removed or moved after the session -> 36. The session check removed (a redirect instead of `401`) -> 36. `checkModuleAccess` removed -> 36 (`member`).
+- `runInRequestOrganization` removed -> `tenant-guard-entrypoints` and 42 with `requestTenantGuard: "error"`.
+- `redirect: "error"` removed -> 5. The status check removed -> 7. Any part of the shape check removed -> 8.
+- The abort at a new key removed, or the check that an answer belongs to the newest search removed -> 14. The timer not cleared -> 12 and 16. 250 changed -> 12.
+- The comparison with the current text removed -> 13. The options emptied at a new key -> 12, kept after a failure -> 15.
+
+By hand, `searchable-select.tsx` and `audit-log-view.tsx`:
+
+- `filter={null}` removed -> 22. The Enter rule removed -> 26. `Nothing found` without the `ready` check -> 19 and 24.
+- The label taken from the results -> 30. The chosen label used as the query -> 20.
+- A search started for changes that Base UI makes itself -> 28. `close()` not called on unmount -> 33.
+- `selected` not passed by `AuditLogView` -> 37.
+
+`src/shared/lib/options/` joins the critical list in `mutation-gate.json` with two `allowed` entries (approved on 2026-12-30). `src/shared/lib/auth/` and `src/features/audit-logs/services/` are on it already, so the moved helper and the new queries allow no survivor.
+
+Gates: `npm run verify`; `npm run test:integration` with this worktree's own `INTEGRATION_DATABASE_URL` and `INTEGRATION_REDIS_URL`; `npm run test:e2e` (`core-auth`); `npm run test:mutation:task` on the seven files above, and the list by hand; `npm run test:mutation:gate`; the `gato-code-review` and `gato-security-review` skills; `gato-ui-screenshots`: `/en/audit-log` with the user list searching, with `Type more…`, with nothing found and with the error, light and dark, desktop and 360 px. Try once with a screen reader that `Searching…` and the error are read, or say in the pull request that nobody did.
+
+Known cost, not part of this task: React's `cache` is not expected to work in a route handler, so one search reads the session about four times (`readOrgContextForApi` twice, `checkModuleAccess`, the guard of the query). Measure it once with the dev console and write the number in the pull request.
 
 ## T4. `Calendar` and `DayField`
 
 **Branch:** `feat/day-field` · Depends on: T1 · Status: todo
 
-Seams:
+Versions: `core` next free minor; `workflows` next minor, `requiresCore` = T4 core. New dependency: `react-day-picker` `^10.0.3` in `package.json`, `package-lock.json` and `gato/modules/core.json`. It brings `@date-fns/tz` `^1.5.0` and uses `date-fns` `^4.1.0`, which we have. Rebase before the install, because a dependency update is open for the same files.
 
-- `react-day-picker` in `package.json`, `package-lock.json` and `gato/modules/core.json`. Version 10.0.3 depends on `date-fns` `^4.1.0` and `@date-fns/tz` `^1.5.0`; React `>=16.8` is a peer. A dependency update is open for the same files, so rebase before the install.
-- `src/components/ui/calendar.tsx`: the shadcn file with our tokens. Month names, weekdays and day labels come from `Intl` through `formatters` and `labels`; no locale file of the library. Loaded with a dynamic import when a calendar opens for the first time.
-- `src/shared/lib/timezone/first-weekday.ts`: `firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6`, from `Intl.Locale.getWeekInfo()`, otherwise Monday.
-- `src/shared/components/fields/day-field.tsx`: `DayField` with `id`, `name`, `value: string`, `onChange: (value: string) => void`, `onBlur`, `min`, `max`, `disabled`, `readOnly`, `className`, `ref` and the `aria-*` props of T2.
-- `workflows`: `DateControl` in `transition-fields.tsx` uses `DayField` in a `Controller`; `isHalfTyped` goes. `isWithinLimits` in `field-values.ts` must check `isCalendarDay` for a date, because the typed text now arrives unchanged. `FIRST_YEAR` stays.
+### Settled here
 
-Main behaviors:
+| Question | Decision | Reason |
+| --- | --- | --- |
+| How does a day become a `Date` without moving? | `dayToDateColumn` in, `dateColumnToDay` out, `timeZone="UTC"` on `DayPicker` | With that prop the library computes and compares in UTC. Its `TZDate` ends with `+00:00` instead of `Z`, and `dateColumnToDay` reads only the first ten characters |
+| Who knows about `Date`? | Only `components/ui/calendar.tsx`; its props are texts | The spec wants a later change of the library to touch this file only |
+| A click on the chosen day | Keeps it and closes the calendar | Without `required` the library **clears** the value there |
+| Short weekday names | One letter (`narrow`), with the full name as the label | `niedz.` or the Thai and Arabic names do not fit in 32 px |
+| Numbers in the grid | `Intl.NumberFormat`, not the `day` of a date format | `Intl.DateTimeFormat("ja", { day: "numeric" })` gives `4日` |
+| First and last month | `0100-01` and `9999-12`, or the months of `min` and `max` | Outside of them `isCalendarDay` is false and the conversion throws |
+| Focus when the calendar opens | `initialFocus={false}` on the popup, `autoFocus` on the calendar | By default the popover focuses its first button, `Previous month` |
+| The code of the calendar does not load (offline, new release) | The popup says `Connection error. Please try again.` (existing key `errors.connection`); typing still works | `React.lazy` would throw into the page's error boundary, so the field loads it with a plain `import()` and keeps the error itself |
+| When does typing call `onChange`? | Only on blur and Enter, and only when the value changes | A list filter must not load a page at every key |
+| Does Enter still submit the form? | Yes, after the value is given | A native date field does the same |
+| The page is slow to give the new `value` back | The field shows the last value it gave until `value` changes, as T2 does | T5 needs it: a filter in the URL is late |
+| What is the example in `day-invalid`? | December 31 of the current year in the typed form | 31 can only be a day, so the order is clear |
 
-1. `pl`: typing `4.3.2026` and leaving the field -> `onChange("2026-03-04")`, the field shows `04.03.2026`. Enter does the same.
-2. `4.3.26` -> `onChange("4.3.26")`, the text stays. The page shows `Wpisz datę, na przykład …` with an example from `formatTypedDay`. An empty field -> `""`.
-3. A half-typed date in a workflow transition -> `Check this value`; an empty required one -> `This field is required`. Nothing is sent.
-4. Focus does not open the calendar; the button does. Enter on a day -> chosen, closed, focus back on the button.
-5. In a browser in `Pacific/Kiritimati` and in `America/New_York`: a click on March 4 -> `"2026-03-04"` (Playwright, `timezoneId`).
-6. "Today" is today in the organization's zone (`useTimezone()`), also when the browser already has the next day.
-7. The label of a day in `en` is `Wednesday, March 4, 2026`. The week starts on Monday in `pl` and on Sunday in `en`.
-8. No request for the calendar's code before the first opening. No content security policy error in the console.
+### Seams
 
-Mutations: local time instead of UTC when a day becomes a `Date`; the browser's day as today; the typed text dropped when it is not valid; `min` or `max` ignored. Gates: as T2, with the workflow transition screens.
+- `src/shared/lib/timezone/first-weekday.ts` (new): `export function firstWeekday(locale: string): 0 | 1 | 2 | 3 | 4 | 5 | 6`; 0 is Sunday. From `getWeekInfo().firstDay` (1 to 7), otherwise `1`. TypeScript 5.9 has no type for it, so the file declares the one it needs.
+- `src/shared/lib/timezone/calendar-texts.ts` (new). All use the Gregorian calendar, UTC and the digits of the locale; an invalid day throws `RangeError`, as in T1:
+  - `export function fullDayText(day: string, locale: string): string` (`dateStyle: "full"`)
+  - `export function monthText(day: string, locale: string): string` (`month: "long"`, `year: "numeric"`)
+  - `export function weekdayText(day: string, locale: string, style: "long" | "narrow"): string`
+  - `export function dayNumberText(day: string, locale: string): string`
+- `src/shared/lib/timezone/typed-day.ts`, added to it:
+  - `export function shownDay(value: string, locale: string): string`: `formatTypedDay` for a real day, any other text unchanged.
+  - `export function enteredDay(text: string, locale: string): string`: the day for a readable text, `""` for an empty text or spaces only, any other text unchanged.
+  - `export function typedDayExample(today: string, locale: string): string`
+- `src/shared/lib/timezone/index.ts`: exports all of the above.
+- `src/components/ui/calendar.tsx` (new, `"use client"`), from the shadcn `base-nova` file. Changes against it: `cn` from `@/shared/lib/utils`, icons from `lucide-react`, no `cn-*` helper classes, no `rtl:` classes, no `data-day` on the button (the cell has it as `YYYY-MM-DD`), no month dropdowns, no week numbers. It does not import the library's stylesheet.
+
+  ```ts
+  export interface CalendarProps {
+    value: string | null;
+    today: string;
+    locale: string;
+    min?: string;
+    max?: string;
+    previousMonthLabel: string;
+    nextMonthLabel: string;
+    onChoose: (day: string) => void;
+    autoFocus?: boolean;
+    className?: string;
+  }
+  export function Calendar(props: CalendarProps): JSX.Element;
+  ```
+
+  `DayPicker` gets `mode="single"`, `required`, `timeZone="UTC"`, `lang={locale}` (its default is `en-US`, and a screen reader would read Polish days in English), `weekStartsOn`, `showOutsideDays`, `defaultMonth` = the value or today, `today`, `startMonth`, `endMonth`, `disabled` from `min` and `max`, all texts through `formatters` (`formatCaption`, `formatWeekdayName`, `formatDay`) and `labels` (`labelGrid`, `labelWeekday`, `labelDayButton`, `labelPrevious`, `labelNext`). The day button has `aria-current="date"` for today.
+- `src/shared/components/fields/day-field.tsx` (new, `"use client"`):
+
+  ```ts
+  export interface DayFieldProps {
+    id?: string;
+    name?: string;
+    value: string;
+    onChange: (value: string) => void;
+    onBlur?: () => void;
+    min?: string;
+    max?: string;
+    disabled?: boolean;
+    readOnly?: boolean;
+    className?: string;
+    ref?: Ref<HTMLInputElement>;
+    "aria-label"?: string;
+    "aria-required"?: boolean;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+  }
+  export function DayField(props: DayFieldProps): JSX.Element;
+  ```
+
+- `src/features/workflows/components/transition-fields.tsx`: `DateControl` is a `Controller` with `DayField`, as `ChoiceControl`; `ref` and `onBlur` are passed on. `isHalfTyped` and `LAST_DAY` go.
+- `src/features/workflows/components/field-values.ts`: for a date `isWithinLimits` is `isCalendarDay(text) && text >= FIRST_YEAR`. `FIRST_YEAR` stays.
+
+How `DayField` works:
+
+- `InputGroup` with `InputGroupInput` (`type="text"`, `autoComplete="off"`) and, in an `InputGroupAddon`, a calendar button that is the trigger of our `Popover`. The button is in the tab order after the input. Focus alone opens nothing.
+- `id`, `ref` and the `aria-*` props go on the input. `onBlur` is called when the focus leaves the input, after `onChange`.
+- With `name` there is a hidden input with the given value: the day or the typed text, never the shown form. With `disabled` it is disabled.
+- With `readOnly` there is no calendar button and the text cannot be changed. With `disabled` both are disabled.
+- A change of `value` to another value than the last given one replaces the shown text, also while the person types. A late `value` equal to the last given one does not.
+- `min` and `max` disable days in the calendar and never refuse a typed day. A `min` or `max` that is not a real day is ignored.
+- The popup has `role="dialog"` from Base UI and needs a name: new key `day-calendar`.
+- `today` is `calendarDayInTimeZone(new Date(), useTimezone())`, read when the calendar opens.
+- On touch screens the field and its button are 40 px high, and so are the days; with a mouse 32 px. The input has 16 px text on a phone.
+
+Messages in `common`: the four `day-*` keys of T4 in the table, and one that the table lacks:
+
+| Key | en | pl | Task |
+| --- | --- | --- | --- |
+| `day-calendar` | Calendar | Kalendarz | T4 |
+
+`DayField` draws no error; the page does. A workflow transition shows `day-invalid` with the example for a text that is not a day (decided on 2026-12-30), and keeps `Check this value` for a real day before `FIRST_YEAR`. `fieldProblem` returns the key `day-invalid`, and the component adds the example from `typedDayExample(today, locale)`, with today in the organization's zone.
+
+### Tests (`test-writer`)
+
+New: `src/shared/lib/timezone/__tests__/{first-weekday,calendar-texts,shown-and-entered-day}.test.ts`, `src/components/ui/__tests__/calendar.test.tsx`, `src/shared/components/fields/__tests__/day-field.test.tsx`, `day-field-load-error.test.tsx` (its own file, because it mocks `@/components/ui/calendar`).
+
+Existing tests that change:
+
+| File | Change |
+| --- | --- |
+| `src/features/workflows/components/__tests__/transition-fields.test.tsx` | `type` is `text`, not `date`; "does not let a year have more than four digits" becomes Behavior 40; "a date that is only half typed" becomes Behavior 39, without the fake `validity`; `toHaveValue("2027-03-05")` becomes `03/05/2027` (after a refusal, a lost connection, a cancelled confirmation, a change of the page, and Escape while saving); "goes through the fields in their order" has the button `Open the calendar` after `Payment date` |
+| `transition-dialog-guards.test.tsx` (same folder) | `toHaveValue("2027-03-05")` becomes `03/05/2027` in "keeps the dialog and the values". The tests of the year 1000 and of `readonly` stay |
+| `field-values.test.ts` (same folder) | cases of Behavior 41 are added |
+| `e2e/gato/requests.spec.ts` | `toHaveValue("2027-03-05")` becomes `03/05/2027`; Behaviors 42 to 44 are added |
+| Release pins of the `core` version in `scripts/gato/__tests__/` | next number |
+
+`transition-fields-fixture.ts` stays: `control()` finds the input by its label and `fillPayment` types `2027-03-05`, which every locale reads. The payload in every test stays `2027-03-05`.
+
+Notes for the test writer: use `TestIntlProvider` and `TimezoneProvider`, and `focusLikeABrowser` for focus. Fix the clock with `vi.useFakeTimers({ toFake: ["Date"], now })`. The calendar loads after the click, so wait with `findByRole("grid")`. A cell is `role="gridcell"` and has `data-day="2026-03-04"` and `aria-selected`; the button in it has the full name of the day.
+
+### Behaviors
+
+**`firstWeekday`**
+
+1. `en` `0`, `pl` `1`, `en-GB` `1`, `de` `1`, `pt-BR` `0`, `ja` `0`, `he` `0`, `ar` `6`, `fa` `6`.
+2. Without `Intl.Locale.prototype.getWeekInfo` (removed for the test) -> `1` for `en` and `pl`.
+
+**`calendar-texts`** for `"2026-03-04"`
+
+3. `fullDayText`: `en` `Wednesday, March 4, 2026`; `pl` `środa, 4 marca 2026`; `de` `Mittwoch, 4. März 2026`; `th` contains `2026` and not `2569`.
+4. `monthText`: `en` `March 2026`; `pl` `marzec 2026`; `de` `März 2026`; `ja` `2026年3月`. `"9999-12-31"`, `en` -> `December 9999`.
+5. `weekdayText`: `en` `Wednesday` and `W`; `pl` `środa` and `Ś`.
+6. `dayNumberText`: `en` `4`; `ja` `4`; `fa` `۴`. `"2026-03-14"`, `fa` -> `۱۴`.
+7. With `process.env.TZ` set to `America/New_York` and to `Pacific/Kiritimati` -> 3 to 5 give the same texts. `"2026-02-30"` -> all four throw `RangeError`, `Invalid calendar day: 2026-02-30`.
+
+**`shownDay`, `enteredDay`, `typedDayExample`**
+
+8. `shownDay`: `"2026-03-04"` -> `pl` `04.03.2026`, `en` `03/04/2026`. `"4.3.26"` -> `4.3.26`, `"2026-02-30"` -> `2026-02-30`, `""` -> `""`.
+9. `enteredDay` in `pl`: `"4.3.2026"` -> `2026-03-04`; `""` and `"  "` -> `""`; `"4.3.26"` -> `4.3.26`; `" 31.02.2026 "` -> the same text with its spaces. `"3/4/2026"` -> `en` `2026-03-04`, `en-GB` `2026-04-03`.
+10. `typedDayExample("2027-03-05", …)` -> `pl` `31.12.2027`; `en` `12/31/2027`; `sv` `2027-12-31`.
+
+**`Calendar`** with `value="2026-03-04"`, `today="2026-03-10"`
+
+11. `en` -> a grid named `March 2026`; the column headers have the text `S M T W T F S` and the names `Sunday` to `Saturday`; the first cell is `2026-03-01`. `pl` -> `marzec 2026`, `P W Ś C P S N`, `poniedziałek` to `niedziela`, the first cell `2026-02-23`. The root has `lang` `en` or `pl`.
+12. Only the cell `2026-03-04` has `aria-selected="true"`. Only the button `Tuesday, March 10, 2026` has `aria-current="date"`. No name contains `Today` or `selected`.
+13. A click on `Thursday, March 5, 2026` -> `onChoose("2026-03-05")` once. A click on the chosen day -> `onChoose("2026-03-04")`. A click on `Saturday, April 4, 2026`, a day of the next month -> `onChoose("2026-04-04")`.
+14. With `TZ` `Pacific/Kiritimati`, `America/New_York` and `UTC` -> 12 and 13 give the same results.
+15. From March 4, one key each, and the focus is on: Arrow Right `Thursday, March 5, 2026`; Arrow Down `Wednesday, March 11, 2026`; Page Down `Saturday, April 4, 2026`; Page Up `Wednesday, February 4, 2026`; Shift and Page Down `Thursday, March 4, 2027`; Shift and Page Up `Tuesday, March 4, 2025`; Home `Sunday, March 1, 2026` in `en`, `poniedziałek, 2 marca 2026` in `pl`; End `Saturday, March 7, 2026` in `en`, `niedziela, 8 marca 2026` in `pl`. Page Down from January 31, 2026 -> `Saturday, February 28, 2026`. None of these calls `onChoose`; then Enter or Space does, once.
+16. The button `nextMonthLabel` -> the grid `April 2026`; the focus stays on the button; the text `April 2026` is in an element with `role="status"`; `onChoose` is not called. `previousMonthLabel` -> `February 2026`.
+17. `min="2026-03-03"`, `max="2026-03-20"` -> the buttons of March 2 and 21 are disabled, those of 3 and 20 are not; a click on March 2 does nothing; both month buttons have `aria-disabled="true"`. Arrow Left from March 3 leaves the focus on March 3.
+18. `value={null}` -> the month of `today` and the focus on it with `autoFocus`; no selected cell. `value={null}`, `min="2026-05-01"` -> `May 2026`.
+19. `value="9999-12-31"` -> the button for the next month has `aria-disabled="true"`, and nothing throws.
+
+**`DayField`: typing.** Label: Due date. Zone `Europe/Warsaw`.
+
+20. `value="2026-03-04"` -> the input shows `03/04/2026` in `en` and `04.03.2026` in `pl`; with `name="due"`, `FormData` has `due` = `2026-03-04`. The same input text with `renderToString`.
+21. `pl`, empty: typing `4.3.2026` -> no `onChange`. Leaving the field -> `onChange("2026-03-04")` once, then `onBlur`; the input shows `04.03.2026`. Entering and leaving again -> no second `onChange`.
+22. The same with Enter -> `onChange("2026-03-04")` once and the form is submitted once; at that moment `FormData` has `due` = `2026-03-04`.
+23. `2026-03-04` typed in `en` -> `03/04/2026`. `3/4/2026` -> `2026-03-04` in `en`, `2026-04-03` in `en-GB`.
+24. `pl`, `4.3.26`, leaving -> `onChange("4.3.26")`, the text stays `4.3.26`, `FormData` has `4.3.26`. A page around it that checks `calendarDaySchema` shows `Wpisz datę, na przykład 31.12.2026`; in `en` `Enter a date such as 12/31/2026` (clock in 2026). `31.02.2026` -> given back unchanged, never March 3.
+25. Deleting the whole text of a chosen day and leaving -> `onChange("")` once; `due` = `""`. Only spaces in an empty field -> no `onChange`, and the field becomes empty.
+26. `value` stays `""` after `onChange("2026-03-04")` -> the field shows `03/04/2026`; then `value` becomes `"2026-03-04"` -> no second `onChange`. Typing `x` before that late `value` arrives -> the typed text stays.
+27. The page sets another `value`, `"2026-05-06"`, while `3/4` is typed -> `05/06/2026`; leaving -> no `onChange`.
+28. `max="2026-03-10"`, typing `3/20/2026` -> `onChange("2026-03-20")`.
+29. `id`, `aria-label`, `aria-required`, `aria-invalid`, `aria-describedby` and `ref` reach the input. In a `Controller` with a required rule, submitting the empty field moves the focus to the input.
+
+**`DayField`: the calendar**
+
+30. Focus or a click in the input -> no dialog. The next Tab -> the button `Open the calendar` (`pl`: `Otwórz kalendarz`), with `aria-haspopup="dialog"` and `aria-expanded="false"`. Enter on it -> a dialog `Calendar` (`pl`: `Kalendarz`) with the buttons `Previous month` and `Next month` (`pl`: `Poprzedni miesiąc`, `Następny miesiąc`), and the focus is on the chosen day.
+31. Enter on `Thursday, March 5, 2026` -> `onChange("2026-03-05")` once, the calendar closes, the input shows `03/05/2026`, the focus is on `Open the calendar`; the form is not submitted. The chosen day again -> it closes, no `onChange`.
+32. Escape in the calendar -> it closes, no `onChange`, the focus is on the button. Inside our `Dialog` the dialog stays; the next Escape closes it.
+33. Typing `4.3.2026` in `pl` and clicking the calendar button -> `onChange("2026-03-04")` first; the calendar shows `marzec 2026` with that day chosen. With `4.3.26` -> the month of today, no chosen day, and the text stays.
+34. The clock at `2026-03-04T12:00:00Z`, `TZ=Pacific/Kiritimati` (March 5 there), the organization in `America/New_York` -> today is `Wednesday, March 4, 2026`. At `2026-03-04T23:30:00Z`, `TZ=America/New_York`, the organization in `Asia/Tokyo` -> `Thursday, March 5, 2026`.
+35. `min` and `max` disable days as in 17. `min="4.3.26"` -> no disabled day, no error.
+36. `readOnly` -> typing changes nothing, no calendar button, `due` is in `FormData`. `disabled` -> the input and the button are disabled, `due` is not in `FormData`.
+37. The import of the calendar fails -> the dialog shows `Connection error. Please try again.` in an element with `role="alert"`; the page stays; Escape closes it; typing a date still works.
+
+**Workflow transitions** (`en`)
+
+38. The payment date typed as `3/5/2027` and as `2027-03-05` -> `values.paidOn` is `2027-03-05`. Chosen in the calendar -> the same. An empty optional date -> no key.
+39. `3/5/27` in an optional and in a required date -> `Enter a date such as 12/31/2027` at the field (clock in 2027), no `This field is required`, the text stays, `action` is not called. After correcting it to `3/5/2027` the action gets `2027-03-05`. An empty required date -> `This field is required`, and the focus is on the input.
+40. `3/5/20270` -> `Enter a date such as 12/31/2027`. `0999-12-31` -> `Check this value`; `1000-01-01` -> sent.
+41. `fieldProblem` for an optional date in `en`: `"2027-02-30"`, `"3/5/27"`, `"zzzz"`, `"2027"` -> `"day-invalid"`; `"0999-12-31"` -> `"field-invalid"`; `"1000-01-01"` and `"2027-03-05"` -> `undefined`. A required date with `"  "` -> `"field-required"`.
+
+**End to end** (`e2e/gato/requests.spec.ts`)
+
+42. Contexts with `timezoneId` `Pacific/Kiritimati` and `America/New_York`: type `2026-03-04` in the payment date, open the calendar, click `Wednesday, March 4, 2026` -> `03/04/2026`; then `Thursday, March 5, 2026` -> `03/05/2026`. The first one saves the payment -> the history says `Payment date: Mar 5, 2026`.
+43. By keyboard only: Tab to the calendar button, Enter, Arrow Right, Enter -> the next day is in the field and the focus is on the button.
+44. No JavaScript response before the first opening contains `rdp-` (the class names of the library), and one after it does. The console has no `Content Security Policy` message. At 360 px the whole calendar is inside the screen.
+
+### Mutations to kill
+
+By Stryker:
+
+- `% 7` or the fallback changed in `firstWeekday` -> 1 and 2.
+- `timeZone: "UTC"` removed in `calendar-texts.ts` -> 7; `calendar: "gregory"` removed -> 3 (`th`).
+- The check of a real day removed in `shownDay` -> 8. `trim` removed, or the text trimmed when it is given back, in `enteredDay` -> 9.
+- `isCalendarDay` removed in `isWithinLimits` -> 41 (`zzzz`, `2027-02-30`); `FIRST_YEAR` removed -> 40 and 41. (`src/features/workflows/components` is not in Stryker's `mutate`, so do this one by hand.)
+
+By hand, `calendar.tsx`, `day-field.tsx` and `transition-fields.tsx`:
+
+- `timeZone="UTC"` removed, or the day built from local parts -> 14 and 42.
+- `required` removed -> 13 and 31 (the chosen day is cleared). `lang` removed -> 11. `labelDayButton` removed -> 12.
+- `today` from the browser's day -> 34. `min`, `max` or a boundary off by one -> 17. `endMonth` removed -> 19.
+- An invalid text dropped -> 24. `onChange` at every key -> 21. The comparison with the last value removed -> 21 and 26. Enter ignored -> 22.
+- `initialFocus={false}` removed -> 30. The hidden input holds the shown form -> 20.
+- `ref` not passed by `DateControl` -> 39.
+
+`src/shared/lib/timezone/` and `src/features/workflows/` are on the critical list: no survivor without an `allowed` entry, and only a human adds one.
+
+Gates: `npm run verify`; `npm run test:integration` for `workflows`; the GatoJS e2e run that has `requests.spec.ts`, and `csp.spec.ts`; `npm run test:mutation:task -- src/shared/lib/timezone/first-weekday.ts,src/shared/lib/timezone/calendar-texts.ts,src/shared/lib/timezone/typed-day.ts` and the list by hand; `npm run test:mutation:gate`; the `gato-code-review` skill; `gato-ui-screenshots`: the payment dialog with the field empty, chosen and wrong, and with the open calendar, light and dark, desktop and 360 px. Check in the screenshots that today and the chosen day differ by more than colour. Read a day and a month change once with a screen reader, or say in the pull request that nobody did.
 
 ## T5. `DayRangeField`
 

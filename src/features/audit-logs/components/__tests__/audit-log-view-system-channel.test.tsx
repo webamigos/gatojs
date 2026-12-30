@@ -74,11 +74,7 @@ function renderView(rows: AuditLogRow[]) {
   };
   return render(
     <TestIntlProvider locale="en" messages={messages}>
-      <AuditLogView
-        result={result}
-        filters={FILTERS}
-        actors={[{ id: "u1", name: "Jan Kowalski" }]}
-      />
+      <AuditLogView result={result} filters={FILTERS} selectedActor={null} />
     </TestIntlProvider>,
   );
 }

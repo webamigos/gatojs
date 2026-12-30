@@ -18,7 +18,7 @@ const {
 }));
 
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
-vi.mock("../../api-org-context", () => ({
+vi.mock("@/shared/lib/auth/api-org-context", () => ({
   readOrgContextForApi: mockReadOrgContext,
 }));
 vi.mock("@/shared/lib/prisma", () => ({

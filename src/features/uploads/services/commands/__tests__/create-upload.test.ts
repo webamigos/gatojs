@@ -127,7 +127,7 @@ vi.mock("@/server-registry.generated", async () => ({
 }));
 
 import { createUpload } from "../create-upload";
-import { readOrgContextForApi as readFromModule } from "../../api-org-context";
+import { readOrgContextForApi as readFromModule } from "@/shared/lib/auth/api-org-context";
 
 async function makePng(width = 40, height = 30): Promise<Uint8Array> {
   return new Uint8Array(

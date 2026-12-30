@@ -1,5 +1,3 @@
-import type { OrgContext } from "@/shared/lib/auth/org-context";
-
 export interface UploadResponse {
   id: string;
   url: string;
@@ -7,9 +5,6 @@ export interface UploadResponse {
   mimeType: string;
   size: number;
 }
-
-export type ApiOrgContextResult =
-  { ok: true; context: OrgContext } | { ok: false; status: 401 | 403 };
 
 export type CreateUploadResult =
   | { status: 201; body: UploadResponse }

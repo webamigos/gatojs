@@ -151,6 +151,22 @@ function ComboboxEmpty({ className, ...props }: ComboboxPrimitive.Empty.Props) {
   );
 }
 
+function ComboboxStatus({
+  className,
+  ...props
+}: ComboboxPrimitive.Status.Props) {
+  return (
+    <ComboboxPrimitive.Status
+      data-slot="combobox-status"
+      className={cn(
+        "px-2 text-center text-sm text-muted-foreground not-empty:py-2",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export {
   Combobox,
   ComboboxInput,
@@ -158,6 +174,7 @@ export {
   ComboboxList,
   ComboboxItem,
   ComboboxEmpty,
+  ComboboxStatus,
   ComboboxClear,
   ComboboxTrigger,
 };

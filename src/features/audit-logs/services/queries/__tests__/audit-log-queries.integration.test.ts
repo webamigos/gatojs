@@ -40,10 +40,7 @@ import {
   createUser,
   resetDatabase,
 } from "@/test/integration/database";
-import {
-  listAuditLogActorsQuery,
-  listAuditLogsQuery,
-} from "../audit-log-queries";
+import { listAuditLogsQuery } from "../audit-log-queries";
 
 interface World {
   alice: { id: string };
@@ -466,44 +463,6 @@ describe("listAuditLogsQuery na prawdziwej bazie", () => {
   });
 });
 
-describe("listAuditLogActorsQuery na prawdziwej bazie", () => {
-  it("zwraca tylko użytkowników z wpisami w aktywnej organizacji", async () => {
-    await seed({ organizationId: world.orgA.id, userId: world.alice.id });
-    await seed({ organizationId: world.orgA.id, userId: world.alice.id });
-    await seed({ organizationId: world.orgA.id, userId: world.carol.id });
-    await seed({ organizationId: world.orgA.id, userId: null });
-    await seed({ organizationId: world.orgB.id, userId: world.bob.id });
-    await signInAs(world.alice, world.orgA);
-
-    const actors = await listAuditLogActorsQuery();
-
-    expect(actors).toHaveLength(2);
-    expect(actors).toEqual(
-      expect.arrayContaining([
-        { id: world.alice.id, name: "alice" },
-        { id: world.carol.id, name: "carol" },
-      ]),
-    );
-  });
-
-  it("organizacja B widzi tylko swoich autorów", async () => {
-    await seed({ organizationId: world.orgA.id, userId: world.alice.id });
-    await seed({ organizationId: world.orgB.id, userId: world.bob.id });
-    await signInAs(world.bob, world.orgB);
-
-    const actors = await listAuditLogActorsQuery();
-
-    expect(actors).toEqual([{ id: world.bob.id, name: "bob" }]);
-  });
-
-  it("member dostaje NEXT_NOT_FOUND", async () => {
-    await seed({ organizationId: world.orgA.id, userId: world.alice.id });
-    await signInAs(world.carol, world.orgA);
-
-    await expect(listAuditLogActorsQuery()).rejects.toThrow("NEXT_NOT_FOUND");
-  });
-});
-
 describe("listAuditLogsQuery: zakresy, stabilność i kształt aktora", () => {
   async function seedDates() {
     for (const [entityId, iso] of [
@@ -577,39 +536,6 @@ describe("listAuditLogsQuery: zakresy, stabilność i kształt aktora", () => {
       name: "carol",
       email: "carol@a.example",
     });
-  });
-
-  it("aktorzy są posortowani po name rosnąco", async () => {
-    await seed({ organizationId: world.orgA.id, userId: world.dave.id });
-    await seed({ organizationId: world.orgA.id, userId: world.carol.id });
-    await seed({ organizationId: world.orgA.id, userId: world.alice.id });
-    await signInAs(world.alice, world.orgA);
-
-    const actors = await listAuditLogActorsQuery();
-
-    expect(actors.map((actor) => actor.name)).toEqual([
-      "alice",
-      "carol",
-      "dave",
-    ]);
-  });
-
-  it("aktorzy utworzeni w kolejności niealfabetycznej wracają posortowani po name", async () => {
-    const zofia = await createUser({ email: "zofia@a.example" });
-    const adam = await createUser({ email: "adam@a.example" });
-    const marek = await createUser({ email: "marek@a.example" });
-    for (const user of [zofia, adam, marek]) {
-      await seed({ organizationId: world.orgA.id, userId: user.id });
-    }
-    await signInAs(world.alice, world.orgA);
-
-    const actors = await listAuditLogActorsQuery();
-
-    expect(actors.map((actor) => actor.name)).toEqual([
-      "adam",
-      "marek",
-      "zofia",
-    ]);
   });
 });
 
