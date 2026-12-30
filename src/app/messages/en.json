@@ -58,6 +58,7 @@
     "forbidden": "Access denied."
   },
   "sidebar": {
+    "main-menu": "Main menu",
     "open-menu": "Open menu",
     "close-menu": "Close menu",
     "collapse": "Collapse menu",

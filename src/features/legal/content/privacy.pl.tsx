@@ -1,6 +1,6 @@
 import { project } from "@/shared/config/project";
 
-export const updatedAt = "2026-12-24";
+export const updatedAt = "2026-12-30";
 
 const essentialCookies = [
   {
@@ -33,6 +33,12 @@ const essentialCookies = [
   {
     name: "data-table-columns-*",
     purpose: "Zapamiętuje, które kolumny listy zostały ukryte.",
+    lifetime: "1 rok",
+  },
+  {
+    name: "sidebar",
+    purpose:
+      "Zapamiętuje, czy menu jest zwinięte i które grupy w nim są otwarte.",
     lifetime: "1 rok",
   },
   {
