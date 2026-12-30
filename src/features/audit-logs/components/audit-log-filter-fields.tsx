@@ -4,12 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/shared/components/fields/searchable-select";
 import { FILTER_ALL } from "@/shared/hooks/use-list-url-params";
 import { cn } from "@/shared/lib/utils";
 
@@ -58,21 +53,17 @@ export function ActionFilterField({
       htmlFor="audit-log-action"
       className="sm:w-[180px]"
     >
-      <Select value={value ?? FILTER_ALL} onValueChange={onChange}>
-        <SelectTrigger id="audit-log-action" className="w-full">
-          <span className="min-w-0 truncate">
-            {value ? actionLabel(value) : t("all")}
-          </span>
-        </SelectTrigger>
-        <SelectContent className="w-auto max-w-(--available-width) min-w-(--anchor-width)">
-          <SelectItem value={FILTER_ALL}>{t("all")}</SelectItem>
-          {actions.map((action) => (
-            <SelectItem key={action} value={action}>
-              {actionLabel(action)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <SearchableSelect
+        id="audit-log-action"
+        value={value ?? null}
+        onChange={onChange}
+        options={actions.map((action) => ({
+          value: action,
+          label: actionLabel(action),
+        }))}
+        selected={value ? { value, label: actionLabel(value) } : null}
+        placeholder={t("all")}
+      />
     </FilterField>
   );
 }

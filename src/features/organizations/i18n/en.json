@@ -60,8 +60,6 @@
   "timezone-label": "Timezone",
   "timezone-description": "Dates and scheduled tasks in this organization use this timezone.",
   "timezone-app-default": "Use the app default ({zone})",
-  "timezone-search": "Search timezones...",
-  "timezone-empty": "No timezone found.",
   "timezone-save": "Save",
   "timezone-saving": "Saving...",
   "toast-timezone-saved": "Timezone saved",

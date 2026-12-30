@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestIntlProvider } from "@/test/intl";
 import coreEn from "@/app/messages/en.json";
@@ -7,13 +7,14 @@ import corePl from "@/app/messages/pl.json";
 import auditLogsEn from "../../i18n/en.json";
 import auditLogsPl from "../../i18n/pl.json";
 
-const { stableRouter } = vi.hoisted(() => ({
+const { stableRouter, currentSearch } = vi.hoisted(() => ({
   stableRouter: { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() },
+  currentSearch: { value: "" },
 }));
 
 vi.mock("@/i18n/routing", () => ({ useRouter: () => stableRouter }));
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(currentSearch.value),
 }));
 vi.mock("@/modules.client.generated", async () => ({
   clientModules: [
@@ -29,8 +30,8 @@ vi.mock("@/modules.client.generated", async () => ({
 
 import { AuditLogView } from "../audit-log-view";
 
-function renderView(locale: "en" | "pl", action?: string) {
-  render(
+function viewTree(locale: "en" | "pl", action?: string) {
+  return (
     <TestIntlProvider
       locale={locale}
       messages={{
@@ -56,8 +57,12 @@ function renderView(locale: "en" | "pl", action?: string) {
         }}
         actors={[]}
       />
-    </TestIntlProvider>,
+    </TestIntlProvider>
   );
+}
+
+function renderView(locale: "en" | "pl", action?: string) {
+  render(viewTree(locale, action));
 }
 
 async function openActionFilter(locale: "en" | "pl"): Promise<string[]> {
@@ -68,6 +73,19 @@ async function openActionFilter(locale: "en" | "pl"): Promise<string[]> {
   return options.map((option) => option.textContent ?? "");
 }
 
+beforeAll(() => {
+  global.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  Element.prototype.scrollIntoView = () => {};
+});
+
+beforeEach(() => {
+  currentSearch.value = "";
+});
+
 describe("action filter of the organization tab", () => {
   it.each([
     ["en", "Action", "All", "Member invited"],
@@ -76,19 +94,35 @@ describe("action filter of the organization tab", () => {
     "is named in %s: %s, with and without a chosen action",
     (locale, name, all, chosen) => {
       renderView(locale);
-      expect(screen.getByRole("combobox", { name })).toHaveTextContent(all);
+      expect(screen.getByRole("combobox", { name })).toHaveValue("");
+      expect(screen.getByRole("combobox", { name })).toHaveAttribute(
+        "placeholder",
+        all,
+      );
       cleanup();
 
       renderView(locale, "member.invited");
-      expect(screen.getByRole("combobox", { name })).toHaveTextContent(chosen);
+      expect(screen.getByRole("combobox", { name })).toHaveValue(chosen);
     },
   );
+
+  it.each([
+    [
+      "an action of the accounts tab",
+      "user.role_changed",
+      "Global role changed",
+    ],
+    ["an unknown action", "foo.bar", "foo.bar"],
+  ])("shows %s from the address: %s", (_label, action, shown) => {
+    renderView("en", action);
+
+    expect(screen.getByRole("combobox", { name: "Action" })).toHaveValue(shown);
+  });
 
   it("offers only the actions an organization row can have, in English", async () => {
     const options = await openActionFilter("en");
 
     expect(options.toSorted()).toEqual([
-      "All",
       "Delivery received",
       "Entered organization",
       "Impersonation ended",
@@ -123,5 +157,36 @@ describe("action filter of the organization tab", () => {
     expect(options).not.toContain("Wyłączono uwierzytelnianie dwuskładnikowe");
     expect(options).not.toContain("Utworzono nowe kody zapasowe");
     expect(options).not.toContain("Zalogowano kodem zapasowym");
+  });
+
+  it("keeps the letters typed after clearing while the address changes later", async () => {
+    const user = userEvent.setup();
+    currentSearch.value = "action=member.invited";
+    const { rerender } = render(viewTree("en", "member.invited"));
+    const field = screen.getByRole("combobox", { name: "Action" });
+    expect(field).toHaveValue("Member invited");
+
+    await user.clear(field);
+    expect(stableRouter.push.mock.calls).toEqual([["/audit-log"]]);
+    expect(field).toHaveValue("");
+    await user.keyboard("member ro");
+    expect(field).toHaveValue("member ro");
+
+    currentSearch.value = "";
+    rerender(viewTree("en"));
+
+    expect(field).toHaveValue("member ro");
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole("option").map((option) => option.textContent),
+      ).toEqual(["Member role changed"]),
+    );
+    await user.keyboard("{Enter}");
+
+    expect(field).toHaveValue("Member role changed");
+    expect(stableRouter.push.mock.calls).toEqual([
+      ["/audit-log"],
+      ["/audit-log?action=member.role_changed"],
+    ]);
   });
 });

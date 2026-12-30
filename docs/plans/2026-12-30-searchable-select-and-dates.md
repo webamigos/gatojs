@@ -24,6 +24,23 @@ Checked in the code, in Base UI 1.10.0 (rendered in jsdom), in Node 24.15 and ag
 | 10  | D9: 40 px on touch screens                                                    | Our inputs are 32 px high everywhere, and no code uses `pointer-coarse` yet                                                                                                                       | On touch screens the new fields are 40 px high, so they are taller than a text input next to them. See "Open decision"                                      |
 | 11  | "Not verified": the calendar's styles and our content security policy         | The default policy allows inline styles (`style-src 'self' 'unsafe-inline'` in `src/shared/lib/proxy/csp.ts`)                                                                                     | Small risk. T4 checks it once in the browser                                                                                                                |
 
+Found while writing the tests of T2: when the page renders again with new option objects, Base UI resets the text that the person is typing. `SearchableSelect` keeps the same chosen object as long as its value and label are the same.
+
+Found while building T2: in a list filter the value comes from the URL and stays old until the navigation ends, so a cleared text came back and the next letters were lost. `SearchableSelect` shows the last choice of the person until the `value` prop changes, as `SearchField` does with `syncedValue`. A page that refuses a choice must therefore show its own error; the field goes on showing the refused choice. Behaviors, with `value="de"` that stays unchanged after `onChange`:
+
+- delete the whole text → `onChange(null)` once, the field stays empty; type `p` → the field shows `p`; then `value` becomes `null` → the field still shows `p`
+- choose `Poland` → the field shows `Poland` at once, not `Germany`; then `value` becomes `"pl"` → `Poland`, no second `onChange`
+- after a choice `value` changes to another value than the chosen one (Back in the browser) → the field shows the label of the new value
+- with `name`, the hidden input has the same value as the field shows
+- the chosen option disappears from `options` on the next render, with and without a late `value` → its label stays
+- nothing is chosen, the person types `x` and deletes it → no `onChange`; a repeated choice of the same option after a refusal still calls `onChange`
+
+Found in the browser check of T2:
+
+- `readOnly` → a click, an arrow key and typing do not open the list, and the button that opens it is not shown; the value stays and the text can be selected
+- the popup is never wider than 24rem or the free space, whichever is smaller, and at least as wide as the field; a long label wraps, also inside one long word (no unit test: jsdom has no layout)
+- measured on a production build with the CPU slowed 4 times: 500 options open in about 140 ms and filter in about 80 ms, 1000 in about 200 ms and 120 ms, 2000 in 335 ms and 206 ms. The first open after a page load is slower (345 ms for 500, 232 ms for 419 zones), because the list mounts for the first time. The limit counts repeated opens, so "about 500 options" stays
+
 Found while writing the tests of T1: `formatTypedDay` reads the order and the separator from `2-digit` parts, because the field shows `04.03.2026`. In Yoruba these parts are divided by spaces only, so a locale without `.`, `/` or `-` gets `/`. `numberingSystem` and `timeZone` change nothing there and are left out. The length of the year is checked once, by the final `isCalendarDay`.
 
 Also seen: without `autoHighlight`, typing `por` and pressing Enter submits the form and loses the text. T2 turns `autoHighlight` on.
@@ -51,7 +68,7 @@ Row 10. **Recommended:** only the new fields grow on touch screens. The other wa
 | `src/app/messages/{en,pl}.json`                          | **not touched**           | adds the `select-*` keys                         |
 | `src/features/audit-logs/`                               | `contracts/`, `services/` | `components/` only                               |
 
-After a rebase: take the next free numbers in the manifests, run `npx gato state sync`, update the pins, run the pin tests. The orchestrator does this in a separate commit, with the phase file removed. `task:guard` then takes that commit as its base.
+After a rebase: take the next free numbers in the manifests, run `npm run gato -- state sync`, update the pins, run the pin tests. The orchestrator does this in a separate commit, with the phase file removed. `task:guard` then takes that commit as its base.
 
 ## Versions
 
@@ -327,7 +344,7 @@ Options of 1 to 20, in this order: `pl` Poland, `de` Germany, `lo` Łódź, `pt`
 14. Inside our `Dialog`: the first Escape closes the list and the dialog stays; the second closes the dialog; `onChange` not called.
 15. The parent sets `value` from `"de"` to `null`, then to `"pt"` -> the input shows an empty text, then `Portugal`; `onChange` not called.
 16. New option objects with the same values on each render -> `Germany` is still marked as chosen.
-17. `readOnly` with `value="de"` -> no `Clear` button; typing changes nothing; choosing `Poland` changes nothing; `country` = `de`. `disabled` -> the input is disabled, the list does not open, `country` is not in `FormData`.
+17. `readOnly` with `value="de"` -> no `Clear` button; typing changes nothing; the list does not open and the value stays; `country` = `de`. `disabled` -> the input is disabled, the list does not open, `country` is not in `FormData`.
 18. `id`, `aria-required`, `aria-invalid`, `aria-describedby` and `ref` reach the input.
 19. In a React Hook Form `Controller` with a required rule: submitting an empty field moves focus to the input. `onBlur` is called when the focus leaves the field.
 20. Rendered on the server (`renderToString`) with `value="de"` -> the HTML of the input has `value="Germany"`.
