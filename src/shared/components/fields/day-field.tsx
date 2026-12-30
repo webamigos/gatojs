@@ -38,6 +38,7 @@ export interface DayFieldProps {
   onBlur?: () => void;
   min?: string;
   max?: string;
+  range?: CalendarProps["range"];
   disabled?: boolean;
   readOnly?: boolean;
   className?: string;
@@ -56,8 +57,9 @@ function LoadedCalendar({
   value,
   min,
   max,
+  range,
   onChoose,
-}: Pick<DayFieldProps, "value" | "min" | "max"> &
+}: Pick<DayFieldProps, "value" | "min" | "max" | "range"> &
   Pick<CalendarProps, "onChoose">) {
   const t = useTranslations("common");
   const errors = useTranslations("errors");
@@ -89,6 +91,7 @@ function LoadedCalendar({
       locale={locale}
       min={realDay(min)}
       max={realDay(max)}
+      range={range}
       previousMonthLabel={t("day-previous-month")}
       nextMonthLabel={t("day-next-month")}
       onChoose={onChoose}
@@ -104,6 +107,7 @@ export function DayField({
   onBlur,
   min,
   max,
+  range,
   disabled = false,
   readOnly = false,
   className,
@@ -202,6 +206,7 @@ export function DayField({
           value={current}
           min={min}
           max={max}
+          range={range}
           onChoose={(day) => {
             setOpen(false);
             give(day);

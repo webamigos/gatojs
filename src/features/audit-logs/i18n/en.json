@@ -17,8 +17,6 @@
   "filter-entity-type": "Entity type",
   "filter-entity-id": "Entity ID",
   "filter-user": "Actor",
-  "filter-from": "From",
-  "filter-to": "To",
   "all": "All",
   "no-results": "No entries",
   "no-history": "No history",
