@@ -13,7 +13,7 @@ Integration branch: `feat/sidebar-groups`, from `origin/main` after the day rang
 
 ## Versions
 
-Once, in the final pull request: `core` next minor, `gato-cli` next minor. `create-gato-app` follows its own rule for a new CLI. No migration, no new dependency, `gatoFormat` stays: a project without `navGroups` gets the same generated files as before.
+Once, in the final pull request: `core` next minor, `gato-cli` next minor, `legal` next patch. `create-gato-app` follows its own rule for a new CLI. No migration, no new dependency, `gatoFormat` stays: a project without `navGroups` gets the same generated files as before.
 
 ## Messages and locale
 
@@ -47,6 +47,10 @@ Seams:
 - `src/shared/components/app-sidebar.tsx`: `SidebarProvider` gets `saved?: SidebarState`. `useSidebar()` keeps its four fields. The provider writes the cookie when the person changes the width.
 - `src/app/[locale]/(app)/layout.tsx`: reads the cookie and passes `saved`.
 - The content of the sidebar gets its width from `collapsed` on a wide window only; the drawer always has labels.
+- In the drawer `useSidebar()` returns `collapsed: false`, so `OrgSwitcher` shows the full name too.
+- The layout reads the cookie with `cookies().getAll()`, like the other readers.
+- A cookie without one of the two fields is the default state; other fields are ignored.
+- The privacy pages of `legal` (`privacy.en.tsx`, `privacy.pl.tsx`) and `docs/18-legal-module.md` list the cookie `sidebar`.
 
 ### Behaviors
 
