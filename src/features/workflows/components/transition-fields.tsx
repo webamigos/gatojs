@@ -13,6 +13,9 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DayField } from "@/shared/components/fields/day-field";
+import { useTimezone } from "@/shared/components/timezone/timezone-provider";
+import { calendarDayInTimeZone, typedDayExample } from "@/shared/lib/timezone";
 import { cn } from "@/shared/lib/utils";
 import type { TransitionFieldView } from "../contracts/status-view.types";
 import {
@@ -46,8 +49,6 @@ interface ControlProps extends Omit<FieldProps, "problem"> {
     "aria-describedby": string | undefined;
   };
 }
-
-const LAST_DAY = "9999-12-31";
 
 const WRAPPING_CHOICE =
   "min-h-8 w-full py-1 whitespace-normal data-[size=default]:h-auto";
@@ -94,30 +95,29 @@ function TextControl({
   );
 }
 
-// WHY: a browser gives an empty text for a date that is only half typed.
-function isHalfTyped(id: string): boolean {
-  const input = document.getElementById(id);
-  return input instanceof HTMLInputElement && input.validity.badInput;
-}
-
 function DateControl({
   field,
   index,
-  register,
+  control,
   readOnly,
   attributes,
 }: ControlProps) {
   const check = useFieldCheck(field);
   return (
-    <Input
-      type="date"
-      readOnly={readOnly}
-      max={LAST_DAY}
-      {...attributes}
-      {...register(`fields.${index}`, {
-        validate: (entered) =>
-          isHalfTyped(attributes.id) ? "field-invalid" : check(entered),
-      })}
+    <Controller
+      control={control}
+      name={`fields.${index}`}
+      rules={{ validate: check }}
+      render={({ field: { value, onChange, onBlur, ref } }) => (
+        <DayField
+          ref={ref}
+          value={typeof value === "string" ? value : ""}
+          onChange={onChange}
+          onBlur={onBlur}
+          readOnly={readOnly}
+          {...attributes}
+        />
+      )}
     />
   );
 }
@@ -217,8 +217,19 @@ const CONTROLS = {
   choice: ChoiceControl,
 };
 
-function LabelledField({ problem, ...props }: FieldProps) {
+function DayExampleMessage() {
+  const t = useTranslations("common");
+  const locale = useLocale();
+  const today = calendarDayInTimeZone(new Date(), useTimezone());
+  return t("day-invalid", { example: typedDayExample(today, locale) });
+}
+
+function ProblemMessage({ problem }: { problem: FieldProblem }) {
   const t = useTranslations("workflows");
+  return problem === "day-invalid" ? <DayExampleMessage /> : t(problem);
+}
+
+function LabelledField({ problem, ...props }: FieldProps) {
   const id = useId();
   const errorId = useId();
   const { kind, label, required } = props.field;
@@ -244,7 +255,9 @@ function LabelledField({ problem, ...props }: FieldProps) {
           "aria-describedby": problem && errorId,
         }}
       />
-      <FormError id={errorId}>{problem && t(problem)}</FormError>
+      <FormError id={errorId}>
+        {problem && <ProblemMessage problem={problem} />}
+      </FormError>
     </FormField>
   );
 }

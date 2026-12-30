@@ -50,3 +50,16 @@ export function parseTypedDay(text: string, locale: string): string | null {
   const day = reorder(values, order, YEAR_FIRST).join("-");
   return isCalendarDay(day) ? day : null;
 }
+
+export function shownDay(value: string, locale: string): string {
+  return isCalendarDay(value) ? formatTypedDay(value, locale) : value;
+}
+
+export function enteredDay(text: string, locale: string): string {
+  return text.trim() === "" ? "" : (parseTypedDay(text, locale) ?? text);
+}
+
+export function typedDayExample(today: string, locale: string): string {
+  const [year] = today.split("-");
+  return formatTypedDay(`${year}-12-31`, locale);
+}
