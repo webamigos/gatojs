@@ -1,6 +1,6 @@
 {
   "name": "jobs",
-  "version": "0.15.16",
+  "version": "0.15.17",
   "description": "Background jobs and schedules on BullMQ and Redis: outbox, worker image, dashboard and admin page",
   "requiresCore": ">=0.104.0",
   "requires": [],
@@ -14,10 +14,10 @@
     "ci/jobs.integration-steps.yml"
   ],
   "dependencies": {
-    "@bull-board/api": "9.14.0",
-    "@bull-board/express": "9.14.0",
-    "bullmq": "6.9.0",
-    "cron-parser": "5.10.7",
+    "@bull-board/api": "9.15.1",
+    "@bull-board/express": "9.15.1",
+    "bullmq": "6.9.3",
+    "cron-parser": "5.12.0",
     "express": "5.3.0",
     "ioredis": "6.2.0"
   },

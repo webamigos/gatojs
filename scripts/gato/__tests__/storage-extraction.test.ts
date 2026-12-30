@@ -145,8 +145,8 @@ describe("the storage module manifest", () => {
 
   it("declares the S3 client and its presigner, in one version, as its only dependencies", () => {
     expect(manifest().dependencies).toEqual({
-      "@aws-sdk/client-s3": "^3.1194.0",
-      "@aws-sdk/s3-request-presigner": "^3.1194.0",
+      "@aws-sdk/client-s3": "^3.1197.0",
+      "@aws-sdk/s3-request-presigner": "^3.1197.0",
     });
   });
 
