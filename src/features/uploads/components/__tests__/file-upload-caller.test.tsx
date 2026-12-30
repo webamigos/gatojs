@@ -1,6 +1,8 @@
 import {
   act,
   cleanup,
+  createEvent,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -689,4 +691,95 @@ describe("FileUpload says why a file is refused", () => {
       expect((await screen.findByRole("alert")).textContent).toBe(text);
     },
   );
+});
+
+describe("FileUpload and a file dropped beside its input", () => {
+  function drag(type: "dragOver" | "drop", target: HTMLElement) {
+    const event = createEvent[type](target, {
+      dataTransfer: {
+        files: [new File(["abcd"], "a.step")],
+        types: ["Files"],
+        dropEffect: "copy",
+      },
+    }) as DragEvent;
+    fireEvent(target, event);
+    return {
+      prevented: event.defaultPrevented,
+      dropEffect: event.dataTransfer?.dropEffect,
+    };
+  }
+
+  it.each(["dragOver", "drop"] as const)(
+    "refuses %s beside the input and sends nothing",
+    async (type) => {
+      renderField();
+
+      expect(drag(type, screen.getByRole("status"))).toEqual({
+        prevented: true,
+        dropEffect: "none",
+      });
+      await letEverythingSettle();
+
+      expect(requests).toHaveLength(0);
+      expectNotUsed();
+    },
+  );
+
+  it.each(["dragOver", "drop"] as const)(
+    "leaves %s on the input to the browser",
+    (type) => {
+      renderField();
+
+      expect(drag(type, fileInput())).toEqual({
+        prevented: false,
+        dropEffect: "copy",
+      });
+    },
+  );
+
+  it.each([
+    ["dragOver", "sends"],
+    ["drop", "sends"],
+    ["dragOver", "saves"],
+    ["drop", "saves"],
+  ] as const)(
+    "refuses %s on the button while the field %s",
+    async (type, activity) => {
+      answerLater();
+      renderField();
+      const request = await choose();
+      if (activity === "saves") {
+        act(() => request.answer(201, MODEL));
+        await waitForSaving();
+      }
+
+      expect(fileInput()).toBeDisabled();
+      expect(fileInput()).toHaveClass("disabled:pointer-events-none");
+      expect(drag(type, screen.getByText("Choose a file"))).toEqual({
+        prevented: true,
+        dropEffect: "none",
+      });
+      await letEverythingSettle();
+
+      expect(requests).toHaveLength(1);
+    },
+  );
+});
+
+describe("FileUpload after a change without a file", () => {
+  it.each([
+    ["outside service mode", false],
+    ["in service mode", true],
+  ])("sends nothing and shows nothing %s", async (_, active) => {
+    renderField({ active });
+
+    fireEvent.change(fileInput());
+    await letEverythingSettle();
+
+    expect(requests).toHaveLength(0);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(unhandled).not.toHaveBeenCalled();
+    expectNotUsed();
+  });
 });
