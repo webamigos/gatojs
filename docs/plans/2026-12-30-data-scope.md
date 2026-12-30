@@ -104,6 +104,15 @@ The review ran conditions on Postgres that pass the check and still match every 
 5. A call without arguments counts only for `findMany`, `findFirst`, `findFirstOrThrow`, `count` and `deleteMany`: Prisma's other methods need one. So `http.request.delete()` is no finding.
 6. Limits that stay, written in the skill and the ADR: one scoped call covers its whole function, a delegate taken apart (`const { findMany } = prisma.request`, `prisma[model]`), a relation read with the fluent API, a nested write, an include built by a function.
 
+Details settled after these tests:
+
+- An object with only `mode` is refused as the value of a field. A record level may have a column with this name: the top level of `own`, an entry of `AND`, `OR` and `NOT`, and the value of `is`, `isNot`, `some`, `none` and `every`. So `{ customer: { mode: "x" } }` is refused and `{ customer: { is: { mode: "x" } } }` passes.
+- An empty text is also refused in the JSON operators `string_contains`, `string_starts_with` and `string_ends_with`.
+- A model in a constant is not read: it is the problem of point 2.
+- `data-scope.project.json` cannot excuse the problems of points 2 and 3.
+- `applyTransitionWithActor` counts too. The workflow may be any argument of these calls.
+- Another object with the name of a model and an argument, such as `cache.request.delete(id)`, stays a finding. The project renames it or writes an exception.
+
 ## Tasks
 
 1. Tests (test-writer): `src/shared/lib/auth/__tests__/data-scope.test.ts`, `data-scope.integration.test.ts`, `src/__tests__/architecture/scoped-models-use-their-scope.test.ts`.
