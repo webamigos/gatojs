@@ -37,12 +37,25 @@
   "column-organization": "Organization",
   "column-value": "Value",
   "last-change": "Last change: {details}",
+  "devtools-tab": "Flags",
+  "devtools-list": "Flags in the active organization",
+  "devtools-questions": "Recent questions",
+  "devtools-no-questions": "No flag was asked about yet",
+  "devtools-unavailable": "The list of flags is not available",
+  "devtools-open": "Open the page of the flags",
+  "column-source": "Where from",
+  "source-off-for-everybody": "Off for everybody",
+  "source-organization": "The organization",
+  "source-app": "The whole app",
+  "source-code": "The default in the code",
+  "source-not-read": "The default: saved values were not read",
   "audit-changed": "Feature flag changed",
   "errors": {
     "unknown-flag": "This flag is not in the code",
     "note-required": "Give a reason for turning it off for everybody",
     "organization-missing": "There is no such organization",
     "still-in-code": "This flag is in the code",
-    "change-failed": "The flag was not changed"
+    "change-failed": "The flag was not changed",
+    "devtools-failed": "Could not read the flags"
   }
 }

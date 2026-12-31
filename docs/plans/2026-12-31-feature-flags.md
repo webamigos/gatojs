@@ -285,7 +285,7 @@ Gates: as in T1, and `gato-ui-screenshots`.
 
 ## T4. Doctor, dev console and documentation
 
-**Branch:** `feat/feature-flags-tools` · Depends on: T3 · Status: in progress
+**Branch:** `feat/feature-flags-tools` · Depends on: T3 · Status: done
 
 Versions: `feature-flags` 0.4.0; `gato-cli` minor.
 
@@ -315,7 +315,7 @@ Seams, dev console:
 6. Another organization becomes active → the list shows its values, not the ones of the previous organization, also when the older answer comes later.
 7. An owner or a member calls `devtoolsFlags` → the same refusal as `devtoolsJobsOverview` gives. A superadmin in service mode without the confirmation → `core.service-mode-confirmation-required`.
 8. The list could not be read, or the person is not a global admin → "The list of flags is not available" and the questions are still there.
-9. The questions of the chosen request: key, organization, "On" or "Off", the source in words. No questions → "No flag was asked about in this request".
+9. The questions of the chosen request: key, organization, "On" or "Off", the source in words. No questions → "No flag was asked about yet".
 10. The database is down → the question is recorded with the default and `not-read`.
 
 ### Texts
@@ -324,8 +324,8 @@ Seams, dev console:
 | -------------------------- | --------------------------------------- | ------------------------------------------- |
 | `devtools-tab`             | Flags                                   | Flagi                                       |
 | `devtools-list`            | Flags in the active organization        | Flagi w aktywnej organizacji                |
-| `devtools-questions`       | Questions in this request               | Pytania w tym żądaniu                       |
-| `devtools-no-questions`    | No flag was asked about in this request | To żądanie nie pytało o żadną flagę         |
+| `devtools-questions`       | Recent questions                        | Ostatnie pytania                            |
+| `devtools-no-questions`    | No flag was asked about yet             | Nikt jeszcze nie pytał o flagę              |
 | `devtools-unavailable`     | The list of flags is not available      | Lista flag jest niedostępna                 |
 | `devtools-open`            | Open the page of the flags              | Otwórz stronę flag                          |
 | `column-source`            | Where from                              | Skąd                                        |

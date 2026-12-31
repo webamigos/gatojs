@@ -22,6 +22,10 @@ export function registeredFlags(): readonly Flag[] {
   return [...flags.values()];
 }
 
+export function flagsByKey(): readonly Flag[] {
+  return registeredFlags().toSorted((a, b) => a.key.localeCompare(b.key));
+}
+
 export function isFlagInCode(key: string): boolean {
   return registeredFlags().some((flag) => flag.key === key);
 }

@@ -26,6 +26,7 @@ A Gato file has a content hash in `modules.*.files` of `.gato/state.json`; every
 | add a rule to a self-service action (for example refuse a reserved name)                 | self command      | a `before` hook with `scope: "self"` on `account.update-name` in `src/features/<x>/command-hooks.ts`: `{ id: "<x>.<name>", scope: "self", before(input, context) }`, where `context` is a `SelfContext` without an organization; throw a coded error or return the changed input; a hook without `scope` fails on a self command; it does not see names set at sign-up, by an invite or by a social provider (ADR-101)                                                                                                                                                                                                                                                                                                  |
 | stop or follow a better-auth endpoint (role change, member removal, accepted invitation) | better-auth path  | a `before` or `after` hook in the module's `src/features/<x>/auth.ts` plugin; a `before` hook runs after the core checks (impersonation, closed paths), so it must not widen a request the core already approved; the limits on `name` and `image` are checked again after it                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | create data for every new organization                                                   | setup             | `defineSetup` in `src/features/<x>/setup.ts` (idempotent); existing organizations: `npm run setup:organizations`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| turn my code on for one organization or for everybody, without a deployment | feature flag | `flags.ts` in `src/features/<x>/`, the module `feature-flags`; see "Feature flags" below |
 | show my module's records in the dev console                                              | dev console tab   | `defineDevtoolsTab` in `src/features/<x>/devtools.ts`, records from `devtoolsProbe.record("<x>.<kind>", () => data)`; see "Dev console tabs" below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | let AI assistants read data of my module                                                 | MCP tool          | `defineQueryTool` in `src/features/<x>/mcp-tools.ts`; see "Declare a tool for AI assistants (MCP)" below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | add my own data to a user (profile, per-member facts)                                    | own model         | a model keyed by `userId` in my module, back-relation through `schemaRelations`; never write `User`; see "Extending the user" in `gato-new-module`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -168,6 +169,32 @@ export default defineGatoConfig({
 - Never compare `memberRole` (or `orgRole`) with a role name in code; ask `can(context, key)`, so a role you add later works without a code change.
 - Nothing invites as or changes a role to `owner`. Every path that invites or changes a member's role decides with `decideRoleAssignment` (`src/shared/lib/auth/role-assignment.ts`) and pickers list `assignableRoles(...)`; don't write `member.role` around them.
 - Removing a role: reassign its members first. A stored role that is no longer declared acts as `member` and logs `ORGANIZATION_ROLE_UNKNOWN`; a pending invitation with it joins as `member`.
+
+## Feature flags
+
+With the module `feature-flags` a feature lists its flags in `src/features/<x>/flags.ts`:
+
+```ts
+import { defineFlag } from "@/features/feature-flags/api";
+
+export const aiSummary = defineFlag({
+  key: "<x>.ai-summary",
+  label: { en: "AI summary" },
+  default: false,
+  removeBy: "2027-06-30",
+});
+
+export const flags = [aiSummary];
+```
+
+- Run `npx gato generate`, then ask on the server: `await isFlagEnabled(aiSummary, context.organizationId)`. `null` asks about the whole
+  app. It also works in a job.
+- A flag has `removeBy` (a day, written as text) or `permanent` (the reason). After that day `npx gato doctor` asks to remove it.
+- A global admin changes values on `/admin/flags`. Other servers see a change within 10 seconds.
+- When the database does not answer, a flag keeps its last known value for 5 minutes, then takes `default`. Choose a `default` that is safe.
+- A flag is not a permission: a server action checks permissions as usual. A client component gets the answer as a prop.
+- In tests: `setFlagsForTest({ "<x>.ai-summary": true })` from `@/features/feature-flags/testing`.
+- The Flags tab of the dev console shows which value won and which flags a request asked about.
 
 ## Dev console tabs
 

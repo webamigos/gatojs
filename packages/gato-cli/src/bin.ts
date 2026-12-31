@@ -19,6 +19,7 @@ import { create } from "./commands/create.js";
 import {
   doctorAgents,
   doctorFiles,
+  doctorFlags,
   doctorJobs,
   doctorJobsHint,
   doctorLocalCli,
@@ -214,6 +215,7 @@ async function main(argv: string[]): Promise<number> {
         cli: GATO_COMMAND,
         log: printLine,
       }));
+      await doctorFlags({ projectDir, log: printLine });
     }
     if (doctorArgs.jobs) {
       await doctorJobs({ projectDir, log: printLine });

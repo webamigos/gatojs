@@ -1,3 +1,4 @@
+import { devtoolsProbe } from "@/shared/lib/devtools/probe";
 import { currentRequestMemo } from "@/shared/lib/request-memo";
 import {
   currentOrganizationScope,
@@ -5,12 +6,16 @@ import {
 } from "@/shared/lib/tenant-scope";
 import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import type { Flag } from "./define-flag";
-import { effectiveValue } from "./effective-value";
+import { explainValue, type ExplainedValue } from "./effective-value";
 import { areKnown } from "./services/flag-values";
 import { savedFlagValues } from "./services/saved-flag-values";
 import { testValues } from "./services/test-values";
 
 export { defineFlag, type Flag } from "./define-flag";
+
+type Answer = Omit<ExplainedValue, "source"> & {
+  source: ExplainedValue["source"] | "not-read";
+};
 
 function assertInScope(organizationId: string): void {
   const refuseOutside = (
@@ -32,7 +37,7 @@ function assertInScope(organizationId: string): void {
 async function savedAnswer(
   flag: Flag,
   organizationId: string | null,
-): Promise<boolean> {
+): Promise<Answer> {
   const saved = savedFlagValues();
   const [app, organization] = await Promise.all([
     saved.app(),
@@ -43,9 +48,9 @@ async function savedAnswer(
   // WHY: with half of the values a flag could be on for an organization that has it off, so only
   // the stop for everybody counts then.
   if (isSomeUnknown && state !== "off-for-everybody") {
-    return flag.default;
+    return { isOn: flag.default, source: "not-read" };
   }
-  return effectiveValue(flag, {
+  return explainValue(flag, {
     app: state,
     organization: organization?.get(flag.key),
   });
@@ -64,11 +69,15 @@ export async function isFlagEnabled(
   }
   const memo = currentRequestMemo();
   const question = `feature-flags:${flag.key}:${String(organizationId)}`;
-  const remembered = memo?.get(question) as Promise<boolean> | undefined;
-  if (remembered !== undefined) {
-    return remembered;
-  }
-  const answer = savedAnswer(flag, organizationId);
+  const remembered = memo?.get(question) as Promise<Answer> | undefined;
+  const answer = remembered ?? savedAnswer(flag, organizationId);
   memo?.set(question, answer);
-  return answer;
+  const { isOn, source } = await answer;
+  devtoolsProbe.record("feature-flags.question", () => ({
+    key: flag.key,
+    organizationId,
+    isOn,
+    source,
+  }));
+  return isOn;
 }

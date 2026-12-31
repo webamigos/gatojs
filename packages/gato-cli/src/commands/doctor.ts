@@ -8,6 +8,7 @@ import {
 } from "../doctor/agents.js";
 import { checkGatoFiles } from "../doctor/files.js";
 import type { GatoFilesReport } from "../doctor/files.js";
+import { flagsDoctorLines } from "../doctor/flags.js";
 import { declaresSchedules, jobsDoctorLines } from "../doctor/jobs.js";
 import type { JobsDoctorInput } from "../doctor/jobs.js";
 import { probeJobsRedis } from "../doctor/jobs-probe.js";
@@ -188,6 +189,7 @@ type ConstructableProbe = new (...args: never[]) => unknown;
 const SCHEDULE_CONFIG_FILE = "src/gato.config.ts";
 const FEATURES_DIR = "src/features";
 const FEATURE_JOBS_FILE = "jobs.ts";
+const FEATURE_FLAGS_FILE = "flags.ts";
 
 function nonBlank(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -304,6 +306,37 @@ export async function doctorJobsHint(options: {
       `Run ${options.cli} doctor --jobs to check the worker and Redis.`,
     );
   }
+}
+
+function localDay(): string {
+  const now = new Date();
+  const twoDigits = (part: number) => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+}
+
+export async function doctorFlags({
+  projectDir,
+  log,
+  today = localDay(),
+}: {
+  projectDir: string;
+  log: (line: string) => void;
+  today?: string;
+}): Promise<void> {
+  const { modules } = await readState(projectDir);
+  if (modules["feature-flags"] === undefined) {
+    return;
+  }
+  const features = await readDirNames(join(projectDir, FEATURES_DIR));
+  const files: { path: string; source: string }[] = [];
+  for (const name of [...features].sort()) {
+    const path = `${FEATURES_DIR}/${name}/${FEATURE_FLAGS_FILE}`;
+    const source = await readIfExists(join(projectDir, path));
+    if (source !== null) {
+      files.push({ path, source: source.toString("utf8") });
+    }
+  }
+  flagsDoctorLines({ today, files }).forEach((line) => log(line));
 }
 
 async function readProjectFile(

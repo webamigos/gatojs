@@ -290,6 +290,7 @@ Contribute from a module's `devtools.ts`; the dev console lists them next to its
 | --- | --- | --- | --- |
 | `devtools.mail` | devtools | experimental | Mail tab: masked recipient, delivery and sandboxed preview of each message sent in the request; secret-link mail content is hidden |
 | `devtools.services` | devtools | experimental | Services tab: path template, status, attempts, duration and caller of each external service call in the request; error code and problem of a failed one |
+| `feature-flags.flags` | feature-flags | experimental | Flags of the active organization and the questions of the request in the dev console |
 | `jobs.queues` | jobs | experimental | Enqueues of the request and queue counts in the dev console |
 | `mcp.calls` | mcp | experimental | Tool calls of AI apps in the dev console: tool, app, scope, outcome and time |
 

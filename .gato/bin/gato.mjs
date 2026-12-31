@@ -32545,6 +32545,34 @@ async function checkGatoFiles(input2) {
   return report;
 }
 
+// src/doctor/flags.ts
+var COMMENT_OR_STRING = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g;
+var REMOVE_BY = /\bremoveBy\s*:/;
+var REMOVE_BY_DAY = /\bremoveBy\s*:\s*(["'`])(\d{4}-\d{2}-\d{2})\1/;
+var KEY = /\bkey\s*:\s*(["'`])(.+?)\1/;
+function withoutComments(source) {
+  return source.replace(
+    COMMENT_OR_STRING,
+    (text) => text.startsWith("/") ? " " : text
+  );
+}
+function linesOfFile({ path: path2, source }, today) {
+  const flags = withoutComments(source).split(/\bdefineFlag\b/).filter((flag) => REMOVE_BY.test(flag));
+  const late = flags.flatMap((flag) => {
+    const day = REMOVE_BY_DAY.exec(flag)?.[2];
+    return day !== void 0 && day < today ? [
+      `flags: ${KEY.exec(flag)?.[2]} in ${path2} was due for removal on ${day}. Remove the flag and its old code, or give it a later removeBy.`
+    ] : [];
+  });
+  return flags.every((flag) => REMOVE_BY_DAY.test(flag)) ? late : [
+    ...late,
+    `flags: ${path2} has a removeBy that is not written as a day, so it was not checked.`
+  ];
+}
+function flagsDoctorLines({ today, files }) {
+  return files.flatMap((file2) => linesOfFile(file2, today));
+}
+
 // src/doctor/jobs.ts
 var WORKER_STALE_AFTER_MS = 6e4;
 var INVALID_URL_PLACEHOLDER = "redis://<invalid url>";
@@ -33180,6 +33208,7 @@ async function doctorFiles(options) {
 var SCHEDULE_CONFIG_FILE = "src/gato.config.ts";
 var FEATURES_DIR = "src/features";
 var FEATURE_JOBS_FILE = "jobs.ts";
+var FEATURE_FLAGS_FILE = "flags.ts";
 function nonBlank(value) {
   const trimmed = value?.trim();
   return trimmed === "" ? void 0 : trimmed;
@@ -33268,6 +33297,31 @@ async function doctorJobsHint(options) {
       `Run ${options.cli} doctor --jobs to check the worker and Redis.`
     );
   }
+}
+function localDay() {
+  const now = /* @__PURE__ */ new Date();
+  const twoDigits = (part) => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+}
+async function doctorFlags({
+  projectDir: projectDir2,
+  log,
+  today = localDay()
+}) {
+  const { modules } = await readState(projectDir2);
+  if (modules["feature-flags"] === void 0) {
+    return;
+  }
+  const features = await readDirNames(join20(projectDir2, FEATURES_DIR));
+  const files = [];
+  for (const name of [...features].sort()) {
+    const path2 = `${FEATURES_DIR}/${name}/${FEATURE_FLAGS_FILE}`;
+    const source = await readIfExists7(join20(projectDir2, path2));
+    if (source !== null) {
+      files.push({ path: path2, source: source.toString("utf8") });
+    }
+  }
+  flagsDoctorLines({ today, files }).forEach((line) => log(line));
 }
 async function readProjectFile(projectDir2, path2) {
   return readIfExists7(await insideProject(projectDir2, path2));
@@ -42275,7 +42329,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.57.0"
+  version: "0.58.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
@@ -42420,6 +42474,7 @@ async function main(argv) {
         cli: GATO_COMMAND,
         log: printLine
       }));
+      await doctorFlags({ projectDir, log: printLine });
     }
     if (doctorArgs.jobs) {
       await doctorJobs({ projectDir, log: printLine });

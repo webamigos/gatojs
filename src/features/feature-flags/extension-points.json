@@ -26,5 +26,11 @@
       "stability": "experimental",
       "description": "Remove the saved values of a flag that is no longer in the code; global admins only, audited"
     }
+  },
+  "devtoolsTabs": {
+    "feature-flags.flags": {
+      "stability": "experimental",
+      "description": "Flags of the active organization and the questions of the request in the dev console"
+    }
   }
 }

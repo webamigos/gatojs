@@ -13,12 +13,31 @@ export interface SavedValue {
   organization: boolean | undefined;
 }
 
-export function effectiveValue(
+export type ValueSource = "off-for-everybody" | "organization" | "app" | "code";
+
+export interface ExplainedValue {
+  isOn: boolean;
+  source: ValueSource;
+}
+
+export function explainValue(
   flag: Pick<Flag, "default">,
   { app, organization }: SavedValue,
-): boolean {
+): ExplainedValue {
   if (app === "off-for-everybody") {
-    return false;
+    return { isOn: false, source: "off-for-everybody" };
   }
-  return organization ?? (app === "on" || flag.default);
+  if (organization !== undefined) {
+    return { isOn: organization, source: "organization" };
+  }
+  return app === "on"
+    ? { isOn: true, source: "app" }
+    : { isOn: flag.default, source: "code" };
+}
+
+export function effectiveValue(
+  flag: Pick<Flag, "default">,
+  saved: SavedValue,
+): boolean {
+  return explainValue(flag, saved).isOn;
 }
