@@ -82,6 +82,8 @@ describe("parseTypedDecimal: groups of thousands", () => {
     ["en", "1,50.5"],
     ["de", "1500.500"],
     ["pl", "15 00,50"],
+    ["pl", "15\u00a000,50"],
+    ["fr", "12\u202f34"],
     ["pl", "1500 000"],
     ["pl", "1 5000"],
     ["pl", "1 500 00"],
@@ -337,6 +339,7 @@ describe("parseTypedDecimal: a unit with digits", () => {
     ["15m2", ["m2"], "15"],
     ["15 m2", ["m", "m2"], "15"],
     ["m2 500", ["m2"], "500"],
+    ["m3/h500", ["m3/h"], "500"],
     ["m500", ["m", "m2"], "500"],
     ["m500", ["m2", "m"], "500"],
   ])("reads %j with the units %j as %s", (text, units, expected) => {
