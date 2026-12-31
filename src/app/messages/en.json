@@ -30,6 +30,7 @@
     "day-from": "From",
     "day-to": "To",
     "day-range-order": "The first day is after the last one",
+    "number-invalid": "Enter a number such as {example}",
     "columns": "Columns",
     "columns-aria-label": "Show or hide table columns",
     "columns-panel-title": "Visible columns",

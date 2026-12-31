@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useState,
-  type ComponentType,
-  type KeyboardEvent,
-  type Ref,
-} from "react";
+import { useEffect, useState, type ComponentType, type Ref } from "react";
 import { CalendarIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { CalendarProps } from "@/components/ui/calendar";
@@ -29,6 +23,7 @@ import {
   shownDay,
 } from "@/shared/lib/timezone";
 import { cn } from "@/shared/lib/utils";
+import { useTypedValue } from "./use-typed-value";
 
 export interface DayFieldProps {
   id?: string;
@@ -116,40 +111,20 @@ export function DayField({
   const t = useTranslations("common");
   const locale = useLocale();
   const [open, setOpen] = useState(false);
-  const [syncedValue, setSyncedValue] = useState(value);
-  const [current, setCurrent] = useState(value);
-  const [typed, setTyped] = useState<string | null>(null);
+  const {
+    current,
+    give,
+    inputProps: typedProps,
+  } = useTypedValue({
+    value,
+    onChange,
+    onBlur,
+    show: (day) => shownDay(day, locale),
+    read: (text) => enteredDay(text, locale),
+  });
 
-  if (value !== syncedValue) {
-    setSyncedValue(value);
-    // WHY: a slow page gives back a value that the field already has, and a new text may be typed.
-    if (value !== current) {
-      setCurrent(value);
-      setTyped(null);
-    }
-  }
   if ((disabled || readOnly) && open) {
     setOpen(false);
-  }
-
-  function give(next: string) {
-    setTyped(null);
-    if (next !== current) {
-      setCurrent(next);
-      onChange(next);
-    }
-  }
-
-  function giveTyped() {
-    if (typed !== null) {
-      give(enteredDay(typed, locale));
-    }
-  }
-
-  function giveOnEnter(event: KeyboardEvent) {
-    if (event.key === "Enter") {
-      giveTyped();
-    }
   }
 
   return (
@@ -159,18 +134,12 @@ export function DayField({
       >
         <InputGroupInput
           {...inputProps}
+          {...typedProps}
           type="text"
           autoComplete="off"
           className="pointer-coarse:h-full"
-          value={typed ?? shownDay(current, locale)}
           disabled={disabled}
           readOnly={readOnly}
-          onChange={(event) => setTyped(event.target.value)}
-          onKeyDown={giveOnEnter}
-          onBlur={() => {
-            giveTyped();
-            onBlur?.();
-          }}
         />
         {name && (
           <input

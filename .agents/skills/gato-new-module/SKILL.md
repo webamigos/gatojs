@@ -119,7 +119,7 @@ The field stays disabled until the promise settles. `false` or a rejection means
 
 A list that can grow reads one page at a time on the server (ADR-114). The state of the list (`page`, `pageSize`, `search`, `sortBy`, `sortDir`, your filters) is in the URL. Models: `src/features/users/` (the table and its state) and `src/features/organizations/` (stable cells, two reads next to the list).
 
-1. **Input:** in `contracts/<x>-list.schemas.ts` list the sort columns and write `read<X>ListFilters(input: unknown)` with `readListParams(input, { sortColumns, defaultSort })` from `@/shared/lib/list/list-params`. It returns safe values for any input. Read your own filter with `valueOrUndefined(schema, toRecord(input).<name>)` from the same file. A filter by a person, a customer or a date: "A select and a date" below.
+1. **Input:** in `contracts/<x>-list.schemas.ts` list the sort columns and write `read<X>ListFilters(input: unknown)` with `readListParams(input, { sortColumns, defaultSort })` from `@/shared/lib/list/list-params`. It returns safe values for any input. Read your own filter with `valueOrUndefined(schema, toRecord(input).<name>)` from the same file. A filter by a person, a customer or a date: "A select, a date, a number" below.
 2. **Query:** `list<X>Query(input: unknown)` in `services/queries/` calls the session guard, reads the filters itself and returns `loadPage(...)` from `@/shared/lib/list/load-page`, a `PaginatedResult`:
 
    ```ts
@@ -180,9 +180,9 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
 
 6. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 
-## A select and a date
+## A select, a date, a number
 
-Three ready fields for forms and list filters. Don't write your own, and don't use `<input type="date">`: it shows the language of the browser, not of the app. Models: the filters in `src/features/audit-logs/components/`, the form in `src/features/workflows/components/transition-fields.tsx` (modules `audit-logs` and `workflows`; without them the rules below are enough).
+Ready fields for forms and list filters. Don't write your own, and don't use `<input type="date">` or `type="number"`: they follow the language of the browser, not of the app. Models: the filters in `src/features/audit-logs/components/`, the form in `src/features/workflows/components/transition-fields.tsx` (modules `audit-logs` and `workflows`; without them the rules below are enough).
 
 **Choose one of many:** `SearchableSelect` from `@/shared/components/fields/searchable-select`, with `value: string | null` and `onChange`. For a few fixed choices keep `Select`.
 
@@ -213,6 +213,19 @@ The other helpers without a path come from `@/shared/lib/timezone`. A moment (`c
 - "Clear filters" must also remove a wrong text that never reached the URL: give the field a `key` that changes on each clear, as `clearCount` in the same file.
 - Its error takes no space: leave a gap of 20 px under it, as `gap-y-5 pb-2` in `audit-log-view.tsx`.
 - Not for a form: it keeps a wrong range to itself, and the form would send the older one. Use two `DayField`s and check the order in the schema.
+
+**A number** (price, discount, size) is a decimal text such as `1500.5` in the field, the contract and the props, and `""` is empty. Never pass an amount through `Number()` or `parseFloat()`: `0.1 + 0.2` is not `0.3` there.
+
+| Place      | Use                                                                                                                                                                                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Field      | `MoneyField` (required `currency`, such as `EUR`), `PercentField` (`7.25` is 7.25%), `DecimalField` (`unit="mm"`) from `@/shared/components/fields/{money,percent,decimal}-field`. They also give back a text that is not a number, so the schema must check it |
+| Contract   | `decimalSchema({ integerDigits: 10, fractionDigits: 2 })`, `optionalDecimalSchema` (`""` becomes `null`) from `@/shared/lib/numbers/decimal-schemas`. `min` is `"0"` unless you give another; `max` is a text too. Don't trim the text before the schema        |
+| Error text | `t("number-invalid", { example: shownDecimal("1500.5", locale, 2) })` from `common`                                                                                                                                                                             |
+| Column     | `Decimal @db.Decimal(12, 2)` (10 digits before the dot, 2 after). Write the text; read `amount.toFixed()`, because `toString()` can give an exponent                                                                                                            |
+| Shown text | `formatMoney(amount, currency, locale)`, `formatPercent`, `formatDecimal`; they throw on `""`, so the page decides what an empty value looks like                                                                                                               |
+| Compare    | `compareDecimals(left, right)`, never `<` on the texts                                                                                                                                                                                                          |
+
+The helpers without a path come from `@/shared/lib/numbers`.
 
 ## A document number
 
