@@ -20,6 +20,12 @@ vi.mock("@/gato.config", () => ({
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => requestState.headers),
 }));
+// WHY: one slow answer of Redis moves the counting to the memory of the process between two
+// clicks, and the second click is then the first one there. Without Redis the count stays in one place.
+vi.mock("@/shared/lib/redis/client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/lib/redis/client")>()),
+  getRedisClient: vi.fn(async () => null),
+}));
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
