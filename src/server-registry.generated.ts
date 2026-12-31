@@ -39,6 +39,7 @@ import { envSchema as webhooksEnvSchema } from "@/features/webhooks/env";
 import { authPlugins as mcpAuthPlugins } from "@/features/mcp/auth";
 import { auditSink as auditLogsAuditSink } from "@/features/audit-logs/audit-sink";
 import { events as apiKeysEvents } from "@/features/api-keys/events";
+import { events as featureFlagsEvents } from "@/features/feature-flags/events";
 import { events as jobsEvents } from "@/features/jobs/events";
 import { events as mcpEvents } from "@/features/mcp/events";
 import { events as uploadsEvents } from "@/features/uploads/events";
@@ -68,7 +69,7 @@ export const moduleEnvSchemas = enabledEntries([{ module: "devtools", value: dev
 export const authPlugins = enabledEntries([...mcpAuthPlugins.map((value) => ({ module: "mcp", value }))], gatoConfig);
 export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLogsAuditSink }], gatoConfig);
 export const logSinks: never[] = [];
-export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "jobs", value: jobsEvents }, { module: "mcp", value: mcpEvents }, { module: "uploads", value: uploadsEvents }, { module: "webhooks", value: webhooksEvents }, { module: "workflows", value: workflowsEvents }];
+export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "feature-flags", value: featureFlagsEvents }, { module: "jobs", value: jobsEvents }, { module: "mcp", value: mcpEvents }, { module: "uploads", value: uploadsEvents }, { module: "webhooks", value: webhooksEvents }, { module: "workflows", value: workflowsEvents }];
 export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "users", value: usersSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }, { module: "jobs", value: jobsSubscribers }, { module: "mcp", value: mcpSubscribers }, { module: "webhooks", value: webhooksSubscribers }], gatoConfig);
 export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, chartsModule, encryptionModule, featureFlagsModule, jobsModule, legalModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule, workflowsModule], hooks: [] }, gatoConfig);
 export const moduleSetups: never[] = [];
@@ -98,6 +99,7 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
     { module: "api-keys", value: { key: "api-keys", load: () => import("@/features/api-keys/i18n/pl.json").then((m) => m.default) } },
     { module: "audit-logs", value: { key: "audit-logs", load: () => import("@/features/audit-logs/i18n/pl.json").then((m) => m.default) } },
     { module: "charts", value: { key: "charts", load: () => import("@/features/charts/i18n/pl.json").then((m) => m.default) } },
+    { module: "feature-flags", value: { key: "feature-flags", load: () => import("@/features/feature-flags/i18n/pl.json").then((m) => m.default) } },
     { module: "jobs", value: { key: "jobs", load: () => import("@/features/jobs/i18n/pl.json").then((m) => m.default) } },
     { module: "legal", value: { key: "legal", load: () => import("@/features/legal/i18n/pl.json").then((m) => m.default) } },
     { module: "mcp", value: { key: "mcp", load: () => import("@/features/mcp/i18n/pl.json").then((m) => m.default) } },
@@ -116,6 +118,7 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
     { module: "api-keys", value: { key: "api-keys", load: () => import("@/features/api-keys/i18n/en.json").then((m) => m.default) } },
     { module: "audit-logs", value: { key: "audit-logs", load: () => import("@/features/audit-logs/i18n/en.json").then((m) => m.default) } },
     { module: "charts", value: { key: "charts", load: () => import("@/features/charts/i18n/en.json").then((m) => m.default) } },
+    { module: "feature-flags", value: { key: "feature-flags", load: () => import("@/features/feature-flags/i18n/en.json").then((m) => m.default) } },
     { module: "jobs", value: { key: "jobs", load: () => import("@/features/jobs/i18n/en.json").then((m) => m.default) } },
     { module: "legal", value: { key: "legal", load: () => import("@/features/legal/i18n/en.json").then((m) => m.default) } },
     { module: "mcp", value: { key: "mcp", load: () => import("@/features/mcp/i18n/en.json").then((m) => m.default) } },
@@ -125,6 +128,6 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
     { module: "workflows", value: { key: "workflows", load: () => import("@/features/workflows/i18n/en.json").then((m) => m.default) } },
   ], gatoConfig),
 };
-export const messageNamespaces = ["account", "auth", "dashboard", "devtools", "organizations", "users", "api-keys", "audit-logs", "charts", "jobs", "legal", "mcp", "numbering", "uploads", "webhooks", "workflows"] as const;
+export const messageNamespaces = ["account", "auth", "dashboard", "devtools", "organizations", "users", "api-keys", "audit-logs", "charts", "feature-flags", "jobs", "legal", "mcp", "numbering", "uploads", "webhooks", "workflows"] as const;
 export const projectMessageOverrides = null;
 export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });

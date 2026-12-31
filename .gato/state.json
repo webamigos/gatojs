@@ -408,10 +408,10 @@
       "files": {}
     },
     "feature-flags": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": {
         "name": "feature-flags",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "description": "Feature flags: defined in code, turned on for one organization or for all without a deployment",
         "requires": [],
         "requiresCore": ">=0.122.0",

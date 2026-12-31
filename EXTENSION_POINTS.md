@@ -101,6 +101,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization | yes |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
+| `feature-flags.changed` | feature-flags | experimental | An admin changed the saved value of a flag, for the whole app or for one organization, or removed the values of a flag that left the code |  |
 | `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |  |
 | `mcp.connected` | mcp | experimental | A member allowed an AI app to act for them in the organization |  |
 | `mcp.disconnected` | mcp | experimental | An AI app lost its access to the organization for a member, with the reason; not emitted when the organization itself is deleted |  |
@@ -145,6 +146,9 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
+| `feature-flags.remove-flag-values` | feature-flags | experimental | Remove the saved values of a flag that is no longer in the code; global admins only, audited |
+| `feature-flags.set-app-value` | feature-flags | experimental | Set a flag for the whole app: default, on, or off for everybody; global admins only, audited |
+| `feature-flags.set-organization-value` | feature-flags | experimental | Set a flag for one organization: default, on or off; global admins only, audited |
 | `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
 | `jobs.run-now` | jobs | stable | Enqueue a schedule's job now from the admin page, an organization schedule for the active organization only; global admins only, audited |
 | `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |

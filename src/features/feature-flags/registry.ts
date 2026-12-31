@@ -21,3 +21,7 @@ export function registeredFlags(): readonly Flag[] {
   }
   return [...flags.values()];
 }
+
+export function isFlagInCode(key: string): boolean {
+  return registeredFlags().some((flag) => flag.key === key);
+}

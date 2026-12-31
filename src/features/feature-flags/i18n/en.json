@@ -1,0 +1,10 @@
+{
+  "audit-changed": "Feature flag changed",
+  "errors": {
+    "unknown-flag": "This flag is not in the code",
+    "note-required": "Give a reason for turning it off for everybody",
+    "organization-missing": "There is no such organization",
+    "still-in-code": "This flag is in the code",
+    "change-failed": "The flag was not changed"
+  }
+}
