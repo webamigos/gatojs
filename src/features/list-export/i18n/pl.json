@@ -1,0 +1,10 @@
+{
+  "audit-downloaded": "Lista wyeksportowana do pliku",
+  "yes": "Tak",
+  "no": "Nie",
+  "errors": {
+    "too-many-rows": "Lista ma więcej niż {maxRows, number} wierszy. Zawęź ją filtrami.",
+    "failed": "Nie udało się przygotować pliku. Spróbuj ponownie.",
+    "wrong-request": "Błędny adres eksportu"
+  }
+}

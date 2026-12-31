@@ -135,10 +135,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.125.0",
+      "version": "0.126.0",
       "manifest": {
         "name": "core",
-        "version": "0.125.0",
+        "version": "0.126.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -591,14 +591,15 @@
       "files": {}
     },
     "list-export": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": {
         "name": "list-export",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "description": "Export of a list to Excel and CSV, with the filters and the order from the screen",
         "requires": [],
-        "requiresCore": ">=0.125.0",
+        "requiresCore": ">=0.126.0",
         "files": [
+          "src/app/api/list-exports/**",
           "src/features/list-export/**"
         ],
         "dependencies": {

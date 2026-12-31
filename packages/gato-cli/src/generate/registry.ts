@@ -25,6 +25,7 @@ export type RegistryModule = {
   hasSignupServer?: boolean;
   hasWorkflows?: boolean;
   hasFlags?: boolean;
+  hasListExports?: boolean;
   version: string;
   hasComponents: boolean;
   locales: readonly string[];
@@ -54,6 +55,7 @@ export type RenderRegistryOptions = {
 };
 
 export const FLAGS_MODULE = "feature-flags";
+export const LIST_EXPORT_MODULE = "list-export";
 const GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 const PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 const PROJECT_COMPONENTS_IMPORT =
@@ -330,6 +332,12 @@ export function renderRegistry(
   const withFlags = takesFlags
     ? modules.filter((m) => m.hasFlags === true)
     : [];
+  const takesListExports = modules.some(
+    ({ name }) => name === LIST_EXPORT_MODULE,
+  );
+  const withListExports = takesListExports
+    ? modules.filter((m) => m.hasListExports === true)
+    : [];
   const signupFieldEntries = withSignup.map((m) =>
     entry(m, identifier(m.name, "SignupFields")),
   );
@@ -530,17 +538,39 @@ export function renderRegistry(
     "",
   ].join("\n");
 
-  const serverImports = configImports(options, []);
+  const serverImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: false,
+      enabledModuleEntries: withListExports.length > 0,
+      gatoBrandingOf: false,
+    }),
+  );
 
   const server = [
     header,
     serverImports.config,
+    ...serverImports.helpers,
     `import { slotRegistry } from "${SLOTS_MODULE}";`,
     ...withSlots.map(slotsImport),
     ...withClientSlots.map(clientSlotsImport),
     "",
     'export * from "@/server-registry.generated";',
     `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
+    ...(takesListExports
+      ? [
+          enabledModuleList(
+            "moduleListExports",
+            withListExports.map((m) =>
+              entry(
+                m,
+                `{ load: () => import("@/features/${m.name}/list-exports") }`,
+              ),
+            ),
+          ),
+        ]
+      : []),
     "",
   ].join("\n");
 
