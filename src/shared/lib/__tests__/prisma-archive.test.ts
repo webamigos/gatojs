@@ -106,14 +106,21 @@ describe("prisma, the client of the app, with an archivable model", () => {
       await sentBy(() =>
         app.customer.findMany!(
           new Part({
-            where: new Part({ contacts: new Part({ some: new Part({}) }) }),
+            where: new Part({
+              organizationId: "org-a",
+              contacts: new Part({ some: new Part({}) }),
+            }),
             include: new Part({ contacts: new Part({ take: 5 }) }),
           }),
         ),
       ),
     ).toStrictEqual([
       {
-        where: { contacts: { some: { archivedAt: null } }, archivedAt: null },
+        where: {
+          organizationId: "org-a",
+          contacts: { some: { archivedAt: null } },
+          archivedAt: null,
+        },
         include: { contacts: { where: { archivedAt: null }, take: 5 } },
       },
     ]);

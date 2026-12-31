@@ -107,11 +107,35 @@
       },
       "files": {}
     },
+    "charts": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "charts",
+        "version": "0.1.0",
+        "description": "Numbers with their change, rankings and periods, with colors for light and dark mode",
+        "requires": [],
+        "requiresCore": ">=0.121.0",
+        "files": [
+          "src/features/charts/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "core": {
-      "version": "0.121.0",
+      "version": "0.121.1",
       "manifest": {
         "name": "core",
-        "version": "0.121.0",
+        "version": "0.121.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
