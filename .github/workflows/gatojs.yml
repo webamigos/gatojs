@@ -230,12 +230,14 @@ jobs:
             modules: "numbering"
           - name: workflows
             modules: "workflows"
+          - name: charts
+            modules: "charts"
           - name: mcp
             modules: "mcp"
           - name: jobs+audit-logs+uploads
             modules: "jobs,audit-logs,uploads"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,mcp"
     services:
       postgres:
         image: postgres:16
@@ -424,10 +426,10 @@ jobs:
             modules: "workflows,numbering"
             fixtures: "requests"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,mcp"
             fixtures: "reports,notes,people,invoices,requests"
           - name: customized
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,mcp"
             fixtures: "customized"
             flags: "--locales en,de"
     services:
