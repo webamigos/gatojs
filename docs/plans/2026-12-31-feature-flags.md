@@ -176,7 +176,7 @@ Versions: `feature-flags` 0.3.0.
 Seams:
 
 - `module.ts`: `adminOnly: true`, `nav: [{ id: "feature-flags.admin", href: "/admin/flags", labelKey: "nav", icon: "flag", order: 96 }]`, `routePrefixes: ["/admin/flags"]`.
-- `src/app/[locale]/(app)/admin/flags/page.tsx` and `[key]/page.tsx`; a key that is neither in the code nor saved → not found.
+- `src/app/[locale]/(app)/admin/flags/page.tsx` and `[key]/page.tsx`; a key that is not in the code → not found.
 - `flag-label.ts`: `flagLabel(flag, locale, defaultLocale): string`.
 - `removal.ts`: `isPastRemoval(flag, today): boolean`, `today` is `calendarDayInTimeZone(now, context.timezone)`.
 - `services/queries/flags-overview-query.ts`:
