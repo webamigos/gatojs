@@ -11,6 +11,23 @@ function series(
   return { key, label: `Series ${key}`, values };
 }
 
+function colored(
+  key: string,
+  color: NonNullable<ChartSeries["color"]>,
+): ChartSeries {
+  return { ...series(key), color };
+}
+
+function colorsOf(
+  given: readonly ChartSeries[],
+  kind: "line" | "stacked",
+): string[][] {
+  return plottedSeries(DAYS, given, kind, "Other").map(({ key, color }) => [
+    key,
+    color,
+  ]);
+}
+
 const SIX = ["a", "b", "c", "d", "e", "f"].map((key) => series(key));
 
 const SIX_COLORS = [
@@ -151,5 +168,108 @@ describe("plottedSeries", () => {
     expect(() => plottedSeries(DAYS, wrong, "stacked", "Other")).toThrow(
       RangeError,
     );
+  });
+
+  it("gives three series without a color the colors 1 to 3", () => {
+    expect(colorsOf([series("a"), series("b"), series("c")], "line")).toEqual([
+      ["a", "--chart-1"],
+      ["b", "--chart-2"],
+      ["c", "--chart-3"],
+    ]);
+  });
+
+  it.each(["line", "stacked"] as const)(
+    "gives the free colors in order to the series without a color in a %s chart",
+    (kind) => {
+      expect(
+        colorsOf([series("a"), colored("b", 1), series("c")], kind),
+      ).toEqual([
+        ["a", "--chart-2"],
+        ["b", "--chart-1"],
+        ["c", "--chart-3"],
+      ]);
+    },
+  );
+
+  it("skips every fixed color, also of a later series, when six are plotted", () => {
+    expect(
+      colorsOf(
+        [
+          series("a"),
+          colored("b", 6),
+          series("c"),
+          series("d"),
+          colored("e", 2),
+          series("f"),
+        ],
+        "line",
+      ),
+    ).toEqual([
+      ["a", "--chart-1"],
+      ["b", "--chart-6"],
+      ["c", "--chart-3"],
+      ["d", "--chart-4"],
+      ["e", "--chart-2"],
+      ["f", "--chart-5"],
+    ]);
+  });
+
+  it("keeps the fixed color of a series when the order changes", () => {
+    expect(colorsOf([colored("a", 3), colored("b", 6)], "line")).toEqual([
+      ["a", "--chart-3"],
+      ["b", "--chart-6"],
+    ]);
+    expect(colorsOf([colored("b", 6), colored("a", 3)], "line")).toEqual([
+      ["b", "--chart-6"],
+      ["a", "--chart-3"],
+    ]);
+  });
+
+  it.each([
+    ["line", "test"],
+    ["stacked", "test"],
+    ["line", "production"],
+  ] as const)(
+    "throws a RangeError with both keys for the same color in a %s chart in %s",
+    (kind, environment) => {
+      vi.stubEnv("NODE_ENV", environment);
+
+      expect(() =>
+        colorsOf([colored("a", 3), series("c"), colored("b", 3)], kind),
+      ).toThrow(new RangeError("The series a and b have the same color: 3"));
+    },
+  );
+
+  it("names the same color of the first and the sixth series", () => {
+    const [, b, c, d, e] = SIX;
+
+    expect(() =>
+      colorsOf([colored("a", 5), b, c, d, e, colored("f", 5)], "stacked"),
+    ).toThrow(new RangeError("The series a and f have the same color: 5"));
+  });
+
+  it.each([
+    ["a color of a plotted series", colored("g", 3), series("h")],
+    ["the same color twice", colored("g", 2), colored("h", 2)],
+    ["a color that no plotted series has fixed", series("g"), colored("h", 1)],
+  ])("does not use the colors of the series in Other: %s", (_, g, h) => {
+    const [a, b, , d, e, f] = SIX;
+
+    expect(
+      plottedSeries(
+        DAYS,
+        [a, b, colored("c", 3), d, e, f, g, h],
+        "stacked",
+        "Other",
+      ).map(({ color }) => color),
+    ).toEqual([
+      "--chart-1",
+      "--chart-2",
+      "--chart-3",
+      "--chart-4",
+      "--chart-5",
+      "--chart-6",
+      "--chart-other",
+    ]);
   });
 });
