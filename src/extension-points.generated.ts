@@ -16,7 +16,7 @@ export const extensionPoints = {
     { key: "api-keys", module: "api-keys", stability: "stable", description: "Organization API keys with peppered secrets and scopes" },
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
     { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue" },
-    { key: "charts", module: "charts", stability: "experimental", description: "Numbers with their change, rankings and periods, with colors for light and dark mode" },
+    { key: "charts", module: "charts", stability: "experimental", description: "Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode" },
     { key: "dashboard", module: "dashboard", stability: "stable", description: "Dashboard page and its sections" },
     { key: "devtools", module: "devtools", stability: "experimental", description: "Development-only console showing commands, events, queries and requests of the running app" },
     { key: "encryption", module: "encryption", stability: "stable", description: "Per-organization envelope encryption with data keys wrapped by a master key" },
