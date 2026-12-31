@@ -195,6 +195,27 @@ describe("PeriodFilter", () => {
     expect(openedAddresses()).toEqual([]);
   });
 
+  it("says that an own range is too long and does not write it", async () => {
+    const { user } = openPage(
+      "period=custom&from=2026-01-05&to=2026-01-20",
+      OWN_RANGE,
+    );
+
+    await enter(user, "From", "01/15/2023");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Choose at most 1100 days",
+    );
+    expect(openedAddresses()).toEqual([]);
+
+    await enter(user, "From", "01/17/2023");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(openedAddresses()).toEqual([
+      ["/costs", { period: "custom", from: "2023-01-17", to: "2026-01-20" }],
+    ]);
+  });
+
   it("hides the day fields when the page comes back with another choice", async () => {
     const { user, rerender } = openPage("period=30d", LAST_30_DAYS);
     await choose(user, "Own range");
