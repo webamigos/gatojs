@@ -188,9 +188,9 @@ describe("the colors of charts", () => {
     ]);
   });
 
-  it("come with the component that draws bars", () => {
+  it.each(["bar-list.tsx", "trend-line.tsx"])("come with %s", (file) => {
     expect(
-      readFileSync(path.join(featureRoot, "components/bar-list.tsx"), "utf8"),
+      readFileSync(path.join(featureRoot, "components", file), "utf8"),
     ).toMatch(/^import "(\.\.|@\/features\/charts)\/charts\.css";$/m);
   });
 });

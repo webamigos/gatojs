@@ -214,8 +214,10 @@ describe("the line of StatTile", () => {
     const container = renderTile({ trend: [1, 2] });
 
     expect(
-      container.querySelector("svg")?.closest('[aria-hidden="true"]'),
-    ).not.toBeNull();
+      container.querySelectorAll(
+        'svg[aria-hidden="true"], [aria-hidden="true"] svg',
+      ),
+    ).toHaveLength(1);
     expect(container.textContent).toBe("Revenue120");
   });
 
@@ -237,6 +239,27 @@ describe("the line of StatTile", () => {
       expect(y).toBeGreaterThanOrEqual(top);
       expect(y).toBeLessThanOrEqual(top + height);
     }
+  });
+
+  it.each<[ChartValue[], string[]]>([
+    [[1, 3], ["0,30 100,2"]],
+    [
+      [1, null, 3],
+      ["0,30 0,30", "100,2 100,2"],
+    ],
+    [[null, null, 1, 3, null], ["50,30 75,2"]],
+  ])("draws %j as the lines %j", (trend, expected) => {
+    const lines = renderTile({ trend }).querySelectorAll("polyline");
+
+    expect([...lines].map((line) => line.getAttribute("points"))).toEqual(
+      expected,
+    );
+  });
+
+  it("has the first color of the charts", () => {
+    expect(
+      renderTile({ trend: [1, 2] }).querySelector("svg")?.outerHTML,
+    ).toContain("--chart-1");
   });
 
   it("breaks at a day without data, which keeps its place", () => {

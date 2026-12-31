@@ -69,6 +69,11 @@ describe("previousPeriod", () => {
       ["2028-01-01", "2028-02-29"],
       ["2027-01-01", "2027-02-28"],
     ],
+    [
+      "the same days of a leap year before",
+      ["2025-01-01", "2025-02-28"],
+      ["2024-01-01", "2024-02-28"],
+    ],
   ])("from the plan: %s", (_, [from, to], [previousFrom, previousTo]) => {
     expect(previousPeriod({ from, to })).toEqual({
       from: previousFrom,

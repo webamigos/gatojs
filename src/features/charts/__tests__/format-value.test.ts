@@ -42,6 +42,7 @@ describe("formatValue", () => {
     [0.1 + 0.2, PERCENT, "0.3%"],
     [0.1234567890123456, NUMBER, "0.123456789012346"],
     [1234567890123, NUMBER, "1,234,567,890,123"],
+    [123456789012345, NUMBER, "123,456,789,012,345"],
     [1.00000000005, NUMBER, "1.00000000005"],
   ])(
     "rounds the number %d in the format %j to 15 significant digits: %s",
