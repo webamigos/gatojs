@@ -97,6 +97,9 @@ describe("a number", () => {
     [1234567.125, "1234567.125"],
     [-5, "-5"],
     [0, "0"],
+    [-0, "0"],
+    [0.1, "0.1"],
+    [1.005, "1.005"],
     ["12.5", "12.5"],
     ["1234567890123456789", "1234567890123456789"],
   ])("%j is a number cell", (value, text) => {
@@ -113,6 +116,10 @@ describe("a number", () => {
     "Infinity",
     "abc",
     "=1+1",
+    "0x10",
+    "1e3",
+    "",
+    " 5",
   ])("%j is refused", (value) => {
     expect(() =>
       cellOf({ key: "count", type: "number", value: () => value }),

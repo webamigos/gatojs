@@ -14,7 +14,7 @@ interface CsvSigns {
 function signsOf(locale: string): CsvSigns {
   const hasPoint = new Intl.NumberFormat(locale)
     .formatToParts(0.5)
-    .some(({ type, value }) => type === "decimal" && value === ".");
+    .some(({ value }) => value === ".");
   // WHY: Excel splits a CSV by the separator of the language of the computer, and languages with a
   // decimal comma use a semicolon.
   return hasPoint
@@ -48,7 +48,6 @@ function field(cell: Cell, signs: CsvSigns): string {
     case "amount":
       return amountField(cell.value, signs);
     case "day":
-      return cell.value;
     case "moment":
       return shownMoment(cell.value);
   }

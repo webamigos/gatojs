@@ -59,6 +59,13 @@ function sheetXml(file: Uint8Array) {
   return sheets[0]!.xml;
 }
 
+function xmlOf(file: Uint8Array, path: string): Document {
+  const part = partsOf(file).find((candidate) => candidate.path === path);
+
+  return new JSDOM(part?.xml ?? "", { contentType: "text/xml" }).window
+    .document;
+}
+
 function expectEveryPartToBeXml(file: Uint8Array) {
   for (const { xml } of partsOf(file)) {
     expect(() => new JSDOM(xml, { contentType: "text/xml" })).not.toThrow();
@@ -177,6 +184,16 @@ describe("the values in the XLSX file", () => {
     expect(formatValue(12000.5, cell?.style?.numFmt ?? "")).toMatch(
       /^12,?000\.50$/,
     );
+  });
+
+  it("show a number as it is, without the places of an amount", async () => {
+    const cell = await readStyled({ type: "number", value: "7" });
+    const sheet = await readSheet(
+      xlsxFile("List", ["H"], [[{ type: "number", value: "7" }]]),
+    );
+
+    expect(sheet.rows[1]).toEqual([7]);
+    expect(["", "General"]).toContain(cell?.style?.numFmt ?? "");
   });
 
   it("are only the headers without rows", async () => {
@@ -451,6 +468,35 @@ describe("the name of the sheet", () => {
 });
 
 describe("the whole XLSX file", () => {
+  it("has nothing between the cells, the rows and the columns", () => {
+    const xml = sheetXml(
+      xlsxFile(
+        "List",
+        ["A", "B"],
+        [
+          [{ type: "number", value: "1" }, null],
+          [
+            { type: "number", value: "2" },
+            { type: "number", value: "3" },
+          ],
+        ],
+      ),
+    );
+
+    expect(xml.slice(xml.indexOf("<cols>"))).toBe(
+      [
+        '<cols><col min="1" max="1" width="10" customWidth="1"/>',
+        '<col min="2" max="2" width="10" customWidth="1"/></cols>',
+        '<sheetData><row r="1">',
+        '<c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve">A</t></is></c>',
+        '<c r="B1" s="1" t="inlineStr"><is><t xml:space="preserve">B</t></is></c></row>',
+        '<row r="2"><c r="A2" s="0"><v>1</v></c></row>',
+        '<row r="3"><c r="A3" s="0"><v>2</v></c><c r="B3" s="0"><v>3</v></c></row>',
+        "</sheetData></worksheet>",
+      ].join(""),
+    );
+  });
+
   it("has the parts that Excel needs", () => {
     const paths = partsOf(xlsxFile("List", ["A"], [[text("x")]])).map(
       ({ path }) => path,
@@ -463,6 +509,99 @@ describe("the whole XLSX file", () => {
         "xl/workbook.xml",
         "xl/_rels/workbook.xml.rels",
         "xl/styles.xml",
+      ]),
+    );
+  });
+
+  it("names the place of every cell", () => {
+    const xml = sheetXml(
+      xlsxFile(
+        "List",
+        ["A", "B"],
+        [[text("x"), { type: "number", value: "7" }]],
+      ),
+    );
+    const places = [...xml.matchAll(/<c\b[^>]*?\br="([^"]*)"/g)].map(
+      ([, place]) => place,
+    );
+
+    expect(places).toEqual(["A1", "B1", "A2", "B2"]);
+  });
+
+  it("starts every part with the XML declaration", () => {
+    const parts = partsOf(xlsxFile("List", ["A"], [[text("x")]]));
+
+    expect(parts).toHaveLength(6);
+    for (const { xml } of parts) {
+      expect(
+        xml.startsWith(
+          '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it.each([
+    [
+      "xl/worksheets/sheet1.xml",
+      "worksheet",
+      "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    ],
+    [
+      "xl/workbook.xml",
+      "workbook",
+      "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    ],
+    [
+      "xl/styles.xml",
+      "styleSheet",
+      "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    ],
+    [
+      "[Content_Types].xml",
+      "Types",
+      "http://schemas.openxmlformats.org/package/2006/content-types",
+    ],
+    [
+      "_rels/.rels",
+      "Relationships",
+      "http://schemas.openxmlformats.org/package/2006/relationships",
+    ],
+    [
+      "xl/_rels/workbook.xml.rels",
+      "Relationships",
+      "http://schemas.openxmlformats.org/package/2006/relationships",
+    ],
+  ])("has in %s the root %s of the namespace %s", (path, name, namespace) => {
+    const root = xmlOf(xlsxFile("List", ["A"], []), path).documentElement;
+
+    expect(root.localName).toBe(name);
+    expect(root.namespaceURI).toBe(namespace);
+  });
+
+  it("names the types of its parts", () => {
+    const types = xmlOf(xlsxFile("List", ["A"], []), "[Content_Types].xml");
+    const overrides = [...types.getElementsByTagName("Override")].map(
+      (part) => [
+        part.getAttribute("PartName"),
+        part.getAttribute("ContentType"),
+      ],
+    );
+
+    expect(overrides).toEqual(
+      expect.arrayContaining([
+        [
+          "/xl/workbook.xml",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        ],
+        [
+          "/xl/worksheets/sheet1.xml",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+        ],
+        [
+          "/xl/styles.xml",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml",
+        ],
       ]),
     );
   });

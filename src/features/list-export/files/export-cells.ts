@@ -19,15 +19,15 @@ export interface CellTexts {
 
 const HAS_FOUR_DIGIT_YEAR = /^\d{4}-/;
 
+// WHY: String writes 1e21 with an exponent, which is not a decimal text.
+const ALL_DIGITS = new Intl.NumberFormat("en-US", {
+  useGrouping: false,
+  maximumFractionDigits: 100,
+  signDisplay: "negative",
+});
+
 function plainNumber(value: number | string): string {
-  const text = String(value);
-  // WHY: String writes 1e21 with an exponent, which is not a decimal text.
-  return typeof value === "number" && text.includes("e")
-    ? value.toLocaleString("en-US", {
-        useGrouping: false,
-        maximumFractionDigits: 100,
-      })
-    : text;
+  return typeof value === "number" ? ALL_DIGITS.format(value) : value;
 }
 
 function localTimeFormat(timeZone: string): Intl.DateTimeFormat {
@@ -65,17 +65,12 @@ function cellReader<Row>(
   { yes, no }: CellTexts,
   format: Intl.DateTimeFormat,
 ): (row: Row) => Cell {
-  const checked = <Type extends "number" | "amount" | "day" | "moment">(
-    type: Type,
-    value: string,
-    isValid: boolean,
-  ) => {
+  const refuseUnless = (isValid: boolean) => {
     if (!isValid) {
       throw new ListExportError(
-        `The column ${column.key} has a value that is not a ${type}`,
+        `The column ${column.key} has a value that is not a ${column.type}`,
       );
     }
-    return { type, value };
   };
 
   switch (column.type) {
@@ -98,19 +93,26 @@ function cellReader<Row>(
           return null;
         }
         const text = plainNumber(value);
-        return checked("number", text, isDecimal(text));
+        refuseUnless(isDecimal(text));
+        return { type: "number", value: text };
       };
     case "amount":
       return (row) => {
         const value = column.value(row);
-        return value === null
-          ? null
-          : checked("amount", value, isDecimal(value));
+        if (value === null) {
+          return null;
+        }
+        refuseUnless(isDecimal(value));
+        return { type: "amount", value };
       };
     case "day":
       return (row) => {
         const value = column.value(row);
-        return value === null ? null : checked("day", value, isRealDay(value));
+        if (value === null) {
+          return null;
+        }
+        refuseUnless(isRealDay(value));
+        return { type: "day", value };
       };
     case "moment":
       return (row) => {
@@ -118,9 +120,10 @@ function cellReader<Row>(
         if (value === null) {
           return null;
         }
-        const local =
-          value.getUTCFullYear() > 0 ? localTime(value, format) : "";
-        return checked("moment", local, HAS_FOUR_DIGIT_YEAR.test(local));
+        refuseUnless(value.getUTCFullYear() > 0);
+        const local = localTime(value, format);
+        refuseUnless(HAS_FOUR_DIGIT_YEAR.test(local));
+        return { type: "moment", value: local };
       };
   }
 }

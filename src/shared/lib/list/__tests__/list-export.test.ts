@@ -192,6 +192,31 @@ describe("the key of an export", () => {
   );
 });
 
+describe("the message of a refusal", () => {
+  const name = {
+    key: "name",
+    type: "text",
+    value: (person: Person) => person.name,
+  } as const;
+
+  it.each<[string, Partial<ListExport<Person>>, string]>([
+    ["shows a right key", { key: "members" }, "organizations.my-list"],
+    ["says that there are no columns", { columns: [] }, "has no columns"],
+    [
+      "says that a key of a column is repeated",
+      { columns: [name, name] },
+      "has two columns with the same key",
+    ],
+    [
+      "says which limits are right",
+      { maxRows: 0 },
+      "a whole number from 1 to 50000",
+    ],
+  ])("%s", (_name, change, message) => {
+    expectRefusal(change, message);
+  });
+});
+
 describe("ListExportError", () => {
   it("is an error with its own name and the message", () => {
     const error = new ListExportError("customers.list has no columns");

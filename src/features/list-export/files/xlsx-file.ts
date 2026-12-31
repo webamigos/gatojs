@@ -11,7 +11,7 @@ const RELATIONS =
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const CONTENT = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
-const STYLE = { header: 1, amount: 2, day: 3, moment: 4 } as const;
+const STYLE = { plain: 0, header: 1, amount: 2, day: 3, moment: 4 } as const;
 
 const FIXED_PARTS = {
   "[Content_Types].xml": `${XML}<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CONTENT}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${CONTENT}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${CONTENT}.styles+xml"/></Types>`,
@@ -37,16 +37,16 @@ function columnName(index: number): string {
     : `${columnName(Math.floor(index / 26) - 1)}${letter}`;
 }
 
-function textCell(place: string, text: string, style = ""): string {
-  return `<c r="${place}"${style} t="inlineStr"><is><t xml:space="preserve">${xlsxText(text)}</t></is></c>`;
+function textCell(place: string, text: string, style: number): string {
+  return `<c r="${place}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xlsxText(text)}</t></is></c>`;
 }
 
-function numberCell(place: string, value: string, style = ""): string {
+function numberCell(place: string, value: string, style: number): string {
   const number = normalizeDecimal(value);
   const digits = number.replace(/[-.]/g, "").replace(/^0+/, "").length;
   return digits > MAX_NUMBER_DIGITS
-    ? textCell(place, value)
-    : `<c r="${place}"${style}><v>${number}</v></c>`;
+    ? textCell(place, value, STYLE.plain)
+    : `<c r="${place}" s="${style}"><v>${number}</v></c>`;
 }
 
 function dateCell(
@@ -58,20 +58,18 @@ function dateCell(
   const days = Date.parse(moment) / DAY_MS + DAYS_BEFORE_1970;
   // WHY: Excel counts a 29 February 1900 that never was, so earlier days would show one day off.
   return days < FIRST_DAY_COUNTED_RIGHT
-    ? textCell(place, shown)
+    ? textCell(place, shown, STYLE.plain)
     : `<c r="${place}" s="${style}"><v>${days}</v></c>`;
 }
 
-function cellXml(cell: Cell, place: string): string {
-  switch (cell?.type) {
-    case undefined:
-      return "";
+function cellXml(cell: NonNullable<Cell>, place: string): string {
+  switch (cell.type) {
     case "text":
-      return textCell(place, cell.value);
+      return textCell(place, cell.value, STYLE.plain);
     case "number":
-      return numberCell(place, cell.value);
+      return numberCell(place, cell.value, STYLE.plain);
     case "amount":
-      return numberCell(place, cell.value, ` s="${STYLE.amount}"`);
+      return numberCell(place, cell.value, STYLE.amount);
     case "day":
       return dateCell(place, `${cell.value}T00:00:00Z`, cell.value, STYLE.day);
     case "moment":
@@ -105,12 +103,12 @@ function sheetXml(headers: readonly string[], rows: readonly Cell[][]): string {
     return `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`;
   });
   const headerCells = headers.map((header, index) =>
-    textCell(`${names[index]}1`, header, ` s="${STYLE.header}"`),
+    textCell(`${names[index]}1`, header, STYLE.header),
   );
   const lines = rows.map((row, index) => {
     const line = index + 2;
-    const cells = row.map((cell, column) =>
-      cellXml(cell, `${names[column]}${line}`),
+    const cells = row.flatMap((cell, column) =>
+      cell === null ? [] : [cellXml(cell, `${names[column]}${line}`)],
     );
     return `<row r="${line}">${cells.join("")}</row>`;
   });
