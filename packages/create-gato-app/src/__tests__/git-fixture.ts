@@ -61,3 +61,23 @@ export async function createRepository(
   await gitOutput(["add", "-A"], dir);
   await gitOutput(["commit", "-q", "-m", "existing commit"], dir);
 }
+
+export async function createClone(
+  dir: string,
+  origin: string,
+  files: Record<string, string>,
+): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await gitOutput(["init", "-q", "-b", "trunk"], dir);
+  await gitOutput(["config", "user.name", "Test"], dir);
+  await gitOutput(["config", "user.email", "test@example.com"], dir);
+  await gitOutput(["remote", "add", "origin", origin], dir);
+  if (Object.keys(files).length === 0) {
+    return;
+  }
+  for (const [path, content] of Object.entries(files)) {
+    await writeFile(join(dir, path), content);
+  }
+  await gitOutput(["add", "-A"], dir);
+  await gitOutput(["commit", "-q", "-m", "Initial commit"], dir);
+}

@@ -5,7 +5,9 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  readlink,
   realpath,
+  rename,
   rm,
   stat,
   symlink,
@@ -15,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "@fast-check/vitest";
 import fc from "fast-check";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { USAGE } from "../args.js";
 import { run, type CliDeps } from "../cli.js";
 import type { FetchLike, HttpResponse } from "../github.js";
@@ -31,7 +33,12 @@ import {
   type PromptRule,
   type ScriptedAnswer,
 } from "./fake-prompter.js";
-import { createRepository, gitOutput, isolatedGit } from "./git-fixture.js";
+import {
+  createClone,
+  createRepository,
+  gitOutput,
+  isolatedGit,
+} from "./git-fixture.js";
 import {
   base64Wrapped,
   KIT_COMPOSE,
@@ -41,17 +48,34 @@ import {
   writeLegacyKit,
 } from "./kit-fixture.js";
 
-// WHY: macOS lists a directory in name order, so the message listing is reversed to prove the wizard sorts the offered locales itself.
+// WHY: macOS lists a directory in name order, so these listings are reversed to prove the wizard sorts
+// the offered locales and the files it names itself.
+function isListedInReverse(dir: unknown): boolean {
+  return (
+    String(dir).endsWith(join("src", "app", "messages")) ||
+    String(dir).endsWith("my-app")
+  );
+}
+
 vi.mock("node:fs/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...original,
     readdir: (async (...args: Parameters<typeof original.readdir>) => {
       const entries = await original.readdir(...args);
-      return String(args[0]).endsWith(join("src", "app", "messages"))
-        ? [...entries].reverse()
-        : entries;
+      return isListedInReverse(args[0]) ? [...entries].reverse() : entries;
     }) as typeof original.readdir,
+  };
+});
+
+vi.mock("node:fs", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...original,
+    readdirSync: ((...args: Parameters<typeof original.readdirSync>) => {
+      const entries = original.readdirSync(...args);
+      return isListedInReverse(args[0]) ? [...entries].reverse() : entries;
+    }) as typeof original.readdirSync,
   };
 });
 
@@ -580,7 +604,7 @@ describe("run: katalog docelowy i terminal", () => {
     await writeFile(join(h.projectDir, "README.md"), "x");
     await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
     expect(lines(h)).toContain(
-      `Directory ${h.projectDir} exists and is not empty; choose another name or empty it.`,
+      `Directory ${h.projectDir} exists and is not empty (README.md); choose another name or empty it.`,
     );
     expect(h.fetchCalls).toEqual([]);
     expect(h.calls).toEqual([]);
@@ -2932,7 +2956,7 @@ describe("run: the target directory must be empty", () => {
       run(["my-app", "--source", h.kitDir, "--yes", "--skip-install"], h.deps),
     ).resolves.toBe(1);
     expect(lines(h)).toContain(
-      `Directory ${h.projectDir} exists and is not empty; choose another name or empty it.`,
+      `Directory ${h.projectDir} exists and is not empty (.DS_Store, .idea, .vscode and 1 more); choose another name or empty it.`,
     );
     expect(h.calls).toEqual([]);
   });
@@ -4161,10 +4185,10 @@ describe("run: asking for the project directory", () => {
     );
     expect(validate("a")).toBe(`Project name "a": ${NAME_ERROR_SUFFIX}`);
     expect(validate("taken")).toBe(
-      `Directory ${join(h.cwd, "taken")} exists and is not empty; choose another name or empty it.`,
+      `Directory ${join(h.cwd, "taken")} exists and is not empty (README.md); choose another name or empty it.`,
     );
     expect(validate(" taken ")).toBe(
-      `Directory ${join(h.cwd, "taken")} exists and is not empty; choose another name or empty it.`,
+      `Directory ${join(h.cwd, "taken")} exists and is not empty (README.md); choose another name or empty it.`,
     );
     expect(validate("good-name")).toBeUndefined();
     expect(validate("empty-dir")).toBeUndefined();
@@ -4181,7 +4205,7 @@ describe("run: asking for the project directory", () => {
       run(["--source", h.kitDir, "--skip-install"], h.deps),
     ).resolves.toBe(0);
     expect(directoryValidator(calls)("")).toBe(
-      `Directory ${join(h.cwd, "my-gato-app")} exists and is not empty; choose another name or empty it.`,
+      `Directory ${join(h.cwd, "my-gato-app")} exists and is not empty (README.md); choose another name or empty it.`,
     );
   });
 
@@ -6677,5 +6701,832 @@ describe("run: inside a linked worktree", () => {
     expect(nextStepsOf(h)).toContain(
       `The project is in frontend/ of the repository at ${await realpath(worktree)}. Review and commit it there.`,
     );
+  });
+});
+
+const ORIGIN = "https://example.com/acme/my-app.git";
+const GITHUB_FILES = {
+  "README.md": "# the user's readme\n",
+  LICENSE: "the user's license\n",
+  ".gitignore": "private/\n",
+};
+const ASSEMBLED_FILES = {
+  "README.md": "# the project's readme\n",
+  ".gitignore": ".env\nnode_modules/\n",
+  "node_modules/left-pad/index.js": "module.exports = 1;\n",
+  "src/app/page.tsx": "export default null;\n",
+};
+
+function notEmpty(dir: string, names: string): string {
+  return `Directory ${dir} exists and is not empty (${names}); choose another name or empty it.`;
+}
+
+function unreadableGit(dir: string): string {
+  return `Git cannot read ${join(dir, ".git")} (git status there says why); repair it or choose another name.`;
+}
+
+async function clonedHarness(
+  files: Record<string, string>,
+  options: HarnessOptions = {},
+): Promise<Harness> {
+  const h = await harness({
+    realGit: true,
+    projectFiles: ASSEMBLED_FILES,
+    ...options,
+  });
+  if (options.cwdName !== undefined) {
+    h.projectDir = h.cwd;
+  }
+  await createClone(h.projectDir, ORIGIN, files);
+  return h;
+}
+
+function createInClone(h: Harness, ...flags: string[]): Promise<number> {
+  return run(
+    ["my-app", "--source", h.kitDir, "--yes", "--skip-docker", ...flags],
+    h.deps,
+  );
+}
+
+async function namesIn(dir: string): Promise<string[]> {
+  return (await readdir(dir)).sort();
+}
+
+async function expectSameRemoteAndBranch(dir: string): Promise<void> {
+  expect(await gitOutput(["remote", "get-url", "origin"], dir)).toBe(ORIGIN);
+  expect(await gitOutput(["symbolic-ref", "--short", "HEAD"], dir)).toBe(
+    "trunk",
+  );
+}
+
+async function expectUntouchedClone(h: Harness): Promise<void> {
+  expect(await namesIn(h.projectDir)).toEqual([
+    ".git",
+    ".gitignore",
+    "LICENSE",
+    "README.md",
+  ]);
+  expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+    "# the user's readme\n",
+  );
+  expect(await readFile(join(h.projectDir, "LICENSE"), "utf8")).toBe(
+    "the user's license\n",
+  );
+  expect(await readFile(join(h.projectDir, ".gitignore"), "utf8")).toBe(
+    "private/\n",
+  );
+  expect(
+    await gitOutput(["status", "--porcelain", "--ignored"], h.projectDir),
+  ).toBe("");
+  expect(await subjectsOf(h.projectDir)).toEqual(["Initial commit"]);
+  await expectSameRemoteAndBranch(h.projectDir);
+}
+
+function isolateGitOfThisProcess(): void {
+  vi.stubEnv("GIT_CONFIG_GLOBAL", "/dev/null");
+  vi.stubEnv("GIT_CONFIG_SYSTEM", "/dev/null");
+  vi.stubEnv("GIT_DIR", undefined);
+  vi.stubEnv("GIT_WORK_TREE", undefined);
+  vi.stubEnv("GIT_INDEX_FILE", undefined);
+}
+
+describe("run: in a freshly cloned repository", () => {
+  beforeEach(isolateGitOfThisProcess);
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("without commits gets one commit and keeps its remote and branch", async () => {
+    const h = await clonedHarness({});
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.9.0",
+    ]);
+    await expectSameRemoteAndBranch(h.projectDir);
+    expect(gitWrites(h)).toEqual([GIT_ADD, COMMIT]);
+    expect(steps(h).filter((name) => name.includes("push"))).toEqual([]);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
+    expect(output(h)).not.toContain("README.md");
+    expect(output(h)).not.toContain("Replaced with");
+  });
+
+  it("with the three files of GitHub gets a second commit, keeps LICENSE and names what it replaced", async () => {
+    const h = await clonedHarness(GITHUB_FILES);
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.9.0",
+      "Initial commit",
+    ]);
+    await expectSameRemoteAndBranch(h.projectDir);
+    expect(gitWrites(h)).toEqual([GIT_ADD, COMMIT]);
+    expect(await gitOutput(["show", "HEAD:README.md"], h.projectDir)).toBe(
+      "# the project's readme",
+    );
+    expect(await gitOutput(["show", "HEAD:.gitignore"], h.projectDir)).toBe(
+      ".env\nnode_modules/",
+    );
+    expect(await gitOutput(["show", "HEAD:LICENSE"], h.projectDir)).toBe(
+      "the user's license",
+    );
+    expect(await gitOutput(["show", "HEAD~1:README.md"], h.projectDir)).toBe(
+      "# the user's readme",
+    );
+    expect(output(h)).toContain("README.md, .gitignore");
+    expect(output(h)).not.toContain("LICENSE");
+  });
+
+  it("names only README.md when the repository had no .gitignore", async () => {
+    const h = await clonedHarness({ "README.md": "# the user's readme\n" });
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(output(h)).toContain("README.md");
+    expect(output(h)).not.toContain(".gitignore");
+  });
+
+  it("with only LICENSE names no replaced file", async () => {
+    const h = await clonedHarness({ LICENSE: "the user's license\n" });
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(output(h)).not.toContain("LICENSE");
+    expect(output(h)).not.toContain("README.md");
+    expect(await gitOutput(["show", "HEAD:LICENSE"], h.projectDir)).toBe(
+      "the user's license",
+    );
+  });
+
+  it("the target . takes the name of the folder", async () => {
+    const h = await clonedHarness(GITHUB_FILES, { cwdName: "acme-portal" });
+    await expect(
+      run([".", "--source", h.kitDir, "--yes", "--skip-docker"], h.deps),
+    ).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=acme-portal");
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.9.0",
+      "Initial commit",
+    ]);
+    await expectSameRemoteAndBranch(h.projectDir);
+  });
+
+  it.each([
+    ["without commits", {}, [".env", ".git"]],
+    ["with the files of GitHub", GITHUB_FILES, [".env", ".git", "LICENSE"]],
+  ])(
+    "--no-git accepts it %s and changes nothing in git",
+    async (_name, files, present) => {
+      const h = await clonedHarness(files);
+      await expect(createInClone(h, "--no-git")).resolves.toBe(0);
+      expect(gitWrites(h)).toEqual([]);
+      expect(await namesIn(h.projectDir)).toEqual(
+        expect.arrayContaining(present),
+      );
+      const log = await isolatedGit(["log", "--format=%s"], h.projectDir);
+      expect(log.stdout).toBe(files === GITHUB_FILES ? "Initial commit\n" : "");
+      expect(
+        await gitOutput(["diff", "--cached", "--name-only"], h.projectDir),
+      ).toBe("");
+      await expectSameRemoteAndBranch(h.projectDir);
+    },
+  );
+
+  it("a linked worktree is accepted, keeps its .git file and commits only on its own branch", async () => {
+    const h = await harness({ realGit: true, projectFiles: ASSEMBLED_FILES });
+    const main = join(h.root, "main-checkout");
+    await createRepository(main);
+    await gitOutput(
+      ["worktree", "add", "-q", "-b", "feature", h.projectDir],
+      main,
+    );
+    const gitFile = await readFile(join(h.projectDir, ".git"), "utf8");
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(await readFile(join(h.projectDir, ".git"), "utf8")).toBe(gitFile);
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.9.0",
+      "existing commit",
+    ]);
+    expect(await subjectsOf(main)).toEqual(["existing commit"]);
+    expect(gitWrites(h)).toEqual([GIT_ADD, COMMIT]);
+  });
+
+  it("a folder with its own .git inside another repository is its own repository", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd);
+    await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=my-app");
+    expect(steps(h)).not.toContain(SUBFOLDER);
+    expect(await subjectsOf(h.projectDir)).toEqual([
+      "chore: initial commit from GatoJS v0.161.0",
+      "Initial commit",
+    ]);
+    expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
+    expect(await gitOutput(["diff", "--cached", "--name-only"], h.cwd)).toBe(
+      "",
+    );
+    await expectSameRemoteAndBranch(h.projectDir);
+  });
+
+  it("an existing empty folder without its own .git becomes a subfolder of the repository around it", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd);
+    await mkdir(h.projectDir);
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=outer");
+    expect(steps(h)).toContain(SUBFOLDER);
+    expect(gitWrites(h)).toEqual([]);
+    expect(await namesIn(h.projectDir)).toContain("README.md");
+    expect(await namesIn(h.projectDir)).not.toContain(".git");
+    expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
+  });
+});
+
+type Refusal = [
+  name: string,
+  committed: Record<string, string>,
+  change: (dir: string) => Promise<unknown>,
+  names: string,
+];
+
+const REFUSALS: Refusal[] = [
+  [
+    "a README.md with a change",
+    GITHUB_FILES,
+    (dir) => writeFile(join(dir, "README.md"), "my draft\n"),
+    "README.md",
+  ],
+  [
+    "a README.md with a staged change",
+    GITHUB_FILES,
+    async (dir) => {
+      await writeFile(join(dir, "README.md"), "my draft\n");
+      await gitOutput(["add", "README.md"], dir);
+    },
+    "README.md",
+  ],
+  [
+    "a LICENSE with a change",
+    GITHUB_FILES,
+    (dir) => writeFile(join(dir, "LICENSE"), "my draft\n"),
+    "LICENSE",
+  ],
+  [
+    "a README.md with a change and a new LICENSE",
+    { "README.md": "# the user's readme\n" },
+    async (dir) => {
+      await writeFile(join(dir, "README.md"), "my draft\n");
+      await writeFile(join(dir, "LICENSE"), "my license\n");
+    },
+    "LICENSE, README.md",
+  ],
+  [
+    "a README.md that was never committed",
+    {},
+    (dir) => writeFile(join(dir, "README.md"), "my draft\n"),
+    "README.md",
+  ],
+  [
+    "a README.md that git ignores",
+    { ".gitignore": "README.md\n" },
+    (dir) => writeFile(join(dir, "README.md"), "my draft\n"),
+    "README.md",
+  ],
+  [
+    "a new README.md in a repository that hides untracked files",
+    { LICENSE: "the user's license\n" },
+    async (dir) => {
+      await writeFile(join(dir, "README.md"), "my draft\n");
+      await gitOutput(["config", "status.showUntrackedFiles", "no"], dir);
+    },
+    "README.md",
+  ],
+  [
+    "a committed index.html",
+    { ...GITHUB_FILES, "index.html": "my draft\n" },
+    async () => undefined,
+    "index.html",
+  ],
+  [
+    "an ignored folder of the user",
+    GITHUB_FILES,
+    async (dir) => {
+      await mkdir(join(dir, "private"));
+      await writeFile(join(dir, "private", "notes.txt"), "my draft\n");
+    },
+    "private",
+  ],
+  [
+    "a clone whose three files are deleted",
+    GITHUB_FILES,
+    async (dir) => {
+      await rm(join(dir, "README.md"));
+      await rm(join(dir, "LICENSE"));
+      await rm(join(dir, ".gitignore"));
+    },
+    ".gitignore, LICENSE, README.md",
+  ],
+  [
+    "a clone whose README.md is deleted",
+    GITHUB_FILES,
+    (dir) => rm(join(dir, "README.md")),
+    "README.md",
+  ],
+  [
+    "a clone made with --no-checkout",
+    GITHUB_FILES,
+    async (dir) => {
+      const upstream = `${dir}-upstream`;
+      await rename(dir, upstream);
+      await gitOutput(
+        ["clone", "-q", "--no-checkout", upstream, dir],
+        dirname(dir),
+      );
+      await gitOutput(["remote", "set-url", "origin", ORIGIN], dir);
+    },
+    ".gitignore, LICENSE, README.md",
+  ],
+  [
+    "three other files",
+    { "c.txt": "c", "a.txt": "a", "b.txt": "b" },
+    async () => undefined,
+    "a.txt, b.txt, c.txt",
+  ],
+  [
+    "four other files",
+    { "d.txt": "d", "c.txt": "c", "a.txt": "a", "b.txt": "b" },
+    async () => undefined,
+    "a.txt, b.txt, c.txt and 1 more",
+  ],
+  [
+    "five other files",
+    { "e.txt": "e", "d.txt": "d", "c.txt": "c", "a.txt": "a", "b.txt": "b" },
+    async () => undefined,
+    "a.txt, b.txt, c.txt and 2 more",
+  ],
+];
+
+async function filesOutsideGit(dir: string): Promise<Record<string, string>> {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  const paths = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((path) => !path.startsWith(join(dir, ".git", "/")));
+  const contents = await Promise.all(
+    paths.sort().map(async (path) => [path, await readFile(path, "utf8")]),
+  );
+  return Object.fromEntries(contents) as Record<string, string>;
+}
+
+describe("run: a repository with more than the files of GitHub", () => {
+  beforeEach(isolateGitOfThisProcess);
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(REFUSALS)(
+    "refuses %s, names it and writes nothing",
+    async (_name, committed, change, names) => {
+      const h = await clonedHarness(committed);
+      await change(h.projectDir);
+      const before = await filesOutsideGit(h.projectDir);
+      await expect(createInClone(h)).resolves.toBe(1);
+      expect(h.errors).toEqual([notEmpty(h.projectDir, names)]);
+      expect(withoutGit(h)).toEqual([]);
+      expect(gitWrites(h)).toEqual([]);
+      expect(await filesOutsideGit(h.projectDir)).toEqual(before);
+      await expectSameRemoteAndBranch(h.projectDir);
+    },
+  );
+
+  it.each(REFUSALS)(
+    "the question about the folder follows the same rule for %s",
+    async (_name, committed, change, names) => {
+      const h = await clonedHarness(committed);
+      await change(h.projectDir);
+      const before = await filesOutsideGit(h.projectDir);
+      const problems: string[] = [];
+      const answer = (input: PromptInput) => {
+        const problem = input.validate?.("my-app");
+        if (problem === undefined) {
+          return "my-app";
+        }
+        problems.push(problem);
+        throw new CancelledError();
+      };
+      usePrompter(
+        h,
+        wizardRules(h, [
+          { method: "text", message: PROJECT_DIRECTORY, answer },
+        ]),
+      );
+      await expect(
+        run(["--source", h.kitDir, "--skip-install"], h.deps),
+      ).resolves.toBe(1);
+      expect([...problems, ...h.errors]).toEqual([
+        notEmpty(h.projectDir, names),
+      ]);
+      expect(withoutGit(h)).toEqual([]);
+      expect(await filesOutsideGit(h.projectDir)).toEqual(before);
+    },
+  );
+
+  it.each([
+    ["without commits", {}],
+    ["with the files of GitHub", GITHUB_FILES],
+  ])(
+    "the question about the folder accepts a cloned repository %s",
+    async (_name, files) => {
+      const h = await clonedHarness(files);
+      const calls = usePrompter(
+        h,
+        wizardRules(h, [
+          { method: "text", message: PROJECT_DIRECTORY, answer: "my-app" },
+        ]),
+      );
+      await expect(
+        run(["--source", h.kitDir, "--skip-docker"], h.deps),
+      ).resolves.toBe(0);
+      const other = join(h.cwd, "other-app");
+      await createClone(other, ORIGIN, files);
+      expect(directoryValidator(calls)("other-app")).toBeUndefined();
+      await expectSameRemoteAndBranch(h.projectDir);
+    },
+  );
+
+  it("--no-git also refuses a README.md with a change", async () => {
+    const h = await clonedHarness(GITHUB_FILES);
+    await writeFile(join(h.projectDir, "README.md"), "my draft\n");
+    await expect(createInClone(h, "--no-git")).resolves.toBe(1);
+    expect(h.errors).toEqual([notEmpty(h.projectDir, "README.md")]);
+    expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+      "my draft\n",
+    );
+    expect(withoutGit(h)).toEqual([]);
+  });
+
+  it("refuses before it asks GitHub for anything", async () => {
+    const h = await clonedHarness({ "index.html": "my draft\n" });
+    await expect(run(["my-app", "--yes"], h.deps)).resolves.toBe(1);
+    expect(h.errors).toEqual([notEmpty(h.projectDir, "index.html")]);
+    expect(h.fetchCalls).toEqual([]);
+    expect(h.tempDirs).toEqual([]);
+  });
+
+  it("a committed README.md in a folder without its own .git is refused, also inside a repository", async () => {
+    const h = await harness({ realGit: true, gatoVersion: SUPPORTED_VERSION });
+    await createRepository(h.cwd);
+    await mkdir(h.projectDir);
+    await writeFile(join(h.projectDir, "README.md"), "my draft\n");
+    await gitOutput(["add", "-A"], h.cwd);
+    await gitOutput(["commit", "-q", "-m", "second commit"], h.cwd);
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([notEmpty(h.projectDir, "README.md")]);
+    expect(await namesIn(h.projectDir)).toEqual(["README.md"]);
+    expect(withoutGit(h)).toEqual([]);
+  });
+
+  it.each([
+    ["an empty .git folder", "folder", false],
+    ["a .git file that points nowhere", "file", false],
+    ["an empty .git folder inside another repository", "folder", true],
+  ])("%s stops the run before it writes", async (_name, kind, inside) => {
+    const h = await harness({ realGit: true, gatoVersion: SUPPORTED_VERSION });
+    if (inside) {
+      await createRepository(h.cwd);
+    }
+    await mkdir(h.projectDir);
+    const gitPath = join(h.projectDir, ".git");
+    if (kind === "folder") {
+      await mkdir(gitPath);
+    } else {
+      await writeFile(gitPath, "gitdir: /nowhere/at/all\n");
+    }
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toHaveLength(1);
+    expect(h.errors[0]).toContain(".git");
+    expect(withoutGit(h)).toEqual([]);
+    expect(gitWrites(h)).toEqual([]);
+    expect(await namesIn(h.projectDir)).toEqual([".git"]);
+  });
+
+  it.each([
+    ["a run that would finish", 0, false],
+    ["a run whose assembly would fail", 1, false],
+    ["a run inside another repository", 0, true],
+  ])(
+    "a .git link to a missing path stops %s and keeps every file",
+    async (_name, code, inside) => {
+      const h = await harness({
+        realGit: true,
+        projectFiles: ASSEMBLED_FILES,
+        gatoVersion: SUPPORTED_VERSION,
+        results: { [GATO_CREATE]: { code, stderr: "broken region" } },
+      });
+      if (inside) {
+        await createRepository(h.cwd);
+      }
+      await mkdir(h.projectDir);
+      await symlink("../missing/.git", join(h.projectDir, ".git"));
+      await writeFile(join(h.projectDir, "README.md"), "my draft\n");
+      await writeFile(join(h.projectDir, "LICENSE"), "my license\n");
+      const exitCode = await createInClone(h);
+      expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+        "my draft\n",
+      );
+      expect(await readFile(join(h.projectDir, "LICENSE"), "utf8")).toBe(
+        "my license\n",
+      );
+      expect(await namesIn(h.projectDir)).toEqual([
+        ".git",
+        "LICENSE",
+        "README.md",
+      ]);
+      expect(await readlink(join(h.projectDir, ".git"))).toBe(
+        "../missing/.git",
+      );
+      expect(h.errors).toEqual([unreadableGit(h.projectDir)]);
+      expect(exitCode).toBe(1);
+      expect(withoutGit(h)).toEqual([]);
+      expect(gitWrites(h)).toEqual([]);
+    },
+  );
+
+  it("a repository whose index git cannot read is refused and keeps the changed README.md", async () => {
+    const h = await clonedHarness(GITHUB_FILES);
+    await writeFile(join(h.projectDir, "README.md"), "my draft\n");
+    await writeFile(join(h.projectDir, ".git", "index"), "garbage");
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([unreadableGit(h.projectDir)]);
+    expect(withoutGit(h)).toEqual([]);
+    expect(await filesOutsideGit(h.projectDir)).toEqual({
+      [join(h.projectDir, ".gitignore")]: "private/\n",
+      [join(h.projectDir, "LICENSE")]: "the user's license\n",
+      [join(h.projectDir, "README.md")]: "my draft\n",
+    });
+  });
+
+  it("a repository cloned into the folder during the questions stops the run and stays as it was", async () => {
+    const h = await harness({ realGit: true, projectFiles: ASSEMBLED_FILES });
+    usePrompter(
+      h,
+      wizardRules(h, [
+        {
+          method: "text",
+          message: "Display name",
+          answer: async () => {
+            await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+            return "My App";
+          },
+        },
+      ]),
+    );
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-docker"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `Directory ${h.projectDir} changed during the questions; run create-gato-app again.`,
+    ]);
+    expect(withoutGit(h)).toEqual([]);
+    expect(gitWrites(h)).toEqual([]);
+    await expectUntouchedClone(h);
+  });
+});
+
+function failSecondRemoval(h: Harness): void {
+  const removeDir = h.deps.removeDir;
+  let removals = 0;
+  h.deps.removeDir = async (path) => {
+    removals += 1;
+    if (removals === 2) {
+      throw new Error("EACCES: permission denied");
+    }
+    await removeDir(path);
+  };
+}
+
+async function expectRestoredFilesBesideLeftovers(h: Harness): Promise<void> {
+  const left = await namesIn(h.projectDir);
+  expect(left).toEqual(
+    expect.arrayContaining([".git", ".gitignore", "LICENSE", "README.md"]),
+  );
+  expect(left.length).toBeGreaterThan(4);
+  expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+    "# the user's readme\n",
+  );
+  expect(await readFile(join(h.projectDir, ".gitignore"), "utf8")).toBe(
+    "private/\n",
+  );
+  expect(await subjectsOf(h.projectDir)).toEqual(["Initial commit"]);
+  await expectSameRemoteAndBranch(h.projectDir);
+}
+
+describe("run: a cancelled or failed run in a cloned repository", () => {
+  beforeEach(isolateGitOfThisProcess);
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["the assembly", ASSEMBLE_TASK, []],
+    ["the installation", INSTALL_TASK, []],
+    ["the installation with --no-git", INSTALL_TASK, ["--no-git"]],
+    ["the lockfile step", LOCKFILE_TASK, ["--skip-install"]],
+  ])(
+    "Ctrl+C during %s removes the files of the run and brings the three files back",
+    async (_name, task, flags) => {
+      const h = await clonedHarness(GITHUB_FILES);
+      interruptAt(h, task);
+      await expect(createInClone(h, ...flags)).resolves.toBe(130);
+      expect(steps(h)).toContain(GATO_CREATE);
+      await expectUntouchedClone(h);
+      expect(h.removed).not.toContain(h.projectDir);
+      expect(h.removed).not.toContain(join(h.projectDir, ".git"));
+      expect(h.errors).toEqual([
+        "Stopped. Removed the partly created project from my-app; your repository and its files are as before.",
+      ]);
+    },
+  );
+
+  it("Ctrl+C in a repository without commits leaves only its .git", async () => {
+    const h = await clonedHarness({});
+    interruptAt(h, INSTALL_TASK);
+    await expect(createInClone(h)).resolves.toBe(130);
+    expect(await namesIn(h.projectDir)).toEqual([".git"]);
+    await expectSameRemoteAndBranch(h.projectDir);
+  });
+
+  it("Ctrl+C in a linked worktree keeps its .git file and its README.md", async () => {
+    const h = await harness({ realGit: true, projectFiles: ASSEMBLED_FILES });
+    const main = join(h.root, "main-checkout");
+    await createRepository(main);
+    await gitOutput(
+      ["worktree", "add", "-q", "-b", "feature", h.projectDir],
+      main,
+    );
+    interruptAt(h, INSTALL_TASK);
+    await expect(createInClone(h)).resolves.toBe(130);
+    expect(await namesIn(h.projectDir)).toEqual([".git", "README.md"]);
+    expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+      "existing repository\n",
+    );
+    expect(await subjectsOf(h.projectDir)).toEqual(["existing commit"]);
+  });
+
+  it.each([
+    ["installation", INSTALL_TASK],
+    ["start of Docker", DOCKER_TASK],
+  ])(
+    "Ctrl+C during the %s with Docker keeps .git and never says to delete the folder",
+    async (_name, task) => {
+      const h = await clonedHarness(GITHUB_FILES);
+      interruptAt(h, task);
+      await expect(
+        run(["my-app", "--source", h.kitDir, "--yes"], h.deps),
+      ).resolves.toBe(130);
+      expect(steps(h)).toContain(COMPOSE_UP);
+      expect(h.errors).toEqual([
+        "Stopped. The partly created project is in my-app; remove everything there except .git, then run git reset --hard there before running create-gato-app again. Its Docker services may be running: stop them with docker compose down -v in that directory.",
+      ]);
+      expect(await subjectsOf(h.projectDir)).toEqual(["Initial commit"]);
+      await expectSameRemoteAndBranch(h.projectDir);
+    },
+  );
+
+  it("a failed gato create leaves the repository as it was", async () => {
+    const h = await clonedHarness(GITHUB_FILES, {
+      results: { [GATO_CREATE]: { code: 1, stderr: "broken region" } },
+    });
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(steps(h)).toContain(GATO_CREATE);
+    await expectUntouchedClone(h);
+  });
+
+  it("Ctrl+C gives README.md its content and its mode 755 back", async () => {
+    const h = await clonedHarness({});
+    const readme = join(h.projectDir, "README.md");
+    await writeFile(readme, "# the user's readme\n");
+    await chmod(readme, 0o755);
+    await gitOutput(["add", "-A"], h.projectDir);
+    await gitOutput(["commit", "-q", "-m", "Initial commit"], h.projectDir);
+    const spawn = h.deps.spawn;
+    h.deps.spawn = async (command, args, options) => {
+      const result = await spawn(command, args, options);
+      if (label({ command, args }) === GATO_CREATE) {
+        await chmod(readme, 0o644);
+      }
+      return result;
+    };
+    interruptAt(h, INSTALL_TASK);
+    await expect(createInClone(h)).resolves.toBe(130);
+    expect(steps(h)).toContain(GATO_CREATE);
+    expect((await stat(readme)).mode & 0o777).toBe(0o755);
+    expect(await readFile(readme, "utf8")).toBe("# the user's readme\n");
+    expect(
+      await gitOutput(["status", "--porcelain", "--ignored"], h.projectDir),
+    ).toBe("");
+  });
+
+  it("Ctrl+C with a clean-up that fails half way has the old files back and says what to do", async () => {
+    const h = await clonedHarness(GITHUB_FILES);
+    interruptAt(h, INSTALL_TASK);
+    failSecondRemoval(h);
+    await expect(createInClone(h)).resolves.toBe(130);
+    expect(h.errors).toEqual([
+      "Stopped. The partly created project is in my-app; remove everything there except .git, then run git reset --hard there before running create-gato-app again.",
+    ]);
+    await expectRestoredFilesBesideLeftovers(h);
+  });
+
+  it("a refused npm workspace with a clean-up that fails half way has the old files back and reports the failure", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd);
+    await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+    answerNpmPrefix(h, await realpath(h.cwd));
+    failSecondRemoval(h);
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual(["EACCES: permission denied"]);
+    await expectRestoredFilesBesideLeftovers(h);
+  });
+
+  it("a failed npm install makes no commit and keeps the remote and the history", async () => {
+    const h = await clonedHarness(GITHUB_FILES, {
+      results: { [NPM_INSTALL]: { code: 1, stderr: "ERESOLVE" } },
+    });
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(steps(h)).toContain(NPM_INSTALL);
+    expect(gitWrites(h)).toEqual([]);
+    expect(await subjectsOf(h.projectDir)).toEqual(["Initial commit"]);
+    expect(await gitOutput(["show", "HEAD:README.md"], h.projectDir)).toBe(
+      "# the user's readme",
+    );
+    await expectSameRemoteAndBranch(h.projectDir);
+  });
+
+  it("an npm workspace around the repository never costs it its .git or its README.md", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd, {
+      "package.json": '{ "workspaces": ["my-app"] }\n',
+    });
+    await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+    answerNpmPrefix(h, await realpath(h.cwd));
+    await createInClone(h);
+    expect(steps(h)).toContain(GATO_CREATE);
+    const firstCommit = await gitOutput(
+      ["rev-list", "--max-parents=0", "HEAD"],
+      h.projectDir,
+    );
+    expect(
+      await gitOutput(["show", `${firstCommit}:README.md`], h.projectDir),
+    ).toBe("# the user's readme");
+    expect(h.removed).not.toContain(h.projectDir);
+    expect(h.removed).not.toContain(join(h.projectDir, ".git"));
+    await expectSameRemoteAndBranch(h.projectDir);
+    expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
+  });
+
+  it("an npm workspace around the repository refuses the run and leaves the clone as it was", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd, {
+      "package.json": '{ "workspaces": ["my-app"] }\n',
+    });
+    await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+    const outer = await realpath(h.cwd);
+    answerNpmPrefix(h, outer);
+    const gitConfig = join(h.projectDir, ".git", "config");
+    const configBefore = await readFile(gitConfig, "utf8");
+    const headBefore = await gitOutput(["rev-parse", "HEAD"], h.projectDir);
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats my-app as a workspace of ${outer}, and a GatoJS project needs its own package-lock.json. Add "!my-app" to workspaces in ${outer}/package.json, then run create-gato-app again.`,
+    ]);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_PREFIX]);
+    expect(gitWrites(h)).toEqual([]);
+    await expectUntouchedClone(h);
+    expect(await readFile(gitConfig, "utf8")).toBe(configBefore);
+    expect(await gitOutput(["rev-parse", "HEAD"], h.projectDir)).toBe(
+      headBefore,
+    );
+    expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
   });
 });

@@ -11,6 +11,12 @@ import {
 import { join, resolve } from "node:path";
 import { parseList, parseLocales } from "../args.js";
 import { renderAgentsProject } from "../assemble/agents-project.js";
+import {
+  clonedRepositoryIn,
+  replacedFilesNote,
+  restoreDirectory,
+} from "../assemble/cloned-repository.js";
+import type { ClonedRepository } from "../assemble/cloned-repository.js";
 import { copyFiles } from "../assemble/copy.js";
 import {
   projectPackageJson,
@@ -76,13 +82,6 @@ const OTHER_LOCALES_QUESTION =
 const DEFAULT_LOCALE_QUESTION = "Default language";
 const SETUP_QUESTION =
   "Start the database, run migrations and admin:create now? [y/N]";
-
-async function isNonEmptyDirectory(dir: string): Promise<boolean> {
-  if (!existsSync(dir)) {
-    return false;
-  }
-  return (await readdir(dir)).length > 0;
-}
 
 async function shippedLocaleChoices(kitDir: string): Promise<SelectChoice[]> {
   const entries = await readdir(join(kitDir, CORE_MESSAGES_DIR)).catch(
@@ -190,15 +189,13 @@ async function collectAnswers(
   return { modules, locales, defaultLocale, title, adminEmail, setup };
 }
 
-async function removeDirectoryContents(dir: string): Promise<void> {
-  for (const entry of await readdir(dir)) {
-    await rm(join(dir, entry), { recursive: true });
-  }
-}
-
-async function discardAssembly(dir: string, existed: boolean): Promise<void> {
+async function discardAssembly(
+  dir: string,
+  existed: boolean,
+  clone: ClonedRepository | null,
+): Promise<void> {
   if (existed) {
-    await removeDirectoryContents(dir);
+    await restoreDirectory(dir, clone);
   } else {
     await rm(dir, { recursive: true });
   }
@@ -409,10 +406,7 @@ export async function create(
     throw new Error(`--cli-source: ${options.cliSource} does not exist`);
   }
   const names = projectNames(projectDir, options.title, options.name);
-  const existed = existsSync(projectDir);
-  if (await isNonEmptyDirectory(projectDir)) {
-    throw new Error(`Directory ${projectDir} exists and is not empty`);
-  }
+  await clonedRepositoryIn(projectDir);
   assertKitDir(options.kitDir);
   const config = await readSourceConfig(options.kitDir);
   assertSupportedGatoFormat(config.gatoFormat);
@@ -422,9 +416,8 @@ export async function create(
   const resolved = resolveModules(answers.modules, available);
   const finalNames = projectNames(projectDir, answers.title, options.name);
 
-  if (await isNonEmptyDirectory(projectDir)) {
-    throw new Error(`Directory ${projectDir} exists and is not empty`);
-  }
+  const clone = await clonedRepositoryIn(projectDir);
+  const existed = existsSync(projectDir);
   await mkdir(projectDir, { recursive: true });
   try {
     await assemble({
@@ -438,12 +431,16 @@ export async function create(
       defaultLocale: answers.defaultLocale,
     });
   } catch (error) {
-    await discardAssembly(projectDir, existed).catch(() => undefined);
+    await discardAssembly(projectDir, existed, clone).catch(() => undefined);
     throw error;
   }
   await writeEnvFile(projectDir, answers.adminEmail, resolved);
+  const replacedNote = clone === null ? null : replacedFilesNote(clone);
+  if (replacedNote !== null) {
+    options.log(replacedNote);
+  }
 
-  if (options.git) {
+  if (options.git && clone === null) {
     await options.runner("git", ["init", "-q"], projectDir);
   }
   if (options.install) {

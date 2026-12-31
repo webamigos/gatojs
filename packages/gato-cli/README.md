@@ -79,6 +79,10 @@ gato create ./my-app --source ~/gatojs --yes --modules audit-logs,api-keys --no-
 `npx gato` in the project runs a matching CLI after `npm install`. From a GatoJS checkout,
 `npm run gato -- create` writes `"gato-cli": "*"` instead, because the checkout's version may not be on npm yet.
 
+The directory must be missing, empty or a freshly cloned repository: `.git` alone, or with `README.md`, `LICENSE` and
+`.gitignore`, all committed and unchanged. `create` then replaces `README.md` and `.gitignore`, keeps `LICENSE` and adds
+its commit to the present branch without `git init`. When the assembly fails, it brings the replaced files back.
+
 `create` copies the files git tracks in the checkout, so the checkout must be a git repository. Without
 `--no-git` the project gets a first commit, so `git` needs `user.name` and `user.email`.
 

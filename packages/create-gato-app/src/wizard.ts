@@ -2,6 +2,12 @@ import { chmod, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { CreateCliArgs } from "./args.js";
 import type { CliDeps } from "./cli.js";
+import {
+  clonedRepositoryIn,
+  replacedFilesNote,
+  restoreDirectory,
+  type ClonedRepository,
+} from "./cloned-repository.js";
 import { gatoCreateCommand } from "./delegate.js";
 import {
   pathFrom,
@@ -49,6 +55,8 @@ export const INTERRUPTED_EXIT_CODE = 130;
 export type WizardProject = {
   slug: string;
   repository: EnclosingRepository | null;
+  isInsideRepository: boolean;
+  isClone: boolean;
 };
 
 type Context = {
@@ -56,6 +64,7 @@ type Context = {
   projectDir: string;
   project: WizardProject;
   createdByRun: boolean;
+  clone: ClonedRepository | null;
   dockerStarted: boolean;
   projectComplete: boolean;
   hooksPathUnsetBeforeInstall: boolean;
@@ -369,13 +378,24 @@ async function removeProject({
   deps,
   projectDir,
   createdByRun,
+  clone,
 }: Context): Promise<void> {
   if (createdByRun) {
     await deps.removeDir(projectDir);
     return;
   }
-  for (const name of await readdir(projectDir)) {
-    await deps.removeDir(join(projectDir, name));
+  await restoreDirectory(projectDir, clone, deps.removeDir);
+}
+
+async function findCloneAgain(context: Context): Promise<void> {
+  const { deps, projectDir, project } = context;
+  context.clone = await clonedRepositoryIn(projectDir, (args, cwd) =>
+    spawnQuiet(deps, cwd, "git", args),
+  );
+  if ((context.clone !== null) !== project.isClone) {
+    throw new Error(
+      `Directory ${projectDir} changed during the questions; run create-gato-app again.`,
+    );
   }
 }
 
@@ -519,11 +539,17 @@ async function setUp(
   if (localesNote !== null) {
     deps.ui.info(localesNote);
   }
+  await findCloneAgain(context);
   await assemble(context, args, kitDir, answers);
-  let ignored: IgnoredFiles | null = null;
-  if (repository !== null) {
+  if (context.project.isInsideRepository) {
     await assertOwnPackage(context);
-    ignored = await ignoredFiles(context, repository);
+  }
+  const ignored =
+    repository === null ? null : await ignoredFiles(context, repository);
+  const replacedNote =
+    context.clone === null ? null : replacedFilesNote(context.clone);
+  if (replacedNote !== null) {
+    deps.ui.info(replacedNote);
   }
   const envText = await writeWizardEnv(context, answers);
   const version = await gatoVersionOf(projectDir);
@@ -564,7 +590,7 @@ async function setUp(
     outcome.dockerUp = await startDocker(context, profiles);
     failed = !outcome.dockerUp;
   }
-  if (outcome.git) {
+  if (outcome.git && context.clone === null) {
     const init = await runQuiet(context, "git", ["init", "-q"]);
     if (init.code !== 0) {
       deps.ui.warn(
@@ -624,9 +650,13 @@ const DOCKER_HINT =
 
 function keptMessage(context: Context): string {
   const dir = displayDir(context.deps.cwd, context.projectDir);
+  const cleanUp =
+    context.clone === null
+      ? "delete it"
+      : "remove everything there except .git, then run git reset --hard there";
   const base = context.projectComplete
     ? `Stopped. The project in ${dir} is complete, but it may not be connected to its repository. Run npx gato subfolder there.`
-    : `Stopped. The partly created project is in ${dir}; delete it before running create-gato-app again.`;
+    : `Stopped. The partly created project is in ${dir}; ${cleanUp} before running create-gato-app again.`;
   return context.dockerStarted ? `${base}${DOCKER_HINT}` : base;
 }
 
@@ -649,19 +679,22 @@ async function removeGitHooks(context: Context): Promise<void> {
 
 async function interruptedMessage(context: Context): Promise<string> {
   if (
-    !context.createdByRun ||
+    (!context.createdByRun && context.clone === null) ||
     context.dockerStarted ||
     context.projectComplete
   ) {
     return keptMessage(context);
   }
   try {
-    await context.deps.removeDir(context.projectDir);
+    await removeProject(context);
   } catch {
     return keptMessage(context);
   }
   await removeGitHooks(context);
-  return `Stopped. Removed the partly created ${displayDir(context.deps.cwd, context.projectDir)}.`;
+  const dir = displayDir(context.deps.cwd, context.projectDir);
+  return context.clone === null
+    ? `Stopped. Removed the partly created ${dir}.`
+    : `Stopped. Removed the partly created project from ${dir}; your repository and its files are as before.`;
 }
 
 export async function runWizard(
@@ -677,6 +710,7 @@ export async function runWizard(
     projectDir,
     project,
     createdByRun,
+    clone: null,
     dockerStarted: false,
     projectComplete: false,
     hooksPathUnsetBeforeInstall: false,

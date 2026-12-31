@@ -1,7 +1,12 @@
-import { existsSync, readdirSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { parseCliArgs, USAGE, type CreateCliArgs } from "./args.js";
+import {
+  clonedRepositoryIn,
+  hasGitEntry,
+  unexpectedFilesProblem,
+} from "./cloned-repository.js";
 import {
   enclosingRepository,
   type EnclosingRepository,
@@ -184,16 +189,6 @@ async function localGatoJson(sourceDir: string): Promise<unknown> {
   }
 }
 
-function notEmptyMessage(projectDir: string): string {
-  return `Directory ${projectDir} exists and is not empty; choose another name or empty it.`;
-}
-
-async function assertEmptyTarget(projectDir: string): Promise<void> {
-  if (existsSync(projectDir) && (await readdir(projectDir)).length > 0) {
-    throw new StopError(notEmptyMessage(projectDir));
-  }
-}
-
 function directoryOf(answer: string): string {
   return answer.trim() || DEFAULT_PROJECT_DIRECTORY;
 }
@@ -208,11 +203,7 @@ function directoryProblem(
   if (nameProblem !== null) {
     return nameProblem;
   }
-  const projectDir = resolve(cwd, target);
-  if (existsSync(projectDir) && readdirSync(projectDir).length > 0) {
-    return notEmptyMessage(projectDir);
-  }
-  return undefined;
+  return unexpectedFilesProblem(resolve(cwd, target)) ?? undefined;
 }
 
 async function targetOf(deps: CliDeps, args: CreateCliArgs): Promise<string> {
@@ -361,17 +352,22 @@ async function create(
     target: await targetOf(deps, parsedArgs),
   };
   const projectDir = resolve(deps.cwd, args.target);
-  const repository = args.git ? await repositoryAround(deps, projectDir) : null;
+  const around = args.git ? await repositoryAround(deps, projectDir) : null;
+  const repository = hasGitEntry(projectDir) ? null : around;
   const name = args.name ?? nameFrom(repository);
   assertProjectName(deps.cwd, args.target, name);
   const createdByRun = !existsSync(projectDir);
-  await assertEmptyTarget(projectDir);
+  const clone = await clonedRepositoryIn(projectDir, (gitArgs, cwd) =>
+    spawnQuiet(deps, cwd, "git", gitArgs),
+  );
   if (!args.yes && !deps.interactive) {
     throw new StopError(NO_TERMINAL);
   }
   const project: WizardProject = {
     slug: await slugOf(deps, args, repository, name ?? basename(projectDir)),
     repository,
+    isInsideRepository: around !== null,
+    isClone: clone !== null,
   };
   if (args.source === null) {
     return createFromDownload(deps, args, projectDir, createdByRun, project);
