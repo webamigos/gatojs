@@ -30,10 +30,7 @@ export function savedFlagValues(): FlagValues {
   const store = globalThis as GlobalWithValues;
   store[VALUES_KEY] ??= createFlagValues(
     {
-      readApp: () =>
-        prisma.featureFlagValue.findMany({
-          select: { key: true, state: true },
-        }),
+      readApp: () => prisma.featureFlagValue.findMany(),
       readOrganization: (organizationId) =>
         prisma.featureFlagOrganizationValue.findMany({
           where: { organizationId },
