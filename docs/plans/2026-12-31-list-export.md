@@ -121,10 +121,16 @@ Versions: `list-export` 0.2.0, `gato-cli` minor, `create-gato-app` patch.
 
 Seams:
 
-- `gato generate` collects `listExports` from `src/features/<x>/list-exports.ts` into `moduleListExports` in `src/server-registry.generated.ts`, as it does for `flags.ts`, only when the module `list-export` is installed.
-- `src/features/list-export/registry.ts`: `findListExport(key)`; two exports with one key → `ListExportError`.
-- `src/app/api/list-exports/[key]/route.ts` and `src/features/list-export/services/export-list.ts`.
-- `auditActions`: `list-export.downloaded`.
+- `gato generate` collects `src/features/<x>/list-exports.ts` (it exports `listExports`) into `moduleListExports` in `src/modules.generated.ts`, only when the module `list-export` is installed: `enabledModuleEntries([{ module: "customers", value: { load: () => import("@/features/customers/list-exports") } }], gatoConfig)`. Not in `src/server-registry.generated.ts`: the worker loads that file, and the source of a list is server code of Next.js. The import is lazy, as for `workflows`, so a page does not load every list. A `list-exports.ts` without `listExports` gives a note, as `flags.ts` does.
+- Core `src/shared/lib/list/list-export.ts`: `export type ExportFormat = "xlsx" | "csv"` and `formats?: readonly ExportFormat[]` in `ListExport`; without it `["xlsx", "csv"]`.
+- `src/features/list-export/registry.ts`: `findListExport(key: string): Promise<ListExport<unknown> | null>`; it loads only the module named by the first part of the key; two exports with one key, or an export of another module → `ListExportError`.
+- `src/features/list-export/contracts/export-request.ts`: `readExportRequest(params: URLSearchParams): { format: ExportFormat; locale: Locale; input: Record<string, string | string[]> } | null`.
+- `src/features/list-export/services/export-list.ts`: `exportList({ definition, context, format, locale, input }): Promise<{ ok: true; file: Uint8Array; name: string } | { ok: false; maxRows: number }>`.
+- `src/features/list-export/file-name.ts`: `exportFileName(title, day, format)`.
+- `src/app/api/list-exports/[key]/route.ts`.
+- `auditActions`: `list-export.downloaded`. Texts of the module: `yes`, `no`, `errors.too-many-rows`, `errors.failed`, `errors.wrong-request`.
+
+The texts of an export are in the messages of its feature: `export-<name>` is the title (the name of the sheet and the first part of the name of the file) and `export-<name>-<column>` is a header. For `customers.list` and the column `taxId`: `customers.export-list` and `customers.export-list-taxId`.
 
 ### Behaviors
 
@@ -132,19 +138,22 @@ Seams:
 2. `text/csv; charset=utf-8` or the type of XLSX, `Content-Disposition: attachment` with the name in ASCII and in UTF-8, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`.
 3. No session → 401. An unknown key, a disabled module of the list, a disabled `list-export`, no permission of the export, no access to the module of the list → 404 with the same body. A person without an organization → 403.
 4. A permission of the export without access to the module → 404: the export never opens more than the page.
-5. `format` missing, different from `csv` and `xlsx`, or not in the `formats` of the export → 400.
-6. 10 000 rows → a file; 10 001 → 422 `list-export.too-many-rows` with the limit in the text, no file, no entry in the change log. The query asks for 10 001 rows at most.
-7. Two groups: the second one is asked only for the rows that are left; together over the limit → 422.
-8. Two organizations → each gets only its rows. A list with a data scope → only the rows of the person.
-9. One entry in the change log: the key, the format, the number of rows, and the filters from the address without `format`, `page` and `pageSize`; at most 20 filters of 200 characters. In service mode and as another person the entry says so.
-10. The query fails → 500 `list-export.failed`, no entry, the error is in the logs without the filters.
-11. The language is from the address of the page (`locale`), checked against the languages of the project; the timezone is of the organization.
+5. `formats` in `defineListExport`: without it both, `xlsx` first; `["csv"]` → only CSV; an empty list or a repeated format → `ListExportError` with the key.
+6. `format` missing, different from `csv` and `xlsx`, or not in the `formats` of the export → 400.
+7. 10 000 rows → a file; 10 001 → 422 `list-export.too-many-rows` with the limit in the text, no file, no entry in the change log. The query asks for 10 001 rows at most.
+8. Two groups: the second one is asked only for the rows that are left; together over the limit → 422.
+9. Two organizations → each gets only its rows. A list with a data scope → only the rows of the person.
+10. One entry in the change log: the key, the format, the number of rows, and the filters from the address without `format`, `page` and `pageSize`; at most 20 filters of 200 characters. In service mode and as another person the entry says so.
+11. The query fails → 500 `list-export.failed`, no entry, the error is in the logs without the filters.
+12. The language comes in `locale`, and one that the project does not have → 400; the timezone is of the organization.
+13. The name of the file: title `Klienci – Łódź`, day `2026-12-31`, `xlsx` → `klienci-lodz-2026-12-31.xlsx`; a title without Latin letters → the ASCII name is `export-2026-12-31.xlsx` and the UTF-8 name keeps the title. A quote or a line break in a title never gets into the header.
+14. `gato generate` without the module `list-export` → no `moduleListExports`; with it and no `list-exports.ts` → `export const moduleListExports: never[] = [];`.
 
 ### Mutations to kill
 
 - The check of the module left out → behavior 4.
-- The limit checked with `>=` → behavior 6.
-- The entry written also after a refusal → behaviors 6 and 10.
+- The limit checked with `>=` → behavior 7.
+- The entry written also after a refusal → behaviors 7 and 11.
 
 Gates: as in T1, `npm run test:integration`, `gato-security-review`.
 
