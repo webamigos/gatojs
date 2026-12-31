@@ -27,6 +27,14 @@ const hasOptionalModules = [
   "uploads",
 ].every(isInstalled);
 const chartsWhenInstalled = isInstalled("charts") ? ["charts"] : [];
+const featureFlagsWhenInstalled = isInstalled("feature-flags")
+  ? ["feature-flags"]
+  : [];
+const featureFlagsWithMessages = fs.existsSync(
+  path.join(repoRoot, "src/features/feature-flags/i18n/en.json"),
+)
+  ? ["feature-flags"]
+  : [];
 const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 const workflowsWhenInstalled = isInstalled("workflows") ? ["workflows"] : [];
@@ -49,6 +57,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "users",
         ...chartsWhenInstalled,
         "encryption",
+        ...featureFlagsWhenInstalled,
         "jobs",
         "legal",
         "mail-resend",
@@ -73,6 +82,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "users",
         ...chartsWhenInstalled,
         "encryption",
+        ...featureFlagsWhenInstalled,
         "jobs",
         "legal",
         "mail-resend",
@@ -96,6 +106,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "organizations",
         "users",
         ...chartsWhenInstalled,
+        ...featureFlagsWithMessages,
         "jobs",
         "legal",
         "mcp",
