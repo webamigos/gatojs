@@ -132,7 +132,7 @@ Seams:
 2. `text/csv; charset=utf-8` or the type of XLSX, `Content-Disposition: attachment` with the name in ASCII and in UTF-8, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`.
 3. No session → 401. An unknown key, a disabled module of the list, a disabled `list-export`, no permission of the export, no access to the module of the list → 404 with the same body. A person without an organization → 403.
 4. A permission of the export without access to the module → 404: the export never opens more than the page.
-5. `format` missing or different from `csv` and `xlsx` → 400.
+5. `format` missing, different from `csv` and `xlsx`, or not in the `formats` of the export → 400.
 6. 10 000 rows → a file; 10 001 → 422 `list-export.too-many-rows` with the limit in the text, no file, no entry in the change log. The query asks for 10 001 rows at most.
 7. Two groups: the second one is asked only for the rows that are left; together over the limit → 422.
 8. Two organizations → each gets only its rows. A list with a data scope → only the rows of the person.
@@ -154,7 +154,9 @@ Gates: as in T1, `npm run test:integration`, `gato-security-review`.
 
 Versions: `list-export` 0.3.0.
 
-`<ListExportButton exportKey="customers.list" />`, a server component that shows nothing without the permission, and a client menu "Export" with "Excel (.xlsx)" and "CSV". It reads the filters from the address, fetches the file, saves it, is busy meanwhile, and shows an error as a message. Texts in `en` and `pl`.
+`<ListExportButton exportKey="customers.list" />`, a server component that shows nothing without the permission, and a client menu "Export" (`dropdown-menu`) with the formats of the export: "Excel (.xlsx)" and "CSV". With one format it is a plain button without a menu. It reads the filters from the address, fetches the file, saves it, is busy meanwhile, and shows an error as a message. Texts in `en` and `pl`.
+
+The formats are a setting of the definition, `formats: ["xlsx", "csv"]` in `defineListExport`: the order is the order in the menu, without it both are there, and an empty or repeated one is refused. T2 adds the field, because the route has to refuse a format that is not on the list. "PDF" becomes the third format when the module `documents` exists; the menu and the address do not change then.
 
 Behaviors: written before the task starts, with the result of T2. A proof: a project from `create-gato-app` with an own module, `list-exports.ts` and the button; the file is downloaded in a browser test.
 
