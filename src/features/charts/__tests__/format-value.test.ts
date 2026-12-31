@@ -40,10 +40,11 @@ describe("formatValue", () => {
     [0.1 + 0.2, NUMBER, "0.3"],
     [1.1 * 3, EUR, "€3.30"],
     [0.1 + 0.2, PERCENT, "0.3%"],
-    [0.123456789012345, NUMBER, "0.123456789012"],
+    [0.1234567890123456, NUMBER, "0.123456789012346"],
+    [1234567890123, NUMBER, "1,234,567,890,123"],
     [1.00000000005, NUMBER, "1.00000000005"],
   ])(
-    "rounds the number %d in the format %j to 12 significant digits: %s",
+    "rounds the number %d in the format %j to 15 significant digits: %s",
     (value, format, expected) => {
       expect(formatValue(value, format, "en")).toBe(expected);
     },
