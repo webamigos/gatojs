@@ -7248,7 +7248,7 @@ describe("run: a cancelled or failed run in a cloned repository", () => {
       ).resolves.toBe(130);
       expect(steps(h)).toContain(COMPOSE_UP);
       expect(h.errors).toEqual([
-        "Stopped. The partly created project is in my-app; remove everything there except .git before running create-gato-app again. Its Docker services may be running: stop them with docker compose down -v in that directory.",
+        "Stopped. The partly created project is in my-app; remove everything there except .git, then run git reset --hard there before running create-gato-app again. Its Docker services may be running: stop them with docker compose down -v in that directory.",
       ]);
       expect(await subjectsOf(h.projectDir)).toEqual(["Initial commit"]);
       await expectSameRemoteAndBranch(h.projectDir);
@@ -7302,6 +7302,36 @@ describe("run: a cancelled or failed run in a cloned repository", () => {
     expect(h.removed).not.toContain(h.projectDir);
     expect(h.removed).not.toContain(join(h.projectDir, ".git"));
     await expectSameRemoteAndBranch(h.projectDir);
+    expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
+  });
+
+  it("an npm workspace around the repository refuses the run and leaves the clone as it was", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd, {
+      "package.json": '{ "workspaces": ["my-app"] }\n',
+    });
+    await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+    const outer = await realpath(h.cwd);
+    answerNpmPrefix(h, outer);
+    const gitConfig = join(h.projectDir, ".git", "config");
+    const configBefore = await readFile(gitConfig, "utf8");
+    const headBefore = await gitOutput(["rev-parse", "HEAD"], h.projectDir);
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `npm treats my-app as a workspace of ${outer}, and a GatoJS project needs its own package-lock.json. Add "!my-app" to workspaces in ${outer}/package.json, then run create-gato-app again.`,
+    ]);
+    expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_PREFIX]);
+    expect(gitWrites(h)).toEqual([]);
+    await expectUntouchedClone(h);
+    expect(await readFile(gitConfig, "utf8")).toBe(configBefore);
+    expect(await gitOutput(["rev-parse", "HEAD"], h.projectDir)).toBe(
+      headBefore,
+    );
     expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
   });
 });
