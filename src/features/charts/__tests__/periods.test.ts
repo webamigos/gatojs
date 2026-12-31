@@ -360,4 +360,37 @@ describe("fillDays", () => {
       }),
     ).toThrow(RangeError);
   });
+
+  const fillMonths = (rows: readonly CostRow[]) =>
+    fillDays({ from: "2026-11-15", to: "2027-01-10" }, rows, {
+      day: ({ on }) => on,
+      value: ({ cost }) => cost,
+      missing: 0,
+      step: "month",
+    });
+
+  it("puts rows of months on every month that touches the range", () => {
+    expect(fillMonths([{ on: "2026-12-01", cost: 5 }])).toEqual([0, 5, 0]);
+  });
+
+  it("throws a RangeError for a row that is not the first day of a month", () => {
+    expect(() => fillMonths([{ on: "2026-12-02", cost: 5 }])).toThrow(
+      RangeError,
+    );
+  });
+
+  it("accepts a row of a week that starts before the range", () => {
+    expect(
+      fillDays(
+        { from: "2026-12-30", to: "2027-01-05" },
+        [{ on: "2026-12-28", cost: 3 }],
+        {
+          day: ({ on }) => on,
+          value: ({ cost }) => cost,
+          missing: null,
+          step: "week",
+        },
+      ),
+    ).toEqual([3, null]);
+  });
 });
