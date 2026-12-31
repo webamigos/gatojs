@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { cache } from "react";
+import { registerRequestMemo } from "@/shared/lib/request-memo";
 import { registerRequestOrganizationReader } from "@/shared/lib/tenant-scope/request-organization";
 import { currentRequestPrincipal } from "./request-principal";
 
@@ -15,6 +16,8 @@ interface RequestAuthState {
 const requestAuthState = cache((): RequestAuthState => ({ key: Symbol() }));
 
 registerRequestOrganizationReader(() => requestAuthState().organizationId);
+
+registerRequestMemo(cache(() => new Map<string, unknown>()));
 
 async function readSessionOnce(
   _generation: symbol,

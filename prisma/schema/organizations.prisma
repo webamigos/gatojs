@@ -17,6 +17,7 @@ model Organization {
   apiKeys ApiKey[]
   auditLogs AuditLog[]
   dataKey OrganizationDataKey?
+  featureFlagValues FeatureFlagOrganizationValue[]
   jobOutbox JobOutbox[]
   jobOrganizationSlots JobOrganizationSlot[]
   mcpConnectSelections McpConnectSelection[]

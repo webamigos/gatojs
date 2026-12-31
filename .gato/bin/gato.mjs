@@ -29042,6 +29042,7 @@ function identifier(name, suffix) {
 function array2(items) {
   return `[${items.join(", ")}]`;
 }
+var FLAGS_MODULE = "feature-flags";
 var GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 var PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 var PROJECT_COMPONENTS_IMPORT = 'import gatoComponents from "@/gato.components";';
@@ -29224,6 +29225,8 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withSignup = modules.filter((m) => m.hasSignup === true);
   const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
   const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
+  const takesFlags = modules.some(({ name }) => name === FLAGS_MODULE);
+  const withFlags = takesFlags ? modules.filter((m) => m.hasFlags === true) : [];
   const signupFieldEntries = withSignup.map(
     (m) => entry(m, identifier(m.name, "SignupFields"))
   );
@@ -29265,7 +29268,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0 || withFlags.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -29316,6 +29319,9 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ...signupFieldImports,
     ...withSignupServer.map(
       (m) => `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`
+    ),
+    ...withFlags.map(
+      (m) => `import { flags as ${identifier(m.name, "Flags")} } from "@/features/${m.name}/flags";`
     ),
     "",
     "export { modules };",
@@ -29375,6 +29381,12 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
         (m) => entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`)
       )
     ),
+    ...takesFlags ? [
+      enabledModuleList(
+        "moduleFlags",
+        withFlags.map((m) => entry(m, identifier(m.name, "Flags")))
+      )
+    ] : [],
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     ""
@@ -30928,17 +30940,24 @@ async function detectAuth(base, name) {
   }
   return { hasAuth: true, hasAuthPlugins };
 }
-async function exportsWorkflows(base) {
-  const source = await readIfExists5(join11(base, "workflows.ts"));
-  return source !== null && exportsValue(tokenize(source), "workflows");
+async function exportsFrom(base, file2, name) {
+  const source = await readIfExists5(join11(base, file2));
+  return source !== null && exportsValue(tokenize(source), name);
 }
-async function unregisteredWorkflowsNotes(projectDir2, features) {
+async function unregisteredFileNotes(projectDir2, features) {
+  const takesFlags = features.some(({ name }) => name === FLAGS_MODULE);
   const notes = [];
-  for (const { name, hasWorkflows } of features) {
-    const file2 = `src/features/${name}/workflows.ts`;
-    if (!hasWorkflows && await exists2(join11(projectDir2, file2))) {
+  for (const { name, hasWorkflows, hasFlags } of features) {
+    const workflows = `src/features/${name}/workflows.ts`;
+    if (!hasWorkflows && await exists2(join11(projectDir2, workflows))) {
       notes.push(
-        `${file2} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`
+        `${workflows} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`
+      );
+    }
+    const flags = `src/features/${name}/flags.ts`;
+    if (takesFlags && !hasFlags && await exists2(join11(projectDir2, flags))) {
+      notes.push(
+        `${flags} is not registered: it does not export flags. Write: export const flags = [...] with the flags from defineFlag, or rename the file if it defines no flags.`
       );
     }
   }
@@ -30974,7 +30993,8 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasMailTransport: await exists2(join11(base, "mail-transport.ts")),
     hasSignup: await exists2(join11(base, "signup.ts")),
     hasSignupServer: await exists2(join11(base, "signup.server.ts")),
-    hasWorkflows: await exportsWorkflows(base),
+    hasWorkflows: await exportsFrom(base, "workflows.ts", "workflows"),
+    hasFlags: await exportsFrom(base, "flags.ts", "flags"),
     version: version2,
     hasComponents: await exists2(join11(base, "components.ts")),
     locales: locales2
@@ -31148,7 +31168,7 @@ async function generate(projectDir2, options = {}) {
     skillLinks,
     notes: [
       ...navIcons.notes,
-      ...await unregisteredWorkflowsNotes(projectDir2, features),
+      ...await unregisteredFileNotes(projectDir2, features),
       ...rootWorkflows.notes
     ]
   };
@@ -42255,7 +42275,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.56.0"
+  version: "0.57.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

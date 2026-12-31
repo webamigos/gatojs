@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 
+const LISTS_OF_OPTIONAL_MODULES = ["moduleFlags"];
+
+function exportsOf(registry: object): string[] {
+  return Object.keys(registry)
+    .filter((name) => !LISTS_OF_OPTIONAL_MODULES.includes(name))
+    .sort();
+}
+
 describe("the split generated registries", () => {
   it("@/modules.generated exports the server registry lists plus moduleSlots", async () => {
     const registry = await import("@/modules.generated");
-    expect(Object.keys(registry).sort()).toEqual([
+    expect(exportsOf(registry)).toEqual([
       "auditSinks",
       "authPlugins",
       "coreMessages",
@@ -34,7 +42,7 @@ describe("the split generated registries", () => {
 
   it("@/server-registry.generated exports the server lists, env and the message loaders, without slots", async () => {
     const registry = await import("@/server-registry.generated");
-    expect(Object.keys(registry).sort()).toEqual([
+    expect(exportsOf(registry)).toEqual([
       "auditSinks",
       "authPlugins",
       "coreMessages",
