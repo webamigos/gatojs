@@ -35,6 +35,9 @@ const featureFlagsWithMessages = fs.existsSync(
 )
   ? ["feature-flags"]
   : [];
+const listExportWhenInstalled = isInstalled("list-export")
+  ? ["list-export"]
+  : [];
 const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 const workflowsWhenInstalled = isInstalled("workflows") ? ["workflows"] : [];
@@ -60,6 +63,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         ...featureFlagsWhenInstalled,
         "jobs",
         "legal",
+        ...listExportWhenInstalled,
         "mail-resend",
         "mail-ses",
         "mcp",
@@ -85,6 +89,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         ...featureFlagsWhenInstalled,
         "jobs",
         "legal",
+        ...listExportWhenInstalled,
         "mail-resend",
         "mail-ses",
         "mcp",
