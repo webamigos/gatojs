@@ -1,0 +1,14 @@
+{
+  "name": "charts",
+  "version": "0.1.0",
+  "description": "Numbers with their change, rankings and periods, with colors for light and dark mode",
+  "requiresCore": ">=0.121.0",
+  "requires": [],
+  "files": ["src/features/charts/**"],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [],
+  "compose": null,
+  "workspaces": []
+}
