@@ -1,6 +1,6 @@
 {
   "name": "charts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode",
   "requiresCore": ">=0.121.0",
   "requires": [],
