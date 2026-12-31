@@ -1,6 +1,12 @@
 {
   "stability": "experimental",
   "description": "Feature flags: turn a part of the app on for one organization or for all, without a deployment",
+  "nav": {
+    "feature-flags.admin": {
+      "stability": "experimental",
+      "description": "Feature flags page link in the sidebar, visible to global admins only"
+    }
+  },
   "events": {
     "feature-flags.changed": {
       "stability": "experimental",

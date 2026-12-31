@@ -367,6 +367,15 @@ describe("the page of a flag", () => {
     ).toMatchObject({ label: "Podsumowanie AI" });
   });
 
+  it("counts only the own values of this flag", async () => {
+    await seedOrganizationValue(alfa, AI_SUMMARY, true);
+    await seedOrganizationValue(alfa, PDF_EXPORT, false);
+    await seedOrganizationValue(beta, PDF_EXPORT, false);
+
+    expect(await details()).toMatchObject({ organizations: 1 });
+    expect(await details({}, PDF_EXPORT)).toMatchObject({ organizations: 2 });
+  });
+
   it("does not exist for a key that is only saved", async () => {
     await seedAppValue(OLD_EXPORT, "on");
     await seedOrganizationValue(alfa, OLD_EXPORT, true);
@@ -434,6 +443,37 @@ describe("the organizations of a flag", () => {
     await seedOrganizationValue(beta, AI_SUMMARY, true);
 
     expect(await namesOf()).toEqual(["Beta", "Zeta", "Alfa", "Gamma"]);
+  });
+
+  it("with the same name are ordered by id in both parts", async () => {
+    const addTwin = (id: string, slug: string) =>
+      prisma.organization.create({
+        data: { id, slug, name: "Twin" },
+        select: { id: true },
+      });
+    await addTwin("0190a000-0000-7000-8000-000000000004", "twin-4");
+    await addTwin("0190a000-0000-7000-8000-000000000003", "twin-3");
+    await addTwin("0190a000-0000-7000-8000-000000000002", "twin-2");
+    await addTwin("0190a000-0000-7000-8000-000000000001", "twin-1");
+    await seedOrganizationValue(
+      "0190a000-0000-7000-8000-000000000004",
+      AI_SUMMARY,
+      true,
+    );
+    await seedOrganizationValue(
+      "0190a000-0000-7000-8000-000000000003",
+      AI_SUMMARY,
+      true,
+    );
+
+    const { items } = await listOf({ search: "twin" });
+
+    expect(items.map(({ id }) => id)).toEqual([
+      "0190a000-0000-7000-8000-000000000003",
+      "0190a000-0000-7000-8000-000000000004",
+      "0190a000-0000-7000-8000-000000000001",
+      "0190a000-0000-7000-8000-000000000002",
+    ]);
   });
 
   it("are found by a part of the name in any letter case", async () => {

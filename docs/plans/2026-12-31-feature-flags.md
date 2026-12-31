@@ -169,7 +169,7 @@ Gates: as in T1.
 
 ## T3. Pages
 
-**Branch:** `feat/feature-flags-pages` · Depends on: T2 · Status: in progress
+**Branch:** `feat/feature-flags-pages` · Depends on: T2 · Status: done
 
 Versions: `feature-flags` 0.3.0.
 
