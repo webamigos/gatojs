@@ -26,6 +26,7 @@ const hasOptionalModules = [
   "mcp",
   "uploads",
 ].every(isInstalled);
+const chartsWhenInstalled = isInstalled("charts") ? ["charts"] : [];
 const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 const workflowsWhenInstalled = isInstalled("workflows") ? ["workflows"] : [];
@@ -46,6 +47,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "devtools",
         "organizations",
         "users",
+        ...chartsWhenInstalled,
         "encryption",
         "jobs",
         "legal",
@@ -69,6 +71,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "devtools",
         "organizations",
         "users",
+        ...chartsWhenInstalled,
         "encryption",
         "jobs",
         "legal",
@@ -92,6 +95,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "devtools",
         "organizations",
         "users",
+        ...chartsWhenInstalled,
         "jobs",
         "legal",
         "mcp",
