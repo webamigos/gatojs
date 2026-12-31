@@ -12,6 +12,8 @@
   "last-visible-series": "The last visible series cannot be hidden",
   "summary-day": "From {from} to {to}. Highest: {highest} on {highestDay}. Lowest: {lowest} on {lowestDay}.",
   "summary-month": "From {from} to {to}. Highest: {highest} in {highestDay}. Lowest: {lowest} in {lowestDay}.",
+  "summary-day-lines": "From {from} to {to}. Highest: {highest} on {highestDay} ({highestSeries}). Lowest: {lowest} on {lowestDay} ({lowestSeries}).",
+  "summary-month-lines": "From {from} to {to}. Highest: {highest} in {highestDay} ({highestSeries}). Lowest: {lowest} in {lowestDay} ({lowestSeries}).",
   "plot-keys": "Chart. The left and right arrow keys read the values",
   "period": "Period",
   "period-7d": "Last 7 days",

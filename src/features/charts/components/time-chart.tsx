@@ -69,15 +69,18 @@ function Summary({
 }) {
   const t = useTranslations("charts");
   const locale = useLocale();
+  const text = step === "month" ? "summary-month" : "summary-day";
   return (
     <p id={id} className="sr-only">
-      {t(step === "month" ? "summary-month" : "summary-day", {
+      {t(highest.seriesLabel === undefined ? text : `${text}-lines`, {
         from: stepTitle(days[0], step, locale),
         to: stepTitle(days[days.length - 1], step, locale),
         highest: formatValue(highest.value, format, locale),
         highestDay: stepTitle(highest.day, step, locale),
+        highestSeries: highest.seriesLabel ?? "",
         lowest: formatValue(lowest.value, format, locale),
         lowestDay: stepTitle(lowest.day, step, locale),
+        lowestSeries: lowest.seriesLabel ?? "",
       })}
     </p>
   );
@@ -102,7 +105,10 @@ export function TimeChart({
     () => plottedSeries(days, series, kind, otherLabel),
     [days, series, kind, otherLabel],
   );
-  const summary = useMemo(() => summaryOf(days, series), [days, series]);
+  const summary = useMemo(
+    () => summaryOf(days, series, kind),
+    [days, series, kind],
+  );
   const points = useMemo(
     () =>
       days.map((day) => ({

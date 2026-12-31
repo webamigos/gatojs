@@ -12,6 +12,8 @@
   "last-visible-series": "Nie można ukryć ostatniej widocznej serii",
   "summary-day": "Od {from} do {to}. Najwięcej: {highest} ({highestDay}). Najmniej: {lowest} ({lowestDay}).",
   "summary-month": "Od {from} do {to}. Najwięcej: {highest} ({highestDay}). Najmniej: {lowest} ({lowestDay}).",
+  "summary-day-lines": "Od {from} do {to}. Najwięcej: {highest} ({highestSeries}, {highestDay}). Najmniej: {lowest} ({lowestSeries}, {lowestDay}).",
+  "summary-month-lines": "Od {from} do {to}. Najwięcej: {highest} ({highestSeries}, {highestDay}). Najmniej: {lowest} ({lowestSeries}, {lowestDay}).",
   "plot-keys": "Wykres. Strzałki w lewo i w prawo odczytują wartości",
   "period": "Okres",
   "period-7d": "Ostatnie 7 dni",
