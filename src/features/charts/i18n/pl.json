@@ -3,5 +3,22 @@
   "change-up": "o {percent} więcej niż w poprzednim okresie",
   "change-down": "o {percent} mniej niż w poprzednim okresie",
   "change-same": "Bez zmian",
-  "change-none": "Brak danych do porównania"
+  "change-none": "Brak danych do porównania",
+  "other": "Pozostałe",
+  "show-table": "Pokaż jako tabelę",
+  "step-day": "Dzień",
+  "step-week": "Tydzień",
+  "step-month": "Miesiąc",
+  "last-visible-series": "Nie można ukryć ostatniej widocznej serii",
+  "summary-day": "Od {from} do {to}. Najwięcej: {highest} ({highestDay}). Najmniej: {lowest} ({lowestDay}).",
+  "summary-month": "Od {from} do {to}. Najwięcej: {highest} ({highestDay}). Najmniej: {lowest} ({lowestDay}).",
+  "plot-keys": "Wykres. Strzałki w lewo i w prawo odczytują wartości",
+  "period": "Okres",
+  "period-7d": "Ostatnie 7 dni",
+  "period-30d": "Ostatnie 30 dni",
+  "period-90d": "Ostatnie 90 dni",
+  "period-month": "Ten miesiąc",
+  "period-year": "Ten rok",
+  "period-custom": "Własny zakres",
+  "period-too-long": "Wybierz najwyżej {days} dni"
 }
