@@ -26,7 +26,7 @@ const deleteUpload = defineCommand({
         organizationId: context.organizationId,
       }),
     });
-    if (!upload) {
+    if (!upload || upload.visibility === "SERVER") {
       return failure("uploads.not-found");
     }
     const allowed =
