@@ -591,10 +591,10 @@
       "files": {}
     },
     "list-export": {
-      "version": "0.2.0",
+      "version": "0.3.0",
       "manifest": {
         "name": "list-export",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "description": "Export of a list to Excel and CSV, with the filters and the order from the screen",
         "requires": [],
         "requiresCore": ">=0.126.0",

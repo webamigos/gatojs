@@ -2,6 +2,9 @@
   "audit-downloaded": "List exported to a file",
   "yes": "Yes",
   "no": "No",
+  "export": "Export",
+  "format-xlsx": "Excel (.xlsx)",
+  "format-csv": "CSV (.csv)",
   "errors": {
     "too-many-rows": "The list has more than {maxRows, number} rows. Narrow it with filters.",
     "failed": "The file was not made. Try again.",

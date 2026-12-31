@@ -159,7 +159,7 @@ Gates: as in T1, `npm run test:integration`, `gato-security-review`.
 
 ## T3. The button
 
-**Branch:** `feat/list-export-button` · Depends on: T2 · Status: in progress
+**Branch:** `feat/list-export-button` · Depends on: T2 · Status: done
 
 Versions: `list-export` 0.3.0.
 
@@ -185,6 +185,7 @@ Seams:
 7. `fileNameOf`: `filename*=UTF-8''%D0%B7-2026-12-31.csv` → `з-2026-12-31.csv`; without a header, or with a broken encoding → `export`.
 8. While the file is made, the button is busy and a second click sends nothing. The focus stays on the button.
 9. The answer 422 `{ error: "…", code: "list-export.too-many-rows" }` → a toast with this `error`. An answer without `code` (401, 404, a page of a proxy), and no network → a toast "The file was not made. Try again.". The button works again.
+10. The answer 200 without `Content-Disposition`, such as the page of a proxy or a sign-in page → nothing is saved, and the toast "The file was not made. Try again.".
 
 ### Texts
 
