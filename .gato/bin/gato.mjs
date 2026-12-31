@@ -7541,7 +7541,7 @@ import { existsSync as existsSync17 } from "node:fs";
 import { dirname as dirname14, join as join38, resolve as resolve11 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm8 } from "node:fs/promises";
-import { tmpdir as tmpdir3 } from "node:os";
+import { tmpdir as tmpdir2 } from "node:os";
 
 // src/args.ts
 import { parseArgs } from "node:util";
@@ -33291,7 +33291,7 @@ async function readSourceSnapshot(kitDir, modules, names) {
 }
 
 // src/commands/update.ts
-import { execFile as execFile4 } from "node:child_process";
+import { execFile as execFile5 } from "node:child_process";
 import { existsSync as existsSync7 } from "node:fs";
 import {
   chmod as chmod3,
@@ -33304,7 +33304,7 @@ import {
   writeFile as writeFile10
 } from "node:fs/promises";
 import { dirname as dirname9, join as join23, relative as relative3, resolve as resolve6, sep as sep3 } from "node:path";
-import { promisify as promisify4 } from "node:util";
+import { promisify as promisify5 } from "node:util";
 
 // src/migrate/apply.ts
 import { execFile as execFile2 } from "node:child_process";
@@ -33972,44 +33972,25 @@ function legacyTargetMessage(version2) {
 }
 
 // src/source/latest.ts
-import { spawn as spawn2 } from "node:child_process";
-import { tmpdir } from "node:os";
+import { execFile as execFile3 } from "node:child_process";
+import { promisify as promisify3 } from "node:util";
+var execFileAsync2 = promisify3(execFile3);
 var TAG_REF_PREFIX = "refs/tags/";
 var VERSION_TAG_PREFIX = "v";
 function latestStableVersion(tags) {
   const versions = tags.filter((tag) => tag.startsWith(VERSION_TAG_PREFIX)).map((tag) => tag.slice(VERSION_TAG_PREFIX.length)).filter((version2) => isVersion(version2) && !version2.includes("-")).sort(compareVersions);
   return versions.at(-1) ?? null;
 }
-function gitOutput(args) {
-  return new Promise((resolve12, reject) => {
-    const child = spawn2("git", args, {
-      cwd: tmpdir(),
-      stdio: ["inherit", "pipe", "inherit"]
-    });
-    let output2 = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk) => {
-      output2 += chunk;
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) {
-        resolve12(output2);
-        return;
-      }
-      reject(new Error(`git ${args.join(" ")} exited with code ${code}`));
-    });
-  });
-}
 async function readTags(source) {
   try {
-    const output2 = await gitOutput([
+    const { stdout } = await execFileAsync2("git", [
       "ls-remote",
       "--tags",
       "--refs",
       "--",
       source
     ]);
-    return output2.split("\n").filter((line) => line !== "").map((line) => line.split("	")[1].slice(TAG_REF_PREFIX.length));
+    return stdout.split("\n").filter((line) => line !== "").map((line) => line.split("	")[1].slice(TAG_REF_PREFIX.length));
   } catch (error62) {
     throw new Error(
       `Could not read GatoJS versions from ${source}. Check access (gh auth status) or pass --source <path>`,
@@ -34152,12 +34133,12 @@ function installingLines(added, manifests) {
 }
 
 // src/update/merge.ts
-import { execFile as execFile3 } from "node:child_process";
+import { execFile as execFile4 } from "node:child_process";
 import { mkdtemp as mkdtemp2, rm as rm5, writeFile as writeFile9 } from "node:fs/promises";
-import { tmpdir as tmpdir2 } from "node:os";
+import { tmpdir } from "node:os";
 import { join as join22 } from "node:path";
-import { promisify as promisify3 } from "node:util";
-var run2 = promisify3(execFile3);
+import { promisify as promisify4 } from "node:util";
+var run2 = promisify4(execFile4);
 var MAX_CONFLICT_EXIT_CODE = 127;
 function prepareSides(path2, sides) {
   if (!REGION_FILES.includes(path2)) {
@@ -34175,7 +34156,7 @@ async function mergeFile(input2) {
     return { binary: true };
   }
   const sides = prepareSides(input2.path, input2);
-  const dir = await mkdtemp2(join22(tmpdir2(), "gato-merge-"));
+  const dir = await mkdtemp2(join22(tmpdir(), "gato-merge-"));
   try {
     const oursFile = join22(dir, "ours");
     const baseFile = join22(dir, "base");
@@ -34364,7 +34345,7 @@ function updateSummary(input2) {
 }
 
 // src/commands/update.ts
-var execFileAsync2 = promisify4(execFile4);
+var execFileAsync3 = promisify5(execFile5);
 var UNDO_HINT = "Check git status; to undo everything: git restore . && git clean -fd";
 var PERMISSION_BITS2 = 511;
 var MANAGED2 = "managed";
@@ -34385,7 +34366,7 @@ function checkVersions(current, target) {
 async function assertCleanTree(projectDir2) {
   let status;
   try {
-    ({ stdout: status } = await execFileAsync2(
+    ({ stdout: status } = await execFileAsync3(
       "git",
       ["status", "--porcelain"],
       {
@@ -37257,9 +37238,9 @@ var readlinePrompter = {
 };
 
 // src/process/runner.ts
-import { spawn as spawn3 } from "node:child_process";
+import { spawn as spawn2 } from "node:child_process";
 var spawnRunner = (command2, args, cwd) => new Promise((resolve12, reject) => {
-  const child = spawn3(command2, args, { cwd, stdio: "inherit" });
+  const child = spawn2(command2, args, { cwd, stdio: "inherit" });
   child.on("error", reject);
   child.on("close", (code) => {
     if (code === 0) {
@@ -42196,7 +42177,7 @@ function checkLocalCli() {
 }
 async function listCommand(kit) {
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join38(tmpdir3(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join38(tmpdir2(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -42231,7 +42212,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join38(tmpdir3(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join38(tmpdir2(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir,
@@ -42294,7 +42275,7 @@ async function main(argv) {
       install,
       runner: spawnRunner,
       log: printLine,
-      tmpRoot: tmpdir3()
+      tmpRoot: tmpdir2()
     });
     return 0;
   }
@@ -42361,7 +42342,7 @@ async function main(argv) {
       bundleKitDir: bundleKitDir(),
       runner: spawnRunner,
       log: printLine,
-      tmpRoot: tmpdir3(),
+      tmpRoot: tmpdir2(),
       cliVersion: identity.version,
       afterUpdate: checkLocalCli
     });

@@ -59,6 +59,7 @@ describe("latestStableVersion", () => {
     "gato-cli@2.0.0",
     "create-gato-app@3.0.0",
     "3.0.0",
+    "19.0.0",
     "v4",
     "v5.0",
     "v6.0.0.0",
