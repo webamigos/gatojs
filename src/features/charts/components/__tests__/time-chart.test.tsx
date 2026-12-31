@@ -245,6 +245,66 @@ describe("the texts of TimeChart", () => {
     },
   );
 
+  it.each([
+    [
+      "en",
+      "day",
+      ["2026-12-30", "2026-12-31"],
+      "From Dec 30, 2026 to Dec 31, 2026. Highest: 6 on Dec 31, 2026 (Search). Lowest: 1 on Dec 30, 2026 (Chat).",
+    ],
+    [
+      "en",
+      "month",
+      ["2026-11-01", "2026-12-01"],
+      "From Nov 2026 to Dec 2026. Highest: 6 in Dec 2026 (Search). Lowest: 1 in Nov 2026 (Chat).",
+    ],
+    [
+      "pl",
+      "day",
+      ["2026-12-30", "2026-12-31"],
+      "Od 30 gru 2026 do 31 gru 2026. Najwięcej: 6 (Search, 31 gru 2026). Najmniej: 1 (Chat, 30 gru 2026).",
+    ],
+    [
+      "pl",
+      "month",
+      ["2026-11-01", "2026-12-01"],
+      "Od lis 2026 do gru 2026. Najwięcej: 6 (Search, gru 2026). Najmniej: 1 (Chat, lis 2026).",
+    ],
+  ] as const)(
+    "name the series of the highest and the lowest value of several lines in %s by %s",
+    async (locale, step, days, sentence) => {
+      await renderChart(
+        {
+          step,
+          days: [...days],
+          series: [
+            series("chat", "Chat", [1, 3]),
+            series("search", "Search", [4, 6]),
+          ],
+          format: { kind: "number" },
+        },
+        locale,
+      );
+
+      expect(
+        screen.getByRole("figure", { name: "Cost of AI" }),
+      ).toHaveAccessibleDescription(sentence);
+    },
+  );
+
+  it("count a hidden series in the sums of a stacked chart", async () => {
+    const sentence =
+      "From Dec 29, 2026 to Dec 31, 2026. Highest: €6.00 on Dec 31, 2026. Lowest: €5.00 on Dec 30, 2026.";
+    const { user } = await renderChart({ kind: "stacked" });
+    const figure = screen.getByRole("figure", { name: "Cost of AI" });
+    expect(figure).toHaveAccessibleDescription(sentence);
+
+    await user.click(legend("Chat"));
+
+    expect(legend("Chat")).toHaveAttribute("aria-pressed", "false");
+    expect(figure).toHaveAccessibleDescription(sentence);
+  });
+
   it("are in Polish", async () => {
     const { user } = await renderChart({ step: "week" }, "pl");
     await user.click(legend("Chat"));

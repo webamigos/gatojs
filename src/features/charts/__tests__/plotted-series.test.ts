@@ -107,6 +107,17 @@ describe("plottedSeries", () => {
     expect(new Set(keys).size).toBe(7);
   });
 
+  it("gives Other its own key also when a series has an empty key", () => {
+    expect(
+      plottedSeries(
+        DAYS,
+        [series("other"), series(""), ...SIX],
+        "stacked",
+        "Other",
+      )[6].key,
+    ).toBe("other-");
+  });
+
   it.each(["test", "development"])(
     "throws a RangeError for seven lines in %s",
     (environment) => {

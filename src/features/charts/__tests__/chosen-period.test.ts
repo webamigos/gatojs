@@ -30,6 +30,15 @@ describe("readChosenPeriod", () => {
     ).toEqual({ choice: "custom", from: "2026-01-05", to: "2026-01-20" });
   });
 
+  it("reads an own range of one day", () => {
+    expect(
+      readChosenPeriod(
+        { period: "custom", from: "2026-01-05", to: "2026-01-05" },
+        TODAY,
+      ),
+    ).toEqual({ choice: "custom", from: "2026-01-05", to: "2026-01-05" });
+  });
+
   it("ignores the days in the address when the choice is not an own range", () => {
     expect(
       readChosenPeriod(

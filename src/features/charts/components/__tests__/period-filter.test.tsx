@@ -216,6 +216,36 @@ describe("PeriodFilter", () => {
     ]);
   });
 
+  it("does not say that a new range from the page is too long", async () => {
+    const { user, rerender } = openPage(
+      "period=custom&from=2026-01-05&to=2026-01-20",
+      OWN_RANGE,
+    );
+    await enter(user, "From", "01/15/2023");
+    expect(screen.getByRole("alert")).toBeVisible();
+
+    rerender(
+      filter({ choice: "custom", from: "2026-02-01", to: "2026-02-10" }),
+    );
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("forgets that a range was too long after another choice", async () => {
+    const { user } = openPage(
+      "period=custom&from=2026-01-05&to=2026-01-20",
+      OWN_RANGE,
+    );
+    await enter(user, "From", "01/15/2023");
+    expect(screen.getByRole("alert")).toBeVisible();
+
+    await choose(user, "Last 7 days");
+    await choose(user, "Own range");
+
+    expect(screen.getByRole("textbox", { name: "From" })).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("hides the day fields when the page comes back with another choice", async () => {
     const { user, rerender } = openPage("period=30d", LAST_30_DAYS);
     await choose(user, "Own range");
