@@ -14,6 +14,7 @@ import encryptionModule from "@/features/encryption/module";
 import featureFlagsModule from "@/features/feature-flags/module";
 import jobsModule from "@/features/jobs/module";
 import legalModule from "@/features/legal/module";
+import listExportModule from "@/features/list-export/module";
 import mailResendModule from "@/features/mail-resend/module";
 import mailSesModule from "@/features/mail-ses/module";
 import mcpModule from "@/features/mcp/module";
@@ -23,4 +24,4 @@ import uploadsModule from "@/features/uploads/module";
 import webhooksModule from "@/features/webhooks/module";
 import workflowsModule from "@/features/workflows/module";
 
-export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, chartsModule, encryptionModule, featureFlagsModule, jobsModule, legalModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule, workflowsModule], gatoConfig);
+export const modules = applyGatoConfig([accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, chartsModule, encryptionModule, featureFlagsModule, jobsModule, legalModule, listExportModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule, workflowsModule], gatoConfig);

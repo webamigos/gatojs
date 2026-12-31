@@ -23,6 +23,7 @@ export const extensionPoints = {
     { key: "feature-flags", module: "feature-flags", stability: "experimental", description: "Feature flags: turn a part of the app on for one organization or for all, without a deployment" },
     { key: "jobs", module: "jobs", stability: "stable", description: "Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox" },
     { key: "legal", module: "legal", stability: "stable", description: "Public terms and privacy pages and an opt-in cookie consent banner" },
+    { key: "list-export", module: "list-export", stability: "experimental", description: "Export of a list to Excel and CSV, with the filters and the order from the screen" },
     { key: "mail-resend", module: "mail-resend", stability: "stable", description: "Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone)" },
     { key: "mail-ses", module: "mail-ses", stability: "experimental", description: "Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses)" },
     { key: "mcp", module: "mcp", stability: "experimental", description: "OAuth authorization server that lets AI apps connect to the app over MCP" },
@@ -236,7 +237,7 @@ export const extensionPoints = {
   ],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
-export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "charts" | "dashboard" | "devtools" | "encryption" | "feature-flags" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "storage" | "uploads" | "users" | "webhooks" | "workflows";
+export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "charts" | "dashboard" | "devtools" | "encryption" | "feature-flags" | "jobs" | "legal" | "list-export" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "storage" | "uploads" | "users" | "webhooks" | "workflows";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "feature-flags.admin" | "jobs.admin" | "organizations.settings" | "users.list" | "webhooks.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";

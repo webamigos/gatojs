@@ -124,6 +124,7 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `workflows`     | Statuses of a record with rules in code: who may make each change, from which status and with what reason, plus a badge, an action menu and a history                                | Experimental |
 | `charts`        | A number with its change against the period before and a small trend line, rankings with bars, and helpers for days and periods, with colors checked for color blindness             | Experimental |
 | `feature-flags` | Turn a part of your app on for one organization or for all, and stop it at once, without a deployment. The first part: flags in code and the saved values; the admin page comes next | Experimental |
+| `list-export` | Export of a list to Excel and CSV with the filters and the order from the screen, only with a permission. The first part: the definitions and the files; the button comes next | Experimental |
 | `mcp`           | AI apps such as Claude and ChatGPT read data for a signed-in person through read-only tools of your modules, with OAuth sign-in                                                      | Experimental |
 
 In a project, after `npm install`:
