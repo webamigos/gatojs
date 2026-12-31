@@ -1,10 +1,13 @@
 import { execFile } from "node:child_process";
 import {
+  chmod,
   mkdir,
   readdir,
   readFile,
+  readlink,
   rename,
   rm,
+  stat,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -23,6 +26,8 @@ import type { CreateOptions } from "../create.js";
 // WHY: tests spawn git; on a loaded runner that passes the default 5 s.
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
+const removals = vi.hoisted(() => ({ failsAt: 0, inProject: 0 }));
+
 // WHY: macOS lists a directory in name order, so the project listing is reversed to prove that create
 // sorts the files it names itself.
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -35,6 +40,15 @@ vi.mock("node:fs/promises", async (importOriginal) => {
         ? [...entries].reverse()
         : entries;
     }) as typeof original.readdir,
+    rm: (async (...args: Parameters<typeof original.rm>) => {
+      if (dirname(String(args[0])).endsWith("acme-shop")) {
+        removals.inProject += 1;
+        if (removals.inProject === removals.failsAt) {
+          throw new Error("EACCES: permission denied");
+        }
+      }
+      return original.rm(...args);
+    }) as typeof original.rm,
   };
 });
 
@@ -106,6 +120,10 @@ async function expectSameRemoteAndBranch(): Promise<void> {
   expect(await git(dir, "symbolic-ref", "--short", "HEAD")).toBe("trunk");
 }
 
+function unreadableGit(): string {
+  return `Git cannot read ${join(dir, ".git")} (git status there says why); repair it or choose another name.`;
+}
+
 function options(overrides: Partial<CreateOptions> = {}): CreateOptions {
   return {
     target: dir,
@@ -171,6 +189,8 @@ beforeEach(async () => {
   dir = join(tmp, "acme-shop");
   logs = [];
   commands = [];
+  removals.failsAt = 0;
+  removals.inProject = 0;
 });
 
 afterEach(async () => {
@@ -190,6 +210,7 @@ describe("create: in a freshly cloned repository", () => {
       `git commit -q --no-verify -m ${COMMIT_SUBJECT}`,
     ]);
     expect(logs.join("\n")).not.toContain("README.md");
+    expect(logs.join("\n")).not.toContain("Replaced with");
   });
 
   it("with the three files of GitHub replaces README.md and .gitignore, says so and keeps LICENSE", async () => {
@@ -262,6 +283,15 @@ const REFUSALS: Refusal[] = [
       await git(dir, "add", ".gitignore");
     },
     ".gitignore",
+  ],
+  [
+    "a README.md with a change and a new LICENSE",
+    { "README.md": "# the user's readme\n" },
+    async () => {
+      await writeFile(join(dir, "README.md"), "my draft\n");
+      await writeFile(join(dir, "LICENSE"), "my license\n");
+    },
+    "LICENSE, README.md",
   ],
   [
     "a README.md that was never committed",
@@ -438,6 +468,49 @@ describe("create: a repository with more than the files of GitHub", () => {
     expect(commands).toEqual([]);
     expect(await names(dir)).toEqual([".git"]);
   });
+
+  it.each([
+    ["a run that would finish", false, false],
+    ["a run whose assembly would fail", true, false],
+    ["a run inside another repository", false, true],
+  ])(
+    "a .git link to a missing path stops %s and keeps every file",
+    async (_name, broken, inside) => {
+      if (broken) {
+        await breakAssembly();
+      }
+      if (inside) {
+        await initialise(tmp, GITHUB_FILES);
+      }
+      await mkdir(dir);
+      await symlink("../missing/.git", join(dir, ".git"));
+      await writeFile(join(dir, "README.md"), "my draft\n");
+      await writeFile(join(dir, "LICENSE"), "my license\n");
+      const failure = await create(options()).then(
+        () => null,
+        (error: Error) => error.message,
+      );
+      expect(await names(dir)).toEqual([".git", "LICENSE", "README.md"]);
+      expect(await text("README.md")).toBe("my draft\n");
+      expect(await text("LICENSE")).toBe("my license\n");
+      expect(await readlink(join(dir, ".git"))).toBe("../missing/.git");
+      expect(failure).toBe(unreadableGit());
+      expect(commands).toEqual([]);
+    },
+  );
+
+  it("a repository whose index git cannot read is refused and keeps the changed README.md", async () => {
+    await initialise(dir, GITHUB_FILES);
+    await writeFile(join(dir, "README.md"), "my draft\n");
+    await writeFile(join(dir, ".git", "index"), "garbage");
+    await expect(create(options())).rejects.toThrow(unreadableGit());
+    expect(commands).toEqual([]);
+    expect(await filesOutsideGit()).toEqual({
+      [join(dir, ".gitignore")]: "private/\n",
+      [join(dir, "LICENSE")]: "the user's license\n",
+      [join(dir, "README.md")]: "my draft\n",
+    });
+  });
 });
 
 describe("create: a failed run in a cloned repository", () => {
@@ -481,6 +554,40 @@ describe("create: a failed run in a cloned repository", () => {
     );
     expect(await git(dir, "status", "--porcelain", "--ignored")).toBe("");
     expect(await subjects(dir)).toEqual(["Initial commit"]);
+  });
+
+  it("a failed assembly gives README.md its content and its mode 755 back", async () => {
+    await initialise(dir, {});
+    const readme = join(dir, "README.md");
+    await writeFile(readme, "# the user's readme\n");
+    await chmod(readme, 0o755);
+    await git(dir, "add", "-A");
+    await git(dir, "commit", "-q", "-m", "Initial commit");
+    await breakAssembly();
+    await expect(create(options())).rejects.toThrow(
+      "malformed region gato:modules",
+    );
+    expect((await stat(readme)).mode & 0o777).toBe(0o755);
+    expect(await text("README.md")).toBe("# the user's readme\n");
+    expect(await git(dir, "status", "--porcelain", "--ignored")).toBe("");
+  });
+
+  it("a clean-up that fails half way has the old files back and reports the failed assembly", async () => {
+    await initialise(dir, GITHUB_FILES);
+    await breakAssembly();
+    removals.failsAt = 2;
+    await expect(create(options())).rejects.toThrow(
+      "malformed region gato:modules",
+    );
+    const left = await names(dir);
+    expect(left).toEqual(
+      expect.arrayContaining([".git", ".gitignore", "LICENSE", "README.md"]),
+    );
+    expect(left.length).toBeGreaterThan(4);
+    expect(await text("README.md")).toBe("# the user's readme\n");
+    expect(await text(".gitignore")).toBe("private/\n");
+    expect(await subjects(dir)).toEqual(["Initial commit"]);
+    await expectSameRemoteAndBranch();
   });
 
   it("a failed npm install keeps the remote and the history and makes no commit", async () => {

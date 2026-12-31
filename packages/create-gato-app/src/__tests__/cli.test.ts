@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  readlink,
   realpath,
   rename,
   rm,
@@ -6720,6 +6721,10 @@ function notEmpty(dir: string, names: string): string {
   return `Directory ${dir} exists and is not empty (${names}); choose another name or empty it.`;
 }
 
+function unreadableGit(dir: string): string {
+  return `Git cannot read ${join(dir, ".git")} (git status there says why); repair it or choose another name.`;
+}
+
 async function clonedHarness(
   files: Record<string, string>,
   options: HarnessOptions = {},
@@ -6802,6 +6807,7 @@ describe("run: in a freshly cloned repository", () => {
     expect(steps(h).filter((name) => name.includes("push"))).toEqual([]);
     expect(withoutGit(h)).toEqual([GATO_CREATE, NPM_INSTALL]);
     expect(output(h)).not.toContain("README.md");
+    expect(output(h)).not.toContain("Replaced with");
   });
 
   it("with the three files of GitHub gets a second commit, keeps LICENSE and names what it replaced", async () => {
@@ -6921,6 +6927,24 @@ describe("run: in a freshly cloned repository", () => {
     );
     await expectSameRemoteAndBranch(h.projectDir);
   });
+
+  it("an existing empty folder without its own .git becomes a subfolder of the repository around it", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd);
+    await mkdir(h.projectDir);
+    await expect(createInClone(h)).resolves.toBe(0);
+    expect(createArguments(h)).toContain("--name=outer");
+    expect(steps(h)).toContain(SUBFOLDER);
+    expect(gitWrites(h)).toEqual([]);
+    expect(await namesIn(h.projectDir)).toContain("README.md");
+    expect(await namesIn(h.projectDir)).not.toContain(".git");
+    expect(await subjectsOf(h.cwd)).toEqual(["existing commit"]);
+  });
 });
 
 type Refusal = [
@@ -6951,6 +6975,15 @@ const REFUSALS: Refusal[] = [
     GITHUB_FILES,
     (dir) => writeFile(join(dir, "LICENSE"), "my draft\n"),
     "LICENSE",
+  ],
+  [
+    "a README.md with a change and a new LICENSE",
+    { "README.md": "# the user's readme\n" },
+    async (dir) => {
+      await writeFile(join(dir, "README.md"), "my draft\n");
+      await writeFile(join(dir, "LICENSE"), "my license\n");
+    },
+    "LICENSE, README.md",
   ],
   [
     "a README.md that was never committed",
@@ -7181,7 +7214,117 @@ describe("run: a repository with more than the files of GitHub", () => {
     expect(gitWrites(h)).toEqual([]);
     expect(await namesIn(h.projectDir)).toEqual([".git"]);
   });
+
+  it.each([
+    ["a run that would finish", 0, false],
+    ["a run whose assembly would fail", 1, false],
+    ["a run inside another repository", 0, true],
+  ])(
+    "a .git link to a missing path stops %s and keeps every file",
+    async (_name, code, inside) => {
+      const h = await harness({
+        realGit: true,
+        projectFiles: ASSEMBLED_FILES,
+        gatoVersion: SUPPORTED_VERSION,
+        results: { [GATO_CREATE]: { code, stderr: "broken region" } },
+      });
+      if (inside) {
+        await createRepository(h.cwd);
+      }
+      await mkdir(h.projectDir);
+      await symlink("../missing/.git", join(h.projectDir, ".git"));
+      await writeFile(join(h.projectDir, "README.md"), "my draft\n");
+      await writeFile(join(h.projectDir, "LICENSE"), "my license\n");
+      const exitCode = await createInClone(h);
+      expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+        "my draft\n",
+      );
+      expect(await readFile(join(h.projectDir, "LICENSE"), "utf8")).toBe(
+        "my license\n",
+      );
+      expect(await namesIn(h.projectDir)).toEqual([
+        ".git",
+        "LICENSE",
+        "README.md",
+      ]);
+      expect(await readlink(join(h.projectDir, ".git"))).toBe(
+        "../missing/.git",
+      );
+      expect(h.errors).toEqual([unreadableGit(h.projectDir)]);
+      expect(exitCode).toBe(1);
+      expect(withoutGit(h)).toEqual([]);
+      expect(gitWrites(h)).toEqual([]);
+    },
+  );
+
+  it("a repository whose index git cannot read is refused and keeps the changed README.md", async () => {
+    const h = await clonedHarness(GITHUB_FILES);
+    await writeFile(join(h.projectDir, "README.md"), "my draft\n");
+    await writeFile(join(h.projectDir, ".git", "index"), "garbage");
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual([unreadableGit(h.projectDir)]);
+    expect(withoutGit(h)).toEqual([]);
+    expect(await filesOutsideGit(h.projectDir)).toEqual({
+      [join(h.projectDir, ".gitignore")]: "private/\n",
+      [join(h.projectDir, "LICENSE")]: "the user's license\n",
+      [join(h.projectDir, "README.md")]: "my draft\n",
+    });
+  });
+
+  it("a repository cloned into the folder during the questions stops the run and stays as it was", async () => {
+    const h = await harness({ realGit: true, projectFiles: ASSEMBLED_FILES });
+    usePrompter(
+      h,
+      wizardRules(h, [
+        {
+          method: "text",
+          message: "Display name",
+          answer: async () => {
+            await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+            return "My App";
+          },
+        },
+      ]),
+    );
+    await expect(
+      run(["my-app", "--source", h.kitDir, "--skip-docker"], h.deps),
+    ).resolves.toBe(1);
+    expect(h.errors).toEqual([
+      `Directory ${h.projectDir} changed during the questions; run create-gato-app again.`,
+    ]);
+    expect(withoutGit(h)).toEqual([]);
+    expect(gitWrites(h)).toEqual([]);
+    await expectUntouchedClone(h);
+  });
 });
+
+function failSecondRemoval(h: Harness): void {
+  const removeDir = h.deps.removeDir;
+  let removals = 0;
+  h.deps.removeDir = async (path) => {
+    removals += 1;
+    if (removals === 2) {
+      throw new Error("EACCES: permission denied");
+    }
+    await removeDir(path);
+  };
+}
+
+async function expectRestoredFilesBesideLeftovers(h: Harness): Promise<void> {
+  const left = await namesIn(h.projectDir);
+  expect(left).toEqual(
+    expect.arrayContaining([".git", ".gitignore", "LICENSE", "README.md"]),
+  );
+  expect(left.length).toBeGreaterThan(4);
+  expect(await readFile(join(h.projectDir, "README.md"), "utf8")).toBe(
+    "# the user's readme\n",
+  );
+  expect(await readFile(join(h.projectDir, ".gitignore"), "utf8")).toBe(
+    "private/\n",
+  );
+  expect(await subjectsOf(h.projectDir)).toEqual(["Initial commit"]);
+  await expectSameRemoteAndBranch(h.projectDir);
+}
 
 describe("run: a cancelled or failed run in a cloned repository", () => {
   beforeEach(isolateGitOfThisProcess);
@@ -7204,9 +7347,9 @@ describe("run: a cancelled or failed run in a cloned repository", () => {
       await expectUntouchedClone(h);
       expect(h.removed).not.toContain(h.projectDir);
       expect(h.removed).not.toContain(join(h.projectDir, ".git"));
-      expect(h.errors).toHaveLength(1);
-      expect(h.errors[0]).toMatch(/^Stopped\./);
-      expect(h.errors[0]).not.toContain("delete it");
+      expect(h.errors).toEqual([
+        "Stopped. Removed the partly created project from my-app; your repository and its files are as before.",
+      ]);
     },
   );
 
@@ -7262,6 +7405,58 @@ describe("run: a cancelled or failed run in a cloned repository", () => {
     await expect(createInClone(h)).resolves.toBe(1);
     expect(steps(h)).toContain(GATO_CREATE);
     await expectUntouchedClone(h);
+  });
+
+  it("Ctrl+C gives README.md its content and its mode 755 back", async () => {
+    const h = await clonedHarness({});
+    const readme = join(h.projectDir, "README.md");
+    await writeFile(readme, "# the user's readme\n");
+    await chmod(readme, 0o755);
+    await gitOutput(["add", "-A"], h.projectDir);
+    await gitOutput(["commit", "-q", "-m", "Initial commit"], h.projectDir);
+    const spawn = h.deps.spawn;
+    h.deps.spawn = async (command, args, options) => {
+      const result = await spawn(command, args, options);
+      if (label({ command, args }) === GATO_CREATE) {
+        await chmod(readme, 0o644);
+      }
+      return result;
+    };
+    interruptAt(h, INSTALL_TASK);
+    await expect(createInClone(h)).resolves.toBe(130);
+    expect(steps(h)).toContain(GATO_CREATE);
+    expect((await stat(readme)).mode & 0o777).toBe(0o755);
+    expect(await readFile(readme, "utf8")).toBe("# the user's readme\n");
+    expect(
+      await gitOutput(["status", "--porcelain", "--ignored"], h.projectDir),
+    ).toBe("");
+  });
+
+  it("Ctrl+C with a clean-up that fails half way has the old files back and says what to do", async () => {
+    const h = await clonedHarness(GITHUB_FILES);
+    interruptAt(h, INSTALL_TASK);
+    failSecondRemoval(h);
+    await expect(createInClone(h)).resolves.toBe(130);
+    expect(h.errors).toEqual([
+      "Stopped. The partly created project is in my-app; remove everything there except .git, then run git reset --hard there before running create-gato-app again.",
+    ]);
+    await expectRestoredFilesBesideLeftovers(h);
+  });
+
+  it("a refused npm workspace with a clean-up that fails half way has the old files back and reports the failure", async () => {
+    const h = await harness({
+      realGit: true,
+      projectFiles: ASSEMBLED_FILES,
+      gatoVersion: SUPPORTED_VERSION,
+      cwdName: "outer",
+    });
+    await createRepository(h.cwd);
+    await createClone(h.projectDir, ORIGIN, GITHUB_FILES);
+    answerNpmPrefix(h, await realpath(h.cwd));
+    failSecondRemoval(h);
+    await expect(createInClone(h)).resolves.toBe(1);
+    expect(h.errors).toEqual(["EACCES: permission denied"]);
+    await expectRestoredFilesBesideLeftovers(h);
   });
 
   it("a failed npm install makes no commit and keeps the remote and the history", async () => {
