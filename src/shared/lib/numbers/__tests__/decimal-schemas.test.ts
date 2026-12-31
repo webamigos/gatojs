@@ -74,6 +74,16 @@ describe("decimalSchema", () => {
     expect(schema.safeParse("1").success).toBe(false);
   });
 
+  it.each([
+    ["-1.505", "too many digits and under the lowest value"],
+    ["-10000000000.505", "every rule broken"],
+    ["abc", "not a number"],
+  ])("reports only the first problem of %j: %s", (value) => {
+    const { error } = decimalSchema(AMOUNT).safeParse(value);
+
+    expect(error?.issues).toHaveLength(1);
+  });
+
   it("reports a text that is not a number and does not throw with limits", () => {
     const schema = decimalSchema({ ...AMOUNT, min: "1", max: "100" });
 

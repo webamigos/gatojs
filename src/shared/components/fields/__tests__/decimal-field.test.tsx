@@ -284,6 +284,17 @@ describe("DecimalField: typing", () => {
     },
   );
 
+  it("gives two cells of a spreadsheet back unchanged, and not as one number", async () => {
+    const { user, onChange } = renderField();
+
+    await user.click(field());
+    await user.paste("12\t345");
+    await user.tab();
+
+    expect(onChange.mock.calls).toEqual([["12\t345"]]);
+    expect(submittedWidth()).toEqual(["12\t345"]);
+  });
+
   it("gives a refused text that looks like a number with a space at the end, once, and still shows it", async () => {
     const { user, onChange } = renderField({ minimumFractionDigits: 2 });
 
@@ -592,6 +603,16 @@ describe("DecimalField: the input", () => {
     expect(field()).toBeInvalid();
     expect(field()).toHaveAccessibleDescription("Without the frame");
     expect(ref.mock.calls[0]?.[0]).toBe(field());
+  });
+
+  it("gives the class of the page to the group, so the unit is inside of it", () => {
+    renderField({ className: "max-w-40", unit: "mm" });
+
+    const group = field().closest("[data-slot='input-group']");
+
+    expect(group).toHaveClass("max-w-40");
+    expect(group).toContainElement(screen.getByText("mm"));
+    expect(field()).not.toHaveClass("max-w-40");
   });
 
   it("gets the focus when a required empty field is sent", async () => {

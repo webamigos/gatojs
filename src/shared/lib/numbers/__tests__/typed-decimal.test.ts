@@ -74,6 +74,7 @@ describe("parseTypedDecimal: groups of thousands", () => {
     ["en", "12,34,567.50"],
     ["en-IN", "1,23,45"],
     ["en-IN", "1,2,345"],
+    ["en-IN", "1,23,4567"],
     ["en", "1500,500"],
     ["en", "1500,500.50"],
     ["en", ",500"],
@@ -86,6 +87,8 @@ describe("parseTypedDecimal: groups of thousands", () => {
     ["pl", "1 500 00"],
     ["pl", "1,5,5"],
     ["pl", "1'50"],
+    ["pl", "15\u201900"],
+    ["de-CH", "15\u201900"],
     ["en", "0,500"],
     ["en", "-0,500"],
     ["en", "012,345"],
@@ -106,6 +109,30 @@ describe("parseTypedDecimal: groups of thousands", () => {
     "refuses %j, because only one separator starts the fraction and nothing groups it",
     (text) => {
       expect(parseTypedDecimal(text, "pl")).toBeNull();
+    },
+  );
+});
+
+describe("parseTypedDecimal: white space that does not group", () => {
+  it.each([
+    ["a tab", "12\t345"],
+    ["a tab between groups", "1\t500,50"],
+    ["a tab next to a space", "12 \t345"],
+    ["a line feed", "12\n345"],
+    ["a carriage return", "12\r345"],
+    ["a Windows line break", "12\r\n345"],
+    ["a line separator", "12\u2028345"],
+    ["a thin space", "12\u2009345"],
+    ["a tab after the minus", "-\t12"],
+  ])("refuses a text with %s inside", (_label, text) => {
+    expect(parseTypedDecimal(text, "pl")).toBeNull();
+    expect(parseTypedDecimal(text, "en")).toBeNull();
+  });
+
+  it.each(["1500\tkr", "1500\nkr", "kr\t1500", "kr\n1500"])(
+    "refuses %j, because the unit is in another cell or line",
+    (text) => {
+      expect(parseTypedDecimal(text, "nb", ["NOK", "kr"])).toBeNull();
     },
   );
 });
@@ -131,6 +158,7 @@ describe("parseTypedDecimal: one form of a number", () => {
     ["-,5", "-0.5"],
     ["-12,50", "-12.5"],
     ["\u221212,50", "-12.5"],
+    ["- 12,50", "-12.5"],
     ["-1 500,50", "-1500.5"],
     [" 1500,50 ", "1500.5"],
     ["99999999999999999999,99", "99999999999999999999.99"],
@@ -221,6 +249,62 @@ describe("parseTypedDecimal: units", () => {
   });
 });
 
+describe("parseTypedDecimal: a separator right after a leading unit", () => {
+  it.each([
+    ["nb", "kr.1500", ["NOK", "kr"]],
+    ["sv", "kr.1500", ["SEK", "kr"]],
+    ["en-PK", "Rs.1500", ["PKR", "Rs"]],
+    ["es-PE", "S/.1500", ["PEN", "S/"]],
+    ["pl", "z\u0142.50", ["PLN", "z\u0142"]],
+    ["pl", "z\u0142,50", ["PLN", "z\u0142"]],
+    ["nb", "KR.1500", ["NOK", "kr"]],
+    ["nb", "kr.1500,50", ["NOK", "kr"]],
+    ["nb", "-kr.1500", ["NOK", "kr"]],
+  ])(
+    "refuses in %s the text %j, because the dot can belong to the unit",
+    (locale, text, units) => {
+      expect(parseTypedDecimal(text, locale, units)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["nb", ",5", ["NOK", "kr"], "0.5"],
+    ["nb", ",5 kr", ["NOK", "kr"], "0.5"],
+    ["nb", "kr0,5", ["NOK", "kr"], "0.5"],
+    ["nb", "kr1500", ["NOK", "kr"], "1500"],
+    ["en-PK", "Rs.1500", ["PKR", "Rs."], "1500"],
+  ])("still reads in %s the text %j with the units %j as %s", (...row) => {
+    const [locale, text, units, expected] = row;
+
+    expect(parseTypedDecimal(text, locale, units)).toBe(expected);
+  });
+});
+
+describe("parseTypedDecimal: a unit with digits", () => {
+  it.each([
+    ["pl", "2100 g", ["100 g"]],
+    ["pl", "2,5100 g", ["100 g"]],
+    ["pl", "m2500", ["m2"]],
+    ["pl", "M2500", ["m2"]],
+    ["pl", "-m2500", ["m2"]],
+    ["ar-EG", "m2\u0665\u0660\u0660", ["m2"]],
+  ])(
+    "refuses in %s the text %j with the units %j, because the number has no clear end",
+    (locale, text, units) => {
+      expect(parseTypedDecimal(text, locale, units)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["15 m2", ["m2"], "15"],
+    ["15m2", ["m2"], "15"],
+    ["15 m2", ["m", "m2"], "15"],
+    ["m2 500", ["m2"], "500"],
+  ])("reads %j with the units %j as %s", (text, units, expected) => {
+    expect(parseTypedDecimal(text, "pl", units)).toBe(expected);
+  });
+});
+
 describe("enteredDecimal", () => {
   it.each(["", "   ", "\u00a0"])("takes %j as no number", (text) => {
     expect(enteredDecimal(text, "pl")).toBe("");
@@ -242,6 +326,17 @@ describe("enteredDecimal", () => {
       expect(enteredDecimal(text, "pl")).toBe(text);
     },
   );
+});
+
+describe("enteredDecimal: a text pasted with something that can change the amount", () => {
+  it.each([
+    ["12\t345", []],
+    ["12\n345", []],
+    ["kr.1500", ["kr"]],
+    ["2100 g", ["100 g"]],
+  ])("gives %j with the units %j back unchanged", (text, units) => {
+    expect(enteredDecimal(text, "nb", units)).toBe(text);
+  });
 });
 
 describe("enteredDecimal: a refused text that looks like a decimal text", () => {
