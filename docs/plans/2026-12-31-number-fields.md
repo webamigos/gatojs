@@ -150,8 +150,8 @@ Property tests: for any decimal text in the form of decision 4 and each of `pl`,
 ### Settled after the tests
 
 1. **A refused text can look like a number.** `1.500` in pl is refused by the reader, but it is also a decimal text, so a schema with three fraction digits would take it as 1.5. `enteredDecimal` therefore gives such a text back with one space at the end (`"1.500 "`). It is not a decimal text any more: `shownDecimal` leaves it as it is and every schema refuses it. Any other unreadable text goes back unchanged. The schema never trims.
-2. A group of thousands never starts with a `0`: `0,500` in en and `0.500` in de are refused.
-3. `decimalSchema` takes any decimal text and returns the form of decision 4: `1500.50` gives `1500.5`, `007` gives `7`, `-0` gives `0`. The digits are counted in the text as given, without leading zeros: `1.500` with two fraction digits is refused.
+2. A group of thousands never starts with a `0`: `0,500` in en and `0.500` in de are refused. So is `0.500` in pl: a refusal is safer than one more rule.
+3. `decimalSchema` takes any decimal text and returns the form of decision 4: `1500.50` gives `1500.5`, `007` gives `7`, `-0` gives `0`. The digits are counted in the text as given, without leading zeros: `1.500` with two fraction digits is refused. Zeros before the separator are not counted, so `0.5` passes with `integerDigits: 0`. No `.transform()`: MCP tools and webhook events turn schemas into JSON Schema, and Zod throws there; `.overwrite()` works.
 4. The symbol of a currency is the default one of `Intl` (`currencyDisplay: "symbol"`) in `formatMoney` and in the field: `USD` in pl shows `USD`, `PLN` in pl shows `zł`. The narrow symbol is accepted when typed.
 5. `DecimalField` always accepts its own `unit`; `acceptedUnits` adds more.
 6. Types: `z.ZodType<string, string>` and `z.ZodType<string | null, string>`. Exported: `DecimalFieldProps`, `MoneyFieldProps`, `PercentFieldProps`.
