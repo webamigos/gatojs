@@ -29,10 +29,16 @@ const {
   intlState,
 } = vi.hoisted(() => {
   const uploadStore = { rows: [] as Row[] };
-  const matches = (row: Row, where: Record<string, unknown> | undefined) =>
-    Object.entries(where ?? {}).every(
-      ([field, value]) =>
-        (row as unknown as Record<string, unknown>)[field] === value,
+  const matches = (
+    row: Row,
+    where: Record<string, unknown> | undefined,
+  ): boolean =>
+    Object.entries(where ?? {}).every(([field, value]) =>
+      field === "AND"
+        ? (value as Record<string, unknown>[]).every((part) =>
+            matches(row, part),
+          )
+        : (row as unknown as Record<string, unknown>)[field] === value,
     );
   const find = async (args: { where?: Record<string, unknown> }) =>
     uploadStore.rows.find((row) => matches(row, args.where)) ?? null;
@@ -86,6 +92,23 @@ const { hookStore, emittedEvents } = vi.hoisted(() => ({
   emittedEvents: [] as unknown[],
 }));
 
+vi.mock("@/gato.config", () => ({
+  default: {
+    security: { requestTenantGuard: "error" },
+    organizationRoles: {
+      archivist: {
+        base: "member",
+        label: { en: "Archivist", pl: "Archiwista" },
+        permissions: ["uploads.view-all"],
+      },
+      accountant: {
+        base: "member",
+        label: { en: "Accountant", pl: "Księgowa" },
+        permissions: ["uploads.delete-others"],
+      },
+    },
+  },
+}));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/prisma", () => ({ prisma: prismaFake }));
 vi.mock("@/shared/lib/auth/org-context", async (importOriginal) => ({
@@ -190,6 +213,12 @@ const DELETE_FAILED_ERROR = {
   error: "Nie udało się usunąć pliku",
 };
 
+const NOT_FOUND_ERROR = {
+  success: false,
+  code: "uploads.not-found",
+  error: "Nie znaleziono pliku",
+};
+
 function seedRows(): void {
   uploadStore.rows = [
     {
@@ -275,11 +304,12 @@ describe("deleteUploadCommand", () => {
     );
   });
 
-  it("member usuwający cudzy plik dostaje błąd uprawnień i nic nie jest usunięte", async () => {
+  it("a member deleting another person's file gets not found and nothing is deleted", async () => {
     const result = await deleteUploadCommand({ id: FOREIGN_ID });
 
-    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expectNothingDeleted();
+    expect(emittedEvents).toEqual([]);
   });
 
   it.each(["owner", "admin"])(
@@ -353,8 +383,21 @@ describe("deleteUploadCommand", () => {
 
       const result = await deleteUploadCommand({ id: OTHER_ORG_ID });
 
-      expect(result.success).toBe(false);
+      expect(result).toEqual(NOT_FOUND_ERROR);
       expectNothingDeleted();
+    },
+  );
+
+  it.each(["admin", "superadmin"])(
+    "a global %s gets not found for a file of another organization",
+    async (userRole) => {
+      mockGetOrgContext.mockResolvedValue({ ...MEMBER_CONTEXT, userRole });
+
+      const result = await deleteUploadCommand({ id: OTHER_ORG_ID });
+
+      expect(result).toEqual(NOT_FOUND_ERROR);
+      expectNothingDeleted();
+      expect(emittedEvents).toEqual([]);
     },
   );
 
@@ -375,14 +418,19 @@ describe("deleteUploadCommand", () => {
     },
   );
 
-  it("zwraca błąd dla nieistniejącego pliku", async () => {
-    const result = await deleteUploadCommand({
-      id: "44444444-4444-4444-8444-444444444444",
-    });
+  it.each(["member", "admin", "owner"])(
+    "%s gets not found for an id that does not exist",
+    async (orgRole) => {
+      mockGetOrgContext.mockResolvedValue({ ...MEMBER_CONTEXT, orgRole });
 
-    expect(result.success).toBe(false);
-    expectNothingDeleted();
-  });
+      const result = await deleteUploadCommand({
+        id: "44444444-4444-4444-8444-444444444444",
+      });
+
+      expect(result).toEqual(NOT_FOUND_ERROR);
+      expectNothingDeleted();
+    },
+  );
 
   it("w trybie serwisowym bez potwierdzenia zwraca błąd i nic nie usuwa", async () => {
     mockGetOrgContext.mockResolvedValue({
@@ -547,31 +595,31 @@ describe("deleteUploadCommand", () => {
     ]);
   });
 
-  it("podwójne wywołanie: drugie zwraca błąd i nie woła deleteObject ponownie", async () => {
+  it("a double call: the second one gets not found and does not call deleteObject again", async () => {
     await deleteUploadCommand({ id: UPLOAD_ID });
     const second = await deleteUploadCommand({ id: UPLOAD_ID });
 
-    expect(second.success).toBe(false);
+    expect(second).toEqual(NOT_FOUND_ERROR);
     expect(mockDeleteObject).toHaveBeenCalledTimes(1);
     expect(mockTrackAudit).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("deleteUploadCommand error codes", () => {
-  it("a member deleting another member's file gets uploads.delete-denied in English", async () => {
+  it("a member deleting another member's file gets uploads.not-found in English", async () => {
     intlState.locale = "en";
 
     const result = await deleteUploadCommand({ id: FOREIGN_ID });
 
     expect(result).toEqual({
       success: false,
-      code: "uploads.delete-denied",
-      error: "You do not have permission to delete this file",
+      code: "uploads.not-found",
+      error: "The file was not found",
     });
     expectNothingDeleted();
   });
 
-  it("a missing file gets uploads.delete-failed in English", async () => {
+  it("a missing file gets uploads.not-found in English", async () => {
     intlState.locale = "en";
 
     const result = await deleteUploadCommand({
@@ -580,12 +628,12 @@ describe("deleteUploadCommand error codes", () => {
 
     expect(result).toEqual({
       success: false,
-      code: "uploads.delete-failed",
-      error: "Could not delete the file",
+      code: "uploads.not-found",
+      error: "The file was not found",
     });
   });
 
-  it("a file of another organization gets uploads.delete-failed and stays in place", async () => {
+  it("a file of another organization gets uploads.not-found and stays in place", async () => {
     mockGetOrgContext.mockResolvedValue({
       ...MEMBER_CONTEXT,
       userId: "user-3",
@@ -594,7 +642,7 @@ describe("deleteUploadCommand error codes", () => {
 
     const result = await deleteUploadCommand({ id: OTHER_ORG_ID });
 
-    expect(result).toEqual(DELETE_FAILED_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expectNothingDeleted();
   });
 
@@ -662,10 +710,10 @@ describe("deleteUploadCommand on an upload whose uploader was removed", () => {
     });
   });
 
-  it("refuses an org member with the permission error and keeps the row, object and audit untouched", async () => {
+  it("answers not found to an org member and keeps the row, object and audit untouched", async () => {
     const result = await deleteUploadCommand({ id: ORPHAN_ID });
 
-    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expect(remainingIds()).toEqual([
       UPLOAD_ID,
       FOREIGN_ID,
@@ -705,6 +753,66 @@ describe("deleteUploadCommand on an upload whose uploader was removed", () => {
   });
 });
 
+describe("deleteUploadCommand for a role of the project", () => {
+  const NOBODY_ID = "66666666-6666-4666-8666-666666666666";
+
+  it("a role with uploads.view-all alone sees another person's file and is refused with uploads.delete-denied", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      memberRole: "archivist",
+    });
+
+    const result = await deleteUploadCommand({ id: FOREIGN_ID });
+
+    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expectNothingDeleted();
+    expect(emittedEvents).toEqual([]);
+  });
+
+  it("a role with uploads.view-all alone is refused with uploads.delete-denied for a file without an uploader", async () => {
+    uploadStore.rows[1] = {
+      ...uploadStore.rows[1]!,
+      id: NOBODY_ID,
+      uploadedById: null,
+    };
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      memberRole: "archivist",
+    });
+
+    const result = await deleteUploadCommand({ id: NOBODY_ID });
+
+    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expectNothingDeleted();
+    expect(emittedEvents).toEqual([]);
+  });
+
+  it("a role with uploads.view-all alone deletes the own file", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      memberRole: "archivist",
+    });
+
+    const result = await deleteUploadCommand({ id: UPLOAD_ID });
+
+    expect(result).toEqual({ success: true });
+    expect(remainingIds()).toEqual([FOREIGN_ID, OTHER_ORG_ID]);
+  });
+
+  it("a role with uploads.delete-others alone gets not found for another person's file", async () => {
+    mockGetOrgContext.mockResolvedValue({
+      ...MEMBER_CONTEXT,
+      memberRole: "accountant",
+    });
+
+    const result = await deleteUploadCommand({ id: FOREIGN_ID });
+
+    expect(result).toEqual(NOT_FOUND_ERROR);
+    expectNothingDeleted();
+    expect(emittedEvents).toEqual([]);
+  });
+});
+
 describe("deleteUploadCommand through runCommand: events and before hooks", () => {
   it("a successful delete emits one uploads.deleted with the upload id and the context origin", async () => {
     const result = await deleteUploadCommand({ id: UPLOAD_ID });
@@ -725,23 +833,23 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
     ]);
   });
 
-  it("a delete refused by the permission rule emits no event", async () => {
+  it("a delete of a file that the member cannot see emits no event", async () => {
     const result = await deleteUploadCommand({ id: FOREIGN_ID });
 
-    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expect(emittedEvents).toEqual([]);
   });
 
-  it("a missing upload returns the delete failure and emits no event", async () => {
+  it("a missing upload returns not found and emits no event", async () => {
     const result = await deleteUploadCommand({
       id: "44444444-4444-4444-8444-444444444444",
     });
 
-    expect(result).toEqual(DELETE_FAILED_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expect(emittedEvents).toEqual([]);
   });
 
-  it("an upload of another organization returns the delete failure and emits no event", async () => {
+  it("an upload of another organization returns not found and emits no event", async () => {
     mockGetOrgContext.mockResolvedValue({
       ...MEMBER_CONTEXT,
       orgRole: "owner",
@@ -749,7 +857,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
 
     const result = await deleteUploadCommand({ id: OTHER_ORG_ID });
 
-    expect(result).toEqual(DELETE_FAILED_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expect(emittedEvents).toEqual([]);
   });
 
@@ -822,12 +930,12 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
 
     const result = await deleteUploadCommand({ id: UPLOAD_ID });
 
-    expect(result).toEqual(DELETE_FAILED_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expectNothingDeleted();
     expect(emittedEvents).toEqual([]);
   });
 
-  it("a before hook swapping a member's own upload id for another member's upload returns the permission error", async () => {
+  it("a before hook swapping a member's own upload id for another member's upload returns not found", async () => {
     hookStore.entries.push({
       module: "uploads",
       command: "uploads.delete",
@@ -836,7 +944,7 @@ describe("deleteUploadCommand through runCommand: events and before hooks", () =
 
     const result = await deleteUploadCommand({ id: UPLOAD_ID });
 
-    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expect(remainingIds()).toEqual([UPLOAD_ID, FOREIGN_ID, OTHER_ORG_ID]);
     expectNothingDeleted();
     expect(emittedEvents).toEqual([]);

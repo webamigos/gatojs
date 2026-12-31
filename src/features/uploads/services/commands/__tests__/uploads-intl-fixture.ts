@@ -6,10 +6,12 @@ const UPLOADS_MESSAGES: Record<Locale, Record<string, string>> = {
   en: {
     "errors.delete-failed": "Could not delete the file",
     "errors.delete-denied": "You do not have permission to delete this file",
+    "errors.not-found": "The file was not found",
   },
   pl: {
     "errors.delete-failed": "Nie udało się usunąć pliku",
     "errors.delete-denied": "Brak uprawnień do usunięcia pliku",
+    "errors.not-found": "Nie znaleziono pliku",
   },
 };
 

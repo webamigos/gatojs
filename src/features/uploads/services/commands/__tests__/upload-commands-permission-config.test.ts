@@ -23,10 +23,16 @@ const {
   prismaFake,
 } = vi.hoisted(() => {
   const uploadStore = { rows: [] as Row[] };
-  const matches = (row: Row, where: Record<string, unknown> | undefined) =>
-    Object.entries(where ?? {}).every(
-      ([field, value]) =>
-        (row as unknown as Record<string, unknown>)[field] === value,
+  const matches = (
+    row: Row,
+    where: Record<string, unknown> | undefined,
+  ): boolean =>
+    Object.entries(where ?? {}).every(([field, value]) =>
+      field === "AND"
+        ? (value as Record<string, unknown>[]).every((part) =>
+            matches(row, part),
+          )
+        : (row as unknown as Record<string, unknown>)[field] === value,
     );
   const find = async (args: { where?: Record<string, unknown> }) =>
     uploadStore.rows.find((row) => matches(row, args.where)) ?? null;
@@ -150,6 +156,12 @@ const NO_PERMISSION_ERROR = {
   error: "Brak uprawnień do usunięcia pliku",
 };
 
+const NOT_FOUND_ERROR = {
+  success: false,
+  code: "uploads.not-found",
+  error: "Nie znaleziono pliku",
+};
+
 function remainingIds(): string[] {
   return uploadStore.rows.map((row) => row.id);
 }
@@ -245,10 +257,10 @@ describe("deleteUploadCommand with uploads.delete-others overridden to owner", (
     expect(remainingIds()).toEqual([FOREIGN_ID]);
   });
 
-  it("refuses an org member on another member's upload", async () => {
+  it("answers not found to an org member for another member's upload", async () => {
     const result = await deleteUploadCommand({ id: FOREIGN_ID });
 
-    expect(result).toEqual(NO_PERMISSION_ERROR);
+    expect(result).toEqual(NOT_FOUND_ERROR);
     expect(remainingIds()).toEqual([OWN_ID, FOREIGN_ID]);
   });
 

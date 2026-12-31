@@ -1,5 +1,5 @@
 {
-  "gatoVersion": "0.174.0",
+  "gatoVersion": "0.175.0",
   "gatoRepo": "https://github.com/webamigos/gatojs.git",
   "gatoFormat": 28,
   "project": {
@@ -808,10 +808,10 @@
       "files": {}
     },
     "uploads": {
-      "version": "0.16.3",
+      "version": "0.17.0",
       "manifest": {
         "name": "uploads",
-        "version": "0.16.3",
+        "version": "0.17.0",
         "description": "Files for your features: an upload component and API, on disk or in S3 (no page of its own)",
         "requires": [
           "storage"

@@ -1672,4 +1672,12 @@ describe.runIf(isGatoRepository)("the GatoJS repository", () => {
       "src/features/uploads/services/queries/list-uploads-query.ts#listUploadsQuery",
     );
   });
+
+  it("does not excuse the command that deletes an upload", () => {
+    expect(
+      Object.keys(DATA_SCOPE_EXCEPTIONS).filter((key) =>
+        key.endsWith("upload-commands.ts#deleteUpload"),
+      ),
+    ).toEqual([]);
+  });
 });

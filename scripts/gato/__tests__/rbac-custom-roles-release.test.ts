@@ -53,7 +53,7 @@ describe("the versions of the custom organization roles release", () => {
     expect(json("gato/modules/legal.json").version).toBe("0.3.4");
     expect(json("gato/modules/jobs.json").version).toBe("0.15.17");
     expect(json("gato/modules/api-keys.json").version).toBe("0.10.6");
-    expect(json("gato/modules/uploads.json").version).toBe("0.16.3");
+    expect(json("gato/modules/uploads.json").version).toBe("0.17.0");
     expect(json("gato/modules/audit-logs.json").version).toBe("0.18.0");
     expect(json("gato/modules/mail-ses.json").version).toBe("0.1.2");
   });
