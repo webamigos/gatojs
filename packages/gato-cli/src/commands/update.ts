@@ -44,6 +44,7 @@ import {
   cloneSourceVersion,
   sourceLocation,
 } from "../source/fetch.js";
+import { readLatestVersion } from "../source/latest.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareCodePoint } from "../compare.js";
 import { GENERATED_FILES, generate } from "../generate/index.js";
@@ -74,7 +75,7 @@ import { readSourceSnapshot } from "../update/snapshot.js";
 import type { KitFile, SourceSnapshot } from "../update/snapshot.js";
 import { assertCoreSatisfies } from "../manifest/core-range.js";
 import { updateSummary } from "../update/summary.js";
-import { compareVersions } from "../update/version.js";
+import { compareVersions, LATEST } from "../update/version.js";
 import { missingDirectories } from "./add.js";
 import { insideProject, lstatIfExists, removeEmptyParents } from "./remove.js";
 
@@ -893,7 +894,7 @@ async function delegateToTarget(input: {
   return { exitCode: 0 };
 }
 
-export async function updateFromSource(options: {
+type UpdateFromSourceOptions = {
   projectDir: string;
   args: UpdateArgs;
   envSource: string | undefined;
@@ -903,7 +904,42 @@ export async function updateFromSource(options: {
   tmpRoot: string;
   cliVersion?: string;
   afterUpdate?: () => Promise<void>;
-}): Promise<{ exitCode: 0 | 1 }> {
+};
+
+export async function updateFromSource(
+  options: UpdateFromSourceOptions,
+): Promise<{ exitCode: 0 | 1 }> {
+  const { projectDir, args } = options;
+  if (args.version !== LATEST) {
+    return updateToVersion(options);
+  }
+  const { state } = await readProjectState(projectDir);
+  const latest = await readLatestVersion(
+    sourceLocation({
+      kitFlag: args.kit,
+      envSource: options.envSource,
+      state,
+      projectDir,
+    }),
+  );
+  const order = compareVersions(latest, state.kitVersion);
+  if (order < 0) {
+    options.log(
+      `Project has GatoJS ${state.kitVersion}, newer than the latest stable version ${latest}: nothing to update`,
+    );
+    return { exitCode: 0 };
+  }
+  if (order > 0) {
+    options.log(
+      `Latest GatoJS version: ${latest} (the project is on ${state.kitVersion})`,
+    );
+  }
+  return updateToVersion({ ...options, args: { ...args, version: latest } });
+}
+
+async function updateToVersion(
+  options: UpdateFromSourceOptions,
+): Promise<{ exitCode: 0 | 1 }> {
   const { projectDir, args, runner } = options;
   const { state } = await readProjectState(projectDir);
   if (checkVersions(state.kitVersion, args.version) === "same") {

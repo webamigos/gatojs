@@ -37,7 +37,7 @@ export function usage(): string {
     `  ${GATO_COMMAND} add <module...> [--source <path|url>] [--no-install]`,
     `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
     `  ${GATO_COMMAND} list [--source <path|url>]`,
-    `  ${GATO_COMMAND} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
+    `  ${GATO_COMMAND} update <version|latest> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${GATO_COMMAND} generate`,
     `  ${GATO_COMMAND} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${GATO_COMMAND} new feature <name> [--icon <lucide-name>] [--no-page]`,

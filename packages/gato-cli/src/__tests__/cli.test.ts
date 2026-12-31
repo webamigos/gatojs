@@ -93,7 +93,7 @@ describe("usage", () => {
   it("has the exact update and source order lines", () => {
     const lines = linesOf(usage());
     expect(lines).toContain(
-      "  npx gato update <version> [--source <path|url>] [--dry-run] [--no-install]",
+      "  npx gato update <version|latest> [--source <path|url>] [--dry-run] [--no-install]",
     );
     expect(lines).toContain(
       "then the gatoRepo from .gato/state.json at tag v<gatoVersion>.",
@@ -222,6 +222,7 @@ describe("runMetaCommand", () => {
     [["remove", "m"]],
     [["list"]],
     [["update", "1.0.0"]],
+    [["update", "latest"]],
     [["generate"]],
     [["state", "sync"]],
     [["skills", "link"]],
