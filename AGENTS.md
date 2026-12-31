@@ -251,9 +251,9 @@ src/app/[locale]/(auth|app)
 
 - Unit/integration: Vitest + Testing Library, files in `__tests__/` next to the code.
 - Environments: `.test.tsx` runs on jsdom, `.test.ts` on node; a `.ts` test that uses the DOM declares `// @vitest-environment jsdom`.
-- E2E: Playwright in `e2e/`. Two projects with separate servers (`node .next/standalone/server.js`):
+- E2E: Playwright in `e2e/`. Two servers:
   `core-auth` (port 3000, `MULTI_ORG=false`, `AUTH_PUBLIC_SIGNUP=false`) and
-  `multi-org` (port 3001, `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`).
+  `multi-org` (port 3001, `MULTI_ORG=true`, `AUTH_PUBLIC_SIGNUP=true`). A project's own specs: `e2e/project/<server>/`.
   `globalSetup` resets the database (only when its name ends with `_e2e`) and runs `admin:create`. Emails are read by `getLastMail(to)` from the mailpit API.
 - A bugfix comes with a test that fails without the fix.
 - Integration: `*.integration.test.ts`, run with `npm run test:integration` (separate config

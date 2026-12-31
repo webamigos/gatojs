@@ -1,21 +1,11 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import overlayConfig from "../e2e/overlay/src/gato.config";
+import { listedE2eTests } from "./listed-e2e-tests";
 
-const REQUESTS_SPEC = "**/gato/requests.spec.ts";
-const SIDEBAR_SPEC = "**/gato/sidebar-groups.spec.ts";
-
-async function projectsWith(spec: string): Promise<string[]> {
-  vi.resetModules();
-  const { default: config } = await import("../../../playwright.config");
-  return (config.projects ?? [])
-    .filter(({ testMatch }) => [testMatch].flat().includes(spec))
-    .map(({ name }) => name ?? "");
-}
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
+const FIXTURE_BUILD = {
+  E2E_SERVER_ENTRY: ".e2e-build/.next/standalone/.e2e-build/server.js",
+};
 
 describe("the project config of the fixture build", () => {
   it("refuses a query outside the organization of the request", () => {
@@ -49,36 +39,36 @@ describe("the project config of the fixture build", () => {
 
 describe("the browser test of the requests fixture", () => {
   it("runs in core-auth on the fixture build", async () => {
-    vi.stubEnv(
-      "E2E_SERVER_ENTRY",
-      ".e2e-build/.next/standalone/.e2e-build/server.js",
-    );
+    const listed = await listedE2eTests([], FIXTURE_BUILD);
 
-    expect(await projectsWith(REQUESTS_SPEC)).toEqual(["core-auth"]);
+    expect(listed.filter((line) => line.includes("requests"))).toEqual([
+      "core-auth: gato/requests.spec.ts",
+    ]);
   });
 
   it("does not run on the normal build, which has no requests", async () => {
-    vi.stubEnv("E2E_SERVER_ENTRY", undefined);
+    const listed = await listedE2eTests([]);
 
-    expect(await projectsWith("**/core-auth.spec.ts")).toEqual(["core-auth"]);
-    expect(await projectsWith(REQUESTS_SPEC)).toEqual([]);
+    expect(listed).toContain("core-auth: core-auth.spec.ts");
+    expect(listed.filter((line) => line.includes("requests"))).toEqual([]);
   });
 });
 
 describe("the browser test of the groups of the menu", () => {
   it("runs in multi-org on the fixture build", async () => {
-    vi.stubEnv(
-      "E2E_SERVER_ENTRY",
-      ".e2e-build/.next/standalone/.e2e-build/server.js",
-    );
+    const listed = await listedE2eTests([], FIXTURE_BUILD);
 
-    expect(await projectsWith(SIDEBAR_SPEC)).toEqual(["multi-org"]);
+    expect(listed.filter((line) => line.includes("sidebar-groups"))).toEqual([
+      "multi-org: gato/sidebar-groups.spec.ts",
+    ]);
   });
 
   it("does not run on the normal build, which has no groups", async () => {
-    vi.stubEnv("E2E_SERVER_ENTRY", undefined);
+    const listed = await listedE2eTests([]);
 
-    expect(await projectsWith("**/multi-org.spec.ts")).toEqual(["multi-org"]);
-    expect(await projectsWith(SIDEBAR_SPEC)).toEqual([]);
+    expect(listed).toContain("multi-org: multi-org.spec.ts");
+    expect(listed.filter((line) => line.includes("sidebar-groups"))).toEqual(
+      [],
+    );
   });
 });
