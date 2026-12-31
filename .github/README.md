@@ -201,7 +201,7 @@ cd acme-crm && npm run dev            # http://localhost:3000
 
 The wizard checks your Node version, generates the secrets in `.env`, gives the project its own Docker Compose name, moves busy ports to free ones, starts PostgreSQL and mailpit, runs the first migration, creates the first admin and makes the first commit. `--yes` accepts the defaults, `--skip-docker` and `--skip-install` leave those steps to you (the wizard prints what is left). The full guide is in the [quickstart](https://docs.gatojs.com/quickstart); every flag is in the [CLI reference](https://docs.gatojs.com/cli/overview).
 
-In a project, `npx gato` adds and removes modules (`npx gato add uploads`), writes the first files of a feature (`npx gato new feature requests`), adds languages, and pulls in a newer GatoJS release with `npx gato update <version>`, keeping your local changes.
+In a project, `npx gato` adds and removes modules (`npx gato add uploads`), writes the first files of a feature (`npx gato new feature requests`), adds languages, and pulls in a newer GatoJS release with `npx gato update latest`, keeping your local changes.
 
 ### Example apps
 

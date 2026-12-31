@@ -1,7 +1,7 @@
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import { localeCodeProblem } from "./manifest/locale-code.js";
 import { localesSchema } from "./manifest/schema.js";
-import { parseVersion } from "./update/version.js";
+import { LATEST, parseVersion } from "./update/version.js";
 
 export type CreateArgs = {
   target: string;
@@ -197,11 +197,13 @@ export function parseUpdateArgs(argv: string[]): UpdateArgs {
   });
   const [version] = positionals;
   if (version === undefined) {
-    throw new Error("Specify the GatoJS version");
+    throw new Error(
+      "Specify the GatoJS version, or use latest: npx gato update latest",
+    );
   }
   assertMaxPositionals(positionals, 1);
   return {
-    version: parseVersion(version),
+    version: version === LATEST ? LATEST : parseVersion(version),
     kit: optionalValue(values.source, "--source"),
     fromKit: optionalValue(values["from-source"], "--from-source"),
     dryRun: values["dry-run"],

@@ -38,7 +38,7 @@ gato create <dir> [options]   assemble a new project from a GatoJS checkout (--s
 gato add <module...>          copy one or more GatoJS modules into the project, add their npm deps, regenerate
 gato remove <module>          remove a module's files and unused deps, regenerate
 gato list                     installed modules, modules available in GatoJS, project modules
-gato update <version>         move core and GatoJS modules to tag v<version>, merging local changes
+gato update <version|latest>  move core and GatoJS modules to tag v<version>, merging local changes
 gato generate                 rewrite generated files and gato:* regions from .gato/state.json
 gato new <kind> <args>        scaffold a feature, model, query, command, page, MCP tool or workflow (--dry-run, --json)
 gato locales [<codes>]        list or change the project's languages; gato locales fill <code> fills missing texts
@@ -122,9 +122,13 @@ gato new workflow <feature> <name> [--model <Name>]
 After `add` and `remove` the database schema changes: create and commit a migration. `add` does not
 touch `.env`; copy the module's new variables from the `gato:modules` region of `.env.example`.
 
-`gato update <version> [--source <source>] [--dry-run] [--no-install]` needs a clean git tree (except
+`gato update <version|latest> [--source <source>] [--dry-run] [--no-install]` needs a clean git tree (except
 with `--dry-run`, which only prints the plan). Conflicts leave markers and exit with code 1; details in
 [gato/README.md](../README.md).
+
+`latest` is the newest stable version among the `v<version>` tags of the source, never a release candidate. A project
+that is already on it, or on a newer version, stays as it is and the exit code is 0. A project whose CLI is older than
+0.55.0 runs `npx --yes gato-cli@latest update latest` once.
 
 The end of the output, after `npm install`, has in this order:
 

@@ -7541,7 +7541,7 @@ import { existsSync as existsSync17 } from "node:fs";
 import { dirname as dirname14, join as join38, resolve as resolve11 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp as mkdtemp4, rm as rm8 } from "node:fs/promises";
-import { tmpdir as tmpdir2 } from "node:os";
+import { tmpdir as tmpdir3 } from "node:os";
 
 // src/args.ts
 import { parseArgs } from "node:util";
@@ -27291,6 +27291,7 @@ function date4(params) {
 }
 
 // src/update/version.ts
+var LATEST = "latest";
 var VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
 function isVersion(value) {
   return VERSION_PATTERN.test(value);
@@ -27676,11 +27677,13 @@ function parseUpdateArgs(argv) {
   });
   const [version2] = positionals;
   if (version2 === void 0) {
-    throw new Error("Specify the GatoJS version");
+    throw new Error(
+      "Specify the GatoJS version, or use latest: npx gato update latest"
+    );
   }
   assertMaxPositionals(positionals, 1);
   return {
-    version: parseVersion(version2),
+    version: version2 === LATEST ? LATEST : parseVersion(version2),
     kit: optionalValue(values.source, "--source"),
     fromKit: optionalValue(values["from-source"], "--from-source"),
     dryRun: values["dry-run"],
@@ -33968,6 +33971,60 @@ function legacyTargetMessage(version2) {
   return `GatoJS ${version2} uses the .wa/ layout; update to ${FIRST_GATO_VERSION} or later`;
 }
 
+// src/source/latest.ts
+import { spawn as spawn2 } from "node:child_process";
+import { tmpdir } from "node:os";
+var TAG_REF_PREFIX = "refs/tags/";
+var VERSION_TAG_PREFIX = "v";
+function latestStableVersion(tags) {
+  const versions = tags.filter((tag) => tag.startsWith(VERSION_TAG_PREFIX)).map((tag) => tag.slice(VERSION_TAG_PREFIX.length)).filter((version2) => isVersion(version2) && !version2.includes("-")).sort(compareVersions);
+  return versions.at(-1) ?? null;
+}
+function gitOutput(args) {
+  return new Promise((resolve12, reject) => {
+    const child = spawn2("git", args, {
+      cwd: tmpdir(),
+      stdio: ["inherit", "pipe", "inherit"]
+    });
+    let output2 = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      output2 += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve12(output2);
+        return;
+      }
+      reject(new Error(`git ${args.join(" ")} exited with code ${code}`));
+    });
+  });
+}
+async function readTags(source) {
+  try {
+    const output2 = await gitOutput([
+      "ls-remote",
+      "--tags",
+      "--refs",
+      "--",
+      source
+    ]);
+    return output2.split("\n").filter((line) => line !== "").map((line) => line.split("	")[1].slice(TAG_REF_PREFIX.length));
+  } catch (error62) {
+    throw new Error(
+      `Could not read GatoJS versions from ${source}. Check access (gh auth status) or pass --source <path>`,
+      { cause: error62 }
+    );
+  }
+}
+async function readLatestVersion(source) {
+  const version2 = latestStableVersion(await readTags(source));
+  if (version2 === null) {
+    throw new Error(`No stable GatoJS version found in ${source}`);
+  }
+  return version2;
+}
+
 // src/update/breaking-changes.ts
 import { readFile as readFile16 } from "node:fs/promises";
 import { join as join21 } from "node:path";
@@ -34097,7 +34154,7 @@ function installingLines(added, manifests) {
 // src/update/merge.ts
 import { execFile as execFile3 } from "node:child_process";
 import { mkdtemp as mkdtemp2, rm as rm5, writeFile as writeFile9 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { tmpdir as tmpdir2 } from "node:os";
 import { join as join22 } from "node:path";
 import { promisify as promisify3 } from "node:util";
 var run2 = promisify3(execFile3);
@@ -34118,7 +34175,7 @@ async function mergeFile(input2) {
     return { binary: true };
   }
   const sides = prepareSides(input2.path, input2);
-  const dir = await mkdtemp2(join22(tmpdir(), "gato-merge-"));
+  const dir = await mkdtemp2(join22(tmpdir2(), "gato-merge-"));
   try {
     const oursFile = join22(dir, "ours");
     const baseFile = join22(dir, "base");
@@ -34952,6 +35009,34 @@ async function delegateToTarget(input2) {
   return { exitCode: 0 };
 }
 async function updateFromSource(options) {
+  const { projectDir: projectDir2, args } = options;
+  if (args.version !== LATEST) {
+    return updateToVersion(options);
+  }
+  const { state } = await readProjectState(projectDir2);
+  const latest = await readLatestVersion(
+    sourceLocation({
+      kitFlag: args.kit,
+      envSource: options.envSource,
+      state,
+      projectDir: projectDir2
+    })
+  );
+  const order = compareVersions(latest, state.kitVersion);
+  if (order < 0) {
+    options.log(
+      `Project has GatoJS ${state.kitVersion}, newer than the latest stable version ${latest}: nothing to update`
+    );
+    return { exitCode: 0 };
+  }
+  if (order > 0) {
+    options.log(
+      `Latest GatoJS version: ${latest} (the project is on ${state.kitVersion})`
+    );
+  }
+  return updateToVersion({ ...options, args: { ...args, version: latest } });
+}
+async function updateToVersion(options) {
   const { projectDir: projectDir2, args, runner } = options;
   const { state } = await readProjectState(projectDir2);
   if (checkVersions(state.kitVersion, args.version) === "same") {
@@ -37172,9 +37257,9 @@ var readlinePrompter = {
 };
 
 // src/process/runner.ts
-import { spawn as spawn2 } from "node:child_process";
+import { spawn as spawn3 } from "node:child_process";
 var spawnRunner = (command2, args, cwd) => new Promise((resolve12, reject) => {
-  const child = spawn2(command2, args, { cwd, stdio: "inherit" });
+  const child = spawn3(command2, args, { cwd, stdio: "inherit" });
   child.on("error", reject);
   child.on("close", (code) => {
     if (code === 0) {
@@ -37477,7 +37562,7 @@ function usage() {
     `  ${GATO_COMMAND} add <module...> [--source <path|url>] [--no-install]`,
     `  ${GATO_COMMAND} remove <module> [--force] [--no-install]`,
     `  ${GATO_COMMAND} list [--source <path|url>]`,
-    `  ${GATO_COMMAND} update <version> [--source <path|url>] [--dry-run] [--no-install]`,
+    `  ${GATO_COMMAND} update <version|latest> [--source <path|url>] [--dry-run] [--no-install]`,
     `  ${GATO_COMMAND} generate`,
     `  ${GATO_COMMAND} new <kind> <args> [--dry-run] [--json] [--no-generate]`,
     `  ${GATO_COMMAND} new feature <name> [--icon <lucide-name>] [--no-page]`,
@@ -42090,7 +42175,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.54.2"
+  version: "0.55.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
@@ -42111,7 +42196,7 @@ function checkLocalCli() {
 }
 async function listCommand(kit) {
   const state = await readState(projectDir);
-  const tmpDir = await mkdtemp4(join38(tmpdir2(), "gato-list-"));
+  const tmpDir = await mkdtemp4(join38(tmpdir3(), "gato-list-"));
   try {
     let available = null;
     let availableError = null;
@@ -42146,7 +42231,7 @@ async function ejectCommand(argv) {
     });
     return;
   }
-  const tmpDir = await mkdtemp4(join38(tmpdir2(), "gato-eject-"));
+  const tmpDir = await mkdtemp4(join38(tmpdir3(), "gato-eject-"));
   try {
     await undoEjectFromSource({
       projectDir,
@@ -42209,7 +42294,7 @@ async function main(argv) {
       install,
       runner: spawnRunner,
       log: printLine,
-      tmpRoot: tmpdir2()
+      tmpRoot: tmpdir3()
     });
     return 0;
   }
@@ -42276,7 +42361,7 @@ async function main(argv) {
       bundleKitDir: bundleKitDir(),
       runner: spawnRunner,
       log: printLine,
-      tmpRoot: tmpdir2(),
+      tmpRoot: tmpdir3(),
       cliVersion: identity.version,
       afterUpdate: checkLocalCli
     });

@@ -81,7 +81,7 @@ npx gato doctor --agents     # agent setup: hooks, phase file, skill links, AGEN
 npx gato generate            # refresh generated files and .claude/skills links
 npx gato new <kind> <args>   # scaffold a feature, model, query, command or page (--dry-run, --json)
 npx gato skills link         # only .claude/skills links
-npx gato update <version>    # move to a newer GatoJS version
+npx gato update <version|latest> # move to a newer GatoJS version
 npx prisma migrate dev --name <name>     # new migration
 ```
 
