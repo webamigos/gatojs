@@ -430,6 +430,21 @@ describe("shipped module manifests", () => {
         [{ model: "Organization", field: "dataKey OrganizationDataKey?" }],
       ],
       [
+        "feature-flags",
+        [
+          { model: "User", field: "updatedFlagValues FeatureFlagValue[]" },
+          {
+            model: "User",
+            field:
+              "updatedOrganizationFlagValues FeatureFlagOrganizationValue[]",
+          },
+          {
+            model: "Organization",
+            field: "featureFlagValues FeatureFlagOrganizationValue[]",
+          },
+        ],
+      ],
+      [
         "jobs",
         [
           { model: "Organization", field: "jobOutbox JobOutbox[]" },
