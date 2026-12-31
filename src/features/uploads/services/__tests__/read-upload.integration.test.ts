@@ -11,6 +11,23 @@ const { currentSession, mockTrackAudit } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/gato.config", () => ({
+  default: {
+    security: { requestTenantGuard: "error" },
+    organizationRoles: {
+      archivist: {
+        base: "member",
+        label: { en: "Archivist", pl: "Archiwista" },
+        permissions: ["uploads.view-all"],
+      },
+      accountant: {
+        base: "member",
+        label: { en: "Accountant", pl: "Księgowa" },
+        permissions: ["uploads.delete-others"],
+      },
+    },
+  },
+}));
 vi.mock("@/shared/lib/audit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/audit")>()),
   trackAudit: (event: unknown) => mockTrackAudit(event),
@@ -362,7 +379,11 @@ describe("deleteUploadCommand na bazie i storage", () => {
 
     const result = await deleteUploadCommand({ id: foreign.id });
 
-    expect(result.success).toBe(false);
+    expect(result).toEqual({
+      success: false,
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
+    });
     expect(
       await prisma.upload.count({
         where: { id: foreign.id, organizationId: world.orgB.id },
@@ -372,7 +393,7 @@ describe("deleteUploadCommand na bazie i storage", () => {
     expect(mockTrackAudit).not.toHaveBeenCalled();
   });
 
-  it("member nie usuwa cudzego pliku własnej organizacji", async () => {
+  it("a member gets not found for another person's file of the own organization", async () => {
     const other = await seedUpload({
       organizationId: world.orgA.id,
       uploadedById: world.both.id,
@@ -384,8 +405,8 @@ describe("deleteUploadCommand na bazie i storage", () => {
 
     expect(result).toEqual({
       success: false,
-      code: "uploads.delete-denied",
-      error: "Brak uprawnień do usunięcia pliku",
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
     });
     expect(
       await prisma.upload.count({
@@ -393,7 +414,83 @@ describe("deleteUploadCommand na bazie i storage", () => {
       }),
     ).toBe(1);
     expect(await getObject(other.key)).not.toBeNull();
+    expect(mockTrackAudit).not.toHaveBeenCalled();
   });
+
+  it("a member gets not found for an id that does not exist", async () => {
+    await signInAs(world.alice, world.orgA);
+
+    const result = await deleteUploadCommand({ id: randomUUID() });
+
+    expect(result).toEqual({
+      success: false,
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
+    });
+  });
+
+  it("a member gets not found for the own file of another organization they belong to", async () => {
+    const elsewhere = await seedUpload({
+      organizationId: world.orgB.id,
+      uploadedById: world.both.id,
+      visibility: "ORGANIZATION",
+    });
+    await signInAs(world.both, world.orgA);
+
+    const result = await deleteUploadCommand({ id: elsewhere.id });
+
+    expect(result).toEqual({
+      success: false,
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
+    });
+    expect(
+      await prisma.upload.count({
+        where: { id: elsewhere.id, organizationId: world.orgB.id },
+      }),
+    ).toBe(1);
+    expect(await getObject(elsewhere.key)).not.toBeNull();
+  });
+
+  it.each([
+    [
+      "uploads.view-all",
+      "archivist",
+      "uploads.delete-denied",
+      "Brak uprawnień do usunięcia pliku",
+    ],
+    [
+      "uploads.delete-others",
+      "accountant",
+      "uploads.not-found",
+      "Nie znaleziono pliku",
+    ],
+  ])(
+    "a stored role with %s alone cannot delete another person's file",
+    async (_permission, role, code, error) => {
+      const other = await seedUpload({
+        organizationId: world.orgA.id,
+        uploadedById: world.both.id,
+        visibility: "ORGANIZATION",
+      });
+      await prisma.member.updateMany({
+        where: { userId: world.alice.id, organizationId: world.orgA.id },
+        data: { role },
+      });
+      await signInAs(world.alice, world.orgA);
+
+      const result = await deleteUploadCommand({ id: other.id });
+
+      expect(result).toEqual({ success: false, code, error });
+      expect(
+        await prisma.upload.count({
+          where: { id: other.id, organizationId: world.orgA.id },
+        }),
+      ).toBe(1);
+      expect(await getObject(other.key)).not.toBeNull();
+      expect(mockTrackAudit).not.toHaveBeenCalled();
+    },
+  );
 
   it("superadmin w trybie serwisowym bez potwierdzenia nic nie usuwa, z potwierdzeniem A usuwa w A", async () => {
     const upload = await seedUpload({
