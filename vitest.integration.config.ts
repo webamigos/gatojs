@@ -15,9 +15,11 @@ const TESTS = INTEGRATION_TEST_DIRECTORIES.map(
   (directory) => `${directory}/**/*.integration.test.ts`,
 );
 
-// WHY: bundle and worker-check build into one directory of the repository, prisma measures time,
-// and claim-race fills the connection pool on purpose, so a busy machine ends Prisma's wait.
+// WHY: bundle and worker-check build into one directory, prisma measures time, claim-race fills
+// the pool on purpose and admin-create-timezone connects again for each run, so a busy machine
+// ends Prisma's wait of 2 seconds.
 const TESTS_THAT_RUN_ALONE = [
+  "scripts/__tests__/admin-create-timezone.integration.test.ts",
   "src/features/jobs/worker/__tests__/bundle.integration.test.ts",
   "src/features/jobs/worker/__tests__/worker-check.integration.test.ts",
   "src/features/webhooks/services/__tests__/claim-race.integration.test.ts",

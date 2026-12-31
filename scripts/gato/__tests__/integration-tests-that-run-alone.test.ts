@@ -10,6 +10,8 @@ const WORKER_CHECK =
 const CLAIM_RACE =
   "src/features/webhooks/services/__tests__/claim-race.integration.test.ts";
 const PRISMA = "src/shared/lib/__tests__/prisma.integration.test.ts";
+const ADMIN_CREATE_TIMEZONE =
+  "scripts/__tests__/admin-create-timezone.integration.test.ts";
 const ORDINARY =
   "src/shared/lib/list/__tests__/search-text.integration.test.ts";
 
@@ -43,17 +45,20 @@ afterAll(async () => {
 });
 
 describe("vitest.integration.config.ts without a server that answers", () => {
-  it("runs exactly four files one at a time, after all the others", () => {
+  it("runs exactly five files one at a time, after all the others", () => {
     const last = Math.max(...all.map((spec) => groupOf(spec).order));
     const alone = all.filter((spec) => groupOf(spec).order === last);
 
     expect(alone.map(pathOf).sort()).toEqual([
+      ADMIN_CREATE_TIMEZONE,
       BUNDLE,
       WORKER_CHECK,
       CLAIM_RACE,
       PRISMA,
     ]);
-    expect(alone.map((spec) => groupOf(spec).processes)).toEqual([1, 1, 1, 1]);
+    expect(alone.map((spec) => groupOf(spec).processes)).toEqual([
+      1, 1, 1, 1, 1,
+    ]);
   });
 
   it("runs the others in the requested number of processes", () => {
