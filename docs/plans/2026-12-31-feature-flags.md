@@ -125,7 +125,7 @@ Gates: `npm run verify`; `npm run test:integration` for the new files; `gato-cod
 
 ## T2. Commands and audit
 
-**Branch:** `feat/feature-flags-commands` · Depends on: T1 · Status: in progress
+**Branch:** `feat/feature-flags-commands` · Depends on: T1 · Status: done
 
 Versions: `feature-flags` 0.2.0.
 
