@@ -1,13 +1,8 @@
 import type { ChartValue } from "./contracts/chart-value";
 import { drawnNumber } from "./decimal-text";
+import { isDevelopmentOrTest } from "./environment";
 
 const WHOLE = 100;
-
-function isDevelopmentOrTest(): boolean {
-  return (
-    process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test"
-  );
-}
 
 export function barShares(
   values: readonly ChartValue[],

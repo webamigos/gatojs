@@ -13,7 +13,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
 | `auth` | auth | stable | Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue |
-| `charts` | charts | experimental | Numbers with their change, rankings and periods, with colors for light and dark mode |
+| `charts` | charts | experimental | Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
