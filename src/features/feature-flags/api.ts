@@ -39,8 +39,7 @@ async function savedAnswer(
     organizationId === null ? undefined : saved.organization(organizationId),
   ]);
   const state = app.get(flag.key);
-  const isSomeUnknown =
-    !areKnown(app) || (organization !== undefined && !areKnown(organization));
+  const isSomeUnknown = !areKnown(app) || !areKnown(organization);
   // WHY: with half of the values a flag could be on for an organization that has it off, so only
   // the stop for everybody counts then.
   if (isSomeUnknown && state !== "off-for-everybody") {
@@ -64,7 +63,7 @@ export async function isFlagEnabled(
     return values[flag.key] ?? flag.default;
   }
   const memo = currentRequestMemo();
-  const question = `feature-flags:${flag.key}:${organizationId ?? ""}`;
+  const question = `feature-flags:${flag.key}:${String(organizationId)}`;
   const remembered = memo?.get(question) as Promise<boolean> | undefined;
   if (remembered !== undefined) {
     return remembered;

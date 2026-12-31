@@ -26,7 +26,9 @@ type Remembered<Value> = () => Promise<ReadonlyMap<string, Value>>;
 
 const unknownValues: ReadonlyMap<string, never> = new Map<string, never>();
 
-export function areKnown(values: ReadonlyMap<string, unknown>): boolean {
+export function areKnown(
+  values: ReadonlyMap<string, unknown> | undefined,
+): boolean {
   return values !== unknownValues;
 }
 
@@ -54,7 +56,7 @@ function remember<Value>(
   }
 
   return async () => {
-    if (pending !== undefined || now() - askedAt >= FRESH_FOR_MS) {
+    if (now() - askedAt >= FRESH_FOR_MS) {
       pending ??= refresh();
       await pending;
     }
