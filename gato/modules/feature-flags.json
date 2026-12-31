@@ -1,0 +1,27 @@
+{
+  "name": "feature-flags",
+  "version": "0.1.0",
+  "description": "Feature flags: defined in code, turned on for one organization or for all without a deployment",
+  "requiresCore": ">=0.122.0",
+  "requires": [],
+  "files": [
+    "prisma/schema/feature-flags.prisma",
+    "src/features/feature-flags/**"
+  ],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [
+    { "model": "User", "field": "updatedFlagValues FeatureFlagValue[]" },
+    {
+      "model": "User",
+      "field": "updatedOrganizationFlagValues FeatureFlagOrganizationValue[]"
+    },
+    {
+      "model": "Organization",
+      "field": "featureFlagValues FeatureFlagOrganizationValue[]"
+    }
+  ],
+  "compose": null,
+  "workspaces": []
+}

@@ -1,0 +1,31 @@
+model FeatureFlagValue {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  key         String   @unique
+  state       String
+  note        String?
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("feature_flag_values")
+}
+
+model FeatureFlagOrganizationValue {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  key            String
+  enabled        Boolean
+  note           String?
+  updatedById    String?  @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  updatedBy    User?        @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, key])
+  @@index([key])
+  @@index([updatedById])
+  @@map("feature_flag_organization_values")
+}

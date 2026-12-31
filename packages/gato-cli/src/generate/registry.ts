@@ -24,6 +24,7 @@ export type RegistryModule = {
   hasSignup?: boolean;
   hasSignupServer?: boolean;
   hasWorkflows?: boolean;
+  hasFlags?: boolean;
   version: string;
   hasComponents: boolean;
   locales: readonly string[];
@@ -52,6 +53,7 @@ export type RenderRegistryOptions = {
   hasGatoMessages?: boolean;
 };
 
+export const FLAGS_MODULE = "feature-flags";
 const GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 const PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 const PROJECT_COMPONENTS_IMPORT =
@@ -324,6 +326,10 @@ export function renderRegistry(
   const withSignup = modules.filter((m) => m.hasSignup === true);
   const withSignupServer = modules.filter((m) => m.hasSignupServer === true);
   const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
+  const takesFlags = modules.some(({ name }) => name === FLAGS_MODULE);
+  const withFlags = takesFlags
+    ? modules.filter((m) => m.hasFlags === true)
+    : [];
   const signupFieldEntries = withSignup.map((m) =>
     entry(m, identifier(m.name, "SignupFields")),
   );
@@ -383,7 +389,8 @@ export function renderRegistry(
         withMailTransport.length > 0 ||
         withSignup.length > 0 ||
         withSignupServer.length > 0 ||
-        withWorkflows.length > 0,
+        withWorkflows.length > 0 ||
+        withFlags.length > 0,
       gatoBrandingOf: false,
     }),
   );
@@ -448,6 +455,10 @@ export function renderRegistry(
       (m) =>
         `import { signupHandler as ${identifier(m.name, "SignupHandler")} } from "@/features/${m.name}/signup.server";`,
     ),
+    ...withFlags.map(
+      (m) =>
+        `import { flags as ${identifier(m.name, "Flags")} } from "@/features/${m.name}/flags";`,
+    ),
     "",
     "export { modules };",
     "export { gatoConfig };",
@@ -506,6 +517,14 @@ export function renderRegistry(
         entry(m, `{ load: () => import("@/features/${m.name}/workflows") }`),
       ),
     ),
+    ...(takesFlags
+      ? [
+          enabledModuleList(
+            "moduleFlags",
+            withFlags.map((m) => entry(m, identifier(m.name, "Flags"))),
+          ),
+        ]
+      : []),
     ...messageBlock(modules, locales, options.hasGatoMessages === true),
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     "",

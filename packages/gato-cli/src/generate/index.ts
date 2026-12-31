@@ -15,6 +15,7 @@ import {
   renderExtensionPointsTs,
 } from "./extension-points.js";
 import {
+  FLAGS_MODULE,
   renderLocales,
   renderMessagesType,
   renderRegistry,
@@ -126,21 +127,32 @@ async function detectAuth(
   return { hasAuth: true, hasAuthPlugins };
 }
 
-async function exportsWorkflows(base: string): Promise<boolean> {
-  const source = await readIfExists(join(base, "workflows.ts"));
-  return source !== null && exportsValue(tokenize(source), "workflows");
+async function exportsFrom(
+  base: string,
+  file: string,
+  name: string,
+): Promise<boolean> {
+  const source = await readIfExists(join(base, file));
+  return source !== null && exportsValue(tokenize(source), name);
 }
 
-async function unregisteredWorkflowsNotes(
+async function unregisteredFileNotes(
   projectDir: string,
   features: readonly RegistryModule[],
 ): Promise<string[]> {
+  const takesFlags = features.some(({ name }) => name === FLAGS_MODULE);
   const notes: string[] = [];
-  for (const { name, hasWorkflows } of features) {
-    const file = `src/features/${name}/workflows.ts`;
-    if (!hasWorkflows && (await exists(join(projectDir, file)))) {
+  for (const { name, hasWorkflows, hasFlags } of features) {
+    const workflows = `src/features/${name}/workflows.ts`;
+    if (!hasWorkflows && (await exists(join(projectDir, workflows)))) {
       notes.push(
-        `${file} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`,
+        `${workflows} is not registered: it does not export workflows. Write: export const workflows = defineWorkflows([...]), or rename the file if it registers no workflows.`,
+      );
+    }
+    const flags = `src/features/${name}/flags.ts`;
+    if (takesFlags && !hasFlags && (await exists(join(projectDir, flags)))) {
+      notes.push(
+        `${flags} is not registered: it does not export flags. Write: export const flags = [...] with the flags from defineFlag, or rename the file if it defines no flags.`,
       );
     }
   }
@@ -182,7 +194,8 @@ async function detectFeature(
     hasMailTransport: await exists(join(base, "mail-transport.ts")),
     hasSignup: await exists(join(base, "signup.ts")),
     hasSignupServer: await exists(join(base, "signup.server.ts")),
-    hasWorkflows: await exportsWorkflows(base),
+    hasWorkflows: await exportsFrom(base, "workflows.ts", "workflows"),
+    hasFlags: await exportsFrom(base, "flags.ts", "flags"),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,
@@ -391,7 +404,7 @@ export async function generate(
     skillLinks,
     notes: [
       ...navIcons.notes,
-      ...(await unregisteredWorkflowsNotes(projectDir, features)),
+      ...(await unregisteredFileNotes(projectDir, features)),
       ...rootWorkflows.notes,
     ],
   };

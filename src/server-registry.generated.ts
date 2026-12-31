@@ -16,6 +16,7 @@ import apiKeysModule from "@/features/api-keys/module";
 import auditLogsModule from "@/features/audit-logs/module";
 import chartsModule from "@/features/charts/module";
 import encryptionModule from "@/features/encryption/module";
+import featureFlagsModule from "@/features/feature-flags/module";
 import jobsModule from "@/features/jobs/module";
 import legalModule from "@/features/legal/module";
 import mailResendModule from "@/features/mail-resend/module";
@@ -69,7 +70,7 @@ export const auditSinks = enabledEntries([{ module: "audit-logs", value: auditLo
 export const logSinks: never[] = [];
 export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { module: "jobs", value: jobsEvents }, { module: "mcp", value: mcpEvents }, { module: "uploads", value: uploadsEvents }, { module: "webhooks", value: webhooksEvents }, { module: "workflows", value: workflowsEvents }];
 export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "users", value: usersSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }, { module: "jobs", value: jobsSubscribers }, { module: "mcp", value: mcpSubscribers }, { module: "webhooks", value: webhooksSubscribers }], gatoConfig);
-export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, chartsModule, encryptionModule, jobsModule, legalModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule, workflowsModule], hooks: [] }, gatoConfig);
+export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, chartsModule, encryptionModule, featureFlagsModule, jobsModule, legalModule, mailResendModule, mailSesModule, mcpModule, numberingModule, storageModule, uploadsModule, webhooksModule, workflowsModule], hooks: [] }, gatoConfig);
 export const moduleSetups: never[] = [];
 export const moduleJobs = [{ module: "audit-logs", value: auditLogsJobs }, { module: "jobs", value: jobsJobs }, { module: "uploads", value: uploadsJobs }, { module: "webhooks", value: webhooksJobs }, { module: "workflows", value: workflowsJobs }];
 export const moduleSchedules = [{ module: "audit-logs", value: auditLogsSchedules }, { module: "jobs", value: jobsSchedules }, { module: "uploads", value: uploadsSchedules }, { module: "webhooks", value: webhooksSchedules }, { module: "workflows", value: workflowsSchedules }];
@@ -80,6 +81,7 @@ export const mailTransportDescriptors = mailTransportDescriptorsOf([{ module: "m
 export const signupFieldDefinitions = enabledModuleEntries([{ module: "legal", value: legalSignupFields }], gatoConfig);
 export const signupHandlers = enabledModuleEntries([{ module: "legal", value: legalSignupHandler }], gatoConfig);
 export const moduleWorkflows: never[] = [];
+export const moduleFlags: never[] = [];
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };
 export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {
   pl: () => import("@/app/messages/pl.json").then((m) => m.default),
