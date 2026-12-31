@@ -31,7 +31,7 @@ export interface ModuleUploadPurpose {
   mimeTypes: readonly string[];
   textFormats?: readonly ModuleUploadTextFormat[];
   maxBytes: number;
-  visibility: "public" | "organization";
+  visibility: "public" | "organization" | "server";
   resizeImage?: { maxWidth: number };
 }
 

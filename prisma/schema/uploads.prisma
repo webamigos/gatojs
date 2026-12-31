@@ -1,6 +1,7 @@
 enum UploadVisibility {
   PUBLIC
   ORGANIZATION
+  SERVER
 }
 
 model Upload {
