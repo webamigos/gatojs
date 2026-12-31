@@ -27,4 +27,10 @@ describe("the server API of uploads", () => {
       expect(api[name]).toBeTypeOf("function");
     },
   );
+
+  it("exports the data scope of uploads, also for a job", async () => {
+    const api: Record<string, unknown> = await import("../api");
+
+    expect(api.uploadScope).toMatchObject({ model: "Upload" });
+  });
 });
