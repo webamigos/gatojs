@@ -160,7 +160,7 @@ afterAll(async () => {
 });
 
 describe("deleteUploadCommand before hooks on the database", () => {
-  it("a hook returning org B's upload id under org A's context fails and keeps org B's row and object", async () => {
+  it("a hook returning org B's upload id under org A's context gets not found and keeps org B's row and object", async () => {
     const own = await seedUpload({
       organizationId: world.orgA.id,
       uploadedById: world.alice.id,
@@ -176,8 +176,8 @@ describe("deleteUploadCommand before hooks on the database", () => {
 
     expect(result).toEqual({
       success: false,
-      code: "uploads.delete-failed",
-      error: "Nie udało się usunąć pliku",
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
     });
     expect(
       await prisma.upload.count({
@@ -213,7 +213,7 @@ describe("deleteUploadCommand before hooks on the database", () => {
     expect(await getObject(requested.key)).not.toBeNull();
   });
 
-  it("a hook swapping a member's own upload id for another member's upload fails and keeps both", async () => {
+  it("a hook swapping a member's own upload id for another member's upload gets not found and keeps both", async () => {
     const own = await seedUpload({
       organizationId: world.orgA.id,
       uploadedById: world.carol.id,
@@ -229,8 +229,8 @@ describe("deleteUploadCommand before hooks on the database", () => {
 
     expect(result).toEqual({
       success: false,
-      code: "uploads.delete-denied",
-      error: "Brak uprawnień do usunięcia pliku",
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
     });
     expect(await uploadIds()).toEqual([own.id, colleague.id].sort());
     expect(await getObject(own.key)).not.toBeNull();
