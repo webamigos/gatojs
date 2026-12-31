@@ -406,6 +406,25 @@ describe("when the database fails", () => {
     expect(await isFlagEnabled(aiSummary, "org-a")).toBe(false);
   });
 
+  it("on for the app does not count while the values of the organization are not known", async () => {
+    saveForApp("on");
+    database.organizationFailure = new PrismaClientInitializationError(
+      SECRET_MESSAGE,
+    );
+
+    expect(await isFlagEnabled(aiSummary, "org-a")).toBe(false);
+    expect(await isFlagEnabled(aiSummary, null)).toBe(true);
+  });
+
+  it("off for everybody counts while the values of the organization are not known", async () => {
+    saveForApp("off-for-everybody", "projects.pdf-export");
+    database.organizationFailure = new PrismaClientInitializationError(
+      SECRET_MESSAGE,
+    );
+
+    expect(await isFlagEnabled(pdfExport, "org-a")).toBe(false);
+  });
+
   it("the first question gets the default and the next one waits 10 s for the database", async () => {
     saveForApp("on");
     breakDatabase();
