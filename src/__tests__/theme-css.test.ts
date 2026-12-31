@@ -39,7 +39,7 @@ describe("project theme layer", () => {
 
     const projectToken = result.css.indexOf("--primary: #ff0000");
     const gatoLightToken = result.css.indexOf("--primary: #2563eb");
-    const gatoDarkToken = result.css.indexOf("--primary: #3b76f6");
+    const gatoDarkToken = result.css.indexOf("--primary: #326ef0");
 
     expect(gatoLightToken).toBeGreaterThan(-1);
     expect(gatoDarkToken).toBeGreaterThan(-1);
