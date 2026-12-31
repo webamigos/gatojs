@@ -10,6 +10,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import type { OperationResult } from "@/shared/types/common";
 import { organizationScope } from "@/features/storage/api";
 import { deleteStoredObject, isKeyInScope } from "../stored-object";
+import { uploadScope } from "../upload-scope";
 
 const deleteUpload = defineCommand({
   key: "uploads.delete",
@@ -20,10 +21,13 @@ const deleteUpload = defineCommand({
   events: ["uploads.deleted"],
   run: async ({ id }, context, emit): Promise<OperationResult> => {
     const upload = await prisma.upload.findFirst({
-      where: { id, organizationId: context.organizationId },
+      where: uploadScope.where(context, {
+        id,
+        organizationId: context.organizationId,
+      }),
     });
     if (!upload) {
-      return failure("uploads.delete-failed");
+      return failure("uploads.not-found");
     }
     const allowed =
       upload.uploadedById === context.userId ||
