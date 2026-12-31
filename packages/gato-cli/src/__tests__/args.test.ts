@@ -9,6 +9,7 @@ import {
   parseRemoveArgs,
   parseUpdateArgs,
 } from "../args.js";
+import { LATEST } from "../update/version.js";
 
 describe("parseCreateArgs", () => {
   it("brak katalogu zgłasza Specify the project directory", () => {
@@ -309,11 +310,55 @@ describe("parseUpdateArgs", () => {
     });
   });
 
-  it("brak wersji zgłasza Specify the GatoJS version", () => {
-    expect(() => parseUpdateArgs([])).toThrow("Specify the GatoJS version");
-    expect(() => parseUpdateArgs(["--dry-run"])).toThrow(
-      "Specify the GatoJS version",
+  it.each([[[]], [["--dry-run"]]])(
+    "%j without a version names latest",
+    (argv) => {
+      expect(messageOf(() => parseUpdateArgs(argv))).toBe(
+        "Specify the GatoJS version, or use latest: npx gato update latest",
+      );
+    },
+  );
+
+  it("latest is accepted in place of a version", () => {
+    expect(LATEST).toBe("latest");
+    expect(parseUpdateArgs(["latest"])).toEqual({
+      version: "latest",
+      kit: null,
+      fromKit: null,
+      dryRun: false,
+      install: true,
+    });
+  });
+
+  it("latest works with --dry-run, --no-install and --source", () => {
+    expect(
+      parseUpdateArgs([
+        "--dry-run",
+        "latest",
+        "--no-install",
+        "--source",
+        "/k",
+      ]),
+    ).toEqual({
+      version: "latest",
+      kit: "/k",
+      fromKit: null,
+      dryRun: true,
+      install: false,
+    });
+  });
+
+  it("latest takes no second version", () => {
+    expect(messageOf(() => parseUpdateArgs(["latest", "0.2.0"]))).toBe(
+      "Unexpected argument: 0.2.0",
     );
+  });
+
+  it.each([
+    ["Latest", "Invalid version: Latest; use a version like 0.2.0"],
+    ["newest", "Invalid version: newest; use a version like 0.2.0"],
+  ])("the word %s is not a version", (value, message) => {
+    expect(messageOf(() => parseUpdateArgs([value]))).toBe(message);
   });
 
   it("nadmiarowy argument zgłasza Nieoczekiwany argument", () => {
