@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { serializeSignedCookie } from "better-call";
 import { Client } from "pg";
 import { prisma } from "@/shared/lib/prisma";
@@ -12,6 +14,28 @@ import {
 import { pause } from "@/test/integration/pause";
 import { savedFlagValues } from "../../saved-flag-values";
 import { deliveredEvents, queue } from "./flag-commands-registry-fixture";
+
+export const auditLogsAndJobsInstalled = ["audit-logs", "jobs"].every((name) =>
+  existsSync(path.join(process.cwd(), "src/features", name, "module.ts")),
+);
+
+interface AuditEntry {
+  organizationId: string;
+  userId: string;
+  action: string;
+  oldData: unknown;
+  newData: unknown;
+}
+
+interface TablesOfOtherModules {
+  auditLog: { findMany(args: unknown): Promise<AuditEntry[]> };
+  jobOutbox: {
+    findMany(args: unknown): Promise<{ job: string; envelope: unknown }[]>;
+  };
+}
+
+// WHY: these models exist only with the audit-logs and jobs modules; projects without them still type-check.
+const otherModules = prisma as unknown as TablesOfOtherModules;
 
 const signedIn = new AsyncLocalStorage<Headers>();
 
@@ -142,7 +166,7 @@ export function organizationRows() {
 
 export function auditEntries() {
   return withoutTenantScope("test: the entries of every organization", () =>
-    prisma.auditLog.findMany({
+    otherModules.auditLog.findMany({
       omit: { id: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     }),
@@ -151,7 +175,7 @@ export function auditEntries() {
 
 export async function queuedJobs() {
   const rows = await withoutTenantScope("test: every job in the outbox", () =>
-    prisma.jobOutbox.findMany({ select: { job: true, envelope: true } }),
+    otherModules.jobOutbox.findMany({ select: { job: true, envelope: true } }),
   );
   return rows.map(({ job, envelope }) => ({
     job,

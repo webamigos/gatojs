@@ -52,6 +52,7 @@ import {
   appRows,
   as,
   auditEntries,
+  auditLogsAndJobsInstalled,
   bothAtOnce,
   dropRefusedCommits,
   everything,
@@ -63,6 +64,8 @@ import {
   seedWorld,
   type World,
 } from "./flag-commands-world-fixture";
+
+const describeWithModules = describe.skipIf(!auditLogsAndJobsInstalled);
 
 const AI_SUMMARY = "projects.ai-summary";
 const OLD_EXPORT = "projects.old-export";
@@ -155,7 +158,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-describe("a value for the whole app", () => {
+describeWithModules("a value for the whole app", () => {
   it("saves on, answers true at once and tells it once", async () => {
     expect(await isFlagEnabled(aiSummary, world.orgB)).toBe(false);
 
@@ -410,7 +413,7 @@ describe("a value for the whole app", () => {
   });
 });
 
-describe("a value for one organization", () => {
+describeWithModules("a value for one organization", () => {
   it("belongs to organization B while A is active", async () => {
     expect(await isFlagEnabled(aiSummary, world.orgB)).toBe(false);
 
@@ -664,7 +667,7 @@ describe("a value for one organization", () => {
   );
 });
 
-describe("the saved values of a flag that left the code", () => {
+describeWithModules("the saved values of a flag that left the code", () => {
   it("go away in every organization with one entry and one event", async () => {
     await seedAppValue(OLD_EXPORT, "on", "rollout");
     await seedAppValue(AI_SUMMARY, "on");
@@ -773,7 +776,7 @@ describe("the saved values of a flag that left the code", () => {
   });
 });
 
-describe("a key that is not in the code", () => {
+describeWithModules("a key that is not in the code", () => {
   it.each([OLD_EXPORT, "projects", "constructor"])(
     "%s gets no value",
     async (key) => {
@@ -791,7 +794,7 @@ describe("a key that is not in the code", () => {
   );
 });
 
-describe("input that breaks the contract", () => {
+describeWithModules("input that breaks the contract", () => {
   it.each([
     ["a note of 501 characters", { state: "on", note: "x".repeat(501) }],
     ["a note that is a number", { state: "on", note: 7 }],
@@ -898,7 +901,7 @@ const commands = [
   ],
 ] as const;
 
-describe.each(commands)("%s", (_name, run) => {
+describeWithModules.each(commands)("%s", (_name, run) => {
   let before: Awaited<ReturnType<typeof everything>>;
 
   beforeEach(async () => {
@@ -974,7 +977,7 @@ describe.each(commands)("%s", (_name, run) => {
   });
 });
 
-describe("two admins who save at the same time", () => {
+describeWithModules("two admins who save at the same time", () => {
   function fromDefault(rows: Awaited<ReturnType<typeof auditEntries>>) {
     const startsAtDefault = ({ oldData }: (typeof rows)[number]) =>
       Object.values(oldData as object).includes("default");
@@ -1071,7 +1074,7 @@ describe("two admins who save at the same time", () => {
   });
 });
 
-describe("a change that the database does not save", () => {
+describeWithModules("a change that the database does not save", () => {
   const changes = [
     [
       "of the app",
