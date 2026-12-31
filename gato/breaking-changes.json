@@ -36,7 +36,7 @@
     "action": "If your own dialog uses them, import `checkTransitionReason` and `REASON_MAX_LENGTH` from `@/features/workflows/contracts/transition-reason`."
   },
   {
-    "release": "next",
+    "release": "0.175.0",
     "module": "uploads",
     "change": "Deleting a file that the person cannot see answers `uploads.not-found`. Before, it answered `uploads.delete-denied`, and a role with `uploads.delete-others` alone could delete it.",
     "action": "Give a custom role that has `uploads.delete-others` also `uploads.view-all`. If your code compares the error code of `deleteUploadCommand`, an unknown or hidden file is now `uploads.not-found`."
