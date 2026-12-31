@@ -9,7 +9,7 @@ import {
   vi,
 } from "vitest";
 
-const { database, registry, logger } = vi.hoisted(() => ({
+const { database, registry, logger, selected } = vi.hoisted(() => ({
   database: {
     app: [] as { key: string; state: string }[],
     organizations: [] as {
@@ -24,7 +24,19 @@ const { database, registry, logger } = vi.hoisted(() => ({
   },
   registry: { loads: 0 },
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+  selected(row: Record<string, unknown>, select?: Record<string, boolean>) {
+    if (select === undefined) {
+      return { ...row };
+    }
+    const columns = Object.keys(select).filter((column) => select[column]);
+    if (columns.length === 0) {
+      throw new Error("The select statement must not be empty");
+    }
+    return Object.fromEntries(columns.map((column) => [column, row[column]]));
+  },
 }));
+
+type Select = Record<string, boolean>;
 
 vi.mock("@/shared/lib/logger", () => ({ logger }));
 
@@ -36,26 +48,31 @@ vi.mock("@/server-registry.generated", () => {
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {
     featureFlagValue: {
-      findMany: async () => {
+      findMany: async (args?: { select?: Select }) => {
         database.appReads += 1;
         if (database.appFailure !== undefined) {
           throw database.appFailure;
         }
-        return database.app.map((row) => ({ ...row }));
+        return database.app.map((row) => selected(row, args?.select));
       },
     },
     featureFlagOrganizationValue: {
-      findMany: async (args?: { where?: { organizationId?: string } }) => {
+      findMany: async (args?: {
+        where?: { organizationId?: string };
+        select?: Select;
+      }) => {
         const organizationId = args?.where?.organizationId;
         database.organizationReads.push(organizationId);
         if (database.organizationFailure !== undefined) {
           throw database.organizationFailure;
         }
-        return database.organizations.filter(
-          (row) =>
-            organizationId === undefined ||
-            row.organizationId === organizationId,
-        );
+        return database.organizations
+          .filter(
+            (row) =>
+              organizationId === undefined ||
+              row.organizationId === organizationId,
+          )
+          .map((row) => selected(row, args?.select));
       },
     },
   },
@@ -73,6 +90,9 @@ import { aiSummary, pdfExport } from "./flags-fixture";
 
 const loadsAfterImport = registry.loads;
 
+const VALUES_OF_THE_PROCESS = Symbol.for("gatojs.feature-flags.values");
+const REQUEST_MEMO_READER = Symbol.for("gatojs.request-memo.reader");
+
 const SECRET_MESSAGE = [
   "Can't reach database server at postgresql://gato",
   "s3cret@db.internal:5432/app",
@@ -89,7 +109,6 @@ beforeAll(() => {
     toFake: ["Date", "performance"],
     now: new Date("2027-01-01T00:00:00.000Z"),
   });
-  registerRequestMemo(() => page.memo ?? new Map());
 });
 
 afterAll(() => {
@@ -97,8 +116,8 @@ afterAll(() => {
 });
 
 beforeEach(() => {
-  later(3_600_000);
-  savedFlagValues().forget();
+  Reflect.deleteProperty(globalThis, VALUES_OF_THE_PROCESS);
+  registerRequestMemo(() => page.memo ?? new Map());
   database.app = [];
   database.organizations = [];
   database.appFailure = undefined;
@@ -148,6 +167,14 @@ describe("a question about a flag", () => {
     expect(await isFlagEnabled(pdfExport, "org-a")).toBe(true);
     expect(await isFlagEnabled(aiSummary, null)).toBe(false);
     expect(await isFlagEnabled(pdfExport, null)).toBe(true);
+  });
+
+  it("works when nobody registered a request memo, as in the worker", async () => {
+    Reflect.deleteProperty(globalThis, REQUEST_MEMO_READER);
+    saveForOrganization("org-a", true);
+
+    expect(await isFlagEnabled(aiSummary, "org-a")).toBe(true);
+    expect(await isFlagEnabled(aiSummary, "org-b")).toBe(false);
   });
 
   it("reads the database again at 10 s and not at 9.999 s", async () => {
@@ -235,13 +262,18 @@ describe("a question about a flag", () => {
 });
 
 describe.each([
-  ["a job", runInOrganizationScope],
+  [
+    "a job",
+    runInOrganizationScope,
+    "featureFlagOrganizationValue.findMany outside job organization",
+  ],
   [
     "a request",
     <T>(organizationId: string, fn: () => Promise<T>) =>
       runInRequestOrganization({ organizationId }, fn),
+    "featureFlagOrganizationValue.findMany is outside the organization of this request",
   ],
-] as const)("in %s of organization A", (_name, runInScope) => {
+] as const)("in %s of organization A", (_name, runInScope, refusal) => {
   it("a question about A gets its value", async () => {
     saveForOrganization("org-a", true);
 
@@ -261,7 +293,10 @@ describe.each([
   it("a question about B is refused before any read", async () => {
     await expect(
       runInScope("org-a", () => isFlagEnabled(aiSummary, "org-b")),
-    ).rejects.toMatchObject(TENANT_SCOPE_ERROR);
+    ).rejects.toMatchObject({
+      name: "TenantScopeError",
+      message: expect.stringContaining(refusal),
+    });
     expect(database.organizationReads).toEqual([]);
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -468,6 +503,15 @@ describe("the log of a failed read", () => {
       expect(logger.error).toHaveBeenCalledTimes(entries);
     },
   );
+
+  it("says that it is about feature flags", async () => {
+    breakDatabase();
+    await isFlagEnabled(aiSummary, "org-a");
+
+    expect(inspect(logger.error.mock.calls, { depth: null })).toContain(
+      "Feature flags",
+    );
+  });
 
   it("has the name of the error and nothing from its message", async () => {
     breakDatabase();

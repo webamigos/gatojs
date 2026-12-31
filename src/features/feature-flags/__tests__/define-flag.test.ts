@@ -119,6 +119,26 @@ describe("the end of a flag", () => {
     expect(() => withRemoveBy(removeBy)).toThrow();
   });
 
+  it("names removeBy and the flag when the day is wrong", () => {
+    const define = () => withRemoveBy("2027-02-30");
+
+    expect(define).toThrow(
+      expect.objectContaining({ name: "FeatureFlagError" }),
+    );
+    expect(define).toThrow("removeBy");
+    expect(define).toThrow("projects.ai-summary");
+  });
+
+  it("names permanent and the flag when the reason to stay is empty", () => {
+    const define = () => withPermanent(" ");
+
+    expect(define).toThrow(
+      expect.objectContaining({ name: "FeatureFlagError" }),
+    );
+    expect(define).toThrow("permanent");
+    expect(define).toThrow("projects.ai-summary");
+  });
+
   it("may be 29 February of a leap year", () => {
     expect(withRemoveBy("2028-02-29")).toMatchObject({
       removeBy: "2028-02-29",
