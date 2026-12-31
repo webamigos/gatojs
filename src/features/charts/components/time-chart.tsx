@@ -30,8 +30,22 @@ export interface TimeChartProps {
 
 const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
 
+function PlotNotLoaded() {
+  return (
+    <p role="alert" className="text-sm text-muted-foreground">
+      {useTranslations("charts")("plot-not-loaded")}
+    </p>
+  );
+}
+
+// WHY: after a new version of the app an open page asks for a file that is gone; the numbers in
+// the table are still good, so only the plot gives way.
 const TimeChartPlot = dynamic(
-  () => import("./time-chart-plot").then(({ TimeChartPlot: Loaded }) => Loaded),
+  () =>
+    import("./time-chart-plot").then(
+      ({ TimeChartPlot: Loaded }) => Loaded,
+      () => PlotNotLoaded,
+    ),
   { ssr: false },
 );
 

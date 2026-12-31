@@ -20,5 +20,6 @@
   "period-month": "Ten miesiąc",
   "period-year": "Ten rok",
   "period-custom": "Własny zakres",
-  "period-too-long": "Wybierz najwyżej {days} dni"
+  "period-too-long": "Wybierz najwyżej {days} dni",
+  "plot-not-loaded": "Wykres się nie wczytał. Odśwież stronę albo otwórz tabelę"
 }

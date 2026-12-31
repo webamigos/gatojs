@@ -20,5 +20,6 @@
   "period-month": "This month",
   "period-year": "This year",
   "period-custom": "Own range",
-  "period-too-long": "Choose at most {days} days"
+  "period-too-long": "Choose at most {days} days",
+  "plot-not-loaded": "The chart did not load. Refresh the page or open the table"
 }
