@@ -181,7 +181,7 @@ To do before the pull request, tests first:
 4. **Gaps in the tests:** `15’00` with `U+2019` is refused; `1,23,4567` in en-IN is refused; `- 12,50` gives `-12.5`; `-1.505` gives exactly one issue of the schema (the abort keeps a very long text fast); the `className` of the caller reaches the group.
 5. **Property test:** an accepted unit, with and without a dot, before or after the typed text → refused or equal to the number without the unit.
 
-Accepted: in en-BE, en-ES, en-FR, en-IT and en-PT the text of `formatMoney` in some currencies does not read back, because `Intl` writes money there with other separators. Refused although readable: `1500 kr` in da, `1500 kr.` in nb, `٪` in ar-EG.
+Accepted: in en-BE, en-ES, en-FR, en-IT and en-PT the text of `formatMoney` in some currencies does not read back, because `Intl` writes money there with other separators. Refused although readable: `1500 kr` in da, `1500 kr.` in nb, `٪` in ar-EG. `m2 500` gives `2500` when only `m` is accepted: the text looks the same as `kr1 500`.
 
 Decided after these tests:
 

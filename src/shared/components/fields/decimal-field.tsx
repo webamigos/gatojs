@@ -60,6 +60,7 @@ export function DecimalField({
 
   return (
     <InputGroup
+      aria-disabled={disabled || undefined}
       className={cn("bg-card shadow-xs pointer-coarse:h-10", className)}
     >
       <InputGroupInput
