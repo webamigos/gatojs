@@ -24,13 +24,11 @@ interface FlagChange {
   change(tx: FlagTransaction): Promise<AuditedChange | null>;
 }
 
-const LOCK_NAME = "feature-flags.change";
-
 async function lockFlag(tx: FlagTransaction, key: string): Promise<void> {
   await withoutTenantScope(
     "feature-flags: changes of one flag wait for each other",
     () =>
-      tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LOCK_NAME}), hashtext(${key}))`,
+      tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('feature-flags.change'), hashtext(${key}))`,
   );
 }
 
