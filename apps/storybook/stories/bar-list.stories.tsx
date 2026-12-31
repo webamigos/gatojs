@@ -17,7 +17,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <Card className="w-80">
+      <Card className="w-[min(20rem,calc(100vw-3rem))]">
         <CardContent>
           <Story />
         </CardContent>
