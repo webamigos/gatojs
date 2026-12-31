@@ -62,6 +62,9 @@ const originalArgv = process.argv;
 const WARSAW_LINE =
   "Timezone of the organization: Europe/Warsaw, taken from this computer. Change it in the organization settings.";
 
+const ADMINISTRATOR_LINE =
+  /^(Created administrator boss@example\.com|Administrator boss@example\.com is ready)$/;
+
 async function runCli(
   timezoneOfComputer: string,
   args: string[] = [],
@@ -90,11 +93,17 @@ async function runCli(
   const script = await import("@/shared/lib/prisma");
   const disconnected = vi.spyOn(script.prisma, "$disconnect");
   await import("../admin-create");
-  await vi.waitFor(() => expect(disconnected).toHaveBeenCalled(), {
-    timeout: 15_000,
-  });
+  await vi.waitFor(
+    () => expect(disconnected.mock.settledResults[0]?.type).toBe("fulfilled"),
+    { timeout: 15_000 },
+  );
   await new Promise((resolve) => setTimeout(resolve, 200));
-  expect(codes).toEqual([]);
+  expect({ codes, lines }).toEqual({
+    codes: [],
+    lines: expect.arrayContaining([
+      expect.stringMatching(ADMINISTRATOR_LINE),
+    ]) as string[],
+  });
   return lines;
 }
 
