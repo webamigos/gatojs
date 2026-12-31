@@ -4,6 +4,7 @@ import { basename, join, resolve } from "node:path";
 import { parseCliArgs, USAGE, type CreateCliArgs } from "./args.js";
 import {
   clonedRepositoryIn,
+  hasGitEntry,
   unexpectedFilesProblem,
 } from "./cloned-repository.js";
 import {
@@ -352,7 +353,7 @@ async function create(
   };
   const projectDir = resolve(deps.cwd, args.target);
   const around = args.git ? await repositoryAround(deps, projectDir) : null;
-  const repository = existsSync(join(projectDir, ".git")) ? null : around;
+  const repository = hasGitEntry(projectDir) ? null : around;
   const name = args.name ?? nameFrom(repository);
   assertProjectName(deps.cwd, args.target, name);
   const createdByRun = !existsSync(projectDir);

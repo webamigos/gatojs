@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { chmod, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compareNames } from "./compare.js";
@@ -14,6 +14,11 @@ const GITHUB_FILES = [...REPLACED_FILES, "LICENSE"];
 const NAMED_FILES = 3;
 const STATUS_PREFIX_LENGTH = "XY ".length;
 const PERMISSION_BITS = 0o777;
+
+export function hasGitEntry(dir: string): boolean {
+  // WHY: existsSync follows a symlink, so a .git link to a missing path would pass as no repository.
+  return lstatSync(join(dir, GIT), { throwIfNoEntry: false }) !== undefined;
+}
 
 function notEmptyMessage(dir: string, names: string[]): string {
   const more = names.length - NAMED_FILES;
@@ -94,7 +99,7 @@ export async function clonedRepositoryIn(
   if (problem !== null) {
     throw new Error(problem);
   }
-  if (!existsSync(join(dir, GIT))) {
+  if (!hasGitEntry(dir)) {
     return null;
   }
   const uncommitted = await uncommittedNames(dir, runGit);
@@ -104,7 +109,7 @@ export async function clonedRepositoryIn(
   const present = await readdir(dir);
   const replaced = REPLACED_FILES.filter((name) => present.includes(name));
   return {
-    files: present.filter((name) => name !== GIT),
+    files: present,
     replaced: await Promise.all(
       replaced.map((name) => readReplacedFile(dir, name)),
     ),

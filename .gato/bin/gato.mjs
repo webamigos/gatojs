@@ -31788,7 +31788,7 @@ function renderAgentsProject(input2) {
 }
 
 // src/assemble/cloned-repository.ts
-import { existsSync as existsSync4, readdirSync } from "node:fs";
+import { existsSync as existsSync4, lstatSync, readdirSync } from "node:fs";
 import {
   chmod as chmod2,
   readdir as readdir8,
@@ -31805,6 +31805,9 @@ var GITHUB_FILES = [...REPLACED_FILES, "LICENSE"];
 var NAMED_FILES = 3;
 var STATUS_PREFIX_LENGTH = "XY ".length;
 var PERMISSION_BITS2 = 511;
+function hasGitEntry(dir) {
+  return lstatSync(join16(dir, GIT), { throwIfNoEntry: false }) !== void 0;
+}
 function notEmptyMessage(dir, names) {
   const more = names.length - NAMED_FILES;
   const named = names.slice(0, NAMED_FILES).join(", ");
@@ -31858,7 +31861,7 @@ async function clonedRepositoryIn(dir) {
   if (problem !== null) {
     throw new Error(problem);
   }
-  if (!existsSync4(join16(dir, GIT))) {
+  if (!hasGitEntry(dir)) {
     return null;
   }
   const uncommitted = await uncommittedNames(dir);
@@ -31868,7 +31871,7 @@ async function clonedRepositoryIn(dir) {
   const present = await readdir8(dir);
   const replaced = REPLACED_FILES.filter((name) => present.includes(name));
   return {
-    files: present.filter((name) => name !== GIT),
+    files: present,
     replaced: await Promise.all(
       replaced.map((name) => readReplacedFile(dir, name))
     )
