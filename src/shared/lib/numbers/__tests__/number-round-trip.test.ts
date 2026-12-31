@@ -42,7 +42,7 @@ const ACCEPTED_AND_TYPED_UNITS = [
 const textStartingWithDigit = fc.stringMatching(
   /^[0-9]{1,5}([.,][0-9]{1,3})?$/,
 );
-const textStartingWithSeparator = fc.stringMatching(/^[.,][0-9]{1,5}$/);
+const textStartingWithSeparator = fc.stringMatching(/^[.,\u066b][0-9]{1,5}$/);
 const textEndingWithDigit = fc.stringMatching(
   /^-?([0-9]{1,4}[.,])?[0-9]{1,5}$/,
 );
@@ -115,10 +115,16 @@ describe.each(LOCALES)("a number in %s", (locale) => {
     },
   );
 
-  test.prop([textStartingWithSeparator, fc.constantFrom("kr", "S/", "m2")])(
-    "is refused when it starts with a separator right after a unit",
-    (text, unit) => {
-      expect(parseTypedDecimal(`${unit}${text}`, locale, [unit])).toBeNull();
+  test.prop([
+    textStartingWithSeparator,
+    fc.constantFrom("kr", "S/", "m2"),
+    fc.constantFrom("", " ", "\u00a0", "\u202f"),
+  ])(
+    "is refused when it starts with a separator after a unit, also after a space",
+    (text, unit, gap) => {
+      expect(
+        parseTypedDecimal(`${unit}${gap}${text}`, locale, [unit]),
+      ).toBeNull();
     },
   );
 
@@ -129,10 +135,12 @@ describe.each(LOCALES)("a number in %s", (locale) => {
     },
   );
 
-  test.prop([textEndingWithDigit])(
-    "is refused when its last digit touches a digit of the unit",
-    (text) => {
-      expect(parseTypedDecimal(`${text}100 g`, locale, ["100 g"])).toBeNull();
+  test.prop([textEndingWithDigit, fc.constantFrom("", " ", ",", ".")])(
+    "is refused when a unit that starts with a digit follows it",
+    (text, gap) => {
+      expect(
+        parseTypedDecimal(`${text}${gap}100 g`, locale, ["100 g"]),
+      ).toBeNull();
     },
   );
 

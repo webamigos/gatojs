@@ -249,6 +249,29 @@ describe("parseTypedDecimal: units", () => {
   });
 });
 
+describe("parseTypedDecimal: white space around the whole text", () => {
+  it.each([
+    "1500,5\t",
+    "1500,5\n",
+    "1500,5\r\n",
+    "\t1500,5",
+    "\n 1500,5 \t",
+    "1500,5 kr\n",
+    "\tkr 1500,5",
+  ])("reads %j as 1500.5, because a copied cell ends with it", (text) => {
+    expect(parseTypedDecimal(text, "nb", ["NOK", "kr"])).toBe("1500.5");
+    expect(enteredDecimal(text, "nb", ["NOK", "kr"])).toBe("1500.5");
+  });
+
+  it("still refuses a tab between two cells when a line break follows them", () => {
+    expect(parseTypedDecimal("12\t345\n", "pl")).toBeNull();
+  });
+
+  it.each(["\t", "\n", " \r\n"])("enters %j as no number", (text) => {
+    expect(enteredDecimal(text, "pl")).toBe("");
+  });
+});
+
 describe("parseTypedDecimal: a separator right after a leading unit", () => {
   it.each([
     ["nb", "kr.1500", ["NOK", "kr"]],
@@ -260,6 +283,11 @@ describe("parseTypedDecimal: a separator right after a leading unit", () => {
     ["nb", "KR.1500", ["NOK", "kr"]],
     ["nb", "kr.1500,50", ["NOK", "kr"]],
     ["nb", "-kr.1500", ["NOK", "kr"]],
+    ["nb", "kr .50", ["NOK", "kr"]],
+    ["nb", "kr ,5", ["NOK", "kr"]],
+    ["nb", "kr\u00a0,5", ["NOK", "kr"]],
+    ["ar-EG", "US$\u066b\u0665", ["US$"]],
+    ["ar-EG", "US$ \u066b\u0665", ["US$"]],
   ])(
     "refuses in %s the text %j, because the dot can belong to the unit",
     (locale, text, units) => {
@@ -273,6 +301,8 @@ describe("parseTypedDecimal: a separator right after a leading unit", () => {
     ["nb", "kr0,5", ["NOK", "kr"], "0.5"],
     ["nb", "kr1500", ["NOK", "kr"], "1500"],
     ["en-PK", "Rs.1500", ["PKR", "Rs."], "1500"],
+    ["en-PK", "Rs.1500", ["Rs", "Rs."], "1500"],
+    ["ar-EG", "\u066b\u0665", ["US$"], "0.5"],
   ])("still reads in %s the text %j with the units %j as %s", (...row) => {
     const [locale, text, units, expected] = row;
 
@@ -288,6 +318,13 @@ describe("parseTypedDecimal: a unit with digits", () => {
     ["pl", "M2500", ["m2"]],
     ["pl", "-m2500", ["m2"]],
     ["ar-EG", "m2\u0665\u0660\u0660", ["m2"]],
+    ["pl", "2 100 g", ["100 g"]],
+    ["pl", "2\u00a0100 g", ["100 g"]],
+    ["en", "2,100 g", ["100 g"]],
+    ["en", "2 100 g", ["100 g"]],
+    ["pl", "2100 g", ["g", "100 g"]],
+    ["pl", "m2500", ["m", "m2"]],
+    ["pl", "m2500", ["m2", "m"]],
   ])(
     "refuses in %s the text %j with the units %j, because the number has no clear end",
     (locale, text, units) => {
@@ -300,6 +337,8 @@ describe("parseTypedDecimal: a unit with digits", () => {
     ["15m2", ["m2"], "15"],
     ["15 m2", ["m", "m2"], "15"],
     ["m2 500", ["m2"], "500"],
+    ["m500", ["m", "m2"], "500"],
+    ["m500", ["m2", "m"], "500"],
   ])("reads %j with the units %j as %s", (text, units, expected) => {
     expect(parseTypedDecimal(text, "pl", units)).toBe(expected);
   });
