@@ -158,6 +158,17 @@ describe("the end of a flag", () => {
     },
   );
 
+  it("is required at run time, for a caller without types", () => {
+    const define = () =>
+      // @ts-expect-error a flag needs removeBy or permanent
+      defineFlag(withoutEnd);
+
+    expect(define).toThrow(
+      expect.objectContaining({ name: "FeatureFlagError" }),
+    );
+    expect(define).toThrow("projects.ai-summary");
+  });
+
   it("is required at compile time", () => {
     expectTypeOf(() =>
       // @ts-expect-error a flag needs removeBy or permanent
