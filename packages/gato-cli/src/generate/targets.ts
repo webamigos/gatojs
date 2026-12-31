@@ -1,8 +1,10 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { isMap, isSeq } from "yaml";
 import { compareCodePoint } from "../compare.js";
 import type { ModuleManifest } from "../manifest/schema.js";
 import { hasRegion, replaceRegion } from "./regions.js";
+import { parseYamlDocument } from "./yaml-document.js";
 
 export type RegionContext = {
   modules: ModuleManifest[];
@@ -86,6 +88,17 @@ const composeBody = composeBodyWith((m) => m.compose);
 
 export const selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
 
+function assertWorkflowSteps(content: string, file: string): void {
+  const { contents } = parseYamlDocument(content, file);
+  if (
+    !isSeq(contents) ||
+    contents.items.length === 0 ||
+    !contents.items.every(isMap)
+  ) {
+    throw new Error(`${file} must be a YAML list of workflow steps`);
+  }
+}
+
 async function ciStepsBody({
   modules,
   projectDir,
@@ -96,6 +109,7 @@ async function ciStepsBody({
       continue;
     }
     const content = await readFile(join(projectDir, m.ciSteps), "utf8");
+    assertWorkflowSteps(content, m.ciSteps);
     parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
   }
   return parts.join("\n\n");

@@ -4,7 +4,6 @@ import {
   isMap,
   isScalar,
   isSeq,
-  parseDocument,
   visit,
   type Document,
   type Pair,
@@ -13,6 +12,7 @@ import {
 } from "yaml";
 import { compareCodePoint } from "../compare.js";
 import { upToRepositoryRoot } from "../manifest/repository-path.js";
+import { parseYamlDocument } from "./yaml-document.js";
 
 const WORKFLOWS_DIR = ".github/workflows";
 const ROOT_PREFIX = "gato-";
@@ -347,11 +347,7 @@ export function rootWorkflow(
   sourcePath: string,
   repositoryPath: string,
 ): string {
-  const document = parseDocument(source);
-  const [error] = document.errors;
-  if (error !== undefined) {
-    throw new Error(`${sourcePath} is not valid YAML: ${error.message}`);
-  }
+  const document = parseYamlDocument(source, sourcePath);
   filterTriggers(document, repositoryPath, !coversWholeRepository(sourcePath));
   setWorkflowWorkingDirectory(document, repositoryPath);
   rewriteJobs(document, repositoryPath);

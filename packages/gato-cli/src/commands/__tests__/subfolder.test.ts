@@ -11,9 +11,14 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  GLOBAL_HOOKS_CONFIG,
+  isolateGitConfig,
+} from "../../__tests__/git-config.js";
 import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
 import { execGit } from "../../process/git.js";
+import { doctorFiles } from "../doctor.js";
 import { subfolder } from "../subfolder.js";
 
 const MINIMAL_PROJECT = join(
@@ -32,6 +37,10 @@ const SESSION_LINE =
   "A session started in the repository root reads only ../.claude/settings.json. Add these hooks to it:";
 const HOOKS_NOT_INSTALLED =
   "Git hooks are not installed in the repository: run npm run prepare in frontend/.";
+const HOOKS_SET_OUTSIDE =
+  'Git hooks of frontend/ do not run: core.hooksPath is set to "/home/me/hooks" outside this repository.';
+const HOOKS_SET_IN_REPOSITORY =
+  'Git hooks of frontend/ do not run: core.hooksPath of the repository is ".husky/_". One repository runs the git hooks of one project.';
 
 function settingsBlock(repositoryPath: string): string {
   return JSON.stringify(
@@ -133,7 +142,12 @@ async function run(
   return { code, lines, output: lines.join("\n") };
 }
 
-afterEach(removeTempDirs);
+beforeEach(() => isolateGitConfig());
+
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await removeTempDirs();
+});
 
 describe("subfolder in frontend/ of a repository", () => {
   it("exits 0 and records repositoryPath frontend", async () => {
@@ -201,11 +215,13 @@ describe("subfolder in frontend/ of a repository", () => {
     expect(output.split("\n").at(-1)).toBe(HOOKS_NOT_INSTALLED);
   });
 
-  it("ends with the git hooks line when core.hooksPath points elsewhere", async () => {
+  it("ends with the path of the repository when core.hooksPath points elsewhere", async () => {
     const { repo, project } = await projectIn("frontend");
     await git(["config", "--local", "core.hooksPath", ".husky/_"], repo);
-    const { output } = await run(project);
-    expect(output.split("\n").at(-1)).toBe(HOOKS_NOT_INSTALLED);
+    const { code, output } = await run(project);
+    expect(code).toBe(0);
+    expect(output.split("\n").at(-1)).toBe(HOOKS_SET_IN_REPOSITORY);
+    expect(output).not.toContain("npm run prepare");
   });
 
   it("prints no git hooks line when core.hooksPath is frontend/.husky/_", async () => {
@@ -229,6 +245,75 @@ describe("subfolder in frontend/ of a repository", () => {
     expect(await text(repo, ".github/workflows/gato-ci.yml")).toBe(first);
     expect(await repositoryPathOf(project)).toBe("frontend");
   });
+});
+
+describe("subfolder with a global core.hooksPath", () => {
+  beforeEach(() => isolateGitConfig(GLOBAL_HOOKS_CONFIG));
+
+  it("ends with the path set outside the repository and no advice to run prepare", async () => {
+    const { project } = await projectIn("frontend");
+    const { code, output } = await run(project);
+    expect(code).toBe(0);
+    expect(output.split("\n").at(-1)).toBe(HOOKS_SET_OUTSIDE);
+    expect(output).not.toContain("npm run prepare");
+  });
+
+  it("prints no git hooks line when the repository points to frontend/.husky/_", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await git(
+      ["config", "--local", "core.hooksPath", "frontend/.husky/_"],
+      repo,
+    );
+    const { output } = await run(project);
+    expect(output).not.toContain("Git hooks");
+    expect(output.endsWith(settingsBlock("frontend"))).toBe(true);
+  });
+
+  it("names the path of the repository when both are set", async () => {
+    const { repo, project } = await projectIn("frontend");
+    await git(["config", "--local", "core.hooksPath", ".husky/_"], repo);
+    const { output } = await run(project);
+    expect(output.split("\n").at(-1)).toBe(HOOKS_SET_IN_REPOSITORY);
+    expect(output).not.toContain("/home/me/hooks");
+  });
+});
+
+describe("subfolder and doctor on the same repository", () => {
+  it.each([
+    ["no core.hooksPath", "", null, HOOKS_NOT_INSTALLED],
+    ["a global core.hooksPath", GLOBAL_HOOKS_CONFIG, null, HOOKS_SET_OUTSIDE],
+    [
+      "a core.hooksPath of the repository",
+      "",
+      ".husky/_",
+      HOOKS_SET_IN_REPOSITORY,
+    ],
+  ])(
+    "print the same git hooks line for %s",
+    async (_name, globalConfig, localHooksPath, expected) => {
+      await isolateGitConfig(globalConfig);
+      const { repo, project } = await projectIn("frontend");
+      if (localHooksPath !== null) {
+        await git(
+          ["config", "--local", "core.hooksPath", localHooksPath],
+          repo,
+        );
+      }
+      const { lines } = await run(project);
+      const doctorLines: string[] = [];
+      const { exitCode } = await doctorFiles({
+        projectDir: project,
+        cli: "npx gato",
+        log: (line) => doctorLines.push(line),
+        env: {},
+        runGit: execGit,
+      });
+      const aboutHooks = (line: string) => line.startsWith("Git hooks");
+      expect(lines.filter(aboutHooks)).toEqual([expected]);
+      expect(doctorLines.filter(aboutHooks)).toEqual([expected]);
+      expect(exitCode).toBe(0);
+    },
+  );
 });
 
 describe("subfolder in apps/web/ of a repository", () => {

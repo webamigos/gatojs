@@ -75,15 +75,15 @@ describe("the versions of the user events release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(28);
   });
 
-  it("has gato-cli at 0.54.1", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.54.1");
+  it("has gato-cli at 0.54.2", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.54.2");
   });
 
-  it("has create-gato-app at 0.7.3 pinning gato-cli 0.54.1", () => {
+  it("has create-gato-app at 0.7.4 pinning gato-cli 0.54.2", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.7.3");
+    expect(creator.version).toBe("0.7.4");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.54.1",
+      "0.54.2",
     );
   });
 
@@ -93,18 +93,18 @@ describe("the versions of the user events release", () => {
       { version: string; dependencies?: Record<string, string> }
     >;
     expect(packages["packages/env"].version).toBe("0.11.1");
-    expect(packages["packages/gato-cli"].version).toBe("0.54.1");
-    expect(packages["packages/create-gato-app"].version).toBe("0.7.3");
+    expect(packages["packages/gato-cli"].version).toBe("0.54.2");
+    expect(packages["packages/create-gato-app"].version).toBe("0.7.4");
     expect(
       packages["packages/create-gato-app"].dependencies?.["gato-cli"],
-    ).toBe("0.54.1");
+    ).toBe("0.54.2");
   });
 
-  it("bundles gato-cli 0.54.1 in .gato/bin/gato.mjs", () => {
+  it("bundles gato-cli 0.54.2 in .gato/bin/gato.mjs", () => {
     const bundle = fs.readFileSync(
       path.join(repoRoot, ".gato/bin/gato.mjs"),
       "utf8",
     );
-    expect(bundle.includes('version: "0.54.1"')).toBe(true);
+    expect(bundle.includes('version: "0.54.2"')).toBe(true);
   });
 });

@@ -54,10 +54,10 @@ var require_identity = __commonJS({
     var NODE_TYPE = /* @__PURE__ */ Symbol.for("yaml.node.type");
     var isAlias = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === ALIAS;
     var isDocument = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === DOC;
-    var isMap2 = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === MAP;
+    var isMap3 = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === MAP;
     var isPair = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === PAIR;
     var isScalar2 = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === SCALAR;
-    var isSeq2 = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === SEQ;
+    var isSeq3 = (node2) => !!node2 && typeof node2 === "object" && node2[NODE_TYPE] === SEQ;
     function isCollection(node2) {
       if (node2 && typeof node2 === "object")
         switch (node2[NODE_TYPE]) {
@@ -90,11 +90,11 @@ var require_identity = __commonJS({
     exports.isAlias = isAlias;
     exports.isCollection = isCollection;
     exports.isDocument = isDocument;
-    exports.isMap = isMap2;
+    exports.isMap = isMap3;
     exports.isNode = isNode;
     exports.isPair = isPair;
     exports.isScalar = isScalar2;
-    exports.isSeq = isSeq2;
+    exports.isSeq = isSeq3;
   }
 });
 
@@ -4202,9 +4202,9 @@ var require_resolve_flow_collection = __commonJS({
     var blockMsg = "Block collections are not allowed within flow collections";
     var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
     function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
-      const isMap2 = fc.start.source === "{";
-      const fcName = isMap2 ? "flow map" : "flow sequence";
-      const NodeClass = tag?.nodeClass ?? (isMap2 ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const isMap3 = fc.start.source === "{";
+      const fcName = isMap3 ? "flow map" : "flow sequence";
+      const NodeClass = tag?.nodeClass ?? (isMap3 ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
       const coll = new NodeClass(ctx.schema);
       coll.flow = true;
       const atRoot = ctx.atRoot;
@@ -4240,7 +4240,7 @@ var require_resolve_flow_collection = __commonJS({
             offset = props.end;
             continue;
           }
-          if (!isMap2 && ctx.options.strict && utilContainsNewline.containsNewline(key))
+          if (!isMap3 && ctx.options.strict && utilContainsNewline.containsNewline(key))
             onError(
               key,
               // checked by containsNewline()
@@ -4280,7 +4280,7 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap2 && !sep9 && !props.found) {
+        if (!isMap3 && !sep9 && !props.found) {
           const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep9, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
@@ -4303,7 +4303,7 @@ var require_resolve_flow_collection = __commonJS({
             startOnNewline: false
           });
           if (valueProps.found) {
-            if (!isMap2 && !props.found && ctx.options.strict) {
+            if (!isMap3 && !props.found && ctx.options.strict) {
               if (sep9)
                 for (const st of sep9) {
                   if (st === valueProps.found)
@@ -4335,7 +4335,7 @@ var require_resolve_flow_collection = __commonJS({
           const pair = new Pair.Pair(keyNode, valueNode);
           if (ctx.options.keepSourceTokens)
             pair.srcToken = collItem;
-          if (isMap2) {
+          if (isMap3) {
             const map2 = coll;
             if (utilMapIncludes.mapIncludes(ctx, map2.items, keyNode))
               onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
@@ -4351,7 +4351,7 @@ var require_resolve_flow_collection = __commonJS({
           offset = valueNode ? valueNode.range[2] : valueProps.end;
         }
       }
-      const expectedEnd = isMap2 ? "}" : "]";
+      const expectedEnd = isMap3 ? "}" : "]";
       const [ce, ...ee] = fc.end;
       let cePos = offset;
       if (ce?.source === expectedEnd)
@@ -28090,6 +28090,7 @@ import { dirname as dirname2, join as join4 } from "node:path";
 import { createHash } from "node:crypto";
 
 // src/generate/targets.ts
+var import_yaml2 = __toESM(require_dist(), 1);
 import { readdir, readFile as readFile2, stat as stat2 } from "node:fs/promises";
 import { join as join3 } from "node:path";
 
@@ -28134,6 +28135,17 @@ function indicesOf(lines2, token) {
   return found;
 }
 
+// src/generate/yaml-document.ts
+var import_yaml = __toESM(require_dist(), 1);
+function parseYamlDocument(source, path2) {
+  const document = (0, import_yaml.parseDocument)(source);
+  const [error62] = document.errors;
+  if (error62 !== void 0) {
+    throw new Error(`${path2} is not valid YAML: ${error62.message}`);
+  }
+  return document;
+}
+
 // src/generate/targets.ts
 var INDENT = "  ";
 var CI_STEPS_INDENT = "      ";
@@ -28176,6 +28188,12 @@ function composeBodyWith(pickFile) {
 }
 var composeBody = composeBodyWith((m) => m.compose);
 var selfhostComposeBody = composeBodyWith((m) => m.selfhostCompose);
+function assertWorkflowSteps(content, file2) {
+  const { contents } = parseYamlDocument(content, file2);
+  if (!(0, import_yaml2.isSeq)(contents) || contents.items.length === 0 || !contents.items.every(import_yaml2.isMap)) {
+    throw new Error(`${file2} must be a YAML list of workflow steps`);
+  }
+}
 async function ciStepsBody({
   modules,
   projectDir: projectDir2
@@ -28186,6 +28204,7 @@ async function ciStepsBody({
       continue;
     }
     const content = await readFile2(join3(projectDir2, m.ciSteps), "utf8");
+    assertWorkflowSteps(content, m.ciSteps);
     parts.push(indent(content.replace(/\n+$/, ""), CI_STEPS_INDENT));
   }
   return parts.join("\n\n");
@@ -30389,7 +30408,7 @@ export const publicFiles: ReadonlySet<string> = new Set([${entries}]);
 }
 
 // src/generate/root-workflows.ts
-var import_yaml = __toESM(require_dist(), 1);
+var import_yaml3 = __toESM(require_dist(), 1);
 import { mkdir as mkdir5, readdir as readdir5, readFile as readFile7, rm, writeFile as writeFile4 } from "node:fs/promises";
 import { join as join10, posix } from "node:path";
 
@@ -30503,10 +30522,10 @@ function prefixedLines(value, repositoryPath, kept) {
   ).join("\n");
 }
 function stringScalar(node2) {
-  return (0, import_yaml.isScalar)(node2) && typeof node2.value === "string" ? node2 : null;
+  return (0, import_yaml3.isScalar)(node2) && typeof node2.value === "string" ? node2 : null;
 }
 function mapOf(node2) {
-  return (0, import_yaml.isMap)(node2) ? node2 : null;
+  return (0, import_yaml3.isMap)(node2) ? node2 : null;
 }
 function prefixScalarIn(map2, key, repositoryPath, kept = []) {
   const scalar = stringScalar(map2.get(key, true));
@@ -30519,12 +30538,12 @@ function ignoredAsExcluded(pattern, repositoryPath) {
 }
 function replaceIgnoredPaths(document, trigger, repositoryPath) {
   const pair = trigger.items.find(
-    (item) => (0, import_yaml.isScalar)(item.key) && item.key.value === PATHS_IGNORE
+    (item) => (0, import_yaml3.isScalar)(item.key) && item.key.value === PATHS_IGNORE
   );
   if (pair === void 0) {
     return;
   }
-  const ignored = (0, import_yaml.isSeq)(pair.value) ? pair.value.items.flatMap((item) => {
+  const ignored = (0, import_yaml3.isSeq)(pair.value) ? pair.value.items.flatMap((item) => {
     const scalar = stringScalar(item);
     return scalar === null ? [] : [scalar.value];
   }) : [];
@@ -30537,12 +30556,12 @@ function replaceIgnoredPaths(document, trigger, repositoryPath) {
 function filterTrigger(document, pair, repositoryPath, addsProjectFilter) {
   const trigger = mapOf(pair.value);
   if (trigger === null) {
-    if (addsProjectFilter && (pair.value === null || (0, import_yaml.isScalar)(pair.value) && pair.value.value === null)) {
+    if (addsProjectFilter && (pair.value === null || (0, import_yaml3.isScalar)(pair.value) && pair.value.value === null)) {
       pair.value = document.createNode({ [PATHS]: [`${repositoryPath}/**`] });
     }
     return;
   }
-  if (!trigger.has(PATHS) && (0, import_yaml.isSeq)(trigger.get(PATHS_IGNORE, true))) {
+  if (!trigger.has(PATHS) && (0, import_yaml3.isSeq)(trigger.get(PATHS_IGNORE, true))) {
     replaceIgnoredPaths(document, trigger, repositoryPath);
     return;
   }
@@ -30555,7 +30574,7 @@ function filterTrigger(document, pair, repositoryPath, addsProjectFilter) {
   }
   for (const filter of filters) {
     const patterns = trigger.get(filter, true);
-    if ((0, import_yaml.isSeq)(patterns)) {
+    if ((0, import_yaml3.isSeq)(patterns)) {
       for (const item of patterns.items) {
         const scalar = stringScalar(item);
         if (scalar !== null) {
@@ -30570,7 +30589,7 @@ function shortFormEvents(node2) {
   if (single !== null) {
     return [single.value];
   }
-  if (!(0, import_yaml.isSeq)(node2)) {
+  if (!(0, import_yaml3.isSeq)(node2)) {
     return null;
   }
   const events = node2.items.flatMap((item) => {
@@ -30598,7 +30617,7 @@ function filterTriggers(document, repositoryPath, addsProjectFilter) {
     return;
   }
   for (const pair of on.items) {
-    const name = (0, import_yaml.isScalar)(pair.key) ? pair.key.value : pair.key;
+    const name = (0, import_yaml3.isScalar)(pair.key) ? pair.key.value : pair.key;
     if (typeof name === "string" && FILTERED_TRIGGERS.includes(name)) {
       filterTrigger(document, pair, repositoryPath, addsProjectFilter);
     }
@@ -30633,7 +30652,7 @@ function setWorkflowWorkingDirectory(document, repositoryPath) {
     run: { [WORKING_DIRECTORY]: repositoryPath }
   });
   const jobsIndex = workflow.items.findIndex(
-    (item) => (0, import_yaml.isScalar)(item.key) && item.key.value === "jobs"
+    (item) => (0, import_yaml3.isScalar)(item.key) && item.key.value === "jobs"
   );
   workflow.items.splice(
     jobsIndex === -1 ? workflow.items.length : jobsIndex,
@@ -30685,7 +30704,7 @@ function rewriteJobs(document, repositoryPath) {
         prefixScalarIn(run3, WORKING_DIRECTORY, repositoryPath);
       }
       const steps = job.get("steps", true);
-      if ((0, import_yaml.isSeq)(steps)) {
+      if ((0, import_yaml3.isSeq)(steps)) {
         rewriteSteps(steps.items, repositoryPath);
       }
     }
@@ -30701,7 +30720,7 @@ function prefixHashFiles(text, repositoryPath) {
   });
 }
 function rewriteHashFiles(document, repositoryPath) {
-  (0, import_yaml.visit)(document, {
+  (0, import_yaml3.visit)(document, {
     Scalar(_key, node2) {
       if (typeof node2.value === "string" && node2.value.includes("hashFiles(")) {
         node2.value = prefixHashFiles(node2.value, repositoryPath);
@@ -30710,11 +30729,7 @@ function rewriteHashFiles(document, repositoryPath) {
   });
 }
 function rootWorkflow(source, sourcePath, repositoryPath) {
-  const document = (0, import_yaml.parseDocument)(source);
-  const [error62] = document.errors;
-  if (error62 !== void 0) {
-    throw new Error(`${sourcePath} is not valid YAML: ${error62.message}`);
-  }
+  const document = parseYamlDocument(source, sourcePath);
   filterTriggers(document, repositoryPath, !coversWholeRepository(sourcePath));
   setWorkflowWorkingDirectory(document, repositoryPath);
   rewriteJobs(document, repositoryPath);
@@ -32588,30 +32603,43 @@ function localCliLines(input2) {
 var FILE_PROTECTION_MODE = "block";
 
 // src/process/git-hooks.ts
-async function gitHooksState(input2) {
-  const { exitCode, stdout } = await input2.runGit(
-    ["config", "--local", "core.hooksPath"],
-    input2.root
+async function configuredHooksPath(root, runGit, scope) {
+  const { exitCode, stdout } = await runGit(
+    ["config", ...scope, "core.hooksPath"],
+    root
   );
-  const hooksPath = exitCode === 0 ? stdout.trim() : "";
+  return exitCode === 0 ? stdout.trim() : "";
+}
+async function stateWithoutLocalPath(root, runGit) {
+  const hooksPath = await configuredHooksPath(root, runGit, []);
+  return hooksPath === "" ? { kind: "unset" } : { kind: "outside", hooksPath };
+}
+async function gitHooksState(input2) {
+  const hooksPath = await configuredHooksPath(input2.root, input2.runGit, [
+    "--local"
+  ]);
   if (hooksPath === "") {
-    return { kind: "unset" };
+    return stateWithoutLocalPath(input2.root, input2.runGit);
   }
   if (hooksPath === `${input2.repositoryPath}/.husky/_`) {
     return { kind: "installed" };
   }
   return { kind: "other", hooksPath };
 }
-function gitHooksNotInstalledLine(repositoryPath) {
-  return `Git hooks are not installed in the repository: run npm run prepare in ${repositoryPath}/.`;
-}
 function gitHooksLines(state, repositoryPath) {
   if (state.kind === "unset") {
-    return [gitHooksNotInstalledLine(repositoryPath)];
+    return [
+      `Git hooks are not installed in the repository: run npm run prepare in ${repositoryPath}/.`
+    ];
   }
   if (state.kind === "other") {
     return [
       `Git hooks of ${repositoryPath}/ do not run: core.hooksPath of the repository is "${state.hooksPath}". One repository runs the git hooks of one project.`
+    ];
+  }
+  if (state.kind === "outside") {
+    return [
+      `Git hooks of ${repositoryPath}/ do not run: core.hooksPath is set to "${state.hooksPath}" outside this repository.`
     ];
   }
   return [];
@@ -37289,9 +37317,7 @@ async function subfolder(input2) {
     repositoryPath,
     runGit
   });
-  if (hooks.kind !== "installed") {
-    log(gitHooksNotInstalledLine(repositoryPath));
-  }
+  gitHooksLines(hooks, repositoryPath).forEach((line) => log(line));
   return 0;
 }
 
@@ -42064,7 +42090,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.54.1"
+  version: "0.54.2"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
