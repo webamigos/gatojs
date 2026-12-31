@@ -176,3 +176,15 @@ Property tests: for any decimal text in the form of decision 4 and each of `pl`,
 **Branch:** `feat/field-hint` · Depends on: nothing · Status: todo
 
 `FieldHint` in `src/shared/components/fields/field-hint.tsx`: a "?" button next to a label that explains what belongs in the field, on our `Tooltip` with `useTapToOpenTooltip` for touch screens. Props: `children: string`, `label: string` (the name of the button). Detail the behaviors before the start.
+
+### After the review of the tests
+
+To do before the pull request, tests first:
+
+1. **A dot after a unit.** `kr.1500` (nb NOK, sv SEK), `Rs.1500` (en-PK), `S/.1500` (es-PE) and `zł.50` (pl) lose the unit and read as `.1500`, which is `0.15`. Refuse a number that starts with `.` or `,` right after a leading unit. `,5` without a unit stays `0.5`.
+2. **Tab and line breaks.** `12<TAB>345` from two cells of a spreadsheet reads as `12345`. Only spaces group (`U+0020`, `U+00A0`, `U+202F`); a tab or a line break inside the text is refused.
+3. **A unit with digits.** `2100 g` with the unit `100 g` reads as `2`, `m2500` with `m2` as `500`. Refuse when a digit of the unit touches a digit of the number; `15 m2` stays `15`.
+4. **Gaps in the tests:** `15’00` with `U+2019` is refused; `1,23,4567` in en-IN is refused; `- 12,50` gives `-12.5`; `-1.505` gives exactly one issue of the schema (the abort keeps a very long text fast); the `className` of the caller reaches the group.
+5. **Property test:** an accepted unit, with and without a dot, before or after the typed text → refused or equal to the number without the unit.
+
+Accepted: in en-BE, en-ES, en-FR, en-IT and en-PT the text of `formatMoney` in some currencies does not read back, because `Intl` writes money there with other separators. Refused although readable: `1500 kr` in da, `1500 kr.` in nb, `٪` in ar-EG.
