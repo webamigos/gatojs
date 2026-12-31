@@ -71,7 +71,9 @@ function consolePanel(page: Page): Locator {
 }
 
 async function openConsole(page: Page): Promise<Locator> {
-  await page.locator(OPEN_BUTTON).click();
+  // WHY: a toast can lie over the button, and the mouse of a click that waits for it stops its
+  // clock, so it never closes. A key does not need the place to be free.
+  await page.locator(OPEN_BUTTON).press("Enter");
   const panel = consolePanel(page);
   await expect(panel).toBeVisible();
   return panel;
