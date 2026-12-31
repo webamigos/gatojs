@@ -12,7 +12,7 @@ Not chosen: a function `canRead(context, upload)` in the purpose. Manifests are 
 
 ## T1. The value `server`
 
-**Branch:** `feat/uploads-server-only` · Depends on: none · Status: in progress
+**Branch:** `feat/uploads-server-only` · Depends on: none · Status: done
 
 Seams:
 
