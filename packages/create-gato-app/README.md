@@ -11,7 +11,8 @@ npm create gato-app@latest my-app
 Documentation: [docs.gatojs.com](https://docs.gatojs.com). Finished apps with demo data to look at first: [gatojs-examples](https://github.com/webamigos/gatojs-examples).
 
 Without a directory (`npx create-gato-app@latest`) the wizard asks for one first (`Project directory`, default
-`my-gato-app`) and checks the name and that the directory is missing or empty as you type. `--yes` and a run without
+`my-gato-app`) and checks the name and that the directory is missing, empty or a
+[freshly cloned repository](#in-a-freshly-cloned-repository). `--yes` and a run without
 a terminal still need the directory: they exit 1 with `Missing project directory.` and the usage.
 
 You need Node.js in the range the chosen GatoJS version declares (`engines.node`; `^22.12.0 || ^24.0.0 || ^26.0.0`
@@ -27,7 +28,8 @@ The order follows the rule "refuse before anything is written":
 1. **Checks the flags, the directory and the project name** (asked for when `<dir>` is missing, see above). The
    last segment of `<dir>` becomes the project
    name (lowercase letters, digits and hyphens, starting with a letter, 2-50 characters; a wrong name gets a
-   suggestion such as `Try: my-app`), unless `--name` gives another one; the directory must be missing or empty. `--title` and `--admin-email` are validated here.
+   suggestion such as `Try: my-app`), unless `--name` gives another one; the directory must be missing, empty or a
+   [freshly cloned repository](#in-a-freshly-cloned-repository). `--title` and `--admin-email` are validated here.
 2. **Picks the GatoJS version** (`--gato-version <x.y.z>`, or the latest release of `webamigos/gatojs` in one GitHub API
    call, `releases/latest`; without a release or with a release tag that is not `v<x.y.z>`, the highest `v<x.y.z>` tag) and
    **checks Node** against that version's `engines.node`, read from GitHub before the download. The refusal says
@@ -89,8 +91,9 @@ The order follows the rule "refuse before anything is written":
    generated password is printed once, so without a terminal the wizard skips `admin:create` with an info line,
    unless `ADMIN_PASSWORD` is set in the shell), then **the first commit**. The commit comes last so it holds the lockfile
    `npm install` rewrote and the first migration: the tree is clean when the wizard ends.
-   In an existing repository there is no `git init` and no commit; see
-   [Inside an existing repository](#inside-an-existing-repository).
+   In a subfolder of an existing repository there is no `git init` and no commit; see
+   [Inside an existing repository](#inside-an-existing-repository). A freshly cloned repository gets the commit, but no
+   `git init`.
 10. **Prints the next steps**, listing only what it did not do, then the app address (`Open http://localhost:3000
    and sign in as you@example.com (the password is printed above)` when it created the admin with a generated
     password, `… with the ADMIN_PASSWORD you set.` when the password came from `ADMIN_PASSWORD`) and, when it started
@@ -108,16 +111,32 @@ project is written (the directory question, the download) it prints `Stopped. No
 directory and has not started Docker, it removes the directory and prints `Stopped. Removed the partly created <dir>.`;
 otherwise (the directory existed before, Docker was started or the removal failed) it keeps the directory and prints
 `Stopped. The partly created project is in <dir>; delete it before running create-gato-app again.`, plus a hint to run
-`docker compose down -v` there when Docker was started. In an existing repository, Ctrl+C during the last step
+`docker compose down -v` there when Docker was started. A freshly cloned repository
+[keeps its `.git`](#in-a-freshly-cloned-repository) in every case. In an existing repository, Ctrl+C during the last step
 (`gato subfolder`) keeps the directory and tells you to run `npx gato subfolder` there.
 
 `--skip-install` writes the files and completes `package-lock.json` with `npm install --package-lock-only`, so `npm ci`
 works at once. This needs the npm registry; when it fails, the wizard warns, asks you to run `npm install` and still
 exits with 0. There is no `node_modules`, Docker, migration or first commit: the commit is left to you. `git init` still runs.
 
+## In a freshly cloned repository
+
+You can create a repository on GitHub, clone it and run the wizard in it (`npx create-gato-app@latest .`, or the folder's
+name from outside):
+
+- **What is accepted:** a folder with `.git` and nothing else, or also with `README.md`, `LICENSE` and `.gitignore`, all
+  committed and unchanged. Any other, changed, ignored or missing file stops the wizard before it writes anything, and the
+  message names the files.
+- **What is replaced:** `README.md` and `.gitignore` become those of the project, and the wizard says so. The old versions
+  stay in the git history. `LICENSE` stays.
+- **Your repository stays:** no `git init`, the same remote and branch, nothing is pushed. The project is one new commit on
+  the present branch (none with `--no-git` or `--skip-install`).
+- **Ctrl+C** before Docker starts removes the files of the run and brings the replaced files back. After that the wizard
+  keeps the project. It never deletes `.git`.
+
 ## Inside an existing repository
 
-When the target is in a git repository (for example `frontend/` next to `backend/`), the project becomes a part of it:
+When the target is in a git repository and has no `.git` of its own (for example `frontend/` next to `backend/`), the project becomes a part of it:
 
 - **No `git init` and no commit:** you review and commit the files in your repository.
 - **The project name** comes from the repository's folder (`acme/frontend` gives `acme`; a linked worktree uses the main

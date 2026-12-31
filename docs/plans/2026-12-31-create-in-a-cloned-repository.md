@@ -31,7 +31,7 @@ A common start is a new repository on GitHub, `git clone`, and then the wizard i
 ## Decided after the tests
 
 1. `git status` has to be empty also when `.git` is alone in the folder: a clone whose committed files are missing (deleted, or `--no-checkout`) is refused like in behavior 3, and the message names the missing files. Otherwise the first commit would delete them.
-2. A stopped run that keeps the project (Docker has started) never tells the user to delete a folder that had its own `.git`. The message for a clone: `Stopped. The partly created project is in <dir>; remove everything there except .git before running create-gato-app again.`, then the hint about Docker as today.
+2. A stopped run that keeps the project (Docker has started) never tells the user to delete a folder that had its own `.git`. The message for a clone: `Stopped. The partly created project is in <dir>; remove everything there except .git, then run git reset --hard there before running create-gato-app again.`, then the hint about Docker as today. The reset brings the committed files back and empties the index; without it point 1 would refuse the next run.
 3. `core.hooksPath` that the installation wrote may stay in `.git/config` after Ctrl+C: git ignores a missing folder.
 4. Changes hidden from git with `assume-unchanged` or `skip-worktree` are not looked for.
 5. A clone in a folder of an npm workspace of another project keeps today's check of the workspace and its message.
