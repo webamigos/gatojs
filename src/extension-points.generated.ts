@@ -16,6 +16,7 @@ export const extensionPoints = {
     { key: "api-keys", module: "api-keys", stability: "stable", description: "Organization API keys with peppered secrets and scopes" },
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
     { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue" },
+    { key: "charts", module: "charts", stability: "experimental", description: "Numbers with their change, rankings and periods, with colors for light and dark mode" },
     { key: "dashboard", module: "dashboard", stability: "stable", description: "Dashboard page and its sections" },
     { key: "devtools", module: "devtools", stability: "experimental", description: "Development-only console showing commands, events, queries and requests of the running app" },
     { key: "encryption", module: "encryption", stability: "stable", description: "Per-organization envelope encryption with data keys wrapped by a master key" },
@@ -229,7 +230,7 @@ export const extensionPoints = {
   ],
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
-export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "storage" | "uploads" | "users" | "webhooks" | "workflows";
+export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "charts" | "dashboard" | "devtools" | "encryption" | "jobs" | "legal" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "storage" | "uploads" | "users" | "webhooks" | "workflows";
 export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "dashboard.home" | "jobs.admin" | "organizations.settings" | "users.list" | "webhooks.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";

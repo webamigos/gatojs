@@ -57,6 +57,12 @@ const {
   };
 });
 
+vi.mock("@/gato.config", () => ({
+  default: {
+    security: { requestTenantGuard: "error" },
+    modules: { uploads: { enabled: false } },
+  },
+}));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
 vi.mock("@/shared/lib/prisma", () => ({
   prisma: {

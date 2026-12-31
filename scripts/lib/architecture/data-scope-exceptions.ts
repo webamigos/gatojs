@@ -14,8 +14,6 @@ export const DATA_SCOPE_EXCEPTIONS: Readonly<Record<string, string>> = {
     "Looks for the row that this same call has just written, after a commit without an answer. It returns a boolean.",
   [`${UPLOADS}/delete-upload.ts#deleteRow`]:
     "Part of deleteUpload, which server code calls also from a job or for an API key, without a person. It checks the organization, and the caller decides who may delete.",
-  [`${UPLOADS}/commands/upload-commands.ts#deleteUpload`]:
-    "The permission uploads.delete-others decides, not the scope. A person who has it without uploads.view-all can delete a file by its id, and a member learns that a file with a known id exists. No data of the file is returned.",
   [`${UPLOADS}/open-upload.ts#openUpload`]:
     "Server code calls it also from a job or for an API key, without a person. It checks the organization, and the caller checks the record that owns the file first (D15).",
   [`${UPLOADS}/read-upload.ts#readUploadForDownload`]:

@@ -306,8 +306,8 @@ describe("izolacja uploadów między organizacjami", () => {
 
     expect(result).toEqual({
       success: false,
-      code: "uploads.delete-failed",
-      error: "Nie udało się usunąć pliku",
+      code: "uploads.not-found",
+      error: "Nie znaleziono pliku",
     });
     const stillThere = await prisma.upload.findMany({
       where: { organizationId: world.orgA.id },

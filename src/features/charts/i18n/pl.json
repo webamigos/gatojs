@@ -1,0 +1,7 @@
+{
+  "no-data": "Brak danych",
+  "change-up": "o {percent} więcej niż w poprzednim okresie",
+  "change-down": "o {percent} mniej niż w poprzednim okresie",
+  "change-same": "Bez zmian",
+  "change-none": "Brak danych do porównania"
+}

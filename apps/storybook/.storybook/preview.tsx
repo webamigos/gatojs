@@ -10,6 +10,8 @@ import apiKeysEn from "@/features/api-keys/i18n/en.json";
 import apiKeysPl from "@/features/api-keys/i18n/pl.json";
 import auditLogsEn from "@/features/audit-logs/i18n/en.json";
 import auditLogsPl from "@/features/audit-logs/i18n/pl.json";
+import chartsEn from "@/features/charts/i18n/en.json";
+import chartsPl from "@/features/charts/i18n/pl.json";
 import dashboardEn from "@/features/dashboard/i18n/en.json";
 import dashboardPl from "@/features/dashboard/i18n/pl.json";
 import jobsEn from "@/features/jobs/i18n/en.json";
@@ -29,6 +31,7 @@ const MESSAGES = {
     ...coreEn,
     "api-keys": apiKeysEn,
     "audit-logs": auditLogsEn,
+    charts: chartsEn,
     dashboard: dashboardEn,
     jobs: jobsEn,
     users: usersEn,
@@ -38,6 +41,7 @@ const MESSAGES = {
     ...corePl,
     "api-keys": apiKeysPl,
     "audit-logs": auditLogsPl,
+    charts: chartsPl,
     dashboard: dashboardPl,
     jobs: jobsPl,
     users: usersPl,
@@ -65,7 +69,9 @@ const preview: Preview = {
     docs: { container: ThemedDocsContainer },
     nextjs: { appDirectory: true },
     options: {
-      storySort: { order: ["Introduction", "UI", "Fields", "Lists", "Layout"] },
+      storySort: {
+        order: ["Introduction", "UI", "Fields", "Lists", "Charts", "Layout"],
+      },
     },
   },
   globalTypes: {
