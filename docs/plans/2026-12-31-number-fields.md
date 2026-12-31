@@ -171,12 +171,6 @@ Property tests: for any decimal text in the form of decision 4 and each of `pl`,
 
 `npm run verify`, `npm run build-storybook` where the stories are checked, Node 22 and 24 for the number tests, a browser check with screenshots (light and dark, desktop and mobile), `gato-code-review`.
 
-## T2. A hint next to a label
-
-**Branch:** `feat/field-hint` · Depends on: nothing · Status: todo
-
-`FieldHint` in `src/shared/components/fields/field-hint.tsx`: a "?" button next to a label that explains what belongs in the field, on our `Tooltip` with `useTapToOpenTooltip` for touch screens. Props: `children: string`, `label: string` (the name of the button). Detail the behaviors before the start.
-
 ### After the review of the tests
 
 To do before the pull request, tests first:
@@ -202,4 +196,3 @@ Decided after these tests:
 **Branch:** `feat/field-hint` · Depends on: nothing · Status: todo
 
 `FieldHint` in `src/shared/components/fields/field-hint.tsx`: a "?" button next to a label that explains what belongs in the field, on our `Tooltip` with `useTapToOpenTooltip` for touch screens. Props: `children: string`, `label: string` (the name of the button). Detail the behaviors before the start.
-
