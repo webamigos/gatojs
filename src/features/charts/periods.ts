@@ -1,37 +1,18 @@
-import { dateColumnToDay, dayToDateColumn } from "@/shared/lib/timezone";
+import { dateColumnToDay } from "@/shared/lib/timezone";
+import { addDays, countDays, readPeriod, type Period } from "./calendar-days";
 import type { ChartValue } from "./contracts/chart-value";
+import { stepsOf, type Step } from "./steps";
 
-export interface Period {
-  from: string;
-  to: string;
-}
+export { daysOf, type Period } from "./calendar-days";
 
 export interface FillDaysOptions<Row> {
   day: (row: Row) => string;
   value: (row: Row) => ChartValue;
   missing: 0 | null;
+  step?: Step;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const MAX_DAYS = 1100;
 const LONGEST_MONTH = 31;
-
-function readPeriod({ from, to }: Period): { start: Date; end: Date } {
-  const start = dayToDateColumn(from);
-  const end = dayToDateColumn(to);
-  if (end < start) {
-    throw new RangeError(`The period ends before it starts: ${from}, ${to}`);
-  }
-  return { start, end };
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getTime() + days * DAY_MS);
-}
-
-function countDays(start: Date, end: Date): number {
-  return (end.getTime() - start.getTime()) / DAY_MS + 1;
-}
 
 function lastDateOfMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
@@ -77,23 +58,12 @@ export function previousPeriod(range: Period): Period {
   };
 }
 
-export function daysOf(range: Period): string[] {
-  const { start, end } = readPeriod(range);
-  const length = countDays(start, end);
-  if (length > MAX_DAYS) {
-    throw new RangeError(`A period has at most ${MAX_DAYS} days: ${length}`);
-  }
-  return Array.from({ length }, (_, index) =>
-    dateColumnToDay(addDays(start, index)),
-  );
-}
-
 export function fillDays<Row>(
   range: Period,
   rows: readonly Row[],
-  { day, value, missing }: FillDaysOptions<Row>,
+  { day, value, missing, step = "day" }: FillDaysOptions<Row>,
 ): ChartValue[] {
-  const days = daysOf(range);
+  const days = stepsOf(range, step);
   const daysInRange = new Set(days);
   const values = new Map<string, ChartValue>();
   for (const row of rows) {
