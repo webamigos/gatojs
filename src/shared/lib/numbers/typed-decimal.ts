@@ -9,6 +9,11 @@ interface NumberStyle {
 
 const DIRECTION_MARKS = /[\u061c\u200e\u200f]/g;
 const FRACTION_SEPARATORS = /[.,\u066b]/g;
+const GROUPING_SPACES = /[\u00a0\u202f]/g;
+const OTHER_WHITE_SPACE = /[^\S ]/;
+const STARTS_WITH_SEPARATOR = /^ *[.,\u066b]/;
+const STARTS_WITH_DIGIT = /^\d/;
+const ENDS_WITH_DIGIT = /\d$/;
 const DIGITS = /^\d*$/;
 const GROUPS_OF_THREE = /^[1-9]\d{0,2}([ '.,\u066c])\d{3}(?:\1\d{3})*$/;
 const GROUPS_OF_TWO = /^[1-9]\d?([ '.,\u066c])(?:\d{2}\1)*\d{3}$/;
@@ -33,24 +38,35 @@ function withPlainSigns(text: string, locale: string): string {
       text,
     )
     .replace(DIRECTION_MARKS, "")
-    .replace(/\s/g, " ")
+    .replace(GROUPING_SPACES, " ")
     .replaceAll("\u2212", "-")
     .replaceAll("\u2019", "'")
     .toLowerCase()
     .trim();
 }
 
-function withoutUnit(text: string, units: readonly string[]): string {
-  const longestFirst = [...units].sort((a, b) => b.length - a.length);
-  for (const unit of longestFirst) {
-    if (text.startsWith(unit)) {
-      return text.slice(unit.length).trim();
-    }
-    if (text.endsWith(unit)) {
-      return text.slice(0, text.length - unit.length).trim();
-    }
+function isClearAfterUnit(number: string, unit: string): boolean {
+  const digitsTouch =
+    ENDS_WITH_DIGIT.test(unit) && STARTS_WITH_DIGIT.test(number);
+  return !digitsTouch && !STARTS_WITH_SEPARATOR.test(number);
+}
+
+// WHY: a unit without a clear end ("kr.1500", "2100 g" with "100 g") stays in the text, so the
+// text is refused and not read as another amount.
+function withoutClearUnit(text: string, units: readonly string[]): string {
+  const unit = [...units]
+    .sort((a, b) => b.length - a.length)
+    .find((one) => text.startsWith(one) || text.endsWith(one));
+  if (unit === undefined) {
+    return text;
   }
-  return text;
+  if (text.startsWith(unit)) {
+    const number = text.slice(unit.length);
+    return isClearAfterUnit(number, unit) ? number.trim() : text;
+  }
+  return STARTS_WITH_DIGIT.test(unit)
+    ? text
+    : text.slice(0, text.length - unit.length).trim();
 }
 
 function splitSign(text: string): { sign: string; unsigned: string } {
@@ -61,7 +77,7 @@ function splitSign(text: string): { sign: string; unsigned: string } {
 
 function splitSignAndUnit(text: string, units: readonly string[]) {
   const { sign, unsigned } = splitSign(text);
-  const number = withoutUnit(unsigned, units);
+  const number = withoutClearUnit(unsigned, units);
   return sign ? { sign, unsigned: number } : splitSign(number);
 }
 
@@ -105,9 +121,13 @@ export function parseTypedDecimal(
   locale: string,
   units: readonly string[] = [],
 ): string | null {
+  const plain = withPlainSigns(text, locale);
+  if (OTHER_WHITE_SPACE.test(plain)) {
+    return null;
+  }
   const style = numberStyle(locale);
   const { sign, unsigned } = splitSignAndUnit(
-    withPlainSigns(text, locale),
+    plain,
     units.map((unit) => withPlainSigns(unit, locale)),
   );
   const number = splitFraction(unsigned, style);
