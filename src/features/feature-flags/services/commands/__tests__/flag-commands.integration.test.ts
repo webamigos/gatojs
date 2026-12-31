@@ -286,6 +286,68 @@ describe("a value for the whole app", () => {
     expect(await everything()).toEqual(NOTHING);
   });
 
+  it("goes back to default without the note, which has no place to live", async () => {
+    await seedAppValue(AI_SUMMARY, "on", "rollout");
+
+    expect(await setForApp({ state: "default", note: "enough" })).toEqual(
+      SAVED,
+    );
+
+    expect(await appRows()).toEqual([]);
+    expect(await auditEntries()).toEqual([
+      entry({
+        oldData: { state: "on", note: "rollout" },
+        newData: { state: "default", note: null },
+      }),
+    ]);
+    expect(deliveredEvents).toEqual([
+      changed({
+        key: AI_SUMMARY,
+        targetOrganizationId: null,
+        previous: "on",
+        next: "default",
+      }),
+    ]);
+  });
+
+  it("changes nothing when there is no value and default comes with a note", async () => {
+    expect(await setForApp({ state: "default", note: "enough" })).toEqual(
+      SAVED,
+    );
+
+    expect(await everything()).toEqual(NOTHING);
+  });
+
+  it("replaces a state that the code does not know as if there was no value", async () => {
+    await seedAppValue(AI_SUMMARY, "beta", "from a newer version");
+
+    expect(await setForApp({ state: "on" })).toEqual(SAVED);
+
+    expect(await isFlagEnabled(aiSummary, world.orgB)).toBe(true);
+    expect(await appRows()).toEqual([
+      {
+        key: AI_SUMMARY,
+        state: "on",
+        note: null,
+        updatedById: world.adminId,
+      },
+    ]);
+    expect(await auditEntries()).toEqual([
+      entry({
+        oldData: { state: "default", note: null },
+        newData: { state: "on", note: null },
+      }),
+    ]);
+    expect(deliveredEvents).toEqual([
+      changed({
+        key: AI_SUMMARY,
+        targetOrganizationId: null,
+        previous: "default",
+        next: "on",
+      }),
+    ]);
+  });
+
   it("saves another note of the same state with its author", async () => {
     await seedAppValue(AI_SUMMARY, "on", "rollout");
 
@@ -503,6 +565,71 @@ describe("a value for one organization", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it("goes back to default without the note, which has no place to live", async () => {
+    await seedOrganizationValue(world.orgB, AI_SUMMARY, true);
+
+    expect(await setForB({ value: "default", note: "enough" })).toEqual(SAVED);
+
+    expect(await organizationRows()).toEqual([]);
+    expect(await auditEntries()).toEqual([
+      entry({
+        organizationId: world.orgB,
+        oldData: { value: "on", note: null },
+        newData: { value: "default", note: null },
+      }),
+    ]);
+    expect(deliveredEvents).toEqual([
+      changed({
+        key: AI_SUMMARY,
+        targetOrganizationId: world.orgB,
+        previous: "on",
+        next: "default",
+      }),
+    ]);
+  });
+
+  it("changes nothing when B has no value and default comes with a note", async () => {
+    expect(await setForB({ value: "default", note: "enough" })).toEqual(SAVED);
+
+    expect(await everything()).toEqual(NOTHING);
+  });
+
+  it("saves an empty note as no note", async () => {
+    expect(await setForB({ value: "on", note: "" })).toEqual(SAVED);
+
+    expect(await organizationRows()).toMatchObject([
+      { organizationId: world.orgB, enabled: true, note: null },
+    ]);
+    expect(await auditEntries()).toMatchObject([
+      { newData: { value: "on", note: null } },
+    ]);
+  });
+
+  it("belongs to the organization whose id comes in upper case", async () => {
+    const upperCaseId = world.orgB.toUpperCase();
+    expect(upperCaseId).not.toBe(world.orgB);
+
+    expect(
+      await setForB({ targetOrganizationId: upperCaseId, value: "on" }),
+    ).toEqual(SAVED);
+
+    expect(await isFlagEnabled(aiSummary, world.orgB)).toBe(true);
+    expect(await organizationRows()).toMatchObject([
+      { organizationId: world.orgB, key: AI_SUMMARY, enabled: true },
+    ]);
+    expect(await auditEntries()).toMatchObject([
+      { organizationId: world.orgB },
+    ]);
+    expect(deliveredEvents).toEqual([
+      changed({
+        key: AI_SUMMARY,
+        targetOrganizationId: world.orgB,
+        previous: "default",
+        next: "on",
+      }),
+    ]);
+  });
+
   it("saves another note of the same value", async () => {
     await seedOrganizationValue(world.orgB, AI_SUMMARY, true);
 
@@ -594,6 +721,41 @@ describe("the saved values of a flag that left the code", () => {
         next: "removed",
       }),
     ]);
+  });
+
+  it("go away when only the app has one", async () => {
+    await seedAppValue(OLD_EXPORT, "on", "rollout");
+
+    expect(await removeValues(OLD_EXPORT)).toEqual({
+      success: true,
+      data: { key: OLD_EXPORT },
+    });
+
+    expect(await appRows()).toEqual([]);
+    expect(await auditEntries()).toEqual([
+      entry({
+        entityId: OLD_EXPORT,
+        oldData: { state: "on", note: "rollout", organizations: 0 },
+        newData: null,
+      }),
+    ]);
+    expect(deliveredEvents).toEqual([
+      changed({
+        key: OLD_EXPORT,
+        targetOrganizationId: null,
+        previous: "on",
+        next: "removed",
+      }),
+    ]);
+  });
+
+  it("are not told about when there are none", async () => {
+    expect(await removeValues(OLD_EXPORT)).toEqual({
+      success: true,
+      data: { key: OLD_EXPORT },
+    });
+
+    expect(await everything()).toEqual(NOTHING);
   });
 
   it("stay when the flag is in the code", async () => {
