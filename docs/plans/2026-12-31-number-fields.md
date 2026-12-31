@@ -188,3 +188,18 @@ To do before the pull request, tests first:
 5. **Property test:** an accepted unit, with and without a dot, before or after the typed text → refused or equal to the number without the unit.
 
 Accepted: in en-BE, en-ES, en-FR, en-IT and en-PT the text of `formatMoney` in some currencies does not read back, because `Intl` writes money there with other separators. Refused although readable: `1500 kr` in da, `1500 kr.` in nb, `٪` in ar-EG.
+
+Decided after these tests:
+
+1. A unit that starts with a digit is never read after a number: `2 100 g` (pl), `2,100 g` (en) and `2 100 g` with the unit `100 g` are refused, because the text may mean 2100 g.
+2. The refusal of item 1 also holds with a space between the unit and the separator (`kr .50`) and for the decimal separator of the locale, such as `٫` in ar-EG.
+3. When several units fit, the longest one counts: `m2500` with `m` and `m2` is refused, `m500` gives `500`.
+4. White space around the whole text is dropped, also a tab or a line break: a copied cell of a spreadsheet ends with one.
+5. A browser removes line breaks from a text pasted into a one-line input before the field sees it. That stays as it is.
+
+## T2. A hint next to a label
+
+**Branch:** `feat/field-hint` · Depends on: nothing · Status: todo
+
+`FieldHint` in `src/shared/components/fields/field-hint.tsx`: a "?" button next to a label that explains what belongs in the field, on our `Tooltip` with `useTapToOpenTooltip` for touch screens. Props: `children: string`, `label: string` (the name of the button). Detail the behaviors before the start.
+
