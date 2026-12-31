@@ -208,7 +208,7 @@ Versions: `feature-flags` 0.4.0; `gato-cli` minor.
 Seams:
 
 - `packages/gato-cli/src/doctor/flags.ts`: `flagsDoctorLines({ today, files })`. It reads `flags.ts` as text, as `declaresSchedules` does. A date that is not a literal is skipped and named.
-- `src/features/feature-flags/devtools.ts`: a tab with the questions of a request: key, organization, answer, and where it came from.
+- `src/features/feature-flags/devtools.ts`: the tab "Flags" with two parts. All flags of the code, for the active organization: key, value, where the value came from, `removeBy`. Under it the questions of the chosen request: key, organization, answer, and where it came from. A link leads to the page of T3, where the value is changed: the console itself changes nothing, so each change has its permission check and its entry in the change log.
 - `AGENTS.md` (Task Router row), skill `gato-extend`, pages in gatojs-docs, a release note.
 
 ### Behaviors
@@ -216,9 +216,13 @@ Seams:
 1. `removeBy: "2026-12-30"`, today `2026-12-31` → a warning with the file, the key and the date; the exit code stays 0.
 2. `permanent` → no line. The module is not installed → no line.
 3. The tab in production → absent, as every tab.
+4. A flag that no request asked about → it is in the list with its value and source. A flag that is off for everybody → off, and that as the source. A flag with a value of the organization → that value, and "organization" as the source; without one → the value of the application, then the default from the code.
+5. One request asks twice about the same flag → two entries with the same answer. A question outside a request (a job) → the organization of the job.
+6. Another organization becomes active → the list shows its values, not the ones of the previous organization.
 
 ### Mutations to kill
 
 - A warning that changes the exit code → behavior 1.
+- The source of a value always "code" → behavior 4.
 
 Gates: as in T1.
