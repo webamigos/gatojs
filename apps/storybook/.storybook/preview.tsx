@@ -1,7 +1,9 @@
+import { DocsContainer } from "@storybook/addon-docs/blocks";
 import type { Preview } from "@storybook/nextjs-vite";
 import { NextIntlClientProvider } from "next-intl";
 import { ThemeProvider } from "next-themes";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, type ComponentProps } from "react";
+import { addons } from "storybook/preview-api";
 import coreEn from "@/app/messages/en.json";
 import corePl from "@/app/messages/pl.json";
 import apiKeysEn from "@/features/api-keys/i18n/en.json";
@@ -18,6 +20,8 @@ import webhooksEn from "@/features/webhooks/i18n/en.json";
 import webhooksPl from "@/features/webhooks/i18n/pl.json";
 import { fontVariables } from "@/gato.fonts";
 import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
+import { followThemeChoice, useCurrentTheme } from "./chosen-theme";
+import { STORYBOOK_THEMES, themeOf } from "./theme";
 import "@/app/globals.css";
 
 const MESSAGES = {
@@ -44,10 +48,21 @@ const TIMEZONE = "Europe/Warsaw";
 // WHY: next-themes renders a script, and React reports every runnable script rendered in a browser.
 const NOT_RUNNABLE = { type: "application/json" };
 
+followThemeChoice(addons.getChannel());
+
+function ThemedDocsContainer(props: ComponentProps<typeof DocsContainer>) {
+  const theme = useCurrentTheme();
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+  return <DocsContainer {...props} theme={STORYBOOK_THEMES[theme]} />;
+}
+
 const preview: Preview = {
   tags: ["autodocs"],
   parameters: {
     layout: "centered",
+    docs: { container: ThemedDocsContainer },
     nextjs: { appDirectory: true },
     options: {
       storySort: { order: ["Introduction", "UI", "Fields", "Lists", "Layout"] },
@@ -70,18 +85,20 @@ const preview: Preview = {
       toolbar: {
         icon: "contrast",
         items: [
-          { value: "light", title: "Light" },
-          { value: "dark", title: "Dark" },
+          { value: "system", title: "System theme", icon: "browser" },
+          { value: "light", title: "Light theme", icon: "sun" },
+          { value: "dark", title: "Dark theme", icon: "moon" },
         ],
         dynamicTitle: true,
       },
     },
   },
-  initialGlobals: { locale: "en", theme: "light" },
+  initialGlobals: { locale: "en", theme: "system" },
   decorators: [
     (Story, { globals }) => {
       const locale = globals.locale === "pl" ? "pl" : "en";
-      const theme = globals.theme === "dark" ? "dark" : "light";
+      useCurrentTheme();
+      const theme = themeOf(globals.theme);
       useLayoutEffect(() => {
         const page = document.documentElement;
         page.lang = locale;

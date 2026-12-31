@@ -9,6 +9,7 @@ import {
   type AcceptedViolation,
 } from "./accepted-violations";
 import { checkStory, type StoryProblem, type StoryView } from "./check-story";
+import { themeProblems } from "./check-theme";
 import { serveDirectory } from "./static-server";
 
 const BUILD = path.resolve(import.meta.dirname, "../dist");
@@ -63,7 +64,9 @@ async function checkInNewPage(
   }
 }
 
-async function checkAll(views: StoryView[]): Promise<StoryProblem[]> {
+async function checkAll(
+  views: StoryView[],
+): Promise<{ found: StoryProblem[]; theme: string[] }> {
   const server = await serveDirectory(BUILD);
   const browser = await chromium.launch();
   const waiting = [...views];
@@ -78,17 +81,18 @@ async function checkAll(views: StoryView[]): Promise<StoryProblem[]> {
   try {
     const pages = Math.min(MAX_PAGES, availableParallelism());
     await Promise.all(Array.from({ length: pages }, work));
+    const theme = await themeProblems(browser, server.url);
+    return { found: problems, theme };
   } finally {
     await browser.close();
     server.close();
   }
-  return problems;
 }
 
 const views = storyIds().flatMap((story) =>
   LOOKS.map((look) => ({ story, ...look })),
 );
-const found = await checkAll(views);
+const { found, theme } = await checkAll(views);
 const refused = found
   .filter(
     (problem) =>
@@ -109,11 +113,11 @@ const unused = ACCEPTED_VIOLATIONS.filter(
 console.log(
   `Checked ${views.length} views of stories: ${refused.length} problems, ${found.length - refused.length} accepted.`,
 );
-for (const line of [...refused, ...unused]) {
+for (const line of [...refused, ...unused, ...theme]) {
   console.error(line);
 }
 if (views.length === 0) {
   console.error("The build has no stories.");
 }
 process.exitCode =
-  views.length === 0 || refused.length > 0 || unused.length > 0 ? 1 : 0;
+  views.length === 0 || [...refused, ...unused, ...theme].length > 0 ? 1 : 0;
