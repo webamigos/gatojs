@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestIntlProvider } from "@/test/intl";
 
@@ -31,10 +31,16 @@ const OWN_RANGE: Chosen = {
   to: "2026-01-20",
 };
 
-function filter(chosen: Chosen, locale: ChartsLocale = "en") {
+function filter(
+  chosen: Chosen,
+  locale: ChartsLocale = "en",
+  children?: ReactNode,
+) {
   return (
     <TestIntlProvider locale={locale} messages={chartsMessages[locale]}>
-      <PeriodFilter pathname="/costs" chosen={chosen} />
+      <PeriodFilter pathname="/costs" chosen={chosen}>
+        {children}
+      </PeriodFilter>
     </TestIntlProvider>
   );
 }
@@ -43,6 +49,43 @@ function openPage(query: string, chosen: Chosen, locale?: ChartsLocale) {
   current.params = new URLSearchParams(query);
   const { rerender } = render(filter(chosen, locale));
   return { user: userEvent.setup(), rerender };
+}
+
+const OTHER_FILTERS = (
+  <>
+    <button type="button">Branch</button>
+    <button type="button">Model</button>
+  </>
+);
+
+function openPageWithOtherFilters(chosen: Chosen) {
+  render(filter(chosen, "en", OTHER_FILTERS));
+  return userEvent.setup();
+}
+
+function controlsOfTheRow() {
+  const row = screen.getByRole("button", { name: "Branch" }).parentElement;
+  const controls = [
+    ["Period", screen.getByRole("combobox", { name: "Period" })],
+    ["From", screen.queryByRole("textbox", { name: "From" })],
+    ["To", screen.queryByRole("textbox", { name: "To" })],
+    ["Branch", screen.getByRole("button", { name: "Branch" })],
+    ["Model", screen.getByRole("button", { name: "Model" })],
+  ] as const;
+  return Array.from(row?.children ?? [])
+    .map((item) =>
+      controls
+        .filter(([, control]) => item.contains(control) && control !== null)
+        .map(([name]) => name),
+    )
+    .filter((names) => names.length > 0);
+}
+
+function expectOtherFiltersAfterTheDays() {
+  const items = controlsOfTheRow();
+  expect(items[0]).toEqual(["Period"]);
+  expect(items.flat()).toEqual(["Period", "From", "To", "Branch", "Model"]);
+  expect(items.slice(-2)).toEqual([["Branch"], ["Model"]]);
 }
 
 async function choose(user: User, name: string) {
@@ -270,5 +313,43 @@ describe("PeriodFilter", () => {
     expect(screen.getByRole("textbox", { name: "From" })).toHaveValue(
       "01/05/2026",
     );
+  });
+
+  it.each([
+    ["7d", "2026-12-25"],
+    ["30d", "2026-12-02"],
+    ["90d", "2026-10-03"],
+    ["month", "2026-12-01"],
+    ["year", "2026-01-01"],
+  ] as const)(
+    "shows the other filters of the page after the period for %s",
+    (choice, from) => {
+      openPageWithOtherFilters({ choice, from, to: "2026-12-31" });
+
+      expect(controlsOfTheRow()).toEqual([["Period"], ["Branch"], ["Model"]]);
+    },
+  );
+
+  it("shows the other filters in the same row after the days of an own range", () => {
+    openPageWithOtherFilters(OWN_RANGE);
+
+    expectOtherFiltersAfterTheDays();
+  });
+
+  it("keeps the other filters in the row when the range is too long", async () => {
+    const user = openPageWithOtherFilters(OWN_RANGE);
+
+    await enter(user, "From", "01/15/2023");
+
+    expect(screen.getByRole("alert")).toBeVisible();
+    expectOtherFiltersAfterTheDays();
+  });
+
+  it("keeps the other filters after a change to an own range", async () => {
+    const user = openPageWithOtherFilters(LAST_30_DAYS);
+
+    await choose(user, "Own range");
+
+    expectOtherFiltersAfterTheDays();
   });
 });

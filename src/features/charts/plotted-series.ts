@@ -4,24 +4,20 @@ import { sumValues } from "./sum-values";
 
 export type ChartKind = "line" | "stacked";
 
+export type ChartColor = 1 | 2 | 3 | 4 | 5 | 6;
+
 export interface ChartSeries {
   key: string;
   label: string;
   values: readonly ChartValue[];
+  color?: ChartColor;
 }
 
-export interface PlottedSeries extends ChartSeries {
+export interface PlottedSeries extends Omit<ChartSeries, "color"> {
   color: string;
 }
 
-const COLORS = [
-  "--chart-1",
-  "--chart-2",
-  "--chart-3",
-  "--chart-4",
-  "--chart-5",
-  "--chart-6",
-];
+const COLORS: readonly ChartColor[] = [1, 2, 3, 4, 5, 6];
 const OTHER_COLOR = "--chart-other";
 
 function assertSeries(
@@ -42,6 +38,27 @@ function assertSeries(
   }
 }
 
+function withColors(series: readonly ChartSeries[]): PlottedSeries[] {
+  const owners = new Map<ChartColor, string>();
+  for (const { key, color } of series) {
+    if (color === undefined) {
+      continue;
+    }
+    const owner = owners.get(color);
+    if (owner !== undefined) {
+      throw new RangeError(
+        `The series ${owner} and ${key} have the same color: ${color}`,
+      );
+    }
+    owners.set(color, key);
+  }
+  const free = COLORS.filter((color) => !owners.has(color)).values();
+  return series.map((one) => ({
+    ...one,
+    color: `--chart-${one.color ?? free.next().value}`,
+  }));
+}
+
 function freeKey(series: readonly ChartSeries[]): string {
   const taken = new Set(series.map(({ key }) => key));
   let key = "other";
@@ -58,9 +75,7 @@ export function plottedSeries(
   otherLabel: string,
 ): PlottedSeries[] {
   assertSeries(days, series);
-  const plotted = series
-    .slice(0, COLORS.length)
-    .map((one, index) => ({ ...one, color: COLORS[index] }));
+  const plotted = withColors(series.slice(0, COLORS.length));
   const rest = series.slice(COLORS.length);
   if (rest.length === 0) {
     return plotted;
