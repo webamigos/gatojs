@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Link } from "@/i18n/routing";
+import { STICKY_ACTIONS_COLUMN } from "@/shared/components/list/list-columns";
 import { formatCalendarDay } from "@/shared/lib/timezone";
 import type {
   AppStateChoice,
@@ -114,7 +115,7 @@ function Leftovers({ leftovers }: { leftovers: FlagLeftover[] }) {
             <TableRow>
               <TableHead>{t("column-flag")}</TableHead>
               <TableHead>{t("column-organizations")}</TableHead>
-              <TableHead>
+              <TableHead className={STICKY_ACTIONS_COLUMN.className}>
                 <span className="sr-only">{t("remove-values")}</span>
               </TableHead>
             </TableRow>
@@ -124,7 +125,7 @@ function Leftovers({ leftovers }: { leftovers: FlagLeftover[] }) {
               <TableRow key={key}>
                 <TableCell className="font-mono text-xs">{key}</TableCell>
                 <TableCell>{organizations}</TableCell>
-                <TableCell>
+                <TableCell className={STICKY_ACTIONS_COLUMN.cellClassName}>
                   <RemoveValuesButton flagKey={key} />
                 </TableCell>
               </TableRow>

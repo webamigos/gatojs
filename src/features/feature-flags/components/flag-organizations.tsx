@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { BusyButton } from "@/shared/components/busy-button";
+import { STICKY_ACTIONS_COLUMN } from "@/shared/components/list/list-columns";
 import { ListPagination } from "@/shared/components/list/list-pagination";
 import { ListRegion } from "@/shared/components/list/list-region";
 import { SearchField } from "@/shared/components/list/search-field";
@@ -67,7 +68,7 @@ function OrganizationRow({
 
   return (
     <TableRow>
-      <TableCell className="min-w-40 whitespace-normal">
+      <TableCell className="min-w-32 whitespace-normal">
         <span className="block font-medium wrap-anywhere">
           {organization.name}
         </span>
@@ -81,7 +82,7 @@ function OrganizationRow({
       <TableCell>
         <Select value={value} onValueChange={(next) => next && setValue(next)}>
           <SelectTrigger
-            className="w-36"
+            className="w-28 sm:w-36"
             aria-label={t("value-of", { name: organization.name })}
           >
             {t(`value-${value}`)}
@@ -105,7 +106,7 @@ function OrganizationRow({
           disabled={isDefault}
         />
       </TableCell>
-      <TableCell>
+      <TableCell className={STICKY_ACTIONS_COLUMN.cellClassName}>
         <BusyButton
           variant="outline"
           size="sm"
@@ -145,7 +146,7 @@ export function FlagOrganizations({
                   <TableHead>{t("column-organization")}</TableHead>
                   <TableHead>{t("column-value")}</TableHead>
                   <TableHead>{t("note")}</TableHead>
-                  <TableHead>
+                  <TableHead className={STICKY_ACTIONS_COLUMN.className}>
                     <span className="sr-only">{t("save")}</span>
                   </TableHead>
                 </TableRow>

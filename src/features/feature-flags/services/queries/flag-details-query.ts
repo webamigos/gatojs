@@ -2,6 +2,10 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import type { Locale } from "@/i18n/config";
+import {
+  TABLE_DEFAULT_PAGE_SIZE,
+  TABLE_PAGE_SIZE_OPTIONS,
+} from "@/shared/constants/table-pagination";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import {
   readPage,
@@ -14,11 +18,12 @@ import { containsText } from "@/shared/lib/list/search-text";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import type {
+  AppStateChoice,
   FlagDetails,
   FlagOrganization,
 } from "../../contracts/flag-pages.types";
 import type { Flag } from "../../define-flag";
-import { effectiveValue, type AppState } from "../../effective-value";
+import { effectiveValue } from "../../effective-value";
 import { registeredFlags } from "../../registry";
 import { flagOverview } from "../flag-overview";
 
@@ -31,7 +36,7 @@ const PAGE_SIZE = 20;
 
 function organizationGroup(
   flag: Flag,
-  app: AppState | undefined,
+  app: AppStateChoice,
   where: Prisma.OrganizationWhereInput,
 ): ListGroup<FlagOrganization> {
   return {
@@ -79,19 +84,14 @@ export async function getFlagDetailsQuery(
     return null;
   }
   const raw = toRecord(input);
-  const { page, pageSize } = readPage(raw, {
-    pageSizes: [PAGE_SIZE],
-    defaultPageSize: PAGE_SIZE,
+  const { page } = readPage(raw, {
+    pageSizes: TABLE_PAGE_SIZE_OPTIONS,
+    defaultPageSize: TABLE_DEFAULT_PAGE_SIZE,
   });
   const search = valueOrUndefined(textSchema, raw.search);
   const saved = await prisma.featureFlagValue.findUnique({
     where: { key },
-    select: {
-      state: true,
-      note: true,
-      updatedAt: true,
-      updatedBy: { select: { name: true } },
-    },
+    include: { updatedBy: true },
   });
 
   return withoutTenantScope(
@@ -106,7 +106,6 @@ export async function getFlagDetailsQuery(
         locale,
         timezone,
       });
-      const app = overview.state === "default" ? undefined : overview.state;
       const name = search === undefined ? undefined : containsText(search);
       return {
         ...overview,
@@ -116,13 +115,13 @@ export async function getFlagDetailsQuery(
         updatedBy: saved?.updatedBy?.name ?? null,
         list: await loadPage({
           page,
-          pageSize,
+          pageSize: PAGE_SIZE,
           groups: [
-            organizationGroup(flag, app, {
+            organizationGroup(flag, overview.state, {
               name,
               featureFlagValues: { some: { key } },
             }),
-            organizationGroup(flag, app, {
+            organizationGroup(flag, overview.state, {
               name,
               featureFlagValues: { none: { key } },
             }),

@@ -19,7 +19,7 @@ export async function getFlagsOverviewQuery(
 ): Promise<FlagsOverview> {
   const { timezone } = await requireModuleAccess("feature-flags");
   const [appValues, organizationCounts] = await Promise.all([
-    prisma.featureFlagValue.findMany({ select: { key: true, state: true } }),
+    prisma.featureFlagValue.findMany(),
     withoutTenantScope(
       "feature-flags: a global admin sees how many organizations have an own value",
       async () =>
@@ -35,7 +35,9 @@ export async function getFlagsOverviewQuery(
   );
   const organizationsOf = (key: string) => counts.get(key) ?? 0;
 
-  const flags = registeredFlags().toSorted((a, b) => (a.key < b.key ? -1 : 1));
+  const flags = registeredFlags().toSorted((a, b) =>
+    a.key.localeCompare(b.key),
+  );
   const keysInCode = new Set(flags.map(({ key }) => key));
   const savedKeys = new Set([...states.keys(), ...counts.keys()]);
 

@@ -4,5 +4,5 @@ export function isPastRemoval(
   { removeBy }: Pick<Flag, "removeBy">,
   today: string,
 ): boolean {
-  return removeBy !== undefined && removeBy < today;
+  return (removeBy ?? today) < today;
 }

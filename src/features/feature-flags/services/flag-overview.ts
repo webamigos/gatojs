@@ -2,7 +2,7 @@ import { defaultLocale, type Locale } from "@/i18n/config";
 import { calendarDayInTimeZone } from "@/shared/lib/timezone";
 import type { FlagOverview } from "../contracts/flag-pages.types";
 import type { Flag } from "../define-flag";
-import { isAppState } from "../effective-value";
+import { APP_STATES } from "../effective-value";
 import { flagLabel } from "../flag-label";
 import { isPastRemoval } from "../removal";
 
@@ -20,7 +20,7 @@ export function flagOverview(
   return {
     key: flag.key,
     label: flagLabel(flag, locale, defaultLocale),
-    state: state !== undefined && isAppState(state) ? state : "default",
+    state: APP_STATES.find((known) => known === state) ?? "default",
     default: flag.default,
     organizations,
     removeBy: flag.removeBy ?? null,
