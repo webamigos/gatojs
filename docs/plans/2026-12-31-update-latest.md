@@ -5,7 +5,7 @@
 ## Decisions
 
 1. **`latest` means the newest stable version**, never a release candidate or a beta. It is not a default: `gato update` without a version still stops, and its message names `latest`.
-2. **The version comes from the tags of the source** (`git ls-remote --tags --refs`), not from the GitHub API. It needs the same access as the clone, and works for an address, a local checkout and a fork. Only tags of the form `v<version>` count; tags of the npm packages (`gato-cli-v…`) do not.
+2. **The version comes from the tags of the source** (`git ls-remote --tags --refs`), not from the GitHub API. It needs the same access as the clone, and works for an address, a local checkout and a fork. Only tags of the form `v<version>` count; tags of the npm packages (`gato-cli@…`) do not.
 3. **The word is replaced by the version before anything else happens.** The clone, the CLI of the target version and every message get the exact version. The command prints it first.
 4. **A project newer than the newest stable version** (a release candidate) is not an error: a message and exit code 0. An explicit older version stays an error.
 
@@ -21,7 +21,7 @@
 
 - `["v0.9.0", "v0.10.0", "v0.2.0"]` → `"0.10.0"` (numbers, not text)
 - `["v0.10.0", "v1.0.0-rc.1"]` → `"0.10.0"`
-- `["v0.10.0", "gato-cli-v2.0.0", "create-gato-app-v3.0.0", "3.0.0", "v4", "v5.0", "v6.0.0.0", "xv7.0.0"]` → `"0.10.0"`
+- `["v0.10.0", "gato-cli@2.0.0", "create-gato-app@3.0.0", "3.0.0", "v4", "v5.0", "v6.0.0.0", "xv7.0.0"]` → `"0.10.0"`
 - `[]` and `["v1.0.0-rc.1"]` → `null`
 
 `readLatestVersion` (real git, a local repository made in the test):
