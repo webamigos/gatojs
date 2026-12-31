@@ -9,20 +9,6 @@ export interface AcceptedViolation {
 
 export const ACCEPTED_VIOLATIONS: AcceptedViolation[] = [
   {
-    rule: "color-contrast",
-    theme: "dark",
-    detail: /foreground color: #ffffff, background color: #3b76f6/,
-    reason:
-      "White text on --primary of the dark theme has 4.11:1 instead of 4.5:1. The fix is a change of the theme colour.",
-  },
-  {
-    rule: "color-contrast",
-    theme: "dark",
-    detail: /foreground color: #3b76f6/,
-    reason:
-      "Text in --primary of the dark theme has 4.48:1 on the page and 3.87:1 in a popover. The fix is a separate text colour.",
-  },
-  {
     rule: "aria-conditional-attr",
     stories: /^lists-datatable--with-details$/,
     element: /cursor-pointer/,

@@ -40,6 +40,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --text-color-primary: var(--primary-text);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -70,6 +71,7 @@
   --popover: #ffffff;
   --popover-foreground: #0d1726;
   --primary: #2563eb;
+  --primary-text: var(--primary);
   --primary-foreground: #ffffff;
   --primary-strong: #1d54d6;
   --secondary: #eaf1fe;
@@ -118,7 +120,8 @@
   --card-foreground: #e8edf6;
   --popover: #14223a;
   --popover-foreground: #e8edf6;
-  --primary: #3b76f6;
+  --primary: #326ef0;
+  --primary-text: color-mix(in oklab, var(--primary), white 30%);
   --primary-foreground: #ffffff;
   --primary-strong: #2563eb;
   --secondary: #16294a;
@@ -137,7 +140,7 @@
   --warning-text: var(--warning);
   --toast-warning-text: var(--warning-text);
   --warning-foreground: #ffffff;
-  --info: #3b76f6;
+  --info: #326ef0;
   --info-foreground: #ffffff;
   --violet: #9f6cf8;
   --violet-foreground: #ffffff;
@@ -160,7 +163,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
