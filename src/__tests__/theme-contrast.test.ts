@@ -55,6 +55,16 @@ const opacityOf = (css: Root, theme: Theme, classes: string): number => {
   return opacity;
 };
 
+const declaredOnEverything = (css: Root, property: string) => {
+  let value: string | undefined;
+  css.walkRules("*", (rule) => {
+    rule.walkDecls(property, (declaration) => {
+      value = declaration.value;
+    });
+  });
+  return value;
+};
+
 const inheritedTextColor = (
   css: Root,
   theme: Theme,
@@ -103,6 +113,8 @@ const utilities = [
   alertClasses,
   ...alertDescriptionChain,
   "text-warning bg-warning border-warning",
+  "bg-primary border-primary ring-primary text-primary text-primary-foreground",
+  "bg-primary-strong bg-info text-info-foreground outline-ring",
   ...warningTitleChain,
   ...warningDescriptionChain,
   badgeClasses,
@@ -207,6 +219,12 @@ describe("shipped theme", () => {
       ["text-destructive", "bg-popover"],
       ["text-destructive", "bg-muted"],
       ["text-destructive-foreground", "bg-destructive"],
+      ["text-primary", "bg-card"],
+      ["text-primary", "bg-background"],
+      ["text-primary", "bg-popover"],
+      ["text-primary-foreground", "bg-primary"],
+      ["text-primary-foreground", "bg-primary-strong"],
+      ["text-info-foreground", "bg-info"],
       ["text-warning", "bg-card"],
       ["text-warning", "bg-background"],
       ["text-warning", "bg-popover"],
@@ -221,6 +239,19 @@ describe("shipped theme", () => {
         4.5,
       );
     });
+
+    it.each(["bg-card", "bg-background", "bg-popover"])(
+      "the default focus outline on %s has a contrast of at least 3",
+      (surface) => {
+        const outline = styleOf(css, theme, "outline-ring", "outline-color");
+        const base = declaredOnEverything(css, "outline-color");
+
+        expect(base).toBe("var(--ring)");
+        expect(contrast(outline, background(surface))).toBeGreaterThanOrEqual(
+          3,
+        );
+      },
+    );
 
     it.each([
       ["alert", "bg-card", alertClasses],
@@ -375,5 +406,35 @@ describe("project that sets only --warning to #7a1fa2", () => {
     expect(toHex(styleOf(css, "dark", "text-warning", "color"))).toBe(
       "#7a1fa2",
     );
+  });
+});
+
+describe("project that sets only --primary to #7a1fa2", () => {
+  let css: Root;
+
+  beforeAll(async () => {
+    css = await compileTheme({
+      classes: utilities,
+      projectTheme: ":root { --primary: #7a1fa2; }\n",
+    });
+  }, 60_000);
+
+  it.each<[Theme, string, string]>([
+    ["light", "bg-primary", "background-color"],
+    ["dark", "bg-primary", "background-color"],
+    ["light", "border-primary", "border-color"],
+    ["dark", "border-primary", "border-color"],
+    ["light", "text-primary", "color"],
+  ])("in %s, %s sets %s to #7a1fa2", (theme, utility, property) => {
+    expect(toHex(styleOf(css, theme, utility, property))).toBe("#7a1fa2");
+  });
+
+  it("the dark text has the hue of #7a1fa2 and is lighter than it", () => {
+    const text = styleOf(css, "dark", "text-primary", "color");
+    const hueOfProjectColor = 312.52;
+    const luminanceOfProjectColor = 0.0773;
+
+    expect(Math.abs(hueOf(text) - hueOfProjectColor)).toBeLessThan(1);
+    expect(luminance(text)).toBeGreaterThan(luminanceOfProjectColor + 0.01);
   });
 });
