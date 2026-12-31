@@ -207,6 +207,85 @@ Gates: as in T1, `gato-ui-screenshots`.
 
 ## T4. Lists of GatoJS and documentation
 
-**Branch:** `feat/list-export-core-lists` · Depends on: T3 · Status: todo
+**Branch:** `feat/list-export-core-lists` · Depends on: T3 · Status: in progress
 
-The audit log (`audit-logs.entries`) and the members of an organization (`organizations.members`), each with an own permission for the owner and admin. A slot of the core or a module check decides where the button is shown, because both modules work without `list-export`. The skill `gato-new-module`, `AGENTS.md`, a page in gatojs-docs, a release note. The list of all accounts of the app has no export: it is for global admins and crosses organizations.
+Versions: core 0.127.0, `list-export` 0.4.0, `audit-logs` 0.19.0. `requiresCore` of both modules is the new core.
+
+Two gaps came out while these lists were read. A status, a role or an action is saved as a code and shown as a text, so a column has to know the language of the page. And a page of the core cannot import the button, because `list-export` may be missing.
+
+Seams:
+
+- `src/shared/lib/list/list-export.ts`: `interface ExportTexts { locale: string; text(key: string, values?: Record<string, string>): string }`. The columns of the type `text` get it as the second argument: `value: (row: Row, texts: ExportTexts) => string | null`. A column with one argument works as before. `key` is a full key, such as `"audit-logs.action-member-invited"`.
+- `src/features/list-export/files/export-cells.ts`: `CellTexts` gets `texts: ExportTexts`. `services/export-list.ts` makes it for the language of the address.
+- A slot of the core `app.list.actions`, server, context `{ list: string }`: "Buttons of a list, next to its title, rendered with the key of the list". `src/features/list-export/slots.ts` puts the button there: contribution `list-export.button`, priority 50, component `components/list-slot-button.tsx`, `ListSlotButton({ list }: { list: string })`, which renders nothing for a list without an export.
+- `src/features/audit-logs/services/queries/audit-log-list.ts`: `auditLogList = defineListSource({ module: "audit-logs", … })`; `listAuditLogsQuery` reads its page through the same groups, so the list and the file cannot differ. `src/features/audit-logs/list-exports.ts`: `audit-logs.entries`, permission `audit-logs.export`.
+- `src/features/organizations/services/queries/member-list.ts`: `memberList = defineListSource({ module: "organizations", … })`, used by `listOrganizationMembersQuery` too. `src/features/organizations/list-exports.ts`: `organizations.members`, permission `organizations.export-members`.
+- Both permissions: `defaultRoles: ["owner", "admin"]`, an entry in `extension-points.json`.
+- `audit-log/page.tsx`: the slot in `actions` of the page header, only on the tab of the organization. `users/page.tsx`: the slot goes to `OrganizationMembers` as `actions: ReactNode`; the list of all accounts gets none.
+
+Columns of `audit-logs.entries`, in this order:
+
+| Column         | Type     | Value                                                                                                    |
+| -------------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `created-at`   | `moment` | when                                                                                                     |
+| `action`       | `text`   | the text of the action as on the page; an action that no module declares → its code                      |
+| `entity-type`  | `text`   | as saved                                                                                                 |
+| `entity-id`    | `text`   | as saved, empty without one                                                                              |
+| `actor`        | `text`   | the name; without a person `source-system` of the module                                                 |
+| `actor-email`  | `text`   | the address, empty without a person                                                                      |
+| `impersonator` | `text`   | the name of the person who acted as the actor; the id when the account is gone; empty without one        |
+| `channel`      | `text`   | the text of the badge: `badge-api`, `badge-mcp`, `badge-system`; empty for an ordinary change in the app |
+| `service-mode` | `yes-no` | as saved                                                                                                 |
+
+The data before and after a change are not in the file: they have any shape and any length, and the page shows them one at a time.
+
+Columns of `organizations.members`: `name`, `email`, `role` (the text of the role as on the page), `status` ("Active" or "Suspended" as on the page), all `text`, and `joined-at`, a `moment`.
+
+### Behaviors
+
+1. A text column with `value: (row, { text }) => text("audit-logs.action-" + row.kind)`, language `pl`, kind `member-invited` → the cell has the Polish text of `audit-logs.action-member-invited`; the same export in `en` → the English one. A column with one argument works as before.
+2. `ListSlotButton` with `customers.nothing` → nothing, no error. With `audit-logs.entries` and the permission → the button with this key.
+3. Without `list-export` in the project the page of the audit log and the page of the members render without the button and without an error.
+4. A CSV of the audit log in `en` with an invitation made by Alex → the first line `Date,Action,Entity,Entity ID,Actor,Email of the actor,Acting for them,Channel,Service mode`, and a row with the text of the action, not `member.invited`.
+5. An entry without a person → "System" as the actor and an empty address. An entry of an impersonated person → the name of the impersonator in its own column. An impersonator without an account → the id.
+6. Filters `action`, `userId`, `from`, `to`, `sortBy`, `sortDir` of the page work the same in the file. `page` in the address does not count.
+7. Entries of organization B are not in the file of A, also when `entityId` of B is in the address.
+8. The members sorted by `status` → the active ones first, then the suspended ones, each with its text; `status=suspended` → only the suspended ones.
+9. A custom role `accountant` with the label "Accountant" → "Accountant" in the file; a role that no longer exists → the text `role-unknown` with the code, as on the page.
+10. A member of the organization without the permission → no button on either page, and 404 from the address.
+11. The tab of the accounts in the audit log and the list of all accounts → no button.
+12. The page of the audit log and the page of the members show the same rows, order and page numbers as before this task.
+
+### Texts
+
+| Key                                       | en                         | pl                      |
+| ----------------------------------------- | -------------------------- | ----------------------- |
+| `audit-logs.permission-export`            | Export the audit log       | Eksport dziennika zmian |
+| `audit-logs.export-entries`               | Audit log                  | Dziennik zmian          |
+| `audit-logs.export-entries-created-at`    | Date                       | Data                    |
+| `audit-logs.export-entries-action`        | Action                     | Akcja                   |
+| `audit-logs.export-entries-entity-type`   | Entity                     | Obiekt                  |
+| `audit-logs.export-entries-entity-id`     | Entity ID                  | ID obiektu              |
+| `audit-logs.export-entries-actor`         | Actor                      | Kto                     |
+| `audit-logs.export-entries-actor-email`   | Email of the actor         | E-mail osoby            |
+| `audit-logs.export-entries-impersonator`  | Acting for them            | Działa za tę osobę      |
+| `audit-logs.export-entries-channel`       | Channel                    | Kanał                   |
+| `audit-logs.export-entries-service-mode`  | Service mode               | Tryb serwisowy          |
+| `organizations.permission-export-members` | Export the list of members | Eksport listy członków  |
+| `organizations.export-members`            | Members                    | Członkowie              |
+| `organizations.export-members-name`       | Name                       | Imię i nazwisko         |
+| `organizations.export-members-email`      | Email                      | E-mail                  |
+| `organizations.export-members-role`       | Role                       | Rola                    |
+| `organizations.export-members-status`     | Status                     | Status                  |
+| `organizations.export-members-joined-at`  | Joined                     | Dołączono               |
+
+### Mutations to kill
+
+- The filter `organizationId` removed from either source → behavior 7.
+- The code of the action written in place of the text → behavior 4.
+- The groups of the status in the wrong order → behavior 8.
+- The button on the tab of the accounts → behavior 11.
+
+Documentation: skill `gato-new-module` ("An export of a list"), one row in `AGENTS.md` (at most 30,600 bytes in all), a page `modules/list-export` in gatojs-docs, a release note. The page says: a project permission needs an entry in `extension-points.json`; two groups are two queries; `'` in front of a phone number in a CSV.
+
+Gates: as in T1, `gato-ui-screenshots`.
