@@ -1,6 +1,6 @@
 # Feature flags: spec
 
-Date: 2026-12-31 · Status: draft, waiting for the answers to the open questions
+Date: 2026-12-31 · Status: accepted 2026-12-31
 
 A team wants to turn a part of the app on for one organization, watch it, and then turn it on for everybody. It also wants a switch that stops a costly or broken part at once, without a deployment. Today GatoJS has only settings that need a new deployment.
 
@@ -123,7 +123,9 @@ The texts of the module are i18n keys in `en` and `pl`. The label of a flag is a
 2. Commands, audit, the two pages.
 3. Doctor, documentation, a tab of the dev console, first use in a project.
 
-## Open questions
+## Answered questions
+
+The owner accepted every recommendation on 2026-12-31.
 
 1. **Is "off for everybody" stronger than the value of an organization (D2)?** Recommendation: yes. Consequence: one click stops the feature everywhere.
 2. **Is a delay of up to 10 seconds fine (D4)?** Recommendation: yes. Consequence: no Redis is needed, and a change is not instant in other processes.
