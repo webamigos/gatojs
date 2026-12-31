@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { FormError } from "@/components/ui/form";
@@ -21,13 +21,18 @@ import { PERIOD_CHOICES, type PeriodChoice } from "../contracts/period-choice";
 export interface PeriodFilterProps {
   pathname: string;
   chosen: ChosenPeriod;
+  children?: ReactNode;
 }
 
 function isSame(a: ChosenPeriod, b: ChosenPeriod): boolean {
   return a.choice === b.choice && a.from === b.from && a.to === b.to;
 }
 
-export function PeriodFilter({ pathname, chosen }: PeriodFilterProps) {
+export function PeriodFilter({
+  pathname,
+  chosen,
+  children,
+}: PeriodFilterProps) {
   const t = useTranslations("charts");
   const id = useId();
   const router = useRouter();
@@ -82,8 +87,8 @@ export function PeriodFilter({ pathname, chosen }: PeriodFilterProps) {
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-end",
-        choice === "custom" && "mb-5",
+        "flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end",
+        choice === "custom" && "mb-5 gap-y-5",
       )}
     >
       <Select value={choice} onValueChange={choose}>
@@ -121,6 +126,7 @@ export function PeriodFilter({ pathname, chosen }: PeriodFilterProps) {
           )}
         </div>
       )}
+      {children}
     </div>
   );
 }

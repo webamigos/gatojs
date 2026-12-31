@@ -32,14 +32,14 @@ export function StatTile({
   return (
     <Card>
       <CardContent className="space-y-1">
-        <dl className="space-y-1">
+        <dl className="@container space-y-1">
           <dt className="text-sm wrap-anywhere text-muted-foreground">
             {label}
           </dt>
           {value === null ? (
             <dd className="text-2xl text-muted-foreground">{t("no-data")}</dd>
           ) : (
-            <dd className="text-2xl font-semibold wrap-anywhere">
+            <dd className="text-[clamp(1rem,14cqi,1.5rem)]/8 font-semibold wrap-anywhere">
               {formatValue(value, format, locale)}
             </dd>
           )}
