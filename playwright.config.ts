@@ -67,8 +67,8 @@ export default defineConfig({
         {
           name: "dev-console",
           testMatch: hostileDevConsole
-            ? "**/dev-console-hostile.spec.ts"
-            : "**/dev-console.spec.ts",
+            ? "**/e2e/dev-console-hostile.spec.ts"
+            : "**/e2e/dev-console.spec.ts",
           timeout: 120_000,
           expect: { timeout: 30_000 },
           use: { baseURL: baseUrlFor(E2E_PORTS.devConsole) },
@@ -78,19 +78,20 @@ export default defineConfig({
         {
           name: "core-auth",
           testMatch: [
-            "**/core-auth.spec.ts",
-            "**/production-bypass.spec.ts",
-            "**/jobs-admin.spec.ts",
-            "**/user-lists.spec.ts",
-            "**/user-suspension.spec.ts",
-            "**/impersonation.spec.ts",
-            "**/csp.spec.ts",
+            "**/e2e/core-auth.spec.ts",
+            "**/e2e/production-bypass.spec.ts",
+            "**/e2e/jobs-admin.spec.ts",
+            "**/e2e/user-lists.spec.ts",
+            "**/e2e/user-suspension.spec.ts",
+            "**/e2e/impersonation.spec.ts",
+            "**/e2e/csp.spec.ts",
+            "**/e2e/project/core-auth/**/*.spec.ts",
             ...(gatoOverlay
               ? [
-                  "**/gato/social-sign-in.spec.ts",
-                  "**/gato/magic-link.spec.ts",
-                  "**/gato/two-factor.spec.ts",
-                  "**/gato/requests.spec.ts",
+                  "**/e2e/gato/social-sign-in.spec.ts",
+                  "**/e2e/gato/magic-link.spec.ts",
+                  "**/e2e/gato/two-factor.spec.ts",
+                  "**/e2e/gato/requests.spec.ts",
                 ]
               : []),
           ],
@@ -99,18 +100,19 @@ export default defineConfig({
         {
           name: "multi-org",
           testMatch: [
-            "**/multi-org.spec.ts",
-            "**/user-lists.spec.ts",
-            "**/user-suspension.spec.ts",
-            "**/impersonation.spec.ts",
-            "**/csp.spec.ts",
+            "**/e2e/multi-org.spec.ts",
+            "**/e2e/user-lists.spec.ts",
+            "**/e2e/user-suspension.spec.ts",
+            "**/e2e/impersonation.spec.ts",
+            "**/e2e/csp.spec.ts",
+            "**/e2e/project/multi-org/**/*.spec.ts",
             ...(gatoOverlay
               ? [
-                  "**/gato/social-sign-in.spec.ts",
-                  "**/gato/signup-fields.spec.ts",
-                  "**/gato/tenant-guard.spec.ts",
-                  "**/gato/mcp-consent.spec.ts",
-                  "**/gato/sidebar-groups.spec.ts",
+                  "**/e2e/gato/social-sign-in.spec.ts",
+                  "**/e2e/gato/signup-fields.spec.ts",
+                  "**/e2e/gato/tenant-guard.spec.ts",
+                  "**/e2e/gato/mcp-consent.spec.ts",
+                  "**/e2e/gato/sidebar-groups.spec.ts",
                 ]
               : []),
           ],
