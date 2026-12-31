@@ -135,7 +135,7 @@ const setForB = (fields: Record<string, unknown>, person = world.admin) =>
   as(person, () =>
     setOrganizationValueCommand({
       key: AI_SUMMARY,
-      organizationId: world.orgB,
+      targetOrganizationId: world.orgB,
       ...fields,
     }),
   );
@@ -460,9 +460,9 @@ describe("a value for one organization", () => {
   });
 
   it("can be set for the active organization", async () => {
-    expect(await setForB({ organizationId: world.orgA, value: "on" })).toEqual(
-      SAVED,
-    );
+    expect(
+      await setForB({ targetOrganizationId: world.orgA, value: "on" }),
+    ).toEqual(SAVED);
 
     expect(await organizationRows()).toMatchObject([
       { organizationId: world.orgA, enabled: true },
@@ -524,13 +524,13 @@ describe("a value for one organization", () => {
   it.each(["on", "off", "default"])(
     "refuses %s for an organization that does not exist",
     async (value) => {
-      expect(await setForB({ organizationId: NO_ORGANIZATION, value })).toEqual(
-        {
-          success: false,
-          code: "feature-flags.organization-missing",
-          error: "There is no such organization",
-        },
-      );
+      expect(
+        await setForB({ targetOrganizationId: NO_ORGANIZATION, value }),
+      ).toEqual({
+        success: false,
+        code: "feature-flags.organization-missing",
+        error: "There is no such organization",
+      });
 
       expect(await everything()).toEqual(NOTHING);
     },
@@ -650,11 +650,22 @@ describe("input that breaks the contract", () => {
     ["a boolean", { value: true }],
     ["no value", {}],
     ["no key", { key: undefined, value: "on" }],
-    ["an organization that is not an id", { value: "on", organizationId: "b" }],
-    ["no organization", { value: "on", organizationId: undefined }],
+    [
+      "an organization that is not an id",
+      { value: "on", targetOrganizationId: "b" },
+    ],
+    ["no organization", { value: "on", targetOrganizationId: undefined }],
     ["an unknown field", { value: "on", state: "on" }],
   ])("is refused for an organization: %s", async (_name, fields) => {
     expect(await setForB(fields)).toEqual(INVALID_INPUT);
+
+    expect(await everything()).toEqual(NOTHING);
+  });
+
+  it("is refused for an organization: the active organization as an extra organizationId", async () => {
+    expect(await setForB({ value: "on", organizationId: world.orgA })).toEqual(
+      INVALID_INPUT,
+    );
 
     expect(await everything()).toEqual(NOTHING);
   });
@@ -714,7 +725,7 @@ const commands = [
     "a change for an organization",
     (confirmation?: unknown) =>
       setOrganizationValueCommand(
-        { key: AI_SUMMARY, organizationId: world.orgB, value: "off" },
+        { key: AI_SUMMARY, targetOrganizationId: world.orgB, value: "off" },
         confirmation,
       ),
   ],
