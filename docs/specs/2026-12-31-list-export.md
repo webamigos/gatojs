@@ -40,7 +40,7 @@ People in a company take a list out of the app all the time: customers for a mai
 - (a) a module `list-export`;
 - (b) the core.
 
-Recommendation: (a). A project without exports gets no route and no button. The module needs only the core.
+Recommendation: (a). A project without exports gets no route and no button. The two definitions, `defineListSource` and `defineListExport`, are in the core, as `defineMcpTools` is: a module such as `audit-logs` can then describe its export, and it does nothing in a project without `list-export`.
 
 ### D2. How is an export described?
 
@@ -57,19 +57,19 @@ export const customerList = defineListSource({
 
 export const listExports = [
   defineListExport({
-    key: "customers",
+    key: "customers.list",
     source: customerList,
     permission: "customers.export",
     columns: [
-      { key: "name", value: (row) => row.name },
-      { key: "taxId", value: (row) => row.taxId },
-      { key: "createdAt", value: (row) => row.createdAt },
+      { key: "name", type: "text", value: (row) => row.name },
+      { key: "taxId", type: "text", value: (row) => row.taxId },
+      { key: "createdAt", type: "moment", value: (row) => row.createdAt },
     ],
   }),
 ];
 ```
 
-The first line of the file has the texts `list-export.customers.<column>` in the language of the page. A test of the module fails when a text is missing in a language of the project.
+The first line of the file has the texts `<feature>.export-<name>-<column>` of the feature in the language of the page. A test of the module fails when a text is missing in a language of the project.
 
 Only the listed columns go out. A new field of the model never gets into a file on its own.
 
@@ -110,7 +110,7 @@ When the change log cannot be written, the export still works and the error is i
 
 ### D7. Which lists of GatoJS get it?
 
-The audit log and the list of users of an organization, each with its own permission, as a second task. They also serve as examples.
+The audit log and the list of members of an organization, each with its own permission, as a second task. They also serve as examples.
 
 ### D8. A real Excel file (`.xlsx`) too?
 
@@ -121,7 +121,15 @@ Decision: (b). The source, the permission, the limit, the change log and the but
 
 A value of a column therefore says what it is: a text, a number, an amount with two places, a day, a moment, or yes and no. CSV needs this too.
 
-Library: `write-excel-file` (MIT, two dependencies, released in December 2026) is the first candidate; `exceljs` has not been released since 2024 and brings nine dependencies. The plan checks memory and time with 50,000 rows before the choice. Not included: colors, formulas, several sheets.
+Library, checked on 2026-12-31 with 50,000 rows of 10 columns on Node 24:
+
+| Way                             | Time  | Highest memory | Packages it installs |
+| ------------------------------- | ----- | -------------- | -------------------- |
+| `fflate` and a small own writer | 0.6 s | 362 MB         | 1                    |
+| `hucre`                         | 0.6 s | 391 MB         | 1                    |
+| `write-excel-file`              | 1.1 s | 383 MB         | about 40             |
+
+Decision: `fflate` for the zip and an own writer of one sheet. The file has six small parts, and `fflate` has no dependencies. A test reads the file back with another library (`hucre`, only for tests), and the file is opened once in LibreOffice before the release. Not included: colors, formulas, several sheets.
 
 ## Tasks (a plan follows)
 
