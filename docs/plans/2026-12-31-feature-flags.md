@@ -60,16 +60,20 @@ Namespace `feature-flags`, in `src/features/feature-flags/i18n/{en,pl}.json`.
 
 **Branch:** `feat/feature-flags` · Depends on: none · Status: todo
 
-Versions: new module `feature-flags` 0.1.0; `gato-cli` minor (it registers `flags.ts`).
+Versions: new module `feature-flags` 0.1.0; `gato-cli` minor (it registers `flags.ts`); core gets `request-memo.ts`.
 
 Seams:
 
 - `src/features/feature-flags/define-flag.ts`: `export function defineFlag<const Key extends string>(flag: FlagDefinition<Key>): Flag<Key>`. `FlagDefinition` is `{ key; label: Record<string, string>; default: boolean } & ({ removeBy: string } | { permanent: string })`.
 - `src/features/feature-flags/registry.ts`: reads `moduleFlags`; `export function registeredFlags(): readonly Flag[]`; refuses two flags with one key, and a key whose first part is not the key of its feature.
 - `src/features/feature-flags/effective-value.ts`: `export function effectiveValue(flag, saved: { app: AppState | undefined; organization: boolean | undefined }): boolean`, pure. `type AppState = "on" | "off-for-everybody"`.
-- `src/features/feature-flags/services/flag-values.ts`: the memory of the process. One store on `globalThis`, because the build has several copies of a file. Clock and reads are parameters, so tests need no waiting.
+- `src/features/feature-flags/services/flag-values.ts`: the memory of the process, without Prisma, so tests need no waiting and no database.
+  - `export interface FlagValuesSource { readApp(): Promise<{ key: string; state: string }[]>; readOrganization(organizationId: string): Promise<{ key: string; enabled: boolean }[]> }`
+  - `export interface FlagValues { app(): Promise<ReadonlyMap<string, AppState>>; organization(organizationId: string): Promise<ReadonlyMap<string, boolean>>; forget(): void }`
+  - `export function createFlagValues(source: FlagValuesSource, options: { now(): number; reportFailure(error: unknown): void }): FlagValues`. A failure gives the last known values for 5 minutes, then an empty map.
+- `src/features/feature-flags/services/saved-flag-values.ts`: `export function savedFlagValues(): FlagValues`, the one memory of the process with the Prisma source. It lives on `globalThis`, because the build has several copies of a file.
 - `src/features/feature-flags/api.ts`: `export async function isFlagEnabled(flag: Flag, organizationId: string | null): Promise<boolean>`; also exports `defineFlag`. No Next.js and no React.
-- `src/features/feature-flags/render-snapshot.ts`: `registerSnapshotReader(reader)`. A file of the app that uses React `cache` registers the reader, as `request-auth.ts` does for the organization.
+- Core, `src/shared/lib/request-memo.ts`: `export function registerRequestMemo(reader: () => Map<string, unknown>): void` and `export function currentRequestMemo(): Map<string, unknown> | undefined`. `src/shared/lib/auth/request-auth.ts` registers a map from React `cache`, as it does for the organization. Outside the render of a page `cache` gives a new map each time, so nothing is remembered there.
 - `src/features/feature-flags/testing.ts`: `export function setFlagsForTest(values: Partial<Record<string, boolean>>): void`, cleared after each test.
 - `packages/gato-cli/src/generate/{index,registry}.ts`: `hasFlags`, `moduleFlags`, and a note for a `flags.ts` without the export `flags`. A project without the module gets no import of it.
 - `prisma/schema/feature-flags.prisma`: `FeatureFlagValue` (`key` unique, `state`, `note`, `updatedById`, `updatedAt`), `FeatureFlagOrganizationValue` (`organizationId`, `key`, `enabled`, `note`, `updatedById`, `updatedAt`; unique on organization and key; deleted with the organization). The author becomes empty when the user is removed.
