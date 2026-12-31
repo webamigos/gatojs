@@ -1,0 +1,218 @@
+# Feature flags: plan
+
+Spec: [`2026-12-31-feature-flags.md`](../specs/2026-12-31-feature-flags.md), accepted. Base: `main` at `8f703f620` (0.177.0). Task mode: strict.
+
+Integration branch: none. T1 is useful alone: a project can use flags with defaults and set a value in the database.
+
+## Checked in the code
+
+| Claim                                                              | Status   | Evidence                                                                                                                                                                                                        |
+| ------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A command of a global admin can write for another organization     | verified | `runForOrganization(organizationId, reason, fn)` in `src/shared/lib/tenant-scope/run-for-organization.ts`. Without it the scope of the command refuses the write                                                |
+| A file that a feature exports can be registered for the worker too | verified | `workflows.ts`: `hasWorkflows` in `packages/gato-cli/src/generate/{index,registry}.ts` → `moduleWorkflows` in `src/server-registry.generated.ts`. A file without the export gives a note, not a broken registry |
+| In one request all questions get the same answer (spec, D4)        | narrowed | React `cache` works only while a page renders. It does not work in a server action, a route or the worker. So the promise holds for a page; other code asks once and passes the answer on. See T1               |
+| React must not be imported by code that runs in the worker         | verified | `AGENTS.md`, "Background jobs". `request-organization.ts` shows the way around: `request-auth.ts` registers a reader                                                                                            |
+| An audit entry needs an organization                               | verified | `OrganizationAuditEvent` in `src/shared/lib/audit.ts`. A change for the whole app is written in the active organization of the admin, as in `jobs.run-now`                                                      |
+| A command can refuse a person who acts as another person           | verified | `blockedWhenImpersonating: true`, code `core.impersonation-blocked`                                                                                                                                             |
+| A command that writes needs an event                               | verified | `src/__tests__/command-events-guard.test.ts`                                                                                                                                                                    |
+
+## Process per task
+
+1. `test-writer` writes the tests from the Behaviors and shows the red run for the right reason.
+2. The implementer makes them green with the tests locked.
+3. `test-reviewer` runs its checklist and mutation testing on the changed files.
+4. Gates, as listed in each task.
+
+## Messages and locale
+
+Namespace `feature-flags`, in `src/features/feature-flags/i18n/{en,pl}.json`.
+
+| Key                           | pl                                                              | en                                                        |
+| ----------------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| `nav`, `title`                | Flagi funkcji                                                   | Feature flags                                             |
+| `description`                 | Włącz część aplikacji dla jednej organizacji lub dla wszystkich | Turn a part of the app on for one organization or for all |
+| `state-default`               | Domyślnie                                                       | Default                                                   |
+| `state-on`                    | Włączona                                                        | On                                                        |
+| `state-off-for-everybody`     | Wyłączona dla wszystkich                                        | Off for everybody                                         |
+| `value-on`                    | Włączona                                                        | On                                                        |
+| `value-off`                   | Wyłączona                                                       | Off                                                       |
+| `past-date`                   | Do usunięcia od {date}                                          | Due for removal since {date}                              |
+| `not-in-code`                 | Nie ma jej w kodzie                                             | Not in the code                                           |
+| `remove-values`               | Usuń zapisane wartości                                          | Remove the saved values                                   |
+| `note`                        | Powód                                                           | Reason                                                    |
+| `audit-changed`               | Zmieniono flagę funkcji                                         | Feature flag changed                                      |
+| `errors.unknown-flag`         | Tej flagi nie ma w kodzie                                       | This flag is not in the code                              |
+| `errors.note-required`        | Podaj powód wyłączenia dla wszystkich                           | Give a reason for turning it off for everybody            |
+| `errors.organization-missing` | Nie ma takiej organizacji                                       | There is no such organization                             |
+| `errors.still-in-code`        | Ta flaga jest w kodzie                                          | This flag is in the code                                  |
+| `errors.change-failed`        | Nie udało się zmienić flagi                                     | The flag was not changed                                  |
+
+## Waves
+
+| Wave | Tasks | Notes                                                           |
+| ---- | ----- | --------------------------------------------------------------- |
+| 1    | T1    | Definition, registry, tables, `isFlagEnabled`, helper for tests |
+| 2    | T2    | Commands, audit, event                                          |
+| 3    | T3    | Two pages                                                       |
+| 4    | T4    | Doctor, tab of the dev console, documentation                   |
+
+## T1. Definition, tables and the question
+
+**Branch:** `feat/feature-flags` · Depends on: none · Status: todo
+
+Versions: new module `feature-flags` 0.1.0; `gato-cli` minor (it registers `flags.ts`); core gets `request-memo.ts`.
+
+Seams:
+
+- `src/features/feature-flags/define-flag.ts`: `export function defineFlag<const Key extends string>(flag: FlagDefinition<Key>): Flag<Key>`. `FlagDefinition` is `{ key; label: Record<string, string>; default: boolean } & ({ removeBy: string } | { permanent: string })`.
+- `src/features/feature-flags/registry.ts`: reads `moduleFlags`; `export function registeredFlags(): readonly Flag[]`; refuses two flags with one key, and a key whose first part is not the key of its feature.
+- `src/features/feature-flags/effective-value.ts`: `export function effectiveValue(flag, saved: { app: AppState | undefined; organization: boolean | undefined }): boolean`, pure. `type AppState = "on" | "off-for-everybody"`.
+- `src/features/feature-flags/services/flag-values.ts`: the memory of the process, without Prisma, so tests need no waiting and no database.
+  - `export interface FlagValuesSource { readApp(): Promise<{ key: string; state: string }[]>; readOrganization(organizationId: string): Promise<{ key: string; enabled: boolean }[]> }`
+  - `export interface FlagValues { app(): Promise<ReadonlyMap<string, AppState>>; organization(organizationId: string): Promise<ReadonlyMap<string, boolean>>; forget(): void }`
+  - `export function createFlagValues(source: FlagValuesSource, options: { now(): number; reportFailure(error: unknown): void }): FlagValues`. A failure gives the last known values for 5 minutes, then an empty map.
+- `src/features/feature-flags/services/saved-flag-values.ts`: `export function savedFlagValues(): FlagValues`, the one memory of the process with the Prisma source. It lives on `globalThis`, because the build has several copies of a file.
+- `src/features/feature-flags/api.ts`: `export async function isFlagEnabled(flag: Flag, organizationId: string | null): Promise<boolean>`; also exports `defineFlag`. No Next.js and no React.
+- Core, `src/shared/lib/request-memo.ts`: `export function registerRequestMemo(reader: () => Map<string, unknown>): void` and `export function currentRequestMemo(): Map<string, unknown> | undefined`. `src/shared/lib/auth/request-auth.ts` registers a map from React `cache`, as it does for the organization. Outside the render of a page `cache` gives a new map each time, so nothing is remembered there.
+- `src/features/feature-flags/testing.ts`: `export function setFlagsForTest(values: Partial<Record<string, boolean>>): void`, cleared after each test.
+- `packages/gato-cli/src/generate/{index,registry}.ts`: `hasFlags`, `moduleFlags`, and a note for a `flags.ts` without the export `flags`. A project without the module gets no import of it.
+- `prisma/schema/feature-flags.prisma`: `FeatureFlagValue` (`key` unique, `state`, `note`, `updatedById`, `updatedAt`), `FeatureFlagOrganizationValue` (`organizationId`, `key`, `enabled`, `note`, `updatedById`, `updatedAt`; unique on organization and key; deleted with the organization). The author becomes empty when the user is removed.
+- `gato/modules/feature-flags.json`, as `numbering.json`.
+
+### Behaviors
+
+`defineFlag`: key `projects.ai-summary` → the same definition, frozen; `AiSummary`, `projects`, `projects.` → error with the key in the text; `removeBy: "2027-02-30"` → error; `permanent: " "` → error; neither `removeBy` nor `permanent` → type error.
+
+`effectiveValue`:
+
+| default | app                 | organization | result  |
+| ------- | ------------------- | ------------ | ------- |
+| `false` | none                | none         | `false` |
+| `true`  | none                | none         | `true`  |
+| `false` | `on`                | none         | `true`  |
+| `false` | `on`                | `false`      | `false` |
+| `true`  | none                | `false`      | `false` |
+| `false` | none                | `true`       | `true`  |
+| `true`  | `off-for-everybody` | `true`       | `false` |
+
+`isFlagEnabled`:
+
+1. The first question reads the database; a second one 9.999 s later does not; one at 10 s does.
+2. Ten questions at once with an empty memory → one read, not ten.
+3. `null` as the organization → no read of the table of organizations.
+4. Organization A has the flag on, B has no value → A `true`, B `false`.
+5. Inside the scope of A, a question about B → `TenantScopeError`, also when the memory has the answer.
+6. In a job of organization A, a question about A → its value, with no exit from the scope.
+7. The database fails after a good read (`on`) → `true` until 5 minutes after that read, then `default`. With `off-for-everybody` → `false` for those 5 minutes, also for an organization that has it on.
+8. The database fails at the first question → `default`, no exception. The next question within 10 s does not ask the database again.
+9. The database fails for 3 minutes with a question each second → 3 entries in the log, without an address or a password of the database.
+10. A saved state that the code does not know, such as `maybe` → as if there were no value.
+11. 1001 organizations asked → the one that was not asked for the longest time leaves the memory; its next question reads the database.
+12. While a page renders, a value that changes between two questions → both answers are the first one.
+13. `setFlagsForTest({ "projects.ai-summary": true })` → `true` without a database; the next test gets `default`. A key that no flag has → error.
+
+`gato generate`: `flags.ts` with `export const flags = [...]` → an entry in `moduleFlags`; without the export → the note; without the module `feature-flags` → no list and no import. A disabled feature has no flags.
+
+### Mutations to kill
+
+- Removing the `organizationId` filter → behaviors 4 and 5.
+- The value of the organization before `off-for-everybody` → the last row of the table.
+- `<` instead of `<=` at 10 s and at 5 minutes → behaviors 1 and 7.
+- `TenantScopeError` treated as a database failure → behavior 5.
+- No shared read for questions at once → behavior 2.
+
+Gates: `npm run verify`; `npm run test:integration` for the new files; `gato-code-review`; the worker build.
+
+## T2. Commands and audit
+
+**Branch:** `feat/feature-flags-commands` · Depends on: T1 · Status: todo
+
+Versions: `feature-flags` 0.2.0.
+
+Seams, in `src/features/feature-flags/services/commands/`:
+
+- `set-app-value-command.ts`: `setAppValueCommand(input, confirmation?)`, input `{ key, state: "default" | "on" | "off-for-everybody", note? }`.
+- `set-organization-value-command.ts`: `setOrganizationValueCommand(input, confirmation?)`, input `{ key, organizationId, value: "default" | "on" | "off", note? }`. The write goes through `runForOrganization`.
+- `remove-flag-values-command.ts`: `removeFlagValuesCommand(input, confirmation?)`, input `{ key }`, only for a key that is not in the code.
+- All: `access: "global-admin"`, `blockedWhenImpersonating: true`, event `feature-flags.changed` with `{ key, targetOrganizationId: string | null, previous, next }` in the same transaction, audit `feature-flag.changed` with the old and the new value and the note, then the memory of this process is cleared.
+
+### Behaviors
+
+1. `on` for the whole app → the table has one row, the next `isFlagEnabled` in this process is `true` at once, one audit entry, one event.
+2. `default` → the row is gone; the entry has `on` → `default`.
+3. The same state again with the same note → success, no write, no entry, no event.
+4. `off-for-everybody` without a note, or with spaces only → `feature-flags.note-required`; nothing is saved.
+5. A note of 501 characters → `core.invalid-input`.
+6. A key that is not in the code → `feature-flags.unknown-flag`.
+7. A value for organization B while A is active → the row and the audit entry belong to B; A has neither.
+8. An organization that does not exist → `feature-flags.organization-missing`.
+9. An owner of an organization who is not a global admin, a member, no session → `core.denied` or the sign-in page; nothing is saved.
+10. A person who acts as another person → `core.impersonation-blocked`.
+11. Service mode without the confirmation → `core.service-mode-confirmation-required`.
+12. Two admins save at the same time → one row, two entries, and the second entry has the first value as the old one.
+13. `removeFlagValues` for a key in the code → `feature-flags.still-in-code`; for another key → rows of all organizations are gone, one entry.
+14. The transaction fails → the memory is not cleared and there is no audit entry.
+
+### Mutations to kill
+
+- `access: "module"` instead of `"global-admin"` → behavior 9.
+- Audit in the active organization → behavior 7.
+- Clearing the memory left out → behavior 1.
+
+Gates: as in T1.
+
+## T3. Pages
+
+**Branch:** `feat/feature-flags-pages` · Depends on: T2 · Status: todo
+
+Versions: `feature-flags` 0.3.0.
+
+Seams:
+
+- `module.ts`: `adminOnly: true`, `nav` with `/admin/flags`, `routePrefixes: ["/admin/flags"]`.
+- `src/app/[locale]/(app)/admin/flags/page.tsx` and `[key]/page.tsx`; a wrong key → not found.
+- `services/queries/flags-overview-query.ts`: every flag of the code, its state, the number of organizations with an own value, and saved keys that are not in the code. It reads across organizations with `withoutTenantScope("an admin sees every flag", …)`.
+- `services/queries/flag-organizations-query.ts`: search by the name of an organization, 20 per page.
+- `components/{flags-table,flag-state-form,flag-organizations}.tsx`; writes only through `useServiceModeAction().run`.
+
+### Behaviors
+
+1. A member or an owner opens `/admin/flags` → the same answer as `/admin/jobs` gives them.
+2. No flags in the code → an empty state that says how to add the first one.
+3. `removeBy` yesterday → "Due for removal since …"; today → nothing. "Today" is counted in the time zone of the organization.
+4. Choosing "Off for everybody" → a field for the reason and a red button; without the reason the message is next to the field.
+5. A flag that is off for everybody → the list of organizations says that their values do not count now.
+6. A label without the language of the page → the label of the default language, then the key.
+7. Cancel in the service mode dialog → nothing is sent and the form keeps its values.
+8. Keyboard and screen reader: the state is a group of radio buttons with a name; the state is text, not only a color.
+
+### Mutations to kill
+
+- `requireModuleAccess` left out in a query → behavior 1.
+- `<=` instead of `<` in the date of removal → behavior 3.
+
+Gates: as in T1, and `gato-ui-screenshots`.
+
+## T4. Doctor, dev console and documentation
+
+**Branch:** `feat/feature-flags-tools` · Depends on: T3 · Status: todo
+
+Versions: `feature-flags` 0.4.0; `gato-cli` minor.
+
+Seams:
+
+- `packages/gato-cli/src/doctor/flags.ts`: `flagsDoctorLines({ today, files })`. It reads `flags.ts` as text, as `declaresSchedules` does. A date that is not a literal is skipped and named.
+- `src/features/feature-flags/devtools.ts`: a tab with the questions of a request: key, organization, answer, and where it came from.
+- `AGENTS.md` (Task Router row), skill `gato-extend`, pages in gatojs-docs, a release note.
+
+### Behaviors
+
+1. `removeBy: "2026-12-30"`, today `2026-12-31` → a warning with the file, the key and the date; the exit code stays 0.
+2. `permanent` → no line. The module is not installed → no line.
+3. The tab in production → absent, as every tab.
+
+### Mutations to kill
+
+- A warning that changes the exit code → behavior 1.
+
+Gates: as in T1.
