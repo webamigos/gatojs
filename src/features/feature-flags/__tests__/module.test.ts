@@ -38,6 +38,25 @@ describe("the feature-flags module", () => {
     });
   });
 
+  it("has one entry in the menu, and it leads to the page of the flags", () => {
+    expect(featureFlagsModule.nav).toEqual([
+      {
+        id: "feature-flags.admin",
+        href: "/admin/flags",
+        labelKey: "nav",
+        icon: "flag",
+        order: 96,
+      },
+    ]);
+  });
+
+  it("owns the pages under /admin/flags, for global admins only", () => {
+    expect(featureFlagsModule).toMatchObject({
+      routePrefixes: ["/admin/flags"],
+      adminOnly: true,
+    });
+  });
+
   it("is registered with its commands", () => {
     expect(modules.filter(({ key }) => key === "feature-flags")).toEqual([
       featureFlagsModule,
