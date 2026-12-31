@@ -1,6 +1,6 @@
-# Export of a list to CSV: spec
+# Export of a list to Excel and CSV: spec
 
-Date: 2026-12-31 · Status: draft
+Date: 2026-12-31 · Status: accepted 2026-12-31
 
 People in a company take a list out of the app all the time: customers for a mailing, orders for the accountant, stock for a meeting. Today every project writes this alone, and the usual mistakes come back: a file cut after the first page, broken letters in Excel, amounts read as text, and an export that shows more than the screen.
 
@@ -117,7 +117,7 @@ The audit log and the list of users of an organization, each with its own permis
 - (a) CSV only;
 - (b) both from the same definition, `GET /api/list-exports/<key>?format=xlsx`, and a menu "Excel / CSV" on the button.
 
-Recommendation: (b), still open (question 4). The source, the permission, the limit, the change log and the button are the same; only the writer of the file differs. In an `.xlsx` numbers, amounts and days have a type, so the separator, the letters and the `'` in front of a phone number are no longer a problem. A value is written as a text or a number, never as a formula.
+Decision: (b). The source, the permission, the limit, the change log and the button are the same; only the writer of the file differs. In an `.xlsx` numbers, amounts and days have a type, so the separator, the letters and the `'` in front of a phone number are no longer a problem. A value is written as a text or a number, never as a formula.
 
 A value of a column therefore says what it is: a text, a number, an amount with two places, a day, a moment, or yes and no. CSV needs this too.
 
@@ -128,9 +128,11 @@ Library: `write-excel-file` (MIT, two dependencies, released in December 2026) i
 1. The module: source, definition, route, file, button, texts, a proof in a generated project.
 2. The two lists of GatoJS, documentation, the skill `gato-new-module`.
 
-## Open questions
+## Answers of the owner
 
-1. [open] Who may export by default? Recommendation: owner and admin; a project gives the permission to other roles. A file with customers leaves the control of the app.
-2. [open] Is 10,000 rows a good limit for the first version? Recommendation: yes. A larger list needs the version in the background, which can come later.
-3. [open] Should the audit log be exportable from the start? Recommendation: yes. Audits by customers and authorities ask for exactly this.
-4. [open] `.xlsx` in the first version? The owner first said that CSV is enough, then asked about it again. Recommendation: yes, see D8.
+Decided by: the owner, 2026-12-31. All four recommendations were accepted.
+
+1. Owner and admin may export by default; a project gives the permission to other roles.
+2. The limit is 10,000 rows, up to 50,000 for a chosen export.
+3. The audit log and the list of users get an export from the start.
+4. `.xlsx` is in the first version, next to CSV (D8).
