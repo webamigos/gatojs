@@ -58,7 +58,7 @@ Versions: `core` next free minor, release pins as in the plan of 2026-12-30 ("Ve
   - `export function formatMoney(amount: string, currency: string, locale: string): string`
   - `export function formatPercent(percent: string, locale: string): string`
   - `export function formatDecimal(value: string, locale: string): string`
-  - `export function currencyUnits(currency: string, locale: string): { shown: string; position: "start" | "end"; accepted: string[]; fractionDigits: number }`: `shown` is the narrow symbol; `accepted` has the code, the symbol and the narrow symbol without repeats.
+  - `export function currencyUnits(currency: string, locale: string): { shown: string; position: "start" | "end"; accepted: string[]; fractionDigits: number }`: `shown` is the default symbol; `accepted` has the code, the symbol and the narrow symbol without repeats.
 - `src/shared/lib/numbers/index.ts`: exports all of the above, not the schemas (they would bring `zod` to pages without a form).
 - `src/shared/lib/numbers/decimal-schemas.ts` (new):
 
@@ -146,6 +146,17 @@ Fields:
 - A late or a new `value`, `name`, `disabled` and `readOnly` → as in `DayField`.
 
 Property tests: for any decimal text in the form of decision 4 and each of `pl`, `en`, `de`, `fr`, `de-CH`, `en-IN`, `ar-EG`: `parseTypedDecimal(shownDecimal(x, locale, 2), locale)` is `x`; the same through `formatMoney` with the accepted units.
+
+### Settled after the tests
+
+1. **A refused text can look like a number.** `1.500` in pl is refused by the reader, but it is also a decimal text, so a schema with three fraction digits would take it as 1.5. `enteredDecimal` therefore gives such a text back with one space at the end (`"1.500 "`). It is not a decimal text any more: `shownDecimal` leaves it as it is and every schema refuses it. Any other unreadable text goes back unchanged. The schema never trims.
+2. A group of thousands never starts with a `0`: `0,500` in en and `0.500` in de are refused.
+3. `decimalSchema` takes any decimal text and returns the form of decision 4: `1500.50` gives `1500.5`, `007` gives `7`, `-0` gives `0`. The digits are counted in the text as given, without leading zeros: `1.500` with two fraction digits is refused.
+4. The symbol of a currency is the default one of `Intl` (`currencyDisplay: "symbol"`) in `formatMoney` and in the field: `USD` in pl shows `USD`, `PLN` in pl shows `zł`. The narrow symbol is accepted when typed.
+5. `DecimalField` always accepts its own `unit`; `acceptedUnits` adds more.
+6. Types: `z.ZodType<string, string>` and `z.ZodType<string | null, string>`. Exported: `DecimalFieldProps`, `MoneyFieldProps`, `PercentFieldProps`.
+7. The formatting functions never round: `1500.5` in `JPY` shows `¥1,500.5`. A fraction longer than 100 digits is not rounded either.
+8. The apostrophe `U+2019` groups like `'`. A unit may stand once, on one side; the minus may stand before or after it. `en-IN` also reads groups of three.
 
 ### Mutations to kill
 
