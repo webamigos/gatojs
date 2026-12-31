@@ -625,6 +625,13 @@
       "original": "previousRepositoryPath === undefined ||\n    previousRepositoryPath === repositoryPath",
       "replacement": "previousRepositoryPath === undefined && previousRepositoryPath === repositoryPath",
       "reason": "equivalent: owners then holds the same folder twice or an undefined one, whose header no file starts with"
+    },
+    {
+      "file": "src/assemble/cloned-repository.ts",
+      "mutator": "ArrayDeclaration",
+      "original": "[]",
+      "replacement": "[\"Stryker was here\"]",
+      "reason": "equivalent: it is a list of file names to keep, and no file has that name"
     }
   ]
 }
