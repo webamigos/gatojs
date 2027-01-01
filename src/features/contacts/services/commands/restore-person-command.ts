@@ -20,16 +20,16 @@ import { refusal } from "../refusal";
 
 async function assertNotErased(
   db: DataScopeClient,
-  { organizationId }: Pick<PersonContext, "organizationId">,
+  context: PersonContext,
   recordId: string,
 ): Promise<void> {
   const erased = await db.person.count({
-    where: {
+    where: personScope.where(context, {
       id: recordId,
-      organizationId,
+      organizationId: context.organizationId,
       erasedAt: { not: null },
       archivedAt: anyArchiveState,
-    },
+    }),
   });
   if (erased > 0) {
     throw refusal("contacts.person-erased");
