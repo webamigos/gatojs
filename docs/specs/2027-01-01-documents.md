@@ -1,6 +1,6 @@
 # Documents from templates: spec
 
-Date: 2027-01-01 · Status: draft
+Date: 2027-01-01 · Status: accepted by the owner on 2027-01-01
 
 An organization uploads its own Word template, the app fills it with the data of a record, and keeps the DOCX and the PDF. A module `documents`, and an example app with offers that uses it.
 
@@ -16,7 +16,7 @@ An organization uploads its own Word template, the app fills it with the data of
 ## Non-goals
 
 - An editor of templates in the browser. Word, LibreOffice and Google Docs are the editor.
-- Offers as a module. They are an example app in `gatojs-examples`, because their fields and rules differ in each company.
+- Offers and quotes. They are the module `quotes` (`docs/specs/2027-01-01-sales-modules-overview.md`), which uses this one.
 - Signatures, sending documents by email, a number of a document (the module `numbering` has numbers).
 - Texts of one country, such as amounts in words or legal forms. A feature puts them in as ordinary values.
 - PDF from HTML. A template in HTML may come later behind the same definition.
@@ -24,16 +24,16 @@ An organization uploads its own Word template, the app fills it with the data of
 
 ## Current state
 
-| Claim                                                                                      | Status   | Evidence or correction                                                                                                 |
-| ------------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| GatoJS makes no DOCX and no PDF                                                            | verified | no such dependency in `package.json`, no code in `src/`                                                                |
-| A stored file can be hidden from the general address of uploads                            | verified | only with #769 (`visibility: "server"`), which waits for a merge; without it every member who knows the id gets a file |
-| A job can be enqueued in the transaction of a command, and is tried again                  | verified | `enqueueJob` with `tx`, module `jobs`                                                                                  |
-| `defineExternalService` can send a file and receive a file                                 | wrong    | it sends JSON and reads JSON (`src/shared/lib/external-services/service-request.ts`)                                   |
-| `gato generate` can collect definitions from a file of a feature                           | verified | `jobs.ts`, `mcp-tools.ts`, `list-exports.ts`                                                                           |
-| `docxtemplater` 3.72 and `pizzip` 3.3 may be used in a commercial app                      | verified | licenses MIT, and MIT or GPL-3.0; no paid part is needed for text, conditions and loops                                |
-| Gotenberg turns a DOCX into a PDF through LibreOffice, in one container without a database | assumed  | to check in the first task with a real container, also its license and the size of the image                           |
-| Filling a template with these two libraries works in a real app                            | verified | done in the first app that needs it: fonts, conditions, loops, fields split by Word                                    |
+| Claim                                                                                      | Status   | Evidence or correction                                                                       |
+| ------------------------------------------------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------- |
+| GatoJS makes no DOCX and no PDF                                                            | verified | no such dependency in `package.json`, no code in `src/`                                      |
+| A stored file can be hidden from the general address of uploads                            | verified | `visibility: "server"`, on `main` since #769                                                 |
+| A job can be enqueued in the transaction of a command, and is tried again                  | verified | `enqueueJob` with `tx`, module `jobs`                                                        |
+| `defineExternalService` can send a file and receive a file                                 | wrong    | it sends JSON and reads JSON (`src/shared/lib/external-services/service-request.ts`)         |
+| `gato generate` can collect definitions from a file of a feature                           | verified | `jobs.ts`, `mcp-tools.ts`, `list-exports.ts`                                                 |
+| `docxtemplater` 3.72 and `pizzip` 3.3 may be used in a commercial app                      | verified | licenses MIT, and MIT or GPL-3.0; no paid part is needed for text, conditions and loops      |
+| Gotenberg turns a DOCX into a PDF through LibreOffice, in one container without a database | assumed  | to check in the first task with a real container, also its license and the size of the image |
+| Filling a template with these two libraries works in a real app                            | verified | done in the first app that needs it: fonts, conditions, loops, fields split by Word          |
 
 ## Decisions
 
@@ -61,7 +61,7 @@ export const documentKinds = [
 
 Recommendation: (a), as for jobs and exports. The type of `load` follows from `fields`, so a missing value is a type error. `mayRead` decides who sees the documents of a record. `load` runs in the job, without a person, and returns `null` when the record is gone.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D2. How is a template filled?
 
@@ -71,7 +71,7 @@ Decided by:
 
 Recommendation: (a). A person sees the field in the text and can move it. (b) needs hidden dialogs of Word and has no conditions. (c) gives the best control to a developer and none to the person who owns the document.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D3. What makes the PDF?
 
@@ -98,7 +98,7 @@ The job reads the data when it starts. When the record changed in between, the c
 
 A preview of a draft is filled for one request, as a DOCX, with a mark in the name, and is not kept.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D5. Templates and versions
 
@@ -108,7 +108,7 @@ A check at the upload: a real `.docx`, at most 15 MB packed, 100 MB unpacked and
 
 "Download a sample" fills the template with the examples from the definition, so a person sees the result before anybody issues a record.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D6. Who gets a file?
 
@@ -119,25 +119,25 @@ Recommendation: (b). `GET /api/documents/<id>/<format>` checks the permission of
 
 A feature shows them with `<DocumentList kind="offers.offer" recordId={id} />`: number, day, version of the template, "in preparation", "ready" or "failed" with "try again".
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D7. Which modules does it need?
 
 `uploads` (and through it a storage), `jobs`. Optional: `audit-logs` for downloads, `workflows` as the usual place of "issued". The module imports neither of the optional ones.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D8. What does the example app show?
 
 `gatojs-examples/offers`: customers, offers with items, a status (`workflows`), a number (`numbering`), two templates written for the example in plain English, DOCX and PDF, an export of the list (`list-export`). Invented companies only. It is also the test of the module: whatever the example has to work around goes back to the module.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D9. A PDF of a list
 
 After this module, "PDF" becomes the third format of `list-export`: the same converter, one plain layout of a table made by the module, no template. At most 2000 rows, because a longer PDF is of no use and slow.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ## Security
 
@@ -158,8 +158,19 @@ The module is released after step 3, with both formats.
 | 4    | PDF as a format of `list-export`, on the same converter                                                                                            |
 | 5    | The example app and the documentation, also for self-hosting                                                                                       |
 
-## Open questions
+## Answers
 
-1. [open] Does the module wait until documents work in the first real app? Recommendation: no for steps 1 and 2; step 3 after the job has worked there with a real template.
-2. [open] Who may upload templates by default? Recommendation: owner and admin (`documents.manage`), as for exports.
-3. [open] How long are documents kept? Recommendation: as long as the record; no automatic removal in the first version.
+Decided by the owner on 2027-01-01.
+
+1. Steps 1 and 2 start now. Step 3 comes after the job has worked in the first real app with a real template.
+2. The owner and the admin may upload templates by default (`documents.manage`).
+3. Documents are kept as long as the record. There is no automatic removal in the first version.
+
+## Later in the same module
+
+The overview of the sales modules (`docs/specs/2027-01-01-sales-modules-overview.md`) adds two needs, and `quotes` uses this module instead of an example app with offers:
+
+- a language of a template, so that a customer gets a document in their language;
+- a test that Polish letters come out right in the PDF.
+
+The logo and the colors of an organization are in its Word template, so they need no settings.
