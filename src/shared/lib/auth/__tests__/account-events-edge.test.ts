@@ -350,12 +350,14 @@ describe("eventsPlugin on /update-user", () => {
   });
 
   it("keeps the update when the emit fails and logs the user id without the name", async () => {
+    // WHY: a random user id can hold the letters of a short name, but never a space.
+    const name = "Anna Nowak";
     const boom = new Error("bus down");
     emitEvent.mockRejectedValueOnce(boom);
 
-    expect(await updateUser({ name: "Anna" })).toEqual({ status: true });
+    expect(await updateUser({ name })).toEqual({ status: true });
 
-    expect(db.user[0]?.name).toBe("Anna");
+    expect(db.user[0]?.name).toBe("Anna Nowak");
     expect(mockLogger.error.mock.calls).toEqual([
       [
         "Auth event failed",
@@ -367,7 +369,7 @@ describe("eventsPlugin on /update-user", () => {
         },
       ],
     ]);
-    expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain("Anna");
+    expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain(name);
   });
 });
 
