@@ -129,6 +129,7 @@ Seams:
 - `src/features/documents/gotenberg.ts`: `POST {GOTENBERG_URL}/forms/libreoffice/convert`, a fixed file name `document.docx`, 60 s, the answer at most 50 MB.
 - `env.ts`: `GOTENBERG_URL`, optional, `httpUrl()`. `TARGET_ENV=production` without it starts, and the log says once that there is no PDF.
 - `docker/documents.compose.yml`, `docker/documents.selfhost.compose.yml`: the image with its digest, `OUTBOUND_DENY: all`, `API_DISABLE: webhook,download-from`, a health check, a limit of memory. Self-hosting has no published port. Locally it listens only on `127.0.0.1`.
+- No way out of the container in `docker-compose.selfhost.yml`: the converter is only in the network `documents-converter` with `internal: true`; `app` and `worker` join it next to their default network. The fragments of a module carry only services today, so this task gives the generator a region for networks. Locally the app runs outside Docker and needs a published port, which an internal network does not give: there `OUTBOUND_DENY: all` and the check of T1 are the two guards, and the guide says so.
 - `ci/documents.integration-steps.yml`: the same image for the tests.
 
 ### Behaviors
@@ -140,12 +141,13 @@ Seams:
 5. The signal of the job → the request stops.
 6. The log has the status and the time, never the address, the name of a customer or a value.
 7. Against the real container: "Zażółć gęślą jaźń" → the same text in the PDF. A linked picture on a test server → no request comes.
+8. Self-hosting: from inside the container of the converter a connection to an outside address and to the database fails; the worker still gets a PDF from it. Without the module the compose file has no such network.
 
 ### Mutations to kill
 
-400 treated as unavailable; no limit of the answer; no check of `%PDF-`.
+400 treated as unavailable; no limit of the answer; no check of `%PDF-`; `internal: true` left out.
 
-Gates: `npm run verify`, `npm run test:integration` with the container.
+Gates: `npm run verify`, `npm run test:integration` with the container, and behavior 8 run once on the self-hosted stack, with its output in the pull request.
 
 ## T3. Templates and versions in the database
 
@@ -214,6 +216,7 @@ Seams, exported from `api.ts`:
 
 - `requestDocument(tx, context, { kind, recordId, reason, templateId?, language? }): Promise<{ id: string; number: number }>`: calls `load`, then saves a row with the values, the language and the version of the template, and a job, all in the transaction of the caller.
 - `readDocumentFor({ kind, recordId, documentId, format })`: for a page that checks a person in another way, such as a share link. It works only inside the scope of an organization and checks that the document belongs to this record. It does not call `mayRead`; the caller answers for the access.
+- `answerDocumentPreview(context, { kind, templateId?, fileName, values }): Promise<Response>`: the preview of a draft, for a route of the feature that owns the record. It fills the current version of the template in this request and answers a DOCX. It does not touch `Document`, the storage or the jobs, and does not check the access to the record: the route of the feature does.
 - `retryDocumentCommand({ id })`: who may read the record and has the permission of the kind.
 - `GET /api/documents/[id]/[format]`; `<DocumentList kind recordId />`.
 - Job `documents.make`, two steps: DOCX, then PDF. Event `documents.document-ready`.
@@ -232,10 +235,11 @@ Seams, exported from `api.ts`:
 9. The name of the file: `OF-12-2027.pdf` from the number and the kind; letters outside ASCII in `filename*`.
 10. The list refreshes by itself while something is "In preparation", and stops when everything is finished.
 11. `readDocumentFor` with a document of another record → `null`.
+12. A preview → a DOCX with the values of now and the file name that the feature gave with the mark of a draft ("Szkic oferty …"); no row, no upload, no job, no audit entry of a download; `Cache-Control: private, no-store`. No template → 404. A template that cannot be filled → 422 with a text.
 
 ### Mutations to kill
 
-`mayRead` left out; the audit entry after the file; the PDF made again when only the DOCX was missing; `load` called in the job; `values` left after the DOCX is ready; `recordId` left out in `readDocumentFor`.
+`mayRead` left out; the audit entry after the file; the PDF made again when only the DOCX was missing; `load` called in the job; `values` left after the DOCX is ready; `recordId` left out in `readDocumentFor`; a preview that saves a row or a file.
 
 Gates: as in T3, `gato-security-review`, screenshots, the worker build.
 
