@@ -78,6 +78,13 @@ export function buildCompanyColumns(
       cell: ({ row }) => row.original.city ?? t("not-given"),
     },
     {
+      accessorKey: "groupName",
+      header: t("col-group"),
+      enableSorting: false,
+      meta: { ...LG_COLUMN },
+      cell: ({ row }) => row.original.groupName ?? t("not-given"),
+    },
+    {
       accessorKey: "ownerName",
       header: t("col-owner"),
       enableSorting: false,

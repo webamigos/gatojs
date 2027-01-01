@@ -13,6 +13,7 @@ import { COMPANY_FIELDS, changedCompanyFields } from "../company-changes";
 import { assertOwnerIsMember } from "../company-owner";
 import { companyScope } from "../company-scope";
 import { emailDomainOf } from "../email-domain";
+import { assertGroupExists } from "../references";
 
 const updateCompany = defineCommand({
   key: "contacts.update-company",
@@ -48,6 +49,9 @@ const updateCompany = defineCommand({
       }
       if (changedFields.includes("ownerId")) {
         await assertOwnerIsMember(tx, organizationId, fields.ownerId);
+      }
+      if (changedFields.includes("groupId")) {
+        await assertGroupExists(tx, context, fields.groupId);
       }
       const { email = saved.email, website = saved.website } = fields;
       const { count } = await tx.company.updateMany({

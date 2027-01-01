@@ -30,13 +30,14 @@ export async function getCompanyQuery(
       updatedAt: true,
       archivedAt: true,
       owner: { select: { id: true, name: true } },
+      group: { select: { id: true, name: true } },
       duplicateOfId: true,
     },
   });
   if (found === null) {
     return null;
   }
-  const { updatedAt, owner, duplicateOfId, ...company } = found;
+  const { updatedAt, owner, group, duplicateOfId, ...company } = found;
   return {
     ...company,
     duplicateOf:
@@ -48,5 +49,6 @@ export async function getCompanyQuery(
           }),
     version: recordVersion(updatedAt),
     owner: owner && { value: owner.id, label: owner.name },
+    group: group && { value: group.id, label: group.name },
   };
 }

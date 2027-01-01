@@ -12,6 +12,7 @@ export interface CompanyFields {
   phone: string | null;
   website: string | null;
   ownerId: string | null;
+  groupId: string | null;
 }
 
 export interface CompanyRow {
@@ -19,6 +20,7 @@ export interface CompanyRow {
   name: string;
   identifierValue: string | null;
   city: string | null;
+  groupName: string | null;
   ownerName: string | null;
 }
 
@@ -26,6 +28,7 @@ export interface CompanyDetails extends CompanyFields {
   id: string;
   version: string;
   owner: SelectOption | null;
+  group: SelectOption | null;
   archivedAt: Date | null;
   duplicateOf: { id: string; name: string } | null;
 }

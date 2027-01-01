@@ -14,6 +14,7 @@ export interface CompanyListFilters extends ListParams<
 > {
   archived: boolean;
   ownerId: string | undefined;
+  groupId: string | undefined;
 }
 
 export function readCompanyListFilters(input: unknown): CompanyListFilters {
@@ -24,5 +25,6 @@ export function readCompanyListFilters(input: unknown): CompanyListFilters {
     }),
     archived: readArchivedFilter(input),
     ownerId: valueOrUndefined(idSchema, toRecord(input).ownerId),
+    groupId: valueOrUndefined(idSchema, toRecord(input).groupId),
   };
 }

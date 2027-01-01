@@ -7,6 +7,7 @@ import type { OperationResult } from "@/shared/types/common";
 import { createCompanySchema } from "../../contracts/company.schemas";
 import { assertOwnerIsMember } from "../company-owner";
 import { emailDomainOf } from "../email-domain";
+import { assertGroupExists } from "../references";
 
 const createCompany = defineCommand({
   key: "contacts.create-company",
@@ -25,6 +26,7 @@ const createCompany = defineCommand({
   ): Promise<OperationResult<{ id: string }>> =>
     prisma.$transaction(async (tx) => {
       await assertOwnerIsMember(tx, organizationId, fields.ownerId);
+      await assertGroupExists(tx, { organizationId }, fields.groupId);
       const { email = null, website = null } = fields;
       const { id } = await tx.company.create({
         data: {

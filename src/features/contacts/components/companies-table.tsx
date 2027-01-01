@@ -22,15 +22,16 @@ interface CompaniesTableProps {
   result: PaginatedResult<CompanyRow>;
   filters: CompanyListFilters;
   owners: readonly SelectOption[];
+  groups: readonly SelectOption[];
   canEdit: boolean;
   canArchive: boolean;
 }
 
 function emptyTextKey(
-  { archived, search, ownerId }: CompanyListFilters,
+  { archived, search, ownerId, groupId }: CompanyListFilters,
   canEdit: boolean,
 ) {
-  if (search !== undefined || ownerId !== undefined) {
+  if ([search, ownerId, groupId].some((filter) => filter !== undefined)) {
     return "companies-none-found";
   }
   if (archived) {
@@ -43,11 +44,12 @@ export function CompaniesTable({
   result,
   filters,
   owners,
+  groups,
   canEdit,
   canArchive,
 }: CompaniesTableProps) {
   const t = useTranslations("contacts");
-  const { archived, search, ownerId } = filters;
+  const { archived, search, ownerId, groupId } = filters;
   const { update, setFilter, isPending } = useListUrlParams(
     "/contacts/companies",
   );
@@ -67,6 +69,16 @@ export function CompaniesTable({
           value={search}
           update={update}
         />
+        {groups.length > 0 && (
+          <SearchableSelect
+            aria-label={t("filter-group")}
+            placeholder={t("filter-group-all")}
+            value={groupId ?? null}
+            onChange={(next) => setFilter("groupId", next ?? undefined)}
+            options={groups}
+            className="w-full sm:w-56"
+          />
+        )}
         <SearchableSelect
           aria-label={t("filter-owner")}
           placeholder={t("filter-owner-all")}

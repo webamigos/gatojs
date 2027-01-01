@@ -2,37 +2,20 @@ import { z } from "zod";
 import { archiveInputSchema } from "@/shared/lib/archive/archive.schemas";
 import { recordVersionSchema } from "@/shared/lib/commands/record-version";
 import { idSchema } from "@/shared/lib/ids";
+import {
+  contactEmailSchema,
+  contactText,
+  emptyToNull,
+  optionalContactText,
+} from "./contact-text";
 import { readWebsite } from "./website";
 
 export const OTHER_IDENTIFIER = "other";
 
 const NAME_MAX = 200;
-const EMAIL_MAX = 254;
 const WEBSITE_MAX = 300;
 
-// WHY: Postgres refuses a text with a null character, so the save would fail without a reason.
-function text(max: number) {
-  return z
-    .string()
-    .trim()
-    .max(max)
-    .refine((value) => !value.includes("\u0000"));
-}
-
-function emptyToNull(value: string): string | null {
-  return value === "" ? null : value;
-}
-
-function optionalText(max: number) {
-  return text(max).transform(emptyToNull).nullable().optional();
-}
-
-const emailSchema = text(EMAIL_MAX)
-  .toLowerCase()
-  .refine((value) => value === "" || z.email().safeParse(value).success)
-  .transform(emptyToNull);
-
-const websiteSchema = text(WEBSITE_MAX).transform((typed, context) => {
+const websiteSchema = contactText(WEBSITE_MAX).transform((typed, context) => {
   if (typed === "") {
     return null;
   }
@@ -51,14 +34,15 @@ const countrySchema = z
 const companyFields = {
   country: countrySchema.nullable().optional(),
   identifierType: z.literal(OTHER_IDENTIFIER).nullable().optional(),
-  identifierValue: optionalText(50),
-  street: optionalText(200),
-  postalCode: optionalText(20),
-  city: optionalText(100),
-  email: emailSchema.nullable().optional(),
-  phone: optionalText(40),
+  identifierValue: optionalContactText(50).optional(),
+  street: optionalContactText(200).optional(),
+  postalCode: optionalContactText(20).optional(),
+  city: optionalContactText(100).optional(),
+  email: contactEmailSchema.optional(),
+  phone: optionalContactText(40).optional(),
   website: websiteSchema.nullable().optional(),
   ownerId: idSchema.nullable().optional(),
+  groupId: idSchema.nullable().optional(),
 };
 
 interface IdentifierPair {
@@ -78,7 +62,7 @@ function isWholePair({
 }
 
 const PAIR_RULE = { path: ["identifierValue"] };
-const nameSchema = text(NAME_MAX).min(1);
+const nameSchema = contactText(NAME_MAX).min(1);
 
 export const createCompanySchema = z
   .object({ name: nameSchema, ...companyFields })

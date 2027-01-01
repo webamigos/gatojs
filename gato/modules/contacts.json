@@ -1,7 +1,7 @@
 {
   "name": "contacts",
-  "version": "0.1.0",
-  "description": "Companies and people of an organization, with the history of contact",
+  "version": "0.2.0",
+  "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
   "requiresCore": ">=0.129.0",
   "requires": [],
   "files": [
@@ -14,9 +14,26 @@
   "devDependencies": {},
   "env": [],
   "schemaRelations": [
-    { "model": "Organization", "field": "contactCompanies Company[]" },
-    { "model": "Organization", "field": "contactCompanyGroups CompanyGroup[]" },
-    { "model": "User", "field": "ownedCompanies Company[]" }
+    {
+      "model": "Organization",
+      "field": "contactCompanies Company[]"
+    },
+    {
+      "model": "Organization",
+      "field": "contactCompanyGroups CompanyGroup[]"
+    },
+    {
+      "model": "Organization",
+      "field": "contactPeople Person[]"
+    },
+    {
+      "model": "Organization",
+      "field": "contactCompanyPeople CompanyPerson[]"
+    },
+    {
+      "model": "User",
+      "field": "ownedCompanies Company[]"
+    }
   ],
   "compose": null,
   "workspaces": []

@@ -1,30 +1,46 @@
 {
   "stability": "experimental",
-  "description": "Companies of an organization: a list, a page of a company, and a relation for the records of other modules",
+  "description": "Companies, people and groups of an organization: lists, pages, and relations for the records of other modules",
   "nav": {
     "contacts.companies": {
       "stability": "experimental",
       "description": "Companies link in the sidebar"
+    },
+    "contacts.people": {
+      "stability": "experimental",
+      "description": "People link in the sidebar"
     }
   },
   "slots": {
     "contacts.company.sections": {
       "stability": "experimental",
       "description": "Server sections on the page of a company, rendered with the company id, for example its quotes"
+    },
+    "contacts.person.sections": {
+      "stability": "experimental",
+      "description": "Server sections on the page of a person, rendered with the person id"
     }
   },
   "permissions": {
     "contacts.view": {
       "stability": "experimental",
-      "description": "See companies"
+      "description": "See companies, people and groups"
     },
     "contacts.edit": {
       "stability": "experimental",
-      "description": "Add and change companies"
+      "description": "Add and change companies and people"
     },
     "contacts.archive": {
       "stability": "experimental",
-      "description": "Archive and restore a company"
+      "description": "Archive and restore a company or a person"
+    },
+    "contacts.manage": {
+      "stability": "experimental",
+      "description": "Add, change and delete groups of companies"
+    },
+    "contacts.erase": {
+      "stability": "experimental",
+      "description": "Remove the personal data of a person for good"
     }
   },
   "events": {
@@ -43,6 +59,42 @@
     "contacts.company-restored": {
       "stability": "experimental",
       "description": "A company was restored from the archive"
+    },
+    "contacts.person-created": {
+      "stability": "experimental",
+      "description": "A person was added"
+    },
+    "contacts.person-updated": {
+      "stability": "experimental",
+      "description": "A person was changed, with the names of the changed fields and without their values"
+    },
+    "contacts.person-archived": {
+      "stability": "experimental",
+      "description": "A person was archived"
+    },
+    "contacts.person-restored": {
+      "stability": "experimental",
+      "description": "A person was restored from the archive"
+    },
+    "contacts.person-linked": {
+      "stability": "experimental",
+      "description": "A person was linked to a company, or the job title or the main person of the company changed"
+    },
+    "contacts.person-unlinked": {
+      "stability": "experimental",
+      "description": "A person is no longer linked to a company"
+    },
+    "contacts.person-erased": {
+      "stability": "experimental",
+      "description": "The personal data of a person was removed for good. Remove your copies of it"
+    },
+    "contacts.group-saved": {
+      "stability": "experimental",
+      "description": "A group of companies was added or renamed"
+    },
+    "contacts.group-deleted": {
+      "stability": "experimental",
+      "description": "A group of companies was deleted"
     }
   },
   "commands": {
@@ -61,6 +113,46 @@
     "contacts.restore-company": {
       "stability": "experimental",
       "description": "Restore a company from the archive"
+    },
+    "contacts.create-person": {
+      "stability": "experimental",
+      "description": "Add a person, also linked to a company"
+    },
+    "contacts.update-person": {
+      "stability": "experimental",
+      "description": "Change a person that nobody changed in the meantime"
+    },
+    "contacts.archive-person": {
+      "stability": "experimental",
+      "description": "Archive a person"
+    },
+    "contacts.restore-person": {
+      "stability": "experimental",
+      "description": "Restore a person from the archive"
+    },
+    "contacts.erase-person": {
+      "stability": "experimental",
+      "description": "Remove the personal data of a person for good"
+    },
+    "contacts.link-person": {
+      "stability": "experimental",
+      "description": "Link a person to a company, or change the job title"
+    },
+    "contacts.unlink-person": {
+      "stability": "experimental",
+      "description": "Remove the link of a person to a company"
+    },
+    "contacts.set-primary-person": {
+      "stability": "experimental",
+      "description": "Choose the main person of a company, or none"
+    },
+    "contacts.save-group": {
+      "stability": "experimental",
+      "description": "Add or rename a group of companies"
+    },
+    "contacts.delete-group": {
+      "stability": "experimental",
+      "description": "Delete a group that no company uses"
     }
   }
 }
