@@ -156,6 +156,18 @@ describe("the fields of a new company", () => {
   );
 
   it.each([
+    ["is no web address", "javascript:alert(1)"],
+    ["is too long with the added https", `example.com/${"x".repeat(281)}`],
+  ])("show a website that %s at its field", (_reason, website) => {
+    expect(
+      created({ website }).error?.issues.map(({ code, path }) => ({
+        code,
+        path,
+      })),
+    ).toEqual([{ code: "custom", path: ["website"] }]);
+  });
+
+  it.each([
     ["name", "a\u0000b"],
     ["street", "a\u0000b"],
     ["postalCode", "a\u0000b"],

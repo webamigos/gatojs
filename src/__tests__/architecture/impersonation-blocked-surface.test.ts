@@ -152,6 +152,22 @@ const UNFLAGGED_COMMANDS = new Map([
     "workflows.set-waiting-mail",
     "a personal setting, like account.update-name; the event names the administrator",
   ],
+  [
+    "contacts.archive-company",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.create-company",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.restore-company",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.update-company",
+    "business data of the organization, not account control",
+  ],
 ]);
 
 interface FoundCommand {

@@ -109,6 +109,39 @@ describe("a project that shows a member only own companies", () => {
     ).toEqual(NOT_FOUND);
   });
 
+  it("leaves out the better company of somebody else", async () => {
+    const duplicate = await seedCompany(world.orgA, "Duplicate", {
+      ownerId: world.marek.id,
+      archivedAt: SAVED_AT,
+      duplicateOfId: ofOlga,
+    });
+
+    expect(await getCompanyQuery(duplicate)).toMatchObject({
+      name: "Duplicate",
+      duplicateOf: null,
+    });
+
+    await signInAs(world.olga, world.orgA);
+
+    expect(await getCompanyQuery(duplicate)).toMatchObject({
+      name: "Duplicate",
+      duplicateOf: { id: ofOlga, name: "Of Olga" },
+    });
+  });
+
+  it("names the better company that is also own", async () => {
+    const duplicate = await seedCompany(world.orgA, "Duplicate", {
+      ownerId: world.marek.id,
+      archivedAt: SAVED_AT,
+      duplicateOfId: own,
+    });
+
+    expect(await getCompanyQuery(duplicate)).toMatchObject({
+      name: "Duplicate",
+      duplicateOf: { id: own, name: "Own" },
+    });
+  });
+
   it("shows an owner of the organization every company", async () => {
     await signInAs(world.olga, world.orgA);
 

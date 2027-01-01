@@ -12,6 +12,8 @@ describe("the address of a website", () => {
     ["HTTPS://Example.com", "HTTPS://Example.com"],
     ["http://example.com:8080/", "http://example.com:8080/"],
     ["żółw.pl", "https://żółw.pl"],
+    ["https://medium.com/@acme", "https://medium.com/@acme"],
+    ["example.com/?u=https://a.b", "https://example.com/?u=https://a.b"],
   ])("reads %s as %s", (typed, website) => {
     expect(readWebsite(typed)).toBe(website);
   });

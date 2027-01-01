@@ -5,6 +5,7 @@ import { extensionPoints } from "@/extension-points.generated";
 import { modules } from "@/modules.data.generated";
 import { events } from "../events";
 import contactsModule from "../module";
+import { slotDefinitions } from "../slots";
 
 function readMessages(locale: string): Record<string, unknown> {
   return JSON.parse(
@@ -79,6 +80,12 @@ describe("the contacts module", () => {
         },
       ],
     });
+  });
+
+  it("has one server slot, for the sections on the page of a company", () => {
+    expect(slotDefinitions).toEqual([
+      { id: "contacts.company.sections", kind: "server" },
+    ]);
   });
 
   it("is in the catalog of extension points", () => {
