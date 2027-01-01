@@ -37,10 +37,10 @@ Seams, in `src/features/share-links/`:
 
 - `services/token.ts`: `createToken(organizationId): { token: string; tokenHash: string }`, `readToken(text): { organizationId: string; tokenHash: string } | null`. Pure, apart from the random bytes.
 - `define-share-target.ts`, `registry.ts`: two targets with one key, or a key that does not start with the name of its feature → an error at the start.
-- `services/create-share-link.ts`, `services/delete-share-links.ts`, `services/with-share-link.ts`, exported from `api.ts` as in the spec.
+- `services/create-share-link.ts`, `services/delete-share-links.ts`, `services/revoke-share-links.ts`, `services/with-share-link.ts`, exported from `api.ts` as in the spec.
 - `prisma/schema/share-links.prisma`: both models.
 
-Behaviors: criteria 1 to 5, 8, 10, 12 to 14, 16. And:
+Behaviors: criteria 1 to 5, 8, 10, 12 to 14, 16, 18. And:
 
 1. For any uuid: `readToken(createToken(id).token)` gives this id. The first 22 characters of the nil uuid are 22 times `A`.
 2. A token with `+`, `/`, `=` or a letter outside ASCII → `null`, without a query.
@@ -56,9 +56,9 @@ Gate: `gato-security-review`.
 
 Versions: core patch.
 
-Seams: `withShareLink` among the guards of `src/__tests__/server-entrypoints-guard.test.ts`; `src/__tests__/architecture/public-pages-use-share-link.test.ts`.
+Seams: `src/__tests__/architecture/public-pages-use-share-link.test.ts`. `withShareLink` is **not** added to the guards of `src/__tests__/server-entrypoints-guard.test.ts`: that test accepts the first guard it finds and does not look at what the guard protects. An action or a query for a link is accepted there only when the new test checks it.
 
-Behaviors: criterion 17. And: a server action that calls Prisma before `withShareLink` → fails. A page under `(shared)` without any data → passes. A page that reads through an imported query → fails, with the name of the query.
+Behaviors: criterion 17. And: a server action that calls Prisma before or after `withShareLink`, also after it ignored `closed` → fails. A page under `(shared)` without any data → passes. A page that reads through an imported query → fails, with the name of the query.
 
 ## T3. Openings
 
