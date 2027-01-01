@@ -115,7 +115,7 @@ Gates: `npm run verify`, mutation tests of the changed files, `gato-code-review`
 
 ## T2. The module: registry, route and change log
 
-**Branch:** `feat/list-export-route` · Depends on: T1 · Status: todo
+**Branch:** `feat/list-export-route` · Depends on: T1 · Status: done
 
 Versions: `list-export` 0.2.0, `gato-cli` minor, `create-gato-app` patch.
 
@@ -159,7 +159,7 @@ Gates: as in T1, `npm run test:integration`, `gato-security-review`.
 
 ## T3. The button
 
-**Branch:** `feat/list-export-button` · Depends on: T2 · Status: todo
+**Branch:** `feat/list-export-button` · Depends on: T2 · Status: done
 
 Versions: `list-export` 0.3.0.
 
@@ -167,7 +167,41 @@ Versions: `list-export` 0.3.0.
 
 The formats are a setting of the definition, `formats: ["xlsx", "csv"]` in `defineListExport`: the order is the order in the menu, without it both are there, and an empty or repeated one is refused. T2 adds the field, because the route has to refuse a format that is not on the list. "PDF" becomes the third format when the module `documents` exists; the menu and the address do not change then.
 
-Behaviors: written before the task starts, with the result of T2. A proof: a project from `create-gato-app` with an own module, `list-exports.ts` and the button; the file is downloaded in a browser test.
+Seams:
+
+- `src/features/list-export/services/may-export.ts`: `mayExport(definition: ListExport<unknown>): Promise<boolean>` (the module of the list is open to the person and the permission is there). The route and the button both use it.
+- `src/features/list-export/components/list-export-button.tsx`: `ListExportButton({ exportKey }: { exportKey: string }): Promise<ReactNode>`, a server component.
+- `src/features/list-export/components/list-export-menu.tsx`: `ListExportMenu({ exportKey, formats }: { exportKey: string; formats: readonly ExportFormat[] })`, a client component.
+- `src/features/list-export/download.ts`: `fileNameOf(contentDisposition: string | null): string` and `saveFile(file: Blob, name: string): void`.
+
+### Behaviors
+
+1. The person has no permission, or the module of the list is closed to them, or `list-export` is turned off → the button renders nothing.
+2. The person may export → the menu gets the formats of the definition in their order.
+3. A key that no export has → `ListExportError` "There is no export customers.nothing" (a mistake of the developer, not a missing right).
+4. Formats `xlsx` and `csv` → a button "Export" that opens a menu with "Excel (.xlsx)" and "CSV (.csv)" in the order of the formats. Only `csv` → a button "Export" without a menu, which downloads at once.
+5. The address `?search=alf&status=new&status=old&page=3&pageSize=50&sortBy=name`, language `en`, choice CSV on `customers.list` → one request to `/api/list-exports/customers.list` with `search=alf`, `status=new`, `status=old`, `sortBy=name`, `format=csv`, `locale=en`, without `page` and `pageSize`. A `format` or `locale` that is already in the address does not count.
+6. The answer 200 with `attachment; filename="platnosci-2026-12-31.csv"; filename*=UTF-8''platnosci-2026-12-31.csv` → the file is saved with this name, and the address of the blob is freed.
+7. `fileNameOf`: `filename*=UTF-8''%D0%B7-2026-12-31.csv` → `з-2026-12-31.csv`; without a header, or with a broken encoding → `export`.
+8. While the file is made, the button is busy and a second click sends nothing. The focus stays on the button.
+9. The answer 422 `{ error: "…", code: "list-export.too-many-rows" }` → a toast with this `error`. An answer without `code` (401, 404, a page of a proxy), and no network → a toast "The file was not made. Try again.". The button works again.
+10. The answer 200 without `Content-Disposition`, such as the page of a proxy or a sign-in page → nothing is saved, and the toast "The file was not made. Try again.".
+
+### Texts
+
+| Key           | en            | pl            |
+| ------------- | ------------- | ------------- |
+| `export`      | Export        | Eksportuj     |
+| `format-xlsx` | Excel (.xlsx) | Excel (.xlsx) |
+| `format-csv`  | CSV (.csv)    | CSV (.csv)    |
+
+### Mutations to kill
+
+- `mayExport` left out in the button → behavior 1.
+- `page` sent with the filters → behavior 5.
+- The text of an answer without a code shown to the person → behavior 9.
+
+A proof: a project from `create-gato-app` with an own module, `list-exports.ts` and the button; the file is downloaded in a browser.
 
 Gates: as in T1, `gato-ui-screenshots`.
 

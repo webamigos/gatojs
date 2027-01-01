@@ -2,6 +2,9 @@
   "audit-downloaded": "Lista wyeksportowana do pliku",
   "yes": "Tak",
   "no": "Nie",
+  "export": "Eksportuj",
+  "format-xlsx": "Excel (.xlsx)",
+  "format-csv": "CSV (.csv)",
   "errors": {
     "too-many-rows": "Lista ma więcej niż {maxRows, number} wierszy. Zawęź ją filtrami.",
     "failed": "Nie udało się przygotować pliku. Spróbuj ponownie.",

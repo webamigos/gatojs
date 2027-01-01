@@ -6,10 +6,9 @@ import {
 } from "@/features/list-export/contracts/export-request";
 import { findListExport } from "@/features/list-export/registry";
 import { exportList } from "@/features/list-export/services/export-list";
+import { mayExport } from "@/features/list-export/services/may-export";
 import { readOrgContextForApi } from "@/shared/lib/auth/api-org-context";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
-import { checkModuleAccess } from "@/shared/lib/auth/require-module-access";
-import { checkPermission } from "@/shared/lib/auth/require-permission";
 import type { ListExport } from "@/shared/lib/list/list-export";
 import { logger } from "@/shared/lib/logger";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
@@ -48,16 +47,6 @@ async function problem(
   return Response.json(
     { error: t(`errors.${name}`, { maxRows }), code: `list-export.${name}` },
     { status: PROBLEM_STATUS[name], headers },
-  );
-}
-
-async function mayExport({
-  source,
-  permission,
-}: ListExport<unknown>): Promise<boolean> {
-  return (
-    (await checkModuleAccess(source.module)) !== null &&
-    (await checkPermission(permission)) !== null
   );
 }
 
