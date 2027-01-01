@@ -4,6 +4,10 @@ export const APP_STATES = ["on", "off-for-everybody"] as const;
 
 export type AppState = (typeof APP_STATES)[number];
 
+export function isAppState(state: string): state is AppState {
+  return APP_STATES.some((known) => known === state);
+}
+
 export interface SavedValue {
   app: AppState | undefined;
   organization: boolean | undefined;

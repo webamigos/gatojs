@@ -1,4 +1,4 @@
-import { APP_STATES, type AppState } from "../effective-value";
+import { isAppState, type AppState } from "../effective-value";
 
 const FRESH_FOR_MS = 10_000;
 const KNOWN_FOR_MS = 5 * 60_000;
@@ -30,10 +30,6 @@ export function areKnown(
   values: ReadonlyMap<string, unknown> | undefined,
 ): boolean {
   return values !== unknownValues;
-}
-
-function isAppState(state: string): state is AppState {
-  return APP_STATES.some((known) => known === state);
 }
 
 function remember<Value>(

@@ -1,4 +1,24 @@
 {
   "stability": "experimental",
-  "description": "Feature flags: turn a part of the app on for one organization or for all, without a deployment"
+  "description": "Feature flags: turn a part of the app on for one organization or for all, without a deployment",
+  "events": {
+    "feature-flags.changed": {
+      "stability": "experimental",
+      "description": "An admin changed the saved value of a flag, for the whole app or for one organization, or removed the values of a flag that left the code"
+    }
+  },
+  "commands": {
+    "feature-flags.set-app-value": {
+      "stability": "experimental",
+      "description": "Set a flag for the whole app: default, on, or off for everybody; global admins only, audited"
+    },
+    "feature-flags.set-organization-value": {
+      "stability": "experimental",
+      "description": "Set a flag for one organization: default, on or off; global admins only, audited"
+    },
+    "feature-flags.remove-flag-values": {
+      "stability": "experimental",
+      "description": "Remove the saved values of a flag that is no longer in the code; global admins only, audited"
+    }
+  }
 }

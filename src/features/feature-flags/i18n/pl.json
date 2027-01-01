@@ -1,0 +1,10 @@
+{
+  "audit-changed": "Zmieniono flagę funkcji",
+  "errors": {
+    "unknown-flag": "Tej flagi nie ma w kodzie",
+    "note-required": "Podaj powód wyłączenia dla wszystkich",
+    "organization-missing": "Nie ma takiej organizacji",
+    "still-in-code": "Ta flaga jest w kodzie",
+    "change-failed": "Nie udało się zmienić flagi"
+  }
+}

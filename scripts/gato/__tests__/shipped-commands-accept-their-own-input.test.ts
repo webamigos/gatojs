@@ -48,6 +48,36 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
   },
   "api-keys.revoke": { input: { id: ID }, output: { id: ID } },
   "api-keys.delete": { input: { id: ID }, output: { id: ID } },
+  "feature-flags.set-app-value": {
+    input: {
+      key: "projects.ai-summary",
+      state: "off-for-everybody",
+      note: " costs too much ",
+    },
+    output: {
+      key: "projects.ai-summary",
+      state: "off-for-everybody",
+      note: "costs too much",
+    },
+  },
+  "feature-flags.set-organization-value": {
+    input: {
+      key: "projects.ai-summary",
+      targetOrganizationId: UPPER_ID,
+      value: "on",
+      note: " pilot ",
+    },
+    output: {
+      key: "projects.ai-summary",
+      targetOrganizationId: ID,
+      value: "on",
+      note: "pilot",
+    },
+  },
+  "feature-flags.remove-flag-values": {
+    input: { key: "projects.old-export" },
+    output: { key: "projects.old-export" },
+  },
   "jobs.retry": {
     input: { job: "mail.send", jobId: "42" },
     output: { job: "mail.send", jobId: "42" },

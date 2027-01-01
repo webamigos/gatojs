@@ -58,7 +58,7 @@ Namespace `feature-flags`, in `src/features/feature-flags/i18n/{en,pl}.json`.
 
 ## T1. Definition, tables and the question
 
-**Branch:** `feat/feature-flags` · Depends on: none · Status: todo
+**Branch:** `feat/feature-flags` · Depends on: none · Status: done
 
 Versions: new module `feature-flags` 0.1.0; `gato-cli` minor (it registers `flags.ts`); core gets `request-memo.ts`.
 
@@ -125,22 +125,28 @@ Gates: `npm run verify`; `npm run test:integration` for the new files; `gato-cod
 
 ## T2. Commands and audit
 
-**Branch:** `feat/feature-flags-commands` · Depends on: T1 · Status: todo
+**Branch:** `feat/feature-flags-commands` · Depends on: T1 · Status: done
 
 Versions: `feature-flags` 0.2.0.
 
 Seams, in `src/features/feature-flags/services/commands/`:
 
 - `set-app-value-command.ts`: `setAppValueCommand(input, confirmation?)`, input `{ key, state: "default" | "on" | "off-for-everybody", note? }`.
-- `set-organization-value-command.ts`: `setOrganizationValueCommand(input, confirmation?)`, input `{ key, organizationId, value: "default" | "on" | "off", note? }`. The write goes through `runForOrganization`.
+- `set-organization-value-command.ts`: `setOrganizationValueCommand(input, confirmation?)`, input `{ key, targetOrganizationId, value: "default" | "on" | "off", note? }`. The field is not called `organizationId`, because a command refuses that name when it is not the active organization. The write goes through `runForOrganization`.
 - `remove-flag-values-command.ts`: `removeFlagValuesCommand(input, confirmation?)`, input `{ key }`, only for a key that is not in the code.
 - All: `access: "global-admin"`, `blockedWhenImpersonating: true`, event `feature-flags.changed` with `{ key, targetOrganizationId: string | null, previous, next }` in the same transaction, audit `feature-flag.changed` with the old and the new value and the note, then the memory of this process is cleared.
+- An unknown field in the input is refused with `core.invalid-input`. `default` without a saved value changes nothing. A saved state that this version does not know counts as no value. A note sent with `default` is not saved, because the row goes away.
+- Result: `OperationResult<{ key: string }>`. A note is trimmed; an empty one is saved as `null`; at most 500 characters.
+- Errors: `src/features/feature-flags/contracts/error-codes.ts`, `FEATURE_FLAGS_ERROR_CODES`. Failure code of all: `feature-flags.change-failed`.
+- Audit: `entityType: "feature-flag"`, `entityId` is the key. Whole app: `{ state, note }`, in the active organization of the admin. One organization: `{ value, note }`, in that organization. No value is `{ state: "default", note: null }`. Removal of old values: `{ state, note, organizations: <number of rows> }` → `null`.
+- Event: `previous` and `next` are the same words as in the input (`"default"`, `"on"`, `"off"`, `"off-for-everybody"`). Removal: `next: "removed"`, `previous` is the state of the app. The event belongs to the active organization of the admin, and it does not go out as a webhook.
+- Two changes of one key wait for each other: an advisory lock on the key in the transaction, inside `withoutTenantScope`.
 
 ### Behaviors
 
 1. `on` for the whole app → the table has one row, the next `isFlagEnabled` in this process is `true` at once, one audit entry, one event.
 2. `default` → the row is gone; the entry has `on` → `default`.
-3. The same state again with the same note → success, no write, no entry, no event.
+3. The same state again with the same note → success, no write, no entry, no event. The same state with another note → the note is saved, one entry, one event.
 4. `off-for-everybody` without a note, or with spaces only → `feature-flags.note-required`; nothing is saved.
 5. A note of 501 characters → `core.invalid-input`.
 6. A key that is not in the code → `feature-flags.unknown-flag`.
@@ -202,7 +208,7 @@ Versions: `feature-flags` 0.4.0; `gato-cli` minor.
 Seams:
 
 - `packages/gato-cli/src/doctor/flags.ts`: `flagsDoctorLines({ today, files })`. It reads `flags.ts` as text, as `declaresSchedules` does. A date that is not a literal is skipped and named.
-- `src/features/feature-flags/devtools.ts`: a tab with the questions of a request: key, organization, answer, and where it came from.
+- `src/features/feature-flags/devtools.ts`: the tab "Flags" with two parts. All flags of the code, for the active organization: key, value, where the value came from, `removeBy`. Under it the questions of the chosen request: key, organization, answer, and where it came from. A link leads to the page of T3, where the value is changed: the console itself changes nothing, so each change has its permission check and its entry in the change log.
 - `AGENTS.md` (Task Router row), skill `gato-extend`, pages in gatojs-docs, a release note.
 
 ### Behaviors
@@ -210,9 +216,13 @@ Seams:
 1. `removeBy: "2026-12-30"`, today `2026-12-31` → a warning with the file, the key and the date; the exit code stays 0.
 2. `permanent` → no line. The module is not installed → no line.
 3. The tab in production → absent, as every tab.
+4. A flag that no request asked about → it is in the list with its value and source. A flag that is off for everybody → off, and that as the source. A flag with a value of the organization → that value, and "organization" as the source; without one → the value of the application, then the default from the code.
+5. One request asks twice about the same flag → two entries with the same answer. A question outside a request (a job) → the organization of the job.
+6. Another organization becomes active → the list shows its values, not the ones of the previous organization.
 
 ### Mutations to kill
 
 - A warning that changes the exit code → behavior 1.
+- The source of a value always "code" → behavior 4.
 
 Gates: as in T1.
