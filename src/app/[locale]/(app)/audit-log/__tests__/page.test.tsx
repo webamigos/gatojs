@@ -29,6 +29,8 @@ vi.mock("next-intl/server", () => ({
     },
   ),
 }));
+vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
+vi.mock("@/shared/components/slot", () => ({ Slot: () => null }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
 }));

@@ -2,14 +2,43 @@ import { describe, expect, it } from "vitest";
 import {
   ListExportError,
   type ExportColumn,
+  type ExportTexts,
 } from "@/shared/lib/list/list-export";
-import { exportCells, type Cell } from "../export-cells";
+import { exportCells, type Cell, type CellTexts } from "../export-cells";
 
-const POLISH = { timezone: "Europe/Warsaw", yes: "Tak", no: "Nie" };
+function textsOf(
+  locale: string,
+  messages: Record<string, string>,
+): ExportTexts {
+  return {
+    locale,
+    text: (key, values = {}) =>
+      (messages[key] ?? `no text ${key}`).replace("{role}", values.role ?? ""),
+  };
+}
+
+const POLISH: CellTexts = {
+  timezone: "Europe/Warsaw",
+  yes: "Tak",
+  no: "Nie",
+  texts: textsOf("pl", {
+    "audit-logs.action-member-invited": "Zaproszenie członka",
+    "organizations.role-unknown": "{role} (usunięta rola)",
+  }),
+};
+const ENGLISH: CellTexts = {
+  timezone: "UTC",
+  yes: "Yes",
+  no: "No",
+  texts: textsOf("en", {
+    "audit-logs.action-member-invited": "Member invited",
+    "organizations.role-unknown": "{role} (removed role)",
+  }),
+};
 
 function cellOf(
   column: ExportColumn<null>,
-  texts: { timezone: string; yes: string; no: string } = POLISH,
+  texts: CellTexts = POLISH,
 ): Cell | undefined {
   return exportCells([null], [column], texts)[0]?.[0];
 }
@@ -61,13 +90,11 @@ describe("yes and no", () => {
   });
 
   it("come from the given texts", () => {
-    const english = { timezone: "UTC", yes: "Yes", no: "No" };
-
     expect(
-      cellOf({ key: "paid", type: "yes-no", value: () => true }, english),
+      cellOf({ key: "paid", type: "yes-no", value: () => true }, ENGLISH),
     ).toEqual({ type: "text", value: "Yes" });
     expect(
-      cellOf({ key: "paid", type: "yes-no", value: () => false }, english),
+      cellOf({ key: "paid", type: "yes-no", value: () => false }, ENGLISH),
     ).toEqual({ type: "text", value: "No" });
   });
 });
@@ -89,6 +116,58 @@ describe("a text and a day", () => {
         { ...POLISH, timezone: "America/New_York" },
       ),
     ).toEqual({ type: "day", value: "2026-12-31" });
+  });
+});
+
+describe("a text that depends on the language", () => {
+  const action: ExportColumn<{ kind: string }> = {
+    key: "action",
+    type: "text",
+    value: (row, { text }) => text(`audit-logs.action-${row.kind}`),
+  };
+
+  it.each([
+    ["pl", POLISH, "Zaproszenie członka"],
+    ["en", ENGLISH, "Member invited"],
+  ])("is in %s for the texts of this language", (_locale, texts, value) => {
+    expect(exportCells([{ kind: "member-invited" }], [action], texts)).toEqual([
+      [{ type: "text", value }],
+    ]);
+  });
+
+  it("gets the values of a text and the language", () => {
+    expect(
+      cellOf(
+        {
+          key: "role",
+          type: "text",
+          value: (_row, { locale, text }) =>
+            `${locale}: ${text("organizations.role-unknown", { role: "treasurer" })}`,
+        },
+        ENGLISH,
+      ),
+    ).toEqual({ type: "text", value: "en: treasurer (removed role)" });
+  });
+
+  it("is an empty cell when the column gives nothing", () => {
+    expect(
+      cellOf({ key: "channel", type: "text", value: (_row, _texts) => null }),
+    ).toBeNull();
+  });
+
+  it("stands next to a column that reads only the row", () => {
+    expect(
+      exportCells(
+        [{ kind: "member-invited" }],
+        [action, { key: "code", type: "text", value: (row) => row.kind }],
+        POLISH,
+      ),
+    ).toEqual([
+      [
+        { type: "text", value: "Zaproszenie członka" },
+        { type: "text", value: "member-invited" },
+      ],
+    ]);
   });
 });
 
