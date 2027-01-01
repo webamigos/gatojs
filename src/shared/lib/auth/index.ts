@@ -44,6 +44,7 @@ import {
   sendVerificationEmailUnlessVerified,
   type SendCoreMail,
 } from "./email-verification";
+import { assertCreatedUserPasswordLength } from "./created-user-password";
 import { assertPasswordPathAllowed } from "./password-switch";
 import { USER_ROLES } from "./roles";
 import { resolveAuthSettings } from "@/shared/lib/modules/gato-config-auth";
@@ -346,6 +347,11 @@ export const auth = betterAuth({
         path: ctx.path,
         request: ctx.request,
         passwordEnabled: authSettings.passwordEnabled,
+      });
+      assertCreatedUserPasswordLength({
+        path: ctx.path,
+        body: ctx.body,
+        minLength: authSettings.passwordMinLength,
       });
       const invitationRequest = readInvitationRequest(ctx);
       await assertWellFormedIdsInRequestLocale(
