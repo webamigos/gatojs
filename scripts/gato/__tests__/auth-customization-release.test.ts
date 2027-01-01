@@ -15,8 +15,8 @@ const moduleVersions = (): Record<string, { version: string }> =>
   json(".gato/state.json").modules as Record<string, { version: string }>;
 
 describe("the versions of the auth customization release", () => {
-  it("has core at 0.127.2", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.127.2");
+  it("has core at 0.127.3", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.127.3");
   });
 
   it("has legal at 0.3.4 requiring core 0.91.2 or newer", () => {
@@ -29,15 +29,15 @@ describe("the versions of the auth customization release", () => {
     expect(json("packages/env/package.json").version).toBe("0.11.1");
   });
 
-  it("has gato-cli at 0.60.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.60.0");
+  it("has gato-cli at 0.61.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.61.0");
   });
 
-  it("has create-gato-app at 0.8.4 pinning gato-cli 0.60.0", () => {
+  it("has create-gato-app at 0.8.5 pinning gato-cli 0.61.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.8.4");
+    expect(creator.version).toBe("0.8.5");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.60.0",
+      "0.61.0",
     );
   });
 
@@ -48,7 +48,7 @@ describe("the versions of the auth customization release", () => {
 
   it("records core 0.125.0 and legal 0.3.4 in the repository's state", () => {
     const modules = moduleVersions();
-    expect(modules.core.version).toBe("0.127.2");
+    expect(modules.core.version).toBe("0.127.3");
     expect(modules.legal.version).toBe("0.3.4");
   });
 

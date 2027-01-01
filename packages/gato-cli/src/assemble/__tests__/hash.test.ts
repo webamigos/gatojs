@@ -2,7 +2,7 @@ import { test } from "@fast-check/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { REGION_FILES } from "../../generate/targets.js";
-import { fileHash, stripRegions } from "../hash.js";
+import { contentHash, fileHash, stripRegions } from "../hash.js";
 import { testConfig } from "./manifests.js";
 
 const lineArbitrary = fc
@@ -369,5 +369,42 @@ describe("fileHash", () => {
     expect(fileHash(".github/workflows/mutation.yml", a, testConfig)).not.toBe(
       fileHash(".github/workflows/mutation.yml", b, testConfig),
     );
+  });
+});
+
+describe("contentHash of a schema file", () => {
+  const withLines = (alpha: string, gamma: string): Buffer =>
+    Buffer.from(
+      `model Alpha {\n  id String @id\n  // gato:relations:start\n${alpha}  // gato:relations:end\n}\n\nmodel Gamma {\n  // gato:relations:start\n${gamma}  // gato:relations:end\n}\n`,
+    );
+
+  it.each([
+    ["empty regions", "", ""],
+    ["lines in the first region", "  betas Beta[]\n", ""],
+    ["lines in both regions", "  betas Beta[]\n", "  deals Deal[]\n"],
+  ])("is the same with %s", (_case, alpha, gamma) => {
+    expect(contentHash("prisma/schema/a.prisma", withLines(alpha, gamma))).toBe(
+      "cb3528fb5ddcb729ee94af1d2d9e110835623a9c34fb92338149d88f12739249",
+    );
+  });
+
+  it("counts a change outside of the region", () => {
+    expect(
+      contentHash(
+        "prisma/schema/a.prisma",
+        Buffer.from(`${withLines("", "").toString()}// mine\n`),
+      ),
+    ).not.toBe(
+      "cb3528fb5ddcb729ee94af1d2d9e110835623a9c34fb92338149d88f12739249",
+    );
+  });
+
+  it("of a file without a region is the hash of its bytes", () => {
+    expect(
+      contentHash(
+        "prisma/schema/a.prisma",
+        Buffer.from("model Alpha {\r\n  id String @id\r\n}\r\n"),
+      ),
+    ).toBe("2d6eb93035e9653dcc7994a49ad31c5d6b2ac92d6a1db015f6dee9273403c248");
   });
 });

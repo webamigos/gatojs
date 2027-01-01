@@ -201,6 +201,12 @@ export const REGION_FILES: string[] = regionTargets
   .map((target) => target.file)
   .sort(compareCodePoint);
 
+const SCHEMA_FILE = /^prisma\/schema\/[^/]+\.prisma$/;
+
+export function isRegionFile(path: string): boolean {
+  return REGION_FILES.includes(path) || SCHEMA_FILE.test(path);
+}
+
 export async function renderRegionTarget(
   target: RegionTarget,
   context: RegionContext,

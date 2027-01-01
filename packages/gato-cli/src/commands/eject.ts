@@ -2,7 +2,7 @@ import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { GENERATED_FILES, generate } from "../generate/index.js";
 import { registeredFeatures } from "../generate/registered-features.js";
-import { REGION_FILES } from "../generate/targets.js";
+import { isRegionFile } from "../generate/targets.js";
 import { resolveSource } from "../source/fetch.js";
 import { GATO_STATE_PATH, readState, writeState } from "../manifest/state.js";
 import type { GatoState } from "../manifest/schema.js";
@@ -45,7 +45,7 @@ async function gatoFilePath(
 
 function isReadByGenerate(path: string, state: GatoState): boolean {
   return (
-    REGION_FILES.includes(path) ||
+    isRegionFile(path) ||
     registeredFeatures(state).some(({ moduleFile }) => moduleFile === path)
   );
 }

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { SourceConfig } from "../source/config.js";
-import { REGION_FILES } from "../generate/targets.js";
+import { isRegionFile } from "../generate/targets.js";
 
 const REGION_START = /(wa|gato):([^:\s]+):start/;
 
@@ -35,7 +35,7 @@ function sha256(data: string | Buffer): string {
 }
 
 export function contentHash(file: string, content: Buffer): string {
-  if (REGION_FILES.includes(file)) {
+  if (isRegionFile(file)) {
     return sha256(stripRegions(content.toString("utf8")));
   }
   return sha256(content);

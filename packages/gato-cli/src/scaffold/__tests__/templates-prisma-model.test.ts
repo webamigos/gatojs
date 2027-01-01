@@ -15,6 +15,9 @@ const NOTE_BLOCK = `model Note {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // gato:relations:start
+  // gato:relations:end
+
   @@index([organizationId])
   @@map("notes")
 }
@@ -27,6 +30,9 @@ const API_KEY_BLOCK = `model ApiKey {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // gato:relations:start
+  // gato:relations:end
 
   @@index([organizationId])
   @@map("note_items")

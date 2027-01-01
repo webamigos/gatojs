@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { makeTempDir, removeTempDirs } from "../../__tests__/helpers.js";
 import {
+  readHandWrittenPrismaModels,
   readPrismaModels,
   requiredColumns,
   type PrismaModelBlock,
@@ -135,6 +136,49 @@ describe("readPrismaModels", () => {
     expect(await readPrismaModels(await makeTempDir("gato-empty-"))).toEqual(
       [],
     );
+  });
+});
+
+describe("readHandWrittenPrismaModels", () => {
+  it("leaves out the lines of every region of a file", async () => {
+    const dir = await makeTempDir("gato-prisma-models-");
+    await writeProjectFile(
+      dir,
+      "prisma/schema/a.prisma",
+      `model Alpha {
+  id String @id
+  // gato:relations:start
+  betas Beta[]
+  // gato:relations:end
+  name String
+}
+
+model Gamma {
+  id String @id
+  // gato:relations:start
+  deltas Delta[]
+  // gato:relations:end
+  title String
+}
+
+model Plain {
+  id String @id
+}
+`,
+    );
+
+    const models = await readHandWrittenPrismaModels(dir);
+
+    expect(
+      models.map(({ name, fields }) => [
+        name,
+        fields.map((field) => field.name),
+      ]),
+    ).toEqual([
+      ["Alpha", ["id", "name"]],
+      ["Gamma", ["id", "title"]],
+      ["Plain", ["id"]],
+    ]);
   });
 });
 

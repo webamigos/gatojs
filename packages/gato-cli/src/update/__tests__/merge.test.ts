@@ -124,6 +124,24 @@ describe("mergeFile", () => {
     });
   });
 
+  it("merges a schema file without the lines of its relation regions", async () => {
+    const schema = (lines: string, before: string, after: string) =>
+      `${before}model Alpha {\n  id String @id\n  // gato:relations:start\n${lines}  // gato:relations:end\n}\n${after}`;
+    const result = textOf(
+      await merge(
+        "prisma/schema/a.prisma",
+        schema("", "", ""),
+        schema("  betas Beta[]\n", "// project\n", ""),
+        schema("  gammas Gamma[]\n", "", "// gato\n"),
+      ),
+    );
+    expect(result).toEqual({
+      content:
+        "// project\nmodel Alpha {\n  id String @id\n  // gato:relations:start\n  // gato:relations:end\n}\n// gato\n",
+      conflicts: 0,
+    });
+  });
+
   it("nie usuwa regionów z pliku spoza listy plików z regionami", async () => {
     const result = textOf(
       await merge(

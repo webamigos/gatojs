@@ -29,6 +29,7 @@ import {
   renderNavIcons,
 } from "./nav-icons.js";
 import { listPublicFiles, renderPublicFiles } from "./public-files.js";
+import { moduleRelationWrites } from "./module-relations.js";
 import { registeredFeatures } from "./registered-features.js";
 import { regionTargets, renderRegionTarget } from "./targets.js";
 import {
@@ -389,6 +390,8 @@ export async function generate(
       pending.push(rendered);
     }
   }
+
+  pending.push(...(await moduleRelationWrites(projectDir, manifests)));
 
   if (!(await exists(join(projectDir, PROJECT_WEBHOOK_SCHEMAS_FILE)))) {
     pending.push({

@@ -48,6 +48,7 @@ import { readLatestVersion } from "../source/latest.js";
 import { moduleFiles } from "../assemble/resolve-modules.js";
 import { compareCodePoint } from "../compare.js";
 import { GENERATED_FILES, generate } from "../generate/index.js";
+import { schemaFiles } from "../generate/module-relations.js";
 import { REGION_FILES } from "../generate/targets.js";
 import {
   GATO_STATE_PATH,
@@ -730,6 +731,7 @@ export async function update(
     ...(project.legacyPresent ? [LEGACY_STATE_PATH] : []),
     ...target.config.generatedFiles,
     ...REGION_FILES,
+    ...(await schemaFiles(projectDir)),
   ]) {
     await writableInsideProject(projectDir, path);
   }

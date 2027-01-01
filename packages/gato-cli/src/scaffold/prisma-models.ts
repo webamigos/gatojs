@@ -18,8 +18,8 @@ export type PrismaModelBlock = {
 
 const SCHEMA_DIR = "prisma/schema";
 const MODEL_START = /^model\s+(\w+)\s*\{$/;
-const RELATIONS_START = "// gato:relations:start";
-const RELATIONS_END = "// gato:relations:end";
+const RELATIONS_REGION =
+  /\/\/ gato:relations:start[\s\S]*?(?=\/\/ gato:relations:end)/g;
 const TABLE_MAP_START = "@@map(";
 const FIXED_COLUMNS = ["id", "organizationId", "createdAt", "updatedAt"];
 
@@ -63,11 +63,8 @@ async function schemaFiles(projectDir: string): Promise<string[]> {
   return entries.filter((entry) => entry.endsWith(".prisma"));
 }
 
-function withoutRelationsRegion(content: string): string {
-  const start = content.indexOf(RELATIONS_START);
-  const end = content.indexOf(RELATIONS_END);
-  // WHY: without the region both indexes are -1 and the two slices rebuild the whole content.
-  return content.slice(0, start) + content.slice(end);
+function withoutRelationsRegions(content: string): string {
+  return content.replace(RELATIONS_REGION, "");
 }
 
 async function readModels(
@@ -92,7 +89,7 @@ export function readPrismaModels(
 export function readHandWrittenPrismaModels(
   projectDir: string,
 ): Promise<PrismaModelBlock[]> {
-  return readModels(projectDir, withoutRelationsRegion);
+  return readModels(projectDir, withoutRelationsRegions);
 }
 
 export function requiredColumns(
