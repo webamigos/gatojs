@@ -24,16 +24,16 @@ An organization uploads its own Word template, the app fills it with the data of
 
 ## Current state
 
-| Claim                                                                                      | Status   | Evidence or correction                                                                       |
-| ------------------------------------------------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------- |
-| GatoJS makes no DOCX and no PDF                                                            | verified | no such dependency in `package.json`, no code in `src/`                                      |
-| A stored file can be hidden from the general address of uploads                            | verified | `visibility: "server"`, on `main` since #769                                                 |
-| A job can be enqueued in the transaction of a command, and is tried again                  | verified | `enqueueJob` with `tx`, module `jobs`                                                        |
-| `defineExternalService` can send a file and receive a file                                 | wrong    | it sends JSON and reads JSON (`src/shared/lib/external-services/service-request.ts`)         |
-| `gato generate` can collect definitions from a file of a feature                           | verified | `jobs.ts`, `mcp-tools.ts`, `list-exports.ts`                                                 |
-| `docxtemplater` 3.72 and `pizzip` 3.3 may be used in a commercial app                      | verified | licenses MIT, and MIT or GPL-3.0; no paid part is needed for text, conditions and loops      |
-| Gotenberg turns a DOCX into a PDF through LibreOffice, in one container without a database | assumed  | to check in the first task with a real container, also its license and the size of the image |
-| Filling a template with these two libraries works in a real app                            | verified | done in the first app that needs it: fonts, conditions, loops, fields split by Word          |
+| Claim                                                                                      | Status   | Evidence or correction                                                                  |
+| ------------------------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------- |
+| GatoJS makes no DOCX and no PDF                                                            | verified | no such dependency in `package.json`, no code in `src/`                                 |
+| A stored file can be hidden from the general address of uploads                            | verified | `visibility: "server"`, on `main` since #769                                            |
+| A job can be enqueued in the transaction of a command, and is tried again                  | verified | `enqueueJob` with `tx`, module `jobs`                                                   |
+| `defineExternalService` can send a file and receive a file                                 | wrong    | it sends JSON and reads JSON (`src/shared/lib/external-services/service-request.ts`)    |
+| `gato generate` can collect definitions from a file of a feature                           | verified | `jobs.ts`, `mcp-tools.ts`, `list-exports.ts`                                            |
+| `docxtemplater` 3.72 and `pizzip` 3.3 may be used in a commercial app                      | verified | licenses MIT, and MIT or GPL-3.0; no paid part is needed for text, conditions and loops |
+| Gotenberg turns a DOCX into a PDF through LibreOffice, in one container without a database | verified | 9.19.1, variant `libreoffice`, MIT, 380 MB to download; numbers in the plan             |
+| Filling a template with these two libraries works in a real app                            | verified | done in the first app that needs it: fonts, conditions, loops, fields split by Word     |
 
 ## Decisions
 
@@ -92,7 +92,7 @@ Decided by: the owner, 2027-01-01 (Gotenberg, DOCX and PDF at once)
 - (a) at each download, from the data of today;
 - (b) once, by a job, and kept.
 
-Recommendation: (b). `requestDocument(tx, { kind, recordId, reason })` in the command that issues the record writes a row and enqueues a job in the same transaction. The DOCX and the PDF are two steps: when only the PDF fails, the DOCX can be downloaded already. A new document of the same record gets the next number, and the older one stays.
+Recommendation: (b). `requestDocument(tx, context, { kind, recordId, reason })` in the command that issues the record writes a row and enqueues a job in the same transaction. The DOCX and the PDF are two steps: when only the PDF fails, the DOCX can be downloaded already. A new document of the same record gets the next number, and the older one stays.
 
 `requestDocument` also calls `load` and keeps the values, the language and the version of the template with the row, in the same transaction. The job fills the template from them and never reads the record. So two documents asked for one after another keep their own values, also when both jobs start later, and a retry gives the same document. No such record → the command fails and nothing is saved.
 
@@ -131,7 +131,9 @@ Decided by: the owner, 2027-01-01, as recommended
 
 ### D8. What does the example app show?
 
-`gatojs-examples/offers`: customers, offers with items, a status (`workflows`), a number (`numbering`), two templates written for the example in plain English, DOCX and PDF, an export of the list (`list-export`). Invented companies only. It is also the test of the module: whatever the example has to work around goes back to the module.
+Changed on 2027-01-01: the example app is the one of `quotes`, so there are not two apps with offers. Until then the module is tested with a small record.
+
+Before: `gatojs-examples/offers`: customers, offers with items, a status (`workflows`), a number (`numbering`), two templates written for the example in plain English, DOCX and PDF, an export of the list (`list-export`). Invented companies only. It is also the test of the module: whatever the example has to work around goes back to the module.
 
 Decided by: the owner, 2027-01-01, as recommended
 
@@ -147,7 +149,7 @@ Decided by: the owner, 2027-01-01, as recommended
 - A value is always text in the document. It cannot add a field, XML or a link.
 - The converter gets a file and no address. But a DOCX can hold an address of its own, for example of a linked picture, and a converter could fetch it from the private network. Two guards, each enough alone:
   - the upload refuses a template with an outside address in its relations (`TargetMode="External"`), except an ordinary link that a reader clicks, and names the place in the file;
-  - the container of the converter has no way out to the network, and its version is pinned to one that blocks such addresses by itself. Step 1 checks which version that is, and has a test with a linked picture that must never be fetched.
+  - the container of the converter has no way out to the network, and its version is pinned to one that blocks such addresses by itself (`OUTBOUND_DENY=all` in Gotenberg 9). A test has a linked picture that must never be fetched.
 - The content of a document, the values and the address of the converter never go to the log.
 
 ## Steps
