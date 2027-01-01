@@ -161,7 +161,7 @@ Seams, in `services/commands/`, all with `documents.manage` (owner, admin):
 
 - `createTemplateCommand({ kind, name, language?, file })`, `addTemplateVersionCommand({ templateId, file })`, `makeVersionCurrentCommand({ templateId, versionId })`, `makeTemplateDefaultCommand({ templateId })`, `renameTemplateCommand({ id, version, name })`, archive and restore with `runArchive`. Input is a `FormData` where there is a file.
 - `services/choose-template.ts`: `chooseTemplate(tx, context, { kind, templateId?, language? })`: the chosen one, else the default of the kind and language, else the default of the kind, else `null`.
-- Purpose of uploads `documents.template`, `visibility: "server"`.
+- Purpose of uploads `documents-template`, `visibility: "server"`.
 - Events `documents.template-created`, `documents.template-version-added`, `documents.template-changed`; the same actions in the audit log.
 
 ### Behaviors
