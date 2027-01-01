@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.127.3",
+  "version": "0.128.0",
   "description": "GatoJS core: auth, organizations, users, account, dashboard",
   "requires": [],
   "files": [
