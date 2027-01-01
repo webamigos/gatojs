@@ -59,7 +59,7 @@ export const documentKinds = [
 - (a) a file `documents.ts` in a feature, collected by `gato generate`;
 - (b) a list written by hand in one place of the project.
 
-Recommendation: (a), as for jobs and exports. The type of `load` follows from `fields`, so a missing value is a type error. `mayRead` decides who sees the documents of a record. `load` runs in the job, without a person, and returns `null` when the record is gone.
+Recommendation: (a), as for jobs and exports. The type of `load` follows from `fields`, so a missing value is a type error. `mayRead` decides who sees the documents of a record. `load` runs in the transaction that asks for the document (see D4) and returns `null` when there is no such record.
 
 Decided by: the owner, 2027-01-01, as recommended
 
@@ -94,11 +94,13 @@ Decided by: the owner, 2027-01-01 (Gotenberg, DOCX and PDF at once)
 
 Recommendation: (b). `requestDocument(tx, { kind, recordId, reason })` in the command that issues the record writes a row and enqueues a job in the same transaction. The DOCX and the PDF are two steps: when only the PDF fails, the DOCX can be downloaded already. A new document of the same record gets the next number, and the older one stays.
 
-The job reads the data when it starts. When the record changed in between, the command that changed it has asked for its own document, so the last one is right.
+`requestDocument` also calls `load` and keeps the values, the language and the version of the template with the row, in the same transaction. The job fills the template from them and never reads the record. So two documents asked for one after another keep their own values, also when both jobs start later, and a retry gives the same document. No such record → the command fails and nothing is saved.
+
+The kept values can hold personal data, so they live only until the DOCX is ready, and then the file is the record. A document that failed for good keeps them for 30 days for "try again"; after that a daily job removes them, and a new document has to be asked for. They never go to the log, an event or the audit log.
 
 A preview of a draft is filled for one request, as a DOCX, with a mark in the name, and is not kept.
 
-Decided by: the owner, 2027-01-01, as recommended
+Decided by: the owner, 2027-01-01, as recommended; the values kept with the request were added after a review on the same day
 
 ### D5. Templates and versions
 
