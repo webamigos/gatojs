@@ -208,11 +208,11 @@ Gates: `npm run verify`, `gato-ui-screenshots`, an e2e test: upload, a wrong fie
 
 **Branch:** `feat/documents-job` · Depends on: T3, the proof in the first app · Status: todo
 
-`Document`: `kind`, `recordId`, `number` (unique with kind and record), `reason`, `templateVersionId?`, `docxState`, `pdfState` (`waiting`, `ready`, `failed`, `off`), `failureCode?`, `docxUploadId?`, `pdfUploadId?`, `requestedById?`, `createdAt`, `finishedAt?`.
+`Document`: `kind`, `recordId`, `number` (unique with kind and record), `reason`, `templateVersionId?`, `docxState`, `pdfState` (`waiting`, `ready`, `failed`, `off`), `failureCode?`, `docxUploadId?`, `pdfUploadId?`, `requestedById?`, `language`, `values?` (JSON, until the DOCX is ready), `createdAt`, `finishedAt?`.
 
 Seams, exported from `api.ts`:
 
-- `requestDocument(tx, context, { kind, recordId, reason, templateId?, language? }): Promise<{ id: string; number: number }>`: a row and a job in the transaction of the caller.
+- `requestDocument(tx, context, { kind, recordId, reason, templateId?, language? }): Promise<{ id: string; number: number }>`: calls `load`, then saves a row with the values, the language and the version of the template, and a job, all in the transaction of the caller.
 - `readDocumentFor({ kind, recordId, documentId, format })`: for a page that checks a person in another way, such as a share link. It works only inside the scope of an organization and checks that the document belongs to this record. It does not call `mayRead`; the caller answers for the access.
 - `retryDocumentCommand({ id })`: who may read the record and has the permission of the kind.
 - `GET /api/documents/[id]/[format]`; `<DocumentList kind recordId />`.
@@ -221,10 +221,11 @@ Seams, exported from `api.ts`:
 ### Behaviors
 
 1. The command of the caller fails after `requestDocument` → no row, no job.
-2. The record changes between the request and the job → the document has the newer values.
+2. The record changes between the request and the job → the document has the values of the request. Two requests with a change between them, both jobs later → number 1 has the older values, number 2 the newer ones. The template gets a new version in between → the version of the request is used.
 3. The converter is down → `docxState: ready`, `pdfState: waiting`, the job tries again; after the last try `failed` with `documents.pdf-unavailable`. "Try again" makes only the PDF.
 4. The job runs twice → one DOCX, one PDF.
-5. `load` returns `null` → `failed`, `documents.record-gone`. No template → `failed`, `documents.no-template`.
+5. `load` returns `null` → `requestDocument` throws `documents.record-not-found`, the command of the caller fails, no row. No template → a row with `failed`, `documents.no-template`.
+   The DOCX is ready → `values` is `null`. A final failure → the values stay for 30 days, then the daily job `documents.forget-values` removes them, and "try again" answers `documents.values-gone`.
 6. A new version of the template → an older document stays the same, byte for byte.
 7. `mayRead` is false, another organization, no session, an unknown format, a document that is not ready → 404 for each.
 8. A download → one audit entry before the first byte. The entry cannot be written → no file. Without `audit-logs` → the file.
@@ -234,7 +235,7 @@ Seams, exported from `api.ts`:
 
 ### Mutations to kill
 
-`mayRead` left out; the audit entry after the file; the PDF made again when only the DOCX was missing; `recordId` left out in `readDocumentFor`.
+`mayRead` left out; the audit entry after the file; the PDF made again when only the DOCX was missing; `load` called in the job; `values` left after the DOCX is ready; `recordId` left out in `readDocumentFor`.
 
 Gates: as in T3, `gato-security-review`, screenshots, the worker build.
 
