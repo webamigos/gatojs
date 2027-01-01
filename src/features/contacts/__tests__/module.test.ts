@@ -116,9 +116,10 @@ describe("the contacts module", () => {
     });
   });
 
-  it("has one server slot, for the sections on the page of a company", () => {
+  it("has server slots for the sections on the pages of a company and a person", () => {
     expect(slotDefinitions).toEqual([
       { id: "contacts.company.sections", kind: "server" },
+      { id: "contacts.person.sections", kind: "server" },
     ]);
   });
 
