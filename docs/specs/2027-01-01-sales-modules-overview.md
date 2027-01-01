@@ -240,7 +240,7 @@ The specs of [contacts](2027-01-01-contacts.md), [share-links](2027-01-01-share-
 | 3   | `requestDocument` in `documents` has no organization in its example                                                         | It has to take the context, like every function here                                             |
 | 4   | `documents` D8 has an example app with its own offers, and this overview has one built on `quotes`                          | One example app, built on `quotes`. Until then `documents` is tested with a small record         |
 | 5   | `documents` needs the language of a template for `quotes`, and its decisions do not say how it is chosen                    | Open: the salesperson chooses it on the quote, by default the language of the organization's app |
-| 6   | "The system" makes a version `superseded` here, and in `quotes` it is the salesperson who sends the next one                | `quotes` is right: the history shows the person                                                  |
+| 6   | "The system" made a version `superseded` here, and in `quotes` it is the salesperson who sends the next one                 | `quotes` is right: the history shows the person                                                  |
 | 7   | The deletion of an organization fails when a row has "restrict" and no `organizationId` of its own                          | Found by a test on PostgreSQL. A rule in all specs, and an architecture test in G1               |
 | 8   | `closed` is one answer for all links here, except for a replaced version                                                    | `share-links` needs no exception: the link still works, and the page of `quotes` says "outdated" |
 

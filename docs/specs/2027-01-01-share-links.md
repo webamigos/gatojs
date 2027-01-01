@@ -27,16 +27,16 @@ A customer without an account should open one thing: a quote, a document, a form
 
 ## Current state
 
-| Claim                                                                                  | Status   | Evidence or correction                                                                                                                                   |
-| -------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A query without `organizationId` is refused                                            | verified | `src/shared/lib/tenant-scope/tenant-scope.ts`                                                                                                            |
-| An API key is found before its organization is known, with the guard off for one query | verified | `withoutTenantScope("api key lookup by hash", …)` in `src/features/api-keys/services/authenticate-api-key.ts`. This module does not need it              |
-| A scope of an organization can be opened without a session                             | verified | `runInRequestOrganization({ organizationId }, fn)` takes only an id (`src/shared/lib/tenant-scope/request-organization.ts`)                              |
-| The same function refuses to switch to another organization                            | verified | Same file. A page behind a link must not read the session of the visitor first                                                                           |
-| Failed attempts can be limited for each address                                        | verified | `createFailedCallLimit` in `src/shared/lib/rate-limit/failed-calls.ts`: 60 in a minute. Without a trusted address it is off, with one warning in the log |
-| Every exported server action and query must call a guard of a session                  | verified | `src/__tests__/server-entrypoints-guard.test.ts`. `withShareLink` has to be added to the guards it knows                                                 |
-| The app sends `Referrer-Policy: strict-origin-when-cross-origin`                       | verified | `src/shared/lib/security-headers.ts`. So another site never gets the path                                                                                |
-| The path of a request can be in a log of a proxy in front of the app                   | assumed  | True for most proxies. See D2                                                                                                                            |
+| Claim                                                                                  | Status   | Evidence or correction                                                                                                                                                            |
+| -------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A query without `organizationId` is refused                                            | verified | `src/shared/lib/tenant-scope/tenant-scope.ts`                                                                                                                                     |
+| An API key is found before its organization is known, with the guard off for one query | verified | `withoutTenantScope("api key lookup by hash", …)` in `src/features/api-keys/services/authenticate-api-key.ts`. This module does not need it                                       |
+| A scope of an organization can be opened without a session                             | verified | `runInRequestOrganization({ organizationId }, fn)` takes only an id (`src/shared/lib/tenant-scope/request-organization.ts`)                                                       |
+| The same function refuses to switch to another organization                            | verified | Same file. A page behind a link must not read the session of the visitor first                                                                                                    |
+| Failed attempts can be limited for each address                                        | verified | `createFailedCallLimit` in `src/shared/lib/rate-limit/failed-calls.ts`: 60 in a minute. Without a trusted address it is off, with one warning in the log                          |
+| Every exported server action and query must call a guard of a session                  | verified | `src/__tests__/server-entrypoints-guard.test.ts`. The test accepts the first guard it finds, so `withShareLink` must **not** be added to that list. It gets its own check, see T2 |
+| The app sends `Referrer-Policy: strict-origin-when-cross-origin`                       | verified | `src/shared/lib/security-headers.ts`. So another site never gets the path                                                                                                         |
+| The path of a request can be in a log of a proxy in front of the app                   | assumed  | True for most proxies. See D2                                                                                                                                                     |
 
 ## Data
 
@@ -96,6 +96,7 @@ It is the file `share-targets.ts` of a feature, collected by `gato generate`. `p
 ```ts
 createShareLink(tx, context, { target, targetId, expiresAt }): Promise<{ id: string; url: string }>
 deleteShareLinks(tx, context, { target, targetId }): Promise<void>
+revokeShareLinks(tx, context, { target, targetId }): Promise<{ ids: string[] }>
 
 withShareLink<T>(
   request: { token: string; target: string },
@@ -110,6 +111,7 @@ withShareLink<T>(
 - `createShareLink` is called in the command that publishes the record. That command checks the permission, so the function does not. It returns the address **once**.
 - `withShareLink` is for a page, a route handler and a server action. It is the only way to read the record behind a link.
 - `deleteShareLinks` is for a feature that deletes its record.
+- `revokeShareLinks` closes every active link of a record, for a feature that takes the record back. The calling command checks the permission and emits `share-links.revoked` for each id after the commit.
 - `<ShareLinkList target targetId />` shows the links of a record. `<ClosedLinkPage />` and `shareLinkMetadata` are for the page.
 
 The page of a feature is in `src/app/[locale]/(shared)/shared/<feature>/[token]/page.tsx`. It has its own layout without a menu and without a session.
@@ -139,6 +141,8 @@ The module has no permission of its own.
 ## Screens and states
 
 **On the page of a record** (a part, not a page):
+
+Every text below is an i18n key in the messages of the module from the first task, for each language that the project declares. GatoJS ships `en` and `pl`.
 
 | State      | Text (en)                                                           | Text (pl)                                                                  |
 | ---------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -269,7 +273,8 @@ Setup: organizations A and B, a test target `test.record` with records in both, 
 14. The command that made the link fails after it → no row.
 15. In service mode without the confirmation, closing returns `core.service-mode-confirmation-required`.
 16. A search of the log after criteria 1–15 finds no token, no hash and no path with a token.
-17. A file under `(shared)` that reads with Prisma outside of `withShareLink` → the architecture test fails and names the file.
+17. A file under `(shared)`, or a server action or query for it, that reads with Prisma outside of the function given to `withShareLink` → the architecture test fails and names the file. The same when the file calls `withShareLink`, ignores `closed`, and reads after it: the call is not a guard for what follows.
+18. A record has 3 active links and one that expired. `revokeShareLinks` → the 3 are `closed`, and it returns their 3 ids. Links of another record and of B work.
 
 ## Files for the mutation gate
 
@@ -282,7 +287,7 @@ Mutations that must die: removing `organizationId` from the lookup; skipping the
 | #   | Task                                                                                                                                    | Depends on |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | T1  | Models, token, `createShareLink`, `withShareLink`, `deleteShareLinks`, the limit, the definition of a target and its generated registry | —          |
-| T2  | The architecture tests: `withShareLink` as a guard, and public files that must use it                                                   | T1         |
+| T2  | The architecture tests: public access only inside the function given to `withShareLink`                                                 | T1         |
 | T3  | Openings: saving, the rule of 30 minutes, the event                                                                                     | T1         |
 | T4  | The list on the page of a record, closing, `<ClosedLinkPage />`, the layout of `(shared)`                                               | T3         |
 | T5  | Documentation: a page behind a link step by step, the log of a proxy, a trusted address                                                 | T4         |
