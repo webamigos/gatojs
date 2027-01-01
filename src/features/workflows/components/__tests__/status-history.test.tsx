@@ -380,6 +380,8 @@ describe("the actor of a row", () => {
     ["pl", { kind: "deleted" }, "Usunięte konto"],
     ["en", { kind: "system" }, "System"],
     ["pl", { kind: "system" }, "System"],
+    ["en", { kind: "external" }, "Customer, through a link"],
+    ["pl", { kind: "external" }, "Klient przez link"],
   ] as const)("is in %s for %o: %s", async (locale, actor, text) => {
     state.locale = locale;
 

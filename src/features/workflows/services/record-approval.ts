@@ -1,7 +1,7 @@
 import type { StatusChange } from "@/generated/prisma/client";
 import type { TransitionInput } from "../contracts/transition.schemas";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
-import { isJob, type TransitionActor } from "./actor";
+import { isPerson, type TransitionActor } from "./actor";
 import {
   approvalBy,
   approvalRefusal,
@@ -62,7 +62,7 @@ export async function acceptApproval(
   key: RecordKey,
   input: TransitionInput,
 ): Promise<AcceptedApproval> {
-  if (isJob(actor)) {
+  if (!isPerson(actor)) {
     throw refusal("workflows.transition-not-allowed");
   }
   const { transition: name } = input;

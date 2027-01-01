@@ -1,3 +1,4 @@
+export { externalActor, type ExternalActor } from "./services/actor";
 export { applyTransition } from "./services/apply-transition";
 export { auditTransition } from "./services/audit-transition";
 export { deleteStatusHistory } from "./services/delete-status-history";

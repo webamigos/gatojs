@@ -26,6 +26,9 @@ function actorOf({
   if (source === "system") {
     return { kind: "system" };
   }
+  if (source === "external") {
+    return { kind: "external" };
+  }
   if (serviceMode) {
     return { kind: "support" };
   }

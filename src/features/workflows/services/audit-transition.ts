@@ -7,7 +7,12 @@ import {
 import { prisma } from "@/shared/lib/prisma";
 import type { StatusTransition } from "../contracts/transition.schemas";
 import type { Workflow } from "../define-workflow";
-import { existingUserId, isJob, type TransitionActor } from "./actor";
+import {
+  existingUserId,
+  isExternal,
+  isJob,
+  type TransitionActor,
+} from "./actor";
 import type { AppliedTransition } from "./apply-transition";
 
 type AuditOrigin = Omit<
@@ -21,6 +26,10 @@ function auditOrigin(
   actor: TransitionActor,
   actorUserId: string | null,
 ): AuditOrigin {
+  if (isExternal(actor)) {
+    const { organizationId } = actor;
+    return { organizationId, actorUserId: null, channel: "WEB" };
+  }
   if (!isJob(actor)) {
     return auditActor(actor);
   }
@@ -45,7 +54,11 @@ export async function auditAppliedTransition(
     entityType: key,
     entityId: recordId,
     oldData: { status: from },
-    newData: { status: to, transition },
+    newData: {
+      status: to,
+      transition,
+      ...(isExternal(actor) && { source: "external" }),
+    },
   });
 }
 

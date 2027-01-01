@@ -16,6 +16,7 @@ interface LooseTransition {
   labelKey: string;
   reason?: string;
   decision?: true;
+  external?: true;
   afterDays?: number;
   approvals?: LooseApprovals;
 }
@@ -224,6 +225,46 @@ describe("an automatic transition", () => {
   });
 });
 
+describe("an external transition", () => {
+  const external = true as const;
+
+  describe.each([
+    ["with since", "statusSince"],
+    ["without since", undefined],
+  ])("in a workflow %s", (_what, since) => {
+    it.each([
+      ["permission", { permission: "organizations.manage-settings" }],
+      ["approvals", { approvals }],
+      ["afterDays", { afterDays: 30 }],
+      ["decision", { decision: true as const }],
+    ])("cannot have %s", (part, changes) => {
+      expect(
+        definitionError({ since, ...withApprove({ external, ...changes }) }),
+      ).toBe(
+        `workflow invoices.invoice: transition approve is external and cannot have ${part}`,
+      );
+    });
+
+    it("can have a reason", () => {
+      expect(
+        definitionError({
+          since,
+          ...withApprove({ external, reason: "required" }),
+        }),
+      ).toBe("accepted");
+    });
+  });
+
+  it("stays external in the workflow", () => {
+    const { transitions } = defineLoosely(
+      definition(withApprove({ external })),
+    );
+
+    expect(transitions.approve?.external).toBe(true);
+    expect(transitions.submit?.external).toBeUndefined();
+  });
+});
+
 describe("the fields that approvals cover", () => {
   it.each([
     ["status", ["status"]],
@@ -271,6 +312,10 @@ describe("a reminder", () => {
     [
       "is left only automatically",
       { ...decided, reopen: { ...reopen, afterDays: 30 } },
+    ],
+    [
+      "is left only by a person from outside",
+      { ...decided, reopen: { ...reopen, external: true as const } },
     ],
   ])("is refused in a status that %s", (_what, transitions) => {
     expect(definitionError(withReminder("approved", 3, transitions))).toBe(

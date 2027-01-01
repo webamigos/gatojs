@@ -1,13 +1,13 @@
 import type { TransitionInput } from "../contracts/transition.schemas";
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
-import type { TransitionActor } from "./actor";
+import type { InsideActor } from "./actor";
 import { refusal } from "./refusal";
 import { readRecord, recordKey, restartSince } from "./status-model";
 
 export async function restartWaiting(
   tx: WorkflowTransaction,
   workflow: Workflow,
-  actor: TransitionActor,
+  actor: InsideActor,
   { recordId, from }: Pick<TransitionInput, "recordId" | "from">,
 ): Promise<void> {
   if (workflow.since === undefined) {

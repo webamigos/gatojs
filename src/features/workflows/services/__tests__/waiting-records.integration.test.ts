@@ -306,6 +306,38 @@ describe("a decision in another status than the one with approvals", () => {
   });
 });
 
+describe("a record that only a person from outside can move on", () => {
+  it("does not wait for the owner, and the others stay", async () => {
+    const { place, accept } = orderWorkflow.transitions;
+    registerOnly({
+      invoices: [invoices()],
+      requests: [
+        orders({
+          workflow: {
+            ...orderWorkflow,
+            transitions: {
+              place,
+              accept: { ...accept, decision: undefined, external: true },
+            },
+          },
+        }),
+      ],
+    });
+    await seedSmall();
+    await seedRecord(world.anna, {
+      amount: "7",
+      since: "2027-03-01T10:00:00.000Z",
+      status: "open",
+    });
+
+    expect(await waitingFor(world.ola)).toMatchObject({
+      rows: [{ label: "FV 500" }],
+      limited: false,
+      incomplete: false,
+    });
+  });
+});
+
 describe("a workflow of a module that the project does not have", () => {
   it("is left out, also for an owner, and the others stay", async () => {
     registerOnly({

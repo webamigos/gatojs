@@ -4,7 +4,7 @@ import type {
   WorkflowTransaction,
   WorkflowTransition,
 } from "../define-workflow";
-import { isJob, type TransitionActor } from "./actor";
+import { personId, type TransitionActor } from "./actor";
 import { refusal } from "./refusal";
 import type { WorkflowRecord } from "./status-model";
 
@@ -28,7 +28,7 @@ export async function assertCheckPasses(
     record,
     input,
     organizationId: actor.organizationId,
-    userId: isJob(actor) ? null : actor.userId,
+    userId: personId(actor),
   });
   if (code === null) {
     return;

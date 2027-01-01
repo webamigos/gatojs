@@ -1,19 +1,23 @@
 import { can } from "@/shared/lib/auth/permissions";
 import type { WorkflowTransition } from "../define-workflow";
-import { isJob, type TransitionActor } from "./actor";
+import { isExternal, isPerson, personId, type TransitionActor } from "./actor";
 
 export function actorRefusal(
   {
     permission,
     blockedWhenImpersonating,
     approvals,
+    external,
   }: Pick<
     WorkflowTransition,
-    "permission" | "blockedWhenImpersonating" | "approvals"
+    "permission" | "blockedWhenImpersonating" | "approvals" | "external"
   >,
   actor: TransitionActor,
 ): string | null {
-  if (isJob(actor)) {
+  if (isExternal(actor) !== (external === true)) {
+    return "workflows.transition-not-allowed";
+  }
+  if (!isPerson(actor)) {
     return null;
   }
   if (permission !== null && !can(actor, permission)) {
@@ -38,6 +42,6 @@ export function recordRefusal(
   record: Parameters<NonNullable<WorkflowTransition["refuse"]>>[0],
   actor: TransitionActor,
 ): string | null {
-  const code = refuse?.(record, { userId: isJob(actor) ? null : actor.userId });
+  const code = refuse?.(record, { userId: personId(actor) });
   return typeof code === "string" ? code : null;
 }

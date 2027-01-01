@@ -254,6 +254,30 @@ describe("the permission of a transition", () => {
   });
 });
 
+describe("a transition for a person from outside", () => {
+  const external = withApprove({ permission: null, external: true });
+
+  it.each([
+    ["an owner", {}],
+    [
+      "a superadmin in service mode",
+      { userRole: "superadmin", serviceMode: true },
+    ],
+    ["an impersonated owner", { impersonatedBy: SUPPORT_ID }],
+  ] satisfies [string, Partial<OrgContext>][])(
+    "is not offered to %s, who sees the other ones",
+    async (_who, overrides) => {
+      expect(await names({ ...anna, ...overrides }, {}, external)).toEqual([
+        "cancel",
+      ]);
+    },
+  );
+
+  it("is not offered to a member", async () => {
+    expect(await names(basia, { inviterId: ANNA_ID }, external)).toEqual([]);
+  });
+});
+
 describe("an impersonated session", () => {
   const blocked = withApprove({ blockedWhenImpersonating: true });
 

@@ -4,9 +4,12 @@ import type { EmitResult } from "@/shared/lib/events/event-bus";
 import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import type { OperationResult } from "@/shared/types/common";
 import type {
+  ExternalActor,
   applyTransition,
   auditTransition,
   deleteStatusHistory,
+  externalActor,
+  restartWaiting,
   runSystemTransition,
   runTransition,
   startWorkflow,
@@ -70,6 +73,50 @@ describe("the server API at compile time", () => {
     >();
     expectTypeOf<ReturnType<typeof applyTransition>>().toEqualTypeOf<
       Promise<StatusTransition>
+    >();
+  });
+
+  it("takes a person from outside only for a transition and its audit", () => {
+    expectTypeOf<
+      ReturnType<typeof externalActor>
+    >().toEqualTypeOf<ExternalActor>();
+    expectTypeOf<Parameters<typeof externalActor>>().toEqualTypeOf<
+      [{ organizationId: string }]
+    >();
+    expectTypeOf<ExternalActor>().toExtend<
+      Parameters<typeof applyTransition>[2]
+    >();
+    expectTypeOf<ExternalActor>().toExtend<
+      Parameters<typeof auditTransition>[1]
+    >();
+    expectTypeOf<ExternalActor>().not.toExtend<
+      Parameters<typeof startWorkflow>[2]
+    >();
+    expectTypeOf<ExternalActor>().not.toExtend<
+      Parameters<typeof restartWaiting>[2]
+    >();
+    expectTypeOf<ExternalActor>().not.toExtend<
+      Parameters<typeof deleteStatusHistory>[2]
+    >();
+    expectTypeOf<ExternalActor>().not.toExtend<
+      Parameters<typeof runTransition>[1]
+    >();
+    expectTypeOf<ExternalActor>().not.toExtend<
+      Parameters<typeof runSystemTransition>[1]
+    >();
+  });
+
+  it("does not take an object made by hand for a person from outside", () => {
+    type ByHand = {
+      organizationId: string;
+      serviceMode: false;
+      external: true;
+    };
+    expectTypeOf<ByHand>().not.toExtend<
+      Parameters<typeof applyTransition>[2]
+    >();
+    expectTypeOf<ByHand>().not.toExtend<
+      Parameters<typeof auditTransition>[1]
     >();
   });
 });
