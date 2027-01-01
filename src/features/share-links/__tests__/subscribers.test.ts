@@ -42,6 +42,13 @@ beforeEach(() => {
 });
 
 describe("the log of changes", () => {
+  it("has a fixed id for each of its subscribers", () => {
+    expect(subscribers).toMatchObject({
+      "share-links.created": { id: "share-links.audit-created" },
+      "share-links.revoked": { id: "share-links.audit-revoked" },
+    });
+  });
+
   it.each(["share-links.created", "share-links.revoked"])(
     "has the link, its record and the person of %s",
     async (name) => {

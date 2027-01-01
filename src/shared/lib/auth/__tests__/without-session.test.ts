@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { AsyncLocalStorage } from "node:async_hooks";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
@@ -150,6 +151,16 @@ describe("outside of a run without a session", () => {
 });
 
 describe("two bundled copies of the module", () => {
+  it("find the run under a name that nothing else uses", async () => {
+    const shared = globalThis as { [key: symbol]: unknown };
+    const store = shared[Symbol.for("gatojs.without-session")];
+
+    expect(store).toBeInstanceOf(AsyncLocalStorage);
+    await runWithoutSession(async () => {
+      expect((store as AsyncLocalStorage<unknown>).getStore()).toBe(true);
+    });
+  });
+
   it("share one run, so the readers of the other copy refuse too", async () => {
     vi.resetModules();
     const copy = await import("../without-session");

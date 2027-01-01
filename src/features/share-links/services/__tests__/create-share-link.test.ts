@@ -62,6 +62,8 @@ describe("a new link", () => {
     async (_label, expiresAt) => {
       await expect(create({ expiresAt })).rejects.toMatchObject({
         name: "ShareLinkError",
+        message:
+          "A share link must end in the future, at most 10 years from now",
       });
     },
   );
@@ -84,4 +86,35 @@ describe("a new link", () => {
       });
     },
   );
+});
+
+describe("the lock around the count of working links", () => {
+  it.each([
+    [RECORD, "share-links:0190a000-0000-7000-8000-0000000000d1"],
+    [
+      "0190a000-0000-7000-8000-0000000000d2",
+      "share-links:0190a000-0000-7000-8000-0000000000d2",
+    ],
+  ])("of the record %s has its own name", async (targetId, name) => {
+    const locks: unknown[] = [];
+    const database = {
+      $executeRaw: async ({ values }: { values: unknown[] }) => {
+        locks.push(values);
+        throw new Error("the lock was asked for");
+      },
+    } as unknown as ShareLinkTransaction;
+
+    await expect(
+      createShareLink(
+        database,
+        { organizationId: ORG_A, userId: PERSON },
+        {
+          target: "quotes.version",
+          targetId,
+          expiresAt: new Date("2027-04-01T00:00:00.000Z"),
+        },
+      ),
+    ).rejects.toThrow("the lock was asked for");
+    expect(locks).toEqual([[name, ORG_A]]);
+  });
 });

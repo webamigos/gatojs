@@ -90,9 +90,25 @@ describe("a target of share links", () => {
     expect(() => defineShareTarget(target({ path }))).toThrow(ShareLinkError);
   });
 
-  it("names the key in a refusal", () => {
-    expect(() =>
-      defineShareTarget(target({ path: (token) => `/quotes/${token}` })),
-    ).toThrow("quotes.version");
+  it.each<[string, Partial<ShareTarget>, string]>([
+    [
+      "the form of the key",
+      { key: "Quotes" },
+      'The key of a share target must be "<feature>.<name>" in kebab-case: Quotes',
+    ],
+    [
+      "the missing permission",
+      { permission: " " },
+      "The share target quotes.version needs the permission to see and close its links",
+    ],
+    [
+      "the wrong path",
+      { path: () => "/quotes/abc" },
+      "The path of the share target quotes.version must start with /shared/ and end with the token: /quotes/abc",
+    ],
+  ])("explains %s in a refusal", (_label, overrides, message) => {
+    expect(() => defineShareTarget(target(overrides))).toThrow(
+      new ShareLinkError(message),
+    );
   });
 });

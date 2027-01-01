@@ -64,6 +64,7 @@ vi.mock("@/server-registry.generated", () => ({
 
 import { getOrgContext } from "@/shared/lib/auth/org-context";
 import { readAuthoritativeSession } from "@/shared/lib/auth/request-auth";
+import { addressLimiter } from "@/shared/lib/rate-limit/api-limiters";
 import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import {
   formTarget,
@@ -467,6 +468,34 @@ describe("the limit of failed attempts", () => {
     await openTimes(61, WRONG_TOKEN);
 
     expect(await open()).toMatchObject({ status: "open" });
+  });
+});
+
+describe("a failed attempt", () => {
+  it("is in the log as a call without a valid link, with its address", async () => {
+    const ip = newVisitor();
+    await open(WRONG_TOKEN);
+
+    expect(mockLogger.warn.mock.calls).toEqual([
+      [
+        "[SHARE LINKS] Calls without a valid link",
+        { address: ip, reason: "invalid", count: 1 },
+      ],
+    ]);
+  });
+
+  it("has a counter and a log of share links, apart from other modules", async () => {
+    const ip = newVisitor();
+    await openTimes(60, WRONG_TOKEN);
+    const rule = { windowSeconds: 60, max: 60 };
+    const shared = globalThis as { [key: symbol]: unknown };
+
+    expect(
+      await addressLimiter().peek(`address:${ip}:share-link-failures`, rule),
+    ).toMatchObject({ allowed: false });
+    expect(shared[Symbol.for("gatojs.share-links.failure-log")]).toSatisfy(
+      (callers) => callers instanceof Map && callers.has(ip),
+    );
   });
 });
 

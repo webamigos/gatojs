@@ -74,7 +74,9 @@ describe("a new token", () => {
     ["a character too many", "0190a000-0000-7000-8000-00000000000a0"],
     ["a letter outside hex", "0190a000-0000-7000-8000-00000000000g"],
   ])("is not made for an organization with %s", (_label, organizationId) => {
-    expect(() => createToken(organizationId)).toThrow();
+    expect(() => createToken(organizationId)).toThrow(
+      new Error("A share link needs the id of an organization"),
+    );
   });
 });
 
