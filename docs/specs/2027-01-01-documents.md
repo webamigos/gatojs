@@ -115,7 +115,7 @@ Decided by: the owner, 2027-01-01, as recommended
 - (a) the general address of uploads;
 - (b) an own address of the module, which asks the feature first.
 
-Recommendation: (b). `GET /api/documents/<id>/<format>` checks the permission of the kind and calls its `mayRead(context, recordId)`; every refusal is 404. Each download is in the audit log before the file is sent. The files are stored with `visibility: "server"`.
+Recommendation: (b). `GET /api/documents/<id>/<format>` checks the permission of the kind and calls its `mayRead(context, recordId)`; every refusal is 404. Each download is in the audit log before the file is sent. The entry is made with `trackAudit`, like everywhere in GatoJS: without the module `audit-logs` nothing is saved and the download works. The documentation tells a company that needs this record to install the module. The files are stored with `visibility: "server"`.
 
 A feature shows them with `<DocumentList kind="offers.offer" recordId={id} />`: number, day, version of the template, "in preparation", "ready" or "failed" with "try again".
 
@@ -143,7 +143,9 @@ Decided by: the owner, 2027-01-01, as recommended
 
 - A template comes from a person: it is only read as text and XML, never run; no expression in a field, only a name.
 - A value is always text in the document. It cannot add a field, XML or a link.
-- The converter gets a file and no address, so it cannot be used to reach the private network.
+- The converter gets a file and no address. But a DOCX can hold an address of its own, for example of a linked picture, and a converter could fetch it from the private network. Two guards, each enough alone:
+  - the upload refuses a template with an outside address in its relations (`TargetMode="External"`), except an ordinary link that a reader clicks, and names the place in the file;
+  - the container of the converter has no way out to the network, and its version is pinned to one that blocks such addresses by itself. Step 1 checks which version that is, and has a test with a linked picture that must never be fetched.
 - The content of a document, the values and the address of the converter never go to the log.
 
 ## Steps
