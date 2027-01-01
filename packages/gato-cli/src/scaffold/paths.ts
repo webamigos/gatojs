@@ -1,4 +1,4 @@
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, readdir, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { REGION_FILES } from "../generate/targets.js";
 import type { ProjectFacts } from "./types.js";
@@ -9,6 +9,26 @@ const TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 export function isTestPath(path: string): boolean {
   return TEST_PATH.test(path.replaceAll("\\", "/"));
+}
+
+export async function holdsOnlyTests(
+  projectDir: string,
+  folder: string,
+): Promise<boolean> {
+  const root = join(projectDir, folder);
+  if (!(await lstat(root)).isDirectory()) {
+    return false;
+  }
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
+  const contents = entries.filter((entry) => !entry.isDirectory());
+  return (
+    contents.length > 0 &&
+    contents.every(
+      (entry) =>
+        entry.isFile() &&
+        isTestPath(relative(projectDir, join(entry.parentPath, entry.name))),
+    )
+  );
 }
 
 function leavesDirectory(relativePath: string): boolean {

@@ -3,8 +3,14 @@ import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { inputBaseDir, runHook } from "./hook-failure.mjs";
-import { gitRootOf, projectDirOf, realPathOf } from "./project-dir.mjs";
+import {
+  gitRootOf,
+  phaseDirOf,
+  projectDirOf,
+  realPathOf,
+} from "./project-dir.mjs";
 
 export const PROTECTION_MODE = "block";
 
@@ -122,19 +128,86 @@ function readHeadLine(path) {
   return readFileSync(path, "utf8").split("\n", 1)[0];
 }
 
+function textAfterEdit(text, edit) {
+  const {
+    old_string: before,
+    new_string: after,
+    replace_all: all,
+  } = edit ?? {};
+  if (typeof before !== "string" || typeof after !== "string" || !before) {
+    return null;
+  }
+  const parts = text.split(before);
+  if (parts.length < 2 || (parts.length > 2 && all !== true)) {
+    return null;
+  }
+  return parts.join(after);
+}
+
+function textAfterTool(text, { tool_name: tool, tool_input: toolInput }) {
+  if (tool === "Write") {
+    return typeof toolInput.content === "string" ? toolInput.content : null;
+  }
+  const edits = tool === "MultiEdit" ? toolInput.edits : [toolInput];
+  if (!Array.isArray(edits)) {
+    return null;
+  }
+  return edits.reduce(
+    (current, edit) => (current === null ? null : textAfterEdit(current, edit)),
+    text,
+  );
+}
+
+function parsedObject(text) {
+  try {
+    const value = JSON.parse(text);
+    return isPlainObject(value) ? value : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function withoutProjectModules(state) {
+  return Object.fromEntries(
+    Object.entries(state).filter(([key]) => key !== "projectModules"),
+  );
+}
+
+function changesOnlyProjectModules(input, statePath) {
+  if (!existsSync(statePath)) {
+    return false;
+  }
+  const text = readFileSync(statePath, "utf8");
+  const before = parsedObject(text);
+  const after = parsedObject(textAfterTool(text, input));
+  return (
+    before !== null &&
+    after !== null &&
+    isDeepStrictEqual(
+      withoutProjectModules(before),
+      withoutProjectModules(after),
+    )
+  );
+}
+
 function decisionFor(input, filePath) {
   const sessionDir =
     process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
   const realFile = realPathOf(filePath, inputBaseDir(input));
-  const projectDir = projectDirOf(
-    gitRootOf(realFile) === null ? sessionDir : realFile,
-  );
+  const searchStart = gitRootOf(realFile) === null ? sessionDir : realFile;
+  const rootDir = phaseDirOf(searchStart);
+  if (rootDir && relativeToProject(rootDir, realFile) === STATE_PATH) {
+    return changesOnlyProjectModules(input, realFile)
+      ? { action: "allow" }
+      : { action: "ask", message: STATE_EDIT_MESSAGE };
+  }
+  const projectDir = projectDirOf(searchStart);
   const path = projectDir && relativeToProject(projectDir, realFile);
   if (!path) {
     return { action: "allow" };
-  }
-  if (path === STATE_PATH) {
-    return { action: "ask", message: STATE_EDIT_MESSAGE };
   }
   const state = readState(projectDir);
   if (state?.unreadable) {

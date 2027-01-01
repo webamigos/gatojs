@@ -143,7 +143,6 @@ describe("gato new feature: tests next to other files", () => {
     "src/features/notes/README.md",
     "src/features/notes/.gitkeep",
     "src/features/notes/services/queries/list-notes-query.ts",
-    "src/features/notes/e2e/open-notes.ts",
   ])("refuses a feature folder with tests and %s", async (path) => {
     await writeProjectFile(projectDir, FEATURE_TEST, TEST_SOURCE);
     await writeProjectFile(projectDir, DEEP_FEATURE_TEST, TEST_SOURCE);
