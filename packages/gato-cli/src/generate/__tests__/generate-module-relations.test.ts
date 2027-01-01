@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { generate } from "../index.js";
+import { schemaFiles } from "../module-relations.js";
 
 type TestModule = {
   name: string;
@@ -438,6 +439,13 @@ describe("generate: a relation that needs no requires", () => {
       [{ ...B, requires: [], files: [ALPHA_FILE] }],
     ],
     ["a model in a file that no module owns", [{ ...B, requires: [] }]],
+    [
+      "a model of core other than User and Organization",
+      [
+        { name: "core", files: [ALPHA_FILE] },
+        { ...B, requires: [] },
+      ],
+    ],
   ])("%s", async (_case, installed) => {
     const dir = await makeProject({
       installed,
@@ -447,5 +455,50 @@ describe("generate: a relation that needs no requires", () => {
     await generate(dir);
 
     expect(await read(dir, ALPHA_FILE)).toBe(ALPHA_WITH_BETAS);
+  });
+});
+
+describe("generate: what counts as a schema file", () => {
+  it("leaves a file that is not a Prisma schema as it was", async () => {
+    const dir = await makeProject({
+      installed: [A, B],
+      schemas: { "a.prisma": ALPHA, "b.prisma": BETA, "notes.md": ALPHA },
+    });
+
+    await generate(dir);
+
+    expect(await read(dir, "prisma/schema/notes.md")).toBe(ALPHA);
+    expect(await read(dir, ALPHA_FILE)).toBe(ALPHA_WITH_BETAS);
+  });
+
+  it("passes over a directory next to the schema files", async () => {
+    const dir = await makeProject({
+      installed: [A, B],
+      schemas: {
+        "a.prisma": ALPHA,
+        "b.prisma": BETA,
+        "old/a.prisma": ALPHA,
+      },
+    });
+
+    await generate(dir);
+
+    expect(await read(dir, "prisma/schema/old/a.prisma")).toBe(ALPHA);
+    expect(await read(dir, ALPHA_FILE)).toBe(ALPHA_WITH_BETAS);
+  });
+
+  it("finds no schema files in a project without the schema directory", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "gato-module-relations-"));
+    tmpDirs.push(dir);
+
+    expect(await schemaFiles(dir)).toEqual([]);
+  });
+
+  it("reports a schema path that is a file instead of a directory", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "gato-module-relations-"));
+    tmpDirs.push(dir);
+    await put(dir, "prisma/schema", "model Alpha {}\n");
+
+    await expect(schemaFiles(dir)).rejects.toMatchObject({ code: "ENOTDIR" });
   });
 });
