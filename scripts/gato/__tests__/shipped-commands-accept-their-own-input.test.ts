@@ -48,6 +48,48 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
   },
   "api-keys.revoke": { input: { id: ID }, output: { id: ID } },
   "api-keys.delete": { input: { id: ID }, output: { id: ID } },
+  "contacts.create-company": {
+    input: {
+      name: " Brightline ",
+      country: "",
+      city: " Leeds ",
+      email: " Office@Example.com ",
+      website: "example.com",
+      ownerId: UPPER_ID,
+    },
+    output: {
+      name: "Brightline",
+      country: null,
+      city: "Leeds",
+      email: "office@example.com",
+      website: "https://example.com",
+      ownerId: ID,
+    },
+  },
+  "contacts.update-company": {
+    input: {
+      id: UPPER_ID,
+      version: "2027-01-01T10:00:00.000Z",
+      identifierType: "other",
+      identifierValue: " 5250000000 ",
+      phone: " ",
+    },
+    output: {
+      id: ID,
+      version: "2027-01-01T10:00:00.000Z",
+      identifierType: "other",
+      identifierValue: "5250000000",
+      phone: null,
+    },
+  },
+  "contacts.archive-company": {
+    input: { recordId: UPPER_ID, reason: "Closed", duplicateOfId: UPPER_ID },
+    output: { recordId: ID, reason: "Closed", duplicateOfId: ID },
+  },
+  "contacts.restore-company": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
   "feature-flags.set-app-value": {
     input: {
       key: "projects.ai-summary",
