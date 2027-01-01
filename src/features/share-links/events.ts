@@ -11,3 +11,5 @@ export const events = defineEvents({
   "share-links.created": link,
   "share-links.revoked": link,
 });
+
+export const emittedByCallers = ["share-links.created", "share-links.revoked"];

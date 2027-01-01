@@ -394,6 +394,47 @@ export const restoreUpload = defineCommand({
       ]);
     });
 
+    it.each([
+      ["one line", 'export const emittedByCallers = ["uploads.deleted"];'],
+      [
+        "several lines",
+        'export const emittedByCallers = [\n  "uploads.deleted",\n];',
+      ],
+    ])(
+      "counts emittedByCallers of events.ts written on %s as an emit",
+      async (_layout, emittedByCallers) => {
+        remove(DELETE_UPLOAD_FILE);
+        write(
+          "src/features/uploads/events.ts",
+          `${UPLOADS_EVENTS}\n${emittedByCallers}\n`,
+        );
+        await expect(problems()).resolves.toEqual([]);
+      },
+    );
+
+    it("does not count emittedByCallers in another file of the feature", async () => {
+      remove(DELETE_UPLOAD_FILE);
+      write(
+        "src/features/uploads/services/event-list.ts",
+        'export const emittedByCallers = ["uploads.deleted"];\n',
+      );
+      await expect(problems()).resolves.toEqual([
+        "uploads.deleted: declared in src/features/uploads/events.ts but never emitted",
+      ]);
+    });
+
+    it("reports an event of emittedByCallers that nobody declares", async () => {
+      write(
+        "src/features/uploads/events.ts",
+        `${UPLOADS_EVENTS}
+export const emittedByCallers = ["uploads.moved"];
+`,
+      );
+      await expect(problems()).resolves.toEqual([
+        "uploads.moved: emitted but not declared (src/features/uploads/events.ts)",
+      ]);
+    });
+
     it("counts name on the line after origin as an emit of a core event", async () => {
       write(
         ORGANIZATION_EVENTS_FILE,
