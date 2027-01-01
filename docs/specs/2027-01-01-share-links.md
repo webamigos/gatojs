@@ -111,7 +111,7 @@ withShareLink<T>(
 - `createShareLink` is called in the command that publishes the record. That command checks the permission, so the function does not. It returns the address **once**.
 - `withShareLink` is for a page, a route handler and a server action. It is the only way to read the record behind a link.
 - `deleteShareLinks` is for a feature that deletes its record.
-- `revokeShareLinks` closes every active link of a record, for a feature that takes the record back. The calling command checks the permission and emits `share-links.revoked` for each id after the commit.
+- `revokeShareLinks` closes every active link of a record, for a feature that takes the record back. The calling command checks the permission and emits `share-links.revoked` for each id after the commit. `events.ts` lists both events in `emittedByCallers`, so the extension point check does not look for an emit in the module.
 - `<ShareLinkList target targetId />` shows the links of a record. `<ClosedLinkPage />` and `shareLinkMetadata` are for the page.
 
 The page of a feature is in `src/app/[locale]/(shared)/shared/<feature>/[token]/page.tsx`. It has its own layout without a menu and without a session.

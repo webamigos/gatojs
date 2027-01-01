@@ -135,10 +135,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.128.0",
+      "version": "0.129.0",
       "manifest": {
         "name": "core",
-        "version": "0.128.0",
+        "version": "0.129.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -785,6 +785,48 @@
           {
             "model": "Organization",
             "field": "numberSequences NumberSequence[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
+    "share-links": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "share-links",
+        "version": "0.1.0",
+        "description": "Share links: a public address of one record, with an end, that can be closed at once",
+        "requires": [],
+        "requiresCore": ">=0.129.0",
+        "files": [
+          "prisma/schema/share-links.prisma",
+          "src/features/share-links/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "createdShareLinks ShareLink[] @relation(\"ShareLinkCreator\")"
+          },
+          {
+            "model": "User",
+            "field": "revokedShareLinks ShareLink[] @relation(\"ShareLinkRevoker\")"
+          },
+          {
+            "model": "Organization",
+            "field": "shareLinks ShareLink[]"
+          },
+          {
+            "model": "Organization",
+            "field": "shareLinkOpenings ShareLinkOpening[]"
           }
         ],
         "compose": null,

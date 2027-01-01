@@ -1,0 +1,39 @@
+model ShareLink {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  target         String
+  targetId       String    @map("target_id") @db.Uuid
+  tokenHash      String    @map("token_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz
+  revokedById    String?   @map("revoked_by_id") @db.Uuid
+  createdById    String?   @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastOpenedAt   DateTime? @map("last_opened_at") @db.Timestamptz
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?              @relation("ShareLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  revokedBy    User?              @relation("ShareLinkRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  openings     ShareLinkOpening[]
+
+  @@unique([organizationId, tokenHash])
+  @@index([organizationId, target, targetId, createdAt])
+  @@index([createdById])
+  @@index([revokedById])
+  @@map("share_links")
+}
+
+model ShareLinkOpening {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  shareLinkId    String   @map("share_link_id") @db.Uuid
+  openedAt       DateTime @map("opened_at") @db.Timestamptz
+  result         String
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shareLink    ShareLink    @relation(fields: [shareLinkId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, shareLinkId, openedAt])
+  @@index([shareLinkId])
+  @@map("share_link_openings")
+}

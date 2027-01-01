@@ -236,12 +236,14 @@ jobs:
             modules: "feature-flags"
           - name: list-export
             modules: "list-export"
+          - name: share-links
+            modules: "share-links"
           - name: mcp
             modules: "mcp"
           - name: jobs+audit-logs+uploads
             modules: "jobs,audit-logs,uploads"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,share-links,mcp"
     services:
       postgres:
         image: postgres:16
@@ -430,10 +432,10 @@ jobs:
             modules: "workflows,numbering"
             fixtures: "requests"
           - name: all
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,share-links,mcp"
             fixtures: "reports,notes,people,invoices,requests"
           - name: customized
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,share-links,mcp"
             fixtures: "customized"
             flags: "--locales en,de"
     services:
@@ -626,13 +628,13 @@ jobs:
       matrix:
         combo:
           - name: pl
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,share-links,mcp"
             flags: "--locales pl"
           - name: en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,share-links,mcp"
             flags: ""
           - name: de-en
-            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,mcp"
+            modules: "audit-logs,api-keys,storage,uploads,encryption,legal,jobs,mail-resend,mail-ses,webhooks,numbering,workflows,charts,feature-flags,list-export,share-links,mcp"
             flags: "--locales de,en --default-locale de"
     services:
       postgres:

@@ -218,6 +218,16 @@ type SourceScan = {
   commands: Found[];
 };
 
+// WHY: a function that runs in a transaction of another module leaves the event to the command
+// that calls it. Its events.ts names such events, because the caller may be in another project.
+function eventsEmittedByCallers(file: string, text: string): string[] {
+  return /^src\/features\/[^/]+\/events\.ts$/.test(file)
+    ? [...text.matchAll(/\bemittedByCallers\s*=\s*\[([^\]]*)\]/g)].flatMap(
+        (match) => quotedValues(match[1]),
+      )
+    : [];
+}
+
 function scanSource(file: string, text: string): SourceScan {
   const found = (keys: (string | null)[]): Found[] =>
     keys
@@ -250,6 +260,7 @@ function scanSource(file: string, text: string): SourceScan {
       callsOf(text, "overridable").map((args) => stringLiteral(args[0])),
     ),
     emittedEvents: found([
+      ...eventsEmittedByCallers(file, text),
       ...callsOf(text, "emitEvent").flatMap((args) => args.map(stringLiteral)),
       ...commandEvents,
       ...originNames,

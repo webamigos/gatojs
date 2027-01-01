@@ -1,6 +1,7 @@
 import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-node";
 import {
   hideOneTimeIds,
+  hideShareLinkTokens,
   hideStorageLinkTokens,
   hideUrlCredentials,
 } from "./redact";
@@ -26,7 +27,7 @@ const PATH_WITH_QUERY = /(\/[^\s?#]*)(?:[?#]\S+)?/g;
 const NAMED_QUERY = /[?#][\w.%~$+&[\]-]+=\S*/g;
 
 function hidePathSecrets(text: string): string {
-  return hideOneTimeIds(hideStorageLinkTokens(text));
+  return hideOneTimeIds(hideShareLinkTokens(hideStorageLinkTokens(text)));
 }
 
 // WHY: credentials go first, because a password may hold a raw `?` or `#`, and cutting there

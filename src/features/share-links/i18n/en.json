@@ -1,0 +1,7 @@
+{
+  "audit-created": "Link to a record created",
+  "audit-revoked": "Link to a record closed",
+  "errors": {
+    "too-many": "This record already has 10 working links. Close one of them first"
+  }
+}

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { registerRequestMemo } from "@/shared/lib/request-memo";
 import { registerRequestOrganizationReader } from "@/shared/lib/tenant-scope/request-organization";
 import { currentRequestPrincipal } from "./request-principal";
+import { assertSessionAllowed } from "./without-session";
 
 type AuthoritativeSession = Awaited<
   ReturnType<typeof import("@/shared/lib/auth").auth.api.getSession>
@@ -53,9 +54,10 @@ export function rememberRequestOrganization(
   }
 }
 
-export function readAuthoritativeSession(): Promise<AuthoritativeSession> {
+export async function readAuthoritativeSession(): Promise<AuthoritativeSession> {
+  assertSessionAllowed();
   if (currentRequestPrincipal() !== null) {
-    return Promise.resolve(null);
+    return null;
   }
   return readOnce(requestAuthGeneration());
 }

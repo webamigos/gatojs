@@ -12,19 +12,19 @@ const json = (relative: string): Record<string, unknown> =>
   >;
 
 describe("the versions of the gato new release", () => {
-  it("has core at 0.128.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.128.0");
+  it("has core at 0.129.0", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.129.0");
   });
 
-  it("has gato-cli at 0.61.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.61.0");
+  it("has gato-cli at 0.62.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.62.0");
   });
 
-  it("has create-gato-app at 0.8.5 pinning gato-cli 0.61.0", () => {
+  it("has create-gato-app at 0.8.6 pinning gato-cli 0.62.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.8.5");
+    expect(creator.version).toBe("0.8.6");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.61.0",
+      "0.62.0",
     );
   });
 
@@ -38,7 +38,7 @@ describe("the versions of the gato new release", () => {
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.128.0");
+    expect(modules.core.version).toBe("0.129.0");
   });
 
   it("leaves the unrelated modules on their versions", () => {

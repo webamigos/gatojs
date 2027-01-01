@@ -26,6 +26,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `mcp` | mcp | experimental | OAuth authorization server that lets AI apps connect to the app over MCP |
 | `numbering` | numbering | experimental | Document numbers in a set format, with a counter per organization, key and period |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id |
+| `share-links` | share-links | experimental | Share links: a public address of one record, with an end, that can be closed at once |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Files for your features: an upload component and API, on disk or in S3 (no page of its own) |
 | `users` | users | stable | Users page: user list, invitations, roles, impersonation. A module's auth.ts before hook runs after the impersonation check: never widen an approved request |
@@ -114,6 +115,8 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-removed` | organizations | stable | A member left, was removed, or had the account removed. Only in the last case the user row is gone and actorUserId is null or an admin from outside | yes |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed | yes |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default | yes |
+| `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
+| `share-links.revoked` | share-links | experimental | A public address of a record was closed |  |
 | `uploads.created` | uploads | experimental | A file was stored for the organization |  |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage | yes |
 | `users.banned` | users | stable | A user account was suspended, with the reason and the expiry (null when indefinite); user-scoped: organizationId is null; actorUserId is the admin |  |
