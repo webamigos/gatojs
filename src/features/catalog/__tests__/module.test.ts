@@ -68,6 +68,7 @@ describe("the catalog module", () => {
       "catalog.save-tax-rate",
       "catalog.archive-tax-rate",
       "catalog.update-settings",
+      "catalog.set-costs",
       "catalog.create-product",
       "catalog.update-product",
       "catalog.archive-product",
@@ -81,7 +82,7 @@ describe("the catalog module", () => {
     ]);
   });
 
-  it("uses contacts, and logs saved lists and changed prices", () => {
+  it("uses contacts, and logs saved lists and changed prices and costs", () => {
     expect(catalogModule.requires).toEqual(["contacts"]);
     expect(catalogModule.auditActions?.map(({ action }) => action)).toEqual([
       "catalog.dictionary-changed",
@@ -90,6 +91,7 @@ describe("the catalog module", () => {
       "catalog.product-updated",
       "catalog.price-list-saved",
       "catalog.prices-changed",
+      "catalog.costs-changed",
     ]);
   });
 
@@ -100,6 +102,7 @@ describe("the catalog module", () => {
         .filter((key) => key.startsWith("catalog."))
         .toSorted(),
     ).toEqual([
+      "catalog.costs-changed",
       "catalog.dictionary-changed",
       "catalog.price-list-archived",
       "catalog.price-list-restored",
@@ -124,6 +127,9 @@ describe("the events of the catalog", () => {
     unitPrice: "20",
     prices: [{ minQuantity: "0", before: "20", after: "21" }],
     defaultMinMarginPercent: "12.5",
+    minMarginPercent: "20",
+    cost: "80",
+    variants: [{ variantId: "variant-1", cost: "80" }],
   };
 
   it.each([
@@ -146,9 +152,10 @@ describe("the events of the catalog", () => {
       { priceListId: "list-1", change: "changed", changedFields: ["name"] },
     ],
     ["catalog.prices-changed", { priceListId: "list-1", changedPrices: 2 }],
+    ["catalog.costs-changed", { productId: "product-1" }],
     ["catalog.price-list-archived", { recordId: "list-1" }],
     ["catalog.price-list-restored", { recordId: "list-1" }],
-  ] as const)("%s carries no name, price or margin", (name, payload) => {
+  ] as const)("%s carries no name, price, cost or margin", (name, payload) => {
     expect(events[name].parse({ ...values, ...payload })).toEqual(payload);
   });
 });
@@ -171,6 +178,7 @@ describe("the texts of the catalog", () => {
         "products-empty": "No products yet. Add the first one.",
         "tax-rate-needed": "Add a tax rate first.",
         "no-price": "No price",
+        "no-cost": "No cost. Quotes with this product will need an approval.",
         errors: {
           "code-taken": "Another product has this code",
           "last-variant": "A product needs at least one variant",
@@ -182,6 +190,8 @@ describe("the texts of the catalog", () => {
           "duplicate-step": "The same quantity is given twice for one product",
           "invalid-quantity": "The quantity does not fit the unit",
           "variant-not-found": "There is no such product",
+          "cost-currency-locked":
+            "The currency cannot change while products have costs",
         },
       },
     ],
@@ -191,12 +201,16 @@ describe("the texts of the catalog", () => {
         "products-empty": "Nie ma jeszcze produktów. Dodaj pierwszy.",
         "tax-rate-needed": "Najpierw dodaj stawkę podatku.",
         "no-price": "Brak ceny",
+        "no-cost":
+          "Brak kosztu. Oferty z tym produktem będą wymagać akceptacji.",
         errors: {
           "code-taken": "Inny produkt ma już ten kod",
           "last-variant": "Produkt musi mieć co najmniej jeden wariant",
           "unit-in-use": "Produkty używają tej jednostki",
           "tax-rate-in-use": "Produkty używają tej stawki",
           "tax-rate-not-found": "Nie ma takiej stawki podatku",
+          "cost-currency-locked":
+            "Waluty nie można zmienić, gdy produkty mają koszty",
         },
       },
     ],

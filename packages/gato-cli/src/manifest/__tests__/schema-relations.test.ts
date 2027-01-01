@@ -445,6 +445,11 @@ describe("shipped module manifests", () => {
             model: "Organization",
             field: "catalogPriceListItems PriceListItem[]",
           },
+          { model: "Organization", field: "catalogVariantCosts VariantCost[]" },
+          {
+            model: "Organization",
+            field: "catalogProductMargins ProductMargin[]",
+          },
           {
             model: "CompanyGroup",
             field: "catalogPriceLists PriceListGroup[]",

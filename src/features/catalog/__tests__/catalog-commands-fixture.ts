@@ -13,6 +13,7 @@ import { archivePriceListCommand } from "../services/commands/archive-price-list
 import { restorePriceListCommand } from "../services/commands/restore-price-list-command";
 import { savePriceListCommand } from "../services/commands/save-price-list-command";
 import { setPricesCommand } from "../services/commands/set-prices-command";
+import { setCostsCommand } from "../services/commands/set-costs-command";
 import {
   SAVED_AT,
   SAVED_VERSION,
@@ -94,6 +95,13 @@ export const pricesOf = (priceListId: string, variantId: string) => ({
   priceListId,
   version: SAVED_VERSION,
   variants: [{ variantId, steps: [{ minQuantity: "0", unitPrice: "21" }] }],
+});
+
+export const costsOf = (productId: string, variantId: string) => ({
+  productId,
+  version: null,
+  minMarginPercent: "20",
+  variants: [{ variantId, cost: "80" }],
 });
 
 export type Command = (
@@ -183,6 +191,11 @@ export const COMMANDS: [
     "setPrices",
     setPricesCommand,
     (_world, own) => pricesOf(own.priceList, own.variant),
+  ],
+  [
+    "setCosts",
+    setCostsCommand,
+    (_world, own) => costsOf(own.product, own.variant),
   ],
   [
     "archivePriceList",

@@ -27,14 +27,17 @@ beforeEach(() => {
 describe("the log of changes of the catalog", () => {
   it("has a fixed id for each subscriber, and none for the archive and the prices", () => {
     expect(
-      Object.entries(subscribers).map(([event, { id }]) => [event, id]),
-    ).toEqual([
-      ["catalog.dictionary-changed", "catalog.audit-dictionary-changed"],
-      ["catalog.settings-changed", "catalog.audit-settings-changed"],
-      ["catalog.product-created", "catalog.audit-product-created"],
-      ["catalog.product-updated", "catalog.audit-product-updated"],
-      ["catalog.price-list-saved", "catalog.audit-price-list-saved"],
-    ]);
+      Object.fromEntries(
+        Object.entries(subscribers).map(([event, { id }]) => [event, id]),
+      ),
+    ).toEqual({
+      "catalog.dictionary-changed": "catalog.audit-dictionary-changed",
+      "catalog.settings-changed": "catalog.audit-settings-changed",
+      "catalog.product-created": "catalog.audit-product-created",
+      "catalog.product-updated": "catalog.audit-product-updated",
+      "catalog.price-list-saved": "catalog.audit-price-list-saved",
+      "catalog.costs-changed": "catalog.audit-costs-changed",
+    });
   });
 
   it.each([
@@ -78,6 +81,11 @@ describe("the log of changes of the catalog", () => {
         entityId: "product-1",
         newData: { changedFields: ["name"] },
       },
+    ],
+    [
+      "catalog.costs-changed",
+      { productId: "product-1" },
+      { entityType: "catalog.product", entityId: "product-1" },
     ],
     [
       "catalog.price-list-saved",

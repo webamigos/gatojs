@@ -18,6 +18,7 @@ import type {
   TaxRateView,
   UnitView,
 } from "@/features/catalog/contracts/catalog.types";
+import type { ProductCosts } from "@/features/catalog/contracts/cost.types";
 import type {
   PriceListDetails,
   PriceListRow,
@@ -61,6 +62,16 @@ export const config = {
         permissions: ["catalog.edit-prices"],
         label: { en: "Administrator of prices" },
       },
+      auditor: {
+        base: "member",
+        permissions: ["catalog.view-costs"],
+        label: { en: "Auditor" },
+      },
+      accountant: {
+        base: "member",
+        permissions: ["catalog.edit-prices", "catalog.view-costs"],
+        label: { en: "Accountant" },
+      },
     },
   },
 };
@@ -70,6 +81,8 @@ const PEOPLE = {
   reader: { orgRole: "member", memberRole: "member" },
   editor: { orgRole: "member", memberRole: "editor" },
   pricer: { orgRole: "member", memberRole: "pricer" },
+  auditor: { orgRole: "member", memberRole: "auditor" },
+  accountant: { orgRole: "member", memberRole: "accountant" },
 } as const;
 
 export type Person = keyof typeof PEOPLE;
@@ -103,6 +116,7 @@ export const queries = {
     >(),
   productPrices: vi.fn<(id: string) => Promise<ProductPriceList[]>>(),
   groups: vi.fn<() => Promise<SelectOption[]>>(),
+  costs: vi.fn<(productId: string) => Promise<ProductCosts | null>>(),
 };
 
 export const queryFiles = {
@@ -116,6 +130,7 @@ export const queryFiles = {
   prices: { listPricesQuery: queries.prices },
   productPrices: { listProductPricesQuery: queries.productPrices },
   groups: { listCustomerGroupsQuery: queries.groups },
+  costs: { getCostsQuery: queries.costs },
 };
 
 export function signInAs(person: Person): void {
@@ -153,6 +168,7 @@ export function resetQueries(): void {
   queries.prices.mockReset();
   queries.productPrices.mockReset().mockResolvedValue([]);
   queries.groups.mockReset().mockResolvedValue([]);
+  queries.costs.mockReset().mockResolvedValue(null);
 }
 
 export function readQueries(): string[] {

@@ -8,6 +8,7 @@ import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { updateSettingsSchema } from "../../contracts/settings.schemas";
 import { lockDictionaries } from "../catalog-client";
+import { hasCosts } from "../costs";
 import { requireTaxRate } from "../require-tax-rate";
 import { requireUnit } from "../require-unit";
 import {
@@ -54,6 +55,9 @@ const updateSettings = defineCommand({
       const changedFields = changedSettings(saved, values);
       if (changedFields.length === 0) {
         return { success: true };
+      }
+      if (changedFields.includes("currency") && (await hasCosts(tx, context))) {
+        return failure("catalog.cost-currency-locked");
       }
       if (values.defaultUnitId !== null) {
         await requireUnit(tx, context, values.defaultUnitId);

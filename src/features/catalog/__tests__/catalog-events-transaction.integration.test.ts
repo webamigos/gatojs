@@ -61,6 +61,7 @@ const EVENTS = [
   "catalog.price-list-archived",
   "catalog.price-list-restored",
   "catalog.prices-changed",
+  "catalog.costs-changed",
 ];
 
 const jobsInstalled = existsSync(

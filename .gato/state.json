@@ -108,11 +108,11 @@
       "files": {}
     },
     "catalog": {
-      "version": "0.2.0",
+      "version": "0.3.0",
       "manifest": {
         "name": "catalog",
-        "version": "0.2.0",
-        "description": "Products with variants, units and tax rates, and price lists for everyone or for groups of companies",
+        "version": "0.3.0",
+        "description": "Products with variants, units, tax rates, costs and margins, and price lists for everyone or for groups of companies",
         "requires": [
           "contacts"
         ],
@@ -158,6 +158,14 @@
           {
             "model": "Organization",
             "field": "catalogPriceListItems PriceListItem[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogVariantCosts VariantCost[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogProductMargins ProductMargin[]"
           },
           {
             "model": "CompanyGroup",

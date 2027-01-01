@@ -16,6 +16,7 @@ export const events = defineEvents({
     productId: z.string(),
     changedFields,
   }),
+  "catalog.costs-changed": z.object({ productId: z.string() }),
   "catalog.product-archived": archiveEvent,
   "catalog.product-restored": archiveEvent,
   "catalog.variant-archived": archiveEvent,

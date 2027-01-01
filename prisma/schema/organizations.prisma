@@ -24,6 +24,8 @@ model Organization {
   catalogPriceLists PriceList[]
   catalogPriceListGroups PriceListGroup[]
   catalogPriceListItems PriceListItem[]
+  catalogVariantCosts VariantCost[]
+  catalogProductMargins ProductMargin[]
   contactCompanies Company[]
   contactCompanyGroups CompanyGroup[]
   contactPeople Person[]

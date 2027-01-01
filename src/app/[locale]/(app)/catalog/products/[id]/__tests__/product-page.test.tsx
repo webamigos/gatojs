@@ -41,6 +41,17 @@ vi.mock(
     (await import("../../../__tests__/catalog-pages-fixture")).queryFiles
       .productPrices,
 );
+vi.mock(
+  "@/features/catalog/services/queries/get-costs-query",
+  async () =>
+    (await import("../../../__tests__/catalog-pages-fixture")).queryFiles.costs,
+);
+vi.mock(
+  "@/features/catalog/services/commands/set-costs-command",
+  async () =>
+    (await import("@/features/catalog/components/__tests__/catalog-ui-fixture"))
+      .commandFiles.setCosts,
+);
 vi.mock("sonner", async () => ({
   toast: (
     await import("@/features/catalog/components/__tests__/catalog-ui-fixture")

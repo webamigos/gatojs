@@ -159,6 +159,16 @@
   "invalid-customer": "Wybierz firmę z listy",
   "field-day": "Dzień",
   "price-answer": "<strong>{price}</strong> netto, z cennika <list>{name}</list>",
+  "audit-costs-changed": "Zmieniono koszty lub najniższą marżę",
+  "section-costs": "Koszt i marża",
+  "field-cost": "Koszt",
+  "cost-of": "Koszt: {name}",
+  "field-product-margin": "Najniższa marża tego produktu",
+  "product-margin-hint": "Puste: ta z ustawień katalogu, {percent}",
+  "product-margin-hint-none": "Puste: nigdy poniżej kosztu",
+  "no-cost": "Brak kosztu. Oferty z tym produktem będą wymagać akceptacji.",
+  "invalid-cost": "Wpisz koszt z najwyżej 4 miejscami po przecinku",
+  "costs-saved": "Koszty zapisane",
   "errors": {
     "save-failed": "Nie udało się zapisać zmian w katalogu. Spróbuj ponownie",
     "code-taken": "Inny produkt ma już ten kod",
@@ -173,6 +183,8 @@
     "currency-locked": "Waluty cennika z cenami nie można zmienić",
     "duplicate-step": "Ta sama ilość jest podana dwa razy dla jednego produktu",
     "invalid-quantity": "Ilość nie pasuje do jednostki",
-    "variant-not-found": "Nie ma takiego produktu"
+    "variant-not-found": "Nie ma takiego produktu",
+    "cost-currency-locked": "Waluty nie można zmienić, gdy produkty mają koszty",
+    "cost-currency-needed": "Najpierw wybierz walutę kosztów."
   }
 }
