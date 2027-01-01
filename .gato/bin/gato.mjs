@@ -37846,12 +37846,23 @@ import * as nodeFs from "node:fs/promises";
 import { dirname as dirname12, join as join28 } from "node:path";
 
 // src/scaffold/paths.ts
-import { lstat as lstat4, realpath as realpath4 } from "node:fs/promises";
+import { lstat as lstat4, readdir as readdir12, realpath as realpath4 } from "node:fs/promises";
 import { dirname as dirname11, isAbsolute, join as join27, relative as relative5, resolve as resolve9, sep as sep5 } from "node:path";
 var WIRING_TEST_PATH = /^src\/features\/[a-z][a-z0-9-]*\/__tests__\/[a-z][a-z0-9-]*-workflow\.test\.ts$/;
 var TEST_PATH = /(^|\/)(__tests__|e2e)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 function isTestPath(path2) {
   return TEST_PATH.test(path2.replaceAll("\\", "/"));
+}
+async function holdsOnlyTests(projectDir2, folder) {
+  const root = join27(projectDir2, folder);
+  if (!(await lstat4(root)).isDirectory()) {
+    return false;
+  }
+  const entries = await readdir12(root, { recursive: true, withFileTypes: true });
+  const contents = entries.filter((entry2) => !entry2.isDirectory());
+  return contents.length > 0 && contents.every(
+    (entry2) => entry2.isFile() && isTestPath(relative5(projectDir2, join27(entry2.parentPath, entry2.name)))
+  );
 }
 function leavesDirectory(relativePath) {
   return relativePath.split(sep5)[0] === ".." || isAbsolute(relativePath);
@@ -38815,7 +38826,7 @@ import { join as join31 } from "node:path";
 
 // src/scaffold/routes.ts
 import { existsSync as existsSync11 } from "node:fs";
-import { readdir as readdir12, readFile as readFile20 } from "node:fs/promises";
+import { readdir as readdir13, readFile as readFile20 } from "node:fs/promises";
 import { join as join30, sep as sep6 } from "node:path";
 var LOCALE_ROUTES = "src/app/[locale]";
 var ROUTE_GROUP_START = "(";
@@ -38829,9 +38840,14 @@ async function existingRouteDirectory(projectDir2, feature) {
   if (!existsSync11(root)) {
     return null;
   }
-  const entries = await readdir12(root, { recursive: true });
-  const match = entries.find((entry2) => routeOf(entry2) === feature);
-  return match === void 0 ? null : `${LOCALE_ROUTES}/${match.split(sep6).join("/")}`;
+  const entries = await readdir13(root, { recursive: true });
+  const directories = entries.filter((entry2) => routeOf(entry2) === feature).map((entry2) => `${LOCALE_ROUTES}/${entry2.split(sep6).join("/")}`);
+  for (const directory of directories) {
+    if (!await holdsOnlyTests(projectDir2, directory)) {
+      return directory;
+    }
+  }
+  return null;
 }
 async function moduleUsingRoute(facts, feature) {
   const declared = { ...facts.state.modules, ...facts.state.projectModules };
@@ -38973,7 +38989,7 @@ async function newFeatureProblem(name, facts) {
     return `Feature ${name} already exists in projectModules`;
   }
   const folder = `src/features/${name}`;
-  if (existsSync12(join31(facts.projectDir, folder))) {
+  if (existsSync12(join31(facts.projectDir, folder)) && !await holdsOnlyTests(facts.projectDir, folder)) {
     return `Folder ${folder} already exists`;
   }
   return routeProblem(facts, name);
@@ -39056,7 +39072,7 @@ function displayName2(kebab) {
 
 // src/scaffold/prisma-models.ts
 import { existsSync as existsSync13 } from "node:fs";
-import { readdir as readdir13, readFile as readFile21 } from "node:fs/promises";
+import { readdir as readdir14, readFile as readFile21 } from "node:fs/promises";
 import { join as join32 } from "node:path";
 var SCHEMA_DIR = "prisma/schema";
 var MODEL_START = /^model\s+(\w+)\s*\{$/;
@@ -39097,7 +39113,7 @@ async function schemaFiles(projectDir2) {
   if (!existsSync13(directory)) {
     return [];
   }
-  const entries = await readdir13(directory);
+  const entries = await readdir14(directory);
   return entries.filter((entry2) => entry2.endsWith(".prisma"));
 }
 function withoutRelationsRegion(content) {
@@ -42008,7 +42024,7 @@ ${noMissingTexts(constant)}
 
 // src/scaffold/workflow-definitions.ts
 import { existsSync as existsSync16 } from "node:fs";
-import { readdir as readdir14, readFile as readFile26 } from "node:fs/promises";
+import { readdir as readdir15, readFile as readFile26 } from "node:fs/promises";
 import { join as join37, sep as sep7 } from "node:path";
 var FEATURES_DIR2 = "src/features";
 var DEFINITION_CALL = /(?:\bconst\s+(\w+)\s*=\s*)?\bdefineWorkflow\(/g;
@@ -42038,7 +42054,7 @@ async function readWorkflowDefinitions(projectDir2) {
   if (!existsSync16(directory)) {
     return [];
   }
-  const entries = await readdir14(directory, { recursive: true });
+  const entries = await readdir15(directory, { recursive: true });
   const paths = entries.map((entry2) => `${FEATURES_DIR2}/${entry2.split(sep7).join("/")}`).filter((path2) => path2.endsWith(".ts") && !isTestPath(path2)).sort();
   const found = await Promise.all(
     paths.map(
@@ -42364,7 +42380,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.59.0"
+  version: "0.60.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);
