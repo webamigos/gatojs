@@ -245,6 +245,17 @@ describe("a restored variant", () => {
     expect(audits).toEqual([]);
   });
 
+  it("needs no name when it is the only active one", async () => {
+    const { id, variantIds } = await seed([
+      { code: "A1", archivedAt: SAVED_AT },
+    ]);
+
+    expect(
+      await restoreVariantCommand({ recordId: variantIds[0] }),
+    ).toMatchObject({ success: true });
+    expect(await activeCodes(id)).toEqual(["A1"]);
+  });
+
   it("does not wait for the name of another archived one or of another product", async () => {
     await seedProduct(world.orgA, world.inA, "Other", [{ code: "B1" }]);
     const { variantIds } = await seed([

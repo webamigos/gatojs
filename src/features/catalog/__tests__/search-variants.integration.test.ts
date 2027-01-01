@@ -17,6 +17,9 @@ import { prisma } from "@/shared/lib/prisma";
 import { searchVariantsQuery } from "../services/queries/search-variants-query";
 import {
   createWorld,
+  HIGH_ID,
+  LOW_ID,
+  MIDDLE_ID,
   SAVED_AT,
   seedProduct,
   signInAs,
@@ -73,6 +76,26 @@ describe("the search for a variant", () => {
     expect(await labels(undefined)).toEqual([
       "A1 · Cable, 10 m",
       "B2 · Cable, 20 m",
+      "P1 · Pipe",
+    ]);
+  });
+
+  it("lists products by name, and the variants of one by their place and id", async () => {
+    await seedProduct(world.orgA, world.inA, "Pipe", [
+      { code: "P1", position: 0 },
+    ]);
+    await seedProduct(world.orgA, world.inA, "Cable", [
+      { id: LOW_ID, code: "LAST", name: "30 m", position: 2 },
+      { id: HIGH_ID, code: "SECOND", name: "20 m", position: 1 },
+      { id: MIDDLE_ID, code: "FIRST", name: "10 m", position: 1 },
+    ]);
+
+    const { options } = await searchVariantsQuery(undefined);
+
+    expect(options.map(({ label }) => label)).toEqual([
+      "FIRST · Cable, 10 m",
+      "SECOND · Cable, 20 m",
+      "LAST · Cable, 30 m",
       "P1 · Pipe",
     ]);
   });

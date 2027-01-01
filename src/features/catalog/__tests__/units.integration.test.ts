@@ -250,6 +250,16 @@ describe("a deleted unit", () => {
 });
 
 describe("the units of an organization", () => {
+  it("are in the order of their names", async () => {
+    await seedUnit(world.orgA, { name: "box", nameKey: "box" });
+
+    expect((await listUnitsQuery()).map(({ name }) => name)).toEqual([
+      "box",
+      "h",
+      "pcs",
+    ]);
+  });
+
   it("say which one is used, also by an archived product only", async () => {
     await archiveTheProduct();
     await signInAs(world.marek, world.orgA);

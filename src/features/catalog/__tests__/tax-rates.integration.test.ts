@@ -34,7 +34,10 @@ import {
   audits,
   createWorld,
   forgetTraces,
+  HIGH_ID,
   INVALID_INPUT,
+  LOW_ID,
+  MIDDLE_ID,
   NOW,
   received,
   recordTraces,
@@ -270,6 +273,20 @@ describe("the tax rates of an organization", () => {
       "10",
       "8.5",
       "0",
+    ]);
+  });
+
+  it("with one percent are in the order of their names and ids", async () => {
+    await seedTaxRate(world.orgA, "Top", "100", { id: LOW_ID });
+    await seedTaxRate(world.orgA, "Full", "100", { id: HIGH_ID });
+    await seedTaxRate(world.orgA, "Full", "100", { id: MIDDLE_ID });
+
+    expect((await listTaxRatesQuery()).map(({ id }) => id)).toEqual([
+      MIDDLE_ID,
+      HIGH_ID,
+      LOW_ID,
+      world.inA.standard,
+      world.inA.reduced,
     ]);
   });
 

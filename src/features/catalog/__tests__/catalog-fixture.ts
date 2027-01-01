@@ -39,6 +39,9 @@ export interface World {
   inB: Dictionaries;
 }
 
+export const LOW_ID = "0190a000-0000-7000-8000-000000000001";
+export const MIDDLE_ID = "0190a000-0000-7000-8000-000000000002";
+export const HIGH_ID = "0190a000-0000-7000-8000-000000000003";
 export const UNKNOWN_ID = "0190a000-0000-7000-8000-00000000ffff";
 
 export const NOW = new Date("2027-03-01T10:00:00.000Z");
@@ -215,7 +218,7 @@ export async function seedTaxRate(
   organizationId: string,
   name: string,
   percent: string,
-  fields: { archivedAt?: Date } = {},
+  fields: { id?: string; archivedAt?: Date } = {},
 ): Promise<string> {
   const { id } = await withoutTenantScope("test seed", () =>
     prisma.taxRate.create({
@@ -256,8 +259,10 @@ export async function seedSettings(
 }
 
 export interface SeededVariant {
+  id?: string;
   code: string;
   name?: string;
+  position?: number;
   archivedAt?: Date;
 }
 
@@ -285,11 +290,11 @@ export async function seedProduct(
       const saved = await prisma.productVariant.create({
         data: {
           ...SAVED,
+          position,
           ...variant,
           organizationId,
           productId: id,
           codeKey: variant.code,
-          position,
         },
       });
       variantIds.push(saved.id);

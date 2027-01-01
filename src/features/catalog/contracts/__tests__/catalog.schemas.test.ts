@@ -70,6 +70,38 @@ describe("a tax rate", () => {
   });
 });
 
+describe("the field with a mistake", () => {
+  it.each([
+    ["a new rate without a percent", { name: "Standard" }],
+    ["a saved rate with a percent", { ...RATE, id: ID }],
+  ])("is the percent for %s", (_name, input) => {
+    expect(saveTaxRateSchema.safeParse(input).error?.issues).toMatchObject([
+      { code: "custom", path: ["percent"] },
+    ]);
+  });
+
+  it("is the empty name of each variant next to another one", () => {
+    const input = {
+      ...PRODUCT,
+      variants: [
+        { code: "A1", name: "" },
+        { code: "A2", name: "20 m" },
+        { code: "A3", name: " " },
+      ],
+    };
+
+    for (const { error } of [
+      createProductSchema.safeParse(input),
+      updateProductSchema.safeParse({ ...input, id: ID, version: VERSION }),
+    ]) {
+      expect(error?.issues).toMatchObject([
+        { code: "custom", path: ["variants", 0, "name"] },
+        { code: "custom", path: ["variants", 2, "name"] },
+      ]);
+    }
+  });
+});
+
 describe("a product", () => {
   it("is cleaned, and an empty text becomes nothing", () => {
     expect(

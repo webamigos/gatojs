@@ -27,8 +27,6 @@ import { saveUnitCommand } from "../services/commands/save-unit-command";
 import { deleteUnitCommand } from "../services/commands/delete-unit-command";
 import { saveTaxRateCommand } from "../services/commands/save-tax-rate-command";
 import { archiveTaxRateCommand } from "../services/commands/archive-tax-rate-command";
-import { updateSettingsCommand } from "../services/commands/update-settings-command";
-import { createProductCommand } from "../services/commands/create-product-command";
 import { updateProductCommand } from "../services/commands/update-product-command";
 import { archiveProductCommand } from "../services/commands/archive-product-command";
 import { restoreProductCommand } from "../services/commands/restore-product-command";
@@ -49,118 +47,24 @@ import {
   REDIRECT_TO_SIGN_IN,
   refuseWrites,
   SAVE_FAILED,
-  SAVED_AT,
   SAVED_VERSION,
-  seedProduct,
-  seedSettings,
   signInAs,
   signOut,
   storedCatalog,
   TAX_RATE_NOT_FOUND,
   UNIT_NOT_FOUND,
-  type Dictionaries,
   type World,
 } from "./catalog-fixture";
+import {
+  COMMANDS,
+  productValues,
+  seedRecords,
+  type Records,
+} from "./catalog-commands-fixture";
 
 let world: World;
 let own: Records;
 let foreign: Records;
-
-interface Records {
-  unit: string;
-  taxRate: string;
-  product: string;
-  variant: string;
-  lastVariant: string;
-  archivedProduct: string;
-  archivedVariant: string;
-}
-
-async function seedRecords(
-  organizationId: string,
-  dictionaries: Dictionaries,
-): Promise<Records> {
-  const cable = await seedProduct(organizationId, dictionaries, "Cable", [
-    { code: "A1", name: "10 m" },
-    { code: "A2", name: "20 m", archivedAt: SAVED_AT },
-    { code: "A3", name: "30 m" },
-  ]);
-  const old = await seedProduct(
-    organizationId,
-    dictionaries,
-    "Old",
-    [{ code: "O1" }],
-    { archivedAt: SAVED_AT },
-  );
-  await seedSettings(organizationId);
-  const [variant = "", archivedVariant = "", lastVariant = ""] =
-    cable.variantIds;
-  return {
-    unit: dictionaries.hour,
-    taxRate: dictionaries.reduced,
-    product: cable.id,
-    variant,
-    lastVariant,
-    archivedProduct: old.id,
-    archivedVariant,
-  };
-}
-
-const productValues = () => ({
-  name: "New",
-  description: "",
-  unitId: world.inA.pcs,
-  taxRateId: world.inA.standard,
-});
-
-type Command = (input: unknown, confirmation?: unknown) => Promise<unknown>;
-
-const commands: [string, Command, () => object][] = [
-  ["saveUnit", saveUnitCommand, () => ({ name: "box", quantityDigits: 0 })],
-  ["deleteUnit", deleteUnitCommand, () => ({ id: own.unit })],
-  ["saveTaxRate", saveTaxRateCommand, () => ({ name: "Zero", percent: "0" })],
-  ["archiveTaxRate", archiveTaxRateCommand, () => ({ recordId: own.taxRate })],
-  [
-    "updateSettings",
-    updateSettingsCommand,
-    () => ({
-      version: SAVED_VERSION,
-      currency: "EUR",
-      defaultTaxRateId: null,
-      defaultUnitId: null,
-    }),
-  ],
-  [
-    "createProduct",
-    createProductCommand,
-    () => ({ ...productValues(), variants: [{ code: "N1", name: "" }] }),
-  ],
-  [
-    "updateProduct",
-    updateProductCommand,
-    () => ({
-      ...productValues(),
-      id: own.product,
-      version: SAVED_VERSION,
-      variants: [
-        { id: own.variant, code: "A1", name: "10 m" },
-        { id: own.lastVariant, code: "A3", name: "30 m" },
-      ],
-    }),
-  ],
-  ["archiveProduct", archiveProductCommand, () => ({ recordId: own.product })],
-  [
-    "restoreProduct",
-    restoreProductCommand,
-    () => ({ recordId: own.archivedProduct }),
-  ],
-  ["archiveVariant", archiveVariantCommand, () => ({ recordId: own.variant })],
-  [
-    "restoreVariant",
-    restoreVariantCommand,
-    () => ({ recordId: own.archivedVariant }),
-  ],
-];
 
 beforeAll(recordTraces);
 
@@ -191,14 +95,14 @@ async function expectNothingHappens(
   expect(audits).toEqual([]);
 }
 
-describe.each(commands)("%s", (_name, command, input) => {
+describe.each(COMMANDS)("%s", (_name, command, input) => {
   it("in service mode asks for the confirmation of this organization", async () => {
     await signInAs(world.support, world.orgA);
 
     await expectNothingHappens(async () => {
-      expect(await command(input())).toEqual(CONFIRMATION_REQUIRED);
+      expect(await command(input(world, own))).toEqual(CONFIRMATION_REQUIRED);
       expect(
-        await command(input(), {
+        await command(input(world, own), {
           serviceModeConfirmed: true,
           organizationId: world.orgB,
         }),
@@ -210,7 +114,7 @@ describe.each(commands)("%s", (_name, command, input) => {
     await signInAs(world.support, world.orgA);
 
     expect(
-      await command(input(), {
+      await command(input(world, own), {
         serviceModeConfirmed: true,
         organizationId: world.orgA,
       }),
@@ -227,9 +131,11 @@ describe.each(commands)("%s", (_name, command, input) => {
   it("is not for a member or a visitor without a session", async () => {
     await expectNothingHappens(async () => {
       await signInAs(world.marek, world.orgA);
-      expect(await command(input())).toEqual(DENIED);
+      expect(await command(input(world, own))).toEqual(DENIED);
       signOut();
-      await expect(command(input())).rejects.toMatchObject(REDIRECT_TO_SIGN_IN);
+      await expect(command(input(world, own))).rejects.toMatchObject(
+        REDIRECT_TO_SIGN_IN,
+      );
     });
   });
 
@@ -245,7 +151,7 @@ describe.each(commands)("%s", (_name, command, input) => {
     await refuseWrites();
     try {
       await expectNothingHappens(async () => {
-        expect(await command(input())).toEqual(SAVE_FAILED);
+        expect(await command(input(world, own))).toEqual(SAVE_FAILED);
       });
     } finally {
       await allowWrites();
@@ -280,7 +186,7 @@ describe("a record of another organization", () => {
       "updateProduct",
       () =>
         updateProductCommand({
-          ...productValues(),
+          ...productValues(world),
           id: foreign.product,
           version: SAVED_VERSION,
           variants: [

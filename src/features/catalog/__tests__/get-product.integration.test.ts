@@ -17,6 +17,9 @@ import { prisma } from "@/shared/lib/prisma";
 import { getProductQuery } from "../services/queries/get-product-query";
 import {
   createWorld,
+  HIGH_ID,
+  LOW_ID,
+  MIDDLE_ID,
   SAVED_AT,
   seedProduct,
   seedTaxRate,
@@ -85,6 +88,24 @@ describe("one product", () => {
       variants: [{ code: "O1", isArchived: false }],
       archivedAt: new Date("2027-03-01T09:00:00.000Z"),
     });
+  });
+
+  it("has its variants by their place, and two in one place by their id", async () => {
+    const { id } = await seedProduct(world.orgA, world.inA, "Cable", [
+      { id: LOW_ID, code: "LAST", name: "30 m", position: 1 },
+      { id: HIGH_ID, code: "SECOND", name: "20 m", position: 0 },
+      {
+        id: MIDDLE_ID,
+        code: "FIRST",
+        name: "10 m",
+        position: 0,
+        archivedAt: SAVED_AT,
+      },
+    ]);
+
+    expect(
+      (await getProductQuery(id))?.variants.map(({ code }) => code),
+    ).toEqual(["FIRST", "SECOND", "LAST"]);
   });
 
   it("of another organization is not there", async () => {
