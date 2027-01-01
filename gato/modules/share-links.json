@@ -1,10 +1,16 @@
 {
   "name": "share-links",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Share links: a public address of one record, with an end, that can be closed at once",
   "requiresCore": ">=0.129.0",
   "requires": [],
-  "files": ["prisma/schema/share-links.prisma", "src/features/share-links/**"],
+  "files": [
+    "prisma/schema/share-links.prisma",
+    "src/app/[locale]/(shared)/error.tsx",
+    "src/app/[locale]/(shared)/layout.tsx",
+    "src/app/[locale]/(shared)/not-found.tsx",
+    "src/features/share-links/**"
+  ],
   "dependencies": {},
   "devDependencies": {},
   "env": [],
@@ -17,7 +23,10 @@
       "model": "User",
       "field": "revokedShareLinks ShareLink[] @relation(\"ShareLinkRevoker\")"
     },
-    { "model": "Organization", "field": "shareLinks ShareLink[]" },
+    {
+      "model": "Organization",
+      "field": "shareLinks ShareLink[]"
+    },
     {
       "model": "Organization",
       "field": "shareLinkOpenings ShareLinkOpening[]"

@@ -234,6 +234,7 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { recordId: UPPER_ID, reason: "Closed" },
     output: { recordId: ID, reason: "Closed" },
   },
+  "share-links.revoke": { input: { id: UPPER_ID }, output: { id: ID } },
   "feature-flags.set-app-value": {
     input: {
       key: "projects.ai-summary",
