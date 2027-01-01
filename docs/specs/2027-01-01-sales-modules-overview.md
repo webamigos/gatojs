@@ -103,7 +103,7 @@ graph TD
 | --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
 | G1  | No relations between models of two modules         | The generator writes back-relations into every model that has a region for them, and fails on a model without one                                                                                | Every pair of modules with data |
 | G2  | A customer without an account cannot move a status | `workflows` gets one more kind of actor: a person from outside, allowed only in a transition that says so. The same transaction, history and events; the source of the history row is `external` | Any form or answer from a link  |
-| G3  | No arithmetic on decimals                          | `add`, `multiply`, `round` and `allocate` on decimal texts in the core                                                                                                                           | `charts`, orders, invoices      |
+| G3  | No arithmetic on decimals                          | Adding, multiplying, dividing and rounding on decimal texts in the core                                                                                                                          | `charts`, orders, invoices      |
 
 Without G1 the links between a quote, a company and a product would be plain ids, and the database would not stop a deleted product from leaving a broken quote.
 
@@ -228,3 +228,20 @@ What `contacts` does now, so that the option does not need a rebuild: personal f
 What the option needs, in this order: a change of the master key without losing data; a check that the key is backed up before the option can be turned on; a second column with a keyed hash of each whole word, so that a whole name or a whole email is found, but not a part of a word; turning it on for data that already exists, in a job that can be stopped. It gets its own spec.
 
 Recommendation: this is a setting of the whole app made at the deployment, not a switch for an administrator of one organization, because turning it off or losing the key touches all data.
+
+## Check of the specs
+
+The specs of [contacts](2027-01-01-contacts.md), [share-links](2027-01-01-share-links.md), [catalog](2027-01-01-catalog.md) and [quotes](2027-01-01-quotes.md) were compared with this overview, with each other and with `documents` (#774) on 2027-01-01.
+
+| #   | What did not fit                                                                                                            | Result                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1   | This overview wanted a function that divides an amount into parts. `quotes` has discounts only on items, so nobody needs it | Removed from G3. It comes back when a discount on a whole quote does                             |
+| 2   | `documents` gives a file only to a signed-in person, and a customer needs the PDF                                           | `quotes` D9: `documents` gets `readDocumentFor`, usable only inside `withShareLink`              |
+| 3   | `requestDocument` in `documents` has no organization in its example                                                         | It has to take the context, like every function here                                             |
+| 4   | `documents` D8 has an example app with its own offers, and this overview has one built on `quotes`                          | One example app, built on `quotes`. Until then `documents` is tested with a small record         |
+| 5   | `documents` needs the language of a template for `quotes`, and its decisions do not say how it is chosen                    | Open: the salesperson chooses it on the quote, by default the language of the organization's app |
+| 6   | "The system" makes a version `superseded` here, and in `quotes` it is the salesperson who sends the next one                | `quotes` is right: the history shows the person                                                  |
+| 7   | The deletion of an organization fails when a row has "restrict" and no `organizationId` of its own                          | Found by a test on PostgreSQL. A rule in all specs, and an architecture test in G1               |
+| 8   | `closed` is one answer for all links here, except for a replaced version                                                    | `share-links` needs no exception: the link still works, and the page of `quotes` says "outdated" |
+
+Names and permissions: each module uses only permissions that it declares, or `catalog.view-costs`, which `quotes` reads for the numbers of a margin. Modules call each other only through the functions named in the specs: `requireCompany`, `requirePerson`, `priceFor`, `productFactsFor`, `requireTaxRate`, `marginVerdicts`, `readCosts`, `createShareLink`, `withShareLink`, `requestDocument`, `readDocumentFor`, `nextNumber`, `applyTransition`.
