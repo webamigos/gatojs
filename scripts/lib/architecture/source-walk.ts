@@ -10,6 +10,7 @@ import {
   DEFAULT_EXPORT,
   type ImportedValue,
   isDynamicImport,
+  isProductionSource,
   lineOf,
   moduleOf,
   namesTakenFrom,
@@ -20,6 +21,9 @@ import {
 } from "./source-imports";
 import { memberName } from "./user-writes";
 
+// WHY: the better-auth setup opens a scope of its own in its hooks, and much code reaches it only
+// for its configuration. Reading it would say nothing about the entry point.
+const AUTH_SETUP = "src/shared/lib/auth/index.ts";
 const MODULE_SUFFIXES = [".ts", ".tsx", "/index.ts", "/index.tsx"];
 const NOT_FOLLOWED = null;
 
@@ -33,7 +37,7 @@ export interface SourceUnit {
   reexportedModules: readonly string[];
 }
 
-type Target = LocalValue | ImportedValue;
+export type Target = LocalValue | ImportedValue;
 
 export type UnitOf = (path: string) => SourceUnit | undefined;
 
@@ -81,10 +85,11 @@ function readUnit(path: string, source: string): SourceUnit {
   };
 }
 
-export function unitReader(
-  files: ReadonlyMap<string, string>,
-  isFollowed: (path: string) => boolean,
-): UnitOf {
+export function isFollowed(path: string): boolean {
+  return isProductionSource(path) && path !== AUTH_SETUP;
+}
+
+export function unitReader(files: ReadonlyMap<string, string>): UnitOf {
   const units = new Map<string, SourceUnit>();
   return (path) => {
     const source = files.get(path);
@@ -173,7 +178,11 @@ function localValue(from: ts.Node, name: string): LocalValue {
   return declared === undefined ? localValue(from.parent, name) : declared;
 }
 
-function targetOf(unit: SourceUnit, from: ts.Node, name: string): Target {
+export function targetOf(
+  unit: SourceUnit,
+  from: ts.Node,
+  name: string,
+): Target {
   const local = localValue(from, name);
   if (local === undefined) {
     return unit.imports.get(name);
@@ -189,7 +198,7 @@ function targetOf(unit: SourceUnit, from: ts.Node, name: string): Target {
     : { modulePath: moduleOf(unit.path, call.arguments[0]), name: taken };
 }
 
-function isImported(target: Target): target is ImportedValue {
+export function isImported(target: Target): target is ImportedValue {
   return !!target && "modulePath" in target;
 }
 
@@ -281,11 +290,7 @@ export abstract class SourceWalk {
 
   private visitNode(unit: SourceUnit, node: ts.Node): void {
     if (isReference(node)) {
-      this.visitTarget(
-        unit,
-        targetOf(unit, node.parent, node.text),
-        readUse(node),
-      );
+      this.visitReference(unit, node, targetOf(unit, node.parent, node.text));
     } else if (isDynamicImport(node)) {
       const modulePath = moduleOf(unit.path, node.arguments[0]);
       for (const name of namesTakenFrom(node)) {
@@ -301,6 +306,14 @@ export abstract class SourceWalk {
         this.visitNode(unit, child);
       }
     });
+  }
+
+  protected visitReference(
+    unit: SourceUnit,
+    node: ts.Identifier,
+    target: Target,
+  ): void {
+    this.visitTarget(unit, target, readUse(node));
   }
 
   private visitTarget(unit: SourceUnit, target: Target, use: Use): void {

@@ -8,10 +8,11 @@ import {
 } from "./module-entry-points";
 import type { Finding } from "./project-exceptions";
 import { unique } from "./repo-files";
-import { type ImportedValue, isProductionSource } from "./source-imports";
+import type { ImportedValue } from "./source-imports";
 import {
   inlineActionName,
   isActionFile,
+  isFollowed,
   isInlineAction,
   type SourceUnit,
   SourceWalk,
@@ -39,18 +40,11 @@ const SCOPE_RUNNERS: ReadonlySet<string> = new Set([
 // the rest of the entry point still needs a scope of its own.
 const OTHER_ORGANIZATION_RUNNER = "runForOrganization";
 const APP_DIRECTORY = "src/app/";
-// WHY: a hook of the better-auth setup opens a scope of its own, so reading the setup would let
-// every entry point that reads a session pass without a wrapper.
-const AUTH_SETUP = "src/shared/lib/auth/index.ts";
 const RUNNER_DIRECTORY = "src/shared/lib/";
 const USE_SERVER = "use server";
 interface EntryPoint {
   name: string;
   start: (walk: Walk) => void;
-}
-
-function isFollowed(path: string): boolean {
-  return isProductionSource(path) && path !== AUTH_SETUP;
 }
 
 function isScopeRunner({ modulePath, name }: ImportedValue): boolean {
@@ -142,7 +136,7 @@ export function findUnscopedEntrypoints({
   files: ReadonlyMap<string, string>;
   exceptions: ReadonlyMap<string, string>;
 }): string[] {
-  const unitOf = unitReader(files, isFollowed);
+  const unitOf = unitReader(files);
   const findings = [...files]
     .filter(
       ([path, source]) =>
