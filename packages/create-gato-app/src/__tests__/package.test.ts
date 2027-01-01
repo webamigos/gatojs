@@ -23,8 +23,8 @@ const gatoCli = () =>
   );
 
 describe("create-gato-app pins gato-cli", () => {
-  it("depends on gato-cli 0.60.0 exactly", async () => {
-    expect((await creator()).dependencies?.["gato-cli"]).toBe("0.60.0");
+  it("depends on gato-cli 0.61.0 exactly", async () => {
+    expect((await creator()).dependencies?.["gato-cli"]).toBe("0.61.0");
   });
 
   it("the pin is a bare x.y.z, not a range", async () => {
@@ -38,7 +38,7 @@ describe("create-gato-app pins gato-cli", () => {
       creator(),
       gatoCli(),
     ]);
-    expect(gatoCliJson.version).toBe("0.60.0");
+    expect(gatoCliJson.version).toBe("0.61.0");
     expect(creatorJson.dependencies?.["gato-cli"]).toBe(gatoCliJson.version);
   });
 
@@ -50,8 +50,8 @@ describe("create-gato-app pins gato-cli", () => {
 });
 
 describe("create-gato-app version", () => {
-  it("is 0.8.4", async () => {
-    expect((await creator()).version).toBe("0.8.4");
+  it("is 0.8.5", async () => {
+    expect((await creator()).version).toBe("0.8.5");
   });
 });
 

@@ -90,6 +90,9 @@ ${alignedColumns(columns)}
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // gato:relations:start
+  // gato:relations:end
+
   @@index([organizationId])
   @@map("${input.table}")
 }

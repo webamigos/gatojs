@@ -32,6 +32,9 @@ export const TAG_BLOCK = `model Tag {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // gato:relations:start
+  // gato:relations:end
+
   @@index([organizationId])
   @@map("tags")
 }

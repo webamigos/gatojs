@@ -9,6 +9,9 @@ export const ORDER_BLOCK = `model Order {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // gato:relations:start
+  // gato:relations:end
+
   @@index([organizationId])
   @@map("orders")
 }
@@ -23,6 +26,9 @@ export const ARCHIVABLE_ORDER_BLOCK = `model Order {
   archivedById   String?   @map("archived_by_id") @db.Uuid
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // gato:relations:start
+  // gato:relations:end
 
   @@index([organizationId])
   @@map("orders")
@@ -40,6 +46,9 @@ export const ORDER_WITH_REASON_BLOCK = `model Order {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
+  // gato:relations:start
+  // gato:relations:end
+
   @@index([organizationId])
   @@map("orders")
 }
@@ -54,6 +63,9 @@ export const ARCHIVABLE_ORDER_ITEM_BLOCK = `model OrderItem {
   archivedById   String?   @map("archived_by_id") @db.Uuid
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // gato:relations:start
+  // gato:relations:end
 
   @@index([organizationId])
   @@map("order_items")

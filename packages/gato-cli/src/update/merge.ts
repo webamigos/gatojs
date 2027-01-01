@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { stripRegions } from "../assemble/hash.js";
-import { REGION_FILES } from "../generate/targets.js";
+import { isRegionFile } from "../generate/targets.js";
 
 const run = promisify(execFile);
 const MAX_CONFLICT_EXIT_CODE = 127;
@@ -17,7 +17,7 @@ type MergeSides = { base: Buffer; ours: Buffer; theirs: Buffer };
 type ExecFileFailure = { code?: unknown; stdout?: unknown; stderr: Buffer };
 
 function prepareSides(path: string, sides: MergeSides): MergeSides {
-  if (!REGION_FILES.includes(path)) {
+  if (!isRegionFile(path)) {
     return sides;
   }
   const strip = (content: Buffer) =>
