@@ -41,15 +41,15 @@ describe("the versions of the mail transports release", () => {
     expect(json("packages/env/package.json").version).toBe("0.11.1");
   });
 
-  it("has gato-cli at 0.58.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.58.0");
+  it("has gato-cli at 0.59.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.59.0");
   });
 
-  it("has create-gato-app at 0.8.2 pinning gato-cli 0.58.0", () => {
+  it("has create-gato-app at 0.8.3 pinning gato-cli 0.59.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.8.2");
+    expect(creator.version).toBe("0.8.3");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.58.0",
+      "0.59.0",
     );
   });
 
