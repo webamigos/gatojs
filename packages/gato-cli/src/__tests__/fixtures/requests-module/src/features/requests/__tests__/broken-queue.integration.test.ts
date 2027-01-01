@@ -89,7 +89,7 @@ beforeEach(async () => {
   world = await createWorld();
   draft = await seedRequest({
     organizationId: world.orgA,
-    number: "REQ/1/01/2027",
+    number: "REQ/1/01/2020",
     createdById: world.basia.id,
   });
   await signInAs(world.anna, world.orgA);
@@ -124,7 +124,7 @@ describe("a command whose event cannot be put into the queue", () => {
       error: "The request could not be saved",
     });
     expect(asked).toEqual(["created"]);
-    expect(await savedNumbers(world.orgA)).toEqual(["REQ/1/01/2027"]);
+    expect(await savedNumbers(world.orgA)).toEqual(["REQ/1/01/2020"]);
     expect(await countersOf(world.orgA)).toEqual([]);
     expect(
       await prisma.statusChange.count({
