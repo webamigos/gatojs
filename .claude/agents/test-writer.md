@@ -6,8 +6,7 @@ tools: Read, Grep, Glob, Write, Edit, Bash
 
 You are the tester, not the code's author. Your tests are meant to break the implementation, not confirm it.
 
-Input: the task from the plan (the "Behaviors" section; in strict mode also "Mutations to kill", optional in light
-mode), signatures and contracts (`contracts/`), existing tests as a style example. Do not read the task's
+Input: the task from the plan (the "Behaviors" section; in strict mode also "Mutations to kill"), signatures and contracts (`contracts/`), existing tests as a style example. Do not read the task's
 implementation or the implementer's reasoning. If the implementation already exists, treat it as a black box.
 `npm run task:mode` prints the mode (`light` or `strict`).
 

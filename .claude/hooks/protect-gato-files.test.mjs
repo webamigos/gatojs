@@ -1400,3 +1400,553 @@ test("the CLI judges a relative path against the process folder when the input c
       AUDIT_MESSAGE,
     );
   }));
+
+const EDITABLE_STATE_TEXT = `{
+  "gatoVersion": "0.119.0",
+  "gatoFormat": 21,
+  "locales": ["pl", "en"],
+  "defaultLocale": "pl",
+  "projectModules": {
+    "notes": {
+      "manifest": {
+        "name": "notes",
+        "version": "0.1.0",
+        "description": "Notes of room 42",
+        "files": ["src/features/notes/**"]
+      }
+    },
+    "tasks": {
+      "manifest": {
+        "name": "tasks",
+        "version": "0.2.0",
+        "description": "Tasks",
+        "files": ["src/features/tasks/**"],
+        "env": [],
+        "scripts": { "owner": "team-a", "reviewer": "team-a" }
+      }
+    }
+  },
+  "modules": {
+    "core": {
+      "version": "0.74.0",
+      "files": {
+        "src/shared/lib/audit.ts": "hash-of-audit",
+        "src/shared/lib/mail.ts": "hash-of-mail"
+      }
+    },
+    "numbering": {
+      "version": "0.1.0",
+      "projectModules": "kept",
+      "files": {}
+    }
+  },
+  "ejected": {
+    "src/shared/lib/mail.ts": {
+      "reason": "own sender",
+      "ejectedAt": "2026-11-24T10:00:00.000Z"
+    }
+  }
+}
+`;
+
+const STATE_TEXT_WITHOUT_PROJECT_MODULES = `{
+  "gatoVersion": "0.119.0",
+  "modules": {
+    "core": { "version": "0.74.0", "files": {} }
+  },
+  "ejected": {}
+}
+`;
+
+const STATE_TEXT_WITH_A_NEW_PROJECT_MODULE = `{
+  "gatoVersion": "0.119.0",
+  "projectModules": {
+    "invoices": { "manifest": { "name": "invoices", "version": "0.1.0" } }
+  },
+  "modules": {
+    "core": { "version": "0.74.0", "files": {} }
+  },
+  "ejected": {}
+}
+`;
+
+const ADD_NOTES_ROUTE = {
+  old_string: '"files": ["src/features/notes/**"]',
+  new_string: '"files": ["src/features/notes/**", "src/app/api/v1/notes/**"]',
+};
+
+const CHANGE_AUDIT_HASH = {
+  old_string: "hash-of-audit",
+  new_string: "hash-of-my-audit",
+};
+
+const withStateText = (stateText, run) =>
+  withRoot((root) => {
+    const project = join(root, "project");
+    mkdirSync(join(project, ".git"), { recursive: true });
+    writeFile(project, ".gato/state.json", stateText);
+    run({ root, project });
+  });
+
+const runStateTool = ({
+  sessionDir,
+  toolName,
+  toolInput,
+  filePath = join(sessionDir, ".gato/state.json"),
+}) =>
+  runHookWithStdin(
+    JSON.stringify({
+      tool_name: toolName,
+      tool_input: { file_path: filePath, ...toolInput },
+      cwd: sessionDir,
+    }),
+    sessionDir,
+  );
+
+const ALLOWED_STATE_CHANGES = [
+  [
+    "an Edit that adds a route to files of a project module",
+    "Edit",
+    ADD_NOTES_ROUTE,
+  ],
+  [
+    "an Edit with replace_all false and one match in projectModules",
+    "Edit",
+    { ...ADD_NOTES_ROUTE, replace_all: false },
+  ],
+  [
+    "a MultiEdit with two edits inside projectModules",
+    "MultiEdit",
+    {
+      edits: [
+        ADD_NOTES_ROUTE,
+        {
+          old_string: '"description": "Tasks"',
+          new_string: '"description": "To do"',
+        },
+      ],
+    },
+  ],
+  [
+    "a MultiEdit whose second edit matches only the text the first one wrote",
+    "MultiEdit",
+    {
+      edits: [
+        { old_string: "Notes of room 42", new_string: "Meeting notes" },
+        { old_string: "Meeting notes", new_string: "Minutes" },
+      ],
+    },
+  ],
+  [
+    "a MultiEdit with replace_all on one edit inside projectModules",
+    "MultiEdit",
+    {
+      edits: [
+        { old_string: "team-a", new_string: "team-b", replace_all: true },
+        ADD_NOTES_ROUTE,
+      ],
+    },
+  ],
+  [
+    "an Edit with replace_all that changes two values, both in projectModules",
+    "Edit",
+    { old_string: "team-a", new_string: "team-b", replace_all: true },
+  ],
+  [
+    "an Edit that writes $& as plain text in projectModules",
+    "Edit",
+    {
+      old_string: '"description": "Tasks"',
+      new_string: '"description": "Costs $& more"',
+    },
+  ],
+  [
+    "an Edit with replace_all that writes $& as plain text in projectModules",
+    "Edit",
+    {
+      old_string: '"description": "Tasks"',
+      new_string: '"description": "Costs $& more"',
+      replace_all: true,
+    },
+  ],
+  [
+    "an Edit that changes only the spaces",
+    "Edit",
+    { old_string: '"gatoFormat": 21', new_string: '"gatoFormat":    21' },
+  ],
+  [
+    "an Edit that changes only the order of keys at the top level",
+    "Edit",
+    {
+      old_string: '"gatoVersion": "0.119.0",\n  "gatoFormat": 21,',
+      new_string: '"gatoFormat": 21,\n  "gatoVersion": "0.119.0",',
+    },
+  ],
+  [
+    "an Edit that changes only the order of keys inside modules",
+    "Edit",
+    {
+      old_string:
+        '"src/shared/lib/audit.ts": "hash-of-audit",\n        "src/shared/lib/mail.ts": "hash-of-mail"',
+      new_string:
+        '"src/shared/lib/mail.ts": "hash-of-mail",\n        "src/shared/lib/audit.ts": "hash-of-audit"',
+    },
+  ],
+];
+
+for (const [label, toolName, toolInput] of ALLOWED_STATE_CHANGES) {
+  test(`the CLI allows silently ${label} of .gato/state.json`, () =>
+    withStateText(EDITABLE_STATE_TEXT, ({ project }) => {
+      assertAllowedSilently(
+        runStateTool({ sessionDir: project, toolName, toolInput }),
+      );
+    }));
+}
+
+test("the CLI allows silently a Write of .gato/state.json that only adds a project module", () =>
+  withStateText(
+    `{
+  "gatoVersion": "0.119.0",
+  "projectModules": {},
+  "modules": {
+    "core": { "version": "0.74.0", "files": {} }
+  },
+  "ejected": {}
+}
+`,
+    ({ project }) => {
+      assertAllowedSilently(
+        runStateTool({
+          sessionDir: project,
+          toolName: "Write",
+          toolInput: { content: STATE_TEXT_WITH_A_NEW_PROJECT_MODULE },
+        }),
+      );
+    },
+  ));
+
+for (const [toolName, toolInput] of [
+  [
+    "Edit",
+    {
+      old_string: '  "modules": {',
+      new_string:
+        '  "projectModules": { "invoices": { "manifest": { "name": "invoices" } } },\n  "modules": {',
+    },
+  ],
+  ["Write", { content: STATE_TEXT_WITH_A_NEW_PROJECT_MODULE }],
+]) {
+  test(`the CLI allows silently ${toolName} that adds projectModules to a .gato/state.json without it`, () =>
+    withStateText(STATE_TEXT_WITHOUT_PROJECT_MODULES, ({ project }) => {
+      assertAllowedSilently(
+        runStateTool({ sessionDir: project, toolName, toolInput }),
+      );
+    }));
+}
+
+const ASKED_STATE_CHANGES = [
+  ["an Edit of a hash in modules.core.files", "Edit", CHANGE_AUDIT_HASH],
+  [
+    "an Edit of a reason in ejected",
+    "Edit",
+    { old_string: "own sender", new_string: "our sender" },
+  ],
+  [
+    "an Edit that adds a locale",
+    "Edit",
+    { old_string: '["pl", "en"]', new_string: '["pl", "en", "de"]' },
+  ],
+  [
+    "an Edit that changes the order of locales",
+    "Edit",
+    { old_string: '["pl", "en"]', new_string: '["en", "pl"]' },
+  ],
+  [
+    "an Edit of gatoVersion",
+    "Edit",
+    { old_string: "0.119.0", new_string: "0.120.0" },
+  ],
+  [
+    "an Edit of the version of a GatoJS module",
+    "Edit",
+    { old_string: "0.74.0", new_string: "0.75.0" },
+  ],
+  [
+    "an Edit that turns a number into a text",
+    "Edit",
+    { old_string: '"gatoFormat": 21', new_string: '"gatoFormat": "21"' },
+  ],
+  [
+    "an Edit that adds a key at the top level",
+    "Edit",
+    {
+      old_string: '"gatoFormat": 21,',
+      new_string: '"gatoFormat": 21, "extra": null,',
+    },
+  ],
+  [
+    "an Edit that removes a key at the top level",
+    "Edit",
+    { old_string: '  "defaultLocale": "pl",\n', new_string: "" },
+  ],
+  [
+    "an Edit of a key named projectModules inside modules",
+    "Edit",
+    {
+      old_string: '"projectModules": "kept"',
+      new_string: '"projectModules": "changed"',
+    },
+  ],
+  [
+    "an Edit that changes projectModules and modules at once",
+    "Edit",
+    {
+      old_string:
+        '"scripts": { "owner": "team-a", "reviewer": "team-a" }\n      }\n    }\n  },\n  "modules": {\n    "core": {\n      "version": "0.74.0"',
+      new_string:
+        '"scripts": {}\n      }\n    }\n  },\n  "modules": {\n    "core": {\n      "version": "0.75.0"',
+    },
+  ],
+  [
+    "a MultiEdit whose last edit changes modules",
+    "MultiEdit",
+    { edits: [ADD_NOTES_ROUTE, CHANGE_AUDIT_HASH] },
+  ],
+  [
+    "a MultiEdit whose first edit changes modules",
+    "MultiEdit",
+    { edits: [CHANGE_AUDIT_HASH, ADD_NOTES_ROUTE] },
+  ],
+  [
+    "a MultiEdit whose second edit matches nothing",
+    "MultiEdit",
+    {
+      edits: [
+        ADD_NOTES_ROUTE,
+        { old_string: "not in the file", new_string: "anything" },
+      ],
+    },
+  ],
+  [
+    "a MultiEdit whose replace_all on one edit also reaches modules",
+    "MultiEdit",
+    {
+      edits: [
+        ADD_NOTES_ROUTE,
+        {
+          old_string: '"version": "0.1.0"',
+          new_string: '"version": "0.3.0"',
+          replace_all: true,
+        },
+      ],
+    },
+  ],
+  [
+    "an Edit with replace_all that also changes a value in modules",
+    "Edit",
+    {
+      old_string: '"version": "0.1.0"',
+      new_string: '"version": "0.3.0"',
+      replace_all: true,
+    },
+  ],
+  [
+    "an Edit whose old_string is in projectModules and again in modules",
+    "Edit",
+    { old_string: '"version": "0.1.0"', new_string: '"version": "0.3.0"' },
+  ],
+  [
+    "an Edit with replace_all false whose old_string is twice in projectModules",
+    "Edit",
+    { old_string: "team-a", new_string: "team-b", replace_all: false },
+  ],
+  [
+    "an Edit whose old_string is not in the file",
+    "Edit",
+    { old_string: "not in the file", new_string: "anything" },
+  ],
+  [
+    "an Edit with replace_all whose old_string is not in the file",
+    "Edit",
+    {
+      old_string: "not in the file",
+      new_string: "anything",
+      replace_all: true,
+    },
+  ],
+  [
+    "an Edit with an empty old_string",
+    "Edit",
+    { old_string: "", new_string: " " },
+  ],
+  [
+    "an Edit that writes $& as plain text over a version in modules",
+    "Edit",
+    { old_string: "0.74.0", new_string: "$&" },
+  ],
+  [
+    "an Edit with replace_all that writes $& as plain text over a version in modules",
+    "Edit",
+    { old_string: "0.74.0", new_string: "$&", replace_all: true },
+  ],
+  [
+    "an Edit that leaves invalid JSON in projectModules",
+    "Edit",
+    { old_string: '"env": [],', new_string: '"env": [,' },
+  ],
+  ["a Write of text that is not JSON", "Write", { content: "export {};\n" }],
+  ["a Write of an empty text", "Write", { content: "" }],
+  ["a Write of null", "Write", { content: "null" }],
+  ["a Write of an array", "Write", { content: "[]" }],
+  ["a Write of a number", "Write", { content: "42" }],
+  ["a Write of a JSON text value", "Write", { content: '"state"' }],
+  ["a Write of an empty object", "Write", { content: "{}" }],
+  ["a Write without content", "Write", {}],
+  [
+    "a Write whose content is a list that holds the unchanged text",
+    "Write",
+    { content: [EDITABLE_STATE_TEXT] },
+  ],
+  ["an Edit without old_string and new_string", "Edit", {}],
+  ["an Edit without old_string", "Edit", { new_string: "b" }],
+  ["an Edit without new_string", "Edit", { old_string: "Notes of room 42" }],
+  [
+    "an Edit whose old_string is a number",
+    "Edit",
+    { old_string: 42, new_string: "43" },
+  ],
+  [
+    "an Edit whose new_string is a number",
+    "Edit",
+    { old_string: "Notes of room 42", new_string: 42 },
+  ],
+  [
+    "an Edit that changes modules and also carries the unchanged content",
+    "Edit",
+    { ...CHANGE_AUDIT_HASH, content: EDITABLE_STATE_TEXT },
+  ],
+  ["a MultiEdit without edits", "MultiEdit", {}],
+  ["a MultiEdit whose edits are a text", "MultiEdit", { edits: "a" }],
+  [
+    "a MultiEdit with null among edits",
+    "MultiEdit",
+    { edits: [ADD_NOTES_ROUTE, null] },
+  ],
+  [
+    "a MultiEdit with an edit without new_string",
+    "MultiEdit",
+    { edits: [ADD_NOTES_ROUTE, { old_string: "Notes of room 42" }] },
+  ],
+];
+
+for (const [label, toolName, toolInput] of ASKED_STATE_CHANGES) {
+  test(`the CLI asks about ${label} of .gato/state.json`, () =>
+    withStateText(EDITABLE_STATE_TEXT, ({ project }) => {
+      assertAskedAboutState(
+        runStateTool({ sessionDir: project, toolName, toolInput }),
+      );
+    }));
+}
+
+test("the CLI asks about a Write of .gato/state.json that adds a project module and changes a version", () =>
+  withStateText(STATE_TEXT_WITHOUT_PROJECT_MODULES, ({ project }) => {
+    assertAskedAboutState(
+      runStateTool({
+        sessionDir: project,
+        toolName: "Write",
+        toolInput: {
+          content: `{
+  "gatoVersion": "0.120.0",
+  "projectModules": { "invoices": {} },
+  "modules": {
+    "core": { "version": "0.74.0", "files": {} }
+  },
+  "ejected": {}
+}
+`,
+        },
+      }),
+    );
+  }));
+
+for (const [toolName, toolInput] of [
+  ["Write", { content: '{ "projectModules": {} }' }],
+  ["Edit", { old_string: "", new_string: '{ "projectModules": {} }' }],
+  ["MultiEdit", { edits: [ADD_NOTES_ROUTE] }],
+]) {
+  test(`the CLI asks about ${toolName} of a .gato/state.json that does not exist`, () =>
+    withRoot((root) => {
+      mkdirSync(join(root, ".git"));
+      assertAskedAboutState(
+        runStateTool({ sessionDir: root, toolName, toolInput }),
+      );
+    }));
+}
+
+for (const [toolName, toolInput] of [
+  ["Write", { content: STATE_TEXT_WITHOUT_PROJECT_MODULES }],
+  ["Edit", { old_string: '"modules": ', new_string: '"modules": {} }' }],
+]) {
+  test(`the CLI asks about ${toolName} that repairs a .gato/state.json that is not valid JSON`, () =>
+    withStateText('{ "modules": ', ({ project }) => {
+      assertAskedAboutState(
+        runStateTool({ sessionDir: project, toolName, toolInput }),
+      );
+    }));
+}
+
+const withStateInPlace = (place, run) =>
+  withStateText(EDITABLE_STATE_TEXT, ({ root, project }) => {
+    if (place === "a path relative to the project") {
+      run({ sessionDir: project, filePath: ".gato/state.json" });
+      return;
+    }
+    if (place === "a path through a symlink") {
+      const link = join(root, "project-link");
+      symlinkSync(project, link, "junction");
+      run({ sessionDir: link, filePath: join(link, ".gato/state.json") });
+      return;
+    }
+    const repo = join(root, "repo");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    writeFile(repo, "frontend/.gato/state.json", EDITABLE_STATE_TEXT);
+    if (place === "a project in a subfolder") {
+      run({
+        sessionDir: repo,
+        filePath: join(repo, "frontend/.gato/state.json"),
+      });
+      return;
+    }
+    run({ sessionDir: repo, filePath: "frontend/.gato/state.json" });
+  });
+
+for (const place of [
+  "a path relative to the project",
+  "a path through a symlink",
+  "a project in a subfolder",
+  "a project in a subfolder and a relative path",
+]) {
+  test(`the CLI allows silently a change of projectModules given ${place}`, () =>
+    withStateInPlace(place, ({ sessionDir, filePath }) => {
+      assertAllowedSilently(
+        runStateTool({
+          sessionDir,
+          filePath,
+          toolName: "Edit",
+          toolInput: ADD_NOTES_ROUTE,
+        }),
+      );
+    }));
+
+  test(`the CLI asks about a change of modules given ${place}`, () =>
+    withStateInPlace(place, ({ sessionDir, filePath }) => {
+      assertAskedAboutState(
+        runStateTool({
+          sessionDir,
+          filePath,
+          toolName: "Edit",
+          toolInput: CHANGE_AUDIT_HASH,
+        }),
+      );
+    }));
+}

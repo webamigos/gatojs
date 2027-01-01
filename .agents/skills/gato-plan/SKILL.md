@@ -13,7 +13,7 @@ Write `docs/plans/YYYY-MM-DD-<slug>.md` (today's date, a short English slug) fro
 
 ## Steps
 
-1. **Mode.** Run `npm run task:mode`. Light: "Mutations to kill" is optional. Strict: it is required in every task.
+1. **Mode.** Run `npm run task:mode`. Light: leave out "Mutations to kill", unless a person asks for mutation tests. Strict: it is required in every task.
 2. **Read.** The accepted spec when one exists (otherwise the source request is recorded in the plan), `AGENTS.md`, `AGENTS.project.md` when it exists, the code each task touches. Check every file and signature you name.
 3. **Split.** One task is one branch and one PR, independently shippable. Give each task `Depends on:` and a `Status:` line (`todo`, `in progress`, `done`) and order tasks into waves; tasks that edit the same file are serialized. Name the plan's `Integration branch:` (`none` by default, or `feat/<feature>`); with one, tasks of a wave may run in parallel even when they edit the same version files. Tasks on an integration branch do not bump versions.
 4. **Seams.** Per task name files, exported signatures and types, no code bodies.

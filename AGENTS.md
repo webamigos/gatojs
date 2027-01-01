@@ -297,7 +297,7 @@ A test written by the code's author, after the code, reproduces the author's ass
 - **Running a task** (the `gato-task` skill; an agent without skills follows these steps). The orchestrator,
   the main agent session, writes neither tests nor code:
   1. `npm run task:mode`; plan with "Behaviors" (strict: also "Mutations to kill"), saved as a spec or plan file;
-  2. `test-writer` writes the tests from the plan and signatures and shows a red run for the right reason;
+  2. a new feature: `npx gato new` first; then `test-writer` writes the tests and shows a red run for the right reason;
   3. the orchestrator writes `implement` to `.gato/phase` in the implementer's working copy;
   4. the implementer makes the tests green without touching them and reports a wrong test;
   5. the orchestrator removes the phase file;
@@ -315,7 +315,7 @@ A test written by the code's author, after the code, reproduces the author's ass
 **Strict mode only** (the GatoJS repository, or a project with `Task mode: strict`):
 
 - **Plan:** every task also has a "Mutations to kill" section (e.g. "removing the `organizationId` filter"). In light mode
-  a plan may name it for the project's own security code; the reviewer then runs Stryker on those files only.
+  mutation tests run only when a person asks for them, on the files they name.
 - **The test reviewer** (`.claude/agents/test-reviewer.md`) runs
   `npm run test:mutation:task -- <task files>`. Every surviving mutant in changed lines is a gap
   (back to the tester), an equivalent mutant (with a justification) or message/log text. Security

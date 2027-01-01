@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
 import { readRoutePrefixes } from "./module-file.js";
+import { holdsOnlyTests } from "./paths.js";
 import type { ProjectFacts } from "./types.js";
 
 const LOCALE_ROUTES = "src/app/[locale]";
@@ -25,10 +26,15 @@ async function existingRouteDirectory(
     return null;
   }
   const entries = await readdir(root, { recursive: true });
-  const match = entries.find((entry) => routeOf(entry) === feature);
-  return match === undefined
-    ? null
-    : `${LOCALE_ROUTES}/${match.split(sep).join("/")}`;
+  const directories = entries
+    .filter((entry) => routeOf(entry) === feature)
+    .map((entry) => `${LOCALE_ROUTES}/${entry.split(sep).join("/")}`);
+  for (const directory of directories) {
+    if (!(await holdsOnlyTests(projectDir, directory))) {
+      return directory;
+    }
+  }
+  return null;
 }
 
 async function moduleUsingRoute(

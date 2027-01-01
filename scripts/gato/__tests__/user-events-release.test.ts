@@ -21,7 +21,7 @@ const recorded = (name: string): RecordedModule =>
 
 describe("the versions of the user events release", () => {
   it.each([
-    ["core", "0.127.1"],
+    ["core", "0.127.2"],
     ["audit-logs", "0.19.0"],
     ["api-keys", "0.10.6"],
     ["uploads", "0.18.0"],
@@ -75,15 +75,15 @@ describe("the versions of the user events release", () => {
     expect(json(".gato/state.json").gatoFormat).toBe(28);
   });
 
-  it("has gato-cli at 0.59.0", () => {
-    expect(json("packages/gato-cli/package.json").version).toBe("0.59.0");
+  it("has gato-cli at 0.60.0", () => {
+    expect(json("packages/gato-cli/package.json").version).toBe("0.60.0");
   });
 
-  it("has create-gato-app at 0.8.3 pinning gato-cli 0.59.0", () => {
+  it("has create-gato-app at 0.8.4 pinning gato-cli 0.60.0", () => {
     const creator = json("packages/create-gato-app/package.json");
-    expect(creator.version).toBe("0.8.3");
+    expect(creator.version).toBe("0.8.4");
     expect((creator.dependencies as Record<string, string>)["gato-cli"]).toBe(
-      "0.59.0",
+      "0.60.0",
     );
   });
 
@@ -93,18 +93,18 @@ describe("the versions of the user events release", () => {
       { version: string; dependencies?: Record<string, string> }
     >;
     expect(packages["packages/env"].version).toBe("0.11.1");
-    expect(packages["packages/gato-cli"].version).toBe("0.59.0");
-    expect(packages["packages/create-gato-app"].version).toBe("0.8.3");
+    expect(packages["packages/gato-cli"].version).toBe("0.60.0");
+    expect(packages["packages/create-gato-app"].version).toBe("0.8.4");
     expect(
       packages["packages/create-gato-app"].dependencies?.["gato-cli"],
-    ).toBe("0.59.0");
+    ).toBe("0.60.0");
   });
 
-  it("bundles gato-cli 0.59.0 in .gato/bin/gato.mjs", () => {
+  it("bundles gato-cli 0.60.0 in .gato/bin/gato.mjs", () => {
     const bundle = fs.readFileSync(
       path.join(repoRoot, ".gato/bin/gato.mjs"),
       "utf8",
     );
-    expect(bundle.includes('version: "0.59.0"')).toBe(true);
+    expect(bundle.includes('version: "0.60.0"')).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { GATO_COMMAND } from "../cli.js";
 import { featureNameFromGlob } from "../manifest/feature-glob.js";
+import { holdsOnlyTests } from "./paths.js";
 import { routeProblem } from "./routes.js";
 import type { CommandKindName } from "./templates/command.js";
 import { modelKebab } from "./templates/prisma-model.js";
@@ -51,7 +52,10 @@ async function newFeatureProblem(
     return `Feature ${name} already exists in projectModules`;
   }
   const folder = `src/features/${name}`;
-  if (existsSync(join(facts.projectDir, folder))) {
+  if (
+    existsSync(join(facts.projectDir, folder)) &&
+    !(await holdsOnlyTests(facts.projectDir, folder))
+  ) {
     return `Folder ${folder} already exists`;
   }
   return routeProblem(facts, name);
