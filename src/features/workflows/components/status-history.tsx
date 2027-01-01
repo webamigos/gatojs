@@ -47,6 +47,8 @@ export async function StatusHistory({
         return t("actor-deleted");
       case "system":
         return t("actor-system");
+      case "external":
+        return t("actor-external");
       case "support":
         return null;
     }

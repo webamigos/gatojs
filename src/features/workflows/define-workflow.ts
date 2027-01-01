@@ -176,6 +176,7 @@ export interface WorkflowTransition<
   readonly destructive?: true;
   readonly blockedWhenImpersonating?: true;
   readonly decision?: true;
+  readonly external?: true;
   readonly afterDays?: number;
   readonly approvals?: WorkflowApprovals<Model>;
   readonly input?: InputOf<Schema>;
@@ -300,6 +301,27 @@ function isDecided({ decision, approvals }: WorkflowTransition): boolean {
   return decision === true || approvals !== undefined;
 }
 
+function externalProblem(
+  name: string,
+  { external, permission, approvals, afterDays, decision }: WorkflowTransition,
+): string | undefined {
+  if (external === undefined) {
+    return undefined;
+  }
+  const inside = {
+    permission: permission ?? undefined,
+    approvals,
+    afterDays,
+    decision,
+  };
+  const joined = Object.entries(inside).find(
+    ([, value]) => value !== undefined,
+  );
+  return joined === undefined
+    ? undefined
+    : `transition ${name} is external and cannot have ${joined[0]}`;
+}
+
 function automaticProblem(
   name: string,
   { afterDays, approvals, reason, decision }: WorkflowTransition,
@@ -358,6 +380,10 @@ function transitionProblem(
   transition: WorkflowTransition,
   definition: DefinitionParts,
 ): string | undefined {
+  const external = externalProblem(name, transition);
+  if (external !== undefined) {
+    return external;
+  }
   const waits = isDecided(transition) || transition.afterDays !== undefined;
   if (waits && definition.since === undefined) {
     return `transition ${name} needs since`;

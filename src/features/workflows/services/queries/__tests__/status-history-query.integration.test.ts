@@ -236,6 +236,23 @@ describe("the actor of a history row", () => {
   );
 });
 
+describe("a change made by a person from outside", () => {
+  it("names nobody and is neither a deleted account nor support", async () => {
+    await add({ source: "external", actorUserId: null });
+
+    expect(await onlyRow()).toStrictEqual({
+      id: expect.any(String),
+      transition: null,
+      fromStatus: null,
+      toStatus: "submitted",
+      reason: null,
+      createdAt: expect.any(Date),
+      actor: { kind: "external" },
+      support: false,
+    });
+  });
+});
+
 describe("a change made by support", () => {
   it("in an impersonated session shows the user and hides who impersonated", async () => {
     await add({ impersonatedBy: world.support });

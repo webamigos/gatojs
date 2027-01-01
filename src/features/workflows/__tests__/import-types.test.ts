@@ -47,7 +47,7 @@ describe("the import of a history at compile time", () => {
       { author: string | null } | undefined
     >();
     expectTypeOf<StatusHistoryActor["kind"]>().toEqualTypeOf<
-      "user" | "deleted" | "system" | "support"
+      "user" | "deleted" | "system" | "external" | "support"
     >();
   });
 });

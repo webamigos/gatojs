@@ -19,10 +19,11 @@ import {
   inJobOf,
   inRequestOf,
   jobContextOf,
+  withApprove,
   type RequestRow,
   type World,
 } from "../../__tests__/transition-world-fixture";
-import { applyTransition, auditTransition } from "../../api";
+import { applyTransition, auditTransition, externalActor } from "../../api";
 
 let world: World;
 let draft: RequestRow;
@@ -101,5 +102,43 @@ describe("auditTransition after a transaction of the project", () => {
       oldData: { status: "draft" },
       newData: { status: "cancelled", transition: "cancel" },
     });
+    expect(probe.audits[0]?.newData).toStrictEqual({
+      status: "cancelled",
+      transition: "cancel",
+    });
+  });
+
+  it("names nobody for a person from outside and says where the change came from", async () => {
+    const workflow = withApprove({ permission: null, external: true });
+    const { id } = await createRequest(world.orgA, world.anna, "submitted");
+    const actor = externalActor({ organizationId: world.orgA });
+
+    await inRequestOf(actor, async () => {
+      const change = await prisma.$transaction((tx) =>
+        applyTransition(tx, workflow, actor, {
+          recordId: id,
+          transition: "approve",
+          from: "submitted",
+        }),
+      );
+      await auditTransition(workflow, actor, change);
+    });
+
+    expect(probe.audits).toHaveLength(1);
+    expect(probe.audits[0]).toMatchObject({
+      organizationId: world.orgA,
+      actorUserId: null,
+      channel: "WEB",
+      action: "workflow.status_changed",
+      entityType: "requests.sample",
+      entityId: id,
+      oldData: { status: "submitted" },
+    });
+    expect(probe.audits[0]?.newData).toStrictEqual({
+      status: "approved",
+      transition: "approve",
+      source: "external",
+    });
+    expect(JSON.stringify(probe.audits)).not.toContain(world.anna);
   });
 });

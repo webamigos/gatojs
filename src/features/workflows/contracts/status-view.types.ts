@@ -33,6 +33,7 @@ export type StatusHistoryActor =
   | { kind: "user"; name: string }
   | { kind: "deleted" }
   | { kind: "system" }
+  | { kind: "external" }
   | { kind: "support" };
 
 export interface StatusHistoryValue {

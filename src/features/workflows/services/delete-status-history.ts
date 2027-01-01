@@ -1,11 +1,11 @@
 import type { Workflow, WorkflowTransaction } from "../define-workflow";
-import type { TransitionActor } from "./actor";
+import type { InsideActor } from "./actor";
 import { recordKey } from "./status-model";
 
 export async function deleteStatusHistory(
   tx: WorkflowTransaction,
   { key }: Workflow,
-  actor: TransitionActor,
+  actor: InsideActor,
   recordId: string,
 ): Promise<void> {
   const { id, organizationId } = recordKey(actor, recordId);

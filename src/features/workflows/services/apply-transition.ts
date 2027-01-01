@@ -1,4 +1,5 @@
 import { isInJobScope } from "@/shared/lib/jobs/job-scope";
+import { currentRequestOrganization } from "@/shared/lib/tenant-scope/request-organization";
 import { checkTransitionReason } from "../contracts/transition-reason";
 import type {
   StatusTransition,
@@ -9,7 +10,7 @@ import type {
   WorkflowTransaction,
   WorkflowTransition,
 } from "../define-workflow";
-import { isJob, type TransitionActor } from "./actor";
+import { isExternal, isJob, isPerson, type TransitionActor } from "./actor";
 import { approvalRound, assertSameRound } from "./approval-round";
 import { acceptApproval, type AcceptedApproval } from "./record-approval";
 import { assertNotRefused, refusal } from "./refusal";
@@ -43,6 +44,27 @@ function assertJobContextInJob(actor: TransitionActor): void {
     throw new Error(
       "applyTransition with the context of a job works only inside a job",
     );
+  }
+}
+
+// WHY: nobody signed in, so only the scope opened by the check of a link says whose record it is.
+function assertExternalActorInScope(actor: TransitionActor): void {
+  if (!isExternal(actor)) {
+    return;
+  }
+  const organizationId = currentRequestOrganization();
+  if (organizationId === undefined || organizationId !== actor.organizationId) {
+    throw new Error(
+      "applyTransition with an external actor works only inside the scope of its organization",
+    );
+  }
+}
+
+// WHY: an object from a request can look like an actor, and without an id the history would not say
+// who made the change.
+function assertPersonIsKnown(actor: TransitionActor): void {
+  if (isPerson(actor) && typeof actor.userId !== "string") {
+    throw new Error("applyTransition needs the context of a person");
   }
 }
 
@@ -134,6 +156,8 @@ export async function applyTransitionWithActor(
   condition: TransitionCondition = {},
 ): Promise<AppliedTransition> {
   assertJobContextInJob(actor);
+  assertExternalActorInScope(actor);
+  assertPersonIsKnown(actor);
   const { transition: name, from } = input;
   const transition = declaredTransition(workflow, name);
   assertNotRefused(actorRefusal(transition, actor));

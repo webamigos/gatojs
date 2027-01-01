@@ -35,6 +35,7 @@
   "history-imported": "Imported",
   "history-author-unknown": "Unknown author",
   "actor-system": "System",
+  "actor-external": "Customer, through a link",
   "actor-deleted": "Deleted account",
   "support-badge": "Support",
   "action-status-changed": "Status changed",
