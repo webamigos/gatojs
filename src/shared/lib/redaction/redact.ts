@@ -27,6 +27,11 @@ const BEARER_PATTERN = /\b(Bearer )[\w.~+/=-]{1,4096}/gi;
 const SECRET_PARAMETER_PATTERN =
   /(?<![\w.])((?:better-auth\.session_token|access_token|api_key|x-amz-signature|x-amz-credential|token|secret|password)=)[^\s&;]{1,4096}/gi;
 const STORAGE_LINK_PATTERN = /(\/api\/storage\/links\/)[\w.~%-]+/gi;
+const SHARED_PATH_PATTERN =
+  /(?:\/|%(?:25){0,3}2F)shared(?:\/|%(?:25){0,3}2F)[^\s?#]+/gi;
+// WHY: folders of the code are named "shared" too, so only a segment as long as most of a token
+// is hidden, and a path in a stack stays readable.
+const SHARE_TOKEN_PATTERN = /(?<=\/|%(?:25){0,3}2F)[\w-]{40,}/gi;
 // WHY: an id that starts with ":" or "[" is a route pattern such as "[id]", not a value.
 const ONE_TIME_ID_PATTERN =
   /(\/(?:reset-password|accept-invitation)\/)(?![:[])[^\s/?#]+/gi;
@@ -68,6 +73,12 @@ export function hideUrlCredentials(text: string): string {
 
 export function hideStorageLinkTokens(text: string): string {
   return text.replace(STORAGE_LINK_PATTERN, `$1${REDACTED}`);
+}
+
+export function hideShareLinkTokens(text: string): string {
+  return text.replace(SHARED_PATH_PATTERN, (path) =>
+    path.replace(SHARE_TOKEN_PATTERN, REDACTED),
+  );
 }
 
 export function hideOneTimeIds(text: string): string {
@@ -136,7 +147,9 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     const redacted = maskAddresses(
       hideUrlCredentials(
         hideOneTimeIds(
-          hideStorageLinkTokens(replaceSecretValues(scanned)),
+          hideShareLinkTokens(
+            hideStorageLinkTokens(replaceSecretValues(scanned)),
+          ),
         ).replace(JWT_PATTERN, "[REDACTED:JWT]"),
       )
         .replace(BEARER_PATTERN, "$1[REDACTED]")
