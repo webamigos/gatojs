@@ -40,7 +40,7 @@ Seams:
 1. <input> -> <expected result as a literal>.
 2. <negative case> -> <expected result as a literal>.
 
-### Mutations to kill (Optional in light mode, required in strict mode)
+### Mutations to kill (Optional in light mode: only when a person asks. Required in strict mode)
 
 - <change to the code> -> <the test that fails>.
 

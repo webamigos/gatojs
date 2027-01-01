@@ -33,7 +33,7 @@ npx gato new workflow <x> <name> [--model <Name>]
 - `--dry-run` prints the plan (files to create, files to edit, refusals) and writes nothing; run it first.
 - `--json` prints the same report as JSON for a tool or an agent; combine it with `--dry-run`.
 - `--no-generate` skips the `gato generate` run that follows a kind which changes the module registry.
-- A command never overwrites a file and never touches a Gato file, a generated file or a test path: it refuses and exits with code 1, and writes nothing (all or nothing). It also refuses inside the GatoJS repository; run it in a project.
+- A command never overwrites a file and never touches a Gato file, a generated file or a test path: it refuses and exits with code 1, and writes nothing (all or nothing). `new feature` accepts a folder that holds only tests. It also refuses inside the GatoJS repository; run it in a project.
 
 What each command writes:
 
@@ -540,7 +540,7 @@ An external system calls the app with an organization API key. Such an endpoint 
    }
    ```
 
-3. **Route:** `src/app/api/v1/<x>/[id]/route.ts`. Add `src/app/api/v1/<x>/**` to `files` of the module in `.gato/state.json` (a GatoJS module: in its manifest).
+3. **Route:** `src/app/api/v1/<x>/[id]/route.ts`. Add `src/app/api/v1/<x>/**` to `files` and `api-keys` to `requires` of the module: a project feature under `projectModules` in `.gato/state.json`, which an agent may edit by itself, a GatoJS module in its manifest.
 
    ```ts
    import { apiKeyRoute } from "@/features/api-keys/services/api-key-route";

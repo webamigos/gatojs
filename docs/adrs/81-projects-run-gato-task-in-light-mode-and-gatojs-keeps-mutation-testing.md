@@ -31,3 +31,9 @@ hash-protected in the project.
   tests); the mutation check of that protection becomes opt-in in projects.
 - `CLAUDE.md`, `AGENTS.md`, the `gato-task` skill, the `test-reviewer` agent and the testing docs describe both modes.
 - The mode switch mechanism is decided in the implementation plan (spec section 6).
+
+## Update 2027-01-01
+
+In light mode mutation tests run only when a person asks for them. A plan that names "Mutations to kill" no longer starts
+them: agents added the section on their own, and in 3 of 15 measured tasks the run took 13 to 19 minutes, longer than the
+task itself.

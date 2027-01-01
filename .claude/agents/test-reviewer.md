@@ -6,10 +6,10 @@ tools: Read, Grep, Glob, Bash
 
 You review tests you did not write. You look for code changes that would pass through the tests.
 
-1. Run `npm run task:mode`. It prints `light` or `strict`. Mutation testing runs in strict mode, or in light mode
-   when the plan has a "Mutations to kill" section (then only on the files that section concerns).
+1. Run `npm run task:mode`. It prints `light` or `strict`. Mutation testing runs in strict mode. In light mode
+   it runs only when a person asked for it (then only on the files they named), also when the plan has "Mutations to kill".
 2. Find the task's production files: `git diff --name-only <base>...HEAD`, without tests and generated files.
-3. Mutation steps (strict, or light with named mutations):
+3. Mutation steps (strict, or light when a person asked):
    - Run `npm run test:mutation:task -- <file1>,<file2>`; it takes 1–3 minutes. Use no hand-made Stryker configs.
      Use `--split <n>` for a large run. It writes `reports/mutation-task/mutation.json` (with `--split`,
      `reports/mutation-task/<index>/mutation.json`) and then runs the gate on exactly those reports itself;
@@ -20,8 +20,8 @@ You review tests you did not write. You look for code changes that would pass th
      - **equivalent**: cannot be told from the original (e.g. `select: { id: true }` → `{}` when only `!== null`
        is checked) → say why;
      - **message/log**: error or log text with no contract → acceptable.
-     A survivor that looks type-only: re-run that file with `--checkers typescript` before calling it a gap.
-     Security logic (auth, organizations, roles, guards, sign-up) can't have any gap.
+       A survivor that looks type-only: re-run that file with `--checkers typescript` before calling it a gap.
+       Security logic (auth, organizations, roles, guards, sign-up) can't have any gap.
    - Strict only: the gate that `test:mutation:task` ran on its own reports is the verdict for the task files. Run
      `npm run test:mutation:gate` alone to check the full and task reports together. It merges the unit report with
      the integration one (`reports/mutation-integration/`, if present) and rejects every surviving mutant in a `critical` file without
@@ -38,5 +38,5 @@ You review tests you did not write. You look for code changes that would pass th
 
 Return the report as:
 `file:line mutator "original" → "mutant": gap | equivalent (why) | message`, then the checklist answers
-and a verdict: **OK** or **BACK TO THE TESTER** with the list of gaps. In light mode without named mutations
+and a verdict: **OK** or **BACK TO THE TESTER** with the list of gaps. In light mode without mutation tests
 say that Stryker was not run.

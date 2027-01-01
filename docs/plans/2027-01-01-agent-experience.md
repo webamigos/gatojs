@@ -49,7 +49,7 @@ The hook works out the text after the edit: `Write` gives `content`; `Edit` repl
 | A test and `page.tsx` in the folder of the route                           | `Route /notes already exists: src/app/[locale]/(app)/notes`    |
 | `(app)/notes` with only tests and `(auth)/notes/page.tsx`                  | `Route /notes already exists: src/app/[locale]/(auth)/notes`   |
 | A symbolic link in the folder                                              | refused, as an existing folder                                 |
-| An empty folder                                                            | written                                                        |
+| An empty folder | `Folder src/features/notes already exists`, as today |
 | The run fails while writing                                                | the tests that were there stay                                 |
 
 ### Behaviors: the instructions
