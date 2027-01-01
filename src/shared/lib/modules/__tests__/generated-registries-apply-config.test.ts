@@ -114,6 +114,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         ...featureFlagsWithMessages,
         "jobs",
         "legal",
+        ...listExportWhenInstalled,
         "mcp",
         ...numberingWhenInstalled,
         "uploads",

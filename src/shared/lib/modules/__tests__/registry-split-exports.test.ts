@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-const LISTS_OF_OPTIONAL_MODULES = ["moduleFlags"];
+const LISTS_OF_OPTIONAL_MODULES = ["moduleFlags", "moduleListExports"];
 
 function exportsOf(registry: object): string[] {
   return Object.keys(registry)

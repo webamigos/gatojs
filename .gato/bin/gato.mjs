@@ -29043,6 +29043,7 @@ function array2(items) {
   return `[${items.join(", ")}]`;
 }
 var FLAGS_MODULE = "feature-flags";
+var LIST_EXPORT_MODULE = "list-export";
 var GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 var PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 var PROJECT_COMPONENTS_IMPORT = 'import gatoComponents from "@/gato.components";';
@@ -29227,6 +29228,10 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
   const withWorkflows = modules.filter((m) => m.hasWorkflows === true);
   const takesFlags = modules.some(({ name }) => name === FLAGS_MODULE);
   const withFlags = takesFlags ? modules.filter((m) => m.hasFlags === true) : [];
+  const takesListExports = modules.some(
+    ({ name }) => name === LIST_EXPORT_MODULE
+  );
+  const withListExports = takesListExports ? modules.filter((m) => m.hasListExports === true) : [];
   const signupFieldEntries = withSignup.map(
     (m) => entry(m, identifier(m.name, "SignupFields"))
   );
@@ -29391,16 +29396,36 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     "export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });",
     ""
   ].join("\n");
-  const serverImports = configImports(options, []);
+  const serverImports = configImports(
+    options,
+    usedHelpers({
+      applyGatoConfig: false,
+      enabledEntries: false,
+      enabledModuleEntries: withListExports.length > 0,
+      gatoBrandingOf: false
+    })
+  );
   const server = [
     header2,
     serverImports.config,
+    ...serverImports.helpers,
     `import { slotRegistry } from "${SLOTS_MODULE}";`,
     ...withSlots.map(slotsImport),
     ...withClientSlots.map(clientSlotsImport),
     "",
     'export * from "@/server-registry.generated";',
     `export const moduleSlots = slotRegistry({ slots: ${namespaceEntries(withSlots, "Slots")}, clientSlots: ${namespaceEntries(withClientSlots, "ClientSlots")} }, gatoConfig);`,
+    ...takesListExports ? [
+      enabledModuleList(
+        "moduleListExports",
+        withListExports.map(
+          (m) => entry(
+            m,
+            `{ load: () => import("@/features/${m.name}/list-exports") }`
+          )
+        )
+      )
+    ] : [],
     ""
   ].join("\n");
   const clientImports = configImports(
@@ -30946,8 +30971,11 @@ async function exportsFrom(base, file2, name) {
 }
 async function unregisteredFileNotes(projectDir2, features) {
   const takesFlags = features.some(({ name }) => name === FLAGS_MODULE);
+  const takesListExports = features.some(
+    ({ name }) => name === LIST_EXPORT_MODULE
+  );
   const notes = [];
-  for (const { name, hasWorkflows, hasFlags } of features) {
+  for (const { name, hasWorkflows, hasFlags, hasListExports } of features) {
     const workflows = `src/features/${name}/workflows.ts`;
     if (!hasWorkflows && await exists2(join11(projectDir2, workflows))) {
       notes.push(
@@ -30958,6 +30986,12 @@ async function unregisteredFileNotes(projectDir2, features) {
     if (takesFlags && !hasFlags && await exists2(join11(projectDir2, flags))) {
       notes.push(
         `${flags} is not registered: it does not export flags. Write: export const flags = [...] with the flags from defineFlag, or rename the file if it defines no flags.`
+      );
+    }
+    const listExports = `src/features/${name}/list-exports.ts`;
+    if (takesListExports && !hasListExports && await exists2(join11(projectDir2, listExports))) {
+      notes.push(
+        `${listExports} is not registered: it does not export listExports. Write: export const listExports = [...] with the exports from defineListExport, or rename the file if it defines no exports.`
       );
     }
   }
@@ -30995,6 +31029,7 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasSignupServer: await exists2(join11(base, "signup.server.ts")),
     hasWorkflows: await exportsFrom(base, "workflows.ts", "workflows"),
     hasFlags: await exportsFrom(base, "flags.ts", "flags"),
+    hasListExports: await exportsFrom(base, "list-exports.ts", "listExports"),
     version: version2,
     hasComponents: await exists2(join11(base, "components.ts")),
     locales: locales2
@@ -42329,7 +42364,7 @@ function fileFromUserDir(input2) {
 // src/bin.ts
 var identity = {
   distribution: "bundle",
-  version: "0.58.0"
+  version: "0.59.0"
 };
 var userDir = process.cwd();
 var projectDir = process.argv[2] === "create" ? userDir : findProjectDir(userDir);

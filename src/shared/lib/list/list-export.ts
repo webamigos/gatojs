@@ -11,6 +11,10 @@ export type ExportColumn<Row> = { key: string } & (
   | { type: "yes-no"; value: (row: Row) => boolean | null }
 );
 
+export const EXPORT_FORMATS = ["xlsx", "csv"] as const;
+
+export type ExportFormat = (typeof EXPORT_FORMATS)[number];
+
 export interface ListSource<Row> {
   module: ModuleKey;
   groups(context: OrgContext, input: unknown): LoadPageInput<Row>["groups"];
@@ -21,6 +25,7 @@ export interface ListExport<Row> {
   source: ListSource<Row>;
   permission: PermissionKey;
   columns: readonly ExportColumn<Row>[];
+  formats?: readonly ExportFormat[];
   maxRows?: number;
 }
 
@@ -44,6 +49,10 @@ function hasRepeatedKey(columns: readonly { key: string }[]): boolean {
   return new Set(columns.map(({ key }) => key)).size < columns.length;
 }
 
+function areDifferentFormats(formats: readonly ExportFormat[]): boolean {
+  return formats.length > 0 && new Set(formats).size === formats.length;
+}
+
 function isAllowedLimit(maxRows: number): boolean {
   return (
     Number.isInteger(maxRows) && maxRows >= 1 && maxRows <= HIGHEST_MAX_ROWS
@@ -59,7 +68,13 @@ export function defineListSource<Row>(
 export function defineListExport<Row>(
   definition: ListExport<Row>,
 ): ListExport<Row> {
-  const { key, source, columns, maxRows = DEFAULT_MAX_ROWS } = definition;
+  const {
+    key,
+    source,
+    columns,
+    formats = EXPORT_FORMATS,
+    maxRows = DEFAULT_MAX_ROWS,
+  } = definition;
   const refuse = (problem: string): never => {
     throw new ListExportError(`The export ${key} ${problem}`);
   };
@@ -75,8 +90,11 @@ export function defineListExport<Row>(
   if (hasRepeatedKey(columns)) {
     refuse("has two columns with the same key");
   }
+  if (!areDifferentFormats(formats)) {
+    refuse("needs one or more different formats");
+  }
   if (!isAllowedLimit(maxRows)) {
     refuse(`needs a whole number from 1 to ${HIGHEST_MAX_ROWS} as maxRows`);
   }
-  return { ...definition, maxRows };
+  return { ...definition, formats, maxRows };
 }

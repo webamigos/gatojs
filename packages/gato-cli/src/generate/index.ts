@@ -16,6 +16,7 @@ import {
 } from "./extension-points.js";
 import {
   FLAGS_MODULE,
+  LIST_EXPORT_MODULE,
   renderLocales,
   renderMessagesType,
   renderRegistry,
@@ -141,8 +142,11 @@ async function unregisteredFileNotes(
   features: readonly RegistryModule[],
 ): Promise<string[]> {
   const takesFlags = features.some(({ name }) => name === FLAGS_MODULE);
+  const takesListExports = features.some(
+    ({ name }) => name === LIST_EXPORT_MODULE,
+  );
   const notes: string[] = [];
-  for (const { name, hasWorkflows, hasFlags } of features) {
+  for (const { name, hasWorkflows, hasFlags, hasListExports } of features) {
     const workflows = `src/features/${name}/workflows.ts`;
     if (!hasWorkflows && (await exists(join(projectDir, workflows)))) {
       notes.push(
@@ -153,6 +157,16 @@ async function unregisteredFileNotes(
     if (takesFlags && !hasFlags && (await exists(join(projectDir, flags)))) {
       notes.push(
         `${flags} is not registered: it does not export flags. Write: export const flags = [...] with the flags from defineFlag, or rename the file if it defines no flags.`,
+      );
+    }
+    const listExports = `src/features/${name}/list-exports.ts`;
+    if (
+      takesListExports &&
+      !hasListExports &&
+      (await exists(join(projectDir, listExports)))
+    ) {
+      notes.push(
+        `${listExports} is not registered: it does not export listExports. Write: export const listExports = [...] with the exports from defineListExport, or rename the file if it defines no exports.`,
       );
     }
   }
@@ -196,6 +210,7 @@ async function detectFeature(
     hasSignupServer: await exists(join(base, "signup.server.ts")),
     hasWorkflows: await exportsFrom(base, "workflows.ts", "workflows"),
     hasFlags: await exportsFrom(base, "flags.ts", "flags"),
+    hasListExports: await exportsFrom(base, "list-exports.ts", "listExports"),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,

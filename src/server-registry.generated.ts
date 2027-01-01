@@ -103,6 +103,7 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
     { module: "feature-flags", value: { key: "feature-flags", load: () => import("@/features/feature-flags/i18n/pl.json").then((m) => m.default) } },
     { module: "jobs", value: { key: "jobs", load: () => import("@/features/jobs/i18n/pl.json").then((m) => m.default) } },
     { module: "legal", value: { key: "legal", load: () => import("@/features/legal/i18n/pl.json").then((m) => m.default) } },
+    { module: "list-export", value: { key: "list-export", load: () => import("@/features/list-export/i18n/pl.json").then((m) => m.default) } },
     { module: "mcp", value: { key: "mcp", load: () => import("@/features/mcp/i18n/pl.json").then((m) => m.default) } },
     { module: "numbering", value: { key: "numbering", load: () => import("@/features/numbering/i18n/pl.json").then((m) => m.default) } },
     { module: "uploads", value: { key: "uploads", load: () => import("@/features/uploads/i18n/pl.json").then((m) => m.default) } },
@@ -122,6 +123,7 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
     { module: "feature-flags", value: { key: "feature-flags", load: () => import("@/features/feature-flags/i18n/en.json").then((m) => m.default) } },
     { module: "jobs", value: { key: "jobs", load: () => import("@/features/jobs/i18n/en.json").then((m) => m.default) } },
     { module: "legal", value: { key: "legal", load: () => import("@/features/legal/i18n/en.json").then((m) => m.default) } },
+    { module: "list-export", value: { key: "list-export", load: () => import("@/features/list-export/i18n/en.json").then((m) => m.default) } },
     { module: "mcp", value: { key: "mcp", load: () => import("@/features/mcp/i18n/en.json").then((m) => m.default) } },
     { module: "numbering", value: { key: "numbering", load: () => import("@/features/numbering/i18n/en.json").then((m) => m.default) } },
     { module: "uploads", value: { key: "uploads", load: () => import("@/features/uploads/i18n/en.json").then((m) => m.default) } },
@@ -129,6 +131,6 @@ export const moduleMessages: Record<MessageLocale, MessageLoader[]> = {
     { module: "workflows", value: { key: "workflows", load: () => import("@/features/workflows/i18n/en.json").then((m) => m.default) } },
   ], gatoConfig),
 };
-export const messageNamespaces = ["account", "auth", "dashboard", "devtools", "organizations", "users", "api-keys", "audit-logs", "charts", "feature-flags", "jobs", "legal", "mcp", "numbering", "uploads", "webhooks", "workflows"] as const;
+export const messageNamespaces = ["account", "auth", "dashboard", "devtools", "organizations", "users", "api-keys", "audit-logs", "charts", "feature-flags", "jobs", "legal", "list-export", "mcp", "numbering", "uploads", "webhooks", "workflows"] as const;
 export const projectMessageOverrides = null;
 export const env = createEnv(moduleEnvSchemas, { mailTransports: mailTransportDescriptors });
