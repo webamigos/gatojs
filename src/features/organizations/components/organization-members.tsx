@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -54,6 +55,7 @@ interface OrganizationMembersProps {
   filters: MemberListFilters;
   invitations: OrganizationInvitationRow[];
   inviteRoles: string[];
+  actions?: ReactNode;
 }
 
 // WHY: custom role names come from the config at runtime; the better-auth client types
@@ -77,6 +79,7 @@ export function OrganizationMembers({
   filters,
   invitations,
   inviteRoles,
+  actions,
 }: OrganizationMembersProps) {
   const t = useTranslations("organizations");
   const tCommon = useTranslations("common");
@@ -372,6 +375,7 @@ export function OrganizationMembers({
       <OrganizationMembersTable
         result={result}
         filters={filters}
+        actions={actions}
         currentUserId={currentUserId}
         canManage={canManage}
         busyId={busyId}

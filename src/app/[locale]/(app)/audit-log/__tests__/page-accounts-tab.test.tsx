@@ -66,6 +66,7 @@ vi.mock("@/i18n/routing", () => ({
   ),
 }));
 vi.mock("@/env", () => ({ env: { MULTI_ORG: false } }));
+vi.mock("@/shared/components/slot", () => ({ Slot: () => null }));
 vi.mock("@/shared/lib/auth/request-auth", () => ({
   requestAuthGeneration: () => Symbol(),
   rememberRequestOrganization: vi.fn(),

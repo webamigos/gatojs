@@ -75,6 +75,23 @@
   "member-status-active": "Aktywny",
   "member-filter-all": "Wszyscy",
   "member-filter-suspended": "Zawieszeni",
+  "emails": {
+    "invitation": {
+      "subject": "Zaproszenie do {organizationName}",
+      "greeting": "Cześć,",
+      "body": "Zaproszono Cię do organizacji {organizationName}.",
+      "body-with-inviter": "{inviterName} zaprasza Cię do organizacji {organizationName}.",
+      "button": "Przyjmij zaproszenie",
+      "footer": "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją."
+    }
+  },
+  "permission-export-members": "Eksport listy członków",
+  "export-members": "Członkowie",
+  "export-members-name": "Imię i nazwisko",
+  "export-members-email": "E-mail",
+  "export-members-role": "Rola",
+  "export-members-status": "Status",
+  "export-members-joined-at": "Dołączono",
   "errors": {
     "invitation-invalid": "Nieprawidłowe zaproszenie. Poproś o nowe.",
     "sign-in-required": "Zaloguj się, aby przyjąć zaproszenie",
@@ -88,15 +105,5 @@
     "invitation-already-member": "Ta osoba już należy do organizacji",
     "invitation-other-active": "Dla tego adresu istnieje inne ważne zaproszenie. Wyślij ponownie tamto albo je anuluj.",
     "invitation-resend-limit": "To zaproszenie wysłano niedawno. Spróbuj ponownie później."
-  },
-  "emails": {
-    "invitation": {
-      "subject": "Zaproszenie do {organizationName}",
-      "greeting": "Cześć,",
-      "body": "Zaproszono Cię do organizacji {organizationName}.",
-      "body-with-inviter": "{inviterName} zaprasza Cię do organizacji {organizationName}.",
-      "button": "Przyjmij zaproszenie",
-      "footer": "Jeśli nie spodziewałeś się tej wiadomości, zignoruj ją."
-    }
   }
 }

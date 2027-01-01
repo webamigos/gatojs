@@ -12,6 +12,7 @@ vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
 vi.mock("@/env", () => ({
   env: { ADMIN_IMPERSONATION: false, MULTI_ORG: true },
 }));
+vi.mock("@/shared/components/slot", () => ({ Slot: () => null }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: vi.fn(async () => ({
     userId: "me",

@@ -1,8 +1,8 @@
 {
   "name": "list-export",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Export of a list to Excel and CSV, with the filters and the order from the screen",
-  "requiresCore": ">=0.126.0",
+  "requiresCore": ">=0.127.0",
   "requires": [],
   "files": ["src/app/api/list-exports/**", "src/features/list-export/**"],
   "dependencies": {

@@ -62,13 +62,13 @@
       "files": {}
     },
     "audit-logs": {
-      "version": "0.18.0",
+      "version": "0.19.0",
       "manifest": {
         "name": "audit-logs",
-        "version": "0.18.0",
+        "version": "0.19.0",
         "description": "Organization and account audit logs: AuditLog and AccountAuditLog models, sink and redaction of sensitive data",
         "requires": [],
-        "requiresCore": ">=0.118.0",
+        "requiresCore": ">=0.127.0",
         "files": [
           "prisma/schema/audit-logs.prisma",
           "src/features/audit-logs/**",
@@ -135,10 +135,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.126.0",
+      "version": "0.127.0",
       "manifest": {
         "name": "core",
-        "version": "0.126.0",
+        "version": "0.127.0",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -591,13 +591,13 @@
       "files": {}
     },
     "list-export": {
-      "version": "0.3.0",
+      "version": "0.4.0",
       "manifest": {
         "name": "list-export",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "description": "Export of a list to Excel and CSV, with the filters and the order from the screen",
         "requires": [],
-        "requiresCore": ">=0.126.0",
+        "requiresCore": ">=0.127.0",
         "files": [
           "src/app/api/list-exports/**",
           "src/features/list-export/**"

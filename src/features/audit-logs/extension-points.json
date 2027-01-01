@@ -32,5 +32,11 @@
       "stability": "stable",
       "description": "Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default"
     }
+  },
+  "permissions": {
+    "audit-logs.export": {
+      "stability": "experimental",
+      "description": "Download the audit log as a file; needs the module list-export (default: owner, admin)"
+    }
   }
 }

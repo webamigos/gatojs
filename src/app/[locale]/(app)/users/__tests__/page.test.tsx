@@ -27,6 +27,7 @@ vi.mock("@/modules.data.generated", async () => ({
 }));
 vi.mock("@/env", () => ({ env: mockEnv }));
 vi.mock("@/gato.config", () => ({ default: gatoConfig }));
+vi.mock("@/shared/components/slot", () => ({ Slot: () => null }));
 vi.mock("@/shared/lib/auth/require-module-access", () => ({
   requireModuleAccess: mockRequireModuleAccess,
 }));
@@ -295,6 +296,13 @@ describe("/users", () => {
         },
         invitations: [{ id: "i1", email: "i1@firma.pl" }],
         inviteRoles: ["admin", "member"],
+        actions: expect.objectContaining({
+          props: {
+            id: "app.list.actions",
+            context: { list: "organizations.members" },
+            viewer: { userRole: "user", orgRole, multiOrg: false },
+          },
+        }),
       });
       expect(usersManagerProps).not.toHaveBeenCalled();
       expect(mockListUserAccountsQuery).not.toHaveBeenCalled();

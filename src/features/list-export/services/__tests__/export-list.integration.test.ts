@@ -299,6 +299,33 @@ describe("the rows of an export", () => {
     });
   });
 
+  it.each([
+    ["en", "en Customer Ben"],
+    ["pl", "pl Klient Ben"],
+  ] as const)(
+    "read the texts of any feature by a full key in %s",
+    async (locale, line) => {
+      const source = allPeople().source;
+      const translated = defineListExport<Person>({
+        key: "organizations.people",
+        source,
+        permission: "organizations.view-members",
+        columns: [
+          {
+            key: "email",
+            type: "text",
+            value: (_row, { locale: language, text }) =>
+              `${language} ${text("customers.role.of", { name: "Ben" })}`,
+          },
+        ],
+      });
+
+      expect(
+        linesOf(await run(translated, contextA, { search: "ben" }, locale)),
+      ).toEqual(["\uFEFFE-mail", line, ""]);
+    },
+  );
+
   it("are only those of the organization of the person", async () => {
     expect(firstCells(await run(allPeople(), contextA))).toEqual([
       "cleo@a.example",

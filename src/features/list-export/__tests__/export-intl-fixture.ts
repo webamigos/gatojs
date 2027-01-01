@@ -13,6 +13,7 @@ export const MESSAGES = {
       "export-list-city": "City",
       "export-list-active": "Active",
       "export-list-joined": "Joined",
+      role: { of: "Customer {name}" },
     },
     organizations: {
       "export-people": "People",
@@ -31,6 +32,7 @@ export const MESSAGES = {
       "export-list-city": "Miasto",
       "export-list-active": "Aktywny",
       "export-list-joined": "Dołączenie",
+      role: { of: "Klient {name}" },
     },
     organizations: {
       "export-people": "Osoby",

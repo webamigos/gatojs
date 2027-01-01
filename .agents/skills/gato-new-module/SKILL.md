@@ -180,6 +180,57 @@ A list that can grow reads one page at a time on the server (ADR-114). The state
 
 6. **Tests:** two organizations (rows and `totalItems`, also with a search), a page after the end, rows equal in the chosen order, an unknown `sortBy`.
 
+## An export of a list
+
+With the module `list-export` a person downloads a list as an Excel file or a CSV, with the filters and the order of the page.
+
+1. Move the reading of the list to a source, and let the page use it too: `loadPage({ page, pageSize, groups: customerList.groups(context, input) })`.
+
+```ts
+export const customerList = defineListSource<CustomerRow>({
+  module: "customers",
+  groups: ({ organizationId }, input) => {
+    const where = customerWhere(organizationId, readCustomerFilters(input));
+    return [
+      {
+        count: () => prisma.customer.count({ where }),
+        find: (window) => prisma.customer.findMany({ ...window, where }),
+      },
+    ];
+  },
+});
+```
+
+2. Declare the export in `src/features/<x>/list-exports.ts` and run `npx gato generate`:
+
+```ts
+export const listExports = [
+  defineListExport({
+    key: "customers.list",
+    source: customerList,
+    permission: "customers.export",
+    columns: [
+      { key: "name", type: "text", value: (row) => row.name },
+      {
+        key: "status",
+        type: "text",
+        value: (row, { text }) => text(`customers.status-${row.status}`),
+      },
+      { key: "created-at", type: "moment", value: (row) => row.createdAt },
+    ],
+  }),
+];
+```
+
+3. Add the permission to `module.ts` (and to `extension-points.json` when the feature has one), and the texts `export-list` (title and file name) and
+   `export-list-<column>` in every locale.
+4. Put `<ListExportButton exportKey="customers.list" />` in `actions` of `PageHeader`. It shows nothing without the permission.
+
+- Only the listed columns leave the app. `defineListSource` and `defineListExport` are in `@/shared/lib/list/list-export`.
+- 10,000 rows by default, `maxRows` up to 50,000. `formats: ["csv"]` gives a plain button in place of the menu.
+- A list of a GatoJS module that must work without `list-export` uses the slot `app.list.actions` in place of the button.
+- Each download is in the audit log, with the filters and the number of rows.
+
 ## A select, a date, a number
 
 Ready fields for forms and list filters. Don't write your own, and don't use `<input type="date">` or `type="number"`: they follow the language of the browser, not of the app. Models: the filters in `src/features/audit-logs/components/`, the form in `src/features/workflows/components/transition-fields.tsx` (modules `audit-logs` and `workflows`; without them the rules below are enough).

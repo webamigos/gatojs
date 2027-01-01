@@ -13,6 +13,12 @@ export default defineModule({
   ],
   routePrefixes: ["/audit-log"],
   roles: ["owner", "admin"],
+  permissions: {
+    "audit-logs.export": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-export",
+    },
+  },
   auditActions: [
     { action: "organization.entered", labelKey: "action-organization-entered" },
     { action: "member.invited", labelKey: "action-member-invited" },

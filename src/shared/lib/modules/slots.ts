@@ -17,6 +17,7 @@ export type SlotKind = "server" | "client";
 
 export interface SlotContextMap {
   "app.header.actions": { organizationId: string };
+  "app.list.actions": { list: string };
   "app.root": { locale: string };
   "app.sidebar.footer": { organizationId: string };
 }
@@ -94,6 +95,7 @@ export class SlotError extends Error {
 
 export const coreSlotDefinitions: readonly SlotDefinition[] = [
   { id: "app.header.actions", kind: "server" },
+  { id: "app.list.actions", kind: "server" },
   { id: "app.root", kind: "server" },
   { id: "app.sidebar.footer", kind: "server" },
   { id: "app.user-menu", kind: "client" },

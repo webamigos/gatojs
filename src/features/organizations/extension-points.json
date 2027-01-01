@@ -61,6 +61,10 @@
     "organizations.view-members": {
       "stability": "experimental",
       "description": "List the members with their names and roles through the tool organizations.list-members (default: owner, admin)"
+    },
+    "organizations.export-members": {
+      "stability": "experimental",
+      "description": "Download the list of members as a file; needs the module list-export (default: owner, admin)"
     }
   },
   "mcpTools": {
