@@ -56,6 +56,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | --- | --- | --- | --- |
 | `account.sections` | account | stable | Server sections on the account page, rendered with the signed-in user id |
 | `app.header.actions` | app | stable | Server actions in the app header, rendered with the organization id |
+| `app.list.actions` | app | experimental | Buttons of a list, next to its title, rendered with the key of the list |
 | `app.root` | app | experimental | End of every page, once (public modules only). Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `app.sidebar.footer` | app | experimental | Server contributions under the user menu of the app sidebar, rendered with the organization id |
 | `app.user-menu` | app | experimental | Client items in the user menu of the app sidebar, between the email and Sign out |
@@ -204,7 +205,9 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
+| `audit-logs.export` | audit-logs | experimental | Download the audit log as a file; needs the module list-export (default: owner, admin) |
 | `mcp.connect` | mcp | experimental | Connect an AI app that acts for the member in the organization |
+| `organizations.export-members` | organizations | experimental | Download the list of members as a file; needs the module list-export (default: owner, admin) |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
 | `organizations.view-members` | organizations | experimental | List the members with their names and roles through the tool organizations.list-members (default: owner, admin) |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |

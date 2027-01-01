@@ -59,5 +59,16 @@
   "col-subject": "User",
   "detail-fields": "Changed fields",
   "password-method-change": "Password change",
-  "password-method-reset": "Reset link"
+  "password-method-reset": "Reset link",
+  "permission-export": "Export the audit log",
+  "export-entries": "Audit log",
+  "export-entries-created-at": "Date",
+  "export-entries-action": "Action",
+  "export-entries-entity-type": "Entity",
+  "export-entries-entity-id": "Entity ID",
+  "export-entries-actor": "Actor",
+  "export-entries-actor-email": "Email of the actor",
+  "export-entries-impersonator": "Acting for them",
+  "export-entries-channel": "Channel",
+  "export-entries-service-mode": "Service mode"
 }

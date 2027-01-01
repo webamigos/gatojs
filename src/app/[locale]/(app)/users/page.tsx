@@ -2,6 +2,7 @@ import { setRequestLocale } from "next-intl/server";
 import { env } from "@/env";
 import { passwordEnabled } from "@/shared/lib/app/password-enabled";
 import { twoFactorEnabled } from "@/shared/lib/app/two-factor-enabled";
+import { Slot } from "@/shared/components/slot";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { roleCatalog } from "@/shared/lib/auth/project-roles";
@@ -70,6 +71,13 @@ export default async function UsersPage({
       filters={readMemberListFilters(query)}
       invitations={data.invitations}
       inviteRoles={data.inviteRoles}
+      actions={
+        <Slot
+          id="app.list.actions"
+          context={{ list: "organizations.members" }}
+          viewer={{ userRole, orgRole, multiOrg: env.MULTI_ORG }}
+        />
+      }
     />
   );
 }

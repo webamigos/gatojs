@@ -27,5 +27,9 @@ export default defineModule({
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-view-members",
     },
+    "organizations.export-members": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-export-members",
+    },
   },
 });

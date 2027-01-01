@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type Ref } from "react";
+import { useMemo, type ReactNode, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
@@ -24,12 +24,14 @@ interface OrganizationMembersTableProps extends MemberRowActions {
   result: PaginatedResult<OrganizationMemberListItem>;
   filters: MemberListFilters;
   regionRef: Ref<HTMLDivElement>;
+  actions?: ReactNode;
 }
 
 export function OrganizationMembersTable({
   result,
   filters,
   regionRef,
+  actions,
   ...rowActions
 }: OrganizationMembersTableProps) {
   const t = useTranslations("organizations");
@@ -41,7 +43,10 @@ export function OrganizationMembersTable({
 
   return (
     <div className="space-y-4">
-      <h2 className="text-base font-medium">{t("members-title")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-medium">{t("members-title")}</h2>
+        {actions}
+      </div>
       <AccountListToolbar
         searchLabel={t("member-search-label")}
         statusLabels={{

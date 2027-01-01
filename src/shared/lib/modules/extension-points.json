@@ -4,6 +4,10 @@
       "stability": "stable",
       "description": "Server actions in the app header, rendered with the organization id"
     },
+    "app.list.actions": {
+      "stability": "experimental",
+      "description": "Buttons of a list, next to its title, rendered with the key of the list"
+    },
     "app.root": {
       "stability": "experimental",
       "description": "End of every page, once (public modules only). Contributions render for anonymous visitors: a component must not read the session to show user data here."

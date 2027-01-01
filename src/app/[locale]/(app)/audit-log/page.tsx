@@ -1,7 +1,9 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { env } from "@/env";
 import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { isGlobalAdmin } from "@/shared/lib/auth/roles";
 import { PageHeader } from "@/shared/components/page-header";
+import { Slot } from "@/shared/components/slot";
 import { AccountAuditLogView } from "@/features/audit-logs/components/account-audit-log-view";
 import { AuditLogTabs } from "@/features/audit-logs/components/audit-log-tabs";
 import { AuditLogView } from "@/features/audit-logs/components/audit-log-view";
@@ -55,7 +57,21 @@ export default async function AuditLogPage({
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHeader
+        title={t("title")}
+        description={t("description")}
+        actions={
+          <Slot
+            id="app.list.actions"
+            context={{ list: "audit-logs.entries" }}
+            viewer={{
+              userRole: context.userRole,
+              orgRole: context.orgRole,
+              multiOrg: env.MULTI_ORG,
+            }}
+          />
+        }
+      />
       {canReadAccounts && <AuditLogTabs active="organization" />}
       <AuditLogView
         result={result}

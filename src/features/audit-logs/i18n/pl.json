@@ -59,5 +59,16 @@
   "col-subject": "Użytkownik",
   "detail-fields": "Zmienione pola",
   "password-method-change": "Zmiana hasła",
-  "password-method-reset": "Link resetujący"
+  "password-method-reset": "Link resetujący",
+  "permission-export": "Eksport dziennika zdarzeń",
+  "export-entries": "Dziennik zdarzeń",
+  "export-entries-created-at": "Data",
+  "export-entries-action": "Akcja",
+  "export-entries-entity-type": "Obiekt",
+  "export-entries-entity-id": "ID obiektu",
+  "export-entries-actor": "Kto",
+  "export-entries-actor-email": "E-mail osoby",
+  "export-entries-impersonator": "Działa za tę osobę",
+  "export-entries-channel": "Kanał",
+  "export-entries-service-mode": "Tryb serwisowy"
 }

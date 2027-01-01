@@ -75,6 +75,23 @@
   "member-status-active": "Active",
   "member-filter-all": "All",
   "member-filter-suspended": "Suspended",
+  "emails": {
+    "invitation": {
+      "subject": "Invitation to {organizationName}",
+      "greeting": "Hi,",
+      "body": "You have been invited to the organization {organizationName}.",
+      "body-with-inviter": "{inviterName} invites you to the organization {organizationName}.",
+      "button": "Accept invitation",
+      "footer": "If you did not expect this message, ignore it."
+    }
+  },
+  "permission-export-members": "Export the list of members",
+  "export-members": "Members",
+  "export-members-name": "Name",
+  "export-members-email": "Email",
+  "export-members-role": "Role",
+  "export-members-status": "Status",
+  "export-members-joined-at": "Joined",
   "errors": {
     "invitation-invalid": "Invalid invitation. Ask for a new one.",
     "sign-in-required": "Sign in to accept the invitation",
@@ -88,15 +105,5 @@
     "invitation-already-member": "This person is already a member of the organization",
     "invitation-other-active": "Another invitation for this address is still valid. Send that one again or cancel it.",
     "invitation-resend-limit": "This invitation was sent recently. Try again later."
-  },
-  "emails": {
-    "invitation": {
-      "subject": "Invitation to {organizationName}",
-      "greeting": "Hi,",
-      "body": "You have been invited to the organization {organizationName}.",
-      "body-with-inviter": "{inviterName} invites you to the organization {organizationName}.",
-      "button": "Accept invitation",
-      "footer": "If you did not expect this message, ignore it."
-    }
   }
 }

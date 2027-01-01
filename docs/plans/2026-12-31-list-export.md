@@ -218,10 +218,10 @@ Seams:
 - `src/shared/lib/list/list-export.ts`: `interface ExportTexts { locale: string; text(key: string, values?: Record<string, string>): string }`. The columns of the type `text` get it as the second argument: `value: (row: Row, texts: ExportTexts) => string | null`. A column with one argument works as before. `key` is a full key, such as `"audit-logs.action-member-invited"`.
 - `src/features/list-export/files/export-cells.ts`: `CellTexts` gets `texts: ExportTexts`. `services/export-list.ts` makes it for the language of the address.
 - A slot of the core `app.list.actions`, server, context `{ list: string }`: "Buttons of a list, next to its title, rendered with the key of the list". `src/features/list-export/slots.ts` puts the button there: contribution `list-export.button`, priority 50, component `components/list-slot-button.tsx`, `ListSlotButton({ list }: { list: string })`, which renders nothing for a list without an export.
-- `src/features/audit-logs/services/queries/audit-log-list.ts`: `auditLogList = defineListSource({ module: "audit-logs", … })`; `listAuditLogsQuery` reads its page through the same groups, so the list and the file cannot differ. `src/features/audit-logs/list-exports.ts`: `audit-logs.entries`, permission `audit-logs.export`.
-- `src/features/organizations/services/queries/member-list.ts`: `memberList = defineListSource({ module: "organizations", … })`, used by `listOrganizationMembersQuery` too. `src/features/organizations/list-exports.ts`: `organizations.members`, permission `organizations.export-members`.
+- `src/features/audit-logs/services/audit-log-list.ts`: `auditLogList = defineListSource({ module: "audit-logs", … })`; `listAuditLogsQuery` reads its page through the same groups, so the list and the file cannot differ. `src/features/audit-logs/list-exports.ts`: `audit-logs.entries`, permission `audit-logs.export`.
+- `src/features/organizations/services/member-list.ts`: `memberList = defineListSource({ module: "organizations", … })`, used by `listOrganizationMembersQuery` too. `src/features/organizations/list-exports.ts`: `organizations.members`, permission `organizations.export-members`.
 - Both permissions: `defaultRoles: ["owner", "admin"]`, an entry in `extension-points.json`.
-- `audit-log/page.tsx`: the slot in `actions` of the page header, only on the tab of the organization. `users/page.tsx`: the slot goes to `OrganizationMembers` as `actions: ReactNode`; the list of all accounts gets none.
+- `audit-log/page.tsx`: the slot in `actions` of the page header, only on the tab of the organization. `users/page.tsx`: the slot goes to `OrganizationMembers` as `actions: ReactNode`, next to the heading "Members"; the list of all accounts gets none.
 
 Columns of `audit-logs.entries`, in this order:
 
@@ -254,30 +254,30 @@ Columns of `organizations.members`: `name`, `email`, `role` (the text of the rol
 9. A custom role `accountant` with the label "Accountant" → "Accountant" in the file; a role that no longer exists → the text `role-unknown` with the code, as on the page.
 10. A member of the organization without the permission → no button on either page, and 404 from the address.
 11. The tab of the accounts in the audit log and the list of all accounts → no button.
-12. The page of the audit log and the page of the members show the same rows, order and page numbers as before this task.
+12. The page of the audit log and the page of the members show the same rows, order and page numbers as before this task. One difference: an address past the last page, such as `page=9` of a list with one page, now shows the last page, as the other lists do.
 
 ### Texts
 
-| Key                                       | en                         | pl                      |
-| ----------------------------------------- | -------------------------- | ----------------------- |
-| `audit-logs.permission-export`            | Export the audit log       | Eksport dziennika zmian |
-| `audit-logs.export-entries`               | Audit log                  | Dziennik zmian          |
-| `audit-logs.export-entries-created-at`    | Date                       | Data                    |
-| `audit-logs.export-entries-action`        | Action                     | Akcja                   |
-| `audit-logs.export-entries-entity-type`   | Entity                     | Obiekt                  |
-| `audit-logs.export-entries-entity-id`     | Entity ID                  | ID obiektu              |
-| `audit-logs.export-entries-actor`         | Actor                      | Kto                     |
-| `audit-logs.export-entries-actor-email`   | Email of the actor         | E-mail osoby            |
-| `audit-logs.export-entries-impersonator`  | Acting for them            | Działa za tę osobę      |
-| `audit-logs.export-entries-channel`       | Channel                    | Kanał                   |
-| `audit-logs.export-entries-service-mode`  | Service mode               | Tryb serwisowy          |
-| `organizations.permission-export-members` | Export the list of members | Eksport listy członków  |
-| `organizations.export-members`            | Members                    | Członkowie              |
-| `organizations.export-members-name`       | Name                       | Imię i nazwisko         |
-| `organizations.export-members-email`      | Email                      | E-mail                  |
-| `organizations.export-members-role`       | Role                       | Rola                    |
-| `organizations.export-members-status`     | Status                     | Status                  |
-| `organizations.export-members-joined-at`  | Joined                     | Dołączono               |
+| Key                                       | en                         | pl                        |
+| ----------------------------------------- | -------------------------- | ------------------------- |
+| `audit-logs.permission-export`            | Export the audit log       | Eksport dziennika zdarzeń |
+| `audit-logs.export-entries`               | Audit log                  | Dziennik zdarzeń          |
+| `audit-logs.export-entries-created-at`    | Date                       | Data                      |
+| `audit-logs.export-entries-action`        | Action                     | Akcja                     |
+| `audit-logs.export-entries-entity-type`   | Entity                     | Obiekt                    |
+| `audit-logs.export-entries-entity-id`     | Entity ID                  | ID obiektu                |
+| `audit-logs.export-entries-actor`         | Actor                      | Kto                       |
+| `audit-logs.export-entries-actor-email`   | Email of the actor         | E-mail osoby              |
+| `audit-logs.export-entries-impersonator`  | Acting for them            | Działa za tę osobę        |
+| `audit-logs.export-entries-channel`       | Channel                    | Kanał                     |
+| `audit-logs.export-entries-service-mode`  | Service mode               | Tryb serwisowy            |
+| `organizations.permission-export-members` | Export the list of members | Eksport listy członków    |
+| `organizations.export-members`            | Members                    | Członkowie                |
+| `organizations.export-members-name`       | Name                       | Imię i nazwisko           |
+| `organizations.export-members-email`      | Email                      | E-mail                    |
+| `organizations.export-members-role`       | Role                       | Rola                      |
+| `organizations.export-members-status`     | Status                     | Status                    |
+| `organizations.export-members-joined-at`  | Joined                     | Dołączono                 |
 
 ### Mutations to kill
 

@@ -4,7 +4,11 @@ import { getTranslations } from "next-intl/server";
 import type { Locale } from "@/i18n/config";
 import { auditActor, trackAudit } from "@/shared/lib/audit";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
-import type { ExportFormat, ListExport } from "@/shared/lib/list/list-export";
+import type {
+  ExportFormat,
+  ExportTexts,
+  ListExport,
+} from "@/shared/lib/list/list-export";
 import type { ListGroup } from "@/shared/lib/list/load-page";
 import { calendarDayInTimeZone } from "@/shared/lib/timezone";
 import type { ListInput } from "../contracts/export-request";
@@ -69,18 +73,19 @@ export async function exportList<Row>({
   }
 
   const [feature, name] = key.split(".");
-  const [t, own] = await Promise.all([
-    // WHY: the messages of a feature are typed by name, and here the feature comes from the key.
-    getTranslations({ locale, namespace: feature as "list-export" }),
-    getTranslations({ locale, namespace: "list-export" }),
-  ]);
-  const text = (messageKey: string) => t(messageKey as "yes");
-  const title = text(`export-${name}`);
-  const headers = columns.map((column) => text(`export-${name}-${column.key}`));
+  const t = await getTranslations({ locale });
+  // WHY: the keys of messages are typed, and here they come from the definition of an export.
+  const text: ExportTexts["text"] = (messageKey, values) =>
+    t(messageKey as "list-export.yes", values);
+  const title = text(`${feature}.export-${name}`);
+  const headers = columns.map((column) =>
+    text(`${feature}.export-${name}-${column.key}`),
+  );
   const cells = exportCells(rows, columns, {
     timezone: context.timezone,
-    yes: own("yes"),
-    no: own("no"),
+    yes: t("list-export.yes"),
+    no: t("list-export.no"),
+    texts: { locale, text },
   });
   const file =
     format === "xlsx"

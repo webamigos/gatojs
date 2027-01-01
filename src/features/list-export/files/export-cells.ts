@@ -1,6 +1,7 @@
 import {
   ListExportError,
   type ExportColumn,
+  type ExportTexts,
 } from "@/shared/lib/list/list-export";
 import { isDecimal } from "@/shared/lib/numbers";
 
@@ -15,6 +16,7 @@ export interface CellTexts {
   timezone: string;
   yes: string;
   no: string;
+  texts: ExportTexts;
 }
 
 const HAS_FOUR_DIGIT_YEAR = /^\d{4}-/;
@@ -62,7 +64,7 @@ function isRealDay(day: string): boolean {
 
 function cellReader<Row>(
   column: ExportColumn<Row>,
-  { yes, no }: CellTexts,
+  { yes, no, texts }: CellTexts,
   format: Intl.DateTimeFormat,
 ): (row: Row) => Cell {
   const refuseUnless = (isValid: boolean) => {
@@ -76,7 +78,7 @@ function cellReader<Row>(
   switch (column.type) {
     case "text":
       return (row) => {
-        const value = column.value(row);
+        const value = column.value(row, texts);
         return value === null ? null : { type: "text", value };
       };
     case "yes-no":

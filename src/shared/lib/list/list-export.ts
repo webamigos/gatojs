@@ -2,8 +2,13 @@ import type { ModuleKey, PermissionKey } from "@/extension-points.generated";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { LoadPageInput } from "./load-page";
 
+export interface ExportTexts {
+  locale: string;
+  text(key: string, values?: Record<string, string>): string;
+}
+
 export type ExportColumn<Row> = { key: string } & (
-  | { type: "text"; value: (row: Row) => string | null }
+  | { type: "text"; value: (row: Row, texts: ExportTexts) => string | null }
   | { type: "number"; value: (row: Row) => number | string | null }
   | { type: "amount"; value: (row: Row) => string | null }
   | { type: "day"; value: (row: Row) => string | null }
