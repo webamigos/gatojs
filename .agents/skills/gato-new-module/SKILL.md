@@ -275,6 +275,7 @@ The other helpers without a path come from `@/shared/lib/timezone`. A moment (`c
 | Column     | `Decimal @db.Decimal(12, 2)` (10 digits before the dot, 2 after). Write the text; read `amount.toFixed()`, because `toString()` can give an exponent                                                                                                            |
 | Shown text | `formatMoney(amount, currency, locale)`, `formatPercent`, `formatDecimal`; they throw on `""`, so the page decides what an empty value looks like                                                                                                               |
 | Compare    | `compareDecimals(left, right)`, never `<` on the texts                                                                                                                                                                                                          |
+| Calculate  | `addDecimals`, `subtractDecimals`, `multiplyDecimals`, `divideDecimals(a, b, digits)`, `percentOf(amount, percent)`, `roundDecimal(value, digits)` on texts, never `Number`. Only rounding and division round, half away from zero: round each line, then add   |
 
 The helpers without a path come from `@/shared/lib/numbers`.
 

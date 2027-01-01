@@ -52,6 +52,7 @@
     "src/app/api/mcp/route.ts",
     "src/shared/lib/mcp-tools/",
     "src/shared/lib/list/",
+    "src/shared/lib/numbers/decimal-arithmetic.ts",
     "src/shared/lib/import/import-scope.ts",
     "src/shared/lib/import/import-target.ts",
     "src/shared/lib/import/run-import.ts",
