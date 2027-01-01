@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { recordOpening } from "../services/record-opening";
+import { recordOpening } from "../services/commands/record-opening";
 
 interface OpeningBeaconProps {
   token: string;

@@ -9,36 +9,35 @@ import {
   vi,
 } from "vitest";
 
-vi.mock(
-  "@/gato.config",
-  async () => (await import("../../__tests__/openings-mocks")).guardThatRefuses,
-);
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock(
   "next/headers",
-  async () => (await import("../../__tests__/openings-mocks")).nextHeaders,
+  async () => (await import("../../../__tests__/openings-mocks")).nextHeaders,
 );
 vi.mock(
   "next-intl/server",
-  async () => (await import("../../__tests__/openings-mocks")).englishIntl,
+  async () => (await import("../../../__tests__/openings-mocks")).englishIntl,
 );
 vi.mock(
   "@/i18n/routing",
   async () =>
-    (await import("../../__tests__/openings-mocks")).routingThatRedirects,
+    (await import("../../../__tests__/openings-mocks")).routingThatRedirects,
 );
 vi.mock("@/modules.data.generated", async (importOriginal) =>
-  (await import("../../__tests__/openings-mocks")).withTestModule(
+  (await import("../../../__tests__/openings-mocks")).withTestModule(
     await importOriginal<typeof import("@/modules.data.generated")>(),
   ),
 );
 vi.mock("@/server-registry.generated", async (importOriginal) =>
-  (await import("../../__tests__/openings-mocks")).withTestTargets(
+  (await import("../../../__tests__/openings-mocks")).withTestTargets(
     await importOriginal<typeof import("@/server-registry.generated")>(),
   ),
 );
 
 import { prisma } from "@/shared/lib/prisma";
-import { turnEverythingOn, turnOff } from "../../__tests__/openings-mocks";
+import { turnEverythingOn, turnOff } from "../../../__tests__/openings-mocks";
 import {
   MALFORMED_TOKENS,
   ORG_A,
@@ -48,7 +47,7 @@ import {
   SECRET,
   TOKEN,
   WRONG_TOKEN,
-} from "../../__tests__/share-links-fixture";
+} from "../../../__tests__/share-links-fixture";
 import {
   allowWrites,
   createWorld,
@@ -67,10 +66,10 @@ import {
   storedOpenings,
   type World,
   YESTERDAY,
-} from "../../__tests__/openings-world";
-import { withShareLink } from "../../server";
-import { revokeShareLink } from "../commands/revoke-share-link";
-import { listShareLinks } from "../queries/list-share-links-query";
+} from "../../../__tests__/openings-world";
+import { withShareLink } from "../../../server";
+import { revokeShareLink } from "../revoke-share-link";
+import { listShareLinks } from "../../queries/list-share-links-query";
 import { recordOpening } from "../record-opening";
 
 const CLOSED = { status: "closed" };

@@ -9,10 +9,9 @@ import {
   vi,
 } from "vitest";
 
-vi.mock(
-  "@/gato.config",
-  async () => (await import("../../__tests__/openings-mocks")).guardThatRefuses,
-);
+vi.mock("@/gato.config", () => ({
+  default: { security: { requestTenantGuard: "error" } },
+}));
 vi.mock(
   "next-intl/server",
   async () => (await import("../../__tests__/openings-mocks")).englishIntl,

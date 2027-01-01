@@ -23,10 +23,6 @@ export const request = { headers: new Headers() };
 
 export const nextHeaders = { headers: async () => request.headers };
 
-export const guardThatRefuses = {
-  default: { security: { requestTenantGuard: "error" } },
-};
-
 export const englishIntl = {
   getLocale: async () => "en",
   getTranslations: async (namespace: string) =>

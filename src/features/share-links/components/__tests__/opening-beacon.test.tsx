@@ -9,7 +9,7 @@ const { server } = vi.hoisted(() => ({
 
 // WHY: vi.fn() handles the rejection of each promise it returns, so it would hide one that the
 // component does not handle.
-vi.mock("../../services/record-opening", () => ({
+vi.mock("../../services/commands/record-opening", () => ({
   recordOpening: async (...input: unknown[]) => {
     server.received.push(input);
     if (server.isLost) {
