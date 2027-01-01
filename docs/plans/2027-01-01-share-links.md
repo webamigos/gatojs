@@ -56,15 +56,19 @@ Gate: `gato-security-review`.
 
 Versions: core patch.
 
-Seams: `src/__tests__/architecture/public-pages-use-share-link.test.ts`. `withShareLink` is **not** added to the guards of `src/__tests__/server-entrypoints-guard.test.ts`: that test accepts the first guard it finds and does not look at what the guard protects. An action or a query for a link is accepted there only when the new test checks it.
+Seams: `src/__tests__/architecture/public-pages-use-share-link.test.ts`. `withShareLink` is **not** added to the guards of `src/__tests__/server-entrypoints-guard.test.ts`, because that test does not look at what a guard protects. So it refuses a public action without a session, and each one needs an entry in `UNGUARDED_ALLOWED` with a reason; the first is `recordOpening` in T3. The new test checks what such an entry leaves open.
 
 Behaviors: criterion 17. And: a server action that calls Prisma before or after `withShareLink`, also after it ignored `closed` → fails. A page under `(shared)` without any data → passes. A page that reads through an imported query → fails, with the name of the query.
+
+Mutations to kill: the check of calls before `withShareLink` left out; an imported query not followed.
 
 ## T3. Openings
 
 **Branch:** `feat/share-links-openings` · Depends on: T1 · Status: todo
 
-Seams: `services/record-opening.ts`; the server action `recordOpening({ token, target })`; `components/opening-beacon.tsx`, sent once after the page was shown.
+Versions: `share-links` minor.
+
+Seams: `services/record-opening.ts`; the server action `recordOpening({ token, target })` with its entry in `UNGUARDED_ALLOWED`; `components/opening-beacon.tsx`, sent once after the page was shown.
 
 Behaviors: criteria 6 (the row), 9. And:
 
@@ -74,9 +78,13 @@ Behaviors: criteria 6 (the row), 9. And:
 4. Saving fails → the visitor sees the page as usual.
 5. A program reads the page without running scripts → no row.
 
+Mutations to kill: 29 minutes counted as 30; an opening saved without a valid token; an error shown to the visitor.
+
 ## T4. The list, closing, and the page for a closed link
 
 **Branch:** `feat/share-links-pages` · Depends on: T3 · Status: todo
+
+Versions: `share-links` minor.
 
 Seams: `share-links.revoke`, `listShareLinks`, `components/share-link-list.tsx`, `components/new-share-link.tsx` (shows the address once), `<ClosedLinkPage />`, `shareLinkMetadata`, the layout of `src/app/[locale]/(shared)/`.
 
@@ -87,11 +95,15 @@ Behaviors: criteria 6, 7, 11, 15. And:
 3. The address is shown after it was made and is gone after a reload. "Copy" works with the keyboard and is announced.
 4. Closing a link that is closed → success, the first time and person stay.
 
+Mutations to kill: closing changes the first time and person; the address shown after a reload; a link of another organization closed.
+
 Gate: `gato-security-review`.
 
 ## T5. Documentation
 
 Depends on: T4 · Status: todo
+
+Versions: none, documentation.
 
 A page of the module; a guide "A page behind a link"; self-hosting: `/shared/` out of the log of the proxy, a trusted address for the limit.
 
