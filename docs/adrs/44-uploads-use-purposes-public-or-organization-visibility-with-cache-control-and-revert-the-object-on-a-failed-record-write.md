@@ -43,3 +43,11 @@ Projects need thumbnails, images in editors and attachments. A private organizat
 ## Amendment (key layout and orphan cleanup, 2026-12-09)
 
 Recorded in [ADR-91](91-object-storage-is-its-own-module-and-uploads-is-the-organization-file-feature-built-on-it.md). The key `orgs/<organizationId>/<purpose>/<uuid>.<ext>` is built by `storage` (`storageKey(scope, namespace, path)`), byte-identical to before. The orphan cleanup lists only `orgs/<id>/<purpose>/` for purposes declared by modules, never the whole organization prefix, so it cannot delete another module's objects.
+
+## Amendment (files that only the server gives out, 2026-12-31)
+
+A third visibility, `server` (`UploadVisibility.SERVER`), for files with their own rule of access: issued documents, results, payslips. `GET /api/uploads/<id>` answers 404 for everybody, both upload routes refuse the purpose as unknown, and the list, `uploads.delete` and the MCP tools do not see such a file. Code on the server reaches it with `saveUpload`, `openUpload` and `deleteUpload`, and the feature gives it out through its own route after its own check.
+
+- The value is saved with the file. A file stays closed when its purpose disappears or its module is off; a purpose changed to `server` later does not close the files saved before.
+- Not chosen: a function `canRead(context, upload)` in the purpose. Manifests are plain data, and the route would have to know every module.
+- Tests: `server-only-files.integration.test.ts`, `server-only-files.test.ts`, `server-only-purposes.test.ts`, `list-server-only-files.integration.test.ts` in `src/features/uploads/`, and `src/app/api/uploads/raw/__tests__/server-only-purpose.test.ts`.

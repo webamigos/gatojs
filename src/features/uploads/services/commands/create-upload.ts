@@ -25,6 +25,7 @@ import {
   UploadAbortedError,
   type RequestedUpload,
 } from "../store-upload";
+import { isServerPurpose } from "../upload-purposes";
 import {
   contentOfBody,
   contentOfFile,
@@ -200,6 +201,9 @@ async function answerStoredUpload(
   context: OrgContext,
   incoming: RequestedUpload,
 ): Promise<CreateUploadResult> {
+  if (isServerPurpose(incoming.purpose)) {
+    return failure(...ANSWERS["uploads.unknown-purpose"]);
+  }
   try {
     const stored = await storeUpload(context, incoming);
     return stored.ok

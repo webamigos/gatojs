@@ -42,7 +42,7 @@ export async function readUploadForDownload(
     "upload lookup before visibility check",
     () => prisma.upload.findUnique({ where: { id } }),
   );
-  if (!upload) {
+  if (!upload || upload.visibility === "SERVER") {
     return NOT_FOUND;
   }
   const isPublic = upload.visibility === "PUBLIC";

@@ -36,6 +36,12 @@ import {
   validateUpload,
 } from "./validate-upload";
 
+const SAVED_VISIBILITY = {
+  public: "PUBLIC",
+  organization: "ORGANIZATION",
+  server: "SERVER",
+} as const;
+
 const REFUSAL_CODES: Record<UploadRefusal["error"], SaveUploadErrorCode> = {
   empty: "uploads.empty",
   too_large: "uploads.too-large",
@@ -246,10 +252,7 @@ function rowOf(upload: PreparedUpload, { authorId }: UploadOrigin) {
     fileName,
     mimeType: object.mimeType,
     size: object.size,
-    visibility:
-      purpose.visibility === "public"
-        ? ("PUBLIC" as const)
-        : ("ORGANIZATION" as const),
+    visibility: SAVED_VISIBILITY[purpose.visibility],
   };
 }
 

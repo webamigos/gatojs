@@ -132,9 +132,15 @@ export function resolveUploadPurpose(key: string): ModuleUploadPurpose | null {
   return listUploadPurposes().find((purpose) => purpose.key === key) ?? null;
 }
 
+export function isServerPurpose(key: string): boolean {
+  return resolveUploadPurpose(key)?.visibility === "server";
+}
+
 export function maxUploadBytes(): number {
   return Math.max(
     0,
-    ...listUploadPurposes().map((purpose) => purpose.maxBytes),
+    ...listUploadPurposes()
+      .filter(({ visibility }) => visibility !== "server")
+      .map(({ maxBytes }) => maxBytes),
   );
 }

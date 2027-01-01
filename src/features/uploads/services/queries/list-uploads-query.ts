@@ -17,7 +17,10 @@ export async function listUploadsQuery(
   const { organizationId } = context;
   const rows = await prisma.upload.findMany({
     ...rowsOfWindow(window),
-    where: uploadScope.where(context, { organizationId }),
+    where: uploadScope.where(context, {
+      organizationId,
+      visibility: { not: "SERVER" },
+    }),
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
