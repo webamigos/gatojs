@@ -495,6 +495,26 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "share-links",
+        [
+          {
+            model: "User",
+            field:
+              'createdShareLinks ShareLink[] @relation("ShareLinkCreator")',
+          },
+          {
+            model: "User",
+            field:
+              'revokedShareLinks ShareLink[] @relation("ShareLinkRevoker")',
+          },
+          { model: "Organization", field: "shareLinks ShareLink[]" },
+          {
+            model: "Organization",
+            field: "shareLinkOpenings ShareLinkOpening[]",
+          },
+        ],
+      ],
+      [
         "uploads",
         [
           { model: "User", field: "uploads Upload[]" },
