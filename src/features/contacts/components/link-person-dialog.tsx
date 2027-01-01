@@ -17,6 +17,7 @@ import { useContactsAction } from "./use-contacts-action";
 interface LinkPersonDialogProps {
   companyId: string;
   person?: CompanyPersonRow;
+  people: readonly CompanyPersonRow[];
   onClose: () => void;
 }
 
@@ -25,6 +26,7 @@ const searchPeople = fetchOptions("/api/contacts/people/options");
 export function LinkPersonDialog({
   companyId,
   person,
+  people,
   onClose,
 }: LinkPersonDialogProps) {
   const t = useTranslations("contacts");
@@ -36,11 +38,14 @@ export function LinkPersonDialog({
     new Set(),
   );
 
+  const isLinked =
+    person === undefined && people.some(({ id }) => id === personId);
+
   function save() {
     const input = { companyId, personId, jobTitle };
     const { error } = linkPersonSchema.safeParse(input);
     setWrong(new Set(error?.issues.map(({ path }) => path[0])));
-    if (error === undefined) {
+    if (error === undefined && !isLinked) {
       void send(linkPersonCommand, input, () => {
         toast.success(t("person-linked"));
         router.refresh();
@@ -48,6 +53,9 @@ export function LinkPersonDialog({
       });
     }
   }
+
+  const wrongPerson = wrong.has("personId") ? "invalid-person" : undefined;
+  const personProblem = isLinked ? "person-already-linked" : wrongPerson;
 
   return (
     <ContactsDialog
@@ -65,7 +73,7 @@ export function LinkPersonDialog({
         <LabelledField
           label={t("field-person")}
           required
-          problem={wrong.has("personId") ? t("invalid-person") : undefined}
+          problem={personProblem && t(personProblem)}
         >
           {(control) => (
             <SearchableSelect

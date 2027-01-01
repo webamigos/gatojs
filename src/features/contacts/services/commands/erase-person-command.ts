@@ -7,6 +7,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { erasePersonSchema } from "../../contracts/person.schemas";
+import { companyScope } from "../company-scope";
 import {
   ERASED_PERSON_FIELDS,
   nameToType,
@@ -71,6 +72,9 @@ const erasePerson = defineCommand({
           organizationId,
           primaryPersonId: id,
           archivedAt: anyArchiveState,
+          ...companyScope.every(
+            "an erased person leaves every company, also one the eraser does not see",
+          ),
         },
         data: { primaryPersonId: null },
       });

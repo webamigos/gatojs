@@ -25,6 +25,7 @@ import {
   combobox,
   commands,
   FORMER_ID,
+  GROUPS,
   inContactsApp,
   NORTHWIND,
   ONLY_A_NAME,
@@ -63,9 +64,10 @@ let inDatabase: CompanyDetails;
 
 function openForm({ serviceMode = false } = {}) {
   const shown = () =>
-    inContactsApp(<CompanyForm company={inDatabase} owners={OWNERS} />, {
-      serviceMode,
-    });
+    inContactsApp(
+      <CompanyForm company={inDatabase} owners={OWNERS} groups={GROUPS} />,
+      { serviceMode },
+    );
   const { rerender } = render(shown());
   page.refresh = () => rerender(shown());
   return userEvent.setup();
@@ -106,6 +108,7 @@ describe("the form of a saved company", () => {
     expect(textbox(/^Name/)).toHaveValue("Northwind Traders");
     expect(textbox("Tax number or another number")).toHaveValue("ABC/1");
     expect(combobox("Country")).toHaveValue("Poland");
+    expect(combobox("Group")).toHaveValue("Partners");
     expect(combobox("Owner")).toHaveValue("Marta Nowak");
     expect(textbox("Street and number")).toHaveValue("Długa 1");
     expect(textbox("Postal code")).toHaveValue("80-001");
@@ -122,6 +125,7 @@ describe("the form of a saved company", () => {
 
     expect(textbox(/^Name/)).toHaveValue("Northwind Traders");
     expect(textbox("City")).toHaveValue("");
+    expect(combobox("Group")).toHaveValue("");
     expect(combobox("Owner")).toHaveValue("");
   });
 
@@ -140,6 +144,7 @@ describe("the form of a saved company", () => {
         identifierValue: "ABC/1",
         country: "PL",
         ownerId: "0190a000-0000-7000-8000-0000000000b1",
+        groupId: "0190a000-0000-7000-8000-0000000000d1",
         street: "Długa 1",
         postalCode: "80-001",
         city: "Gdynia",
@@ -173,6 +178,28 @@ describe("the form of a saved company", () => {
       city: "Sopot",
       version: "2027-03-01T10:05:00.000Z",
     });
+  });
+
+  it("names a group that is missing from the list of groups", () => {
+    inDatabase = {
+      ...NORTHWIND,
+      groupId: FORMER_ID,
+      group: { value: FORMER_ID, label: "Former Group" },
+    };
+    openForm();
+
+    expect(combobox("Group")).toHaveValue("Former Group");
+  });
+
+  it("sends no group after the group is cleared", async () => {
+    inDatabase = { ...NORTHWIND, ownerId: null, owner: null, country: null };
+    const user = openForm();
+
+    await user.click(button("Clear"));
+    await user.click(button("Save"));
+
+    await waitFor(() => expect(commands.update).toHaveBeenCalledTimes(1));
+    expect(commands.update.mock.calls[0]?.[0]).toMatchObject({ groupId: null });
   });
 
   it("does not send a wrong value", async () => {

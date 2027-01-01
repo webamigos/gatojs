@@ -61,6 +61,12 @@ export function CompaniesTable({
   const ids = useMemo(() => result.items.map(({ id }) => id), [result.items]);
   const { regionRef, rowMayLeave } = useRowFocus(ids);
 
+  const isUnknownGroup =
+    groupId !== undefined && groups.every(({ value }) => value !== groupId);
+  const groupOptions = isUnknownGroup
+    ? [...groups, { value: groupId, label: t("filter-group-unknown") }]
+    : groups;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -69,13 +75,13 @@ export function CompaniesTable({
           value={search}
           update={update}
         />
-        {groups.length > 0 && (
+        {groupOptions.length > 0 && (
           <SearchableSelect
             aria-label={t("filter-group")}
             placeholder={t("filter-group-all")}
             value={groupId ?? null}
             onChange={(next) => setFilter("groupId", next ?? undefined)}
-            options={groups}
+            options={groupOptions}
             className="w-full sm:w-56"
           />
         )}

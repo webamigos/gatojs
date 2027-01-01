@@ -30,13 +30,13 @@ const setPrimaryPerson = defineCommand({
       await lockPeopleOfCompany(tx, context, companyId);
       await requireCompany(tx, context, companyId);
       if (personId !== null) {
-        await requirePerson(tx, context, personId);
         const links = await tx.companyPerson.count({
           where: { organizationId, companyId, personId },
         });
         if (links === 0) {
           return failure("contacts.person-not-linked");
         }
+        await requirePerson(tx, context, personId);
       }
       await savePrimaryPerson(tx, context, { companyId, personId });
       await emit(

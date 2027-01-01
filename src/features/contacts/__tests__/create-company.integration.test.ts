@@ -100,6 +100,7 @@ describe("adding a company", () => {
       website: "https://example.com",
       emailDomain: "northwind.example",
       groupId: null,
+      primaryPersonId: null,
       ownerId: world.olga.id,
       duplicateOfId: null,
       createdAt: new Date("2027-03-01T10:00:00.000Z"),

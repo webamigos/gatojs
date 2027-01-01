@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,7 +47,9 @@ export function ContactsDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit();
+            const form = event.currentTarget;
+            flushSync(onSubmit);
+            form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
           }}
         >
           <DialogHeader>

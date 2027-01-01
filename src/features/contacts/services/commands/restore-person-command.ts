@@ -4,6 +4,10 @@ import {
   archiveInputSchema,
   type ArchivedRecord,
 } from "@/shared/lib/archive/archive.schemas";
+import type {
+  DataScopeClient,
+  PersonContext,
+} from "@/shared/lib/auth/data-scope";
 import { anyArchiveState } from "@/shared/lib/archive/archive-state";
 import { runRestore } from "@/shared/lib/archive/run-archive";
 import { defineCommand } from "@/shared/lib/commands/define-command";
@@ -13,6 +17,24 @@ import type { OperationResult } from "@/shared/types/common";
 import { personArchive } from "../../person-archive";
 import { personScope } from "../person-scope";
 import { refusal } from "../refusal";
+
+async function assertNotErased(
+  db: DataScopeClient,
+  { organizationId }: Pick<PersonContext, "organizationId">,
+  recordId: string,
+): Promise<void> {
+  const erased = await db.person.count({
+    where: {
+      id: recordId,
+      organizationId,
+      erasedAt: { not: null },
+      archivedAt: anyArchiveState,
+    },
+  });
+  if (erased > 0) {
+    throw refusal("contacts.person-erased");
+  }
+}
 
 const restorePerson = defineCommand({
   key: "contacts.restore-person",
@@ -25,27 +47,21 @@ const restorePerson = defineCommand({
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.person-restored"],
   run: async (input, context, emit) => {
-    await personScope.assertVisible(prisma, context, input.recordId, {
+    const { recordId } = input;
+    await personScope.assertVisible(prisma, context, recordId, {
       archivedAt: anyArchiveState,
     });
-    return runRestore(
-      personArchive,
-      context,
-      input,
-      async (tx, { recordId }) => {
-        const erased = await tx.person.count({
-          where: {
-            id: recordId,
-            organizationId: context.organizationId,
-            erasedAt: { not: null },
-          },
-        });
-        if (erased > 0) {
-          throw refusal("contacts.person-erased");
-        }
+    try {
+      return await runRestore(personArchive, context, input, async (tx) => {
+        await assertNotErased(tx, context, recordId);
         await emit("contacts.person-restored", { recordId }, { tx });
-      },
-    );
+      });
+    } catch (error) {
+      // WHY: data removed in the meantime moves the day of the archive, so the restore itself
+      // would answer that the record is not archived.
+      await assertNotErased(prisma, context, recordId);
+      throw error;
+    }
   },
 });
 

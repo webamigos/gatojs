@@ -34,40 +34,54 @@ vi.mock("@/shared/lib/auth/require-module-access", async () => ({
 vi.mock("@/features/contacts/services/queries/list-owners-query", async () => ({
   listOwnersQuery: (await import("./companies-pages-fixture")).queries.owners,
 }));
+vi.mock(
+  "@/features/contacts/services/queries/list-group-options-query",
+  async () => ({
+    listGroupOptionsQuery: (await import("./companies-pages-fixture")).queries
+      .groupOptions,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/queries/list-company-people-query",
+  async () => ({
+    listCompanyPeopleQuery: (await import("./companies-pages-fixture")).queries
+      .companyPeople,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/commands/create-person-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/link-person-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/unlink-person-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/set-primary-person-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
 vi.mock("@/features/contacts/services/queries/get-company-query", async () => ({
   getCompanyQuery: (await import("./companies-pages-fixture")).queries.company,
 }));
 vi.mock(
   "@/features/contacts/services/commands/create-company-command",
-  async () => ({
-    createCompanyCommand: (
-      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
-    ).commands.create,
-  }),
+  async () => (await import("./companies-pages-fixture")).commandModule,
 );
 vi.mock(
   "@/features/contacts/services/commands/update-company-command",
-  async () => ({
-    updateCompanyCommand: (
-      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
-    ).commands.update,
-  }),
+  async () => (await import("./companies-pages-fixture")).commandModule,
 );
 vi.mock(
   "@/features/contacts/services/commands/archive-company-command",
-  async () => ({
-    archiveCompanyCommand: (
-      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
-    ).commands.archive,
-  }),
+  async () => (await import("./companies-pages-fixture")).commandModule,
 );
 vi.mock(
   "@/features/contacts/services/commands/restore-company-command",
-  async () => ({
-    restoreCompanyCommand: (
-      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
-    ).commands.restore,
-  }),
+  async () => (await import("./companies-pages-fixture")).commandModule,
 );
 vi.mock("@/shared/components/slot", () => ({
   Slot: ({
@@ -99,8 +113,10 @@ vi.mock("@/shared/components/slot", () => ({
 }));
 
 import {
+  ANNA_ID,
   commands,
   COMPANY_ID,
+  GROUPS,
   NORTHWIND,
   OTHER_COMPANY_ID,
   OWNERS,
@@ -121,6 +137,15 @@ import {
 const ARCHIVED = {
   ...NORTHWIND,
   archivedAt: new Date("2027-03-01T03:30:00.000Z"),
+};
+
+const ANNA_OF_NORTHWIND = {
+  id: ANNA_ID,
+  name: "Anna Zielińska",
+  email: "anna@mail.test",
+  phone: null,
+  jobTitle: "Accountant",
+  isPrimary: false,
 };
 
 const page = (locale: Locale = "en") =>
@@ -146,6 +171,8 @@ beforeEach(() => {
   resetContactsUi();
   signInAs("owner");
   queries.owners.mockReset().mockResolvedValue(OWNERS);
+  queries.groupOptions.mockReset().mockResolvedValue(GROUPS);
+  queries.companyPeople.mockReset().mockResolvedValue([ANNA_OF_NORTHWIND]);
   queries.company.mockReset().mockResolvedValue(NORTHWIND);
 });
 
@@ -169,6 +196,7 @@ describe("/contacts/companies/<id>", () => {
     queries.company.mockResolvedValue(null);
 
     await expect(page()).rejects.toMatchObject(NOT_FOUND);
+    expect(queries.companyPeople).not.toHaveBeenCalled();
   });
 
   it("reads nothing for a visitor without a session", async () => {
@@ -176,6 +204,7 @@ describe("/contacts/companies/<id>", () => {
 
     await expect(page()).rejects.toThrow("NEXT_REDIRECT /sign-in");
     expect(queries.company).not.toHaveBeenCalled();
+    expect(queries.companyPeople).not.toHaveBeenCalled();
   });
 
   it("shows a name that looks like HTML as text", async () => {

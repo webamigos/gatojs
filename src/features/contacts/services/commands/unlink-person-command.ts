@@ -6,6 +6,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { unlinkPersonSchema } from "../../contracts/person.schemas";
+import { companyScope } from "../company-scope";
 import { lockPeopleOfCompany } from "../person-lock";
 import { savePrimaryPerson } from "../primary-person";
 import { requireCompany } from "../references";
@@ -36,7 +37,11 @@ const unlinkPerson = defineCommand({
         return failure("contacts.person-not-linked");
       }
       const primary = await tx.company.count({
-        where: { id: companyId, organizationId, primaryPersonId: personId },
+        where: companyScope.where(context, {
+          id: companyId,
+          organizationId,
+          primaryPersonId: personId,
+        }),
       });
       if (primary > 0) {
         await savePrimaryPerson(tx, context, { companyId, personId: null });

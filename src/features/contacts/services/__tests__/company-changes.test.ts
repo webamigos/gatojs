@@ -13,6 +13,7 @@ const SAVED = {
   phone: null,
   website: null,
   ownerId: null,
+  groupId: null,
 };
 
 describe("the changed fields of a company", () => {
@@ -39,6 +40,7 @@ describe("the changed fields of a company", () => {
   it("are in the order of the fields, not of the input", () => {
     expect(
       changedCompanyFields(SAVED, {
+        groupId: "0190a000-0000-7000-8000-0000000000a1",
         ownerId: "0190a000-0000-7000-8000-0000000000e1",
         website: "https://northwind.example",
         phone: "1",
@@ -63,6 +65,7 @@ describe("the changed fields of a company", () => {
       "phone",
       "website",
       "ownerId",
+      "groupId",
     ]);
   });
 

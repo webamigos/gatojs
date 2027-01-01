@@ -3,6 +3,7 @@ import type {
   PersonContext,
 } from "@/shared/lib/auth/data-scope";
 import { withinMillisecond } from "@/shared/lib/commands/record-version";
+import { companyScope } from "./company-scope";
 import { refusal } from "./refusal";
 
 interface PrimaryPerson {
@@ -14,16 +15,23 @@ interface PrimaryPerson {
 // Otherwise choosing one would make the person lose what they typed there.
 export async function savePrimaryPerson(
   tx: DataScopeClient,
-  { organizationId }: Pick<PersonContext, "organizationId">,
+  context: PersonContext,
   { companyId, personId }: PrimaryPerson,
 ): Promise<void> {
-  const active = { id: companyId, organizationId, archivedAt: null };
+  const active = {
+    id: companyId,
+    organizationId: context.organizationId,
+    archivedAt: null,
+  };
   const { updatedAt } = await tx.company.findFirstOrThrow({
-    where: active,
+    where: companyScope.where(context, active),
     select: { updatedAt: true },
   });
   const { count } = await tx.company.updateMany({
-    where: { ...active, updatedAt: withinMillisecond(updatedAt) },
+    where: companyScope.where(context, {
+      ...active,
+      updatedAt: withinMillisecond(updatedAt),
+    }),
     data: { primaryPersonId: personId, updatedAt },
   });
   if (count === 0) {

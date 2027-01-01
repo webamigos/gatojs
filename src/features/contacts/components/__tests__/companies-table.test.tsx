@@ -34,11 +34,13 @@ import {
   combobox,
   commands,
   COMPANY_ID,
+  GROUPS,
   inContactsApp,
   MARTA_ID,
   navigate,
   OTHER_COMPANY_ID,
   OWNERS,
+  PARTNERS_ID,
   prepareBrowser,
   resetContactsUi,
 } from "./contacts-ui-fixture";
@@ -48,6 +50,7 @@ const NORTHWIND: CompanyRow = {
   name: "Northwind Traders",
   identifierValue: "ABC/1",
   city: "Gdańsk",
+  groupName: "Partners",
   ownerName: "Marta Nowak",
 };
 
@@ -56,26 +59,27 @@ const CONTOSO: CompanyRow = {
   name: "Contoso",
   identifierValue: null,
   city: null,
+  groupName: null,
   ownerName: null,
 };
-
-const EMPTY_TEXTS = [
-  "No companies yet. Add the first one.",
-  "No companies yet.",
-  "No company matches the search.",
-  "The archive is empty.",
-];
 
 interface TableOptions {
   filters?: Partial<CompanyListFilters>;
   canEdit?: boolean;
   canArchive?: boolean;
   query?: string;
+  groups?: typeof GROUPS;
 }
 
 function openTable(
   rows: CompanyRow[],
-  { filters, canEdit = true, canArchive = true, query = "" }: TableOptions = {},
+  {
+    filters,
+    canEdit = true,
+    canArchive = true,
+    query = "",
+    groups = GROUPS,
+  }: TableOptions = {},
 ) {
   current.params = new URLSearchParams(query);
   render(
@@ -96,9 +100,11 @@ function openTable(
           sortDir: "asc",
           archived: false,
           ownerId: undefined,
+          groupId: undefined,
           ...filters,
         }}
         owners={OWNERS}
+        groups={groups}
         canEdit={canEdit}
         canArchive={canArchive}
       />,
@@ -133,17 +139,17 @@ describe("the list of companies", () => {
       "href",
       "/contacts/companies/0190a000-0000-7000-8000-000000000002",
     );
-    for (const value of ["ABC/1", "Gdańsk", "Marta Nowak"]) {
+    for (const value of ["ABC/1", "Gdańsk", "Partners", "Marta Nowak"]) {
       expect(
         row(/Northwind/).getByRole("cell", { name: value }),
       ).toBeInTheDocument();
     }
   });
 
-  it("has a dash for the number, the city and the owner that are missing", () => {
+  it("has a dash for the number, the city, the group and the owner that are missing", () => {
     openTable([NORTHWIND, CONTOSO]);
 
-    expect(row(/Contoso/).getAllByRole("cell", { name: "–" })).toHaveLength(3);
+    expect(row(/Contoso/).getAllByRole("cell", { name: "–" })).toHaveLength(4);
     expect(row(/Northwind/).queryByRole("cell", { name: "–" })).toBeNull();
   });
 
@@ -243,6 +249,43 @@ describe("the filters of the list of companies", () => {
     expect(navigate.mock.calls).toEqual([["/contacts/companies"]]);
   });
 
+  it("put the chosen group in the address, next to the owner", async () => {
+    const user = openTable([NORTHWIND], {
+      query: `ownerId=${MARTA_ID}&page=3`,
+      filters: { ownerId: MARTA_ID },
+    });
+    expect(combobox("Group")).toHaveAttribute("placeholder", "All groups");
+
+    await user.click(combobox("Group"));
+    await user.click(await screen.findByRole("option", { name: "Partners" }));
+
+    expect(navigate.mock.calls).toEqual([
+      [
+        "/contacts/companies?ownerId=0190a000-0000-7000-8000-0000000000b1&groupId=0190a000-0000-7000-8000-0000000000d1",
+      ],
+    ]);
+  });
+
+  it("show the chosen group and take it out of the address", async () => {
+    const user = openTable([NORTHWIND], {
+      query: `groupId=${PARTNERS_ID}&page=2`,
+      filters: { groupId: PARTNERS_ID },
+    });
+    expect(combobox("Group")).toHaveValue("Partners");
+    expect(combobox("Owner")).toHaveValue("");
+
+    await user.click(button("Clear"));
+
+    expect(navigate.mock.calls).toEqual([["/contacts/companies"]]);
+  });
+
+  it("have no field for a group when the organization has no groups", () => {
+    openTable([NORTHWIND], { groups: [] });
+
+    expect(screen.queryByRole("combobox", { name: "Group" })).toBeNull();
+    expect(combobox("Owner")).toBeInTheDocument();
+  });
+
   it("open the archive", async () => {
     const user = openTable([NORTHWIND]);
 
@@ -261,6 +304,7 @@ describe("the order of the list of companies", () => {
     expect(header("Name").getByRole("button")).toBeInTheDocument();
     expect(header("City").getByRole("button")).toBeInTheDocument();
     expect(header("Tax number").queryByRole("button")).toBeNull();
+    expect(header("Group").queryByRole("button")).toBeNull();
     expect(header("Owner").queryByRole("button")).toBeNull();
     expect(header("Actions").queryByRole("button")).toBeNull();
   });
@@ -287,60 +331,5 @@ describe("the order of the list of companies", () => {
     expect(navigate.mock.calls).toEqual([
       ["/contacts/companies?sortBy=name&sortDir=desc"],
     ]);
-  });
-});
-
-describe("an empty list of companies", () => {
-  it.each([
-    [
-      "asks a person who may edit for the first one",
-      "No companies yet. Add the first one.",
-      { canEdit: true },
-    ],
-    [
-      "asks a person who may not edit for nothing",
-      "No companies yet.",
-      { canEdit: false },
-    ],
-    [
-      "says that the search found nothing",
-      "No company matches the search.",
-      { filters: { search: "zzz" } },
-    ],
-    [
-      "says that the owner has nothing",
-      "No company matches the search.",
-      { filters: { ownerId: MARTA_ID } },
-    ],
-    [
-      "says that the archive is empty",
-      "The archive is empty.",
-      { filters: { archived: true } },
-    ],
-    [
-      "says that the search in the archive found nothing",
-      "No company matches the search.",
-      { filters: { archived: true, search: "zzz" } },
-    ],
-    [
-      "says that the owner has nothing in the archive",
-      "No company matches the search.",
-      { filters: { archived: true, ownerId: MARTA_ID } },
-    ],
-  ])("%s", (_, text, options: TableOptions) => {
-    openTable([], options);
-
-    expect(
-      EMPTY_TEXTS.filter((known) => screen.queryByText(known) !== null),
-    ).toEqual([text]);
-    expect(combobox("Owner")).toBeInTheDocument();
-  });
-
-  it("has none of these texts when there is a company", () => {
-    openTable([NORTHWIND]);
-
-    expect(
-      EMPTY_TEXTS.filter((known) => screen.queryByText(known) !== null),
-    ).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
   personName,
   personOrder,
 } from "../person-fields";
+import { personScope } from "../person-scope";
 
 export async function listCompanyPeopleQuery(
   companyId: string,
@@ -29,7 +30,7 @@ export async function listCompanyPeopleQuery(
         organizationId,
         archivedAt: anyArchiveState,
       }),
-      person: { organizationId, archivedAt: null },
+      person: personScope.where(context, { organizationId, archivedAt: null }),
     },
     select: {
       jobTitle: true,

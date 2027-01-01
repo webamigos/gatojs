@@ -120,15 +120,17 @@
   "invalid-group-name": "Wpisz nazwę, do 80 znaków",
   "change": "Zmień",
   "delete": "Usuń",
+  "filter-group-unknown": "Nieznana grupa",
+  "person-already-linked": "Ta osoba jest już w firmie",
   "errors": {
     "company-not-found": "Nie ma takiej firmy",
     "owner-not-member": "Ta osoba nie należy do organizacji",
     "save-failed": "Nie udało się zapisać zmiany. Spróbuj ponownie",
     "person-not-found": "Nie ma takiej osoby",
     "person-erased": "Dane tej osoby zostały usunięte",
-    "person-not-linked": "Ta osoba nie jest powiązana z tą firmą",
+    "person-not-linked": "Ta osoba nie jest przypisana do firmy",
     "group-not-found": "Nie ma takiej grupy",
     "group-name-taken": "Grupa o tej nazwie już istnieje",
-    "group-in-use": "Firmy używają tej grupy"
+    "group-in-use": "Ta grupa jest używana"
   }
 }

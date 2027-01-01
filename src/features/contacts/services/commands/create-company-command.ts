@@ -8,6 +8,7 @@ import { createCompanySchema } from "../../contracts/company.schemas";
 import { assertOwnerIsMember } from "../company-owner";
 import { emailDomainOf } from "../email-domain";
 import { assertGroupExists } from "../references";
+import { refuseBrokenConstraint } from "../refusal";
 
 const createCompany = defineCommand({
   key: "contacts.create-company",
@@ -28,14 +29,19 @@ const createCompany = defineCommand({
       await assertOwnerIsMember(tx, organizationId, fields.ownerId);
       await assertGroupExists(tx, { organizationId }, fields.groupId);
       const { email = null, website = null } = fields;
-      const { id } = await tx.company.create({
-        data: {
-          ...fields,
-          organizationId,
-          emailDomain: emailDomainOf({ email, website }),
-        },
-        select: { id: true },
-      });
+      const { id } = await refuseBrokenConstraint(
+        "reference",
+        "contacts.group-not-found",
+        () =>
+          tx.company.create({
+            data: {
+              ...fields,
+              organizationId,
+              emailDomain: emailDomainOf({ email, website }),
+            },
+            select: { id: true },
+          }),
+      );
       await emit("contacts.company-created", { companyId: id }, { tx });
       return { success: true, data: { id } };
     }),

@@ -82,7 +82,11 @@ function OpenedForm({ person, onReload, isReloading }: OpenedFormProps) {
     return person === undefined
       ? send(createPersonCommand, values, (created) => {
           toast.success(t("person-created"));
-          router.push(`/contacts/people/${created?.id}`);
+          router.push(
+            created === undefined
+              ? "/contacts/people"
+              : `/contacts/people/${created.id}`,
+          );
         })
       : send(
           updatePersonCommand,

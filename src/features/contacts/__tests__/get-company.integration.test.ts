@@ -68,6 +68,8 @@ describe("one company", () => {
       website: "https://northwind.example",
       ownerId: world.olga.id,
       owner: { value: world.olga.id, label: "olga" },
+      groupId: null,
+      group: null,
       archivedAt: null,
       duplicateOf: null,
     });
@@ -91,6 +93,8 @@ describe("one company", () => {
       website: null,
       ownerId: null,
       owner: null,
+      groupId: null,
+      group: null,
       archivedAt: null,
       duplicateOf: null,
     });

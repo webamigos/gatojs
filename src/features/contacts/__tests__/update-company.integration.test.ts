@@ -34,6 +34,7 @@ import {
   NOT_FOUND,
   NOW,
   OWNER_NOT_MEMBER,
+  RECORD_CHANGED,
   received,
   recordTraces,
   refuseWrites,
@@ -58,12 +59,6 @@ const VALUES = {
   phone: "100",
   website: "https://www.contoso.example",
   emailDomain: "northwind.example",
-};
-
-const RECORD_CHANGED = {
-  success: false,
-  code: "core.record-changed",
-  error: "Somebody saved this record first. Your changes are not saved.",
 };
 
 let world: World;
@@ -106,6 +101,7 @@ describe("changing a company", () => {
       name: "Northwind",
       city: "Sopot",
       groupId: null,
+      primaryPersonId: null,
       ownerId: world.olga.id,
       duplicateOfId: null,
       createdAt: SAVED_AT,

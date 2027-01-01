@@ -97,6 +97,7 @@ const FLAGGED_COMMANDS = [
   "api-keys.create",
   "api-keys.delete",
   "api-keys.revoke",
+  "contacts.erase-person",
   "feature-flags.remove-flag-values",
   "feature-flags.set-app-value",
   "feature-flags.set-organization-value",
@@ -157,7 +158,23 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data of the organization, not account control",
   ],
   [
+    "contacts.archive-person",
+    "business data of the organization, not account control",
+  ],
+  [
     "contacts.create-company",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.create-person",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.delete-group",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.link-person",
     "business data of the organization, not account control",
   ],
   [
@@ -165,7 +182,27 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data of the organization, not account control",
   ],
   [
+    "contacts.restore-person",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.save-group",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.set-primary-person",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.unlink-person",
+    "business data of the organization, not account control",
+  ],
+  [
     "contacts.update-company",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.update-person",
     "business data of the organization, not account control",
   ],
 ]);

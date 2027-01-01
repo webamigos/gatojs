@@ -8,12 +8,14 @@ import {
 } from "../company-form-values";
 
 const OWNER_ID = "0190a000-0000-7000-8000-0000000000b1";
+const GROUP_ID = "0190a000-0000-7000-8000-0000000000d1";
 
 const GOOD: CompanyFormValues = {
   name: "Northwind Traders",
   identifierValue: "ABC/1",
   country: "PL",
   ownerId: OWNER_ID,
+  groupId: GROUP_ID,
   street: "Długa 1",
   postalCode: "80-001",
   city: "Gdańsk",
@@ -27,6 +29,7 @@ const EMPTY: CompanyFormValues = {
   identifierValue: "",
   country: "",
   ownerId: "",
+  groupId: "",
   street: "",
   postalCode: "",
   city: "",
@@ -42,6 +45,7 @@ describe("the values that a form of a company starts with", () => {
       identifierValue: "",
       country: "",
       ownerId: "",
+      groupId: "",
       street: "",
       postalCode: "",
       city: "",
@@ -65,12 +69,14 @@ describe("the values that a form of a company starts with", () => {
         phone: null,
         website: null,
         ownerId: null,
+        groupId: null,
       }),
     ).toEqual({
       name: "Northwind Traders",
       identifierValue: "",
       country: "",
       ownerId: "",
+      groupId: "",
       street: "",
       postalCode: "",
       city: "",
@@ -94,12 +100,14 @@ describe("the values that a form of a company starts with", () => {
         phone: "+48 600 100 200",
         website: "https://northwind.example",
         ownerId: OWNER_ID,
+        groupId: GROUP_ID,
       }),
     ).toEqual({
       name: "Northwind Traders",
       identifierValue: "ABC/1",
       country: "PL",
       ownerId: "0190a000-0000-7000-8000-0000000000b1",
+      groupId: "0190a000-0000-7000-8000-0000000000d1",
       street: "Długa 1",
       postalCode: "80-001",
       city: "Gdańsk",
@@ -118,6 +126,7 @@ describe("what a form of a company sends", () => {
       identifierValue: "ABC/1",
       country: "PL",
       ownerId: "0190a000-0000-7000-8000-0000000000b1",
+      groupId: "0190a000-0000-7000-8000-0000000000d1",
       street: "Długa 1",
       postalCode: "80-001",
       city: "Gdańsk",
@@ -141,6 +150,13 @@ describe("what a form of a company sends", () => {
     expect(companyInput({ ...GOOD, ownerId: "" })).toMatchObject({
       ownerId: null,
       name: "Northwind Traders",
+    });
+  });
+
+  it("has no group when none is chosen", () => {
+    expect(companyInput({ ...GOOD, groupId: "" })).toMatchObject({
+      groupId: null,
+      ownerId: "0190a000-0000-7000-8000-0000000000b1",
     });
   });
 
@@ -177,6 +193,7 @@ describe("the wrong fields of a form of a company", () => {
         postalCode: "1".repeat(21),
         street: "x".repeat(201),
         ownerId: "x",
+        groupId: "x",
         country: "Poland",
         identifierValue: "1".repeat(51),
         name: "",
@@ -186,6 +203,7 @@ describe("the wrong fields of a form of a company", () => {
       "identifierValue",
       "country",
       "ownerId",
+      "groupId",
       "street",
       "postalCode",
       "city",
@@ -201,6 +219,7 @@ describe("the wrong fields of a form of a company", () => {
     ["identifierValue", "51 characters", "1".repeat(51)],
     ["country", "small letters", "pl"],
     ["ownerId", "no id", "x"],
+    ["groupId", "no id", "x"],
     ["street", "201 characters", "x".repeat(201)],
     ["postalCode", "21 characters", "1".repeat(21)],
     ["city", "101 characters", "x".repeat(101)],

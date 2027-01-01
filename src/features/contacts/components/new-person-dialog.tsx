@@ -29,21 +29,23 @@ export function NewPersonDialog({ companyId, onClose }: NewPersonDialogProps) {
   const [jobTitle, setJobTitle] = useState("");
   const [isJobTitleWrong, setIsJobTitleWrong] = useState(false);
 
-  function save(values: PersonFormValues) {
+  function save() {
     const isWrong =
       !linkPersonSchema.shape.jobTitle.safeParse(jobTitle).success;
     setIsJobTitleWrong(isWrong);
-    if (!isWrong) {
-      void send(
-        createPersonCommand,
-        { ...values, company: { id: companyId, jobTitle } },
-        () => {
-          toast.success(t("person-created"));
-          router.refresh();
-          onClose();
-        },
-      );
-    }
+    void form.handleSubmit(async (values) => {
+      if (!isWrong) {
+        await send(
+          createPersonCommand,
+          { ...values, company: { id: companyId, jobTitle } },
+          () => {
+            toast.success(t("person-created"));
+            router.refresh();
+            onClose();
+          },
+        );
+      }
+    })();
   }
 
   return (
@@ -51,7 +53,7 @@ export function NewPersonDialog({ companyId, onClose }: NewPersonDialogProps) {
       title={t("person-new")}
       isBusy={isBusy}
       onClose={onClose}
-      onSubmit={() => void form.handleSubmit(save)()}
+      onSubmit={save}
       serviceModeDialog={dialog}
     >
       <FormProvider {...form}>

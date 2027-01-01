@@ -23,6 +23,7 @@ import {
   button,
   combobox,
   commands,
+  GROUPS,
   inContactsApp,
   navigate,
   OWNERS,
@@ -35,7 +36,11 @@ import {
 const NEW_ID = "0190a000-0000-7000-8000-000000000009";
 
 function openForm({ serviceMode = false } = {}) {
-  render(inContactsApp(<CompanyForm owners={OWNERS} />, { serviceMode }));
+  render(
+    inContactsApp(<CompanyForm owners={OWNERS} groups={GROUPS} />, {
+      serviceMode,
+    }),
+  );
   return userEvent.setup();
 }
 
@@ -75,7 +80,7 @@ describe("the form of a new company", () => {
       expect(textbox(label)).toHaveValue("");
       expect(textbox(label)).not.toBeRequired();
     }
-    for (const label of ["Country", "Owner"]) {
+    for (const label of ["Country", "Group", "Owner"]) {
       expect(combobox(label)).toHaveValue("");
       expect(combobox(label)).not.toBeRequired();
     }
@@ -96,6 +101,7 @@ describe("the form of a new company", () => {
     await user.type(textbox(/^Name/), "Northwind Traders");
     await user.type(textbox("Tax number or another number"), "ABC/1");
     await choose(user, "Country", "Poland");
+    await choose(user, "Group", "Partners");
     await choose(user, "Owner", "Marta Nowak");
     await user.type(textbox("Street and number"), "Długa 1");
     await user.type(textbox("Postal code"), "80-001");
@@ -118,6 +124,7 @@ describe("the form of a new company", () => {
         identifierValue: "ABC/1",
         country: "PL",
         ownerId: "0190a000-0000-7000-8000-0000000000b1",
+        groupId: "0190a000-0000-7000-8000-0000000000d1",
         street: "Długa 1",
         postalCode: "80-001",
         city: "Gdańsk",
@@ -130,7 +137,7 @@ describe("the form of a new company", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("needs only a name, and sends no number and no owner then", async () => {
+  it("needs only a name, and sends no number, no owner and no group then", async () => {
     const user = openForm();
 
     await nameAndSave(user);
@@ -141,6 +148,7 @@ describe("the form of a new company", () => {
       identifierType: null,
       identifierValue: null,
       ownerId: null,
+      groupId: null,
     });
   });
 });

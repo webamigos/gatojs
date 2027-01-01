@@ -120,6 +120,8 @@
   "invalid-group-name": "Enter a name of up to 80 characters",
   "change": "Change",
   "delete": "Delete",
+  "filter-group-unknown": "Unknown group",
+  "person-already-linked": "This person is already in the company",
   "errors": {
     "company-not-found": "There is no such company",
     "owner-not-member": "This person does not belong to the organization",
@@ -128,7 +130,7 @@
     "person-erased": "The data of this person was removed",
     "person-not-linked": "This person is not linked to the company",
     "group-not-found": "There is no such group",
-    "group-name-taken": "A group with this name exists",
-    "group-in-use": "Companies use this group"
+    "group-name-taken": "A group with this name already exists",
+    "group-in-use": "This group is in use"
   }
 }

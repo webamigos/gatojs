@@ -1,0 +1,143 @@
+import { screen } from "@testing-library/react";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next-intl/server", async () => ({
+  ...(await import("../../companies/__tests__/companies-pages-fixture"))
+    .pageIntl,
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("sonner", async () => ({
+  toast: (
+    await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
+  ).toast,
+}));
+vi.mock(
+  "@/i18n/routing",
+  async () =>
+    (
+      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
+    ).routing,
+);
+vi.mock("@/env", () => ({ env: { MULTI_ORG: true } }));
+vi.mock("@/gato.config", async () => ({
+  ...(await import("../../companies/__tests__/companies-pages-fixture")).config,
+}));
+vi.mock("@/modules.data.generated", async () => ({
+  ...(await import("../../companies/__tests__/companies-pages-fixture"))
+    .registry,
+}));
+vi.mock("@/shared/lib/auth/require-module-access", async () => ({
+  ...(await import("../../companies/__tests__/companies-pages-fixture"))
+    .session,
+}));
+vi.mock("@/features/contacts/services/queries/list-groups-query", async () => ({
+  listGroupsQuery: (
+    await import("../../companies/__tests__/companies-pages-fixture")
+  ).queries.groups,
+}));
+vi.mock(
+  "@/features/contacts/services/commands/save-group-command",
+  async () => ({
+    saveGroupCommand: (
+      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
+    ).commands.saveGroup,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/commands/delete-group-command",
+  async () => ({
+    deleteGroupCommand: (
+      await import("@/features/contacts/components/__tests__/contacts-ui-fixture")
+    ).commands.deleteGroup,
+  }),
+);
+
+import {
+  PARTNERS_ID,
+  prepareBrowser,
+  resetContactsUi,
+  type Locale,
+} from "@/features/contacts/components/__tests__/contacts-ui-fixture";
+import {
+  NOT_FOUND,
+  queries,
+  session,
+  showPage,
+  signInAs,
+  signOut,
+} from "../../companies/__tests__/companies-pages-fixture";
+import GroupsPage from "../page";
+
+const page = (locale: Locale = "en") =>
+  GroupsPage({ params: Promise.resolve({ locale }) });
+
+beforeAll(prepareBrowser);
+
+beforeEach(() => {
+  resetContactsUi();
+  signInAs("owner");
+  queries.groups
+    .mockReset()
+    .mockResolvedValue([
+      { id: PARTNERS_ID, name: "Partners", companyCount: 0 },
+    ]);
+});
+
+describe("/contacts/groups", () => {
+  it.each([
+    ["en", "Groups of companies", "Companies"],
+    ["pl", "Grupy firm", "Firmy"],
+  ] as const)(
+    "in %s has the heading %s, a way back to %s and the groups",
+    async (locale, title, list) => {
+      showPage(await page(locale), locale);
+
+      expect(
+        screen.getByRole("heading", { level: 1, name: title }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: list })).toHaveAttribute(
+        "href",
+        "/contacts/companies",
+      );
+      expect(screen.getByRole("link", { name: "Partners" })).toHaveAttribute(
+        "href",
+        "/contacts/companies?groupId=0190a000-0000-7000-8000-0000000000d1",
+      );
+    },
+  );
+
+  it.each([
+    ["owner", 3],
+    ["organizer", 3],
+    ["assistant", 0],
+    ["reader", 0],
+  ] as const)("gives the %s this many buttons: %i", async (person, count) => {
+    signInAs(person);
+
+    showPage(await page());
+
+    expect(screen.getByText("Partners")).toBeInTheDocument();
+    expect(screen.queryAllByRole("button")).toHaveLength(count);
+  });
+
+  it("reads nothing for a visitor without a session", async () => {
+    signOut();
+
+    await expect(page()).rejects.toThrow("NEXT_REDIRECT /sign-in");
+    expect(queries.groups).not.toHaveBeenCalled();
+  });
+
+  it("does not exist for a person without a role in the organization", async () => {
+    const context = await session.resolveOrgContext();
+    session.resolveOrgContext.mockResolvedValue({
+      ...context,
+      orgRole: null as never,
+    });
+
+    await expect(page()).rejects.toMatchObject(NOT_FOUND);
+    expect(queries.groups).not.toHaveBeenCalled();
+  });
+});

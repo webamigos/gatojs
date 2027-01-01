@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/shared/components/busy-button";
+import { rowControlProps, useRowFocus } from "@/shared/hooks/use-row-focus";
 import { Input } from "@/components/ui/input";
 import { Link, useRouter } from "@/i18n/routing";
 import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
@@ -81,6 +83,9 @@ export function GroupsCard({ groups, canManage }: GroupsCardProps) {
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [opened, setOpened] = useState<{ group?: GroupRow } | null>(null);
 
+  const ids = useMemo(() => groups.map(({ id }) => id), [groups]);
+  const { regionRef, rowMayLeave } = useRowFocus(ids);
+
   async function remove({ id, name }: GroupRow): Promise<void> {
     const isSure = await confirm({
       title: t("group-delete-title", { name }),
@@ -88,6 +93,7 @@ export function GroupsCard({ groups, canManage }: GroupsCardProps) {
       destructive: true,
     });
     if (isSure) {
+      rowMayLeave(id, "remove");
       await send(deleteGroupCommand, { id }, () => {
         toast.success(t("group-deleted"));
         router.refresh();
@@ -106,61 +112,64 @@ export function GroupsCard({ groups, canManage }: GroupsCardProps) {
         )
       }
     >
-      {groups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("groups-empty")}</p>
-      ) : (
-        <ul className="divide-y" aria-label={t("groups-list")}>
-          {groups.map((group) => (
-            <li
-              key={group.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3"
-            >
-              <div className="min-w-0">
-                <Link
-                  href={`/contacts/companies?groupId=${group.id}`}
-                  className="font-medium wrap-anywhere underline-offset-4 hover:underline"
-                >
-                  {group.name}
-                </Link>
-                <p className="text-sm text-muted-foreground">
-                  {t("group-companies", { count: group.companyCount })}
-                </p>
-              </div>
-              {canManage && (
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={t("action-of", {
-                      action: t("change"),
-                      name: group.name,
-                    })}
-                    onClick={() => setOpened({ group })}
+      <div ref={regionRef} tabIndex={-1} className="outline-none">
+        {groups.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("groups-empty")}</p>
+        ) : (
+          <ul className="divide-y" aria-label={t("groups-list")}>
+            {groups.map((group) => (
+              <li
+                key={group.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3"
+              >
+                <div className="min-w-0">
+                  <Link
+                    href={`/contacts/companies?groupId=${group.id}`}
+                    className="font-medium wrap-anywhere underline-offset-4 hover:underline"
                   >
-                    {t("change")}
-                  </Button>
-                  {group.companyCount === 0 && (
+                    {group.name}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">
+                    {t("group-companies", { count: group.companyCount })}
+                  </p>
+                </div>
+                {canManage && (
+                  <div className="flex gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={isBusy}
                       aria-label={t("action-of", {
-                        action: t("delete"),
+                        action: t("change"),
                         name: group.name,
                       })}
-                      onClick={() => void remove(group)}
+                      onClick={() => setOpened({ group })}
                     >
-                      {t("delete")}
+                      {t("change")}
                     </Button>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+                    {group.companyCount === 0 && (
+                      <BusyButton
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBusy}
+                        {...rowControlProps("remove", group.id)}
+                        aria-label={t("action-of", {
+                          action: t("delete"),
+                          name: group.name,
+                        })}
+                        onClick={() => void remove(group)}
+                      >
+                        {t("delete")}
+                      </BusyButton>
+                    )}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       {opened !== null && (
         <GroupDialog group={opened.group} onClose={() => setOpened(null)} />
       )}

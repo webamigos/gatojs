@@ -433,6 +433,11 @@ describe("shipped module manifests", () => {
             model: "Organization",
             field: "contactCompanyGroups CompanyGroup[]",
           },
+          { model: "Organization", field: "contactPeople Person[]" },
+          {
+            model: "Organization",
+            field: "contactCompanyPeople CompanyPerson[]",
+          },
           { model: "User", field: "ownedCompanies Company[]" },
         ],
       ],
