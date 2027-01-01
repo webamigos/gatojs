@@ -137,9 +137,11 @@ To the seven statuses of the request one is added: **`superseded`**, for a versi
 | `sent`                        | `accepted`         | The customer, or a salesperson who records an answer given outside the app |
 | `sent`                        | `rejected`         | The same people, with an optional reason                                   |
 | `sent`                        | `expired`          | The daily job, on the day after the last valid day                         |
-| `sent`, `rejected`, `expired` | `superseded`       | The system, when the next version is sent                                  |
+| `sent`, `rejected`, `expired` | `superseded`       | The salesperson who sends the next version, in the same transaction        |
 
 `accepted` and `superseded` are final. A new version starts as a `draft` and replaces the old one only when it is sent, so the customer is never left without a valid quote.
+
+Replacing is a part of sending, not a move of its own: it is done as the salesperson who sends, with the same permission and in the same transaction. So `workflows` needs no system actor in a request, and no command offers this move alone.
 
 Two rules close the gaps between these moves:
 
