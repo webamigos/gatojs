@@ -175,10 +175,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.129.0",
+      "version": "0.129.1",
       "manifest": {
         "name": "core",
-        "version": "0.129.0",
+        "version": "0.129.1",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -395,11 +395,7 @@
         "env": [],
         "schemaRelations": [],
         "compose": null,
-        "selfhostCompose": null,
-        "ciSteps": null,
-        "workspaces": [],
-        "scripts": {},
-        "verify": null
+        "workspaces": []
       },
       "files": {}
     },

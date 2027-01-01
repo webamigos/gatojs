@@ -15,8 +15,8 @@ const coreFiles = (): string[] =>
   json("gato/modules/core.json").files as string[];
 
 describe("the core root files release", () => {
-  it("has core at 0.129.0", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.129.0");
+  it("has core at 0.129.1", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.129.1");
   });
 
   it("records core 0.125.0 in the repository's state", () => {
@@ -24,7 +24,7 @@ describe("the core root files release", () => {
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.129.0");
+    expect(modules.core.version).toBe("0.129.1");
   });
 
   it("does not ship the CodeRabbit config to projects", () => {
