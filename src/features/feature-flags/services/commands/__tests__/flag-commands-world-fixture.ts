@@ -50,7 +50,7 @@ export function as<T>(person: Headers, work: () => Promise<T>): Promise<T> {
   return signedIn.run(person, work);
 }
 
-async function signIn(
+export async function signIn(
   userId: string,
   activeOrganizationId: string,
   impersonatedBy: string | null = null,

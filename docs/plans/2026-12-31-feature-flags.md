@@ -169,17 +169,56 @@ Gates: as in T1.
 
 ## T3. Pages
 
-**Branch:** `feat/feature-flags-pages` · Depends on: T2 · Status: todo
+**Branch:** `feat/feature-flags-pages` · Depends on: T2 · Status: done
 
 Versions: `feature-flags` 0.3.0.
 
 Seams:
 
-- `module.ts`: `adminOnly: true`, `nav` with `/admin/flags`, `routePrefixes: ["/admin/flags"]`.
-- `src/app/[locale]/(app)/admin/flags/page.tsx` and `[key]/page.tsx`; a wrong key → not found.
-- `services/queries/flags-overview-query.ts`: every flag of the code, its state, the number of organizations with an own value, and saved keys that are not in the code. It reads across organizations with `withoutTenantScope("an admin sees every flag", …)`.
-- `services/queries/flag-organizations-query.ts`: search by the name of an organization, 20 per page.
-- `components/{flags-table,flag-state-form,flag-organizations}.tsx`; writes only through `useServiceModeAction().run`.
+- `module.ts`: `adminOnly: true`, `nav: [{ id: "feature-flags.admin", href: "/admin/flags", labelKey: "nav", icon: "flag", order: 96 }]`, `routePrefixes: ["/admin/flags"]`.
+- `src/app/[locale]/(app)/admin/flags/page.tsx` and `[key]/page.tsx`; a key that is not in the code → not found.
+- `flag-label.ts`: `flagLabel(flag, locale, defaultLocale): string`.
+- `removal.ts`: `isPastRemoval(flag, today): boolean`, `today` is `calendarDayInTimeZone(now, context.timezone)`.
+- `services/queries/flags-overview-query.ts`:
+
+```ts
+export type AppStateChoice = "default" | "on" | "off-for-everybody";
+
+export interface FlagOverview {
+  key: string;
+  label: string;
+  state: AppStateChoice;
+  default: boolean;
+  organizations: number;
+  removeBy: string | null;
+  isPastRemoval: boolean;
+}
+
+export interface FlagsOverview {
+  flags: FlagOverview[];
+  leftovers: { key: string; organizations: number }[];
+}
+
+export function getFlagsOverviewQuery(locale: Locale): Promise<FlagsOverview>;
+```
+
+`flags` in the order of the keys. `leftovers` are saved keys that are not in the code, of both tables. It counts across organizations in `withoutTenantScope`.
+
+- `services/queries/flag-details-query.ts`: `getFlagDetailsQuery(key, input, locale): Promise<FlagDetails | null>`; `null` for a key that is not in the code. `FlagDetails` is `FlagOverview` with `note`, `permanent: string | null`, `updatedAt: Date | null`, `updatedBy: string | null` (the name) and `list: PaginatedResult<FlagOrganization>`.
+
+```ts
+export interface FlagOrganization {
+  id: string;
+  name: string;
+  value: "default" | "on" | "off";
+  note: string | null;
+  isOn: boolean;
+}
+```
+
+`input` holds `search` (a part of the name, any letter case) and `page`; 20 per page. Organizations with an own value come first, each part by name (two groups of `loadPage`). `isOn` is what `isFlagEnabled` answers.
+
+- `components/flags-table.tsx` (`{ overview }`), `components/flag-state-form.tsx` (`{ flag: { key, state, note, default } }`), `components/flag-organizations.tsx` (`{ flagKey, isOffForEverybody, list, search }`), `components/remove-values-button.tsx` (`{ flagKey }`). Writes only through `useServiceModeAction().run`; after a saved change a toast and `router.refresh()`.
 
 ### Behaviors
 
@@ -191,6 +230,51 @@ Seams:
 6. A label without the language of the page → the label of the default language, then the key.
 7. Cancel in the service mode dialog → nothing is sent and the form keeps its values.
 8. Keyboard and screen reader: the state is a group of radio buttons with a name; the state is text, not only a color.
+9. `flagsOverview`: `projects.ai-summary` on for the app, two organizations with an own value, `projects.pdf-export` without values, `projects.old-export` only saved (one organization) → two flags with 2 and 0 organizations, one leftover with 1.
+10. Organizations: 21 of them, one with an own value → page 1 has that one first and 19 others by name, page 2 has one. `search=ALF` finds "Alfa". An own value "off" with the app on → `isOn: false`; no own value → `isOn: true`; off for everybody → all `false`.
+11. A leftover → its key, the number of organizations and "Remove saved values" with a question first; a flag in the code has no such button.
+12. The value of an organization changes in its row: a select "Default / On / Off" and Save; the reason is optional. The row says the result in words: "On" or "Off".
+13. An error of a command is a message next to the form, and the chosen value stays.
+
+### Texts
+
+| Key                       | en                                                                                      | pl                                                                                  |
+| ------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `nav`, `title`            | Feature flags                                                                           | Flagi funkcji                                                                       |
+| `description`             | Turn parts of the app on or off without a deployment. A change works within 10 seconds. | Włączaj i wyłączaj części aplikacji bez wdrożenia. Zmiana działa w ciągu 10 sekund. |
+| `empty`                   | There are no flags in the code yet                                                      | W kodzie nie ma jeszcze flag                                                        |
+| `empty-hint`              | Add the first one with defineFlag in src/features/<feature>/flags.ts                    | Dodaj pierwszą przez defineFlag w pliku src/features/<funkcja>/flags.ts             |
+| `column-flag`             | Flag                                                                                    | Flaga                                                                               |
+| `column-state`            | State                                                                                   | Stan                                                                                |
+| `column-organizations`    | Own values                                                                              | Własne wartości                                                                     |
+| `column-removal`          | Remove by                                                                               | Do usunięcia                                                                        |
+| `state-default-on`        | Default: on                                                                             | Domyślnie włączona                                                                  |
+| `state-default-off`       | Default: off                                                                            | Domyślnie wyłączona                                                                 |
+| `state-on`                | On for everybody                                                                        | Włączona dla wszystkich                                                             |
+| `state-off-for-everybody` | Off for everybody                                                                       | Wyłączona dla wszystkich                                                            |
+| `past-removal`            | Due for removal since {day}                                                             | Do usunięcia od {day}                                                               |
+| `permanent`               | Stays in the app: {reason}                                                              | Zostaje w aplikacji: {reason}                                                       |
+| `state-legend`            | State for the whole app                                                                 | Stan dla całej aplikacji                                                            |
+| `on-hint`                 | An organization with the value Off stays off                                            | Organizacja z wartością „Wyłączona” ma ją nadal wyłączoną                           |
+| `note`                    | Reason                                                                                  | Powód                                                                               |
+| `save`                    | Save                                                                                    | Zapisz                                                                              |
+| `turn-off`                | Turn off for everybody                                                                  | Wyłącz dla wszystkich                                                               |
+| `saved`                   | Saved                                                                                   | Zapisano                                                                            |
+| `organizations`           | Organizations                                                                           | Organizacje                                                                         |
+| `organizations-off`       | The flag is off for everybody, so these values do not count now                         | Flaga jest wyłączona dla wszystkich, więc te wartości teraz nie działają            |
+| `search`                  | Search organizations                                                                    | Szukaj organizacji                                                                  |
+| `no-organizations`        | No organization fits the search                                                         | Żadna organizacja nie pasuje do wyszukiwania                                        |
+| `value-of`                | Value for {name}                                                                        | Wartość dla: {name}                                                                 |
+| `value-default`           | Default                                                                                 | Domyślna                                                                            |
+| `value-on`                | On                                                                                      | Włączona                                                                            |
+| `value-off`               | Off                                                                                     | Wyłączona                                                                           |
+| `works-as`                | Works as: {value}                                                                       | Działa jako: {value}                                                                |
+| `leftovers`               | Saved values without a flag                                                             | Zapisane wartości bez flagi                                                         |
+| `leftovers-hint`          | These flags are no longer in the code. Their values do nothing.                         | Tych flag nie ma już w kodzie. Ich wartości nic nie robią.                          |
+| `remove-values`           | Remove saved values                                                                     | Usuń zapisane wartości                                                              |
+| `remove-question`         | Remove the saved values of {key}?                                                       | Usunąć zapisane wartości flagi {key}?                                               |
+| `remove-warning`          | It removes the value of the app and of every organization. You cannot undo it.          | Usunie to wartość dla aplikacji i dla każdej organizacji. Tego nie da się cofnąć.   |
+| `cancel`                  | Cancel                                                                                  | Anuluj                                                                              |
 
 ### Mutations to kill
 

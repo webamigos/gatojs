@@ -41,6 +41,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
+| `feature-flags.admin` | feature-flags | experimental | Feature flags page link in the sidebar, visible to global admins only |
 | `jobs.admin` | jobs | stable | Jobs admin page link in the sidebar, visible to global admins only |
 | `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
 | `users.list` | users | stable | Users link in the sidebar (Members when MULTI_ORG is on) |

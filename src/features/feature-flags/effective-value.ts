@@ -9,7 +9,7 @@ export function isAppState(state: string): state is AppState {
 }
 
 export interface SavedValue {
-  app: AppState | undefined;
+  app: AppState | "default" | undefined;
   organization: boolean | undefined;
 }
 
