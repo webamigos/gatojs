@@ -31,11 +31,11 @@ export function normalizeDecimal(value: string): string {
   return `${sign}${integer}${fraction && `.${fraction}`}`;
 }
 
-function fractionLength(value: string): number {
+export function fractionLength(value: string): number {
   return decimalParts(value).fraction.length;
 }
 
-function scaledToInteger(value: string, fractionDigits: number): bigint {
+export function scaledToInteger(value: string, fractionDigits: number): bigint {
   const { sign, integer, fraction } = decimalParts(value);
   return BigInt(`${sign}${integer}${fraction.padEnd(fractionDigits, "0")}`);
 }
