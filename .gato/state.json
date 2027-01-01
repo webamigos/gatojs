@@ -395,7 +395,11 @@
         "env": [],
         "schemaRelations": [],
         "compose": null,
-        "workspaces": []
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
       },
       "files": {}
     },
