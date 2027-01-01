@@ -141,6 +141,11 @@ To the seven statuses of the request one is added: **`superseded`**, for a versi
 
 `accepted` and `superseded` are final. A new version starts as a `draft` and replaces the old one only when it is sent, so the customer is never left without a valid quote.
 
+Two rules close the gaps between these moves:
+
+- **The day decides, not the job.** Accepting checks the last valid day itself, in the timezone of the organization. A version that is still `sent` because the daily job is late cannot be accepted any more.
+- **One accepted version ends the quote.** A customer may accept version 1 while version 2 is a draft. From then on no other version of this quote can be sent, and the salesperson sees why. What changed later goes into a new quote. Sending and accepting lock the quote first, so one of them always sees the result of the other.
+
 ## Money
 
 - An amount is a decimal text in code and `Decimal` in the database, never a JavaScript number. Unit prices have up to 4 decimals, amounts the decimals of the currency.
