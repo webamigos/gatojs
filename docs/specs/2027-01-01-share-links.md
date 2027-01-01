@@ -1,6 +1,6 @@
 # Share links: a public address of one record: spec
 
-Date: 2027-01-01 · Status: draft
+Date: 2027-01-01 · Status: accepted by the owner on 2027-01-01
 
 Part of the [overview of the sales modules](2027-01-01-sales-modules-overview.md). One general module, `share-links`.
 
@@ -180,7 +180,7 @@ Decided by: the owner, 2027-01-01, in the overview
 
 Recommendation: (b). A query is copied into more places, such as statistics. (c) is the only one that keeps the secret out of the log of a proxy, but the page is then empty without a script, and a PDF cannot be a plain link. The documentation for self-hosting shows how to leave `/shared/` out of the log of the proxy. Our own logs never write the path of these pages, and a test checks it.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D3. Can a link be shown again?
 
@@ -189,7 +189,7 @@ Decided by:
 
 Recommendation: (a), as you asked. A person who lost it makes a new one. The old one still works, because the customer may have it in their mailbox. It can be closed by hand. One record can have at most 10 working links.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D4. Who shows the record?
 
@@ -198,7 +198,7 @@ Decided by:
 
 Recommendation: (b). A quote has buttons, a form has fields, and a file has neither. An architecture test keeps the features honest: a file under `(shared)` or `api/shared` that reads data without `withShareLink` fails.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D5. What is an opening?
 
@@ -209,7 +209,7 @@ Recommendation: (b). A program that only reads the address is not counted. Two o
 
 Openings are kept as long as the link, without a time limit (decided in the overview). A link goes away with its record or its organization.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ### D6. Must a link have an end?
 
@@ -218,7 +218,7 @@ Decided by:
 
 Recommendation: (a). The feature chooses the day. A link without an end is forgotten, and works years after the person who got it changed the job.
 
-Decided by:
+Decided by: the owner, 2027-01-01, as recommended
 
 ## Security
 
@@ -287,8 +287,10 @@ Mutations that must die: removing `organizationId` from the lookup; skipping the
 | T4  | The list on the page of a record, closing, `<ClosedLinkPage />`, the layout of `(shared)`                                               | T3         |
 | T5  | Documentation: a page behind a link step by step, the log of a proxy, a trusted address                                                 | T4         |
 
-## Open questions
+## Answers
 
-1. [open] May a lost link be shown again? Recommendation: no (D3). The price: a salesperson who did not copy it makes a second one.
-2. [open] Is a link closed by itself when a new one is made for the same record? Recommendation: no, the customer may still use the first one.
-3. [open] Is "opened" worth showing, when a mail program can cause it? Recommendation: yes, with the note under the list.
+Decided by the owner on 2027-01-01. "Accepted with the spec" means that the recommendation was taken without a separate word about it.
+
+1. [answered] May a lost link be shown again? Answer: no (D3). The price: a salesperson who did not copy it makes a second one.
+2. [accepted with the spec] Is a link closed by itself when a new one is made for the same record? Answer: no, the customer may still use the first one.
+3. [accepted with the spec] Is "opened" worth showing, when a mail program can cause it? Answer: yes, with the note under the list.
