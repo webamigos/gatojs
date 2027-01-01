@@ -83,7 +83,9 @@ Recommendation: (a), as an own small seam `defineDocumentConverter`, with Gotenb
 
 Fonts: LibreOffice has no Calibri and no Cambria, so it takes Carlito and Caladea, which have the same widths. An own font goes into the image of the converter; the documentation shows how.
 
-Decided by:
+DOCX and PDF come together in the first version: no release of the module makes only one of them.
+
+Decided by: the owner, 2027-01-01 (Gotenberg, DOCX and PDF at once)
 
 ### D4. When is a document made, and what is kept?
 
@@ -146,17 +148,18 @@ Decided by:
 
 ## Steps
 
-| Step | What                                                                                    |
-| ---- | --------------------------------------------------------------------------------------- |
-| 1    | The definition, reading and checking of a template, filling it (pure code, no database) |
-| 2    | Tables, pages of templates and versions, the sample                                     |
-| 3    | The job, the converter, the address of a file, the list on the page of a record         |
-| 4    | The example app and the documentation, also for self-hosting                            |
-| 5    | PDF as a format of `list-export`                                                        |
+The module is released after step 3, with both formats.
+
+| Step | What                                                                                                                                               |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | The definition, reading and checking of a template, filling it; the converter against a real Gotenberg, with its container in `docker-compose.yml` |
+| 2    | Tables, pages of templates and versions, the sample as DOCX and PDF                                                                                |
+| 3    | The job, the address of a file, the list on the page of a record                                                                                   |
+| 4    | PDF as a format of `list-export`, on the same converter                                                                                            |
+| 5    | The example app and the documentation, also for self-hosting                                                                                       |
 
 ## Open questions
 
-1. [open] May the converter be Gotenberg, a separate container that needs about 1 GB of memory? Recommendation: yes, only for projects that want PDF.
-2. [open] Does the module wait until documents work in the first real app? Recommendation: steps 1 and 2 may start now, step 3 after the job and the converter have worked there with a real template.
-3. [open] Who may upload templates by default? Recommendation: owner and admin (`documents.manage`), as for exports.
-4. [open] How long are documents kept? Recommendation: as long as the record; no automatic removal in the first version.
+1. [open] Does the module wait until documents work in the first real app? Recommendation: no for steps 1 and 2; step 3 after the job has worked there with a real template.
+2. [open] Who may upload templates by default? Recommendation: owner and admin (`documents.manage`), as for exports.
+3. [open] How long are documents kept? Recommendation: as long as the record; no automatic removal in the first version.
