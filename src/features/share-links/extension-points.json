@@ -1,0 +1,14 @@
+{
+  "stability": "experimental",
+  "description": "Share links: a public address of one record, with an end, that can be closed at once",
+  "events": {
+    "share-links.created": {
+      "stability": "experimental",
+      "description": "A record got a public address; the command that made the link emits it after the commit. The address is not in the event"
+    },
+    "share-links.revoked": {
+      "stability": "experimental",
+      "description": "A public address of a record was closed"
+    }
+  }
+}

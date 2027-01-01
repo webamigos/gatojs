@@ -796,6 +796,48 @@
       },
       "files": {}
     },
+    "share-links": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "share-links",
+        "version": "0.1.0",
+        "description": "Share links: a public address of one record, with an end, that can be closed at once",
+        "requires": [],
+        "requiresCore": ">=0.129.0",
+        "files": [
+          "prisma/schema/share-links.prisma",
+          "src/features/share-links/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "User",
+            "field": "createdShareLinks ShareLink[] @relation(\"ShareLinkCreator\")"
+          },
+          {
+            "model": "User",
+            "field": "revokedShareLinks ShareLink[] @relation(\"ShareLinkRevoker\")"
+          },
+          {
+            "model": "Organization",
+            "field": "shareLinks ShareLink[]"
+          },
+          {
+            "model": "Organization",
+            "field": "shareLinkOpenings ShareLinkOpening[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "storage": {
       "version": "0.5.1",
       "manifest": {

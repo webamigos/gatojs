@@ -58,6 +58,26 @@ describe("clientAddress in production without trusted proxies", () => {
   );
 });
 
+describe("clientAddress of headers without a request", () => {
+  async function addressOfHeaders(headers: Record<string, string>) {
+    const { clientAddress } = await import("../client-address");
+    return clientAddress(new Headers(headers));
+  }
+
+  it("is the single address of X-Forwarded-For", async () => {
+    expect(await addressOfHeaders({ "x-forwarded-for": "203.0.113.7" })).toBe(
+      "203.0.113.7",
+    );
+  });
+
+  it("is null for a chain a caller can write and for no header", async () => {
+    expect(
+      await addressOfHeaders({ "x-forwarded-for": "1.1.1.1, 203.0.113.7" }),
+    ).toBeNull();
+    expect(await addressOfHeaders({})).toBeNull();
+  });
+});
+
 describe("clientAddress with the settings of the app", () => {
   it("skips the trusted proxies of auth.options", async () => {
     mockAuth.options = {

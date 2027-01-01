@@ -33,6 +33,8 @@ model User {
   oauthConsents OauthConsent[]
   mcpConnectSelections McpConnectSelection[]
   mcpGrantActivities McpGrantActivity[]
+  createdShareLinks ShareLink[] @relation("ShareLinkCreator")
+  revokedShareLinks ShareLink[] @relation("ShareLinkRevoker")
   uploads Upload[]
   createdWebhookEndpoints WebhookEndpoint[]
   createdWebhookDeliveries WebhookDelivery[]

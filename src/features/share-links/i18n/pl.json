@@ -1,0 +1,7 @@
+{
+  "audit-created": "Utworzono link do rekordu",
+  "audit-revoked": "Zamknięto link do rekordu",
+  "errors": {
+    "too-many": "Ten rekord ma już 10 działających linków. Najpierw zamknij jeden z nich"
+  }
+}

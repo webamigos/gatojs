@@ -29048,6 +29048,7 @@ function array2(items) {
 }
 var FLAGS_MODULE = "feature-flags";
 var LIST_EXPORT_MODULE = "list-export";
+var SHARE_LINKS_MODULE = "share-links";
 var GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 var PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 var PROJECT_COMPONENTS_IMPORT = 'import gatoComponents from "@/gato.components";';
@@ -29236,6 +29237,10 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     ({ name }) => name === LIST_EXPORT_MODULE
   );
   const withListExports = takesListExports ? modules.filter((m) => m.hasListExports === true) : [];
+  const takesShareTargets = modules.some(
+    ({ name }) => name === SHARE_LINKS_MODULE
+  );
+  const withShareTargets = takesShareTargets ? modules.filter((m) => m.hasShareTargets === true) : [];
   const signupFieldEntries = withSignup.map(
     (m) => entry(m, identifier(m.name, "SignupFields"))
   );
@@ -29277,7 +29282,7 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
     usedHelpers({
       applyGatoConfig: false,
       enabledEntries: withEnv.length > 0 || withAuth.length > 0 || withAuditSink.length > 0 || withLogSink.length > 0 || withJobRuntime.length > 0 || hasMessageLoaders,
-      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0 || withFlags.length > 0,
+      enabledModuleEntries: withSubscribers.length > 0 || withSetup.length > 0 || withMailAttachments.length > 0 || withMailTransport.length > 0 || withSignup.length > 0 || withSignupServer.length > 0 || withWorkflows.length > 0 || withFlags.length > 0 || withShareTargets.length > 0,
       gatoBrandingOf: false
     })
   );
@@ -29394,6 +29399,17 @@ function renderRegistry(modules, locales2, options = { hasGatoConfig: false }) {
       enabledModuleList(
         "moduleFlags",
         withFlags.map((m) => entry(m, identifier(m.name, "Flags")))
+      )
+    ] : [],
+    ...takesShareTargets ? [
+      enabledModuleList(
+        "moduleShareTargets",
+        withShareTargets.map(
+          (m) => entry(
+            m,
+            `{ load: () => import("@/features/${m.name}/share-targets") }`
+          )
+        )
       )
     ] : [],
     ...messageBlock(modules, locales2, options.hasGatoMessages === true),
@@ -31069,8 +31085,17 @@ async function unregisteredFileNotes(projectDir2, features) {
   const takesListExports = features.some(
     ({ name }) => name === LIST_EXPORT_MODULE
   );
+  const takesShareTargets = features.some(
+    ({ name }) => name === SHARE_LINKS_MODULE
+  );
   const notes = [];
-  for (const { name, hasWorkflows, hasFlags, hasListExports } of features) {
+  for (const {
+    name,
+    hasWorkflows,
+    hasFlags,
+    hasListExports,
+    hasShareTargets
+  } of features) {
     const workflows = `src/features/${name}/workflows.ts`;
     if (!hasWorkflows && await exists2(join12(projectDir2, workflows))) {
       notes.push(
@@ -31087,6 +31112,12 @@ async function unregisteredFileNotes(projectDir2, features) {
     if (takesListExports && !hasListExports && await exists2(join12(projectDir2, listExports))) {
       notes.push(
         `${listExports} is not registered: it does not export listExports. Write: export const listExports = [...] with the exports from defineListExport, or rename the file if it defines no exports.`
+      );
+    }
+    const shareTargets = `src/features/${name}/share-targets.ts`;
+    if (takesShareTargets && !hasShareTargets && await exists2(join12(projectDir2, shareTargets))) {
+      notes.push(
+        `${shareTargets} is not registered: it does not export shareTargets. Write: export const shareTargets = [...] with the targets from defineShareTarget, or rename the file if it defines no targets.`
       );
     }
   }
@@ -31125,6 +31156,11 @@ async function detectFeature(projectDir2, name, version2, configuredLocales) {
     hasWorkflows: await exportsFrom(base, "workflows.ts", "workflows"),
     hasFlags: await exportsFrom(base, "flags.ts", "flags"),
     hasListExports: await exportsFrom(base, "list-exports.ts", "listExports"),
+    hasShareTargets: await exportsFrom(
+      base,
+      "share-targets.ts",
+      "shareTargets"
+    ),
     version: version2,
     hasComponents: await exists2(join12(base, "components.ts")),
     locales: locales2

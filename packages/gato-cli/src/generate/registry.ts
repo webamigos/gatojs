@@ -26,6 +26,7 @@ export type RegistryModule = {
   hasWorkflows?: boolean;
   hasFlags?: boolean;
   hasListExports?: boolean;
+  hasShareTargets?: boolean;
   version: string;
   hasComponents: boolean;
   locales: readonly string[];
@@ -56,6 +57,7 @@ export type RenderRegistryOptions = {
 
 export const FLAGS_MODULE = "feature-flags";
 export const LIST_EXPORT_MODULE = "list-export";
+export const SHARE_LINKS_MODULE = "share-links";
 const GATO_CONFIG_MODULE = "@/shared/lib/modules/gato-config";
 const PROJECT_CONFIG_IMPORT = 'import gatoConfig from "@/gato.config";';
 const PROJECT_COMPONENTS_IMPORT =
@@ -338,6 +340,12 @@ export function renderRegistry(
   const withListExports = takesListExports
     ? modules.filter((m) => m.hasListExports === true)
     : [];
+  const takesShareTargets = modules.some(
+    ({ name }) => name === SHARE_LINKS_MODULE,
+  );
+  const withShareTargets = takesShareTargets
+    ? modules.filter((m) => m.hasShareTargets === true)
+    : [];
   const signupFieldEntries = withSignup.map((m) =>
     entry(m, identifier(m.name, "SignupFields")),
   );
@@ -398,7 +406,8 @@ export function renderRegistry(
         withSignup.length > 0 ||
         withSignupServer.length > 0 ||
         withWorkflows.length > 0 ||
-        withFlags.length > 0,
+        withFlags.length > 0 ||
+        withShareTargets.length > 0,
       gatoBrandingOf: false,
     }),
   );
@@ -530,6 +539,19 @@ export function renderRegistry(
           enabledModuleList(
             "moduleFlags",
             withFlags.map((m) => entry(m, identifier(m.name, "Flags"))),
+          ),
+        ]
+      : []),
+    ...(takesShareTargets
+      ? [
+          enabledModuleList(
+            "moduleShareTargets",
+            withShareTargets.map((m) =>
+              entry(
+                m,
+                `{ load: () => import("@/features/${m.name}/share-targets") }`,
+              ),
+            ),
           ),
         ]
       : []),

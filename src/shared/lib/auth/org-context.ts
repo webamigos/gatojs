@@ -16,6 +16,7 @@ import {
   currentRequestPrincipal,
   type RequestPrincipal,
 } from "./request-principal";
+import { assertSessionAllowed } from "./without-session";
 import { roleCatalog } from "./project-roles";
 import { resolveMemberRole, type ResolvedRole } from "./role-catalog";
 import {
@@ -219,7 +220,8 @@ function principalContextOfRun(
   return context;
 }
 
-export function getOrgContext(): Promise<OrgContext> {
+export async function getOrgContext(): Promise<OrgContext> {
+  assertSessionAllowed();
   const principal = currentRequestPrincipal();
   if (principal !== null) {
     return principalContextOfRun(principal);

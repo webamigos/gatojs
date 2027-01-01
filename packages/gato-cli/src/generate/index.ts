@@ -17,6 +17,7 @@ import {
 import {
   FLAGS_MODULE,
   LIST_EXPORT_MODULE,
+  SHARE_LINKS_MODULE,
   renderLocales,
   renderMessagesType,
   renderRegistry,
@@ -146,8 +147,17 @@ async function unregisteredFileNotes(
   const takesListExports = features.some(
     ({ name }) => name === LIST_EXPORT_MODULE,
   );
+  const takesShareTargets = features.some(
+    ({ name }) => name === SHARE_LINKS_MODULE,
+  );
   const notes: string[] = [];
-  for (const { name, hasWorkflows, hasFlags, hasListExports } of features) {
+  for (const {
+    name,
+    hasWorkflows,
+    hasFlags,
+    hasListExports,
+    hasShareTargets,
+  } of features) {
     const workflows = `src/features/${name}/workflows.ts`;
     if (!hasWorkflows && (await exists(join(projectDir, workflows)))) {
       notes.push(
@@ -168,6 +178,16 @@ async function unregisteredFileNotes(
     ) {
       notes.push(
         `${listExports} is not registered: it does not export listExports. Write: export const listExports = [...] with the exports from defineListExport, or rename the file if it defines no exports.`,
+      );
+    }
+    const shareTargets = `src/features/${name}/share-targets.ts`;
+    if (
+      takesShareTargets &&
+      !hasShareTargets &&
+      (await exists(join(projectDir, shareTargets)))
+    ) {
+      notes.push(
+        `${shareTargets} is not registered: it does not export shareTargets. Write: export const shareTargets = [...] with the targets from defineShareTarget, or rename the file if it defines no targets.`,
       );
     }
   }
@@ -212,6 +232,11 @@ async function detectFeature(
     hasWorkflows: await exportsFrom(base, "workflows.ts", "workflows"),
     hasFlags: await exportsFrom(base, "flags.ts", "flags"),
     hasListExports: await exportsFrom(base, "list-exports.ts", "listExports"),
+    hasShareTargets: await exportsFrom(
+      base,
+      "share-targets.ts",
+      "shareTargets",
+    ),
     version,
     hasComponents: await exists(join(base, "components.ts")),
     locales,
