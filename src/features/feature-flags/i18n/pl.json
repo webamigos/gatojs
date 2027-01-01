@@ -37,12 +37,25 @@
   "column-organization": "Organizacja",
   "column-value": "Wartość",
   "last-change": "Ostatnia zmiana: {details}",
+  "devtools-tab": "Flagi",
+  "devtools-list": "Flagi w aktywnej organizacji",
+  "devtools-questions": "Ostatnie pytania",
+  "devtools-no-questions": "Nikt jeszcze nie pytał o flagę",
+  "devtools-unavailable": "Lista flag jest niedostępna",
+  "devtools-open": "Otwórz stronę flag",
+  "column-source": "Skąd",
+  "source-off-for-everybody": "Wyłączona dla wszystkich",
+  "source-organization": "Organizacja",
+  "source-app": "Cała aplikacja",
+  "source-code": "Domyślna z kodu",
+  "source-not-read": "Domyślna: nie odczytano zapisanych wartości",
   "audit-changed": "Zmieniono flagę funkcji",
   "errors": {
     "unknown-flag": "Tej flagi nie ma w kodzie",
     "note-required": "Podaj powód wyłączenia dla wszystkich",
     "organization-missing": "Nie ma takiej organizacji",
     "still-in-code": "Ta flaga jest w kodzie",
-    "change-failed": "Nie udało się zmienić flagi"
+    "change-failed": "Nie udało się zmienić flagi",
+    "devtools-failed": "Nie udało się odczytać flag"
   }
 }

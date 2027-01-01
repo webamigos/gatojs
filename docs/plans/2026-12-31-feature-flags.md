@@ -285,24 +285,56 @@ Gates: as in T1, and `gato-ui-screenshots`.
 
 ## T4. Doctor, dev console and documentation
 
-**Branch:** `feat/feature-flags-tools` · Depends on: T3 · Status: todo
+**Branch:** `feat/feature-flags-tools` · Depends on: T3 · Status: done
 
 Versions: `feature-flags` 0.4.0; `gato-cli` minor.
 
-Seams:
+Seams, doctor (`gato doctor` and `gato doctor --files`, so also `npm run verify`):
 
-- `packages/gato-cli/src/doctor/flags.ts`: `flagsDoctorLines({ today, files })`. It reads `flags.ts` as text, as `declaresSchedules` does. A date that is not a literal is skipped and named.
-- `src/features/feature-flags/devtools.ts`: the tab "Flags" with two parts. All flags of the code, for the active organization: key, value, where the value came from, `removeBy`. Under it the questions of the chosen request: key, organization, answer, and where it came from. A link leads to the page of T3, where the value is changed: the console itself changes nothing, so each change has its permission check and its entry in the change log.
+- `packages/gato-cli/src/doctor/flags.ts`: `flagsDoctorLines({ today, files }: { today: string; files: readonly { path: string; source: string }[] }): string[]`. It reads the text of `flags.ts`; comments do not count.
+- `packages/gato-cli/src/commands/doctor.ts`: `doctorFlags({ projectDir, log, today }: { projectDir: string; log: (line: string) => void; today?: string }): Promise<void>`. It reads `src/features/*/flags.ts` in the order of the names, only when the module `feature-flags` is in the state of the project. Without `today` it is the day of the computer.
+- The lines:
+  - `flags: projects.ai-summary in src/features/projects/flags.ts was due for removal on 2026-12-30. Remove the flag and its old code, or give it a later removeBy.`
+  - `flags: src/features/projects/flags.ts has a removeBy that is not written as a day, so it was not checked.` (once per file)
+
+Seams, dev console:
+
+- `src/features/feature-flags/effective-value.ts`: `explainValue(flag, saved): { isOn: boolean; source: ValueSource }`, `type ValueSource = "off-for-everybody" | "organization" | "app" | "code"`; `effectiveValue` is its `isOn`.
+- `api.ts`: `isFlagEnabled` records `devtoolsProbe.record("feature-flags.question", () => ({ key, organizationId, isOn, source }))` for each question, also for a remembered answer. When the saved values could not be read, `source` is `"not-read"`.
+- `services/commands/devtools-flags.ts` (`"use server"`): `devtoolsFlags(confirmation?: unknown): Promise<OperationResult<DevtoolsFlag[]>>`, as `devtoolsJobsOverview`: `requireModuleAccess("feature-flags")`, the confirmation of service mode, `runInRequestOrganization`; a failure → the code `feature-flags.devtools-failed`. It reads the database, not the memory. `interface DevtoolsFlag { key: string; isOn: boolean; source: ValueSource; removeBy: string | null; isPastRemoval: boolean }` in `contracts/flag-pages.types.ts`, in the order of the keys, for the active organization.
+- `devtools.ts`: the tab `feature-flags.flags`, label "Flags", labelKey `feature-flags.devtools-tab`, kinds `["feature-flags.question"]`, priority 55. `devtools-tab.tsx`: two tables and a link to `/admin/flags`: the console itself changes nothing, so each change has its permission check and its entry in the change log. The list is loaded on opening and again when the active organization changes (`useServiceMode().organizationId`).
 - `AGENTS.md` (Task Router row), skill `gato-extend`, pages in gatojs-docs, a release note.
 
 ### Behaviors
 
-1. `removeBy: "2026-12-30"`, today `2026-12-31` → a warning with the file, the key and the date; the exit code stays 0.
-2. `permanent` → no line. The module is not installed → no line.
+1. `removeBy: "2026-12-30"`, today `2026-12-31` → the first line above; the exit code stays 0. `removeBy: "2026-12-31"` → no line.
+2. `permanent` → no line. The module is not installed → no line. Two flags in one file, one of them late → only its key. A late flag in a comment → no line. `removeBy: END` → the second line.
 3. The tab in production → absent, as every tab.
-4. A flag that no request asked about → it is in the list with its value and source. A flag that is off for everybody → off, and that as the source. A flag with a value of the organization → that value, and "organization" as the source; without one → the value of the application, then the default from the code.
-5. One request asks twice about the same flag → two entries with the same answer. A question outside a request (a job) → the organization of the job.
-6. Another organization becomes active → the list shows its values, not the ones of the previous organization.
+4. The list has every flag of the code. Nothing saved → the default and `code`. The app on → on and `app`. A value of the organization → that value and `organization`, also with the app on. Off for everybody → off and `off-for-everybody`, also with a value of the organization.
+5. One request asks twice about the same flag → two entries with the same answer. A question with `null` as the organization → `organizationId: null`.
+6. Another organization becomes active → the list shows its values, not the ones of the previous organization, also when the older answer comes later.
+7. An owner or a member calls `devtoolsFlags` → the same refusal as `devtoolsJobsOverview` gives. A superadmin in service mode without the confirmation → `core.service-mode-confirmation-required`.
+8. The list could not be read, or the person is not a global admin → "The list of flags is not available" and the questions are still there.
+9. The questions of the chosen request: key, organization, "On" or "Off", the source in words. No questions → "No flag was asked about yet".
+10. The database is down → the question is recorded with the default and `not-read`.
+
+### Texts
+
+| Key                        | en                                      | pl                                          |
+| -------------------------- | --------------------------------------- | ------------------------------------------- |
+| `devtools-tab`             | Flags                                   | Flagi                                       |
+| `devtools-list`            | Flags in the active organization        | Flagi w aktywnej organizacji                |
+| `devtools-questions`       | Recent questions                        | Ostatnie pytania                            |
+| `devtools-no-questions`    | No flag was asked about yet             | Nikt jeszcze nie pytał o flagę              |
+| `devtools-unavailable`     | The list of flags is not available      | Lista flag jest niedostępna                 |
+| `devtools-open`            | Open the page of the flags              | Otwórz stronę flag                          |
+| `column-source`            | Where from                              | Skąd                                        |
+| `source-off-for-everybody` | Off for everybody                       | Wyłączona dla wszystkich                    |
+| `source-organization`      | The organization                        | Organizacja                                 |
+| `source-app`               | The whole app                           | Cała aplikacja                              |
+| `source-code`              | The default in the code                 | Domyślna z kodu                             |
+| `source-not-read`          | The default: saved values were not read | Domyślna: nie odczytano zapisanych wartości |
+| `errors.devtools-failed`   | Could not read the flags                | Nie udało się odczytać flag                 |
 
 ### Mutations to kill
 

@@ -1,5 +1,5 @@
 import type { PaginatedResult } from "@/shared/types/common";
-import type { AppState } from "../effective-value";
+import type { AppState, ValueSource } from "../effective-value";
 
 export type AppStateChoice = "default" | AppState;
 
@@ -39,4 +39,12 @@ export interface FlagDetails extends FlagOverview {
   updatedAt: Date | null;
   updatedBy: string | null;
   list: PaginatedResult<FlagOrganization>;
+}
+
+export interface DevtoolsFlag {
+  key: string;
+  isOn: boolean;
+  source: ValueSource;
+  removeBy: string | null;
+  isPastRemoval: boolean;
 }

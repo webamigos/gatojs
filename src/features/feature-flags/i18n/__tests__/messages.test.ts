@@ -43,6 +43,43 @@ describe("feature-flags messages", () => {
       "Nie udało się zmienić flagi",
       "The flag was not changed",
     ],
+    ["devtools-tab", "Flagi", "Flags"],
+    [
+      "devtools-list",
+      "Flagi w aktywnej organizacji",
+      "Flags in the active organization",
+    ],
+    ["devtools-questions", "Ostatnie pytania", "Recent questions"],
+    [
+      "devtools-no-questions",
+      "Nikt jeszcze nie pytał o flagę",
+      "No flag was asked about yet",
+    ],
+    [
+      "devtools-unavailable",
+      "Lista flag jest niedostępna",
+      "The list of flags is not available",
+    ],
+    ["devtools-open", "Otwórz stronę flag", "Open the page of the flags"],
+    ["column-source", "Skąd", "Where from"],
+    [
+      "source-off-for-everybody",
+      "Wyłączona dla wszystkich",
+      "Off for everybody",
+    ],
+    ["source-organization", "Organizacja", "The organization"],
+    ["source-app", "Cała aplikacja", "The whole app"],
+    ["source-code", "Domyślna z kodu", "The default in the code"],
+    [
+      "source-not-read",
+      "Domyślna: nie odczytano zapisanych wartości",
+      "The default: saved values were not read",
+    ],
+    [
+      "errors.devtools-failed",
+      "Nie udało się odczytać flag",
+      "Could not read the flags",
+    ],
   ])("%s reads %s in pl and %s in en", (key, pl, en) => {
     expect(message("pl", key)).toBe(pl);
     expect(message("en", key)).toBe(en);
@@ -50,9 +87,10 @@ describe("feature-flags messages", () => {
 });
 
 describe("feature-flags error codes", () => {
-  it("are the five codes of the commands", () => {
+  it("are the six codes of the module", () => {
     expect([...FEATURE_FLAGS_ERROR_CODES].sort()).toEqual([
       "feature-flags.change-failed",
+      "feature-flags.devtools-failed",
       "feature-flags.note-required",
       "feature-flags.organization-missing",
       "feature-flags.still-in-code",

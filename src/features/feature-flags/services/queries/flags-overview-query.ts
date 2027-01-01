@@ -5,7 +5,7 @@ import { requireModuleAccess } from "@/shared/lib/auth/require-module-access";
 import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import type { FlagsOverview } from "../../contracts/flag-pages.types";
-import { registeredFlags } from "../../registry";
+import { flagsByKey } from "../../registry";
 import { flagOverview } from "../flag-overview";
 
 export type {
@@ -35,9 +35,7 @@ export async function getFlagsOverviewQuery(
   );
   const organizationsOf = (key: string) => counts.get(key) ?? 0;
 
-  const flags = registeredFlags().toSorted((a, b) =>
-    a.key.localeCompare(b.key),
-  );
+  const flags = flagsByKey();
   const keysInCode = new Set(flags.map(({ key }) => key));
   const savedKeys = new Set([...states.keys(), ...counts.keys()]);
 

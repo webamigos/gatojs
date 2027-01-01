@@ -43,7 +43,12 @@ export function inFlagsApp(
   {
     locale = "en",
     serviceMode = false,
-  }: { locale?: keyof typeof MESSAGES; serviceMode?: boolean } = {},
+    organizationId = ORGANIZATION_ID,
+  }: {
+    locale?: keyof typeof MESSAGES;
+    serviceMode?: boolean;
+    organizationId?: string;
+  } = {},
 ) {
   return (
     <TestIntlProvider
@@ -53,7 +58,7 @@ export function inFlagsApp(
     >
       <ServiceModeProvider
         active={serviceMode}
-        organizationId={ORGANIZATION_ID}
+        organizationId={organizationId}
         organizationName="Acme"
       >
         {children}

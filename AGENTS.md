@@ -39,6 +39,7 @@ Skills live in `.agents/skills/` (see "Agent tools").
 | Files (`uploads` module) | https://docs.gatojs.com/modules/uploads |
 | API keys (`api-keys` module), an endpoint for a key | `apiKeyRoute`; skill `gato-new-module`, section "An endpoint for an API key"; https://docs.gatojs.com/modules/api-keys |
 | Business record: status, number, archive (`workflows`, `numbering`) | skill `gato-new-module`: "A record with a status", "A document number", "A record that can be archived"; change status only via the module; https://docs.gatojs.com/modules/workflows, https://docs.gatojs.com/modules/numbering |
+| Feature flags (`feature-flags`) | `src/features/<x>/flags.ts`; skill `gato-extend` |
 | Audit log | `trackAudit` in `src/shared/lib/audit.ts`; `audit-logs` module: https://docs.gatojs.com/modules/audit-logs |
 | Background jobs, schedules, queued subscribers, the worker, `/admin/jobs` (`jobs` module) | `jobs.ts` in `src/features/<x>/` (`defineJobs`, `defineSchedules`) and `enqueueJob` from `src/shared/lib/jobs/`; skill `gato-extend`; https://docs.gatojs.com/modules/jobs. **Subscribers, audit sinks and command hooks must not use Next or React: they also run in the worker** (the worker build and an architecture test name the offending file); a job has no session, so no `getOrgContext()` in a handler |
 | Outbound webhooks (`webhooks` module), calling an address a user supplied | module code in src/features/webhooks/; core: `src/shared/lib/outbound/` (`safeFetch`, never `fetch`), `src/shared/lib/signing/`; publish an event: skill `gato-extend`; https://docs.gatojs.com/modules/webhooks |
@@ -53,7 +54,7 @@ Skills live in `.agents/skills/` (see "Agent tools").
 | Task with tests (feature, fix, module) | skill `gato-task` (`.agents/skills/gato-task/SKILL.md`); without skills: "Running a task" below |
 | Tests and mutations | "Tests" below; `.claude/agents/test-writer.md`, `.claude/agents/test-reviewer.md`, `mutation-gate.json` (the repository's list; projects use `mutation-gate.project.json`); https://docs.gatojs.com/guides/testing, https://docs.gatojs.com/guides/ai-agents |
 | Screenshots of new UI for a PR / visual check | skill `gato-ui-screenshots` (`.agents/skills/gato-ui-screenshots/SKILL.md`); light and dark, desktop and mobile, posted to the PR through the `ui-screenshots` branch |
-| Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`, plain Markdown); CodeRabbit is optional, not a gate |
+| Reviewing a change | skill `gato-code-review` (`.agents/skills/gato-code-review/SKILL.md`) |
 | Security review of a change or of the project | skill `gato-security-review` (`.agents/skills/gato-security-review/SKILL.md`); read-only; run by gato-ship when the diff touches a sensitive area |
 
 ## Commands
@@ -302,7 +303,6 @@ A test written by the code's author, after the code, reproduces the author's ass
   5. the orchestrator removes the phase file;
   6. `test-reviewer` runs its checklist; strict mode adds the mutation steps below;
   7. gates: `npm run verify`, `npm run test:integration` for data code, the `gato-code-review` skill.
-  The superpowers plugin is optional.
 - **The expected value is a literal** or a value from the spec. Never compute it with production code,
   a copy of its algorithm, a loop or a helper.
 - **Boundaries get negative tests:** invalid input, no session, another organization, too low a role,

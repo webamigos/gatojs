@@ -1,6 +1,7 @@
 import { inspect } from "node:util";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -78,6 +79,10 @@ vi.mock("@/shared/lib/prisma", () => ({
   },
 }));
 
+import {
+  installDevtoolsSink,
+  removeDevtoolsSink,
+} from "@/shared/lib/devtools/probe";
 import { registerRequestMemo } from "@/shared/lib/request-memo";
 import {
   runInOrganizationScope,
@@ -562,5 +567,110 @@ describe("the memory of the process", () => {
     saveForApp("off-for-everybody");
     valuesOfCopy().forget();
     expect(await isFlagEnabled(aiSummary, null)).toBe(false);
+  });
+});
+
+describe("the questions in the dev console", () => {
+  let recorded: { kind: string; data: unknown }[];
+
+  beforeEach(() => {
+    recorded = [];
+    installDevtoolsSink(
+      { record: (kind, data) => recorded.push({ kind, data }) },
+      () => undefined,
+    );
+  });
+
+  afterEach(removeDevtoolsSink);
+
+  it.each([
+    ["while a page renders", () => new Map<string, unknown>()],
+    ["outside a page", () => undefined],
+  ])(
+    "are two with the same answer when a flag is asked about twice %s",
+    async (_name, memo) => {
+      page.memo = memo();
+      saveForOrganization("org-a", true);
+
+      await isFlagEnabled(aiSummary, "org-a");
+      await isFlagEnabled(aiSummary, "org-a");
+
+      expect(recorded).toStrictEqual([
+        {
+          kind: "feature-flags.question",
+          data: {
+            key: "projects.ai-summary",
+            organizationId: "org-a",
+            isOn: true,
+            source: "organization",
+          },
+        },
+        {
+          kind: "feature-flags.question",
+          data: {
+            key: "projects.ai-summary",
+            organizationId: "org-a",
+            isOn: true,
+            source: "organization",
+          },
+        },
+      ]);
+    },
+  );
+
+  it("have null as the organization when none was given", async () => {
+    saveForApp("on");
+
+    await isFlagEnabled(aiSummary, null);
+
+    expect(recorded.map(({ data }) => data)).toStrictEqual([
+      {
+        key: "projects.ai-summary",
+        organizationId: null,
+        isOn: true,
+        source: "app",
+      },
+    ]);
+  });
+
+  it("have the default and not-read while the database is down", async () => {
+    breakDatabase();
+
+    await isFlagEnabled(pdfExport, "org-a");
+
+    expect(recorded.map(({ data }) => data)).toStrictEqual([
+      {
+        key: "projects.pdf-export",
+        organizationId: "org-a",
+        isOn: true,
+        source: "not-read",
+      },
+    ]);
+  });
+
+  it("say not-read when only the values of the organization are not known", async () => {
+    saveForApp("on");
+    database.organizationFailure = new PrismaClientInitializationError(
+      SECRET_MESSAGE,
+    );
+
+    await isFlagEnabled(aiSummary, "org-a");
+
+    expect(recorded).toMatchObject([
+      { data: { isOn: false, source: "not-read" } },
+    ]);
+  });
+
+  it("say off for everybody also when the values of the organization are not known", async () => {
+    saveForApp("off-for-everybody", "projects.pdf-export");
+    database.organizationFailure = new PrismaClientInitializationError(
+      SECRET_MESSAGE,
+    );
+
+    await isFlagEnabled(pdfExport, "org-a");
+
+    expect(recorded).toMatchObject([
+      { data: { isOn: false, source: "off-for-everybody" } },
+    ]);
   });
 });

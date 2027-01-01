@@ -54,7 +54,7 @@ describe("src/devtools.generated.ts", () => {
     );
 
     expect(list).toMatch(
-      /^export const moduleDevtoolsTabs = enabledModuleEntries\(\[\{ module: "devtools", value: devtoolsDevtoolsTabs \}, \{ module: "jobs", value: jobsDevtoolsTabs \}(, \{ module: "[a-z-]+", value: \w+DevtoolsTabs \})*\], gatoConfig\);$/,
+      /^export const moduleDevtoolsTabs = enabledModuleEntries\(\[\{ module: "devtools", value: devtoolsDevtoolsTabs \}(, \{ module: "[a-z-]+", value: \w+DevtoolsTabs \})*, \{ module: "jobs", value: jobsDevtoolsTabs \}(, \{ module: "[a-z-]+", value: \w+DevtoolsTabs \})*\], gatoConfig\);$/,
     );
   });
 
