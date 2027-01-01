@@ -21,6 +21,9 @@ model Organization {
   catalogSettings CatalogSettings?
   catalogProducts Product[]
   catalogProductVariants ProductVariant[]
+  catalogPriceLists PriceList[]
+  catalogPriceListGroups PriceListGroup[]
+  catalogPriceListItems PriceListItem[]
   contactCompanies Company[]
   contactCompanyGroups CompanyGroup[]
   contactPeople Person[]

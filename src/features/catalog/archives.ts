@@ -14,3 +14,8 @@ export const variantArchive = defineArchive({
   key: "catalog.variant",
   model: "ProductVariant",
 });
+
+export const priceListArchive = defineArchive({
+  key: "catalog.price-list",
+  model: "PriceList",
+});

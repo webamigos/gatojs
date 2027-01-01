@@ -102,3 +102,14 @@ export async function assertGroupExists(
     await requireGroup(tx, context, groupId);
   }
 }
+
+export function listGroups(
+  db: DataScopeClient,
+  { organizationId }: Pick<PersonContext, "organizationId">,
+): Promise<{ id: string; name: string }[]> {
+  return db.companyGroup.findMany({
+    where: { organizationId },
+    select: { id: true, name: true },
+    orderBy: [{ nameKey: "asc" }, { id: "asc" }],
+  });
+}

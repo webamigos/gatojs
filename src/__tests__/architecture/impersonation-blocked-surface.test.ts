@@ -249,6 +249,22 @@ const UNFLAGGED_COMMANDS = new Map([
     "catalog.update-settings",
     "business data of the organization, not account control",
   ],
+  [
+    "catalog.save-price-list",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.set-prices",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.archive-price-list",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.restore-price-list",
+    "business data of the organization, not account control",
+  ],
 ]);
 
 interface FoundCommand {

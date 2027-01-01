@@ -2,6 +2,7 @@ import { defineModule } from "@/shared/lib/modules/define-module";
 
 export default defineModule({
   key: "catalog",
+  requires: ["contacts"],
   nav: [
     {
       id: "catalog.products",
@@ -9,6 +10,14 @@ export default defineModule({
       labelKey: "nav-products",
       icon: "package",
       order: 30,
+      permission: "catalog.view",
+    },
+    {
+      id: "catalog.price-lists",
+      href: "/catalog/price-lists",
+      labelKey: "nav-price-lists",
+      icon: "tags",
+      order: 31,
       permission: "catalog.view",
     },
   ],
@@ -44,6 +53,10 @@ export default defineModule({
     "catalog.restore-product",
     "catalog.archive-variant",
     "catalog.restore-variant",
+    "catalog.save-price-list",
+    "catalog.set-prices",
+    "catalog.archive-price-list",
+    "catalog.restore-price-list",
   ],
   auditActions: [
     {
@@ -53,5 +66,7 @@ export default defineModule({
     { action: "catalog.settings-changed", labelKey: "audit-settings-changed" },
     { action: "catalog.product-created", labelKey: "audit-product-created" },
     { action: "catalog.product-updated", labelKey: "audit-product-updated" },
+    { action: "catalog.price-list-saved", labelKey: "audit-price-list-saved" },
+    { action: "catalog.prices-changed", labelKey: "audit-prices-changed" },
   ],
 });
