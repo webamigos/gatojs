@@ -20,6 +20,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `feature-flags` | feature-flags | experimental | Feature flags: turn a part of the app on for one organization or for all, without a deployment |
 | `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
+| `list-export` | list-export | experimental | Export of a list to Excel and CSV, with the filters and the order from the screen |
 | `mail-resend` | mail-resend | stable | Send mail through Resend (MAIL_PROVIDER=resend, or RESEND_API_KEY alone) |
 | `mail-ses` | mail-ses | experimental | Mail transport for Amazon SES over the AWS API (MAIL_PROVIDER=ses) |
 | `mcp` | mcp | experimental | OAuth authorization server that lets AI apps connect to the app over MCP |

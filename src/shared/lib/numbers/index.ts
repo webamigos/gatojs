@@ -1,4 +1,4 @@
-export { compareDecimals, isDecimal } from "./decimal";
+export { compareDecimals, isDecimal, normalizeDecimal } from "./decimal";
 export {
   currencyUnits,
   formatDecimal,
