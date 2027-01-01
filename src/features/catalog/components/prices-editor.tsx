@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { setPricesCommand } from "../services/commands/set-prices-command";
 import {
   areStepsChanged,
   hasProblem,
+  problemsOfRows,
   rowProblems,
   rowsOf,
   stepsOf,
@@ -48,14 +49,29 @@ function OpenedEditor({
   const isBusy = isSaving || isReloading;
   const [typed, setTyped] = useState<ById<PriceTextRow[]>>({});
   const [problems, setProblems] = useState<ById<RowProblem[]>>({});
+  const [isTyping, setIsTyping] = useState(false);
   const changed = variants.filter(
     ({ variantId, steps }) =>
       variantId in typed && areStepsChanged(steps, typed[variantId]),
   );
 
-  function change(variant: VariantPrices, rows: PriceTextRow[]) {
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
+  function change(
+    variant: VariantPrices,
+    before: readonly PriceTextRow[],
+    rows: PriceTextRow[],
+  ) {
     const next = { ...typed, [variant.variantId]: rows };
     setTyped(next);
+    setProblems({
+      ...problems,
+      [variant.variantId]: problemsOfRows(
+        problems[variant.variantId] ?? [],
+        before,
+        rows,
+      ),
+    });
     onDirtyChange(
       variants.some(
         ({ variantId, steps }) =>
@@ -104,27 +120,37 @@ function OpenedEditor({
     <form
       method="post"
       noValidate
+      onInput={() => setIsTyping(true)}
+      onBlur={() => setIsTyping(false)}
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
     >
       <div className="divide-y">
-        {variants.map((variant) => (
-          <VariantPriceRows
-            key={variant.variantId}
-            variant={variant}
-            currency={currency}
-            rows={typed[variant.variantId] ?? rowsOf(variant.steps)}
-            problems={problems[variant.variantId] ?? []}
-            isLocked={isBusy}
-            onChange={(rows) => change(variant, rows)}
-          />
-        ))}
+        {variants.map((variant) => {
+          const rows = typed[variant.variantId] ?? rowsOf(variant.steps);
+          return (
+            <VariantPriceRows
+              key={variant.variantId}
+              variant={variant}
+              currency={currency}
+              rows={rows}
+              problems={problems[variant.variantId] ?? []}
+              isLocked={isBusy}
+              onChange={(next) => change(variant, rows, next)}
+            />
+          );
+        })}
       </div>
       <RecordChangedNotice code={code} onReload={onReload} />
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t bg-card py-4">
-        <BusyButton type="submit" busy={isBusy} disabled={changed.length === 0}>
+        {/* WHY: a field gives its value on blur, and a click on a disabled button does not take the focus from it. */}
+        <BusyButton
+          type="submit"
+          busy={isBusy}
+          disabled={changed.length === 0 && !isTyping}
+        >
           {tc("save")}
         </BusyButton>
         {changed.length > 0 && (

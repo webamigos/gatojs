@@ -35,6 +35,12 @@ vi.mock(
   async () =>
     (await import("../../../__tests__/catalog-pages-fixture")).queryFiles.rates,
 );
+vi.mock(
+  "@/features/catalog/services/queries/list-product-prices-query",
+  async () =>
+    (await import("../../../__tests__/catalog-pages-fixture")).queryFiles
+      .productPrices,
+);
 vi.mock("sonner", async () => ({
   toast: (
     await import("@/features/catalog/components/__tests__/catalog-ui-fixture")
@@ -90,6 +96,7 @@ import {
   prepareBrowser,
   PRODUCT_ID,
   resetCatalogUi,
+  shownLines,
   type Locale,
 } from "@/features/catalog/components/__tests__/catalog-ui-fixture";
 import { answerQuestion } from "@/test/confirm-dialog";
@@ -209,6 +216,60 @@ describe("/catalog/products/<id>", () => {
     expect(commands.archiveProduct.mock.calls[0]?.[0]).toEqual({
       recordId: "0190a000-0000-7000-8000-000000000001",
     });
+  });
+});
+
+describe("the card of prices on /catalog/products/<id>", () => {
+  const prices = () =>
+    shownLines(screen.getByRole("region", { name: "Prices" }));
+
+  it.each(["owner", "reader"] as const)(
+    "shows the %s the prices in all lists, with a link to each",
+    async (person) => {
+      signInAs(person);
+      queries.productPrices.mockResolvedValue([
+        {
+          priceListId: "0190a000-0000-7000-8000-000000000101",
+          priceListName: "Standard",
+          currency: "EUR",
+          variants: [
+            {
+              code: "DESK",
+              name: null,
+              steps: [
+                { minQuantity: "0", unitPrice: "1.2" },
+                { minQuantity: "100", unitPrice: "1.05" },
+              ],
+            },
+          ],
+        },
+      ]);
+
+      showPage(await page());
+
+      expect(prices()).toEqual([
+        "Prices",
+        "Standard",
+        "DESK",
+        "€1.20",
+        "from 100: €1.05",
+      ]);
+      expect(screen.getByRole("link", { name: "Standard" })).toHaveAttribute(
+        "href",
+        "/catalog/price-lists/0190a000-0000-7000-8000-000000000101",
+      );
+      expect(queries.productPrices.mock.calls).toEqual([
+        ["0190a000-0000-7000-8000-000000000001"],
+      ]);
+    },
+  );
+
+  it("says that no list has the product, also an archived one", async () => {
+    queries.product.mockResolvedValue(ARCHIVED);
+
+    showPage(await page());
+
+    expect(prices()).toEqual(["Prices", "No price list has this product."]);
   });
 });
 

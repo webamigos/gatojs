@@ -64,6 +64,15 @@ export function rowProblems(
   }));
 }
 
+export function problemsOfRows(
+  problems: readonly RowProblem[],
+  before: readonly PriceTextRow[],
+  after: readonly PriceTextRow[],
+): RowProblem[] {
+  const byKey = new Map(before.map(({ key }, index) => [key, problems[index]]));
+  return after.map(({ key }) => byKey.get(key) ?? {});
+}
+
 export function hasProblem(problems: readonly RowProblem[]): boolean {
   return problems.some(
     ({ minQuantity, unitPrice }) =>
@@ -75,5 +84,7 @@ export function areStepsChanged(
   saved: readonly PriceStep[],
   rows: readonly PriceTextRow[],
 ): boolean {
-  return JSON.stringify(saved) !== JSON.stringify(stepsOf(rows));
+  return (
+    JSON.stringify(stepsOf(rowsOf(saved))) !== JSON.stringify(stepsOf(rows))
+  );
 }

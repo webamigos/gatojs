@@ -80,7 +80,6 @@ function OpenedForm({
     const { error } = savePriceListSchema.safeParse(input);
     const fields = new Set<unknown>(error?.issues.map(({ path }) => path[0]));
     if (
-      fields.size === 0 &&
       input.validFrom !== null &&
       input.validTo !== null &&
       input.validTo < input.validFrom

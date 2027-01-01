@@ -77,7 +77,7 @@ export function VariantPriceRows({
                 <Button
                   type="button"
                   variant="outline"
-                  className="mt-6"
+                  className="sm:mt-6"
                   disabled={isLocked}
                   aria-label={t("step-remove", { number: index + 1, name })}
                   onClick={() =>

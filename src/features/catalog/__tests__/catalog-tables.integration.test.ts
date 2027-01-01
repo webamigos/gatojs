@@ -9,6 +9,8 @@ import {
   createWorld,
   type Dictionaries,
   SAVED_AT,
+  seedGroup,
+  seedPriceList,
   seedProduct,
   seedSettings,
   storedCatalog,
@@ -22,13 +24,19 @@ async function fill(
     defaultUnitId: dictionaries.pcs,
     defaultTaxRateId: dictionaries.standard,
   });
-  await seedProduct(organizationId, dictionaries, "Cable", [
+  const cable = await seedProduct(organizationId, dictionaries, "Cable", [
     { code: "A1", name: "10 m" },
     { code: "A2", name: "20 m", archivedAt: SAVED_AT },
   ]);
   await seedProduct(organizationId, dictionaries, "Old", [{ code: "O1" }], {
     archivedAt: SAVED_AT,
   });
+  const wholesale = await seedGroup(organizationId, "Wholesale", "wholesale");
+  await seedPriceList(organizationId, "Standard", {
+    groupIds: [wholesale],
+    prices: [[cable.variantIds[0] ?? "", "0", "20"]],
+  });
+  await seedPriceList(organizationId, "Former", { archivedAt: SAVED_AT });
 }
 
 afterAll(async () => {
@@ -50,8 +58,14 @@ describe("the tables of the catalog", () => {
       settings: [],
       products: [],
       variants: [],
+      priceLists: [],
+      priceListGroups: [],
+      prices: [],
     });
     expect(ofB.variants).toHaveLength(3);
+    expect(ofB.priceLists).toHaveLength(2);
+    expect(ofB.priceListGroups).toHaveLength(1);
+    expect(ofB.prices).toHaveLength(1);
     expect(await storedCatalog(orgB)).toEqual(ofB);
   });
 });

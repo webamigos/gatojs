@@ -107,7 +107,9 @@ export function CheckPriceCard({
         toast.error(te("generic"));
       }
     } catch {
-      toast.error(te("connection"));
+      if (asked === question.current) {
+        toast.error(te("connection"));
+      }
     } finally {
       setIsBusy(false);
     }

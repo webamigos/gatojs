@@ -18,8 +18,15 @@ import type {
   TaxRateView,
   UnitView,
 } from "@/features/catalog/contracts/catalog.types";
+import type {
+  PriceListDetails,
+  PriceListRow,
+  ProductPriceList,
+  VariantPrices,
+} from "@/features/catalog/contracts/price.types";
 import catalogModule from "@/features/catalog/module";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type { SelectOption } from "@/shared/lib/options/select-option";
 import type { PaginatedResult } from "@/shared/types/common";
 
 export const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
@@ -87,6 +94,15 @@ export const queries = {
   settings: vi.fn<() => Promise<CatalogSettingsView>>(),
   units: vi.fn<() => Promise<UnitView[]>>(),
   rates: vi.fn<() => Promise<TaxRateView[]>>(),
+  priceLists:
+    vi.fn<(input: unknown) => Promise<PaginatedResult<PriceListRow>>>(),
+  priceList: vi.fn<(id: string) => Promise<PriceListDetails | null>>(),
+  prices:
+    vi.fn<
+      (id: string, input: unknown) => Promise<PaginatedResult<VariantPrices>>
+    >(),
+  productPrices: vi.fn<(id: string) => Promise<ProductPriceList[]>>(),
+  groups: vi.fn<() => Promise<SelectOption[]>>(),
 };
 
 export const queryFiles = {
@@ -95,6 +111,11 @@ export const queryFiles = {
   settings: { getSettingsQuery: queries.settings },
   units: { listUnitsQuery: queries.units },
   rates: { listTaxRatesQuery: queries.rates },
+  priceLists: { listPriceListsQuery: queries.priceLists },
+  priceList: { getPriceListQuery: queries.priceList },
+  prices: { listPricesQuery: queries.prices },
+  productPrices: { listProductPricesQuery: queries.productPrices },
+  groups: { listCustomerGroupsQuery: queries.groups },
 };
 
 export function signInAs(person: Person): void {
@@ -127,6 +148,11 @@ export function resetQueries(): void {
   });
   queries.units.mockReset().mockResolvedValue(UNIT_ROWS);
   queries.rates.mockReset().mockResolvedValue(RATE_ROWS);
+  queries.priceLists.mockReset();
+  queries.priceList.mockReset();
+  queries.prices.mockReset();
+  queries.productPrices.mockReset().mockResolvedValue([]);
+  queries.groups.mockReset().mockResolvedValue([]);
 }
 
 export function readQueries(): string[] {

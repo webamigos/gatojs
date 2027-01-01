@@ -9,9 +9,15 @@ import { archiveProductCommand } from "../services/commands/archive-product-comm
 import { restoreProductCommand } from "../services/commands/restore-product-command";
 import { archiveVariantCommand } from "../services/commands/archive-variant-command";
 import { restoreVariantCommand } from "../services/commands/restore-variant-command";
+import { archivePriceListCommand } from "../services/commands/archive-price-list-command";
+import { restorePriceListCommand } from "../services/commands/restore-price-list-command";
+import { savePriceListCommand } from "../services/commands/save-price-list-command";
+import { setPricesCommand } from "../services/commands/set-prices-command";
 import {
   SAVED_AT,
   SAVED_VERSION,
+  seedGroup,
+  seedPriceList,
   seedProduct,
   seedSettings,
   type Dictionaries,
@@ -26,6 +32,9 @@ export interface Records {
   lastVariant: string;
   archivedProduct: string;
   archivedVariant: string;
+  group: string;
+  priceList: string;
+  archivedPriceList: string;
 }
 
 export async function seedRecords(
@@ -55,6 +64,13 @@ export async function seedRecords(
     lastVariant,
     archivedProduct: old.id,
     archivedVariant,
+    group: await seedGroup(organizationId, "Wholesale", "wholesale"),
+    priceList: await seedPriceList(organizationId, "Standard", {
+      prices: [[variant, "0", "20"]],
+    }),
+    archivedPriceList: await seedPriceList(organizationId, "Former", {
+      archivedAt: SAVED_AT,
+    }),
   };
 }
 
@@ -63,6 +79,21 @@ export const productValues = ({ inA }: World) => ({
   description: "",
   unitId: inA.pcs,
   taxRateId: inA.standard,
+});
+
+export const priceListValues = (own: Records) => ({
+  name: "Spring",
+  currency: "PLN",
+  forEveryone: false,
+  groupIds: [own.group],
+  validFrom: null,
+  validTo: null,
+});
+
+export const pricesOf = (priceListId: string, variantId: string) => ({
+  priceListId,
+  version: SAVED_VERSION,
+  variants: [{ variantId, steps: [{ minQuantity: "0", unitPrice: "21" }] }],
 });
 
 export type Command = (
@@ -133,5 +164,34 @@ export const COMMANDS: [
     "restoreVariant",
     restoreVariantCommand,
     (_world, own) => ({ recordId: own.archivedVariant }),
+  ],
+  [
+    "savePriceList",
+    savePriceListCommand,
+    (_world, own) => priceListValues(own),
+  ],
+  [
+    "savePriceList of a saved one",
+    savePriceListCommand,
+    (_world, own) => ({
+      ...priceListValues(own),
+      id: own.priceList,
+      version: SAVED_VERSION,
+    }),
+  ],
+  [
+    "setPrices",
+    setPricesCommand,
+    (_world, own) => pricesOf(own.priceList, own.variant),
+  ],
+  [
+    "archivePriceList",
+    archivePriceListCommand,
+    (_world, own) => ({ recordId: own.priceList }),
+  ],
+  [
+    "restorePriceList",
+    restorePriceListCommand,
+    (_world, own) => ({ recordId: own.archivedPriceList }),
   ],
 ];
