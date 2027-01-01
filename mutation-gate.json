@@ -46,6 +46,8 @@
     "src/features/feature-flags/",
     "src/features/list-export/",
     "src/features/share-links/",
+    "src/features/contacts/services/company-scope.ts",
+    "src/features/contacts/services/references.ts",
     "src/features/workflows/",
     "src/features/mcp/services/",
     "src/features/mcp/auth.ts",

@@ -426,6 +426,17 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "contacts",
+        [
+          { model: "Organization", field: "contactCompanies Company[]" },
+          {
+            model: "Organization",
+            field: "contactCompanyGroups CompanyGroup[]",
+          },
+          { model: "User", field: "ownedCompanies Company[]" },
+        ],
+      ],
+      [
         "encryption",
         [{ model: "Organization", field: "dataKey OrganizationDataKey?" }],
       ],

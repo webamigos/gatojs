@@ -14,6 +14,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
 | `auth` | auth | stable | Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue |
 | `charts` | charts | experimental | Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode |
+| `contacts` | contacts | experimental | Companies of an organization: a list, a page of a company, and a relation for the records of other modules |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
@@ -42,6 +43,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `account.home` | account | stable | Account link in the sidebar |
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
+| `contacts.companies` | contacts | experimental | Companies link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
 | `feature-flags.admin` | feature-flags | experimental | Feature flags page link in the sidebar, visible to global admins only |
 | `jobs.admin` | jobs | stable | Jobs admin page link in the sidebar, visible to global admins only |
@@ -71,6 +73,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `auth.sign-in.header` | auth | experimental | Header of the sign-in card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `auth.sign-up.footer` | auth | experimental | Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `auth.sign-up.header` | auth | experimental | Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
+| `contacts.company.sections` | contacts | experimental | Server sections on the page of a company, rendered with the company id, for example its quotes |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
 | `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |
 | `users.table.columns` | users | experimental | Client columns added to the users table |
@@ -105,6 +108,10 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization | yes |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
+| `contacts.company-archived` | contacts | experimental | A company was archived |  |
+| `contacts.company-created` | contacts | experimental | A company was added |  |
+| `contacts.company-restored` | contacts | experimental | A company was restored from the archive |  |
+| `contacts.company-updated` | contacts | experimental | A company was changed, with the names of the changed fields and without their values |  |
 | `feature-flags.changed` | feature-flags | experimental | An admin changed the saved value of a flag, for the whole app or for one organization, or removed the values of a flag that left the code |  |
 | `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |  |
 | `mcp.connected` | mcp | experimental | A member allowed an AI app to act for them in the organization |  |
@@ -152,6 +159,10 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
+| `contacts.archive-company` | contacts | experimental | Archive a company, also as a duplicate of another one |
+| `contacts.create-company` | contacts | experimental | Add a company |
+| `contacts.restore-company` | contacts | experimental | Restore a company from the archive |
+| `contacts.update-company` | contacts | experimental | Change a company that nobody changed in the meantime |
 | `feature-flags.remove-flag-values` | feature-flags | experimental | Remove the saved values of a flag that is no longer in the code; global admins only, audited |
 | `feature-flags.set-app-value` | feature-flags | experimental | Set a flag for the whole app: default, on, or off for everybody; global admins only, audited |
 | `feature-flags.set-organization-value` | feature-flags | experimental | Set a flag for one organization: default, on or off; global admins only, audited |
@@ -209,6 +220,9 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `audit-logs.export` | audit-logs | experimental | Download the audit log as a file; needs the module list-export (default: owner, admin) |
+| `contacts.archive` | contacts | experimental | Archive and restore a company |
+| `contacts.edit` | contacts | experimental | Add and change companies |
+| `contacts.view` | contacts | experimental | See companies |
 | `mcp.connect` | mcp | experimental | Connect an AI app that acts for the member in the organization |
 | `organizations.export-members` | organizations | experimental | Download the list of members as a file; needs the module list-export (default: owner, admin) |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |

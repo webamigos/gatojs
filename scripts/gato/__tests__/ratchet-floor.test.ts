@@ -287,9 +287,12 @@ describe("readCurrentState", () => {
 
   it("reads the critical prefixes including the ratchet directory", () => {
     const state = readCurrentState(".");
-    expect(state.critical).toHaveLength(58);
+    expect(state.critical).toHaveLength(60);
     expect(state.critical).toContain("src/shared/lib/archive/");
     expect(state.critical).toContain("src/features/share-links/");
+    expect(state.critical).toContain(
+      "src/features/contacts/services/references.ts",
+    );
     expect(state.critical).toContain("src/features/numbering/");
     expect(state.critical).toContain("src/features/feature-flags/");
     expect(state.critical).toContain("src/features/list-export/");

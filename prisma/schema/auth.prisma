@@ -24,6 +24,7 @@ model User {
   auditLogs AuditLog[]
   accountAuditSubjectLogs AccountAuditLog[] @relation("AccountAuditSubject")
   accountAuditActorLogs AccountAuditLog[] @relation("AccountAuditActor")
+  ownedCompanies Company[]
   updatedFlagValues FeatureFlagValue[]
   updatedOrganizationFlagValues FeatureFlagOrganizationValue[]
   legalTermsAcceptances LegalTermsAcceptance[]

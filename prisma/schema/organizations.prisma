@@ -16,6 +16,8 @@ model Organization {
   // gato:relations:start
   apiKeys ApiKey[]
   auditLogs AuditLog[]
+  contactCompanies Company[]
+  contactCompanyGroups CompanyGroup[]
   dataKey OrganizationDataKey?
   featureFlagValues FeatureFlagOrganizationValue[]
   jobOutbox JobOutbox[]

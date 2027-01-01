@@ -1,0 +1,58 @@
+model Company {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  name            String
+  country         String?
+  identifierType  String?   @map("identifier_type")
+  identifierValue String?   @map("identifier_value")
+  street          String?
+  postalCode      String?   @map("postal_code")
+  city            String?
+  email           String?
+  phone           String?
+  website         String?
+  emailDomain     String?   @map("email_domain")
+  groupId         String?   @map("group_id") @db.Uuid
+  ownerId         String?   @map("owner_id") @db.Uuid
+  duplicateOfId   String?   @map("duplicate_of_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz
+  archivedById    String?   @map("archived_by_id") @db.Uuid
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  group        CompanyGroup? @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  owner        User?         @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  duplicateOf  Company?      @relation("CompanyDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates   Company[]     @relation("CompanyDuplicates")
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@index([organizationId, name])
+  @@index([organizationId, identifierType, identifierValue])
+  @@index([organizationId, emailDomain])
+  @@index([organizationId, groupId])
+  @@index([groupId])
+  @@index([ownerId])
+  @@index([duplicateOfId])
+  @@map("contact_companies")
+}
+
+model CompanyGroup {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  nameKey        String   @map("name_key")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  companies    Company[]
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@unique([organizationId, nameKey])
+  @@map("contact_company_groups")
+}
