@@ -153,7 +153,7 @@ Gates: `npm run verify`, `npm run test:integration` with the container.
 
 `prisma/schema/documents.prisma`; each table has its own `organizationId` with cascade:
 
-- `DocumentTemplate`: `kind`, `name` (unique in the kind, without regard to case), `language?`, `currentVersionId?`, archive fields.
+- `DocumentTemplate`: `kind`, `name` (unique in the kind, without regard to case), `language?`, `currentVersionNumber`, `lastVersionNumber` (the next number is taken from it under the lock of the row), archive fields.
 - `DocumentTemplateVersion`: `templateId`, `number` (unique in the template), `uploadId`, `fields`, `createdById?`, `createdAt`.
 - `DocumentDefault`: unique on `organizationId`, `kind`, `language` (empty text: any language), `templateId`.
 
