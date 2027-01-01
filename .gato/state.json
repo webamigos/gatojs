@@ -134,6 +134,46 @@
       },
       "files": {}
     },
+    "contacts": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "contacts",
+        "version": "0.1.0",
+        "description": "Companies and people of an organization, with the history of contact",
+        "requires": [],
+        "requiresCore": ">=0.129.0",
+        "files": [
+          "prisma/schema/contacts.prisma",
+          "src/app/[locale]/(app)/contacts/**",
+          "src/app/api/contacts/**",
+          "src/features/contacts/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "Organization",
+            "field": "contactCompanies Company[]"
+          },
+          {
+            "model": "Organization",
+            "field": "contactCompanyGroups CompanyGroup[]"
+          },
+          {
+            "model": "User",
+            "field": "ownedCompanies Company[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "core": {
       "version": "0.129.0",
       "manifest": {

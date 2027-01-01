@@ -29,7 +29,7 @@ Gates of every task: `npm run verify`, `npm run test:integration` for data code,
 
 ## T1. The token and the scope
 
-**Branch:** `feat/share-links` · Depends on: none · Status: todo
+**Branch:** `feat/share-links` · Depends on: none · Status: done
 
 Versions: new module `share-links` 0.1.0, `gato-cli` minor (it collects `share-targets.ts`).
 

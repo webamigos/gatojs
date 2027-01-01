@@ -42,6 +42,7 @@ const numberingWhenInstalled = isInstalled("numbering") ? ["numbering"] : [];
 const shareLinksWhenInstalled = isInstalled("share-links")
   ? ["share-links"]
   : [];
+const contactsWhenInstalled = isInstalled("contacts") ? ["contacts"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 const workflowsWhenInstalled = isInstalled("workflows") ? ["workflows"] : [];
 
@@ -62,6 +63,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "organizations",
         "users",
         ...chartsWhenInstalled,
+        ...contactsWhenInstalled,
         "encryption",
         ...featureFlagsWhenInstalled,
         "jobs",
@@ -89,6 +91,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "organizations",
         "users",
         ...chartsWhenInstalled,
+        ...contactsWhenInstalled,
         "encryption",
         ...featureFlagsWhenInstalled,
         "jobs",
@@ -116,6 +119,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "organizations",
         "users",
         ...chartsWhenInstalled,
+        ...contactsWhenInstalled,
         ...featureFlagsWithMessages,
         "jobs",
         "legal",

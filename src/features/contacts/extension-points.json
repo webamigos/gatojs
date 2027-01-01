@@ -1,0 +1,66 @@
+{
+  "stability": "experimental",
+  "description": "Companies of an organization: a list, a page of a company, and a relation for the records of other modules",
+  "nav": {
+    "contacts.companies": {
+      "stability": "experimental",
+      "description": "Companies link in the sidebar"
+    }
+  },
+  "slots": {
+    "contacts.company.sections": {
+      "stability": "experimental",
+      "description": "Server sections on the page of a company, rendered with the company id, for example its quotes"
+    }
+  },
+  "permissions": {
+    "contacts.view": {
+      "stability": "experimental",
+      "description": "See companies"
+    },
+    "contacts.edit": {
+      "stability": "experimental",
+      "description": "Add and change companies"
+    },
+    "contacts.archive": {
+      "stability": "experimental",
+      "description": "Archive and restore a company"
+    }
+  },
+  "events": {
+    "contacts.company-created": {
+      "stability": "experimental",
+      "description": "A company was added"
+    },
+    "contacts.company-updated": {
+      "stability": "experimental",
+      "description": "A company was changed, with the names of the changed fields and without their values"
+    },
+    "contacts.company-archived": {
+      "stability": "experimental",
+      "description": "A company was archived"
+    },
+    "contacts.company-restored": {
+      "stability": "experimental",
+      "description": "A company was restored from the archive"
+    }
+  },
+  "commands": {
+    "contacts.create-company": {
+      "stability": "experimental",
+      "description": "Add a company"
+    },
+    "contacts.update-company": {
+      "stability": "experimental",
+      "description": "Change a company that nobody changed in the meantime"
+    },
+    "contacts.archive-company": {
+      "stability": "experimental",
+      "description": "Archive a company, also as a duplicate of another one"
+    },
+    "contacts.restore-company": {
+      "stability": "experimental",
+      "description": "Restore a company from the archive"
+    }
+  }
+}
