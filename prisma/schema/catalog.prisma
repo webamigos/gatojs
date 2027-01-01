@@ -1,0 +1,109 @@
+model CatalogUnit {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  nameKey        String   @map("name_key")
+  quantityDigits Int      @default(0) @map("quantity_digits")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products     Product[]
+  settings     CatalogSettings[]
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@unique([organizationId, nameKey])
+  @@map("catalog_units")
+}
+
+model TaxRate {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  percent        Decimal   @db.Decimal(5, 2)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz
+  archivedById   String?   @map("archived_by_id") @db.Uuid
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  products     Product[]
+  settings     CatalogSettings[]
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@index([organizationId])
+  @@map("catalog_tax_rates")
+}
+
+model CatalogSettings {
+  id                      String   @id @default(uuid(7)) @db.Uuid
+  organizationId          String   @unique @map("organization_id") @db.Uuid
+  currency                String
+  defaultMinMarginPercent Decimal? @map("default_min_margin_percent") @db.Decimal(5, 2)
+  defaultTaxRateId        String?  @map("default_tax_rate_id") @db.Uuid
+  defaultUnitId           String?  @map("default_unit_id") @db.Uuid
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  defaultTaxRate TaxRate?     @relation(fields: [defaultTaxRateId], references: [id], onDelete: SetNull)
+  defaultUnit    CatalogUnit? @relation(fields: [defaultUnitId], references: [id], onDelete: SetNull)
+
+  @@index([defaultTaxRateId])
+  @@index([defaultUnitId])
+  @@map("catalog_settings")
+}
+
+model Product {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  description    String?
+  unitId         String    @map("unit_id") @db.Uuid
+  taxRateId      String    @map("tax_rate_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz
+  archivedById   String?   @map("archived_by_id") @db.Uuid
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  unit         CatalogUnit      @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  taxRate      TaxRate          @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+  variants     ProductVariant[]
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@index([organizationId, name])
+  @@index([unitId])
+  @@index([taxRateId])
+  @@map("catalog_products")
+}
+
+model ProductVariant {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  productId      String    @map("product_id") @db.Uuid
+  code           String
+  codeKey        String    @map("code_key")
+  name           String?
+  position       Int
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz
+  archivedById   String?   @map("archived_by_id") @db.Uuid
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@unique([organizationId, codeKey])
+  @@index([productId, position])
+  @@map("catalog_product_variants")
+}

@@ -43,6 +43,7 @@ const shareLinksWhenInstalled = isInstalled("share-links")
   ? ["share-links"]
   : [];
 const contactsWhenInstalled = isInstalled("contacts") ? ["contacts"] : [];
+const catalogWhenInstalled = isInstalled("catalog") ? ["catalog"] : [];
 const webhooksWhenInstalled = isInstalled("webhooks") ? ["webhooks"] : [];
 const workflowsWhenInstalled = isInstalled("workflows") ? ["workflows"] : [];
 
@@ -62,6 +63,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "devtools",
         "organizations",
         "users",
+        ...catalogWhenInstalled,
         ...chartsWhenInstalled,
         ...contactsWhenInstalled,
         "encryption",
@@ -90,6 +92,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "devtools",
         "organizations",
         "users",
+        ...catalogWhenInstalled,
         ...chartsWhenInstalled,
         ...contactsWhenInstalled,
         "encryption",
@@ -118,6 +121,7 @@ describe.skipIf(!hasGatoModules || !hasOptionalModules)(
         "devtools",
         "organizations",
         "users",
+        ...catalogWhenInstalled,
         ...chartsWhenInstalled,
         ...contactsWhenInstalled,
         ...featureFlagsWithMessages,

@@ -107,6 +107,53 @@
       },
       "files": {}
     },
+    "catalog": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "catalog",
+        "version": "0.1.0",
+        "description": "Products with variants, units and tax rates of an organization",
+        "requires": [],
+        "requiresCore": ">=0.129.0",
+        "files": [
+          "prisma/schema/catalog.prisma",
+          "src/app/[locale]/(app)/catalog/**",
+          "src/features/catalog/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "Organization",
+            "field": "catalogUnits CatalogUnit[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogTaxRates TaxRate[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogSettings CatalogSettings?"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogProducts Product[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogProductVariants ProductVariant[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "charts": {
       "version": "0.3.0",
       "manifest": {
