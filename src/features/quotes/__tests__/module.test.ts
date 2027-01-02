@@ -54,7 +54,7 @@ describe("the quotes module", () => {
     });
   });
 
-  it("lets a member write quotes and not change the settings", () => {
+  it("lets a member write quotes, and not approve them or change the settings", () => {
     expect(quotesModule.permissions).toEqual({
       "quotes.view": {
         defaultRoles: ["owner", "admin", "member"],
@@ -63,6 +63,10 @@ describe("the quotes module", () => {
       "quotes.edit": {
         defaultRoles: ["owner", "admin", "member"],
         labelKey: "permission-edit",
+      },
+      "quotes.approve": {
+        defaultRoles: ["owner", "admin"],
+        labelKey: "permission-approve",
       },
       "quotes.manage": {
         defaultRoles: ["owner", "admin"],
@@ -75,6 +79,7 @@ describe("the quotes module", () => {
     expect(quotesModule.commands).toEqual([
       "quotes.create-quote",
       "quotes.update-draft",
+      "quotes.change-status",
       "quotes.archive-quote",
       "quotes.restore-quote",
       "quotes.update-settings",
@@ -95,6 +100,7 @@ describe("the quotes module", () => {
       "quotes.draft-updated",
       "quotes.restored",
       "quotes.settings-changed",
+      "quotes.status-changed",
     ]);
   });
 
@@ -117,6 +123,9 @@ describe("the events of quotes", () => {
     unitPrice: "100",
     internalNote: "SECRET-NOTE",
     maxDiscountPercent: "10",
+    reason: "SECRET-REASON",
+    cost: "50",
+    marginPercent: "19.39",
   };
   const version = {
     quoteId: "quote-1",
@@ -128,6 +137,20 @@ describe("the events of quotes", () => {
   it.each([
     ["quotes.created", version],
     ["quotes.draft-updated", version],
+    [
+      "quotes.status-changed",
+      {
+        workflow: "quotes.version",
+        recordId: "version-1",
+        statusChangeId: "change-1",
+        transition: "return",
+        from: "pending_approval",
+        to: "draft",
+        quoteId: "quote-1",
+        number: "Q/1/2027",
+        versionNumber: 1,
+      },
+    ],
     ["quotes.archived", { recordId: "quote-1" }],
     ["quotes.restored", { recordId: "quote-1" }],
     ["quotes.settings-changed", { changedFields: ["approvalsOn"] }],
@@ -157,6 +180,12 @@ describe("the texts of quotes", () => {
           "not-a-draft": "This version can no longer be changed",
           "amount-too-large":
             "The amount is too large. Check the price and the quantity",
+          "approval-needed": "This quote needs an approval",
+          "approval-not-needed": "This quote does not need an approval",
+          "own-approval": "You cannot approve your own quote",
+          "not-author": "Only the author of the quote can do this",
+          "prices-changed":
+            "Prices have changed since you saved. Check the amounts",
         },
       },
     ],
@@ -168,6 +197,12 @@ describe("the texts of quotes", () => {
         errors: {
           "not-a-draft": "Tej wersji nie można już zmienić",
           "amount-too-large": "Kwota jest za duża. Sprawdź cenę i ilość",
+          "approval-needed": "Ta oferta wymaga akceptacji",
+          "approval-not-needed": "Ta oferta nie wymaga akceptacji",
+          "own-approval": "Nie możesz zaakceptować własnej oferty",
+          "not-author": "Może to zrobić tylko autor oferty",
+          "prices-changed":
+            "Ceny zmieniły się od ostatniego zapisu. Sprawdź kwoty",
         },
       },
     ],

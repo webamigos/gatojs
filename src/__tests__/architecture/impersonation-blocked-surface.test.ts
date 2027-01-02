@@ -274,6 +274,10 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data of the organization, not account control",
   ],
   [
+    "quotes.change-status",
+    "business data; approving a version is blocked by the engine of workflows",
+  ],
+  [
     "quotes.create-quote",
     "business data of the organization, not account control",
   ],

@@ -18,12 +18,15 @@ vi.mock(
 
 import { prisma } from "@/shared/lib/prisma";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
+import { changeStatusCommand } from "../services/commands/change-status-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { updateSettingsCommand } from "../services/commands/update-settings-command";
+import { getMarginsQuery } from "../services/queries/get-margins-query";
 import { getQuoteQuery } from "../services/queries/get-quote-query";
 import { getSettingsQuery } from "../services/queries/get-settings-query";
+import { getStatusChangesQuery } from "../services/queries/get-status-changes-query";
 import { listQuotesQuery } from "../services/queries/list-quotes-query";
 import {
   createQuotesWorld,
@@ -62,6 +65,16 @@ describe("the quotes turned off", () => {
           version: SAVED_VERSION,
         }),
     ],
+    [
+      "changeStatus",
+      () =>
+        changeStatusCommand({
+          recordId: quote.versionId,
+          transition: "submit",
+          from: "draft",
+          version: SAVED_VERSION,
+        }),
+    ],
     ["archiveQuote", () => archiveQuoteCommand({ recordId: quote.id })],
     ["restoreQuote", () => restoreQuoteCommand({ recordId: quote.id })],
     [
@@ -87,5 +100,11 @@ describe("the quotes turned off", () => {
     await expect(listQuotesQuery({})).rejects.toMatchObject(PAGE_NOT_FOUND);
     await expect(getQuoteQuery(quote.id)).rejects.toMatchObject(PAGE_NOT_FOUND);
     await expect(getSettingsQuery()).rejects.toMatchObject(PAGE_NOT_FOUND);
+    await expect(getMarginsQuery(quote.id)).rejects.toMatchObject(
+      PAGE_NOT_FOUND,
+    );
+    await expect(getStatusChangesQuery(quote.id)).rejects.toMatchObject(
+      PAGE_NOT_FOUND,
+    );
   });
 });

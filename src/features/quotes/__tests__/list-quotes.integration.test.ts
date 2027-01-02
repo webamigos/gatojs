@@ -181,6 +181,23 @@ describe("the list of quotes", () => {
   });
 });
 
+describe("quotes with the same day", () => {
+  it.each([
+    {},
+    { sortBy: "createdAt", sortDir: "asc" },
+    { sortBy: "validUntil", sortDir: "asc" },
+    { sortBy: "validUntil", sortDir: "desc" },
+  ])("stand in one order for %j", async (input) => {
+    for (const place of [2, 3, 1]) {
+      await seedQuote(world.orgA, world.own, `Q/${place}/2027`, {
+        quote: { id: `0190a000-0000-7000-8000-00000000000${place}` },
+      });
+    }
+
+    expect(await numbers(input)).toEqual(["Q/3/2027", "Q/2/2027", "Q/1/2027"]);
+  });
+});
+
 describe("the quotes that end within 7 days", () => {
   async function seedDay(day: string, status = "sent"): Promise<void> {
     await seedQuote(world.orgA, world.own, `${status} ${day}`, {

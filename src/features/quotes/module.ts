@@ -24,6 +24,10 @@ export default defineModule({
       defaultRoles: ["owner", "admin", "member"],
       labelKey: "permission-edit",
     },
+    "quotes.approve": {
+      defaultRoles: ["owner", "admin"],
+      labelKey: "permission-approve",
+    },
     "quotes.manage": {
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-manage",
@@ -32,6 +36,7 @@ export default defineModule({
   commands: [
     "quotes.create-quote",
     "quotes.update-draft",
+    "quotes.change-status",
     "quotes.archive-quote",
     "quotes.restore-quote",
     "quotes.update-settings",

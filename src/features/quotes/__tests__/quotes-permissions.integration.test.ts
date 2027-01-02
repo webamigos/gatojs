@@ -38,13 +38,16 @@ vi.mock(
 
 import { prisma } from "@/shared/lib/prisma";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
+import { changeStatusCommand } from "../services/commands/change-status-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { findCompanyOptionQuery } from "../services/queries/find-company-option-query";
 import { getFormChoicesQuery } from "../services/queries/get-form-choices-query";
+import { getMarginsQuery } from "../services/queries/get-margins-query";
 import { getQuoteQuery } from "../services/queries/get-quote-query";
 import { getSettingsQuery } from "../services/queries/get-settings-query";
+import { getStatusChangesQuery } from "../services/queries/get-status-changes-query";
 import { listQuotesQuery } from "../services/queries/list-quotes-query";
 import { listSalespeopleQuery } from "../services/queries/list-salespeople-query";
 import { previewTotalsQuery } from "../services/queries/preview-totals-query";
@@ -77,6 +80,15 @@ function change(versionId: string, ownerId: string) {
   });
 }
 
+function submit(recordId: string) {
+  return changeStatusCommand({
+    recordId,
+    transition: "submit",
+    from: "draft",
+    version: SAVED_VERSION,
+  });
+}
+
 function preview() {
   const { companyId, currency, items } = quoteInput(world.own);
   return previewTotalsQuery({ companyId, currency, items });
@@ -85,6 +97,8 @@ function preview() {
 const queries: [string, () => Promise<unknown>][] = [
   ["listQuotes", () => listQuotesQuery({})],
   ["getQuote", () => getQuoteQuery(ofMarek.id)],
+  ["getMargins", () => getMarginsQuery(ofMarek.id)],
+  ["getStatusChanges", () => getStatusChangesQuery(ofMarek.id)],
   ["previewTotals", preview],
   ["getFormChoices", getFormChoicesQuery],
   ["listSalespeople", listSalespeopleQuery],
@@ -94,10 +108,16 @@ const queries: [string, () => Promise<unknown>][] = [
 
 beforeEach(async () => {
   world = await createQuotesWorld();
+  const untaxed = {
+    version: { net: "70", tax: "0", gross: "70" },
+    items: [{ taxRateName: "Exempt", taxPercent: "0" }],
+  };
   ofMarek = await seedQuote(world.orgA, world.own, "Q/1/2026", {
+    ...untaxed,
     quote: { ownerId: world.marek.id, personId: world.own.anna },
   });
   ofOlga = await seedQuote(world.orgA, world.own, "Q/2/2026", {
+    ...untaxed,
     quote: { ownerId: world.olga.id },
   });
   await signInAs(world.marek, world.orgA);
@@ -117,6 +137,7 @@ describe("a member without rights to quotes", () => {
 
     expect(await createQuoteCommand(quoteInput(world.own))).toEqual(DENIED);
     expect(await change(ofMarek.versionId, world.marek.id)).toEqual(DENIED);
+    expect(await submit(ofMarek.versionId)).toEqual(DENIED);
     expect(await archiveQuoteCommand({ recordId: ofMarek.id })).toEqual(DENIED);
     expect(await restoreQuoteCommand({ recordId: ofMarek.id })).toEqual(DENIED);
     expect(await storedQuotes()).toEqual(before);
@@ -148,11 +169,19 @@ describe("a role that may only see quotes", () => {
     });
   });
 
+  it("is offered no change of a status and sees no margin", async () => {
+    expect(await getStatusChangesQuery(ofMarek.id)).toEqual([]);
+    await expect(getMarginsQuery(ofMarek.id)).rejects.toMatchObject(
+      PAGE_NOT_FOUND,
+    );
+  });
+
   it("cannot write one or read the settings", async () => {
     const before = await storedQuotes();
 
     expect(await createQuoteCommand(quoteInput(world.own))).toEqual(DENIED);
     expect(await change(ofMarek.versionId, world.marek.id)).toEqual(DENIED);
+    expect(await submit(ofMarek.versionId)).toEqual(DENIED);
     expect(await archiveQuoteCommand({ recordId: ofMarek.id })).toEqual(DENIED);
     await expect(getSettingsQuery()).rejects.toMatchObject(PAGE_NOT_FOUND);
     expect(await storedQuotes()).toEqual(before);
@@ -176,6 +205,19 @@ describe("a role that may write quotes and not see all of them", () => {
         ({ id }) => id === ofOlga.versionId,
       ),
     ).toEqual([untouched]);
+  });
+
+  it("submits only an own quote", async () => {
+    expect(await submit(ofOlga.versionId)).toEqual(NOT_FOUND);
+    expect(await submit(ofMarek.versionId)).toMatchObject({ success: true });
+    expect(
+      (await storedQuotes()).versions.map(({ id, status }) => [id, status]),
+    ).toEqual(
+      expect.arrayContaining([
+        [ofOlga.versionId, "draft"],
+        [ofMarek.versionId, "pending_approval"],
+      ]),
+    );
   });
 
   it("archives and restores only an own quote", async () => {

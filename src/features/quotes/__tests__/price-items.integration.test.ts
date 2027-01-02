@@ -29,6 +29,8 @@ import {
   archiveCompany,
   createQuotesWorld,
   NOW,
+  seedPriceList,
+  seedProduct,
   signInAs,
   typedItem,
   UNKNOWN_ID,
@@ -148,6 +150,25 @@ describe("the items of a quote with their prices", () => {
       { hasNeedlessPrice: false, unitPrice: null, listPrice: null },
     ]);
   });
+
+  it.each(["", null])(
+    "have no description when the one of the product is %j",
+    async (description) => {
+      const { variantIds } = await seedProduct(
+        world.orgA,
+        world.inA,
+        "Plain",
+        [{ code: "P1" }],
+        { description },
+      );
+      const [plain = ""] = variantIds;
+      await seedPriceList(world.orgA, "Plain", { prices: [[plain, "0", "5"]] });
+
+      expect(await price({ items: [line(plain)] })).toMatchObject([
+        { variantId: plain, description: null, unitPrice: "5" },
+      ]);
+    },
+  );
 
   it("are for an archived company only when it is allowed", async () => {
     await archiveCompany(world.own.northwind);

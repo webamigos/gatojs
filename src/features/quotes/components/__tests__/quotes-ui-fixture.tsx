@@ -11,7 +11,10 @@ import userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import coreEnglish from "@/app/messages/en.json";
 import corePolish from "@/app/messages/pl.json";
+import workflowsEnglish from "@/features/workflows/i18n/en.json";
+import workflowsPolish from "@/features/workflows/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
+import type { StatusTransition } from "@/features/workflows/contracts/transition.schemas";
 import type { OperationResult } from "@/shared/types/common";
 import { TestIntlProvider } from "@/test/intl";
 import english from "../../i18n/en.json";
@@ -26,8 +29,8 @@ type Command<T> = (
 ) => Promise<OperationResult<T>>;
 
 export const MESSAGES = {
-  en: { ...coreEnglish, quotes: english },
-  pl: { ...corePolish, quotes: polish },
+  en: { ...coreEnglish, quotes: english, workflows: workflowsEnglish },
+  pl: { ...corePolish, quotes: polish, workflows: workflowsPolish },
 };
 
 export const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000000a";
@@ -67,6 +70,7 @@ export const toast = { success: vi.fn(), error: vi.fn() };
 export const commands = {
   createQuote: vi.fn<Command<{ id: string }>>(),
   updateDraft: vi.fn<Command<void>>(),
+  changeStatus: vi.fn<Command<StatusTransition>>(),
   archiveQuote: vi.fn<Command<{ recordId: string }>>(),
   restoreQuote: vi.fn<Command<{ recordId: string }>>(),
   updateSettings: vi.fn<Command<void>>(),
@@ -75,6 +79,7 @@ export const commands = {
 export const commandFiles = {
   createQuote: { createQuoteCommand: commands.createQuote },
   updateDraft: { updateDraftCommand: commands.updateDraft },
+  changeStatus: { changeStatusCommand: commands.changeStatus },
   archiveQuote: { archiveQuoteCommand: commands.archiveQuote },
   restoreQuote: { restoreQuoteCommand: commands.restoreQuote },
   updateSettings: { updateSettingsCommand: commands.updateSettings },
