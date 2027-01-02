@@ -1,6 +1,6 @@
 # Dashboard with widgets: spec
 
-Date: 2027-01-02 · Status: draft
+Date: 2027-01-02 · Status: accepted by the owner on 2027-01-02
 
 The dashboard is the first page after sign-in and it is almost empty. A module can add a section to it, but everyone with the same role sees the same sections in the same order. A salesperson wants their follow-ups on top, an owner wants revenue, and nobody can arrange that today without code.
 
@@ -119,6 +119,8 @@ A widget that arrives with a new module does not enter a saved layout by itself.
 
 "Restore the default" removes the own layout.
 
+Decided by: the owner, 2027-01-02, as recommended
+
 ### D7. How does a person arrange it?
 
 A button "Customize" opens the editing mode: add, remove, size, settings, order. Nothing is saved until "Save".
@@ -132,6 +134,8 @@ Ordering: buttons "Move earlier" and "Move later" on every device, and dragging 
 
 Recommendation: (a). The buttons are needed anyway for the keyboard, a screen reader and a phone. The known library has had no release for two years and its successor is before 1.0.
 
+Decided by: the owner, 2027-01-02, as recommended
+
 ### D8. Who changes the defaults?
 
 A new permission `dashboard.manage-defaults`, by default for the owner and the admin. The screen is in the settings of the organization: a default for everyone and for each role, with a preview of which widgets that role may see.
@@ -144,6 +148,8 @@ A change of a default is organization data, so it asks for confirmation in servi
 - (b) a builder: source, filters, kind of chart.
 
 Recommendation: (a) for 1.0. A builder needs a description of all data with access to every field, and that is a product of its own. Settings cover the common need: the same widget for another period. A developer, or an AI agent with the skill `gato-new-module`, adds a widget in a project with one file. (b) can come later without changing D2, as one more widget.
+
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D10. States of a widget
 
@@ -182,7 +188,4 @@ Every phase has tests for: another organization, a person without the permission
 
 ## Open questions
 
-1. [open] **Only widgets from code at the start, without a builder (D9)?** Recommendation: yes. A builder is the largest part of the work and the hardest to keep safe.
-2. [open] **May an admin pin a widget so that a person cannot remove it (D6)?** Recommendation: yes. A company can keep one important number or notice in front of everyone.
-3. [open] **Is one dashboard per person and organization enough?** Recommendation: yes. Several dashboards with tabs can be added later; the table gets a name.
-4. [open] **Ordering with buttons and simple dragging, without a library (D7)?** Recommendation: yes. It works on a phone and with a keyboard from the first day.
+None. The owner accepted the four recommendations on 2027-01-02: only widgets from code, without a builder (D9), an admin may pin a widget (D6), one dashboard per person and organization (D6), and ordering with buttons and simple dragging, without a library (D7).
