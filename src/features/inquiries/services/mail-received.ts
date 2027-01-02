@@ -44,6 +44,9 @@ export async function mailConfirmation(event: Received): Promise<void> {
     return;
   }
   const { email, form, organization } = inquiry;
+  if (email === null) {
+    return;
+  }
   if (!(await claimConfirmation({ organizationId, inquiryId, email }))) {
     return;
   }

@@ -7,10 +7,12 @@ import {
 type SavedEvent =
   | EventOf<"inquiries.form-changed">
   | EventOf<"inquiries.assigned">
-  | EventOf<"inquiries.note-saved">;
+  | EventOf<"inquiries.note-saved">
+  | EventOf<"inquiries.contact-linked">
+  | EventOf<"inquiries.settings-changed">;
 
 interface Saved {
-  entityType: "inquiries.form" | "inquiries.inquiry";
+  entityType: "inquiries.form" | "inquiries.inquiry" | "inquiries.settings";
   entityId: string;
   newData?: unknown;
 }
@@ -61,6 +63,33 @@ export const subscribers = defineSubscribers({
         entityType: "inquiries.inquiry",
         entityId: event.payload.inquiryId,
       }),
+  },
+  "inquiries.contact-linked": {
+    id: "inquiries.audit-contact-linked",
+    run: (event) => {
+      const { inquiryId, personId, companyId } = event.payload;
+      return auditSaved(event, {
+        entityType: "inquiries.inquiry",
+        entityId: inquiryId,
+        newData: { personId, companyId },
+      });
+    },
+  },
+  "inquiries.settings-changed": {
+    id: "inquiries.audit-settings-changed",
+    run: (event) =>
+      auditSaved(event, {
+        entityType: "inquiries.settings",
+        entityId: event.organizationId,
+        newData: { keepMonths: event.payload.keepMonths },
+      }),
+  },
+  "contacts.person-erased": {
+    id: "inquiries.forget-person",
+    run: async ({ organizationId, payload: { personId } }) => {
+      const { forgetPerson } = await import("./services/forget-person");
+      await forgetPerson({ organizationId, personId });
+    },
   },
   // WHY: loaded late, because the mails read the address of the app from @/env, which imports the
   // registry back.

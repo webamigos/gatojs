@@ -2,7 +2,7 @@ import { defineModule } from "@/shared/lib/modules/define-module";
 
 export default defineModule({
   key: "inquiries",
-  requires: ["workflows"],
+  requires: ["contacts", "workflows"],
   nav: [
     {
       id: "inquiries.inquiries",
@@ -38,10 +38,18 @@ export default defineModule({
     "inquiries.change-status",
     "inquiries.assign",
     "inquiries.save-note",
+    "inquiries.link-contact",
+    "inquiries.create-contact",
+    "inquiries.update-settings",
   ],
   auditActions: [
     { action: "inquiries.form-changed", labelKey: "audit-form-changed" },
     { action: "inquiries.assigned", labelKey: "audit-assigned" },
     { action: "inquiries.note-saved", labelKey: "audit-note-saved" },
+    { action: "inquiries.contact-linked", labelKey: "audit-contact-linked" },
+    {
+      action: "inquiries.settings-changed",
+      labelKey: "audit-settings-changed",
+    },
   ],
 });

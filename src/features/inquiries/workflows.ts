@@ -8,7 +8,7 @@ export const workflows = defineWorkflows([
     labelKey: "workflow-inquiry",
     event: "inquiries.status-changed",
     describe: (inquiry) => ({
-      label: senderName(inquiry),
+      label: senderName(inquiry) ?? "–",
       href: `/inquiries/${inquiry.id}`,
     }),
   }),

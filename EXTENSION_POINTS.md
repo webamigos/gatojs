@@ -83,6 +83,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `auth.sign-up.footer` | auth | experimental | Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `auth.sign-up.header` | auth | experimental | Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `contacts.company.sections` | contacts | experimental | Server sections on the page of a company, rendered with the company id, for example its quotes |
+| `contacts.customer.actions` | contacts | experimental | Links to what can be made for a company or a person, for example a quote, rendered with their ids on a record linked to them |
 | `contacts.person.sections` | contacts | experimental | Server sections on the page of a person, rendered with the person id |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
 | `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |
@@ -154,9 +155,11 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `contacts.person-updated` | contacts | experimental | A person was changed, with the names of the changed fields and without their values |  |
 | `feature-flags.changed` | feature-flags | experimental | An admin changed the saved value of a flag, for the whole app or for one organization, or removed the values of a flag that left the code |  |
 | `inquiries.assigned` | inquiries | experimental | An inquiry got a person in charge, or nobody is in charge now |  |
+| `inquiries.contact-linked` | inquiries | experimental | An inquiry got a person from contacts, with the ids and without personal data |  |
 | `inquiries.form-changed` | inquiries | experimental | A form was added, changed, closed or opened, or got a new address |  |
 | `inquiries.note-saved` | inquiries | experimental | The note of an inquiry changed, without its text |  |
 | `inquiries.received` | inquiries | experimental | Somebody sent an inquiry, with its id and the id of the form, and without personal data |  |
+| `inquiries.settings-changed` | inquiries | experimental | The time after which finished inquiries are deleted changed |  |
 | `inquiries.status-changed` | inquiries | experimental | The status of an inquiry changed |  |
 | `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |  |
 | `mcp.connected` | mcp | experimental | A member allowed an AI app to act for them in the organization |  |
@@ -262,10 +265,13 @@ Add `before` hooks from `command-hooks.ts`.
 | `inquiries.change-form-address` | inquiries | experimental | Give a form a new address, so that the old one stops working |
 | `inquiries.change-status` | inquiries | experimental | Change the status of an inquiry |
 | `inquiries.close-form` | inquiries | experimental | Close a form, so that nobody can send an inquiry through it |
+| `inquiries.create-contact` | inquiries | experimental | Add the sender of an inquiry to contacts, also with a company |
 | `inquiries.create-form` | inquiries | experimental | Add a public form |
+| `inquiries.link-contact` | inquiries | experimental | Link an inquiry to a person from contacts |
 | `inquiries.open-form` | inquiries | experimental | Open a closed form again |
 | `inquiries.save-note` | inquiries | experimental | Save the note of an inquiry that nobody changed in the meantime |
 | `inquiries.update-form` | inquiries | experimental | Change a form that nobody changed in the meantime |
+| `inquiries.update-settings` | inquiries | experimental | Change after how many months a finished inquiry is deleted |
 | `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
 | `jobs.run-now` | jobs | stable | Enqueue a schedule's job now from the admin page, an organization schedule for the active organization only; global admins only, audited |
 | `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |
@@ -366,6 +372,7 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `audit-logs.prune` | audit-logs | stable | Deletes an organization's audit log entries older than the configured number of days |
 | `audit-logs.prune-accounts` | audit-logs | stable | Deletes account audit rows older than the configured number of days |
 | `audit-logs.prune-dispatch` | audit-logs | stable | Enqueues audit-logs.prune for each organization and audit-logs.prune-accounts once, with the configured retention |
+| `inquiries.prune` | inquiries | experimental | Deletes finished inquiries after the time set by the organization, and spam after 30 days, with their history |
 | `jobs.organization-schedules-tick` | jobs | stable | Every minute, enqueues the organization schedules that are due; runs one at a time |
 | `jobs.outbox-prune` | jobs | stable | Deletes outbox rows dispatched more than 7 days ago, in batches; pending rows are kept |
 | `jobs.purge-organization` | jobs | stable | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
@@ -388,6 +395,7 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `audit-logs.prune-daily` | audit-logs | stable | Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default |
+| `inquiries.prune-daily` | inquiries | experimental | Runs inquiries.prune at 4:45 every day in the organization's timezone, on by default |
 | `jobs.organization-schedules-tick-minutely` | jobs | stable | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
 | `jobs.outbox-prune-daily` | jobs | stable | Runs jobs.outbox-prune every day at 04:15, enabled by default |
 | `quotes.expire-versions-daily` | quotes | experimental | Runs quotes.expire-versions at 4:30 every day in the organization's timezone, on by default |

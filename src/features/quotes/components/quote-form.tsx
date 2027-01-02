@@ -13,7 +13,11 @@ import { RecordChangedNotice } from "@/shared/components/record-changed-notice";
 import { useReloadedRecord } from "@/shared/hooks/use-reloaded-record";
 import type { SelectOption } from "@/shared/lib/options/select-option";
 import { MAX_ITEMS, type QuoteInput } from "../contracts/quote.schemas";
-import type { FormChoices, QuoteDetails } from "../contracts/quote.types";
+import type {
+  FormChoices,
+  NewCustomer,
+  QuoteDetails,
+} from "../contracts/quote.types";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { DiscountForAll } from "./discount-for-all";
@@ -38,6 +42,7 @@ interface QuoteFormProps {
   quote?: QuoteDetails;
   choices: FormChoices;
   owners: readonly SelectOption[];
+  customer?: NewCustomer | null;
 }
 
 interface OpenedFormProps extends QuoteFormProps {
@@ -78,6 +83,7 @@ function OpenedForm({
   quote,
   choices,
   owners,
+  customer = null,
   onReload,
   isReloading,
 }: OpenedFormProps) {
@@ -88,7 +94,9 @@ function OpenedForm({
   const [refusals, setRefusals] = useState(0);
   const [isSaved, setIsSaved] = useState(false);
   const form = useForm<QuoteFormValues>({
-    defaultValues: quote ? savedQuoteValues(quote) : newQuoteValues(choices),
+    defaultValues: quote
+      ? savedQuoteValues(quote)
+      : newQuoteValues(choices, customer),
   });
   const { control, formState, getValues, register, setValue } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
@@ -189,6 +197,7 @@ function OpenedForm({
           <QuoteHeaderFields
             form={form}
             quote={quote}
+            customer={quote ?? customer}
             owners={owners}
             buyerKind={buyerKind}
             companyId={companyId}

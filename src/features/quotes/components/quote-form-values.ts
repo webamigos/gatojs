@@ -7,6 +7,7 @@ import {
 } from "../contracts/quote.schemas";
 import type {
   FormChoices,
+  NewCustomer,
   PreviewItem,
   QuoteDetails,
 } from "../contracts/quote.types";
@@ -61,15 +62,15 @@ export function newItem(
   return { ...EMPTY_ITEM, kind, taxRateId };
 }
 
-export function newQuoteValues({
-  ownerId,
-  currency,
-  validUntil,
-}: FormChoices): QuoteFormValues {
+export function newQuoteValues(
+  { ownerId, currency, validUntil }: FormChoices,
+  customer: NewCustomer | null = null,
+): QuoteFormValues {
+  const isPrivate = customer !== null && customer.company === null;
   return {
-    buyerKind: "company",
-    companyId: null,
-    personId: null,
+    buyerKind: isPrivate ? "person" : "company",
+    companyId: customer?.company?.id ?? null,
+    personId: customer?.person?.id ?? null,
     ownerId,
     currency,
     validUntil,

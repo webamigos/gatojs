@@ -1,4 +1,4 @@
-import { useLocale, type useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef, Row } from "@/components/ui/data-table";
 import { Link } from "@/i18n/routing";
 import { LG_COLUMN } from "@/shared/components/list/list-columns";
@@ -8,13 +8,14 @@ import type { InquiryRow } from "../contracts/inquiry.types";
 import { StatusBadge } from "./status-badge";
 
 function SenderCell({ row }: { row: Row<InquiryRow> }) {
+  const t = useTranslations("inquiries");
   const { id, sender } = row.original;
   return (
     <Link
       href={`/inquiries/${id}`}
       className="line-clamp-2 max-w-72 min-w-32 font-medium whitespace-normal wrap-anywhere underline-offset-4 hover:underline"
     >
-      {sender}
+      {sender ?? t("sender-erased")}
     </Link>
   );
 }

@@ -140,3 +140,8 @@ export interface FormChoices {
   taxRateId: string | null;
   taxRates: SelectOption[];
 }
+
+export interface NewCustomer {
+  company: { id: string; name: string } | null;
+  person: { id: string; name: string } | null;
+}
