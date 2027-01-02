@@ -61,6 +61,15 @@ async function fill(
       },
     });
     await prisma.quoteSettings.create({ data: { organizationId } });
+    await prisma.shareLink.create({
+      data: {
+        organizationId,
+        target: "quotes.version",
+        targetId: accepted.versionId,
+        tokenHash: "hash-of-a-link",
+        expiresAt: new Date("2027-06-18T22:00:00.000Z"),
+      },
+    });
   });
   return draft.id;
 }
@@ -93,8 +102,10 @@ describe("the tables of quotes", () => {
       items: [],
       answers: [],
       settings: [],
+      links: [],
     });
     expect(ofB.quotes).toHaveLength(3);
+    expect(ofB.links).toHaveLength(1);
     expect(await storedQuotes(world.orgB)).toEqual(ofB);
   });
 

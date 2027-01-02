@@ -11,6 +11,8 @@ import userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import coreEnglish from "@/app/messages/en.json";
 import corePolish from "@/app/messages/pl.json";
+import shareLinksEnglish from "@/features/share-links/i18n/en.json";
+import shareLinksPolish from "@/features/share-links/i18n/pl.json";
 import workflowsEnglish from "@/features/workflows/i18n/en.json";
 import workflowsPolish from "@/features/workflows/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
@@ -29,8 +31,18 @@ type Command<T> = (
 ) => Promise<OperationResult<T>>;
 
 export const MESSAGES = {
-  en: { ...coreEnglish, quotes: english, workflows: workflowsEnglish },
-  pl: { ...corePolish, quotes: polish, workflows: workflowsPolish },
+  en: {
+    ...coreEnglish,
+    quotes: english,
+    "share-links": shareLinksEnglish,
+    workflows: workflowsEnglish,
+  },
+  pl: {
+    ...corePolish,
+    quotes: polish,
+    "share-links": shareLinksPolish,
+    workflows: workflowsPolish,
+  },
 };
 
 export const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000000a";
@@ -71,6 +83,9 @@ export const commands = {
   createQuote: vi.fn<Command<{ id: string }>>(),
   updateDraft: vi.fn<Command<void>>(),
   changeStatus: vi.fn<Command<StatusTransition>>(),
+  sendQuote: vi.fn<Command<{ url: string }>>(),
+  createLink: vi.fn<Command<{ url: string }>>(),
+  closeLinks: vi.fn<Command<{ closed: number }>>(),
   archiveQuote: vi.fn<Command<{ recordId: string }>>(),
   restoreQuote: vi.fn<Command<{ recordId: string }>>(),
   updateSettings: vi.fn<Command<void>>(),
@@ -80,6 +95,9 @@ export const commandFiles = {
   createQuote: { createQuoteCommand: commands.createQuote },
   updateDraft: { updateDraftCommand: commands.updateDraft },
   changeStatus: { changeStatusCommand: commands.changeStatus },
+  sendQuote: { sendQuoteCommand: commands.sendQuote },
+  createLink: { createLinkCommand: commands.createLink },
+  closeLinks: { closeLinksCommand: commands.closeLinks },
   archiveQuote: { archiveQuoteCommand: commands.archiveQuote },
   restoreQuote: { restoreQuoteCommand: commands.restoreQuote },
   updateSettings: { updateSettingsCommand: commands.updateSettings },

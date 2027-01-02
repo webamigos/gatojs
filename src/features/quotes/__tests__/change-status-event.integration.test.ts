@@ -26,8 +26,24 @@ vi.mock(
   async () => (await import("./next-fixture")).routingThatRedirects,
 );
 
+const { queue, refusedJobs } = vi.hoisted(() => ({
+  queue: { refuses: "" },
+  refusedJobs: [] as string[],
+}));
+
+vi.mock("@/shared/lib/jobs/enqueue-job", () => ({
+  enqueueJob: async (_origin: unknown, job: string) => {
+    if (job === `probe.${queue.refuses}`) {
+      refusedJobs.push(queue.refuses);
+      throw new Error("the queue refuses the job");
+    }
+  },
+}));
+
 import { moduleSubscribers } from "@/server-registry.generated";
 import { prisma } from "@/shared/lib/prisma";
+import { closeLinksCommand } from "../services/commands/close-links-command";
+import { createLinkCommand } from "../services/commands/create-link-command";
 import {
   aboveTheLimit,
   change,
@@ -46,19 +62,20 @@ import {
   SAVE_FAILED,
   signInAs,
 } from "./quotes-fixture";
+import {
+  NEW_ADDRESS,
+  seedApproved,
+  seedLinkTo,
+  seedSent,
+  send,
+} from "./send-fixture";
 
-const refusedJobs: string[] = [];
-
-const queueThatRefuses = {
-  id: "probe.refuse-status-changed",
-  queued: {
-    job: "probe.refused",
-    payload: () => {
-      refusedJobs.push("quotes.status-changed");
-      throw new Error("the queue refuses the job");
-    },
-  },
-};
+function queued(event: string) {
+  return {
+    id: `probe.queue-${event}`,
+    queued: { job: `probe.${event}`, payload: () => ({}) },
+  };
+}
 
 let world: ApprovalWorld;
 
@@ -66,7 +83,12 @@ beforeAll(() => {
   recordQuoteTraces();
   (moduleSubscribers as unknown as object[]).push({
     module: "probe",
-    value: { "quotes.status-changed": queueThatRefuses },
+    value: {
+      "quotes.status-changed": queued("quotes.status-changed"),
+      "quotes.sent": queued("quotes.sent"),
+      "share-links.created": queued("share-links.created"),
+      "share-links.revoked": queued("share-links.revoked"),
+    },
   });
 });
 
@@ -75,6 +97,7 @@ beforeEach(async () => {
   world = await createApprovalWorld();
   forgetQuoteTraces();
   refusedJobs.length = 0;
+  queue.refuses = "quotes.status-changed";
 });
 
 afterEach(() => {
@@ -120,4 +143,49 @@ describe("a change of a status whose event cannot be queued", () => {
       expect(refusedJobs).toHaveLength(1);
     },
   );
+});
+
+describe("a quote sent while an event cannot be queued", () => {
+  it.each(["quotes.status-changed", "quotes.sent", "share-links.created"])(
+    "stays approved and gets no link: %s",
+    async (event) => {
+      queue.refuses = event;
+      const quote = await seedApproved(world);
+      await signInAs(world.marek, world.orgA);
+
+      await expectNothingMoves(() => send(quote), SAVE_FAILED);
+      expect(refusedJobs).toEqual([event]);
+
+      queue.refuses = "";
+      expect(await send(quote)).toEqual(NEW_ADDRESS);
+    },
+  );
+});
+
+describe("links of a sent quote while an event cannot be queued", () => {
+  it("are not made", async () => {
+    queue.refuses = "share-links.created";
+    const { versionId } = await seedSent(world);
+    await signInAs(world.marek, world.orgA);
+
+    await expectNothingMoves(
+      () => createLinkCommand({ versionId }),
+      SAVE_FAILED,
+    );
+    expect(refusedJobs).toEqual(["share-links.created"]);
+  });
+
+  it("are not closed, none of them", async () => {
+    queue.refuses = "share-links.revoked";
+    const { versionId } = await seedSent(world);
+    await seedLinkTo(world.orgA, versionId);
+    await seedLinkTo(world.orgA, versionId);
+    await signInAs(world.marek, world.orgA);
+
+    await expectNothingMoves(
+      () => closeLinksCommand({ versionId }),
+      SAVE_FAILED,
+    );
+    expect(refusedJobs[0]).toBe("share-links.revoked");
+  });
 });

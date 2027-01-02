@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 vi.mock("@/gato.config", () => ({
   default: {
@@ -9,6 +17,7 @@ vi.mock("@/gato.config", () => ({
         permissions: {
           "quotes.view": ["owner", "admin"],
           "quotes.edit": ["owner", "admin"],
+          "quotes.send": ["owner", "admin"],
         },
       },
     },
@@ -22,6 +31,11 @@ vi.mock("@/gato.config", () => ({
         base: "member",
         label: { en: "Seller", pl: "Handlowiec" },
         permissions: ["quotes.edit", "contacts.view"],
+      },
+      sender: {
+        base: "member",
+        label: { en: "Sender", pl: "Wysyłający" },
+        permissions: ["quotes.send", "contacts.view"],
       },
     },
   },
@@ -39,8 +53,11 @@ vi.mock(
 import { prisma } from "@/shared/lib/prisma";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
 import { changeStatusCommand } from "../services/commands/change-status-command";
+import { closeLinksCommand } from "../services/commands/close-links-command";
+import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
+import { sendQuoteCommand } from "../services/commands/send-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { findCompanyOptionQuery } from "../services/queries/find-company-option-query";
 import { getFormChoicesQuery } from "../services/queries/get-form-choices-query";
@@ -56,6 +73,7 @@ import {
   DENIED,
   giveRole,
   NOT_FOUND,
+  NOW,
   PAGE_NOT_FOUND,
   quoteInput,
   REDIRECT_TO_SIGN_IN,
@@ -67,6 +85,7 @@ import {
   storedQuotes,
   type QuotesWorld,
 } from "./quotes-fixture";
+import { seedLinkTo } from "./send-fixture";
 
 let world: QuotesWorld;
 let ofMarek: { id: string; versionId: string };
@@ -107,6 +126,7 @@ const queries: [string, () => Promise<unknown>][] = [
 ];
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   world = await createQuotesWorld();
   const untaxed = {
     version: { net: "70", tax: "0", gross: "70" },
@@ -121,6 +141,10 @@ beforeEach(async () => {
     quote: { ownerId: world.olga.id },
   });
   await signInAs(world.marek, world.orgA);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 afterAll(async () => {
@@ -237,5 +261,59 @@ describe("a role that may write quotes and not see all of them", () => {
     expect(await restoreQuoteCommand({ recordId: ofMarek.id })).toMatchObject({
       success: true,
     });
+  });
+});
+
+describe("sending a quote and its links", () => {
+  async function seedToSend(number: string, ownerId: string) {
+    const approved = await seedQuote(world.orgA, world.own, `${number}/2026`, {
+      quote: { ownerId },
+      version: { status: "approved" },
+    });
+    const sent = await seedQuote(world.orgA, world.own, `${number}/2027`, {
+      quote: { ownerId },
+      version: { status: "sent", sentAt: SAVED_AT },
+    });
+    await seedLinkTo(world.orgA, sent.versionId);
+    return { approved: approved.versionId, sent: sent.versionId };
+  }
+
+  function attempts({ approved, sent }: { approved: string; sent: string }) {
+    return [
+      () => sendQuoteCommand({ versionId: approved, version: SAVED_VERSION }),
+      () => createLinkCommand({ versionId: sent }),
+      () => closeLinksCommand({ versionId: sent }),
+    ];
+  }
+
+  it.each(["member", "reader", "seller"])(
+    "is denied for the role %s, also for an own quote",
+    async (role) => {
+      await giveRole(world.marek, world.orgA, role);
+      const own = await seedToSend("Q/8", world.marek.id);
+      const before = await storedQuotes();
+
+      for (const attempt of attempts(own)) {
+        expect(await attempt()).toEqual(DENIED);
+      }
+
+      expect(await storedQuotes()).toEqual(before);
+    },
+  );
+
+  it("is allowed only for an own quote for a role that may not see all of them", async () => {
+    await giveRole(world.marek, world.orgA, "sender");
+    const own = await seedToSend("Q/8", world.marek.id);
+    const ofOther = await seedToSend("Q/9", world.olga.id);
+    const before = await storedQuotes();
+
+    for (const attempt of attempts(ofOther)) {
+      expect(await attempt()).toEqual(NOT_FOUND);
+    }
+    expect(await storedQuotes()).toEqual(before);
+
+    for (const attempt of attempts(own)) {
+      expect(await attempt()).toMatchObject({ success: true });
+    }
   });
 });
