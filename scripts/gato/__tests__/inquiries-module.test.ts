@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { checkInquiry } from "@/features/inquiries/inquiry-check";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 
@@ -69,6 +70,19 @@ describe("the inquiries in the repository", () => {
       expect(readText(readme)).toMatch(/^\| `inquiries`\s*\| \S/m);
     },
   );
+
+  it("ship a check that accepts every inquiry", async () => {
+    await expect(
+      checkInquiry({
+        formId: "0190a000-0000-7000-8000-000000000001",
+        email: "anna@example.com",
+        name: null,
+        phone: null,
+        company: null,
+        message: "Ten desks",
+      }),
+    ).resolves.toBe("accept");
+  });
 
   it("leave the check of a project alone in an update", () => {
     expect(readJson("gato/gato.json").seedFiles).toContain(

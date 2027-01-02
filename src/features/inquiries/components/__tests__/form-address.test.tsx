@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormAddress } from "../form-address";
@@ -47,6 +47,18 @@ describe("the address of a form", () => {
   });
 });
 
+it("the address is selected as a whole when it gets the focus", () => {
+  show();
+  const field = screen.getByRole<HTMLInputElement>("textbox");
+  field.setSelectionRange(0, 0);
+
+  act(() => field.focus());
+
+  expect(
+    field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0),
+  ).toBe(FORM_URL);
+});
+
 describe("the button that copies the address", () => {
   it("copies the exact address and says so", async () => {
     const user = show();
@@ -77,6 +89,26 @@ describe("the button that copies the address", () => {
       expect(screen.getByRole("status")).toHaveTextContent(COPIED),
     );
     expect(screen.queryByText(NOT_COPIED)).toBeNull();
+  });
+
+  it("takes the old message away before the browser answers the next click", async () => {
+    const user = show();
+    const answer = Promise.withResolvers<void>();
+    vi.spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValueOnce(new Error("denied"))
+      .mockReturnValueOnce(answer.promise);
+    await user.click(button(/^Copy/));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(NOT_COPIED),
+    );
+
+    await user.click(button(/^Copy/));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    answer.resolve();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(COPIED),
+    );
   });
 
   it("says what to do in a browser without a clipboard", async () => {

@@ -155,6 +155,18 @@ describe("a page of a public form", () => {
   });
 });
 
+it("a file with the folder of public forms in the middle of its path is not such a page", () => {
+  expect(
+    check({
+      "src/examples/src/app/[locale]/(forms)/forms/page.tsx": pageWith(
+        [IMPORT_PRISMA],
+        READ,
+        RENDER,
+      ),
+    }),
+  ).toEqual([]);
+});
+
 describe("the function given to withInquiryForm", () => {
   it.each([
     ["an element", "<section><p>{form.title}</p></section>"],

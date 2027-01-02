@@ -70,6 +70,12 @@ describe("the audit log of forms", () => {
     ]);
   });
 
+  it("has a subscriber with a fixed id", () => {
+    expect(subscribers["inquiries.form-changed"]).toMatchObject({
+      id: "inquiries.audit-form-changed",
+    });
+  });
+
   it("has no received inquiries", () => {
     expect(Object.keys(subscribers)).toEqual(["inquiries.form-changed"]);
   });

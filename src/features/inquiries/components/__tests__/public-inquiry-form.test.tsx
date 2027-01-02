@@ -101,6 +101,22 @@ describe("what the public form asks about", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(4);
   });
 
+  it("leaves no empty paragraph when there is no text above the form", () => {
+    openForm({ introduction: null, consentText: null });
+
+    expect(
+      screen.getAllByRole("paragraph").map(({ textContent }) => textContent),
+    ).toEqual(["Acme"]);
+  });
+
+  it("opens the keyboard with digits only for the phone", () => {
+    openForm();
+
+    expect(textbox(/^Phone/)).toHaveAttribute("type", "tel");
+    expect(textbox(/^Name/)).toHaveAttribute("type", "text");
+    expect(textbox(/^Company/)).toHaveAttribute("type", "text");
+  });
+
   it("lets the browser fill in the data of the person", () => {
     openForm();
 
