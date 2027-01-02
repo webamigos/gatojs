@@ -17,5 +17,28 @@ export function NewVersionButton({
   quoteId,
   versionId,
 }: NewVersionButtonProps) {
-  throw new Error("not implemented");
+  const t = useTranslations("quotes");
+  const router = useRouter();
+  const { send, code, isBusy, dialog } = useQuotesAction();
+
+  return (
+    <>
+      <BusyButton
+        type="button"
+        variant="outline"
+        busy={isBusy}
+        onClick={() =>
+          void send(createVersionCommand, { versionId }, () => {
+            toast.success(t("version-created"));
+            router.push(`/quotes/${quoteId}`);
+            router.refresh();
+          })
+        }
+      >
+        {t("version-new")}
+      </BusyButton>
+      <RecordChangedNotice code={code} onReload={router.refresh} />
+      {dialog}
+    </>
+  );
 }

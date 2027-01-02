@@ -14,5 +14,7 @@ const shownVersionSchema = z
 export function readShownVersion(
   version: string | string[] | undefined,
 ): number | null | undefined {
-  throw new Error("not implemented");
+  return version === undefined
+    ? undefined
+    : (shownVersionSchema.safeParse(version).data ?? null);
 }

@@ -11,5 +11,31 @@ export async function shownVersionId(
   quoteId: string,
   versionNumber: number | undefined,
 ): Promise<string | null> {
-  throw new Error("not implemented");
+  if (!isId(quoteId)) {
+    return null;
+  }
+  const { organizationId } = context;
+  const quote = await prisma.quote.findFirst({
+    where: quoteScope.where(context, {
+      id: quoteId,
+      organizationId,
+      archivedAt: anyArchiveState,
+    }),
+    select: {
+      currentVersionId: true,
+      versions: {
+        where: {
+          organizationId,
+          versionNumber: versionNumber ?? NO_SUCH_NUMBER,
+        },
+        select: { id: true },
+      },
+    },
+  });
+  if (!quote) {
+    return null;
+  }
+  return versionNumber === undefined
+    ? quote.currentVersionId
+    : (quote.versions.at(0)?.id ?? null);
 }
