@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { expectDevtoolsAbsentFromBuild } from "./devtools-absence";
 import { E2E_ADMIN } from "./env";
 import {
@@ -29,6 +29,17 @@ const JAN = {
   password: "JanPassword123!",
   newPassword: "JanNewPassword456!",
 };
+
+// WHY: the welcome text gives way to sections of modules, so the page is known by its heading and
+// the person by the name in the sidebar.
+async function expectDashboardOf(page: Page, name: string): Promise<void> {
+  await expect(
+    page.getByRole("heading", { name: t("dashboard.title"), exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(name, { exact: true }).filter({ visible: true }).first(),
+  ).toBeVisible();
+}
 
 test.describe.configure({ mode: "serial" });
 
@@ -68,9 +79,7 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await setNewPassword(page, page.url(), JAN.password);
 
     await signIn(page, JAN.email, JAN.password);
-    await expect(
-      page.getByText(t("dashboard.welcome", { name: JAN.name })),
-    ).toBeVisible();
+    await expectDashboardOf(page, JAN.name);
 
     const usersResponse = await page.goto("/users");
     expect(usersResponse?.status()).toBe(404);
@@ -114,9 +123,7 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
     await expect(page).toHaveURL(/\/sign-in$/);
 
     await signIn(page, JAN.email, JAN.newPassword);
-    await expect(
-      page.getByText(t("dashboard.welcome", { name: JAN.name })),
-    ).toBeVisible();
+    await expectDashboardOf(page, JAN.name);
   });
 
   test("with magic link off the sign-in card has no sign-in link button", async ({
@@ -360,9 +367,7 @@ test.describe("core: AUTH_PUBLIC_SIGNUP=false, MULTI_ORG=false", () => {
   }) => {
     await signInThroughApi(page, baseURL!, JAN.email, JAN.newPassword);
     await page.goto("/dashboard");
-    await expect(
-      page.getByText(t("dashboard.welcome", { name: JAN.name })),
-    ).toBeVisible();
+    await expectDashboardOf(page, JAN.name);
 
     await expect(
       page.getByRole("link", { name: t("organizations.nav-settings") }),

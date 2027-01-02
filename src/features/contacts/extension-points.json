@@ -9,6 +9,10 @@
     "contacts.people": {
       "stability": "experimental",
       "description": "People link in the sidebar"
+    },
+    "contacts.follow-ups": {
+      "stability": "experimental",
+      "description": "Follow-ups link in the sidebar"
     }
   },
   "slots": {
