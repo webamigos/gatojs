@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { extensionPoints } from "@/extension-points.generated";
 import { modules } from "@/modules.data.generated";
 import { webhookEventNames } from "@/shared/lib/events/webhook-events";
-import { events } from "../events";
+import { emittedByCallers, events } from "../events";
 import shareLinksModule from "../module";
 
 function readJson(file: string): Record<string, unknown> {
@@ -14,13 +14,13 @@ function readJson(file: string): Record<string, unknown> {
 }
 
 describe("the share-links module", () => {
-  it("has no page, no menu and no command", () => {
+  it("has no page and no menu, and one command that closes a link", () => {
     expect(shareLinksModule).toMatchObject({
       key: "share-links",
       nav: [],
       routePrefixes: [],
+      commands: ["share-links.revoke"],
     });
-    expect(shareLinksModule).not.toHaveProperty("commands");
   });
 
   it("labels its two audit actions", () => {
@@ -40,25 +40,33 @@ describe("the share-links module", () => {
 });
 
 describe("the events of share links", () => {
-  it.each(["share-links.created", "share-links.revoked"] as const)(
-    "%s has the link and its record, never the address",
-    (name) => {
-      const record = {
-        shareLinkId: "link-1",
-        target: "quotes.version",
-        targetId: "version-1",
-      };
+  it.each([
+    "share-links.created",
+    "share-links.revoked",
+    "share-links.opened",
+  ] as const)("%s has the link and its record, never the address", (name) => {
+    const record = {
+      shareLinkId: "link-1",
+      target: "quotes.version",
+      targetId: "version-1",
+    };
 
-      expect(
-        events[name].parse({
-          ...record,
-          url: "https://app.example.com/shared/quotes/abc",
-          token: "abc",
-          tokenHash: "def",
-        }),
-      ).toEqual(record);
-    },
-  );
+    expect(
+      events[name].parse({
+        ...record,
+        url: "https://app.example.com/shared/quotes/abc",
+        token: "abc",
+        tokenHash: "def",
+      }),
+    ).toEqual(record);
+  });
+
+  it("leave the opening to the module and the others to callers", () => {
+    expect(emittedByCallers).toEqual([
+      "share-links.created",
+      "share-links.revoked",
+    ]);
+  });
 
   it("are described as experimental", () => {
     expect(readJson("extension-points.json").events).toEqual({
@@ -70,6 +78,10 @@ describe("the events of share links", () => {
         stability: "experimental",
         description: expect.stringMatching(/\S \S/),
       },
+      "share-links.opened": {
+        stability: "experimental",
+        description: expect.stringMatching(/\S \S/),
+      },
     });
   });
 
@@ -78,12 +90,33 @@ describe("the events of share links", () => {
       extensionPoints.events
         .map(({ key }: { key: string }) => key)
         .filter((key) => key.startsWith("share-links.")),
-    ).toEqual(["share-links.created", "share-links.revoked"]);
+    ).toEqual([
+      "share-links.created",
+      "share-links.opened",
+      "share-links.revoked",
+    ]);
     expect(
       webhookEventNames(extensionPoints).filter((name) =>
         name.startsWith("share-links."),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("the command of share links", () => {
+  it("is in the generated catalog as experimental", () => {
+    expect(
+      extensionPoints.commands.filter(
+        ({ module }: { module: string }) => module === "share-links",
+      ),
+    ).toEqual([
+      {
+        key: "share-links.revoke",
+        module: "share-links",
+        stability: "experimental",
+        description: expect.stringMatching(/\S \S/),
+      },
+    ]);
   });
 });
 
@@ -99,6 +132,15 @@ describe("the texts of share links", () => {
       "audit-created": expect.stringMatching(/\S/),
       "audit-revoked": expect.stringMatching(/\S/),
       errors: { "too-many": text },
+    });
+  });
+
+  it.each([
+    ["en", "The link could not be closed. Try again"],
+    ["pl", "Nie udało się zamknąć linku. Spróbuj ponownie"],
+  ])("explain in %s a link that was not closed", (locale, text) => {
+    expect(readJson(`i18n/${locale}.json`)).toMatchObject({
+      errors: { "close-failed": text },
     });
   });
 });

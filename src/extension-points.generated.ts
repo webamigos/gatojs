@@ -140,6 +140,7 @@ export const extensionPoints = {
     { key: "quotes.restored", module: "quotes", stability: "experimental", description: "A quote was restored from the archive" },
     { key: "quotes.settings-changed", module: "quotes", stability: "experimental", description: "The settings of quotes were changed, with the names of the changed fields" },
     { key: "share-links.created", module: "share-links", stability: "experimental", description: "A record got a public address; the command that made the link emits it after the commit. The address is not in the event" },
+    { key: "share-links.opened", module: "share-links", stability: "experimental", description: "A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event" },
     { key: "share-links.revoked", module: "share-links", stability: "experimental", description: "A public address of a record was closed" },
     { key: "uploads.created", module: "uploads", stability: "experimental", description: "A file was stored for the organization" },
     { key: "uploads.deleted", module: "uploads", stability: "stable", description: "A file was deleted from the organization and its storage", webhook: true },

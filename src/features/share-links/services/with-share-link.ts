@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { runWithoutSession } from "@/shared/lib/auth/without-session";
 import { isModuleEnabled } from "@/shared/lib/modules/require-module-enabled";
 import { prisma } from "@/shared/lib/prisma";
@@ -6,8 +5,10 @@ import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 import { featureOf } from "../define-share-target";
 import { findShareTarget } from "../registry";
 import { blockedAddressSeconds, countFailedCall } from "./failed-openings";
+import { saveClosedOpening } from "./save-opening";
 import { isWorking } from "./share-link-record";
 import { readToken, type TokenClaim } from "./token";
+import { visitorAddress } from "./visitor-address";
 
 export interface OpenShareLink {
   id: string;
@@ -21,13 +22,6 @@ export type ShareLinkAnswer<T> =
   | { status: "limited"; retryAfterSeconds: number };
 
 const CLOSED = { status: "closed" } as const;
-
-async function visitorAddress(): Promise<string | null> {
-  // WHY: the auth configuration reads env when it loads, and `next build` loads this file
-  // without env.
-  const { clientAddress } = await import("@/shared/lib/auth/client-address");
-  return clientAddress(await headers());
-}
 
 function findLink({ organizationId, tokenHash }: TokenClaim) {
   return prisma.shareLink.findFirst({
@@ -66,6 +60,7 @@ export async function withShareLink<T>(
     return CLOSED;
   }
   if (!isWorking(link, new Date())) {
+    await saveClosedOpening(link);
     return CLOSED;
   }
   const { id, organizationId, targetId } = link;

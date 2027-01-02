@@ -49,6 +49,13 @@ describe("the log of changes", () => {
     });
   });
 
+  it("has no openings, which have their own table", () => {
+    expect(Object.keys(subscribers)).toEqual([
+      "share-links.created",
+      "share-links.revoked",
+    ]);
+  });
+
   it.each(["share-links.created", "share-links.revoked"])(
     "has the link, its record and the person of %s",
     async (name) => {

@@ -9,6 +9,16 @@
     "share-links.revoked": {
       "stability": "experimental",
       "description": "A public address of a record was closed"
+    },
+    "share-links.opened": {
+      "stability": "experimental",
+      "description": "A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event"
+    }
+  },
+  "commands": {
+    "share-links.revoke": {
+      "stability": "experimental",
+      "description": "Close one public address of a record"
     }
   }
 }

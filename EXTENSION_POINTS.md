@@ -157,6 +157,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `quotes.restored` | quotes | experimental | A quote was restored from the archive |  |
 | `quotes.settings-changed` | quotes | experimental | The settings of quotes were changed, with the names of the changed fields |  |
 | `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
+| `share-links.opened` | share-links | experimental | A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event |  |
 | `share-links.revoked` | share-links | experimental | A public address of a record was closed |  |
 | `uploads.created` | uploads | experimental | A file was stored for the organization |  |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage | yes |

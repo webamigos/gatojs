@@ -206,6 +206,10 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data of the organization, not account control",
   ],
   [
+    "share-links.revoke",
+    "business data of the organization, not account control",
+  ],
+  [
     "catalog.archive-product",
     "business data of the organization, not account control",
   ],
