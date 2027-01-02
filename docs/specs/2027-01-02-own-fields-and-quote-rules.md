@@ -114,7 +114,7 @@ Decided by: the owner, 2027-01-02
 
 Values are saved with the **version** of a quote, so a sent version never changes, and a new version starts with a copy. A field with `isForCustomer: true` also shows on the page of the customer. At the start a field is only for the team.
 
-Sending a version also saves what the customer sees of each marked field with a value: its key, its label in the language of the quote and the value as shown. The page of the customer and the sent version in the app read this saved copy, not the code. So a field that is later renamed, hidden from customers or removed changes drafts and new versions, and never a version that was sent.
+Sending a version also saves what the customer sees of each marked field with a value: its key, and its label and the value as shown in every language of the project, because the page uses the language of the visitor. The page of the customer and the sent version in the app read this saved copy, not the code. So a field that is later renamed, hidden from customers or removed changes drafts and new versions, and never a version that was sent.
 
 Own fields of a company or a product are not copied into a quote.
 
