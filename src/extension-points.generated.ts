@@ -76,7 +76,7 @@ export const extensionPoints = {
     { key: "auth.sign-up.footer", module: "auth", stability: "experimental", description: "Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
     { key: "auth.sign-up.header", module: "auth", stability: "experimental", description: "Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here." },
     { key: "contacts.company.sections", module: "contacts", stability: "experimental", description: "Server sections on the page of a company, rendered with the company id, for example its quotes" },
-    { key: "contacts.customer.actions", module: "contacts", stability: "experimental", description: "Links to what can be made for a company or a person, for example a quote, rendered with their ids on a record linked to them" },
+    { key: "contacts.customer.actions", module: "contacts", stability: "experimental", description: "Links to what can be made for a company or a person, for example a quote, rendered with their ids on their page and on a record linked to them" },
     { key: "contacts.person.sections", module: "contacts", stability: "experimental", description: "Server sections on the page of a person, rendered with the person id" },
     { key: "dashboard.sections", module: "dashboard", stability: "stable", description: "Server sections under the dashboard heading, rendered with the organization id" },
     { key: "organizations.settings.sections", module: "organizations", stability: "experimental", description: "Server sections on the organization settings page, rendered with the organization id" },

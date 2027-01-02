@@ -408,3 +408,51 @@ describe("the sections of other modules on /contacts/companies/<id>", () => {
     },
   );
 });
+
+describe("what can be made for the company on /contacts/companies/<id>", () => {
+  const ACTIONS = { name: "contacts.customer.actions" };
+
+  it.each([
+    ["owner", "user | owner | owner | true"],
+    ["archivist", "user | member | archivist | true"],
+    ["assistant", "user | member | assistant | true"],
+    ["reader", "user | member | member | true"],
+  ] as const)(
+    "knows the company, no person and the %s who looks at it",
+    async (person, viewer) => {
+      signInAs(person);
+
+      showPage(await page());
+
+      expect(screen.getByRole("region", ACTIONS).textContent).toBe(
+        `{"companyId":"0190a000-0000-7000-8000-000000000001","personId":null}${viewer}`,
+      );
+    },
+  );
+
+  it("stands in the header of the page, next to Archive", async () => {
+    showPage(await page());
+
+    const actions = screen.getByRole("region", ACTIONS);
+    const header = screen
+      .getByRole("heading", { level: 1, name: "Northwind Traders" })
+      .closest("header");
+    expect(header).toContainElement(actions);
+    expect(header).toContainElement(
+      screen.getByRole("button", { name: "Archive: Northwind Traders" }),
+    );
+  });
+
+  it.each(["owner", "reader"] as const)(
+    "is not there for the %s of an archived company",
+    async (person) => {
+      signInAs(person);
+      queries.company.mockResolvedValue(ARCHIVED);
+
+      showPage(await page());
+
+      expect(screen.getByText(/^Archived on/)).toBeInTheDocument();
+      expect(screen.queryByRole("region", ACTIONS)).toBeNull();
+    },
+  );
+});

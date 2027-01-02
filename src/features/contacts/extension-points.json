@@ -26,7 +26,7 @@
     },
     "contacts.customer.actions": {
       "stability": "experimental",
-      "description": "Links to what can be made for a company or a person, for example a quote, rendered with their ids on a record linked to them"
+      "description": "Links to what can be made for a company or a person, for example a quote, rendered with their ids on their page and on a record linked to them"
     }
   },
   "permissions": {

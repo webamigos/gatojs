@@ -41,6 +41,12 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
   const canArchive = can(context, "contacts.archive");
   const canChange = archivedAt === null && can(context, "contacts.edit");
   const choices = canChange ? await getFollowUpChoicesQuery() : null;
+  const viewer = {
+    userRole: context.userRole,
+    orgRole: context.orgRole,
+    memberRole: context.memberRole,
+    multiOrg: env.MULTI_ORG,
+  };
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -49,20 +55,29 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
         <PageHeader
           title={<span className="wrap-anywhere">{name}</span>}
           actions={
-            canArchive &&
-            (archivedAt === null ? (
-              <ArchiveButton
-                action={archiveCompanyCommand}
-                recordId={id}
-                recordLabel={name}
-              />
-            ) : (
-              <RestoreButton
-                action={restoreCompanyCommand}
-                recordId={id}
-                recordLabel={name}
-              />
-            ))
+            <>
+              {archivedAt === null && (
+                <Slot
+                  id="contacts.customer.actions"
+                  context={{ companyId: id, personId: null }}
+                  viewer={viewer}
+                />
+              )}
+              {canArchive &&
+                (archivedAt === null ? (
+                  <ArchiveButton
+                    action={archiveCompanyCommand}
+                    recordId={id}
+                    recordLabel={name}
+                  />
+                ) : (
+                  <RestoreButton
+                    action={restoreCompanyCommand}
+                    recordId={id}
+                    recordLabel={name}
+                  />
+                ))}
+            </>
           }
         />
       </div>
@@ -103,12 +118,7 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
       <Slot
         id="contacts.company.sections"
         context={{ companyId: id }}
-        viewer={{
-          userRole: context.userRole,
-          orgRole: context.orgRole,
-          memberRole: context.memberRole,
-          multiOrg: env.MULTI_ORG,
-        }}
+        viewer={viewer}
       />
     </div>
   );

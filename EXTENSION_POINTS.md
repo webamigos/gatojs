@@ -83,7 +83,7 @@ Contribute from `slots.ts` or `client-slots.ts`; reorder or remove contributions
 | `auth.sign-up.footer` | auth | experimental | Footer of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `auth.sign-up.header` | auth | experimental | Header of the sign-up card. Contributions render for anonymous visitors: a component must not read the session to show user data here. |
 | `contacts.company.sections` | contacts | experimental | Server sections on the page of a company, rendered with the company id, for example its quotes |
-| `contacts.customer.actions` | contacts | experimental | Links to what can be made for a company or a person, for example a quote, rendered with their ids on a record linked to them |
+| `contacts.customer.actions` | contacts | experimental | Links to what can be made for a company or a person, for example a quote, rendered with their ids on their page and on a record linked to them |
 | `contacts.person.sections` | contacts | experimental | Server sections on the page of a person, rendered with the person id |
 | `dashboard.sections` | dashboard | stable | Server sections under the dashboard heading, rendered with the organization id |
 | `organizations.settings.sections` | organizations | experimental | Server sections on the organization settings page, rendered with the organization id |

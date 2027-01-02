@@ -58,6 +58,12 @@ export default async function PersonPage({ params }: PersonPageProps) {
   const canArchive = can(context, "contacts.archive");
   const canChange = archivedAt === null && can(context, "contacts.edit");
   const choices = canChange ? await getFollowUpChoicesQuery() : null;
+  const viewer = {
+    userRole: context.userRole,
+    orgRole: context.orgRole,
+    memberRole: context.memberRole,
+    multiOrg: env.MULTI_ORG,
+  };
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-4">
@@ -65,20 +71,29 @@ export default async function PersonPage({ params }: PersonPageProps) {
         <PageHeader
           title={<span className="wrap-anywhere">{name}</span>}
           actions={
-            canArchive &&
-            (archivedAt === null ? (
-              <ArchiveButton
-                action={archivePersonCommand}
-                recordId={id}
-                recordLabel={name}
-              />
-            ) : (
-              <RestoreButton
-                action={restorePersonCommand}
-                recordId={id}
-                recordLabel={name}
-              />
-            ))
+            <>
+              {archivedAt === null && companies.length === 0 && (
+                <Slot
+                  id="contacts.customer.actions"
+                  context={{ companyId: null, personId: id }}
+                  viewer={viewer}
+                />
+              )}
+              {canArchive &&
+                (archivedAt === null ? (
+                  <ArchiveButton
+                    action={archivePersonCommand}
+                    recordId={id}
+                    recordLabel={name}
+                  />
+                ) : (
+                  <RestoreButton
+                    action={restorePersonCommand}
+                    recordId={id}
+                    recordLabel={name}
+                  />
+                ))}
+            </>
           }
         />
       </div>
@@ -107,12 +122,7 @@ export default async function PersonPage({ params }: PersonPageProps) {
       <Slot
         id="contacts.person.sections"
         context={{ personId: id }}
-        viewer={{
-          userRole: context.userRole,
-          orgRole: context.orgRole,
-          memberRole: context.memberRole,
-          multiOrg: env.MULTI_ORG,
-        }}
+        viewer={viewer}
       />
       {can(context, "contacts.erase") && (
         <SectionCard title={t("section-erase")}>
