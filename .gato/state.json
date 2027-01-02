@@ -919,10 +919,10 @@
       "files": {}
     },
     "quotes": {
-      "version": "0.4.0",
+      "version": "0.5.0",
       "manifest": {
         "name": "quotes",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
         "requires": [
           "contacts",

@@ -280,6 +280,9 @@ const UNFLAGGED_COMMANDS = new Map([
   ],
   [
     "quotes.create-version",
+    "business data of the organization, not account control",
+  ],
+  [
     "quotes.record-answer",
     "business data; the event and the log of changes name who really wrote it down",
   ],
