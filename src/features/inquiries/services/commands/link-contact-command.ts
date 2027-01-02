@@ -23,16 +23,8 @@ const linkContact = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.contact-linked"],
-  run: async (link, context, emit): Promise<OperationResult<void>> => {
-    if (!can(context, "contacts.edit")) {
-      return failure("core.denied");
-    }
-    await prisma.$transaction(async (tx) => {
-      await lockUnlinkedInquiry(tx, context, link.id);
-      await requireContact(tx, context, link);
-      await saveContact(tx, context, emit, link);
-    });
-    return { success: true };
+  run: async (): Promise<never> => {
+    throw new Error("not implemented");
   },
 });
 

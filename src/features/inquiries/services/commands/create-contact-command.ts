@@ -26,39 +26,8 @@ const createContact = defineCommand({
     "contacts.person-linked",
     "inquiries.contact-linked",
   ],
-  run: async (
-    { id, company, ...person },
-    context,
-    emit,
-  ): Promise<OperationResult<void>> => {
-    if (!can(context, "contacts.edit")) {
-      return failure("core.denied");
-    }
-    const { organizationId, userId } = context;
-    await prisma.$transaction(async (tx) => {
-      await lockUnlinkedInquiry(tx, context, id);
-      let companyId: string | null = null;
-      if (company.kind === "existing") {
-        companyId = company.id;
-      }
-      if (company.kind === "new") {
-        // WHY: somebody who sees only their own companies would lose this one right after adding it.
-        const isMember = await areMembers(tx, organizationId, [userId]);
-        const added = await addCompany(tx, context, emit, {
-          name: company.name,
-          ownerId: isMember ? userId : null,
-        });
-        companyId = added.id;
-      }
-      const { id: personId } = await addPerson(tx, context, emit, {
-        ...person,
-        ...(companyId !== null && {
-          company: { id: companyId, jobTitle: null },
-        }),
-      });
-      await saveContact(tx, context, emit, { id, personId, companyId });
-    });
-    return { success: true };
+  run: async (): Promise<never> => {
+    throw new Error("not implemented");
   },
 });
 

@@ -16,10 +16,6 @@ export interface Contact {
   companyId: string | null;
 }
 
-function refusal(code: string): DomainError {
-  return new DomainError(code, { code });
-}
-
 // WHY: two people can add the same sender at once. The second waits here, and then sees the person
 // that the first one linked.
 export async function lockUnlinkedInquiry(
@@ -27,17 +23,7 @@ export async function lockUnlinkedInquiry(
   { organizationId }: Pick<PersonContext, "organizationId">,
   id: string,
 ): Promise<void> {
-  await lockForOrganization(tx, organizationId, `inquiries.contact.${id}`);
-  const inquiry = await tx.inquiry.findFirst({
-    where: { id, organizationId },
-    select: { personId: true },
-  });
-  if (inquiry === null) {
-    throw refusal("inquiries.not-found");
-  }
-  if (inquiry.personId !== null) {
-    throw refusal("inquiries.already-linked");
-  }
+  throw new Error("not implemented");
 }
 
 export async function requireContact(
@@ -45,12 +31,7 @@ export async function requireContact(
   context: PersonContext,
   { personId, companyId }: Contact,
 ): Promise<void> {
-  if (companyId === null) {
-    await requirePerson(tx, context, personId);
-    return;
-  }
-  await requireCompany(tx, context, companyId);
-  await requirePersonOfCompany(tx, context, { personId, companyId });
+  throw new Error("not implemented");
 }
 
 export async function saveContact(
@@ -59,13 +40,5 @@ export async function saveContact(
   emit: CommandEmit<"inquiries.contact-linked">,
   { id, personId, companyId }: Contact & { id: string },
 ): Promise<void> {
-  await tx.inquiry.updateMany({
-    where: { id, organizationId },
-    data: { personId, companyId },
-  });
-  await emit(
-    "inquiries.contact-linked",
-    { inquiryId: id, personId, companyId },
-    { tx },
-  );
+  throw new Error("not implemented");
 }

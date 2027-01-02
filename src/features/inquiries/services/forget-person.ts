@@ -8,15 +8,5 @@ export async function forgetPerson({
   organizationId: string;
   personId: string;
 }): Promise<void> {
-  await prisma.inquiry.updateMany({
-    where: { organizationId, personId },
-    data: {
-      name: null,
-      email: null,
-      phone: null,
-      company: null,
-      message: null,
-      note: null,
-    },
-  });
+  throw new Error("not implemented");
 }
