@@ -1,5 +1,6 @@
 import type { SelectOption } from "@/shared/lib/options/select-option";
 import type { ApprovalReason } from "./approval-reason";
+import type { BuyerKind } from "./buyer-kind";
 import type { QuoteStatus } from "./quote-status";
 
 export interface NamedRecord {
@@ -23,10 +24,15 @@ export interface NamedRateTotal extends RateTotal {
   taxRateName: string;
 }
 
+export interface QuoteCustomer {
+  kind: BuyerKind;
+  name: string | null;
+}
+
 export interface QuoteRow extends QuoteSums {
   id: string;
   number: string;
-  companyName: string;
+  customer: QuoteCustomer | null;
   ownerName: string | null;
   currency: string;
   status: QuoteStatus;
@@ -88,7 +94,7 @@ export interface QuoteVersionDetails extends QuoteSums {
 export interface QuoteDetails {
   id: string;
   number: string;
-  company: NamedRecord & { isArchived: boolean };
+  company: (NamedRecord & { isArchived: boolean }) | null;
   person: NamedRecord | null;
   owner: NamedRecord | null;
   currency: string;
