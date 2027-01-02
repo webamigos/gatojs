@@ -515,6 +515,7 @@ describe("shipped module manifests", () => {
         [
           { model: "Organization", field: "inquiryForms InquiryForm[]" },
           { model: "Organization", field: "inquiries Inquiry[]" },
+          { model: "User", field: "ownedInquiries Inquiry[]" },
         ],
       ],
       [

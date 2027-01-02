@@ -74,7 +74,13 @@ afterAll(async () => {
 });
 
 describe("a working address", () => {
-  it("gives the form to the code, and the value of the code back", async () => {
+  it("gives the form without the settings of its mails to the code, and the value of the code back", async () => {
+    await changeStoredForm(formId, {
+      isConfirmationOn: false,
+      notifiedUserIds: [world.olga.id],
+      updatedAt: SAVED_AT,
+    });
+
     expect(await withInquiryForm(ADDRESS, async (form) => form)).toEqual({
       status: "open",
       value: {

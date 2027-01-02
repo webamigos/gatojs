@@ -72,6 +72,8 @@ const INPUT = {
   nameField: "required",
   phoneField: "off",
   companyField: "optional",
+  isConfirmationOn: false,
+  notifiedUserIds: [],
 };
 const SAVED_FIELDS = {
   title: "Ask about a course",
@@ -81,6 +83,8 @@ const SAVED_FIELDS = {
   nameField: "required",
   phoneField: "off",
   companyField: "optional",
+  isConfirmationOn: false,
+  notifiedUserIds: [],
 };
 
 let world: World;
@@ -116,7 +120,6 @@ describe("adding a form", () => {
         id: expect.any(String),
         organizationId: ORG_A,
         key: expect.stringMatching(FORM_KEY),
-        isConfirmationOn: true,
         createdAt: expect.any(Date),
         updatedAt: expect.any(Date),
         closedAt: null,

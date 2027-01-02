@@ -31,6 +31,7 @@ model User {
   closedFollowUps FollowUp[] @relation("FollowUpCloser")
   updatedFlagValues FeatureFlagValue[]
   updatedOrganizationFlagValues FeatureFlagOrganizationValue[]
+  ownedInquiries Inquiry[]
   legalTermsAcceptances LegalTermsAcceptance[]
   oauthClients OauthClient[]
   oauthRefreshTokens OauthRefreshToken[]

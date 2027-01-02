@@ -27,8 +27,10 @@ import {
   CONNECTION_TEXT,
   DENIED,
   DENIED_TEXT,
+  MEMBERS,
   NEW_FORM_ID,
   navigate,
+  OLGA_ID,
   open,
   pasteInto,
   prepareBrowser,
@@ -45,7 +47,8 @@ const LONG_TEXT_PROBLEM = "Type at most 2000 characters";
 const CONSENT_START =
   "I agree to the processing of my data so that I can get an answer to this inquiry.";
 
-const show = (options: AppOptions = {}) => open(<FormEditor />, options);
+const show = (options: AppOptions = {}) =>
+  open(<FormEditor members={MEMBERS} currentUserId={OLGA_ID} />, options);
 
 async function save(user: User, title = "Website") {
   await retype(user, textbox(/^Title/), title);
@@ -119,6 +122,8 @@ describe("the editor of a new form", () => {
         nameField: "required",
         phoneField: "off",
         companyField: "optional",
+        isConfirmationOn: true,
+        notifiedUserIds: ["0190a000-0000-7000-8000-0000000000c1"],
       },
     ]);
     expect([

@@ -4,7 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import coreEnglish from "@/app/messages/en.json";
 import corePolish from "@/app/messages/pl.json";
+import workflowsEnglish from "@/features/workflows/i18n/en.json";
+import workflowsPolish from "@/features/workflows/i18n/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
+import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import type { OperationResult } from "@/shared/types/common";
 import { TestIntlProvider } from "@/test/intl";
 import type {
@@ -24,14 +27,23 @@ type Command<T> = (
 ) => Promise<OperationResult<T>>;
 
 export const MESSAGES = {
-  en: { ...coreEnglish, inquiries: english },
-  pl: { ...corePolish, inquiries: polish },
+  en: { ...coreEnglish, workflows: workflowsEnglish, inquiries: english },
+  pl: { ...corePolish, workflows: workflowsPolish, inquiries: polish },
 };
 
 export const ORGANIZATION_ID = "0190a000-0000-7000-8000-00000000000a";
 export const FORM_ID = "0190a000-0000-7000-8000-000000000001";
 export const OTHER_FORM_ID = "0190a000-0000-7000-8000-000000000002";
 export const NEW_FORM_ID = "0190a000-0000-7000-8000-000000000009";
+
+export const OLGA_ID = "0190a000-0000-7000-8000-0000000000c1";
+export const MARTA_ID = "0190a000-0000-7000-8000-0000000000c2";
+export const STRANGER_ID = "0190a000-0000-7000-8000-0000000000c9";
+
+export const MEMBERS = [
+  { value: OLGA_ID, label: "Olga Owner" },
+  { value: MARTA_ID, label: "Marta Nowak" },
+];
 
 export const OLD_VERSION = "2027-03-01T10:00:00.123Z";
 export const NEW_VERSION = "2027-03-01T10:05:00.000Z";
@@ -57,6 +69,8 @@ export const WEBSITE: InquiryFormDetails = {
   nameField: "optional",
   phoneField: "off",
   companyField: "required",
+  isConfirmationOn: false,
+  notifiedUserIds: [MARTA_ID],
 };
 
 export const OPEN_ROW: InquiryFormRow = {
@@ -101,6 +115,9 @@ export const DENIED = {
 };
 export const CONNECTION_TEXT = "Connection error. Please try again.";
 
+export const address = { params: new URLSearchParams() };
+export const navigation = { useSearchParams: () => address.params };
+
 export const navigate = vi.fn<(href: string) => void>();
 export const page = { refresh: () => undefined as void };
 export const refresh = vi.fn(() => page.refresh());
@@ -113,6 +130,9 @@ export const commands = {
   changeAddress: vi.fn<Command<void>>(),
   closeForm: vi.fn<Command<void>>(),
   openForm: vi.fn<Command<void>>(),
+  changeStatus: vi.fn<Command<never>>(),
+  assignInquiry: vi.fn<Command<void>>(),
+  saveNote: vi.fn<Command<void>>(),
   submitInquiry:
     vi.fn<
       (
@@ -128,6 +148,9 @@ export const commandFiles = {
   changeAddress: { changeFormAddressCommand: commands.changeAddress },
   closeForm: { closeFormCommand: commands.closeForm },
   openForm: { openFormCommand: commands.openForm },
+  changeStatus: { changeStatusCommand: commands.changeStatus },
+  assignInquiry: { assignInquiryCommand: commands.assignInquiry },
+  saveNote: { saveNoteCommand: commands.saveNote },
   submitInquiry: { submitInquiryCommand: commands.submitInquiry },
 };
 
@@ -145,6 +168,7 @@ export const routing = {
 
 export function resetInquiriesUi(): void {
   page.refresh = () => undefined;
+  address.params = new URLSearchParams();
   navigate.mockReset();
   refresh.mockClear();
   toast.success.mockReset();
@@ -187,7 +211,9 @@ export function inInquiriesApp(
         organizationId={ORGANIZATION_ID}
         organizationName="Acme"
       >
-        {content}
+        <TimezoneProvider timezone="America/New_York">
+          {content}
+        </TimezoneProvider>
       </ServiceModeProvider>
     </TestIntlProvider>
   );
@@ -255,4 +281,19 @@ export async function choose(
   await user.click(combobox(field));
   await user.click(await screen.findByRole("option", { name: option }));
   await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+}
+
+export async function chooseIn(
+  user: User,
+  field: HTMLElement,
+  option: string,
+): Promise<void> {
+  await user.clear(field);
+  await user.type(field, option);
+  await user.click(await screen.findByRole("option", { name: option }));
+  await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+}
+
+export function region(name: string): HTMLElement {
+  return screen.getByRole("region", { name });
 }

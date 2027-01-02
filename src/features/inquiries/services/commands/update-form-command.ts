@@ -1,5 +1,6 @@
 "use server";
 
+import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import {
   recordChangedOrNotFound,
@@ -9,6 +10,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { updateFormSchema } from "../../contracts/form.schemas";
+import { areMembers } from "../members";
 
 const updateForm = defineCommand({
   key: "inquiries.update-form",
@@ -26,6 +28,9 @@ const updateForm = defineCommand({
     emit,
   ): Promise<OperationResult<void>> =>
     prisma.$transaction(async (tx) => {
+      if (!(await areMembers(tx, organizationId, fields.notifiedUserIds))) {
+        return failure("inquiries.owner-not-member");
+      }
       const { count } = await tx.inquiryForm.updateMany({
         where: { id, organizationId, ...unchangedSince(version) },
         data: fields,

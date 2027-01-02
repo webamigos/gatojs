@@ -6,6 +6,7 @@ import { optionalText, requiredText } from "./inquiry-text";
 
 const TITLE_MAX = 120;
 const LONG_TEXT_MAX = 2000;
+const NOTIFIED_MAX = 50;
 
 export const FIELD_USES = ["off", "optional", "required"] as const;
 
@@ -21,6 +22,11 @@ const formFields = {
   nameField: fieldUseSchema,
   phoneField: fieldUseSchema,
   companyField: fieldUseSchema,
+  isConfirmationOn: z.boolean(),
+  notifiedUserIds: z
+    .array(idSchema)
+    .max(NOTIFIED_MAX)
+    .transform((ids) => [...new Set(ids)]),
 };
 
 export const createFormSchema = z.strictObject(formFields);

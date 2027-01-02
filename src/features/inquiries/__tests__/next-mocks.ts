@@ -1,8 +1,13 @@
 import { createTranslator } from "next-intl";
 import coreMessages from "@/app/messages/en.json";
+import workflowsMessages from "@/features/workflows/i18n/en.json";
 import inquiriesMessages from "../i18n/en.json";
 
-const messages = { ...coreMessages, inquiries: inquiriesMessages };
+const messages = {
+  ...coreMessages,
+  inquiries: inquiriesMessages,
+  workflows: workflowsMessages,
+};
 
 export const request = { headers: new Headers() };
 

@@ -55,7 +55,10 @@ let formId: string;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   world = await createWorld();
-  formId = await seedForm(ORG_A);
+  formId = await seedForm(ORG_A, {
+    isConfirmationOn: false,
+    notifiedUserIds: [world.olga.id],
+  });
 });
 
 afterEach(() => {
@@ -66,14 +69,14 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-it("a visitor sees the texts, the name of the company and the moment of opening, and no ids", async () => {
-  expect(await publicFormAt(ADDRESS)).toEqual(SHOWN);
+it("a visitor sees the texts, the name of the company and the moment of opening, and no ids or settings of mails", async () => {
+  expect(await publicFormAt(ADDRESS)).toStrictEqual(SHOWN);
 });
 
 it("somebody signed in to another organization sees the same", async () => {
   await signInAs(world.celina, ORG_B);
 
-  expect(await publicFormAt(ADDRESS)).toEqual(SHOWN);
+  expect(await publicFormAt(ADDRESS)).toStrictEqual(SHOWN);
 });
 
 it("a wrong address, another organization and a closed form look the same", async () => {

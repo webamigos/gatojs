@@ -2,19 +2,28 @@ import { defineModule } from "@/shared/lib/modules/define-module";
 
 export default defineModule({
   key: "inquiries",
+  requires: ["workflows"],
   nav: [
     {
-      id: "inquiries.forms",
-      href: "/inquiries/forms",
-      labelKey: "nav-forms",
+      id: "inquiries.inquiries",
+      href: "/inquiries",
+      labelKey: "nav-inquiries",
       icon: "inbox",
       order: 30,
-      permission: "inquiries.manage",
+      permission: "inquiries.view",
     },
   ],
   routePrefixes: ["/inquiries"],
   roles: ["owner", "admin", "member"],
   permissions: {
+    "inquiries.view": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-view",
+    },
+    "inquiries.edit": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-edit",
+    },
     "inquiries.manage": {
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-manage",
@@ -26,8 +35,13 @@ export default defineModule({
     "inquiries.change-form-address",
     "inquiries.close-form",
     "inquiries.open-form",
+    "inquiries.change-status",
+    "inquiries.assign",
+    "inquiries.save-note",
   ],
   auditActions: [
     { action: "inquiries.form-changed", labelKey: "audit-form-changed" },
+    { action: "inquiries.assigned", labelKey: "audit-assigned" },
+    { action: "inquiries.note-saved", labelKey: "audit-note-saved" },
   ],
 });

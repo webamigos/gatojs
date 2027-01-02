@@ -27,9 +27,11 @@ import {
   combobox,
   commands,
   CONFIRMATION,
+  MEMBERS,
   formOf,
   navigate,
   NEW_VERSION,
+  OLGA_ID,
   openWithRefresh,
   page,
   prepareBrowser,
@@ -54,7 +56,12 @@ let inDatabase: InquiryFormDetails;
 
 function show(form: InquiryFormDetails, options: AppOptions = {}): User {
   inDatabase = form;
-  return openWithRefresh(() => <FormEditor form={inDatabase} />, options);
+  return openWithRefresh(
+    () => (
+      <FormEditor form={inDatabase} members={MEMBERS} currentUserId={OLGA_ID} />
+    ),
+    options,
+  );
 }
 
 async function saveTitle(user: User, title: string) {
@@ -120,6 +127,8 @@ describe("the editor of a saved form", () => {
           nameField: "optional",
           phoneField: "required",
           companyField: "required",
+          isConfirmationOn: false,
+          notifiedUserIds: ["0190a000-0000-7000-8000-0000000000c2"],
         },
       ],
     ]);

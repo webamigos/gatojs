@@ -41,7 +41,7 @@ export const REDIRECT_TO_SIGN_IN = {
 };
 export const PAGE_NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 
-function refused(code: string, error: string) {
+export function refused(code: string, error: string) {
   return { success: false, code, error };
 }
 
@@ -60,6 +60,10 @@ export const CONFIRMATION_REQUIRED = refused(
   "Confirm the change in service mode",
 );
 export const SAVE_FAILED = refused("inquiries.save-failed", "Could not save");
+export const OWNER_NOT_MEMBER = refused(
+  "inquiries.owner-not-member",
+  "This person does not belong to the organization",
+);
 export const FORM_CLOSED = refused(
   "inquiries.form-closed",
   "This form is closed",
@@ -90,6 +94,9 @@ export function recordEvents(): void {
     value: {
       "inquiries.form-changed": recorderOf("form-changed"),
       "inquiries.received": recorderOf("received"),
+      "inquiries.status-changed": recorderOf("status-changed"),
+      "inquiries.assigned": recorderOf("assigned"),
+      "inquiries.note-saved": recorderOf("note-saved"),
     },
   });
 }

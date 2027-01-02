@@ -87,6 +87,20 @@ export const SHIPPED_TEMPLATES: readonly MailTemplateSample[] = [
     shows: [">signed-in<", ">session-end<"],
   },
   {
+    id: "inquiries.confirmation",
+    file: "src/features/inquiries/emails/confirmation.tsx",
+    exportName: "confirmationEmail",
+    props: { organization: "Org A" },
+    shows: [">body<", ">not-you<"],
+  },
+  {
+    id: "inquiries.new-inquiry",
+    file: "src/features/inquiries/emails/new-inquiry.tsx",
+    exportName: "newInquiryEmail",
+    props: { url: "https://app.example.com/inquiries/1" },
+    shows: [">body<", ">cta<", 'href="https://app.example.com/inquiries/1"'],
+  },
+  {
     id: "quotes.quote-answered",
     file: "src/features/quotes/emails/quote-answered.tsx",
     exportName: "quoteAnsweredEmail",

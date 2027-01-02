@@ -23,15 +23,25 @@ export async function getFormQuery(
       key: true,
       closedAt: true,
       updatedAt: true,
+      isConfirmationOn: true,
+      notifiedUserIds: true,
     },
   });
-  return (
-    row && {
-      ...toFormFields(row),
-      id: row.id,
-      url: formUrl({ organizationId, key: row.key }),
-      isOpen: row.closedAt === null,
-      version: recordVersion(row.updatedAt),
-    }
-  );
+  if (row === null) {
+    return null;
+  }
+  // WHY: who left the organization gets no mails, and their id would stop the next save.
+  const members = await prisma.member.findMany({
+    where: { organizationId, userId: { in: row.notifiedUserIds } },
+    select: { userId: true },
+  });
+  return {
+    ...toFormFields(row),
+    isConfirmationOn: row.isConfirmationOn,
+    notifiedUserIds: members.map(({ userId }) => userId),
+    id: row.id,
+    url: formUrl({ organizationId, key: row.key }),
+    isOpen: row.closedAt === null,
+    version: recordVersion(row.updatedAt),
+  };
 }

@@ -601,8 +601,10 @@
       "manifest": {
         "name": "inquiries",
         "version": "0.1.0",
-        "description": "Inquiries from a public form: a form with its own address for people without an account, with checks against robots",
-        "requires": [],
+        "description": "Inquiries from a public form for people without an account, and one list with a status and a person in charge of each",
+        "requires": [
+          "workflows"
+        ],
         "requiresCore": ">=0.129.3",
         "files": [
           "prisma/schema/inquiries.prisma",
@@ -621,6 +623,10 @@
           {
             "model": "Organization",
             "field": "inquiries Inquiry[]"
+          },
+          {
+            "model": "User",
+            "field": "ownedInquiries Inquiry[]"
           }
         ],
         "compose": null,

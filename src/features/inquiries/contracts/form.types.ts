@@ -11,6 +11,11 @@ export interface FormFields {
   companyField: FieldUse;
 }
 
+export interface FormMails {
+  isConfirmationOn: boolean;
+  notifiedUserIds: string[];
+}
+
 export interface InquiryFormRow {
   id: string;
   title: string;
@@ -18,7 +23,8 @@ export interface InquiryFormRow {
   isOpen: boolean;
 }
 
-export interface InquiryFormDetails extends FormFields, InquiryFormRow {
+export interface InquiryFormDetails
+  extends FormFields, FormMails, InquiryFormRow {
   version: string;
 }
 
