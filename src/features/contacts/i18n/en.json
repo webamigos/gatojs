@@ -103,7 +103,7 @@
   "section-erase": "Remove personal data",
   "erase": "Remove for good",
   "erase-title": "Remove the data of this person?",
-  "erase-description": "The name, email, phone and links to companies will be removed for good. This cannot be undone.",
+  "erase-description": "The name, email, phone, address and links to companies will be removed for good. This cannot be undone.",
   "erase-type": "Type {name} to confirm",
   "erase-wrong-name": "The name is different",
   "person-erased": "Personal data removed",

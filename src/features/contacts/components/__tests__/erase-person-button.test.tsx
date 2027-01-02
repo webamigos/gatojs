@@ -63,7 +63,7 @@ describe("the removal of personal data", () => {
     const { element, name } = await openDialog();
 
     expect(element).toHaveAccessibleDescription(
-      "The name, email, phone and links to companies will be removed for good. This cannot be undone. There are no entries about this person in the history of contact. Other texts are not searched. Follow-ups with this person will also be removed.",
+      "The name, email, phone, address and links to companies will be removed for good. This cannot be undone. There are no entries about this person in the history of contact. Other texts are not searched. Follow-ups with this person will also be removed.",
     );
     expect(name).toHaveValue("");
     expect(name).toBeRequired();
@@ -87,7 +87,7 @@ describe("the removal of personal data", () => {
     const { element } = await openDialog({ entryCount });
 
     expect(element).toHaveAccessibleDescription(
-      `The name, email, phone and links to companies will be removed for good. This cannot be undone. ${text} Follow-ups with this person will also be removed.`,
+      `The name, email, phone, address and links to companies will be removed for good. This cannot be undone. ${text} Follow-ups with this person will also be removed.`,
     );
   });
 
