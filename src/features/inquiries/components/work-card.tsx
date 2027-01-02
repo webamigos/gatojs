@@ -10,6 +10,30 @@ interface WorkCardProps {
   members: readonly SelectOption[] | null;
 }
 
-export function WorkCard({ inquiry, members }: WorkCardProps): never {
-  throw new Error("not implemented");
+export function WorkCard({ inquiry, members }: WorkCardProps) {
+  const t = useTranslations("inquiries");
+  const { id, owner, note } = inquiry;
+  return (
+    <SectionCard title={t("section-work")}>
+      {members === null ? (
+        <dl className="space-y-4">
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("col-owner")}</dt>
+            <dd>{owner?.label ?? t("owner-nobody")}</dd>
+          </div>
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("field-note")}</dt>
+            <dd className="wrap-anywhere whitespace-pre-line">
+              {note ?? t("note-empty")}
+            </dd>
+          </div>
+        </dl>
+      ) : (
+        <div className="space-y-6">
+          <OwnerField inquiryId={id} owner={owner} members={members} />
+          <NoteForm inquiryId={id} note={note} />
+        </div>
+      )}
+    </SectionCard>
+  );
 }

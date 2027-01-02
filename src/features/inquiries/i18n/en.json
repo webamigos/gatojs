@@ -109,6 +109,7 @@
   "notified-hint": "The mail has a link to the inquiry, without personal data.",
   "notified-add": "Choose a person",
   "notified-nobody": "Nobody gets a mail. New inquiries are only on the list.",
+  "invalid-notified": "Choose at most 50 people",
   "remove-person": "Remove: {name}",
   "errors": {
     "form-closed": "This form is closed",

@@ -19,5 +19,38 @@ export default async function InquiriesPage({
   params,
   searchParams,
 }: InquiriesPageProps) {
-  throw new Error("not implemented");
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const context = await requirePermission("inquiries.view");
+  const input = await searchParams;
+  const [t, result, members, forms] = await Promise.all([
+    getTranslations("inquiries"),
+    listInquiriesQuery(input),
+    listMembersQuery(),
+    listFormOptionsQuery(),
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t("inquiries-title")}
+        actions={
+          can(context, "inquiries.manage") && (
+            <Link
+              href="/inquiries/forms"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("forms-title")}
+            </Link>
+          )
+        }
+      />
+      <InquiriesTable
+        result={result}
+        filters={readInquiryListFilters(input)}
+        members={members}
+        forms={forms}
+      />
+    </div>
+  );
 }

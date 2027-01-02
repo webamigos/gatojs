@@ -31,6 +31,91 @@ export function InquiriesTable({
   filters,
   members,
   forms,
-}: InquiriesTableProps): never {
-  throw new Error("not implemented");
+}: InquiriesTableProps) {
+  const t = useTranslations("inquiries");
+  const { search, status, ownerId, formId } = filters;
+  const { update, setFilter, isPending } = useListUrlParams("/inquiries");
+  const { sorting, onSortingChange } = useListSorting(filters, update);
+  const columns = useMemo(() => buildInquiryColumns(t), [t]);
+  const isFiltered = [search, status, ownerId, formId].some(
+    (filter) => filter !== undefined,
+  );
+
+  // WHY: the filter of the hook reads "all" as no filter, and here it is one of the choices.
+  function filterByStatus(next: string | null) {
+    update((params) => {
+      if (next === null) {
+        params.delete("status");
+      } else {
+        params.set("status", next);
+      }
+      params.delete("page");
+    });
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField
+          label={t("inquiries-search")}
+          value={search}
+          update={update}
+        />
+        <SearchableSelect
+          aria-label={t("col-status")}
+          placeholder={t("filter-status-open")}
+          value={status ?? null}
+          onChange={filterByStatus}
+          options={STATUS_FILTERS.map((value) => ({
+            value,
+            label:
+              value === "all" ? t("filter-status-all") : t(`status-${value}`),
+          }))}
+          className="w-full sm:w-52"
+        />
+        <SearchableSelect
+          aria-label={t("col-owner")}
+          placeholder={t("filter-owner-all")}
+          value={ownerId ?? null}
+          onChange={(next) => setFilter("ownerId", next ?? undefined)}
+          options={members}
+          className="w-full sm:w-48"
+        />
+        {forms.length > 1 && (
+          <SearchableSelect
+            aria-label={t("col-form")}
+            placeholder={t("filter-form-all")}
+            value={formId ?? null}
+            onChange={(next) => setFilter("formId", next ?? undefined)}
+            options={forms}
+            className="w-full sm:w-52"
+          />
+        )}
+      </div>
+      <ListRegion label={t("inquiries-title")} isPending={isPending}>
+        {result.totalItems === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {isFiltered ? t("inquiries-none-found") : t("inquiries-empty")}
+          </p>
+        ) : (
+          <>
+            <Card className="py-0">
+              <CardContent className="p-0">
+                <DataTable
+                  aria-label={t("inquiries-title")}
+                  columns={columns}
+                  data={result.items}
+                  getRowId={({ id }) => id}
+                  sorting={sorting}
+                  onSortingChange={onSortingChange}
+                  enableMultiSort={false}
+                />
+              </CardContent>
+            </Card>
+            <ListPagination result={result} update={update} />
+          </>
+        )}
+      </ListRegion>
+    </div>
+  );
 }

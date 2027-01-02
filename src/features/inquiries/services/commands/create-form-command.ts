@@ -25,6 +25,9 @@ const createForm = defineCommand({
     emit,
   ): Promise<OperationResult<{ id: string }>> =>
     prisma.$transaction(async (tx) => {
+      if (!(await areMembers(tx, organizationId, fields.notifiedUserIds))) {
+        return failure("inquiries.owner-not-member");
+      }
       const form = await tx.inquiryForm.create({
         data: { ...fields, organizationId, key: createFormKey() },
         select: { id: true },

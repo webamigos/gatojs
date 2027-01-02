@@ -17,9 +17,24 @@ const saveNote = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.note-saved"],
-  run: async (): Promise<never> => {
-    throw new Error("not implemented");
-  },
+  run: (
+    { id, note, noteBefore },
+    { organizationId },
+    emit,
+  ): Promise<OperationResult<void>> =>
+    prisma.$transaction(async (tx) => {
+      const own = { id, organizationId };
+      const { count } = await tx.inquiry.updateMany({
+        where: { ...own, note: noteBefore },
+        data: { note },
+      });
+      if (count === 0) {
+        const isFound = (await tx.inquiry.count({ where: own })) > 0;
+        return failure(isFound ? "core.record-changed" : "inquiries.not-found");
+      }
+      await emit("inquiries.note-saved", { inquiryId: id }, { tx });
+      return { success: true };
+    }),
 });
 
 export async function saveNoteCommand(

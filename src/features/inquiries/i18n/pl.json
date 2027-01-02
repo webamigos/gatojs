@@ -109,6 +109,7 @@
   "notified-hint": "Mail zawiera link do zapytania, bez danych osobowych.",
   "notified-add": "Wybierz osobę",
   "notified-nobody": "Nikt nie dostaje maila. Nowe zapytania są tylko na liście.",
+  "invalid-notified": "Wybierz najwyżej 50 osób",
   "remove-person": "Usuń: {name}",
   "errors": {
     "form-closed": "Ten formularz jest nieczynny",

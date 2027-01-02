@@ -25,8 +25,71 @@ const ROW = {
   owner: { select: { name: true } },
 } as const satisfies Prisma.InquirySelect;
 
+function statusWhere(
+  status: InquiryListFilters["status"],
+): Prisma.InquiryWhereInput {
+  if (status === undefined) {
+    return { status: { in: [...OPEN_STATUSES] } };
+  }
+  return { status: status === "all" ? { not: "spam" } : status };
+}
+
+function searchWhere(search: string | undefined): Prisma.InquiryWhereInput {
+  if (search === undefined) {
+    return {};
+  }
+  const text = containsText(search);
+  return { OR: [{ name: text }, { email: text }, { company: text }] };
+}
+
+function toRow({
+  id,
+  company,
+  status,
+  createdAt,
+  form,
+  owner,
+  ...sender
+}: Prisma.InquiryGetPayload<{ select: typeof ROW }>): InquiryRow {
+  return {
+    id,
+    sender: senderName(sender),
+    company,
+    formTitle: form.title,
+    status: statusSchema.parse(status),
+    ownerName: owner?.name ?? null,
+    createdAt,
+  };
+}
+
 export async function listInquiriesQuery(
   input: unknown,
 ): Promise<PaginatedResult<InquiryRow>> {
-  throw new Error("not implemented");
+  const { organizationId } = await requirePermission("inquiries.view");
+  const { page, pageSize, search, status, ownerId, formId, sortDir } =
+    readInquiryListFilters(input);
+  const where = {
+    ...searchWhere(search),
+    ...statusWhere(status),
+    ...(ownerId === undefined ? {} : { ownerId }),
+    ...(formId === undefined ? {} : { formId }),
+    organizationId,
+  } satisfies Prisma.InquiryWhereInput;
+  const result = await loadPage({
+    page,
+    pageSize,
+    groups: [
+      {
+        count: () => prisma.inquiry.count({ where }),
+        find: (window) =>
+          prisma.inquiry.findMany({
+            ...window,
+            where,
+            orderBy: [{ createdAt: sortDir }, { id: sortDir }],
+            select: ROW,
+          }),
+      },
+    ],
+  });
+  return { ...result, items: result.items.map(toRow) };
 }

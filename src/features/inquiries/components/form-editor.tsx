@@ -221,6 +221,36 @@ function OpenedEditor({
           ))}
         </div>
       </SectionCard>
+      <SectionCard title={t("section-mails")}>
+        <div className="space-y-6">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Switch
+                id={confirmationId}
+                aria-describedby={confirmationHintId}
+                checked={fields.isConfirmationOn}
+                onCheckedChange={(isConfirmationOn) =>
+                  change({ isConfirmationOn })
+                }
+                readOnly={isBusy}
+              />
+              <Label htmlFor={confirmationId}>{t("field-confirmation")}</Label>
+            </div>
+            <FormHint id={confirmationHintId}>
+              {t("confirmation-hint")}
+            </FormHint>
+          </div>
+          <PeopleField
+            members={members}
+            value={fields.notifiedUserIds}
+            isLocked={isBusy}
+            problem={
+              wrong.has("notifiedUserIds") ? t("invalid-notified") : undefined
+            }
+            onChange={(notifiedUserIds) => change({ notifiedUserIds })}
+          />
+        </div>
+      </SectionCard>
       <RecordChangedNotice code={code} onReload={onReload} />
       <BusyButton type="submit" busy={isBusy}>
         {tc("save")}
@@ -235,7 +265,7 @@ export function FormEditor({ form, members, currentUserId }: FormEditorProps) {
   // WHY: in service mode the person who adds a form does not belong to the organization.
   const notifiedAtStart = members
     .map(({ value }) => value)
-    .filter(() => currentUserId === "not implemented");
+    .filter((id) => id === currentUserId);
   return (
     <OpenedEditor
       key={record?.version}
