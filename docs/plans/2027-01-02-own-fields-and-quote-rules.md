@@ -235,7 +235,7 @@ Seams:
 8. A field added after the version was saved -> the facts have `null` for it, and the condition is not met.
 9. A rule that throws in a draft, at submitting and at sending -> the operation fails with `quotes.save-failed` or its own code of the command, nothing is saved, and the log has `"sales.large-quote"` and no amounts.
 10. A rule that throws on the page -> the page opens, and sending is blocked.
-11. A rule that reads another organization through `tx` -> `TenantScopeError`, so the operation fails.
+11. `tx` is the transaction of the command, so the tenant guard covers it. With `security.requestTenantGuard` set to `"error"`, a rule that reads another organization -> `TenantScopeError`, and the operation fails. With `"warn"` the read is only logged, as for any code of a command, and the guide says so.
 12. A repeated key or a key with a space -> the start stops with the name of the file.
 13. A module that is off -> its rules do not run.
 
