@@ -15,6 +15,7 @@ import {
   resetQuotesUi,
   type Locale,
 } from "@/features/quotes/components/__tests__/quotes-ui-fixture";
+import type { AnswerDetails } from "@/features/quotes/contracts/answer.types";
 import type {
   FormChoices,
   QuoteDetails,
@@ -121,6 +122,7 @@ export const queries = {
   quotes: vi.fn<(input: unknown) => Promise<PaginatedResult<QuoteRow>>>(),
   quote: vi.fn<(id: string) => Promise<QuoteDetails | null>>(),
   changes: vi.fn<(id: string) => Promise<TransitionView[]>>(),
+  answer: vi.fn<(id: string) => Promise<AnswerDetails | null>>(),
   margins:
     vi.fn<(id: string) => Promise<ReadonlyMap<string, MarginFacts | null>>>(),
   settings: vi.fn<() => Promise<QuoteSettingsView>>(),
@@ -133,6 +135,7 @@ export const queryFiles = {
   quotes: { listQuotesQuery: queries.quotes },
   quote: { getQuoteQuery: queries.quote },
   changes: { getStatusChangesQuery: queries.changes },
+  answer: { getAnswerQuery: queries.answer },
   margins: { getMarginsQuery: queries.margins },
   settings: { getSettingsQuery: queries.settings },
   choices: { getFormChoicesQuery: queries.choices },
@@ -186,6 +189,7 @@ export function resetPages(): void {
   });
   queries.quote.mockReset().mockResolvedValue(DRAFT);
   queries.changes.mockReset().mockResolvedValue([]);
+  queries.answer.mockReset().mockResolvedValue(null);
   queries.margins.mockReset().mockResolvedValue(new Map());
   queries.settings.mockReset().mockResolvedValue({
     version: "2027-03-01T10:00:00.123Z",

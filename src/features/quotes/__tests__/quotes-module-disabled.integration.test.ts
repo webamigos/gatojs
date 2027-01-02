@@ -17,15 +17,18 @@ vi.mock(
 );
 
 import { prisma } from "@/shared/lib/prisma";
+import { answerQuote } from "../services/commands/answer-quote";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
 import { changeStatusCommand } from "../services/commands/change-status-command";
 import { closeLinksCommand } from "../services/commands/close-links-command";
 import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
+import { recordAnswerCommand } from "../services/commands/record-answer-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { sendQuoteCommand } from "../services/commands/send-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { updateSettingsCommand } from "../services/commands/update-settings-command";
+import { getAnswerQuery } from "../services/queries/get-answer-query";
 import { getMarginsQuery } from "../services/queries/get-margins-query";
 import { getQuoteQuery } from "../services/queries/get-quote-query";
 import { getSettingsQuery } from "../services/queries/get-settings-query";
@@ -43,6 +46,7 @@ import {
   storedQuotes,
   type QuotesWorld,
 } from "./quotes-fixture";
+import { createToken } from "@/features/share-links/services/token";
 import { seedLinkTo } from "./send-fixture";
 
 let world: QuotesWorld;
@@ -117,6 +121,45 @@ describe("the quotes turned off", () => {
     const before = await storedQuotes();
 
     expect(await attempt()).toEqual(SAVE_FAILED);
+    expect(await storedQuotes()).toEqual(before);
+  });
+
+  it("take no answer of a customer or a salesperson", async () => {
+    const { token, tokenHash } = createToken(world.orgA);
+    await seedLinkTo(world.orgA, sent.versionId, {
+      tokenHash,
+      expiresAt: new Date("2030-01-01T00:00:00.000Z"),
+    });
+    const before = await storedQuotes();
+
+    expect(
+      await answerQuote({
+        token,
+        locale: "en",
+        answer: "rejected",
+        comment: null,
+      }),
+    ).toEqual({
+      success: false,
+      code: "quotes.link-closed",
+      error:
+        "This link does not work. Ask the person who sent it for a new one",
+    });
+    expect(
+      await recordAnswerCommand({
+        versionId: sent.versionId,
+        answer: "rejected",
+        day: "2027-03-01",
+        firstName: null,
+        lastName: null,
+        comment: null,
+      }),
+    ).toEqual({
+      success: false,
+      code: "quotes.answer-not-saved",
+      error: "The answer could not be saved. Try again",
+    });
+    await expect(getAnswerQuery(sent.id)).rejects.toMatchObject(PAGE_NOT_FOUND);
     expect(await storedQuotes()).toEqual(before);
   });
 

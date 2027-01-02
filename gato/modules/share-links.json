@@ -1,6 +1,6 @@
 {
   "name": "share-links",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Share links: a public address of one record, with an end, that can be closed at once",
   "requiresCore": ">=0.129.0",
   "requires": [],

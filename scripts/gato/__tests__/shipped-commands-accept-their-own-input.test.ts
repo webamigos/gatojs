@@ -418,6 +418,24 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { versionId: UPPER_ID },
     output: { versionId: ID },
   },
+  "quotes.record-answer": {
+    input: {
+      versionId: UPPER_ID,
+      answer: "accepted",
+      day: "2027-03-01",
+      firstName: " Anna ",
+      lastName: "Nowak",
+      comment: "",
+    },
+    output: {
+      versionId: ID,
+      answer: "accepted",
+      day: "2027-03-01",
+      firstName: "Anna",
+      lastName: "Nowak",
+      comment: null,
+    },
+  },
   "quotes.send": {
     input: { versionId: UPPER_ID, version: "2027-03-01T10:00:00.000Z" },
     output: { versionId: ID, version: "2027-03-01T10:00:00.000Z" },

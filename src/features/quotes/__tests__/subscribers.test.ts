@@ -25,6 +25,8 @@ describe("the subscribers of quotes", () => {
     expect(
       Object.entries(subscribers).map(([event, { id }]) => [event, id]),
     ).toEqual([
+      ["quotes.accepted", "quotes.mail-accepted"],
+      ["quotes.rejected", "quotes.mail-rejected"],
       ["quotes.created", "quotes.audit-created"],
       ["contacts.person-erased", "quotes.forget-person"],
     ]);
