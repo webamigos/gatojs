@@ -61,7 +61,7 @@ const quoteItemSchema = z.union([catalogItemSchema, typedItemSchema]);
 const itemsSchema = z.array(quoteItemSchema).min(1).max(MAX_ITEMS);
 
 export const quoteHeaderSchema = z.strictObject({
-  companyId: idSchema,
+  companyId: idSchema.nullable(),
   personId: idSchema.nullable(),
   ownerId: idSchema.nullable(),
   currency: currencySchema,
@@ -73,13 +73,27 @@ export const quoteHeaderSchema = z.strictObject({
 
 const quoteFields = { ...quoteHeaderSchema.shape, items: itemsSchema };
 
-export const createQuoteSchema = z.strictObject(quoteFields);
+interface Customer {
+  companyId: string | null;
+  personId: string | null;
+}
 
-export const updateDraftSchema = z.strictObject({
-  versionId: idSchema,
-  version: recordVersionSchema,
-  ...quoteFields,
-});
+// WHY: without a company the person is the customer, so one of them must be chosen.
+function hasCustomer({ companyId, personId }: Customer): boolean {
+  return companyId !== null || personId !== null;
+}
+
+export const createQuoteSchema = z
+  .strictObject(quoteFields)
+  .refine(hasCustomer);
+
+export const updateDraftSchema = z
+  .strictObject({
+    versionId: idSchema,
+    version: recordVersionSchema,
+    ...quoteFields,
+  })
+  .refine(hasCustomer);
 
 export const previewTotalsSchema = z.strictObject({
   companyId: idSchema.nullable(),

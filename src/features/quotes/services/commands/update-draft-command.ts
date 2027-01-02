@@ -40,9 +40,12 @@ const updateDraft = defineCommand({
         const draft = await findDraft(tx, context, versionId);
         const { quote } = draft;
         const isSameCompany = values.companyId === quote.companyId;
+        const isSameCustomer =
+          isSameCompany &&
+          (values.companyId !== null || values.personId === quote.personId);
         if (
           quote.wasSent &&
-          !(isSameCompany && values.currency === quote.currency)
+          !(isSameCustomer && values.currency === quote.currency)
         ) {
           throw refusal("core.invalid-input");
         }

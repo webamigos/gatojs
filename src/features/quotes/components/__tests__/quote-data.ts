@@ -118,6 +118,18 @@ export const DRAFT: QuoteDetails = {
   },
 };
 
+export const PRIVATE_DRAFT: QuoteDetails = {
+  ...DRAFT,
+  company: null,
+  person: { id: ANNA_ID, name: "Anna Nowak" },
+};
+
+export const WITHOUT_CUSTOMER: QuoteDetails = {
+  ...DRAFT,
+  company: null,
+  person: null,
+};
+
 export function inStatus(status: QuoteStatus): QuoteDetails {
   return {
     ...DRAFT,
@@ -159,4 +171,15 @@ export const FIRST_OF_TWO: QuoteDetails = {
     isSent: true,
     sentTo: "Anna Kowalska",
   },
+};
+
+export const PRIVATE_SENT_BEFORE: QuoteDetails = {
+  ...TWO_VERSIONS,
+  company: null,
+  person: { id: ANNA_ID, name: "Anna Nowak" },
+};
+
+export const PRIVATE_ERASED: QuoteDetails = {
+  ...PRIVATE_SENT_BEFORE,
+  person: { id: ANNA_ID, name: "" },
 };

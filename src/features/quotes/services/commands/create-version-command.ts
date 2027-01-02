@@ -10,7 +10,7 @@ import { copiedContent } from "../copied-content";
 import { findVersion } from "../find-version";
 import { insertVersion } from "../insert-version";
 import { refusal } from "../quote-client";
-import { personStillThere } from "../quote-parties";
+import { personOfNewVersion } from "../quote-parties";
 import { quoteScope } from "../quote-scope";
 import { readSettings } from "../settings";
 import { usualLastDay } from "../validity";
@@ -61,7 +61,7 @@ const createVersion = defineCommand({
           id: quote.id,
           organizationId: context.organizationId,
         }),
-        data: { personId: await personStillThere(tx, context, quote) },
+        data: { personId: await personOfNewVersion(tx, context, quote) },
       });
       await emit(
         "quotes.version-created",

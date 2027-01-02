@@ -99,7 +99,7 @@ describe("the list of quotes", () => {
     expect(page.items[0]).toStrictEqual({
       id: expect.any(String),
       number: "Q/2/2027",
-      companyName: "Contoso",
+      customer: { kind: "company", name: "Contoso" },
       ownerName: "marek",
       currency: "EUR",
       status: "sent",

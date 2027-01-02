@@ -25,6 +25,7 @@ import {
   combobox,
   commands,
   CONTOSO_ID,
+  EWA_ID,
   fieldOf,
   NEW_QUOTE_ID,
   NORTHWIND_ID,
@@ -77,7 +78,7 @@ export function totalsOf(gross: string) {
   return { ...TOTALS, gross };
 }
 
-const questionSchema = z.object({
+const questionSchema = z.strictObject({
   companyId: z.string().nullable(),
   currency: z.string(),
   items: z.array(
@@ -137,7 +138,10 @@ const OPTIONS: Record<string, { value: string; label: string }[]> = {
     { value: NORTHWIND_ID, label: "Northwind Traders" },
     { value: CONTOSO_ID, label: "Contoso" },
   ],
-  "/api/contacts/people/options": [{ value: ANNA_ID, label: "Anna Kowalska" }],
+  "/api/contacts/people/options": [
+    { value: ANNA_ID, label: "Anna Kowalska" },
+    { value: EWA_ID, label: "Ewa Adamska" },
+  ],
 };
 
 export const askedOptions: URL[] = [];

@@ -2,7 +2,7 @@ model Quote {
   id               String    @id @default(uuid(7)) @db.Uuid
   organizationId   String    @map("organization_id") @db.Uuid
   number           String
-  companyId        String    @map("company_id") @db.Uuid
+  companyId        String?   @map("company_id") @db.Uuid
   personId         String?   @map("person_id") @db.Uuid
   ownerId          String?   @map("owner_id") @db.Uuid
   currency         String
@@ -13,7 +13,7 @@ model Quote {
   archivedById     String?   @map("archived_by_id") @db.Uuid
 
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  company        Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  company        Company?       @relation(fields: [companyId], references: [id], onDelete: Restrict)
   person         Person?        @relation(fields: [personId], references: [id], onDelete: Restrict)
   owner          User?          @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   currentVersion QuoteVersion?  @relation("CurrentQuoteVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)

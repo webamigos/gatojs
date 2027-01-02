@@ -1,4 +1,4 @@
-import { useLocale, type useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ColumnDef, Row } from "@/components/ui/data-table";
 import { Link } from "@/i18n/routing";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
@@ -32,10 +32,12 @@ function NumberCell({ row }: { row: Row<QuoteRow> }) {
   );
 }
 
-function CompanyCell({ row }: { row: Row<QuoteRow> }) {
+function CustomerCell({ row }: { row: Row<QuoteRow> }) {
+  const t = useTranslations("quotes");
+  const { customer } = row.original;
   return (
     <span className="line-clamp-2 max-w-72 min-w-32 whitespace-normal wrap-anywhere">
-      {row.original.companyName}
+      {customer?.name ?? t(customer ? "customer-erased" : "no-customer")}
     </span>
   );
 }
@@ -89,10 +91,10 @@ export function buildQuoteColumns(
       cell: NumberCell,
     },
     {
-      accessorKey: "companyName",
-      header: t("col-company"),
+      accessorKey: "customer",
+      header: t("col-customer"),
       enableSorting: false,
-      cell: CompanyCell,
+      cell: CustomerCell,
     },
     {
       accessorKey: "status",

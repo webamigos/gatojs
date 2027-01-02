@@ -17,6 +17,7 @@ import {
 import { quoteWorkflow } from "../../quote-workflow";
 import { findVersion } from "../find-version";
 import { refusal } from "../quote-client";
+import { assertCustomer } from "../quote-parties";
 import { recountDraft, type Recounted } from "../recount-draft";
 
 type StatusChange = (typeof STATUS_CHANGES)[number];
@@ -68,6 +69,7 @@ const changeStatus = defineCommand({
         throw refusal("core.record-changed");
       }
       if (isCounted && status === "draft") {
+        await assertCustomer(tx, context, quote);
         const counted = await recountDraft(tx, context, found);
         const code = refusalOfCounted(transition, counted);
         if (code !== null) {
