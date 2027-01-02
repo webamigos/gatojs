@@ -69,6 +69,7 @@ import { subscribers as shareLinksSubscribers } from "@/features/share-links/sub
 import { subscribers as webhooksSubscribers } from "@/features/webhooks/subscribers";
 import { jobs as auditLogsJobs, schedules as auditLogsSchedules } from "@/features/audit-logs/jobs";
 import { jobs as jobsJobs, schedules as jobsSchedules } from "@/features/jobs/jobs";
+import { jobs as quotesJobs, schedules as quotesSchedules } from "@/features/quotes/jobs";
 import { jobs as uploadsJobs, schedules as uploadsSchedules } from "@/features/uploads/jobs";
 import { jobs as webhooksJobs, schedules as webhooksSchedules } from "@/features/webhooks/jobs";
 import { jobs as workflowsJobs, schedules as workflowsSchedules } from "@/features/workflows/jobs";
@@ -89,8 +90,8 @@ export const moduleEvents = [{ module: "api-keys", value: apiKeysEvents }, { mod
 export const moduleSubscribers = enabledModuleEntries([{ module: "organizations", value: organizationsSubscribers }, { module: "users", value: usersSubscribers }, { module: "audit-logs", value: auditLogsSubscribers }, { module: "catalog", value: catalogSubscribers }, { module: "contacts", value: contactsSubscribers }, { module: "inquiries", value: inquiriesSubscribers }, { module: "jobs", value: jobsSubscribers }, { module: "mcp", value: mcpSubscribers }, { module: "quotes", value: quotesSubscribers }, { module: "share-links", value: shareLinksSubscribers }, { module: "webhooks", value: webhooksSubscribers }], gatoConfig);
 export const moduleCommandHooks = commandHookRegistry({ modules: [accountModule, authModule, dashboardModule, devtoolsModule, organizationsModule, usersModule, apiKeysModule, auditLogsModule, catalogModule, chartsModule, contactsModule, encryptionModule, featureFlagsModule, inquiriesModule, jobsModule, legalModule, listExportModule, mailResendModule, mailSesModule, mcpModule, numberingModule, quotesModule, shareLinksModule, storageModule, uploadsModule, webhooksModule, workflowsModule], hooks: [] }, gatoConfig);
 export const moduleSetups: never[] = [];
-export const moduleJobs = [{ module: "audit-logs", value: auditLogsJobs }, { module: "jobs", value: jobsJobs }, { module: "uploads", value: uploadsJobs }, { module: "webhooks", value: webhooksJobs }, { module: "workflows", value: workflowsJobs }];
-export const moduleSchedules = [{ module: "audit-logs", value: auditLogsSchedules }, { module: "jobs", value: jobsSchedules }, { module: "uploads", value: uploadsSchedules }, { module: "webhooks", value: webhooksSchedules }, { module: "workflows", value: workflowsSchedules }];
+export const moduleJobs = [{ module: "audit-logs", value: auditLogsJobs }, { module: "jobs", value: jobsJobs }, { module: "quotes", value: quotesJobs }, { module: "uploads", value: uploadsJobs }, { module: "webhooks", value: webhooksJobs }, { module: "workflows", value: workflowsJobs }];
+export const moduleSchedules = [{ module: "audit-logs", value: auditLogsSchedules }, { module: "jobs", value: jobsSchedules }, { module: "quotes", value: quotesSchedules }, { module: "uploads", value: uploadsSchedules }, { module: "webhooks", value: webhooksSchedules }, { module: "workflows", value: workflowsSchedules }];
 export const jobRuntimes = enabledEntries([{ module: "jobs", value: jobsJobRuntime }], gatoConfig);
 export const moduleMailAttachmentSources = enabledModuleEntries([{ module: "storage", value: storageMailAttachmentSources }], gatoConfig);
 export const moduleMailTransports = enabledModuleEntries([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);

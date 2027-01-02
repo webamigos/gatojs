@@ -13,11 +13,11 @@ import { rowControlProps, useRowFocus } from "@/shared/hooks/use-row-focus";
 import { formatCalendarDay } from "@/shared/lib/timezone";
 import type {
   FollowUpChoices,
-  FollowUpState,
   FollowUpView,
 } from "../contracts/follow-up.types";
 import { closeFollowUpCommand } from "../services/commands/close-follow-up-command";
 import type { EntryParties } from "./entry-form-values";
+import { FOLLOW_UP_BADGES } from "./follow-up-badges";
 import { FollowUpDialog } from "./follow-up-dialog";
 import { FollowUpDoneDialog } from "./follow-up-done-dialog";
 import { otherParty } from "./other-party";
@@ -159,12 +159,6 @@ interface FollowUpProps {
   onCancel: () => void;
 }
 
-const BADGES = {
-  overdue: "destructive",
-  today: "default",
-  later: null,
-} as const satisfies Record<FollowUpState, string | null>;
-
 function FollowUp({
   about,
   followUp,
@@ -179,7 +173,7 @@ function FollowUp({
   const { id, dueOn, state, reason, note, assignee } = followUp;
   const day = formatCalendarDay(dueOn, locale);
   const other = otherParty(about, followUp);
-  const badge = BADGES[state];
+  const badge = FOLLOW_UP_BADGES[state];
   const name = [day, reason?.name].filter(Boolean).join(", ");
   return (
     <li className="space-y-2 py-4 first:pt-0 last:pb-0">

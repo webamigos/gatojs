@@ -24,7 +24,7 @@ export default async function FollowUpReasonsPage({
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-4">
-        <BackToList list="companies" />
+        <BackToList list="follow-ups" />
         <PageHeader title={t("reasons-title")} />
       </div>
       <FollowUpReasonsCard

@@ -335,6 +335,10 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data; the event names the person who made the link",
   ],
   [
+    "quotes.create-version",
+    "business data of the organization, not account control",
+  ],
+  [
     "quotes.record-answer",
     "business data; the event and the log of changes name who really wrote it down",
   ],

@@ -98,6 +98,8 @@ describe("a person from outside", () => {
     ["approve", "pending_approval"],
     ["record-acceptance", "sent"],
     ["record-rejection", "sent"],
+    ["supersede", "sent"],
+    ["expire", "sent"],
   ])("cannot %s a version", async (transition, from) => {
     const { versionId } = await {
       approved: () => seedApproved(world),
@@ -114,7 +116,7 @@ describe("a person from outside", () => {
 });
 
 describe("a signed-in person", () => {
-  it.each(["accept", "reject"])(
+  it.each(["accept", "reject", "expire"])(
     "cannot %s a version, also as an owner or in service mode",
     async (transition) => {
       const { versionId } = await seedShared(world);
@@ -132,24 +134,29 @@ describe("a signed-in person", () => {
     },
   );
 
-  it.each(["accept", "reject", "record-acceptance", "record-rejection"])(
-    "cannot use %s through the change of a status",
-    async (transition) => {
-      const { versionId } = await seedShared(world);
-      await signInAs(world.olga, world.orgA);
+  it.each([
+    "accept",
+    "reject",
+    "record-acceptance",
+    "record-rejection",
+    "supersede",
+    "expire",
+    "send",
+  ])("cannot use %s through the change of a status", async (transition) => {
+    const { versionId } = await seedShared(world);
+    await signInAs(world.olga, world.orgA);
 
-      await expectNothingMoves(
-        () =>
-          changeStatusCommand({
-            recordId: versionId,
-            transition,
-            from: "sent",
-            version: SAVED_VERSION,
-          }),
-        INVALID_INPUT,
-      );
-    },
-  );
+    await expectNothingMoves(
+      () =>
+        changeStatusCommand({
+          recordId: versionId,
+          transition,
+          from: "sent",
+          version: SAVED_VERSION,
+        }),
+      INVALID_INPUT,
+    );
+  });
 
   it.each(["marek", "olga", "support"] as const)(
     "is offered no answer for a sent version: %s",

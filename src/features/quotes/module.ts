@@ -39,6 +39,7 @@ export default defineModule({
   },
   commands: [
     "quotes.create-quote",
+    "quotes.create-version",
     "quotes.update-draft",
     "quotes.change-status",
     "quotes.send",
@@ -51,6 +52,10 @@ export default defineModule({
   ],
   auditActions: [
     { action: "quotes.created", labelKey: "audit-created" },
+    {
+      action: "quotes.version-created",
+      labelKey: "audit-version-created",
+    },
     { action: "quotes.draft-updated", labelKey: "audit-draft-updated" },
     { action: "quotes.settings-changed", labelKey: "audit-settings-changed" },
   ],

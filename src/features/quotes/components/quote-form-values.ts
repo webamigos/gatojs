@@ -102,7 +102,8 @@ export function savedQuoteValues({
       description: item.description ?? "",
       unitName: item.unitName,
       quantity: item.quantity,
-      unitPrice: item.listPrice === null ? item.unitPrice : "",
+      unitPrice:
+        item.listPrice === null && item.isAvailable ? item.unitPrice : "",
       discountPercent: item.discountPercent,
       taxRateId: item.taxRateId,
     })),

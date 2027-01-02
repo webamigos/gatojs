@@ -49,6 +49,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `catalog.price-lists` | catalog | experimental | Price lists link in the sidebar |
 | `catalog.products` | catalog | experimental | Products link in the sidebar |
 | `contacts.companies` | contacts | experimental | Companies link in the sidebar |
+| `contacts.follow-ups` | contacts | experimental | Follow-ups link in the sidebar |
 | `contacts.people` | contacts | experimental | People link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
 | `feature-flags.admin` | feature-flags | experimental | Feature flags page link in the sidebar, visible to global admins only |
@@ -167,11 +168,13 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `quotes.archived` | quotes | experimental | A quote was archived |  |
 | `quotes.created` | quotes | experimental | A quote was made, with its number and the ids of the quote and its first version |  |
 | `quotes.draft-updated` | quotes | experimental | A draft was saved again, without its amounts |  |
+| `quotes.expired` | quotes | experimental | The last valid day of a sent version passed, with its number and ids |  |
 | `quotes.rejected` | quotes | experimental | A version was rejected, with its number and ids, and without the comment |  |
 | `quotes.restored` | quotes | experimental | A quote was restored from the archive |  |
 | `quotes.sent` | quotes | experimental | A version was sent, with its number and ids, and without the address of the link |  |
 | `quotes.settings-changed` | quotes | experimental | The settings of quotes were changed, with the names of the changed fields |  |
 | `quotes.status-changed` | quotes | experimental | The status of a version changed, with the ids and both statuses |  |
+| `quotes.version-created` | quotes | experimental | A new version was made from the last one, with its number and ids |  |
 | `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
 | `share-links.opened` | share-links | experimental | A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event |  |
 | `share-links.revoked` | share-links | experimental | A public address of a record was closed |  |
@@ -267,6 +270,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `quotes.close-links` | quotes | experimental | Close every link to a version |
 | `quotes.create-link` | quotes | experimental | Make another link to a version that was sent |
 | `quotes.create-quote` | quotes | experimental | Make a quote with its first version as a draft |
+| `quotes.create-version` | quotes | experimental | Make a new version from the last one, with the prices of today |
 | `quotes.record-answer` | quotes | experimental | Write down an answer that the customer gave by mail, by phone or on paper |
 | `quotes.restore-quote` | quotes | experimental | Restore a quote from the archive |
 | `quotes.send` | quotes | experimental | Send an approved version: it can no longer change, and gets a link for the customer |
@@ -359,6 +363,7 @@ Enqueue with `enqueueJob(origin, name, payload)`; declare jobs in a module's `jo
 | `jobs.purge-organization` | jobs | stable | Removes a deleted organization's waiting, delayed and prioritized jobs from every queue under the prefix; active jobs are left to finish |
 | `jobs.send-mail` | jobs | stable | Queued organization mail, 5 attempts; Redis keeps done jobs 1 h, failed 7 days; Postgres outbox (body, recipient) pruned 7 days after dispatch |
 | `jobs.send-system-mail` | jobs | stable | Delivers app-wide mail queued by sendEmail without an organization; same retries and retention as jobs.send-mail |
+| `quotes.expire-versions` | quotes | experimental | Marks every sent version after its last valid day as expired, each in its own transaction and with its event |
 | `uploads.orphans` | uploads | stable | Deletes an organization's orphaned files older than the grace period, up to a per-run limit |
 | `uploads.orphans-dispatch` | uploads | stable | Enqueues uploads.orphans for organizations, optionally purging deleted organizations' files |
 | `webhooks.deliver` | webhooks | experimental | Sends one signed attempt of a delivery and schedules the next one after a failure |
@@ -377,6 +382,7 @@ Declared in a module's `jobs.ts`; the jobs worker runs them on their cron.
 | `audit-logs.prune-daily` | audit-logs | stable | Runs audit-logs.prune-dispatch every day at 03:00 with a 365-day retention, off by default |
 | `jobs.organization-schedules-tick-minutely` | jobs | stable | Runs jobs.organization-schedules-tick every minute in UTC, enabled by default |
 | `jobs.outbox-prune-daily` | jobs | stable | Runs jobs.outbox-prune every day at 04:15, enabled by default |
+| `quotes.expire-versions-daily` | quotes | experimental | Runs quotes.expire-versions at 4:30 every day in the organization's timezone, on by default |
 | `uploads.orphans-daily` | uploads | stable | Runs uploads.orphans-dispatch every day at 03:30 with a 24-hour grace period, enabled by default |
 | `webhooks.prune-daily` | webhooks | experimental | Runs webhooks.prune every day at 03:45 with 30 days, enabled by default |
 | `webhooks.recover-stalled` | webhooks | experimental | Runs webhooks.recover every 5 minutes for deliveries overdue by 10 minutes, enabled by default |

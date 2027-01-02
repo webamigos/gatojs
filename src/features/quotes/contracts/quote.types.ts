@@ -33,6 +33,14 @@ export interface QuoteRow extends QuoteSums {
   validUntil: string;
 }
 
+// WHY: null says that the field is the same as before.
+export interface ItemBefore {
+  versionNumber: number;
+  name: string | null;
+  unitPrice: string | null;
+  taxRateName: string | null;
+}
+
 export interface QuoteItemView {
   id: string;
   variantId: string | null;
@@ -49,6 +57,15 @@ export interface QuoteItemView {
   net: string;
   taxRateId: string;
   taxRateName: string;
+  isAvailable: boolean;
+  before: ItemBefore | null;
+}
+
+export interface QuoteVersionSummary {
+  versionNumber: number;
+  status: QuoteStatus;
+  gross: string;
+  validUntil: string;
 }
 
 export interface QuoteVersionDetails extends QuoteSums {
@@ -61,6 +78,9 @@ export interface QuoteVersionDetails extends QuoteSums {
   terms: string | null;
   internalNote: string | null;
   approvalReasons: ApprovalReason[];
+  isSent: boolean;
+  sentTo: string | null;
+  hasLostPerson: boolean;
   items: QuoteItemView[];
   rates: NamedRateTotal[];
 }
@@ -74,6 +94,9 @@ export interface QuoteDetails {
   currency: string;
   archivedAt: Date | null;
   wasSent: boolean;
+  canHaveNewVersion: boolean;
+  currentVersionNumber: number;
+  versions: QuoteVersionSummary[];
   current: QuoteVersionDetails;
 }
 

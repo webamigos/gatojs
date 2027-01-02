@@ -65,6 +65,14 @@
     "quotes.settings-changed": {
       "stability": "experimental",
       "description": "The settings of quotes were changed, with the names of the changed fields"
+    },
+    "quotes.version-created": {
+      "stability": "experimental",
+      "description": "A new version was made from the last one, with its number and ids"
+    },
+    "quotes.expired": {
+      "stability": "experimental",
+      "description": "The last valid day of a sent version passed, with its number and ids"
     }
   },
   "commands": {
@@ -107,6 +115,22 @@
     "quotes.update-settings": {
       "stability": "experimental",
       "description": "Change approvals, the discount limit, the days and the text of the consent"
+    },
+    "quotes.create-version": {
+      "stability": "experimental",
+      "description": "Make a new version from the last one, with the prices of today"
+    }
+  },
+  "jobs": {
+    "quotes.expire-versions": {
+      "stability": "experimental",
+      "description": "Marks every sent version after its last valid day as expired, each in its own transaction and with its event"
+    }
+  },
+  "schedules": {
+    "quotes.expire-versions-daily": {
+      "stability": "experimental",
+      "description": "Runs quotes.expire-versions at 4:30 every day in the organization's timezone, on by default"
     }
   }
 }

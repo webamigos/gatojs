@@ -92,6 +92,16 @@ describe("a quote", () => {
       currency: "PLN",
       archivedAt: null,
       wasSent: false,
+      canHaveNewVersion: false,
+      currentVersionNumber: 1,
+      versions: [
+        {
+          versionNumber: 1,
+          status: "draft",
+          gross: "99.27",
+          validUntil: "2027-03-20",
+        },
+      ],
       current: {
         id: quote.versionId,
         versionNumber: 1,
@@ -105,6 +115,9 @@ describe("a quote", () => {
         net: "84.42",
         tax: "14.85",
         gross: "99.27",
+        isSent: false,
+        sentTo: null,
+        hasLostPerson: false,
         items: [
           {
             id: expect.any(String),
@@ -122,6 +135,8 @@ describe("a quote", () => {
             net: "53.97",
             taxRateId: world.inA.standard,
             taxRateName: "Old 23%",
+            isAvailable: true,
+            before: null,
           },
           {
             id: expect.any(String),
@@ -139,6 +154,8 @@ describe("a quote", () => {
             net: "30.45",
             taxRateId: world.inA.reduced,
             taxRateName: "Old 8%",
+            isAvailable: true,
+            before: null,
           },
         ],
         rates: [

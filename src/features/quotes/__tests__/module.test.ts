@@ -84,6 +84,7 @@ describe("the quotes module", () => {
   it("declares its commands, events and entries of the log", () => {
     expect(quotesModule.commands).toEqual([
       "quotes.create-quote",
+      "quotes.create-version",
       "quotes.update-draft",
       "quotes.change-status",
       "quotes.send",
@@ -96,6 +97,7 @@ describe("the quotes module", () => {
     ]);
     expect(quotesModule.auditActions?.map(({ action }) => action)).toEqual([
       "quotes.created",
+      "quotes.version-created",
       "quotes.draft-updated",
       "quotes.settings-changed",
     ]);
@@ -109,11 +111,13 @@ describe("the quotes module", () => {
       "quotes.archived",
       "quotes.created",
       "quotes.draft-updated",
+      "quotes.expired",
       "quotes.rejected",
       "quotes.restored",
       "quotes.sent",
       "quotes.settings-changed",
       "quotes.status-changed",
+      "quotes.version-created",
     ]);
   });
 
@@ -172,6 +176,8 @@ describe("the events of quotes", () => {
     ["quotes.draft-updated", version],
     ["quotes.sent", version],
     ["quotes.rejected", version],
+    ["quotes.version-created", version],
+    ["quotes.expired", version],
     [
       "quotes.status-changed",
       {
@@ -244,6 +250,7 @@ describe("the texts of quotes", () => {
           "already-rejected": "This quote was already rejected",
           outdated: "This quote is outdated. Ask for the new version",
           expired: "The quote is no longer valid. Ask for a new one",
+          "version-in-work": "This quote already has a version in work",
         },
       },
     ],
@@ -273,6 +280,7 @@ describe("the texts of quotes", () => {
           "already-rejected": "Ta oferta została już odrzucona",
           outdated: "Ta oferta jest nieaktualna. Poproś o nową wersję",
           expired: "Termin ważności oferty minął. Poproś o nową",
+          "version-in-work": "Ta oferta ma już wersję w przygotowaniu",
         },
       },
     ],
