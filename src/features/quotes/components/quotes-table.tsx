@@ -108,7 +108,7 @@ export function QuotesTable({
             value,
             label: t(BUYER_LABELS[value]),
           }))}
-          className="w-full sm:w-56"
+          className="w-full sm:w-64"
         />
         <SearchableSelect
           aria-label={t("col-company")}
