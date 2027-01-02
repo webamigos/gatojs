@@ -48,6 +48,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `catalog.price-lists` | catalog | experimental | Price lists link in the sidebar |
 | `catalog.products` | catalog | experimental | Products link in the sidebar |
 | `contacts.companies` | contacts | experimental | Companies link in the sidebar |
+| `contacts.follow-ups` | contacts | experimental | Follow-ups link in the sidebar |
 | `contacts.people` | contacts | experimental | People link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
 | `feature-flags.admin` | feature-flags | experimental | Feature flags page link in the sidebar, visible to global admins only |
