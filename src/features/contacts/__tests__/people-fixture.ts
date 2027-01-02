@@ -115,6 +115,8 @@ export async function contactsTables(): Promise<Record<string, unknown>> {
     people: await read("contact_people"),
     links: await read("contact_company_people"),
     entries: await read("contact_entries"),
+    followUps: await read("contact_follow_ups"),
+    reasons: await read("contact_follow_up_reasons"),
     groups: await read("contact_company_groups"),
   }));
 }

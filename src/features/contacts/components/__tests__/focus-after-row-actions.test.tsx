@@ -33,11 +33,28 @@ vi.mock("../../services/commands/delete-group-command", async () => ({
   deleteGroupCommand: (await import("./contacts-ui-fixture")).commands
     .deleteGroup,
 }));
+vi.mock("../../services/commands/save-follow-up-reason-command", async () => ({
+  saveFollowUpReasonCommand: (await import("./contacts-ui-fixture")).commands
+    .saveReason,
+}));
+vi.mock("../../services/commands/add-follow-up-reasons-command", async () => ({
+  addFollowUpReasonsCommand: (await import("./contacts-ui-fixture")).commands
+    .addReasons,
+}));
+vi.mock(
+  "../../services/commands/delete-follow-up-reason-command",
+  async () => ({
+    deleteFollowUpReasonCommand: (await import("./contacts-ui-fixture"))
+      .commands.deleteReason,
+  }),
+);
 
 import { answerQuestion } from "@/test/confirm-dialog";
+import type { FollowUpReasonRow } from "../../contracts/follow-up.types";
 import type { GroupRow } from "../../contracts/group.types";
 import type { CompanyPersonRow } from "../../contracts/person.types";
 import { CompanyPeople } from "../company-people";
+import { FollowUpReasonsCard } from "../follow-up-reasons-card";
 import { GroupsCard } from "../groups-card";
 import { ANNA, PIOTR } from "./company-people-fixture";
 import {
@@ -65,10 +82,27 @@ const BETA = GROUP("f2", "Beta");
 const GAMMA = GROUP("f3", "Gamma");
 const USED = GROUP("f4", "Used", 2);
 
+const REASON = (
+  id: string,
+  name: string,
+  isUsed = false,
+): FollowUpReasonRow => ({
+  id: `0190a000-0000-7000-8000-0000000000${id}`,
+  name,
+  isUsed,
+});
+const FIRST_REASON = REASON("a1", "First");
+const USED_REASON = REASON("a2", "Second", true);
+const LAST_REASON = REASON("a3", "Third");
+
 const people = (rows: CompanyPersonRow[]) => (
   <CompanyPeople companyId={COMPANY_ID} people={rows} canEdit />
 );
 const groups = (rows: GroupRow[]) => <GroupsCard groups={rows} canManage />;
+
+const reasons = (rows: FollowUpReasonRow[]) => (
+  <FollowUpReasonsCard reasons={rows} canManage />
+);
 
 function openCard(before: ReactElement, afterRefresh = before) {
   const { rerender } = render(inContactsApp(before));
@@ -172,6 +206,47 @@ describe("the focus after a group is deleted", () => {
     await remove("Alfa", rows, left);
 
     await waitFor(() => expect(document.activeElement).toHaveTextContent(text));
+  });
+});
+
+describe("the focus after a reason is deleted", () => {
+  async function removeReason(
+    name: string,
+    rows: FollowUpReasonRow[],
+    left: FollowUpReasonRow[],
+  ) {
+    const user = openCard(reasons(rows), reasons(left));
+    await user.click(button(`Delete: ${name}`));
+    await answerQuestion(`Delete the reason ${name}?`, "Delete");
+    await waitFor(() => expect(screen.queryByText(name)).toBeNull());
+  }
+
+  it.each([
+    [
+      "the next reason that can be deleted",
+      "First",
+      [FIRST_REASON, USED_REASON, LAST_REASON],
+      [USED_REASON, LAST_REASON],
+      "Third",
+    ],
+    [
+      "the previous reason after the last one",
+      "Third",
+      [FIRST_REASON, LAST_REASON],
+      [FIRST_REASON],
+      "First",
+    ],
+  ])("goes to %s", async (_, name, rows, left, focused) => {
+    await removeReason(name, rows, left);
+
+    await waitFor(() => expect(button(`Delete: ${focused}`)).toHaveFocus());
+  });
+
+  it("goes to the empty list when no reason is left", async () => {
+    await removeReason("First", [FIRST_REASON], []);
+
+    await waitFor(() => expect(document.body).not.toHaveFocus());
+    expect(document.activeElement).toHaveTextContent("No reasons yet.");
   });
 });
 

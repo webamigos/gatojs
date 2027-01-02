@@ -28,7 +28,7 @@
     },
     "contacts.edit": {
       "stability": "experimental",
-      "description": "Add and change companies and people, and write down contacts"
+      "description": "Add and change companies and people, write down contacts and plan follow-ups"
     },
     "contacts.archive": {
       "stability": "experimental",
@@ -36,7 +36,7 @@
     },
     "contacts.manage": {
       "stability": "experimental",
-      "description": "Add, change and delete groups of companies, and change entries of other people"
+      "description": "Add, change and delete groups of companies and reasons of follow-ups, and change entries of other people"
     },
     "contacts.erase": {
       "stability": "experimental",
@@ -107,6 +107,26 @@
     "contacts.entry-deleted": {
       "stability": "experimental",
       "description": "An entry was deleted, with its ids"
+    },
+    "contacts.follow-up-added": {
+      "stability": "experimental",
+      "description": "A follow-up was planned, with its ids and without its note"
+    },
+    "contacts.follow-up-updated": {
+      "stability": "experimental",
+      "description": "A follow-up was changed, with the names of the changed fields and without its note"
+    },
+    "contacts.follow-up-closed": {
+      "stability": "experimental",
+      "description": "A follow-up was closed, with its outcome: done or cancelled"
+    },
+    "contacts.follow-up-reason-saved": {
+      "stability": "experimental",
+      "description": "A reason of follow-ups was added or renamed"
+    },
+    "contacts.follow-up-reason-deleted": {
+      "stability": "experimental",
+      "description": "A reason of follow-ups was deleted"
     }
   },
   "commands": {
@@ -177,6 +197,30 @@
     "contacts.delete-entry": {
       "stability": "experimental",
       "description": "Delete an own entry, or any entry with contacts.manage"
+    },
+    "contacts.add-follow-up": {
+      "stability": "experimental",
+      "description": "Plan when to come back to a company or a person, and who does it"
+    },
+    "contacts.update-follow-up": {
+      "stability": "experimental",
+      "description": "Change the day, the reason, the note or the person of an open follow-up"
+    },
+    "contacts.close-follow-up": {
+      "stability": "experimental",
+      "description": "Close a follow-up, and with done also write down the contact and plan the next one"
+    },
+    "contacts.save-follow-up-reason": {
+      "stability": "experimental",
+      "description": "Add or rename a reason of follow-ups"
+    },
+    "contacts.add-follow-up-reasons": {
+      "stability": "experimental",
+      "description": "Add several reasons of follow-ups at once, and skip the names that exist"
+    },
+    "contacts.delete-follow-up-reason": {
+      "stability": "experimental",
+      "description": "Delete a reason that no open follow-up uses"
     }
   }
 }

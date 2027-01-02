@@ -44,7 +44,7 @@ function ErasePersonDialog({
   return (
     <ContactsDialog
       title={t("erase-title")}
-      description={`${t("erase-description")} ${t("erase-entries", { count: entryCount })}`}
+      description={`${t("erase-description")} ${t("erase-entries", { count: entryCount })} ${t("erase-follow-ups")}`}
       action={t("erase")}
       destructive
       isBusy={isBusy}

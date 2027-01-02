@@ -102,6 +102,32 @@ vi.mock(
   "@/features/contacts/services/commands/delete-entry-command",
   async () => (await import("./companies-pages-fixture")).commandModule,
 );
+vi.mock(
+  "@/features/contacts/services/commands/add-follow-up-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/update-follow-up-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/close-follow-up-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/queries/list-open-follow-ups-query",
+  async () => ({
+    listOpenFollowUpsQuery: (await import("./companies-pages-fixture")).queries
+      .followUps,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/queries/get-follow-up-choices-query",
+  async () => ({
+    getFollowUpChoicesQuery: (await import("./companies-pages-fixture")).queries
+      .followUpChoices,
+  }),
+);
 vi.mock("@/shared/components/slot", () => ({
   Slot: ({
     id,
@@ -133,6 +159,7 @@ vi.mock("@/shared/components/slot", () => ({
 
 import {
   ANNA_ID,
+  CHOICES,
   commands,
   COMPANY_ID,
   GROUPS,
@@ -171,6 +198,8 @@ beforeEach(() => {
   queries.groupOptions.mockReset().mockResolvedValue(GROUPS);
   queries.companyPeople.mockReset().mockResolvedValue([ANNA_OF_NORTHWIND]);
   queries.company.mockReset().mockResolvedValue(NORTHWIND);
+  queries.followUps.mockReset().mockResolvedValue([]);
+  queries.followUpChoices.mockReset().mockResolvedValue(CHOICES);
   queries.entries
     .mockReset()
     .mockResolvedValue({ entries: [], nextCursor: null });

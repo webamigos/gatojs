@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { env } from "@/env";
 import { BackToList } from "@/features/contacts/components/back-to-list";
+import { FollowUpsCard } from "@/features/contacts/components/follow-ups-card";
 import { ContactHistory } from "@/features/contacts/components/contact-history";
 import { ErasePersonButton } from "@/features/contacts/components/erase-person-button";
 import { PersonCompanies } from "@/features/contacts/components/person-companies";
@@ -12,6 +13,8 @@ import { archivePersonCommand } from "@/features/contacts/services/commands/arch
 import { restorePersonCommand } from "@/features/contacts/services/commands/restore-person-command";
 import { listEntriesQuery } from "@/features/contacts/services/queries/list-entries-query";
 import { getPersonQuery } from "@/features/contacts/services/queries/get-person-query";
+import { getFollowUpChoicesQuery } from "@/features/contacts/services/queries/get-follow-up-choices-query";
+import { listOpenFollowUpsQuery } from "@/features/contacts/services/queries/list-open-follow-ups-query";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
 import { RestoreButton } from "@/shared/components/archive/restore-button";
 import { PageHeader } from "@/shared/components/page-header";
@@ -54,6 +57,7 @@ export default async function PersonPage({ params }: PersonPageProps) {
   const name = person.name ?? "";
   const canArchive = can(context, "contacts.archive");
   const canChange = archivedAt === null && can(context, "contacts.edit");
+  const choices = canChange ? await getFollowUpChoicesQuery() : null;
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-4">
@@ -89,10 +93,16 @@ export default async function PersonPage({ params }: PersonPageProps) {
         <PersonDetailsView person={person} />
       )}
       <PersonCompanies companies={companies} />
+      <FollowUpsCard
+        about={{ personId: id }}
+        followUps={await listOpenFollowUpsQuery({ personId: id })}
+        choices={choices}
+        canManage={can(context, "contacts.manage")}
+      />
       <ContactHistory
         about={{ personId: id }}
         page={await listEntriesQuery({ personId: id })}
-        canEdit={canChange}
+        choices={choices}
       />
       <Slot
         id="contacts.person.sections"
@@ -109,7 +119,8 @@ export default async function PersonPage({ params }: PersonPageProps) {
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {t("erase-description")}{" "}
-              {t("erase-entries", { count: person.entryCount })}
+              {t("erase-entries", { count: person.entryCount })}{" "}
+              {t("erase-follow-ups")}
             </p>
             <ErasePersonButton
               personId={id}

@@ -8,21 +8,24 @@ import { Button } from "@/components/ui/button";
 import { Link, useRouter } from "@/i18n/routing";
 import { BusyButton } from "@/shared/components/busy-button";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
+import { RecordChangedNotice } from "@/shared/components/record-changed-notice";
 import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
 import { rowControlProps, useRowFocus } from "@/shared/hooks/use-row-focus";
 import { formatDateTime } from "@/shared/lib/timezone";
 import type { EntryPage, EntryView } from "../contracts/entry.types";
+import type { FollowUpChoices } from "../contracts/follow-up.types";
 import { deleteEntryCommand } from "../services/commands/delete-entry-command";
 import { EntryDialog } from "./entry-dialog";
 import type { EntryParties } from "./entry-form-values";
 import { fetchEntries } from "./fetch-entries";
+import { otherParty } from "./other-party";
 import { SectionCard } from "./section-card";
 import { useContactsAction } from "./use-contacts-action";
 
 interface ContactHistoryProps {
   about: EntryParties;
   page: EntryPage;
-  canEdit: boolean;
+  choices: FollowUpChoices | null;
 }
 
 interface OlderEntries extends EntryPage {
@@ -34,11 +37,12 @@ function eachOnce(entries: EntryView[]): EntryView[] {
   return [...new Map(entries.map((entry) => [entry.id, entry])).values()];
 }
 
-export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
+export function ContactHistory({ about, page, choices }: ContactHistoryProps) {
+  const canEdit = choices !== null;
   const t = useTranslations("contacts");
   const te = useTranslations("errors");
   const router = useRouter();
-  const { send, isBusy, dialog } = useContactsAction();
+  const { send, code, forgetCode, isBusy, dialog } = useContactsAction();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [opened, setOpened] = useState<{ entry?: EntryView } | null>(null);
   const [loaded, setLoaded] = useState<OlderEntries | null>(null);
@@ -103,6 +107,13 @@ export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
       }
     >
       <div ref={regionRef} tabIndex={-1} className="space-y-4 outline-none">
+        <RecordChangedNotice
+          code={code}
+          onReload={() => {
+            forgetCode();
+            reload();
+          }}
+        />
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {canEdit ? t("history-empty") : t("history-empty-view")}
@@ -133,9 +144,10 @@ export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
           </BusyButton>
         )}
       </div>
-      {opened !== null && (
+      {opened !== null && choices !== null && (
         <EntryDialog
           about={about}
+          choices={choices}
           entry={opened.entry}
           onChanged={reload}
           onClose={() => setOpened(null)}
@@ -154,13 +166,6 @@ interface EntryProps {
   isLocked: boolean;
   onChange: () => void;
   onRemove: () => void;
-}
-
-function otherParty(about: EntryParties, { company, person }: EntryView) {
-  if ("companyId" in about) {
-    return person && { href: `/contacts/people/${person.id}`, ...person };
-  }
-  return company && { href: `/contacts/companies/${company.id}`, ...company };
 }
 
 function Entry({

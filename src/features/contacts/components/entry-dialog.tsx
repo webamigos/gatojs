@@ -4,21 +4,14 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DayField } from "@/shared/components/fields/day-field";
 import { SearchableSelect } from "@/shared/components/fields/searchable-select";
 import { RecordChangedNotice } from "@/shared/components/record-changed-notice";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
 import { fetchOptions } from "@/shared/lib/options/fetch-options";
-import { ENTRY_KINDS, entryKindSchema } from "../contracts/entry.schemas";
 import type { EntryView } from "../contracts/entry.types";
+import type { FollowUpChoices } from "../contracts/follow-up.types";
 import { addEntryCommand } from "../services/commands/add-entry-command";
 import { updateEntryCommand } from "../services/commands/update-entry-command";
 import { ContactsDialog } from "./contacts-dialog";
@@ -28,11 +21,13 @@ import {
   type EntryFormValues,
   type EntryParties,
 } from "./entry-form-values";
+import { EntryKindField } from "./entry-kind-field";
 import { LabelledField } from "./labelled-field";
 import { useContactsAction } from "./use-contacts-action";
 
 interface EntryDialogProps {
   about: EntryParties;
+  choices: FollowUpChoices;
   entry?: EntryView;
   onChanged: () => void;
   onClose: () => void;
@@ -43,6 +38,7 @@ const searchCompanies = fetchOptions("/api/contacts/companies/options");
 
 export function EntryDialog({
   about,
+  choices,
   entry,
   onChanged,
   onClose,
@@ -112,28 +108,11 @@ export function EntryDialog({
           onClose();
         }}
       />
-      <LabelledField label={t("field-entry-kind")} required>
-        {(control) => (
-          <Select
-            value={values.kind}
-            onValueChange={(kind) =>
-              change({ kind: entryKindSchema.parse(kind) })
-            }
-            readOnly={isBusy}
-          >
-            <SelectTrigger {...control} className="w-full">
-              <SelectValue>{t(`entry-${values.kind}`)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {ENTRY_KINDS.map((kind) => (
-                <SelectItem key={kind} value={kind}>
-                  {t(`entry-${kind}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </LabelledField>
+      <EntryKindField
+        kind={values.kind}
+        isLocked={isBusy}
+        onChange={(kind) => change({ kind })}
+      />
       <LabelledField
         label={t("field-entry-text")}
         required
@@ -190,6 +169,38 @@ export function EntryDialog({
           />
         )}
       </LabelledField>
+      {entry === undefined && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <LabelledField
+            label={t("field-come-back-on")}
+            problem={
+              wrong.has("followUp") ? t("invalid-follow-up-day") : undefined
+            }
+          >
+            {(control) => (
+              <DayField
+                {...control}
+                value={values.comeBackOn}
+                onChange={(comeBackOn) => change({ comeBackOn })}
+                readOnly={isBusy}
+              />
+            )}
+          </LabelledField>
+          {values.comeBackOn !== "" && (
+            <LabelledField label={t("field-reason")}>
+              {(control) => (
+                <SearchableSelect
+                  {...control}
+                  value={values.reasonId}
+                  onChange={(reasonId) => change({ reasonId })}
+                  options={choices.reasons}
+                  readOnly={isBusy}
+                />
+              )}
+            </LabelledField>
+          )}
+        </div>
+      )}
     </ContactsDialog>
   );
 }

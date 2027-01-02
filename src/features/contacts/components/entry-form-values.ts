@@ -1,7 +1,8 @@
 import { addEntrySchema } from "../contracts/entry.schemas";
 import type { EntryKind, EntryView } from "../contracts/entry.types";
+import { isAllowedDueOn } from "../contracts/follow-up-day";
 import { localMoment, momentOf, type LocalMoment } from "./local-moment";
-import { isCalendarDay } from "@/shared/lib/timezone";
+import { calendarDayInTimeZone, isCalendarDay } from "@/shared/lib/timezone";
 
 export type EntryParties = { companyId: string } | { personId: string };
 
@@ -10,7 +11,11 @@ export interface EntryFormValues extends LocalMoment {
   text: string;
   companyId: string | null;
   personId: string | null;
+  comeBackOn: string;
+  reasonId: string | null;
 }
+
+const NO_FOLLOW_UP = { comeBackOn: "", reasonId: null };
 
 export function entryValues(
   entry: EntryView | undefined,
@@ -24,6 +29,7 @@ export function entryValues(
   return entry === undefined
     ? {
         ...moment,
+        ...NO_FOLLOW_UP,
         kind: "note",
         text: "",
         companyId: null,
@@ -32,6 +38,7 @@ export function entryValues(
       }
     : {
         ...moment,
+        ...NO_FOLLOW_UP,
         kind: entry.kind,
         text: entry.text,
         companyId: entry.company?.id ?? null,
@@ -52,6 +59,13 @@ function typedMoment(
   return moment && { occurredAt: moment.toISOString() };
 }
 
+// WHY: the follow-up has no note of its own here. The text of the entry says what happened.
+function plannedWith({ comeBackOn, reasonId }: EntryFormValues) {
+  return comeBackOn === ""
+    ? {}
+    : { followUp: { dueOn: comeBackOn, reasonId, note: null } };
+}
+
 export function readEntry(
   values: EntryFormValues,
   initial: LocalMoment,
@@ -59,11 +73,22 @@ export function readEntry(
 ) {
   const { kind, text, companyId, personId } = values;
   const moment = typedMoment(values, initial, timezone);
-  const input = { kind, text, companyId, personId, ...moment };
+  const input = {
+    kind,
+    text,
+    companyId,
+    personId,
+    ...moment,
+    ...plannedWith(values),
+  };
   const { error } = addEntrySchema.safeParse(input);
   const wrong = new Set((error?.issues ?? []).map(({ path }) => path[0]));
   if (moment === null) {
     wrong.add("occurredAt");
+  }
+  const today = calendarDayInTimeZone(new Date(), timezone);
+  if (values.comeBackOn !== "" && !isAllowedDueOn(values.comeBackOn, today)) {
+    wrong.add("followUp");
   }
   return { input, wrong };
 }
