@@ -345,6 +345,16 @@ describe("a changed price list", () => {
     );
   });
 
+  it.each([
+    ["an id without a version", { version: undefined }],
+    ["a version without an id", { id: undefined }],
+  ])("is not saved, also not as a new one, with %s", async (_name, fields) => {
+    await expectRefused(
+      () => change({ name: "Summer", ...fields }),
+      INVALID_INPUT,
+    );
+  });
+
   it("is refused when another person saved it first", async () => {
     expect(await change({ name: "Summer" })).toMatchObject({ success: true });
     expect(await change({ name: "Autumn" })).toEqual(RECORD_CHANGED);

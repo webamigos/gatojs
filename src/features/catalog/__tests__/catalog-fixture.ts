@@ -550,6 +550,21 @@ export async function refuseWrites(): Promise<void> {
   }
 }
 
+export async function refuseCommits(): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `CREATE FUNCTION refuse_catalog_write() RETURNS trigger LANGUAGE plpgsql AS
+     $$ BEGIN RAISE EXCEPTION 'the test refuses this commit'; END $$`,
+  );
+  for (const table of TABLES) {
+    await prisma.$executeRawUnsafe(
+      `CREATE CONSTRAINT TRIGGER refuse_catalog_write
+       AFTER INSERT OR UPDATE OR DELETE ON ${table}
+       DEFERRABLE INITIALLY DEFERRED
+       FOR EACH ROW EXECUTE FUNCTION refuse_catalog_write()`,
+    );
+  }
+}
+
 export async function allowWrites(): Promise<void> {
   await prisma.$executeRawUnsafe(
     "DROP FUNCTION IF EXISTS refuse_catalog_write() CASCADE",

@@ -327,6 +327,49 @@ describe("a list that gives no price", () => {
     expect(await pricesFor()).toStrictEqual([NO_PRICE]);
   });
 
+  it("is for another group of customers, also when its price is the only one", async () => {
+    const retail = await seedGroup(world.orgA, "Retail", "retail");
+    const ofRetail = await seedCustomer(world.orgA, "Contoso", {
+      groupId: retail,
+    });
+    const ofNoGroup = await seedCustomer(world.orgA, "Fabrikam");
+    const only = await seedPriceList(world.orgA, "Only", {
+      forEveryone: false,
+      groupIds: [group],
+      prices: [[variant, "0", "20"]],
+    });
+
+    expect(await pricesFor({ companyId: ofRetail })).toStrictEqual([NO_PRICE]);
+    expect(await pricesFor({ companyId: ofNoGroup })).toStrictEqual([NO_PRICE]);
+    expect(await pricesFor({ companyId: customer })).toStrictEqual([
+      priced("20", only, "Only"),
+    ]);
+  });
+
+  it("is for another group, also when it is newer and cheaper than the own one", async () => {
+    const retail = await seedGroup(world.orgA, "Retail", "retail");
+    const own = await seedPriceList(world.orgA, "Own", {
+      forEveryone: false,
+      groupIds: [group],
+      prices: [[variant, "10", "20"]],
+    });
+    await seedPriceList(world.orgA, "Of the others", {
+      forEveryone: false,
+      groupIds: [retail],
+      validFrom: "2027-03-10",
+      createdAt: MADE_LATER,
+      prices: [[variant, "0", "1"]],
+    });
+    const ask = (quantity: string) =>
+      pricesFor({
+        companyId: customer,
+        lines: [{ variantId: variant, quantity }],
+      });
+
+    expect(await ask("10")).toStrictEqual([priced("20", own, "Own")]);
+    expect(await ask("9")).toStrictEqual([NO_PRICE]);
+  });
+
   it("starts from a larger quantity", async () => {
     await seedPriceList(world.orgA, "Only", {
       prices: [[variant, "5.001", "20"]],
