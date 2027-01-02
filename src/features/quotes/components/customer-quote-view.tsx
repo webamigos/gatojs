@@ -39,10 +39,15 @@ function StateNotice({ quote }: { quote: ShownQuote }) {
 function Buyer({ buyer }: { buyer: ShownQuote["buyer"] }) {
   const { name, identifierValue, street, postalCode, city, country, person } =
     buyer;
+  const countries = new Intl.DisplayNames([useLocale()], { type: "region" });
   const place = [postalCode, city].filter(Boolean).join(" ");
-  const lines = [street, place, country, identifierValue, person?.name].filter(
-    Boolean,
-  );
+  const lines = [
+    street,
+    place,
+    country && countries.of(country),
+    identifierValue,
+    person?.name,
+  ].filter(Boolean);
   return (
     <address className="space-y-1 text-sm wrap-anywhere not-italic">
       <p className="text-base font-medium">{name}</p>

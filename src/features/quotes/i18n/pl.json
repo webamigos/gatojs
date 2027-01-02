@@ -177,7 +177,7 @@
   "field-email": "E-mail",
   "field-comment": "Komentarz",
   "answer-comment-hint": "Możesz napisać dlaczego. Przeczyta to opiekun oferty.",
-  "invalid-answer-name": "Wpisz najwyżej 100 znaków",
+  "invalid-answer-name": "Wpisz imię lub nazwisko, najwyżej 100 znaków",
   "invalid-answer-email": "Wpisz poprawny adres e-mail",
   "invalid-answer-consent": "Zaznacz to pole, aby zaakceptować ofertę",
   "invalid-comment": "Wpisz najwyżej 2000 znaków",

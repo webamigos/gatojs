@@ -31,7 +31,7 @@ import {
   textbox,
 } from "./quotes-ui-fixture";
 
-const NAME_PROBLEM = "Enter up to 100 characters";
+const NAME_PROBLEM = "Enter a name of up to 100 characters";
 
 function fieldsShown(): (string | null)[] {
   return ["First name", "Last name", "Email", "Comment"].filter(
