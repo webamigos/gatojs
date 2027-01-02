@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { InlineAlert } from "@/components/ui/alert";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormError } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -158,116 +159,122 @@ export function PublicInquiryForm({ address, form }: PublicInquiryFormProps) {
           </p>
         )}
       </header>
-      <form
-        method="post"
-        noValidate
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!isBusy) {
-            void send();
-          }
-        }}
-      >
-        <LabelledField
-          label={t("field-email")}
-          required
-          problem={wrong.has("email") ? t("invalid-email") : undefined}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              type="email"
-              autoComplete="email"
-              value={typed.email}
-              onChange={({ target }) => type({ email: target.value })}
-              readOnly={isBusy}
-            />
-          )}
-        </LabelledField>
-        {asked.map((field) => (
-          <LabelledField
-            key={field}
-            label={t(`field-${field}`)}
-            required={fieldUse(form, field) === "required"}
-            problem={wrong.has(field) ? t(`invalid-${field}`) : undefined}
+      <Card>
+        <CardContent>
+          <form
+            method="post"
+            noValidate
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!isBusy) {
+                void send();
+              }
+            }}
           >
-            {(control) => (
-              <Input
-                {...control}
-                type={field === "phone" ? "tel" : "text"}
-                autoComplete={AUTOCOMPLETE[field]}
-                value={typed[field]}
-                onChange={({ target }) => type({ [field]: target.value })}
-                readOnly={isBusy}
-              />
-            )}
-          </LabelledField>
-        ))}
-        <LabelledField
-          label={t("field-message")}
-          required
-          problem={wrong.has("message") ? t("invalid-message") : undefined}
-        >
-          {(control) => (
-            <Textarea
-              {...control}
-              rows={6}
-              value={typed.message}
-              onChange={({ target }) => type({ message: target.value })}
-              readOnly={isBusy}
-            />
-          )}
-        </LabelledField>
-        <div aria-hidden="true" className="absolute -left-[9999px]">
-          <input
-            name="website"
-            type="text"
-            tabIndex={-1}
-            autoComplete="off"
-            aria-label={t("field-trap")}
-            value={typed.trap}
-            onChange={({ target }) => type({ trap: target.value })}
-          />
-        </div>
-        {consentText !== null && (
-          <div className="space-y-2">
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id={consentId}
-                className="mt-0.5"
-                checked={hasConsent}
-                onCheckedChange={(isTicked) =>
-                  setAcceptedText(isTicked ? consentText : null)
-                }
-                readOnly={isBusy}
-                aria-required
-                aria-invalid={wrong.has("hasConsent")}
-                aria-describedby={
-                  wrong.has("hasConsent") ? `${consentId}-problem` : undefined
-                }
-              />
-              <Label
-                htmlFor={consentId}
-                className="block leading-normal wrap-anywhere whitespace-pre-line"
+            <LabelledField
+              label={t("field-email")}
+              required
+              problem={wrong.has("email") ? t("invalid-email") : undefined}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  type="email"
+                  autoComplete="email"
+                  value={typed.email}
+                  onChange={({ target }) => type({ email: target.value })}
+                  readOnly={isBusy}
+                />
+              )}
+            </LabelledField>
+            {asked.map((field) => (
+              <LabelledField
+                key={field}
+                label={t(`field-${field}`)}
+                required={fieldUse(form, field) === "required"}
+                problem={wrong.has(field) ? t(`invalid-${field}`) : undefined}
               >
-                {consentText}
-              </Label>
+                {(control) => (
+                  <Input
+                    {...control}
+                    type={field === "phone" ? "tel" : "text"}
+                    autoComplete={AUTOCOMPLETE[field]}
+                    value={typed[field]}
+                    onChange={({ target }) => type({ [field]: target.value })}
+                    readOnly={isBusy}
+                  />
+                )}
+              </LabelledField>
+            ))}
+            <LabelledField
+              label={t("field-message")}
+              required
+              problem={wrong.has("message") ? t("invalid-message") : undefined}
+            >
+              {(control) => (
+                <Textarea
+                  {...control}
+                  rows={6}
+                  value={typed.message}
+                  onChange={({ target }) => type({ message: target.value })}
+                  readOnly={isBusy}
+                />
+              )}
+            </LabelledField>
+            <div aria-hidden="true" className="absolute -left-[9999px]">
+              <input
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-label={t("field-trap")}
+                value={typed.trap}
+                onChange={({ target }) => type({ trap: target.value })}
+              />
             </div>
-            {wrong.has("hasConsent") && (
-              <FormError id={`${consentId}-problem`}>
-                {t("form-consent-missing")}
-              </FormError>
+            {consentText !== null && (
+              <div className="space-y-2">
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id={consentId}
+                    className="mt-0.5"
+                    checked={hasConsent}
+                    onCheckedChange={(isTicked) =>
+                      setAcceptedText(isTicked ? consentText : null)
+                    }
+                    readOnly={isBusy}
+                    aria-required
+                    aria-invalid={wrong.has("hasConsent")}
+                    aria-describedby={
+                      wrong.has("hasConsent")
+                        ? `${consentId}-problem`
+                        : undefined
+                    }
+                  />
+                  <Label
+                    htmlFor={consentId}
+                    className="block leading-normal wrap-anywhere whitespace-pre-line"
+                  >
+                    {consentText}
+                  </Label>
+                </div>
+                {wrong.has("hasConsent") && (
+                  <FormError id={`${consentId}-problem`}>
+                    {t("form-consent-missing")}
+                  </FormError>
+                )}
+              </div>
             )}
-          </div>
-        )}
-        {problem !== undefined && (
-          <InlineAlert variant="destructive" title={t(problem)} />
-        )}
-        <BusyButton type="submit" busy={isBusy}>
-          {t("form-send")}
-        </BusyButton>
-      </form>
+            {problem !== undefined && (
+              <InlineAlert variant="destructive" title={t(problem)} />
+            )}
+            <BusyButton type="submit" busy={isBusy}>
+              {t("form-send")}
+            </BusyButton>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }
