@@ -40,5 +40,143 @@ export function EntryDialog({
   onChanged,
   onClose,
 }: EntryDialogProps) {
-  throw new Error("not implemented");
+  const t = useTranslations("contacts");
+  const timezone = useTimezone();
+  const { send, code, isBusy, dialog } = useContactsAction();
+  const [initial] = useState(() => entryValues(entry, about, timezone));
+  const [values, setValues] = useState(initial);
+  const [wrong, setWrong] = useState<ReadonlySet<PropertyKey | undefined>>(
+    new Set(),
+  );
+  const change = (changed: Partial<EntryFormValues>) =>
+    setValues((before) => ({ ...before, ...changed }));
+
+  function save() {
+    const { input, wrong: problems } = readEntry(values, initial, timezone);
+    setWrong(problems);
+    if (problems.size > 0) {
+      return;
+    }
+    const onSaved = () => {
+      toast.success(t("entry-saved"));
+      onChanged();
+      onClose();
+    };
+    if (entry === undefined) {
+      void send(addEntryCommand, input, onSaved);
+    } else {
+      const { id, version } = entry;
+      void send(updateEntryCommand, { id, version, ...input }, onSaved);
+    }
+  }
+
+  const momentProblem = wrong.has("occurredAt")
+    ? t("invalid-entry-moment")
+    : undefined;
+  const other =
+    "companyId" in about
+      ? {
+          label: t("field-person"),
+          value: values.personId,
+          saved: entry?.person,
+          search: searchPeople,
+          choose: (personId: string | null) => change({ personId }),
+        }
+      : {
+          label: t("section-company"),
+          value: values.companyId,
+          saved: entry?.company,
+          search: searchCompanies,
+          choose: (companyId: string | null) => change({ companyId }),
+        };
+
+  return (
+    <ContactsDialog
+      title={entry === undefined ? t("entry-new") : t("entry-change")}
+      isBusy={isBusy}
+      onClose={onClose}
+      onSubmit={save}
+      serviceModeDialog={dialog}
+    >
+      <RecordChangedNotice
+        code={code}
+        onReload={() => {
+          onChanged();
+          onClose();
+        }}
+      />
+      <LabelledField label={t("field-entry-kind")} required>
+        {(control) => (
+          <SearchableSelect
+            {...control}
+            value={values.kind}
+            onChange={(kind) =>
+              kind !== null && change({ kind: entryKindSchema.parse(kind) })
+            }
+            options={ENTRY_KINDS.map((kind) => ({
+              value: kind,
+              label: t(`entry-${kind}`),
+            }))}
+            readOnly={isBusy}
+          />
+        )}
+      </LabelledField>
+      <LabelledField
+        label={t("field-entry-text")}
+        required
+        problem={wrong.has("text") ? t("invalid-entry-text") : undefined}
+      >
+        {(control) => (
+          <Textarea
+            {...control}
+            rows={5}
+            value={values.text}
+            readOnly={isBusy}
+            onChange={(event) => change({ text: event.target.value })}
+          />
+        )}
+      </LabelledField>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <LabelledField
+          label={t("field-entry-day")}
+          required
+          problem={momentProblem}
+        >
+          {(control) => (
+            <DayField
+              {...control}
+              value={values.day}
+              onChange={(day) => change({ day })}
+              readOnly={isBusy}
+            />
+          )}
+        </LabelledField>
+        <LabelledField label={t("field-entry-time")} required>
+          {(control) => (
+            <Input
+              {...control}
+              type="time"
+              value={values.time}
+              readOnly={isBusy}
+              onChange={(event) => change({ time: event.target.value })}
+            />
+          )}
+        </LabelledField>
+      </div>
+      <LabelledField label={other.label}>
+        {(control) => (
+          <SearchableSelect
+            {...control}
+            value={other.value}
+            selected={
+              other.saved && { value: other.saved.id, label: other.saved.name }
+            }
+            onChange={other.choose}
+            search={other.search}
+            readOnly={isBusy}
+          />
+        )}
+      </LabelledField>
+    </ContactsDialog>
+  );
 }

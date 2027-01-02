@@ -8,13 +8,20 @@ export function canChangeEntry(
   context: OrgContext,
   { authorId }: { authorId: string | null },
 ): boolean {
-  throw new Error("not implemented");
+  return authorId === context.userId || can(context, "contacts.manage");
 }
 
 // WHY: one day ahead, because a meeting of today can be written down before it starts, also from
 // another timezone.
 export function momentOfEntry(typed: string | undefined, usual: Date): Date {
-  throw new Error("not implemented");
+  if (typed === undefined) {
+    return usual;
+  }
+  const moment = new Date(typed);
+  if (moment.getTime() > Date.now() + DAY_MS) {
+    throw refusal("core.invalid-input");
+  }
+  return moment;
 }
 
 interface EntryFields {
@@ -33,11 +40,18 @@ const FIELD_NAMES = [
   "personId",
 ] as const satisfies readonly (keyof EntryFields)[];
 
-
+function isSame(
+  saved: EntryFields[keyof EntryFields],
+  typed: EntryFields[keyof EntryFields],
+): boolean {
+  return saved instanceof Date && typed instanceof Date
+    ? saved.getTime() === typed.getTime()
+    : saved === typed;
+}
 
 export function changedEntryFields(
   saved: EntryFields,
   typed: EntryFields,
 ): (keyof EntryFields)[] {
-  throw new Error("not implemented");
+  return FIELD_NAMES.filter((field) => !isSame(saved[field], typed[field]));
 }

@@ -26,5 +26,13 @@ export async function fetchEntries(
   about: EntryParties,
   cursor: string,
 ): Promise<EntryPage> {
-  throw new Error("not implemented");
+  const query = new URLSearchParams({ ...about, cursor });
+  const response = await fetch(`/api/contacts/entries?${query}`, {
+    redirect: "error",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) {
+    throw new Error(`Entries request failed: ${response.status}`);
+  }
+  return pageSchema.parse(await response.json());
 }

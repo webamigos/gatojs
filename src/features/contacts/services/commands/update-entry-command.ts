@@ -23,7 +23,49 @@ const updateEntry = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.entry-updated"],
-  run: async (): Promise<never> => { throw new Error("not implemented"); },
+  run: (
+    { id, version, kind, text, occurredAt, companyId, personId },
+    context,
+    emit,
+  ): Promise<OperationResult<void>> =>
+    prisma.$transaction(async (tx) => {
+      const { organizationId } = context;
+      const saved = await findEntryToChange(tx, context, { id, version });
+      const typed = {
+        kind,
+        text,
+        occurredAt: momentOfEntry(occurredAt, saved.occurredAt),
+        companyId,
+        personId,
+      };
+      const changedFields = changedEntryFields(saved, typed);
+      if (changedFields.length === 0) {
+        return { success: true };
+      }
+      if (companyId !== null && companyId !== saved.companyId) {
+        await requireCompany(tx, context, companyId);
+      }
+      if (personId !== null && personId !== saved.personId) {
+        await requirePerson(tx, context, personId);
+      }
+      const own = { id, organizationId };
+      const { count } = await tx.contactEntry.updateMany({
+        where: { ...own, ...unchangedSince(version) },
+        data: typed,
+      });
+      // WHY: the person may have been erased meanwhile, and the entry went away with them.
+      if (count === 0) {
+        return recordChangedOrNotFound(() =>
+          tx.contactEntry.count({ where: own }),
+        );
+      }
+      await emit(
+        "contacts.entry-updated",
+        { entryId: id, companyId, personId, changedFields },
+        { tx },
+      );
+      return { success: true };
+    }),
 });
 
 export async function updateEntryCommand(

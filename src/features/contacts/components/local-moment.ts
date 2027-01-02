@@ -13,14 +13,33 @@ export interface LocalMoment {
 }
 
 export function localMoment(date: Date, timeZone: string): LocalMoment {
-  throw new Error("not implemented");
+  return {
+    day: calendarDayInTimeZone(date, timeZone),
+    time: new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
+  };
 }
 
-
+function minutesOf(time: string): number | null {
+  const match = TIME_PATTERN.exec(time);
+  return match && Number(match[1]) * MINUTES_IN_HOUR + Number(match[2]);
+}
 
 export function momentOf(
   { day, time }: LocalMoment,
   timeZone: string,
 ): Date | null {
-  throw new Error("not implemented");
+  const minutes = minutesOf(time);
+  if (minutes === null) {
+    return null;
+  }
+  const start = startOfDayInTimeZone(day, timeZone).getTime();
+  const guess = new Date(start + minutes * MINUTE_MS);
+  // WHY: on the day of a clock change the hours after it are moved by the change.
+  const moved = minutes - (minutesOf(localMoment(guess, timeZone).time) ?? 0);
+  return new Date(guess.getTime() + moved * MINUTE_MS);
 }
