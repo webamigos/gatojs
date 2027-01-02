@@ -108,10 +108,10 @@
       "files": {}
     },
     "catalog": {
-      "version": "0.3.0",
+      "version": "0.4.0",
       "manifest": {
         "name": "catalog",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "description": "Products with variants, units, tax rates, costs and margins, and price lists for everyone or for groups of companies",
         "requires": [
           "contacts"
@@ -209,10 +209,10 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.6.0",
+      "version": "0.7.0",
       "manifest": {
         "name": "contacts",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
         "requiresCore": ">=0.129.2",
