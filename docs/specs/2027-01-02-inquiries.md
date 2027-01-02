@@ -1,6 +1,6 @@
 # Inquiries from a public form: spec
 
-Date: 2027-01-02 · Status: draft
+Date: 2027-01-02 · Status: accepted by the owner on 2027-01-02
 
 People ask for an offer by email, by phone and through a form on the website. Some questions get lost, and nobody can say how many are waiting. This module gives a company a public form and one list of inquiries. Its name is `inquiries`. A service company, a school or a landlord needs it as much as a manufacturer, so it knows nothing about quotes.
 
@@ -38,10 +38,14 @@ People ask for an offer by email, by phone and through a form on the website. So
 Alternatives: (a) a page of the app with its own link, which a website links to; (b) code to paste into a website; (c) an endpoint for the company's own website.
 Recommendation: (a) and (c) in 1.0. The endpoint is an `apiKeyRoute`, `POST /api/v1/inquiries`, so the key stays on the server of the website. (b) needs cross-site rules and exceptions in the security headers, so it waits for a real need.
 
+Decided by: the owner, 2027-01-02, as recommended
+
 ### D2. What the form asks about
 
 Alternatives: (a) a fixed set: name, email, phone, company, message, each except the email and the message can be turned off or required; (b) own questions from the start.
 Recommendation: (a). An organization has one or more forms, each with a title, a text above, a text of consent and an address that can be changed when it gets spam.
+
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D3. The address of a form
 
@@ -64,6 +68,8 @@ Anyone can type somebody else's address, so this mail can be abused.
 Alternatives: (a) a fixed text with the name of the company, without anything the sender typed, at most one mail an hour for one address; (b) a copy of the whole inquiry; (c) no mail.
 Recommendation: (a). It can be turned off for a form. The page always shows a confirmation.
 
+Decided by: the owner, 2027-01-02, as recommended
+
 ### D7. Who is told about a new inquiry
 
 Alternatives: (a) a mail to people chosen in the settings of the form, and the list; (b) everybody who can see inquiries.
@@ -78,6 +84,8 @@ Recommendation: (a), so that a false inquiry never gets into contacts. With `quo
 
 Alternatives: (a) spam is deleted after 30 days, and a finished inquiry after a time set by the organization, 12 months at the start; (b) nothing is deleted.
 Recommendation: (a). Removing the personal data of a contact removes them from linked inquiries too.
+
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D10. Permissions
 
@@ -98,7 +106,4 @@ Depends on: the second part of `share-links` (`(shared)` pages), `contacts` with
 
 ## Open questions
 
-1. [open] Is the endpoint for the company's own website a part of 1.0 (D1)? Recommendation: yes, most companies already have a form on their website.
-2. [open] Is it enough that the questions of a form are a fixed set (D2)? Recommendation: yes, until own fields are ready.
-3. [open] Is a finished inquiry deleted after 12 months, with a setting to change it (D9)? Recommendation: yes.
-4. [open] Is the confirmation without the text of the inquiry fine (D6)? Recommendation: yes, a copy would let strangers send any text from your address.
+None. The four questions were answered by the owner on 2027-01-02: the endpoint for the own website is in 1.0 (D1), the fields are a fixed set (D2), the confirmation has no text of the inquiry (D6), and a finished inquiry is deleted after 12 months, which a setting can change (D9).
