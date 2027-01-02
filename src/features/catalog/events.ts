@@ -20,4 +20,15 @@ export const events = defineEvents({
   "catalog.product-restored": archiveEvent,
   "catalog.variant-archived": archiveEvent,
   "catalog.variant-restored": archiveEvent,
+  "catalog.price-list-saved": z.object({
+    priceListId: z.string(),
+    change: z.enum(["added", "changed"]),
+    changedFields,
+  }),
+  "catalog.prices-changed": z.object({
+    priceListId: z.string(),
+    changedPrices: z.number(),
+  }),
+  "catalog.price-list-archived": archiveEvent,
+  "catalog.price-list-restored": archiveEvent,
 });

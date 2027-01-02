@@ -1,11 +1,12 @@
 {
   "name": "catalog",
-  "version": "0.1.0",
-  "description": "Products with variants, units and tax rates of an organization",
+  "version": "0.2.0",
+  "description": "Products with variants, units and tax rates, and price lists for everyone or for groups of companies",
   "requiresCore": ">=0.129.0",
-  "requires": [],
+  "requires": ["contacts"],
   "files": [
     "prisma/schema/catalog.prisma",
+    "src/app/api/catalog/**",
     "src/app/[locale]/(app)/catalog/**",
     "src/features/catalog/**"
   ],
@@ -13,13 +14,41 @@
   "devDependencies": {},
   "env": [],
   "schemaRelations": [
-    { "model": "Organization", "field": "catalogUnits CatalogUnit[]" },
-    { "model": "Organization", "field": "catalogTaxRates TaxRate[]" },
-    { "model": "Organization", "field": "catalogSettings CatalogSettings?" },
-    { "model": "Organization", "field": "catalogProducts Product[]" },
+    {
+      "model": "Organization",
+      "field": "catalogUnits CatalogUnit[]"
+    },
+    {
+      "model": "Organization",
+      "field": "catalogTaxRates TaxRate[]"
+    },
+    {
+      "model": "Organization",
+      "field": "catalogSettings CatalogSettings?"
+    },
+    {
+      "model": "Organization",
+      "field": "catalogProducts Product[]"
+    },
     {
       "model": "Organization",
       "field": "catalogProductVariants ProductVariant[]"
+    },
+    {
+      "model": "Organization",
+      "field": "catalogPriceLists PriceList[]"
+    },
+    {
+      "model": "Organization",
+      "field": "catalogPriceListGroups PriceListGroup[]"
+    },
+    {
+      "model": "Organization",
+      "field": "catalogPriceListItems PriceListItem[]"
+    },
+    {
+      "model": "CompanyGroup",
+      "field": "catalogPriceLists PriceListGroup[]"
     }
   ],
   "compose": null,

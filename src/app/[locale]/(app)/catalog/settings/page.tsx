@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { BackToProducts } from "@/features/catalog/components/back-to-products";
+import { BackToList } from "@/features/catalog/components/back-to-list";
 import { SettingsForm } from "@/features/catalog/components/settings-form";
 import { TaxRatesCard } from "@/features/catalog/components/tax-rates-card";
 import { UnitsCard } from "@/features/catalog/components/units-card";
@@ -31,7 +31,7 @@ export default async function CatalogSettingsPage({
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-4">
-        <BackToProducts />
+        <BackToList list="products" />
         <PageHeader title={t("settings-title")} />
       </div>
       {can(context, "catalog.edit-prices") && (

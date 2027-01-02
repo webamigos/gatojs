@@ -16,7 +16,7 @@ export const extensionPoints = {
     { key: "api-keys", module: "api-keys", stability: "stable", description: "Organization API keys with peppered secrets and scopes" },
     { key: "audit-logs", module: "audit-logs", stability: "stable", description: "Organization audit log with a sink and redaction of sensitive data" },
     { key: "auth", module: "auth", stability: "stable", description: "Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue" },
-    { key: "catalog", module: "catalog", stability: "experimental", description: "Products with variants, units and tax rates, and facts about a variant for other modules" },
+    { key: "catalog", module: "catalog", stability: "experimental", description: "Products with variants, units and tax rates, price lists, and the price of a variant for a customer" },
     { key: "charts", module: "charts", stability: "experimental", description: "Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode" },
     { key: "contacts", module: "contacts", stability: "experimental", description: "Companies, people and groups of an organization: lists, pages, and relations for the records of other modules" },
     { key: "dashboard", module: "dashboard", stability: "stable", description: "Dashboard page and its sections" },
@@ -42,6 +42,7 @@ export const extensionPoints = {
     { key: "account.home", module: "account", stability: "stable", description: "Account link in the sidebar" },
     { key: "api-keys.list", module: "api-keys", stability: "stable", description: "API keys link in the sidebar" },
     { key: "audit-logs.list", module: "audit-logs", stability: "stable", description: "Audit log link in the sidebar" },
+    { key: "catalog.price-lists", module: "catalog", stability: "experimental", description: "Price lists link in the sidebar" },
     { key: "catalog.products", module: "catalog", stability: "experimental", description: "Products link in the sidebar" },
     { key: "contacts.companies", module: "contacts", stability: "experimental", description: "Companies link in the sidebar" },
     { key: "contacts.people", module: "contacts", stability: "experimental", description: "People link in the sidebar" },
@@ -96,6 +97,10 @@ export const extensionPoints = {
     { key: "api-keys.revoked", module: "api-keys", stability: "stable", description: "An API key was revoked and no longer authenticates", webhook: true },
     { key: "auth.signed-up", module: "auth", stability: "stable", description: "A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite" },
     { key: "catalog.dictionary-changed", module: "catalog", stability: "experimental", description: "A unit or a tax rate was added, changed, deleted or archived" },
+    { key: "catalog.price-list-archived", module: "catalog", stability: "experimental", description: "A price list was archived" },
+    { key: "catalog.price-list-restored", module: "catalog", stability: "experimental", description: "A price list was restored from the archive" },
+    { key: "catalog.price-list-saved", module: "catalog", stability: "experimental", description: "A price list was added or changed, without its prices" },
+    { key: "catalog.prices-changed", module: "catalog", stability: "experimental", description: "Prices of a list were changed, with the number of changed prices and without the amounts" },
     { key: "catalog.product-archived", module: "catalog", stability: "experimental", description: "A product was archived" },
     { key: "catalog.product-created", module: "catalog", stability: "experimental", description: "A product was added with its variants" },
     { key: "catalog.product-restored", module: "catalog", stability: "experimental", description: "A product was restored from the archive" },
@@ -159,15 +164,19 @@ export const extensionPoints = {
     { key: "api-keys.create", module: "api-keys", stability: "stable", description: "Create an API key with a name and scopes" },
     { key: "api-keys.delete", module: "api-keys", stability: "stable", description: "Delete an API key of the organization" },
     { key: "api-keys.revoke", module: "api-keys", stability: "stable", description: "Revoke an API key of the organization" },
+    { key: "catalog.archive-price-list", module: "catalog", stability: "experimental", description: "Archive a price list" },
     { key: "catalog.archive-product", module: "catalog", stability: "experimental", description: "Archive a product" },
     { key: "catalog.archive-tax-rate", module: "catalog", stability: "experimental", description: "Archive a tax rate that no active product uses" },
     { key: "catalog.archive-variant", module: "catalog", stability: "experimental", description: "Archive a variant, but not the last one" },
     { key: "catalog.create-product", module: "catalog", stability: "experimental", description: "Add a product with its variants" },
     { key: "catalog.delete-unit", module: "catalog", stability: "experimental", description: "Delete a unit that no product uses" },
+    { key: "catalog.restore-price-list", module: "catalog", stability: "experimental", description: "Restore a price list from the archive" },
     { key: "catalog.restore-product", module: "catalog", stability: "experimental", description: "Restore a product from the archive" },
     { key: "catalog.restore-variant", module: "catalog", stability: "experimental", description: "Restore a variant from the archive" },
+    { key: "catalog.save-price-list", module: "catalog", stability: "experimental", description: "Add a price list or change its name, currency, groups and days" },
     { key: "catalog.save-tax-rate", module: "catalog", stability: "experimental", description: "Add a tax rate or change its name" },
     { key: "catalog.save-unit", module: "catalog", stability: "experimental", description: "Add or change a unit" },
+    { key: "catalog.set-prices", module: "catalog", stability: "experimental", description: "Replace the prices of some variants in one list" },
     { key: "catalog.update-product", module: "catalog", stability: "experimental", description: "Change a product that nobody changed in the meantime" },
     { key: "catalog.update-settings", module: "catalog", stability: "experimental", description: "Change the currency, the defaults and the lowest allowed margin" },
     { key: "contacts.archive-company", module: "contacts", stability: "experimental", description: "Archive a company, also as a duplicate of another one" },
@@ -309,7 +318,7 @@ export const extensionPoints = {
 } as const satisfies Record<string, readonly ExtensionPoint[]>;
 
 export type ModuleKey = "account" | "api-keys" | "audit-logs" | "auth" | "catalog" | "charts" | "contacts" | "dashboard" | "devtools" | "encryption" | "feature-flags" | "jobs" | "legal" | "list-export" | "mail-resend" | "mail-ses" | "mcp" | "numbering" | "organizations" | "share-links" | "storage" | "uploads" | "users" | "webhooks" | "workflows";
-export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "catalog.products" | "contacts.companies" | "contacts.people" | "dashboard.home" | "feature-flags.admin" | "jobs.admin" | "organizations.settings" | "users.list" | "webhooks.list";
+export type NavItemId = "account.home" | "api-keys.list" | "audit-logs.list" | "catalog.price-lists" | "catalog.products" | "contacts.companies" | "contacts.people" | "dashboard.home" | "feature-flags.admin" | "jobs.admin" | "organizations.settings" | "users.list" | "webhooks.list";
 export type SlotId = "account.sections" | "app.header.actions" | "app.list.actions" | "app.root" | "app.sidebar.footer" | "app.user-menu" | "auth.footer" | "auth.forgot-password.footer" | "auth.forgot-password.header" | "auth.methods" | "auth.reset-password.footer" | "auth.reset-password.header" | "auth.sign-in.footer" | "auth.sign-in.header" | "auth.sign-up.footer" | "auth.sign-up.header" | "contacts.company.sections" | "contacts.person.sections" | "dashboard.sections" | "organizations.settings.sections" | "users.table.columns" | "users.table.row-actions";
 export type ComponentHandle = "auth.forgot-password-form" | "auth.reset-password-form" | "auth.sign-in-form" | "auth.sign-up-form" | "users.invite-dialog";
 export type EventName = "account.backup-code-used" | "account.backup-codes-regenerated" | "account.password-changed" | "account.profile-updated" | "account.sessions-revoked" | "account.two-factor-disabled" | "account.two-factor-enabled" | "api-keys.created" | "api-keys.deleted" | "api-keys.revoked" | "auth.signed-up" | "catalog.dictionary-changed" | "catalog.product-archived" | "catalog.product-created" | "catalog.product-restored" | "catalog.product-updated" | "catalog.settings-changed" | "catalog.variant-archived" | "catalog.variant-restored" | "contacts.company-archived" | "contacts.company-created" | "contacts.company-restored" | "contacts.company-updated" | "contacts.group-deleted" | "contacts.group-saved" | "contacts.person-archived" | "contacts.person-created" | "contacts.person-erased" | "contacts.person-linked" | "contacts.person-restored" | "contacts.person-unlinked" | "contacts.person-updated" | "feature-flags.changed" | "jobs.failed" | "mcp.connected" | "mcp.disconnected" | "organizations.created" | "organizations.deleted" | "organizations.member-added" | "organizations.member-removed" | "organizations.member-role-changed" | "organizations.timezone-changed" | "share-links.created" | "share-links.opened" | "share-links.revoked" | "uploads.created" | "uploads.deleted" | "users.banned" | "users.impersonation-started" | "users.impersonation-stopped" | "users.invitation-accepted" | "users.invitation-canceled" | "users.invitation-resent" | "users.invited" | "users.password-reset-sent" | "users.removed" | "users.role-changed" | "users.sessions-revoked" | "users.two-factor-reset" | "users.unbanned" | "webhooks.delivery-resent" | "webhooks.endpoint-created" | "webhooks.endpoint-deleted" | "webhooks.endpoint-disabled" | "webhooks.endpoint-enabled" | "webhooks.endpoint-updated" | "webhooks.secret-rotated" | "webhooks.test-sent" | "workflows.waiting-mail-changed";

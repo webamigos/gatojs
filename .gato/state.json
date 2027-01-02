@@ -108,15 +108,18 @@
       "files": {}
     },
     "catalog": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": {
         "name": "catalog",
-        "version": "0.1.0",
-        "description": "Products with variants, units and tax rates of an organization",
-        "requires": [],
+        "version": "0.2.0",
+        "description": "Products with variants, units and tax rates, and price lists for everyone or for groups of companies",
+        "requires": [
+          "contacts"
+        ],
         "requiresCore": ">=0.129.0",
         "files": [
           "prisma/schema/catalog.prisma",
+          "src/app/api/catalog/**",
           "src/app/[locale]/(app)/catalog/**",
           "src/features/catalog/**"
         ],
@@ -143,6 +146,22 @@
           {
             "model": "Organization",
             "field": "catalogProductVariants ProductVariant[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogPriceLists PriceList[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogPriceListGroups PriceListGroup[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogPriceListItems PriceListItem[]"
+          },
+          {
+            "model": "CompanyGroup",
+            "field": "catalogPriceLists PriceListGroup[]"
           }
         ],
         "compose": null,

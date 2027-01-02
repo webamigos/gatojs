@@ -1,7 +1,7 @@
 import { Archive } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-export function ArchivedProductNotice({ archivedOn }: { archivedOn: string }) {
+export function ArchivedNotice({ archivedOn }: { archivedOn: string }) {
   const t = useTranslations("catalog");
   return (
     <div className="flex items-start gap-3 rounded-lg border bg-muted p-4 text-sm">

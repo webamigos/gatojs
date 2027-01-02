@@ -117,6 +117,31 @@ export const TAX_RATE_NOT_FOUND = refused(
   "There is no such tax rate",
 );
 
+export const VARIANT_NOT_FOUND = refused(
+  "catalog.variant-not-found",
+  "There is no such product",
+);
+export const INVALID_PERIOD = refused(
+  "catalog.invalid-period",
+  "The last day must not be before the first day",
+);
+export const CURRENCY_LOCKED = refused(
+  "catalog.currency-locked",
+  "The currency of a list with prices cannot change",
+);
+export const DUPLICATE_STEP = refused(
+  "catalog.duplicate-step",
+  "The same quantity is given twice for one product",
+);
+export const INVALID_QUANTITY = refused(
+  "catalog.invalid-quantity",
+  "The quantity does not fit the unit",
+);
+export const GROUP_NOT_FOUND = refused(
+  "contacts.group-not-found",
+  "There is no such group",
+);
+
 export const audits: AuditEvent[] = [];
 export const received: AnyDomainEvent[] = [];
 
@@ -144,6 +169,10 @@ export function recordTraces(): void {
       "catalog.product-restored": recorderOf("product-restored"),
       "catalog.variant-archived": recorderOf("variant-archived"),
       "catalog.variant-restored": recorderOf("variant-restored"),
+      "catalog.price-list-saved": recorderOf("price-list-saved"),
+      "catalog.prices-changed": recorderOf("prices-changed"),
+      "catalog.price-list-archived": recorderOf("price-list-archived"),
+      "catalog.price-list-restored": recorderOf("price-list-restored"),
     },
   });
 }
@@ -303,6 +332,128 @@ export async function seedProduct(
   });
 }
 
+export async function seedGroup(
+  organizationId: string,
+  name: string,
+  nameKey: string,
+): Promise<string> {
+  const { id } = await withoutTenantScope("test seed", () =>
+    prisma.companyGroup.create({
+      data: { ...SAVED, organizationId, name, nameKey },
+    }),
+  );
+  return id;
+}
+
+export async function seedCustomer(
+  organizationId: string,
+  name: string,
+  fields: { groupId?: string; archivedAt?: Date } = {},
+): Promise<string> {
+  const { id } = await withoutTenantScope("test seed", () =>
+    prisma.company.create({
+      data: { ...SAVED, ...fields, organizationId, name },
+      select: { id: true },
+    }),
+  );
+  return id;
+}
+
+export type SeededPrice = [
+  variantId: string,
+  minQuantity: string,
+  unitPrice: string,
+];
+
+interface SeededPriceList {
+  currency?: string;
+  forEveryone?: boolean;
+  groupIds?: string[];
+  validFrom?: string;
+  validTo?: string;
+  createdAt?: Date;
+  archivedAt?: Date;
+  prices?: SeededPrice[];
+}
+
+function dateColumn(day: string | undefined): Date | null {
+  return day === undefined ? null : new Date(`${day}T00:00:00.000Z`);
+}
+
+export async function seedPriceList(
+  organizationId: string,
+  name: string,
+  {
+    groupIds = [],
+    prices = [],
+    validFrom,
+    validTo,
+    ...fields
+  }: SeededPriceList = {},
+): Promise<string> {
+  const { id } = await withoutTenantScope("test seed", async () => {
+    const list = await prisma.priceList.create({
+      data: {
+        ...SAVED,
+        currency: "PLN",
+        forEveryone: true,
+        ...fields,
+        validFrom: dateColumn(validFrom),
+        validTo: dateColumn(validTo),
+        organizationId,
+        name,
+      },
+    });
+    await prisma.priceListGroup.createMany({
+      data: groupIds.map((groupId) => ({
+        organizationId,
+        priceListId: list.id,
+        groupId,
+      })),
+    });
+    await prisma.priceListItem.createMany({
+      data: prices.map(([variantId, minQuantity, unitPrice]) => ({
+        organizationId,
+        priceListId: list.id,
+        variantId,
+        minQuantity,
+        unitPrice,
+      })),
+    });
+    return list;
+  });
+  return id;
+}
+
+export function storedPriceList(id: string) {
+  return withoutTenantScope("test assertion", () =>
+    prisma.priceList.findFirst({ where: { id, archivedAt: anyArchiveState } }),
+  );
+}
+
+export async function storedGroupIds(priceListId: string): Promise<string[]> {
+  const groups = await withoutTenantScope("test assertion", () =>
+    prisma.priceListGroup.findMany({ where: { priceListId } }),
+  );
+  return groups.map(({ groupId }) => groupId).toSorted();
+}
+
+export async function storedPrices(
+  priceListId: string,
+): Promise<SeededPrice[]> {
+  const items = await withoutTenantScope("test assertion", () =>
+    prisma.priceListItem.findMany({
+      where: { priceListId },
+      orderBy: [{ variantId: "asc" }, { minQuantity: "asc" }],
+    }),
+  );
+  return items.map(({ variantId, minQuantity, unitPrice }) => [
+    variantId,
+    minQuantity.toString(),
+    unitPrice.toString(),
+  ]);
+}
+
 export function storedProduct(id: string) {
   return withoutTenantScope("test assertion", () =>
     prisma.product.findFirst({ where: { id, archivedAt: anyArchiveState } }),
@@ -341,6 +492,12 @@ export function storedCatalog(organizationId?: string) {
       where: inEveryState,
       orderBy,
     }),
+    priceLists: await prisma.priceList.findMany({
+      where: inEveryState,
+      orderBy,
+    }),
+    priceListGroups: await prisma.priceListGroup.findMany({ where, orderBy }),
+    prices: await prisma.priceListItem.findMany({ where, orderBy }),
   }));
 }
 
@@ -375,6 +532,9 @@ const TABLES = [
   "catalog_settings",
   "catalog_products",
   "catalog_product_variants",
+  "catalog_price_lists",
+  "catalog_price_list_groups",
+  "catalog_price_list_items",
 ];
 
 export async function refuseWrites(): Promise<void> {

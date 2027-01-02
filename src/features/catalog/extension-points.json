@@ -1,10 +1,14 @@
 {
   "stability": "experimental",
-  "description": "Products with variants, units and tax rates, and facts about a variant for other modules",
+  "description": "Products with variants, units and tax rates, price lists, and the price of a variant for a customer",
   "nav": {
     "catalog.products": {
       "stability": "experimental",
       "description": "Products link in the sidebar"
+    },
+    "catalog.price-lists": {
+      "stability": "experimental",
+      "description": "Price lists link in the sidebar"
     }
   },
   "permissions": {
@@ -57,6 +61,22 @@
     "catalog.variant-restored": {
       "stability": "experimental",
       "description": "A variant of a product was restored from the archive"
+    },
+    "catalog.price-list-saved": {
+      "stability": "experimental",
+      "description": "A price list was added or changed, without its prices"
+    },
+    "catalog.prices-changed": {
+      "stability": "experimental",
+      "description": "Prices of a list were changed, with the number of changed prices and without the amounts"
+    },
+    "catalog.price-list-archived": {
+      "stability": "experimental",
+      "description": "A price list was archived"
+    },
+    "catalog.price-list-restored": {
+      "stability": "experimental",
+      "description": "A price list was restored from the archive"
     }
   },
   "commands": {
@@ -103,6 +123,22 @@
     "catalog.restore-variant": {
       "stability": "experimental",
       "description": "Restore a variant from the archive"
+    },
+    "catalog.save-price-list": {
+      "stability": "experimental",
+      "description": "Add a price list or change its name, currency, groups and days"
+    },
+    "catalog.set-prices": {
+      "stability": "experimental",
+      "description": "Replace the prices of some variants in one list"
+    },
+    "catalog.archive-price-list": {
+      "stability": "experimental",
+      "description": "Archive a price list"
+    },
+    "catalog.restore-price-list": {
+      "stability": "experimental",
+      "description": "Restore a price list from the archive"
     }
   }
 }

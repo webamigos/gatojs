@@ -30,7 +30,7 @@ describe("the catalog module", () => {
     expect(modules.filter(({ key }) => key === "catalog")).toHaveLength(1);
   });
 
-  it("is open to every role, and its link needs the right to see products", () => {
+  it("is open to every role, and its links need the right to see products", () => {
     expect(catalogModule).toMatchObject({
       key: "catalog",
       roles: ["owner", "admin", "member"],
@@ -40,6 +40,12 @@ describe("the catalog module", () => {
           id: "catalog.products",
           href: "/catalog/products",
           labelKey: "nav-products",
+          permission: "catalog.view",
+        },
+        {
+          id: "catalog.price-lists",
+          href: "/catalog/price-lists",
+          labelKey: "nav-price-lists",
           permission: "catalog.view",
         },
       ],
@@ -68,6 +74,22 @@ describe("the catalog module", () => {
       "catalog.restore-product",
       "catalog.archive-variant",
       "catalog.restore-variant",
+      "catalog.save-price-list",
+      "catalog.set-prices",
+      "catalog.archive-price-list",
+      "catalog.restore-price-list",
+    ]);
+  });
+
+  it("uses contacts, and logs saved lists and changed prices", () => {
+    expect(catalogModule.requires).toEqual(["contacts"]);
+    expect(catalogModule.auditActions?.map(({ action }) => action)).toEqual([
+      "catalog.dictionary-changed",
+      "catalog.settings-changed",
+      "catalog.product-created",
+      "catalog.product-updated",
+      "catalog.price-list-saved",
+      "catalog.prices-changed",
     ]);
   });
 
@@ -79,6 +101,10 @@ describe("the catalog module", () => {
         .toSorted(),
     ).toEqual([
       "catalog.dictionary-changed",
+      "catalog.price-list-archived",
+      "catalog.price-list-restored",
+      "catalog.price-list-saved",
+      "catalog.prices-changed",
       "catalog.product-archived",
       "catalog.product-created",
       "catalog.product-restored",
@@ -95,6 +121,8 @@ describe("the events of the catalog", () => {
     name: "Cable",
     code: "A1",
     price: "20",
+    unitPrice: "20",
+    prices: [{ minQuantity: "0", before: "20", after: "21" }],
     defaultMinMarginPercent: "12.5",
   };
 
@@ -113,6 +141,13 @@ describe("the events of the catalog", () => {
     ["catalog.product-restored", { recordId: "product-1" }],
     ["catalog.variant-archived", { recordId: "variant-1" }],
     ["catalog.variant-restored", { recordId: "variant-1" }],
+    [
+      "catalog.price-list-saved",
+      { priceListId: "list-1", change: "changed", changedFields: ["name"] },
+    ],
+    ["catalog.prices-changed", { priceListId: "list-1", changedPrices: 2 }],
+    ["catalog.price-list-archived", { recordId: "list-1" }],
+    ["catalog.price-list-restored", { recordId: "list-1" }],
   ] as const)("%s carries no name, price or margin", (name, payload) => {
     expect(events[name].parse({ ...values, ...payload })).toEqual(payload);
   });
@@ -135,12 +170,18 @@ describe("the texts of the catalog", () => {
       {
         "products-empty": "No products yet. Add the first one.",
         "tax-rate-needed": "Add a tax rate first.",
+        "no-price": "No price",
         errors: {
           "code-taken": "Another product has this code",
           "last-variant": "A product needs at least one variant",
           "unit-in-use": "Products use this unit",
           "tax-rate-in-use": "Products use this rate",
           "tax-rate-not-found": "There is no such tax rate",
+          "invalid-period": "The last day must not be before the first day",
+          "currency-locked": "The currency of a list with prices cannot change",
+          "duplicate-step": "The same quantity is given twice for one product",
+          "invalid-quantity": "The quantity does not fit the unit",
+          "variant-not-found": "There is no such product",
         },
       },
     ],
@@ -149,6 +190,7 @@ describe("the texts of the catalog", () => {
       {
         "products-empty": "Nie ma jeszcze produktów. Dodaj pierwszy.",
         "tax-rate-needed": "Najpierw dodaj stawkę podatku.",
+        "no-price": "Brak ceny",
         errors: {
           "code-taken": "Inny produkt ma już ten kod",
           "last-variant": "Produkt musi mieć co najmniej jeden wariant",

@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { BackToProducts } from "@/features/catalog/components/back-to-products";
+import { BackToList } from "@/features/catalog/components/back-to-list";
 import { DictionariesNeeded } from "@/features/catalog/components/dictionaries-needed";
 import { ProductForm } from "@/features/catalog/components/product-form";
 import { getSettingsQuery } from "@/features/catalog/services/queries/get-settings-query";
@@ -28,7 +28,7 @@ export default async function NewProductPage({ params }: NewProductPageProps) {
   return (
     <div className="max-w-4xl space-y-6">
       <div className="space-y-4">
-        <BackToProducts />
+        <BackToList list="products" />
         <PageHeader title={t("product-new")} />
       </div>
       {hasUnits && hasRates ? (

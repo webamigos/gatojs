@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("the log of changes of the catalog", () => {
-  it("has a fixed id for each subscriber, and none for the archive", () => {
+  it("has a fixed id for each subscriber, and none for the archive and the prices", () => {
     expect(
       Object.entries(subscribers).map(([event, { id }]) => [event, id]),
     ).toEqual([
@@ -33,6 +33,7 @@ describe("the log of changes of the catalog", () => {
       ["catalog.settings-changed", "catalog.audit-settings-changed"],
       ["catalog.product-created", "catalog.audit-product-created"],
       ["catalog.product-updated", "catalog.audit-product-updated"],
+      ["catalog.price-list-saved", "catalog.audit-price-list-saved"],
     ]);
   });
 
@@ -76,6 +77,19 @@ describe("the log of changes of the catalog", () => {
         entityType: "catalog.product",
         entityId: "product-1",
         newData: { changedFields: ["name"] },
+      },
+    ],
+    [
+      "catalog.price-list-saved",
+      {
+        priceListId: "list-1",
+        change: "changed",
+        changedFields: ["validTo"],
+      },
+      {
+        entityType: "catalog.price-list",
+        entityId: "list-1",
+        newData: { change: "changed", changedFields: ["validTo"] },
       },
     ],
   ])("writes %s %j with the person", async (name, payload, entry) => {
