@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { Prisma } from "@/generated/prisma/client";
 import { requirePermission } from "@/shared/lib/auth/require-permission";
 import { loadPage, type PageWindow } from "@/shared/lib/list/load-page";
 import { prisma } from "@/shared/lib/prisma";
@@ -9,14 +8,8 @@ import type { PaginatedResult } from "@/shared/types/common";
 import { readFollowUpListFilters } from "../../contracts/follow-up-list.schemas";
 import type { FollowUpRow } from "../../contracts/follow-up.types";
 import { followUpListWhere } from "../follow-up-filters";
-import { byDay, FOLLOW_UP_FIELDS, toFollowUpView } from "../follow-up-view";
+import { byDay, FOLLOW_UP_ROW_FIELDS, toFollowUpView } from "../follow-up-view";
 import { visibleFollowUps } from "../visible-follow-ups";
-
-const ROW_FIELDS = {
-  ...FOLLOW_UP_FIELDS,
-  company: { select: { ...FOLLOW_UP_FIELDS.company.select, phone: true } },
-  person: { select: { ...FOLLOW_UP_FIELDS.person.select, phone: true } },
-} satisfies Prisma.FollowUpSelect;
 
 export async function listFollowUpsQuery(
   input: unknown,
@@ -61,7 +54,7 @@ export async function listFollowUpsQuery(
       groups.map((where) =>
         prisma.followUp.findMany({
           where: { ...where, id: { in: ids } },
-          select: ROW_FIELDS,
+          select: FOLLOW_UP_ROW_FIELDS,
         }),
       ),
     );

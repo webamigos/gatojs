@@ -24,6 +24,26 @@ export const FOLLOW_UP_FIELDS = {
   },
 } satisfies Prisma.FollowUpSelect;
 
+export const FOLLOW_UP_ROW_FIELDS = {
+  ...FOLLOW_UP_FIELDS,
+  company: {
+    select: {
+      ...companyScope.every(CHECKED),
+      id: true,
+      name: true,
+      phone: true,
+    },
+  },
+  person: {
+    select: {
+      ...personScope.every(CHECKED),
+      ...PERSON_NAME_FIELDS,
+      id: true,
+      phone: true,
+    },
+  },
+} satisfies Prisma.FollowUpSelect;
+
 type FollowUpFields = Prisma.FollowUpGetPayload<{
   select: typeof FOLLOW_UP_FIELDS;
 }>;
