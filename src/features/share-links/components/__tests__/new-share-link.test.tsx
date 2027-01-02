@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TOKEN } from "../../__tests__/share-links-fixture";
@@ -58,6 +58,20 @@ describe("a link that was just made", () => {
     expect(screen.getByText(text)).toBeVisible();
   });
 
+  it("is selected as a whole when the field gets the focus", () => {
+    show();
+    const field = screen.getByRole<HTMLInputElement>("textbox", {
+      name: "Address of the link",
+    });
+    field.setSelectionRange(0, 0);
+
+    act(() => field.focus());
+
+    expect(
+      field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0),
+    ).toBe(URL_OF_LINK);
+  });
+
   it("is not kept by the browser", () => {
     show();
 
@@ -100,6 +114,27 @@ describe("the button Copy", () => {
       expect(screen.getByRole("status")).toHaveTextContent(COPIED),
     );
     expect(screen.queryByText(NOT_COPIED)).not.toBeInTheDocument();
+  });
+
+  it("takes the old message away before the browser answers the next click", async () => {
+    const user = userEvent.setup();
+    const answer = Promise.withResolvers<void>();
+    vi.spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValueOnce(new Error("denied"))
+      .mockReturnValueOnce(answer.promise);
+    show();
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(NOT_COPIED),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    answer.resolve();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(COPIED),
+    );
   });
 
   it("says what to do in a browser without a clipboard", async () => {

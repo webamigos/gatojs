@@ -18,7 +18,7 @@ vi.mock("../../services/commands/record-opening", () => ({
   },
 }));
 
-import { TOKEN } from "../../__tests__/share-links-fixture";
+import { TOKEN, WRONG_TOKEN } from "../../__tests__/share-links-fixture";
 import { OpeningBeacon } from "../opening-beacon";
 
 const beacon = <OpeningBeacon token={TOKEN} target="quotes.version" />;
@@ -52,6 +52,15 @@ describe("the message that a page was shown", () => {
     const { rerender } = render(beacon);
     await laterTasks();
     rerender(<OpeningBeacon token={TOKEN} target="quotes.version" />);
+    await laterTasks();
+
+    expect(server.received).toEqual(SENT_ONCE);
+  });
+
+  it("is not sent again when the page gets another token", async () => {
+    const { rerender } = render(beacon);
+    await laterTasks();
+    rerender(<OpeningBeacon token={WRONG_TOKEN} target="quotes.version" />);
     await laterTasks();
 
     expect(server.received).toEqual(SENT_ONCE);

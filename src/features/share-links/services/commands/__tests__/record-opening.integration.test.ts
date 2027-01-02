@@ -182,12 +182,13 @@ describe("the message of a page that was shown", () => {
   it.each(["share-links", "test"])(
     "saves nothing while the module %s is off",
     async (key) => {
-      await seedLink(ORG_A);
+      const id = await seedLink(ORG_A);
       turnOff(key);
 
       await expect(recordOpening(OPENING)).resolves.toBeUndefined();
 
       expect(await storedOpenings(ORG_A)).toEqual([]);
+      expect(await storedLink(ORG_A, id)).toMatchObject({ lastOpenedAt: null });
       expect(received).toEqual([]);
     },
   );

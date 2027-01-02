@@ -136,6 +136,33 @@ describe("the links of a record", () => {
     ]);
   });
 
+  it("come newest first also when their ids sort the other way", async () => {
+    const newest = "0190a000-0000-7000-8000-0000000000e1";
+    const middle = "0190a000-0000-7000-8000-0000000000e2";
+    const oldest = "0190a000-0000-7000-8000-0000000000e3";
+    await seedLink(ORG_A, {
+      id: middle,
+      tokenHash: "hash-2",
+      createdAt: new Date("2027-02-12T10:00:00.000Z"),
+    });
+    await seedLink(ORG_A, {
+      id: oldest,
+      tokenHash: "hash-1",
+      createdAt: new Date("2027-02-11T10:00:00.000Z"),
+    });
+    await seedLink(ORG_A, {
+      id: newest,
+      tokenHash: "hash-3",
+      createdAt: new Date("2027-02-13T10:00:00.000Z"),
+    });
+
+    expect((await listShareLinks(RECORD)).map((link) => link.id)).toEqual([
+      newest,
+      middle,
+      oldest,
+    ]);
+  });
+
   it.each([
     ["active", "a millisecond before its end", "10:00:00.001", null],
     ["expired", "at its end", "10:00:00.000", null],
