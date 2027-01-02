@@ -20,5 +20,29 @@ export async function findFollowUpsQuery({
   mine = false,
   ...window
 }: OpenFollowUpsInput): Promise<OpenFollowUps> {
-  throw new Error("not implemented");
+  const context = await requirePermission("contacts.view");
+  const today = calendarDayInTimeZone(new Date(), context.timezone);
+  const chosen = followUpListWhere(
+    context,
+    {
+      assignee: mine ? ASSIGNEE_MINE : ASSIGNEE_EVERYONE,
+      reason: undefined,
+      state,
+    },
+    today,
+  );
+  const rows = await openFollowUps(context, chosen).find(rowsOfWindow(window));
+  const { items, hasMore } = toOffsetPage(rows, window);
+  return {
+    items: items.map(({ id, dueOn, company, person, reason, assignee }) => ({
+      id,
+      dueOn: dateColumnToDay(dueOn),
+      customer: [person && personName(person), company?.name]
+        .filter(Boolean)
+        .join(", "),
+      reason: reason?.name ?? null,
+      assigneeName: assignee?.name ?? null,
+    })),
+    hasMore,
+  };
 }

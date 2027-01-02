@@ -16,6 +16,20 @@ import { previewPriceQuery } from "./preview-price-query";
 const NO_PRICE: ReadPrice = { price: null };
 const NOT_FOUND: FoundPrice = { status: "not-found" };
 
+async function priceOf(question: unknown): Promise<FoundPrice> {
+  try {
+    return await previewPriceQuery(question);
+  } catch (error) {
+    if (
+      error instanceof DomainError &&
+      error.code === "contacts.company-not-found"
+    ) {
+      return NOT_FOUND;
+    }
+    throw error;
+  }
+}
+
 export async function findPriceQuery({
   variantId,
   companyId,
@@ -23,5 +37,28 @@ export async function findPriceQuery({
   day,
   ...asked
 }: FindPriceInput): Promise<ReadPrice> {
-  throw new Error("not implemented");
+  const context = await requirePermission("catalog.view");
+  const currency =
+    asked.currency ?? (await catalogDefaults(prisma, context)).currency;
+  const areIds =
+    isId(variantId) && (companyId === undefined || isId(companyId));
+  if (!areIds || currency === null) {
+    return NO_PRICE;
+  }
+  const found = await priceOf({
+    variantId,
+    companyId: companyId ?? null,
+    quantity,
+    currency,
+    day: day ?? calendarDayInTimeZone(new Date(), context.timezone),
+  });
+  return found.status === "priced"
+    ? {
+        price: {
+          unitPrice: found.unitPrice,
+          currency,
+          priceListName: found.priceListName,
+        },
+      }
+    : NO_PRICE;
 }

@@ -20,7 +20,7 @@ export const mcpTools = defineMcpTools("contacts", {
   "contacts.search-companies": defineQueryTool({
     title: "Search companies",
     description:
-      "Finds companies in the contacts of the organization, by name: id, name, city and group. Archived companies are left out. When hasMore is true, add the number of returned items to offset to read on.",
+      "Finds companies in the contacts of the organization by part of the name, number, city or email. Gives id, name, city and group. Archived companies are left out. When hasMore is true, add the number of returned items to offset to read on.",
     input: findCompaniesInputSchema,
     output: foundCompaniesSchema,
     permission: "contacts.view",
