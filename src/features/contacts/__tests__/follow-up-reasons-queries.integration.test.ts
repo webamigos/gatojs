@@ -14,6 +14,7 @@ vi.mock(
 );
 
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { getFollowUpChoicesQuery } from "../services/queries/get-follow-up-choices-query";
 import { listFollowUpReasonsQuery } from "../services/queries/list-follow-up-reasons-query";
 import {
@@ -62,6 +63,46 @@ describe("the list of reasons", () => {
       { id: beta, name: "beta", isUsed: true },
       { id: late, name: "Late", isUsed: false },
       { id: zeta, name: "Zeta", isUsed: true },
+    ]);
+  });
+
+  it("is by name also when there are many, added in another order", async () => {
+    for (const name of [
+      "Mike",
+      "delta",
+      "Zulu",
+      "alpha",
+      "Kilo",
+      "bravo",
+      "Yankee",
+      "echo",
+      "Charlie",
+      "lima",
+      "Oscar",
+      "golf",
+    ]) {
+      await seedReason(world.orgA, name);
+    }
+    // WHY: with fresh statistics Postgres reads this small table without the unique index, which
+    // would give the order of the names also to a query that does not ask for it.
+    await withoutTenantScope(
+      "test statistics",
+      () => prisma.$executeRaw`ANALYZE contact_follow_up_reasons`,
+    );
+
+    expect((await listFollowUpReasonsQuery()).map(({ name }) => name)).toEqual([
+      "alpha",
+      "bravo",
+      "Charlie",
+      "delta",
+      "echo",
+      "golf",
+      "Kilo",
+      "lima",
+      "Mike",
+      "Oscar",
+      "Yankee",
+      "Zulu",
     ]);
   });
 

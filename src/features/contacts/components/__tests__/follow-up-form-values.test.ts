@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FollowUpView } from "../../contracts/follow-up.types";
 import {
   followUpValues,
+  readDone,
   readFollowUp,
   type FollowUpFormValues,
 } from "../follow-up-form-values";
@@ -167,5 +168,17 @@ describe("the other fields of a follow-up", () => {
     );
 
     expect(new Set(wrong)).toEqual(new Set(["dueOn", "note"]));
+  });
+});
+
+describe("the next follow-up of a done one", () => {
+  it("is not there when its note has only spaces and there is no day", () => {
+    const { input, wrong } = readDone(
+      { kind: "call", text: "", nextOn: "", nextNote: "   " },
+      "Europe/Warsaw",
+    );
+
+    expect([...wrong]).toEqual([]);
+    expect(input).toStrictEqual({ outcome: "done" });
   });
 });

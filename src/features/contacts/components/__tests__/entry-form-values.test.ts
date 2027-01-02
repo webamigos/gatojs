@@ -76,6 +76,27 @@ describe("the values of the form of an entry", () => {
       entryValues({ ...ENTRY, person: null }, { companyId: COMPANY_ID }, "UTC"),
     ).toMatchObject({ companyId: COMPANY_ID, personId: null });
   });
+
+  it("have no company when the entry has none, and are sent without one", () => {
+    const values = entryValues(
+      { ...ENTRY, company: null },
+      { personId: ANNA_ID },
+      "Europe/Warsaw",
+    );
+    const { input, wrong } = readEntry(
+      { ...values, text: "Asked for two quotes" },
+      { day: "2027-03-01", time: "00:30" },
+      "Europe/Warsaw",
+    );
+
+    expect([...wrong]).toEqual([]);
+    expect(input).toStrictEqual({
+      kind: "call",
+      text: "Asked for two quotes",
+      companyId: null,
+      personId: ANNA_ID,
+    });
+  });
 });
 
 describe("the follow-up of a new entry", () => {
