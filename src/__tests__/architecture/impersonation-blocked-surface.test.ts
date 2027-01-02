@@ -186,6 +186,30 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data; the event and the log of changes name the person",
   ],
   [
+    "contacts.add-follow-up",
+    "business data; the event and the log of changes name the person",
+  ],
+  [
+    "contacts.update-follow-up",
+    "business data; the event and the log of changes name the person",
+  ],
+  [
+    "contacts.close-follow-up",
+    "business data; the event and the log of changes name the person",
+  ],
+  [
+    "contacts.save-follow-up-reason",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.add-follow-up-reasons",
+    "business data of the organization, not account control",
+  ],
+  [
+    "contacts.delete-follow-up-reason",
+    "business data of the organization, not account control",
+  ],
+  [
     "contacts.link-person",
     "business data of the organization, not account control",
   ],

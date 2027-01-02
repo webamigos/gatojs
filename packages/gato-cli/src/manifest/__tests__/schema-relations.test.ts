@@ -470,8 +470,25 @@ describe("shipped module manifests", () => {
             field: "contactCompanyPeople CompanyPerson[]",
           },
           { model: "Organization", field: "contactEntries ContactEntry[]" },
+          {
+            model: "Organization",
+            field: "contactFollowUpReasons FollowUpReason[]",
+          },
+          { model: "Organization", field: "contactFollowUps FollowUp[]" },
           { model: "User", field: "ownedCompanies Company[]" },
           { model: "User", field: "contactEntries ContactEntry[]" },
+          {
+            model: "User",
+            field: 'assignedFollowUps FollowUp[] @relation("FollowUpAssignee")',
+          },
+          {
+            model: "User",
+            field: 'createdFollowUps FollowUp[] @relation("FollowUpAuthor")',
+          },
+          {
+            model: "User",
+            field: 'closedFollowUps FollowUp[] @relation("FollowUpCloser")',
+          },
         ],
       ],
       [

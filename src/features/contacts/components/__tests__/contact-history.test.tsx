@@ -34,12 +34,19 @@ import {
 import {
   answerLater,
   button,
+  CHOICES,
   commands,
   prepareBrowser,
   refresh,
   resetContactsUi,
   toast,
 } from "./contacts-ui-fixture";
+
+const STALE = {
+  success: false,
+  code: "core.record-changed",
+  error: "Somebody saved this record first. Your changes are not saved.",
+} as const;
 
 const DELETE_QUESTION = "Delete this entry?";
 
@@ -125,7 +132,7 @@ describe("an empty history", () => {
     [true, "No contact yet. Write down the first call or meeting."],
     [false, "No contact yet."],
   ])("for a viewer who may edit: %s, says so", (canEdit, text) => {
-    openHistory({ page: onePage(), canEdit });
+    openHistory({ page: onePage(), choices: canEdit ? CHOICES : null });
 
     expect(history().getByText(text)).toBeVisible();
     expect(
@@ -145,7 +152,10 @@ describe("the buttons of an entry", () => {
   ])(
     "for a viewer who may edit: %s, and an entry that may be changed: %s",
     (canEdit, canChange, count) => {
-      openHistory({ canEdit, page: onePage({ ...ENTRY, canChange }) });
+      openHistory({
+        choices: canEdit ? CHOICES : null,
+        page: onePage({ ...ENTRY, canChange }),
+      });
 
       const row = within(rowOf("Asked for a quote"));
       expect(row.queryAllByRole("button")).toHaveLength(count);
@@ -238,6 +248,44 @@ describe("deleting an entry", () => {
     );
     expect(screen.getByText("Asked for a quote")).toBeVisible();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("tells in the card when somebody else was first, and loads the current one", async () => {
+    commands.deleteEntry.mockResolvedValueOnce(STALE);
+    const user = openHistory({
+      afterRefresh: onePage({
+        ...ENTRY,
+        version: "2027-03-01T10:00:00.999Z",
+        text: "Second entry",
+      }),
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await openEntry(user, "Asked for a quote", /^Delete/);
+    await answerQuestion(DELETE_QUESTION, "Delete");
+
+    const notice = await history().findByRole("alert");
+    expect(notice).toHaveTextContent(
+      "Somebody saved this record first. Your changes are not saved.",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+
+    await user.click(
+      within(notice).getByRole("button", { name: "Load the current version" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(commands.deleteEntry).toHaveBeenCalledTimes(1);
+
+    await openEntry(user, "Second entry", /^Delete/);
+    await answerQuestion(DELETE_QUESTION, "Delete");
+    await waitFor(() => expect(commands.deleteEntry).toHaveBeenCalledTimes(2));
+    expect(commands.deleteEntry.mock.calls[1]?.[0]).toEqual({
+      id: "0190a000-0000-7000-8000-0000000000f1",
+      version: "2027-03-01T10:00:00.999Z",
+    });
   });
 
   it("is sent once until the answer", async () => {

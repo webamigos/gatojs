@@ -87,6 +87,26 @@ describe("the log of changes of contacts", () => {
         id: "contacts.audit-entry-deleted",
         run: expect.any(Function),
       },
+      "contacts.follow-up-added": {
+        id: "contacts.audit-follow-up-added",
+        run: expect.any(Function),
+      },
+      "contacts.follow-up-updated": {
+        id: "contacts.audit-follow-up-updated",
+        run: expect.any(Function),
+      },
+      "contacts.follow-up-closed": {
+        id: "contacts.audit-follow-up-closed",
+        run: expect.any(Function),
+      },
+      "contacts.follow-up-reason-saved": {
+        id: "contacts.audit-follow-up-reason-saved",
+        run: expect.any(Function),
+      },
+      "contacts.follow-up-reason-deleted": {
+        id: "contacts.audit-follow-up-reason-deleted",
+        run: expect.any(Function),
+      },
       "contacts.group-saved": {
         id: "contacts.audit-group-saved",
         run: expect.any(Function),
@@ -212,6 +232,61 @@ describe("the log of changes of contacts", () => {
         entityId: "entry-1",
         newData: { companyId: "company-1", personId: "person-1" },
       },
+    ],
+    [
+      "contacts.follow-up-added",
+      { followUpId: "follow-up-1", companyId: "company-1", personId: null },
+      {
+        entityType: "contacts.follow-up",
+        entityId: "follow-up-1",
+        newData: { companyId: "company-1", personId: null },
+      },
+    ],
+    [
+      "contacts.follow-up-updated",
+      {
+        followUpId: "follow-up-1",
+        companyId: null,
+        personId: "person-1",
+        changedFields: ["dueOn", "note"],
+      },
+      {
+        entityType: "contacts.follow-up",
+        entityId: "follow-up-1",
+        newData: {
+          companyId: null,
+          personId: "person-1",
+          changedFields: ["dueOn", "note"],
+        },
+      },
+    ],
+    [
+      "contacts.follow-up-closed",
+      {
+        followUpId: "follow-up-1",
+        companyId: "company-1",
+        personId: "person-1",
+        outcome: "cancelled",
+      },
+      {
+        entityType: "contacts.follow-up",
+        entityId: "follow-up-1",
+        newData: {
+          companyId: "company-1",
+          personId: "person-1",
+          outcome: "cancelled",
+        },
+      },
+    ],
+    [
+      "contacts.follow-up-reason-saved",
+      { reasonId: "reason-1" },
+      { entityType: "contacts.follow-up-reason", entityId: "reason-1" },
+    ],
+    [
+      "contacts.follow-up-reason-deleted",
+      { reasonId: "reason-1" },
+      { entityType: "contacts.follow-up-reason", entityId: "reason-1" },
     ],
     [
       "contacts.group-saved",

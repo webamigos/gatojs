@@ -9,6 +9,12 @@ const entryEvent = z.object({
   companyId: z.string().nullable(),
   personId: z.string().nullable(),
 });
+const followUpEvent = z.object({
+  followUpId: z.string(),
+  companyId: z.string().nullable(),
+  personId: z.string().nullable(),
+});
+const reasonEvent = z.object({ reasonId: z.string() });
 const groupEvent = z.object({ groupId: z.string() });
 
 export const events = defineEvents({
@@ -33,6 +39,13 @@ export const events = defineEvents({
     changedFields: z.array(z.string()),
   }),
   "contacts.entry-deleted": entryEvent,
+  "contacts.follow-up-added": followUpEvent,
+  "contacts.follow-up-updated": followUpEvent.extend({
+    changedFields: z.array(z.string()),
+  }),
+  "contacts.follow-up-closed": followUpEvent.extend({ outcome: z.string() }),
+  "contacts.follow-up-reason-saved": reasonEvent,
+  "contacts.follow-up-reason-deleted": reasonEvent,
   "contacts.group-saved": groupEvent,
   "contacts.group-deleted": groupEvent,
 });

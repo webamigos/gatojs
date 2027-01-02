@@ -2,15 +2,17 @@ import { z } from "zod";
 import { recordVersionSchema } from "@/shared/lib/commands/record-version";
 import { idSchema } from "@/shared/lib/ids";
 import { contactText } from "./contact-text";
+import { plannedFollowUpSchema } from "./follow-up.schemas";
 
 export const ENTRY_KINDS = ["note", "call", "meeting", "email"] as const;
 const ENTRY_TEXT_MAX = 5000;
 
 export const entryKindSchema = z.enum(ENTRY_KINDS);
+export const entryTextSchema = contactText(ENTRY_TEXT_MAX).min(1);
 
 const entryFields = {
   kind: entryKindSchema,
-  text: contactText(ENTRY_TEXT_MAX).min(1),
+  text: entryTextSchema,
   occurredAt: z.iso.datetime({ offset: true }).optional(),
   companyId: idSchema.nullable(),
   personId: idSchema.nullable(),
@@ -27,7 +29,10 @@ function isAboutSomebody({
 }
 
 export const addEntrySchema = z
-  .strictObject(entryFields)
+  .strictObject({
+    ...entryFields,
+    followUp: plannedFollowUpSchema.optional(),
+  })
   .refine(isAboutSomebody);
 
 export const updateEntrySchema = z

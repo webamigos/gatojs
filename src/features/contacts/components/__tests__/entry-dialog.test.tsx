@@ -247,6 +247,119 @@ describe("a wrong field of an entry", () => {
   });
 });
 
+describe("coming back after a new entry", () => {
+  const WRONG_COME_BACK = "Enter a day from today to five years ahead";
+
+  const comeBackOn = () =>
+    screen.getByRole("textbox", { name: /^Come back on/ });
+  const reason = () => screen.queryByRole("combobox", { name: /^Reason/ });
+
+  async function openCalled(options: HistoryOptions = {}) {
+    const opened = await openNew(options);
+    await opened.user.type(opened.text, "Called");
+    return opened;
+  }
+
+  it("is optional, and asks for a reason only once there is a day", async () => {
+    const { user } = await openNew();
+
+    expect(comeBackOn()).toHaveValue("");
+    expect(comeBackOn()).not.toBeRequired();
+    expect(reason()).toBeNull();
+
+    await user.type(comeBackOn(), "3/10/2027");
+    await user.tab();
+
+    await waitFor(() => expect(reason()).toBeVisible());
+    expect(reason()).not.toBeRequired();
+  });
+
+  it("is sent with the day and the reason", async () => {
+    const { user, save } = await openCalled();
+    await user.type(comeBackOn(), "3/10/2027");
+    await user.tab();
+    await user.click(await screen.findByRole("combobox", { name: /^Reason/ }));
+    await user.click(await screen.findByRole("option", { name: "Quote sent" }));
+
+    await user.click(save);
+
+    await waitFor(() => expect(commands.addEntry).toHaveBeenCalledTimes(1));
+    expect(commands.addEntry.mock.calls[0]?.[0]).toStrictEqual({
+      kind: "note",
+      text: "Called",
+      companyId: "0190a000-0000-7000-8000-000000000001",
+      personId: null,
+      followUp: {
+        dueOn: "2027-03-10",
+        reasonId: "0190a000-0000-7000-8000-0000000000a1",
+        note: null,
+      },
+    });
+  });
+
+  it("is sent without a reason on the page of a person", async () => {
+    const { user, save } = await openCalled({ about: ABOUT_PERSON });
+    await user.type(comeBackOn(), "3/1/2027");
+
+    await user.click(save);
+
+    await waitFor(() => expect(commands.addEntry).toHaveBeenCalledTimes(1));
+    expect(commands.addEntry.mock.calls[0]?.[0]).toStrictEqual({
+      kind: "note",
+      text: "Called",
+      companyId: null,
+      personId: "0190a000-0000-7000-8000-0000000000e1",
+      followUp: { dueOn: "2027-03-01", reasonId: null, note: null },
+    });
+  });
+
+  it("is not in what is sent without a day", async () => {
+    const { user, save } = await openCalled();
+    await user.type(comeBackOn(), "3/10/2027");
+    await user.tab();
+    await user.click(await screen.findByRole("combobox", { name: /^Reason/ }));
+    await user.click(await screen.findByRole("option", { name: "Quote sent" }));
+    await user.clear(comeBackOn());
+
+    await user.click(save);
+
+    await waitFor(() => expect(commands.addEntry).toHaveBeenCalledTimes(1));
+    expect(commands.addEntry.mock.calls[0]?.[0]).toStrictEqual({
+      kind: "note",
+      text: "Called",
+      companyId: "0190a000-0000-7000-8000-000000000001",
+      personId: null,
+    });
+  });
+
+  it.each([
+    ["yesterday", "2/28/2027"],
+    ["one day after five years", "3/2/2032"],
+    ["a day that is not in the calendar", "2030-02-31"],
+  ])("does not send the entry with %s", async (_name, typed) => {
+    const { user, text, day, save } = await openCalled();
+    await user.type(comeBackOn(), typed);
+
+    await user.click(save);
+
+    await waitFor(() =>
+      expect(comeBackOn()).toHaveAccessibleDescription(WRONG_COME_BACK),
+    );
+    expect(comeBackOn()).toHaveAttribute("aria-invalid", "true");
+    expect(comeBackOn()).toHaveFocus();
+    expect(text).not.toHaveAttribute("aria-invalid", "true");
+    expect(day).not.toHaveAttribute("aria-invalid", "true");
+    expect(commands.addEntry).not.toHaveBeenCalled();
+  });
+
+  it("is not offered for a saved entry", async () => {
+    await openSaved();
+
+    expect(screen.queryByRole("textbox", { name: /^Come back on/ })).toBeNull();
+    expect(reason()).toBeNull();
+  });
+});
+
 describe("the dialog of a saved entry", () => {
   it("shows the saved values", async () => {
     const { dialog, text, day, time, kind } = await openSaved();

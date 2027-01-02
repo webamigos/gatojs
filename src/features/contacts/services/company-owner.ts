@@ -1,21 +1,28 @@
 import type { DataScopeClient } from "@/shared/lib/auth/data-scope";
-import { DomainError } from "@/shared/utils/error-handling";
-
-const NOT_MEMBER = "contacts.owner-not-member";
+import { refusal } from "./refusal";
 
 export async function assertOwnerIsMember(
   tx: DataScopeClient,
   organizationId: string,
   ownerId: string | null | undefined,
 ): Promise<void> {
-  if (ownerId === null || ownerId === undefined) {
-    return;
+  if (
+    ownerId !== null &&
+    ownerId !== undefined &&
+    !(await isMember(tx, organizationId, ownerId))
+  ) {
+    throw refusal("contacts.owner-not-member");
   }
+}
+
+export async function isMember(
+  tx: DataScopeClient,
+  organizationId: string,
+  userId: string,
+): Promise<boolean> {
   const member = await tx.member.findFirst({
-    where: { organizationId, userId: ownerId },
+    where: { organizationId, userId },
     select: { id: true },
   });
-  if (member === null) {
-    throw new DomainError(NOT_MEMBER, { code: NOT_MEMBER });
-  }
+  return member !== null;
 }

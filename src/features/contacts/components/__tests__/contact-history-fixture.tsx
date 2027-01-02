@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EntryPage, EntryView } from "../../contracts/entry.types";
+import type { FollowUpChoices } from "../../contracts/follow-up.types";
 import { ContactHistory } from "../contact-history";
 import type { EntryParties } from "../entry-form-values";
 import {
   ANNA_ID,
+  CHOICES,
   COMPANY_ID,
   inContactsApp,
   page as shownPage,
@@ -54,7 +56,7 @@ interface HistoryOptions {
   about?: EntryParties;
   page?: EntryPage;
   afterRefresh?: EntryPage;
-  canEdit?: boolean;
+  choices?: FollowUpChoices | null;
   locale?: Locale;
   serviceMode?: boolean;
   timezone?: string;
@@ -64,12 +66,12 @@ export function openHistory({
   about = ABOUT_COMPANY,
   page = onePage(ENTRY),
   afterRefresh = page,
-  canEdit = true,
+  choices = CHOICES,
   ...app
 }: HistoryOptions = {}) {
   const shown = (entries: EntryPage) =>
     inContactsApp(
-      <ContactHistory about={about} page={entries} canEdit={canEdit} />,
+      <ContactHistory about={about} page={entries} choices={choices} />,
       app,
     );
   const { rerender } = render(shown(page));

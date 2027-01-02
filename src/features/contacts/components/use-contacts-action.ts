@@ -44,5 +44,7 @@ export function useContactsAction() {
     }
   }
 
-  return { send, code, isBusy, dialog };
+  const forgetCode = () => setCode(undefined);
+
+  return { send, code, forgetCode, isBusy, dialog };
 }

@@ -26,6 +26,9 @@ model User {
   accountAuditActorLogs AccountAuditLog[] @relation("AccountAuditActor")
   ownedCompanies Company[]
   contactEntries ContactEntry[]
+  assignedFollowUps FollowUp[] @relation("FollowUpAssignee")
+  createdFollowUps FollowUp[] @relation("FollowUpAuthor")
+  closedFollowUps FollowUp[] @relation("FollowUpCloser")
   updatedFlagValues FeatureFlagValue[]
   updatedOrganizationFlagValues FeatureFlagOrganizationValue[]
   legalTermsAcceptances LegalTermsAcceptance[]
