@@ -74,7 +74,7 @@ export function FollowUpFilters({
             onClick={() => setFilter("state", state === choice ? null : choice)}
           >
             <span className="text-sm font-normal text-muted-foreground">
-              {t(`follow-up-${choice}`)}
+              {t(`follow-ups-${choice}`)}
             </span>
             <span
               className={cn(

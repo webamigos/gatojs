@@ -32,7 +32,7 @@ export default async function FollowUpsDashboardCard() {
                 className="block rounded-lg border p-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <span className="block text-sm text-muted-foreground">
-                  {t(`follow-up-${state}`)}
+                  {t(`follow-ups-${state}`)}
                 </span>{" "}
                 <span className="text-2xl font-semibold tabular-nums">
                   {states[state].toLocaleString(locale)}
