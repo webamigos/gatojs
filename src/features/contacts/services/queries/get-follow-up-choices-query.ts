@@ -6,14 +6,5 @@ import { listFollowUpReasonsQuery } from "./list-follow-up-reasons-query";
 import { listOwnersQuery } from "./list-owners-query";
 
 export async function getFollowUpChoicesQuery(): Promise<FollowUpChoices> {
-  const { userId } = await requirePermission("contacts.view");
-  const [reasons, people] = await Promise.all([
-    listFollowUpReasonsQuery(),
-    listOwnersQuery(),
-  ]);
-  return {
-    userId,
-    people,
-    reasons: reasons.map(({ id, name }) => ({ value: id, label: name })),
-  };
+  throw new Error("not implemented");
 }

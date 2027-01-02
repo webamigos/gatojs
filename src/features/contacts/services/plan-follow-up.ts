@@ -20,21 +20,5 @@ export async function planFollowUp(
   { dueOn, reasonId, note, assigneeId = context.userId }: PlannedFollowUp,
   { companyId, personId }: Parties,
 ): Promise<Parties & { followUpId: string }> {
-  assertDueOn(context, dueOn);
-  await assertReasonExists(tx, context, reasonId);
-  await assertAssigneeIsMember(tx, context, assigneeId);
-  const { id } = await tx.followUp.create({
-    data: {
-      organizationId: context.organizationId,
-      companyId,
-      personId,
-      dueOn: dayToDateColumn(dueOn),
-      reasonId,
-      note,
-      assigneeId,
-      createdById: context.userId,
-    },
-    select: { id: true },
-  });
-  return { followUpId: id, companyId, personId };
+  throw new Error("not implemented");
 }

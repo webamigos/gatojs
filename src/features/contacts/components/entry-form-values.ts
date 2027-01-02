@@ -79,7 +79,6 @@ export function readEntry(
     companyId,
     personId,
     ...moment,
-    ...plannedWith(values),
   };
   const { error } = addEntrySchema.safeParse(input);
   const wrong = new Set((error?.issues ?? []).map(({ path }) => path[0]));

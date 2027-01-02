@@ -18,28 +18,7 @@ const deleteFollowUpReason = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.follow-up-reason-deleted"],
-  run: ({ id }, { organizationId }, emit): Promise<OperationResult<void>> =>
-    refuseBrokenConstraint("reference", "contacts.reason-in-use", () =>
-      prisma.$transaction(async (tx) => {
-        // WHY: nobody can change a closed follow-up, so it must not keep a reason for ever.
-        await tx.followUp.updateMany({
-          where: { organizationId, reasonId: id, closedAt: { not: null } },
-          data: { reasonId: null },
-        });
-        const { count } = await tx.followUpReason.deleteMany({
-          where: { id, organizationId },
-        });
-        if (count === 0) {
-          return failure("contacts.reason-not-found");
-        }
-        await emit(
-          "contacts.follow-up-reason-deleted",
-          { reasonId: id },
-          { tx },
-        );
-        return { success: true };
-      }),
-    ),
+  run: async (): Promise<never> => { throw new Error("not implemented"); },
 });
 
 export async function deleteFollowUpReasonCommand(

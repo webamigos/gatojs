@@ -18,25 +18,7 @@ const addFollowUp = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.follow-up-added"],
-  run: (
-    { companyId, personId, ...planned },
-    context,
-    emit,
-  ): Promise<OperationResult<{ id: string }>> =>
-    prisma.$transaction(async (tx) => {
-      if (companyId !== null) {
-        await requireCompany(tx, context, companyId);
-      }
-      if (personId !== null) {
-        await requirePerson(tx, context, personId);
-      }
-      const added = await planFollowUp(tx, context, planned, {
-        companyId,
-        personId,
-      });
-      await emit("contacts.follow-up-added", added, { tx });
-      return { success: true, data: { id: added.followUpId } };
-    }),
+  run: async (): Promise<never> => { throw new Error("not implemented"); },
 });
 
 export async function addFollowUpCommand(
