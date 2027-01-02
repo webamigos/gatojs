@@ -157,6 +157,18 @@ describe("changing an entry of the history of contact", () => {
     expect(changedFields()).toEqual([["text"]]);
   });
 
+  it("takes the person away and leaves the company", async () => {
+    const id = await seed({ personId: anna });
+
+    expect(await update({ personId: null }, id)).toEqual({ success: true });
+
+    expect(await storedEntry(id)).toMatchObject({
+      companyId: northwind,
+      personId: null,
+    });
+    expect(changedFields()).toEqual([["personId"]]);
+  });
+
   it("counts a change of one millisecond of the time", async () => {
     expect(await update({ occurredAt: "2027-02-20T14:30:15.251Z" })).toEqual({
       success: true,

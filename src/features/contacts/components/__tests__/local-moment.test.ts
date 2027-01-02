@@ -28,12 +28,20 @@ describe("a day and a time in the time zone of the organization", () => {
     });
   });
 
-  it.each(["24:00", "", "9:5", "9:05", "09:60", "09:5", "0905", "10:30:00"])(
-    "are no moment with the time '%s'",
-    (time) => {
-      expect(momentOf({ day: "2027-03-01", time }, WARSAW)).toBeNull();
-    },
-  );
+  it.each([
+    "24:00",
+    "",
+    "9:5",
+    "9:05",
+    "09:60",
+    "09:5",
+    "0905",
+    "10:30:00",
+    "a12:30",
+    "112:30",
+  ])("are no moment with the time '%s'", (time) => {
+    expect(momentOf({ day: "2027-03-01", time }, WARSAW)).toBeNull();
+  });
 
   test.prop([
     fc.constantFrom("2027-01-15", "2027-02-28", "2027-07-01", "2027-12-31"),

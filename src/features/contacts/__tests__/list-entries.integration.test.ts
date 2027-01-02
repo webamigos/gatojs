@@ -14,6 +14,7 @@ vi.mock(
 );
 
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { listEntriesQuery } from "../services/queries/list-entries-query";
 import {
   createWorld,
@@ -144,6 +145,29 @@ describe("the history of a company and of a person", () => {
       entries: [{ text: "person", company: null }],
     });
     expect((await textsOf({ personId: anna })).texts).toEqual(["person"]);
+  });
+
+  it("orders entries of the same moment by the id, from the last one", async () => {
+    const moment = "2027-02-28T03:00:00.000Z";
+    await seedMany(
+      [
+        ["b2", moment, "0190a000-0000-7000-8000-000000000b02"],
+        ["b5", moment, "0190a000-0000-7000-8000-000000000b05"],
+        ["b1", moment, "0190a000-0000-7000-8000-000000000b01"],
+        ["b4", moment, "0190a000-0000-7000-8000-000000000b04"],
+        ["b3", moment, "0190a000-0000-7000-8000-000000000b03"],
+      ],
+      { companyId: northwind, personId: anna },
+    );
+    // WHY: without statistics the planner reads the index, which has this order by accident.
+    await withoutTenantScope(
+      "test statistics",
+      () => prisma.$executeRaw`ANALYZE contact_entries`,
+    );
+    const texts = ["b5", "b4", "b3", "b2", "b1"];
+
+    expect((await textsOf({ companyId: northwind })).texts).toEqual(texts);
+    expect((await textsOf({ personId: anna })).texts).toEqual(texts);
   });
 
   it("says for each entry whether the viewer may change it", async () => {

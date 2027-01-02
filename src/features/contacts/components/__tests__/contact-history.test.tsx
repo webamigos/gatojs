@@ -162,6 +162,29 @@ describe("the buttons of an entry", () => {
   );
 });
 
+describe("the names of the buttons of an entry", () => {
+  it.each([
+    ["en", "Change: Call, 3/1/27, 4:30 AM", "Delete: Call, 3/1/27, 4:30 AM"],
+    [
+      "pl",
+      "Zmień: Rozmowa, 1.03.2027, 04:30",
+      "Usuń: Rozmowa, 1.03.2027, 04:30",
+    ],
+  ] as const)(
+    "say in %s the kind and the day of the entry",
+    (locale, change, remove) => {
+      openHistory({ locale, timezone: "Europe/Warsaw" });
+
+      const [first, second] = within(rowOf("Asked for a quote")).getAllByRole(
+        "button",
+      );
+
+      expect(first).toHaveAccessibleName(change);
+      expect(second).toHaveAccessibleName(remove);
+    },
+  );
+});
+
 describe("deleting an entry", () => {
   it("asks first, then sends the id and the version and refreshes", async () => {
     const user = openHistory({

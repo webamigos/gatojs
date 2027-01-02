@@ -42,6 +42,7 @@ import {
 } from "./contact-history-fixture";
 import {
   button,
+  page as shownPage,
   prepareBrowser,
   refresh,
   resetContactsUi,
@@ -219,5 +220,37 @@ describe("the older entries of a history", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(shownTexts()).toEqual(["Asked for a quote", "Second entry"]);
     expect(button("Show older")).toBeVisible();
+  });
+
+  it("are dropped when the first page ends somewhere else, and are asked for from there", async () => {
+    fetchPage.mockImplementationOnce(async () =>
+      Response.json({ entries: [THIRD], nextCursor: "after-third" }),
+    );
+    const user = openHistory({
+      page: FIRST_PAGE,
+      afterRefresh: { entries: [ENTRY], nextCursor: "after-first" },
+    });
+    await user.click(button("Show older"));
+    await screen.findByText("Third entry");
+
+    act(() => shownPage.refresh());
+
+    expect(shownTexts()).toEqual(["Asked for a quote"]);
+
+    await user.click(button("Show older"));
+
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    expect(addressOf(1)[1]).toMatchObject({ cursor: "after-first" });
+  });
+
+  it("stay when the first page still ends in the same place", async () => {
+    const user = openHistory({ page: FIRST_PAGE });
+    await user.click(button("Show older"));
+    await screen.findByText("Third entry");
+
+    act(() => shownPage.refresh());
+
+    expect(shownTexts()).toEqual(ALL);
+    expect(older()).toBeNull();
   });
 });

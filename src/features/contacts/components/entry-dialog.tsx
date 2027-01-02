@@ -4,6 +4,13 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DayField } from "@/shared/components/fields/day-field";
 import { SearchableSelect } from "@/shared/components/fields/searchable-select";
@@ -107,18 +114,24 @@ export function EntryDialog({
       />
       <LabelledField label={t("field-entry-kind")} required>
         {(control) => (
-          <SearchableSelect
-            {...control}
+          <Select
             value={values.kind}
-            onChange={(kind) =>
-              kind !== null && change({ kind: entryKindSchema.parse(kind) })
+            onValueChange={(kind) =>
+              change({ kind: entryKindSchema.parse(kind) })
             }
-            options={ENTRY_KINDS.map((kind) => ({
-              value: kind,
-              label: t(`entry-${kind}`),
-            }))}
             readOnly={isBusy}
-          />
+          >
+            <SelectTrigger {...control} className="w-full">
+              <SelectValue>{t(`entry-${values.kind}`)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {ENTRY_KINDS.map((kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {t(`entry-${kind}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
       </LabelledField>
       <LabelledField

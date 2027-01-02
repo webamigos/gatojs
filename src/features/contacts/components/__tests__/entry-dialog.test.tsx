@@ -117,7 +117,7 @@ describe("the dialog of a new entry", () => {
     expect(text).toHaveValue("");
     expect(day).toHaveValue("03/01/2027");
     expect(time).toHaveValue("10:30");
-    expect(kind).toHaveDisplayValue("Note");
+    expect(kind).toHaveTextContent("Note");
   });
 
   it("sends the text and this company, and no time when nobody touched it", async () => {
@@ -254,7 +254,7 @@ describe("the dialog of a saved entry", () => {
     expect(text).toHaveValue("Asked for a quote");
     expect(day).toHaveValue("03/01/2027");
     expect(time).toHaveValue("04:30");
-    expect(kind).toHaveDisplayValue("Call");
+    expect(kind).toHaveTextContent("Call");
     expect(dialog.getByRole("combobox", { name: /^Person/ })).toHaveValue(
       "Anna Zielińska",
     );
