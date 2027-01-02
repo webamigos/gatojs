@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 
-vi.mock("@/gato.config", () => ({
-  default: { modules: { catalog: { enabled: false } } },
-}));
+vi.mock("@/gato.config", async () => {
+  const { configWithModuleDisabled } = await import("@/test/disabled-module");
+  return configWithModuleDisabled("catalog");
+});
 vi.mock("@/shared/lib/auth", () => ({
   auth: { options: {}, api: { getSession } },
 }));

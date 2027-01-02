@@ -2,7 +2,7 @@
   "name": "catalog",
   "version": "0.2.0",
   "description": "Products with variants, units and tax rates, and price lists for everyone or for groups of companies",
-  "requiresCore": ">=0.129.0",
+  "requiresCore": ">=0.129.2",
   "requires": ["contacts"],
   "files": [
     "prisma/schema/catalog.prisma",

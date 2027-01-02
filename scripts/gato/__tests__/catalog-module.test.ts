@@ -16,11 +16,11 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the catalog manifest", () => {
   const manifest = () => readJson("gato/modules/catalog.json");
 
-  it("is at 0.2.0 and requires the core at 0.129.0 and contacts", () => {
+  it("is at 0.2.0 and requires the core at 0.129.2 and contacts", () => {
     expect(manifest()).toMatchObject({
       name: "catalog",
       version: "0.2.0",
-      requiresCore: ">=0.129.0",
+      requiresCore: ">=0.129.2",
       requires: ["contacts"],
     });
   });
