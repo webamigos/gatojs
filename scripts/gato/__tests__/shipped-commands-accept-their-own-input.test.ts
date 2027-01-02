@@ -136,6 +136,46 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { id: UPPER_ID, typedName: " Lovelace " },
     output: { id: ID, typedName: "Lovelace" },
   },
+  "contacts.add-entry": {
+    input: {
+      kind: "call",
+      text: " Anna called ",
+      occurredAt: "2027-03-01T10:00:00.000Z",
+      companyId: UPPER_ID,
+      personId: null,
+    },
+    output: {
+      kind: "call",
+      text: "Anna called",
+      occurredAt: "2027-03-01T10:00:00.000Z",
+      companyId: ID,
+      personId: null,
+    },
+  },
+  "contacts.update-entry": {
+    input: {
+      id: UPPER_ID,
+      version: "2027-03-01T10:00:00.000Z",
+      kind: "call",
+      text: " Anna called ",
+      occurredAt: "2027-03-01T10:00:00.000Z",
+      companyId: UPPER_ID,
+      personId: null,
+    },
+    output: {
+      id: ID,
+      version: "2027-03-01T10:00:00.000Z",
+      kind: "call",
+      text: "Anna called",
+      occurredAt: "2027-03-01T10:00:00.000Z",
+      companyId: ID,
+      personId: null,
+    },
+  },
+  "contacts.delete-entry": {
+    input: { id: UPPER_ID, version: "2027-03-01T10:00:00.000Z" },
+    output: { id: ID, version: "2027-03-01T10:00:00.000Z" },
+  },
   "contacts.link-person": {
     input: { companyId: UPPER_ID, personId: UPPER_ID, jobTitle: " " },
     output: { companyId: ID, personId: ID, jobTitle: null },

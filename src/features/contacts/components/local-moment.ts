@@ -1,4 +1,7 @@
-import { calendarDayInTimeZone, startOfDayInTimeZone } from "@/shared/lib/timezone";
+import {
+  calendarDayInTimeZone,
+  startOfDayInTimeZone,
+} from "@/shared/lib/timezone";
 
 const MINUTE_MS = 60_000;
 const MINUTES_IN_HOUR = 60;

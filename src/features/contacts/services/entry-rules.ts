@@ -23,3 +23,35 @@ export function momentOfEntry(typed: string | undefined, usual: Date): Date {
   }
   return moment;
 }
+
+interface EntryFields {
+  kind: string;
+  text: string;
+  occurredAt: Date;
+  companyId: string | null;
+  personId: string | null;
+}
+
+const FIELD_NAMES = [
+  "kind",
+  "text",
+  "occurredAt",
+  "companyId",
+  "personId",
+] as const satisfies readonly (keyof EntryFields)[];
+
+function isSame(
+  saved: EntryFields[keyof EntryFields],
+  typed: EntryFields[keyof EntryFields],
+): boolean {
+  return saved instanceof Date && typed instanceof Date
+    ? saved.getTime() === typed.getTime()
+    : saved === typed;
+}
+
+export function changedEntryFields(
+  saved: EntryFields,
+  typed: EntryFields,
+): (keyof EntryFields)[] {
+  return FIELD_NAMES.filter((field) => !isSame(saved[field], typed[field]));
+}

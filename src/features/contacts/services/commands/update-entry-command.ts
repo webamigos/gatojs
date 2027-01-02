@@ -9,7 +9,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { updateEntrySchema } from "../../contracts/entry.schemas";
-import { momentOfEntry } from "../entry-rules";
+import { changedEntryFields, momentOfEntry } from "../entry-rules";
 import { findEntryToChange } from "../find-entry";
 import { requireCompany, requirePerson } from "../references";
 
@@ -38,12 +38,7 @@ const updateEntry = defineCommand({
         companyId,
         personId,
       };
-      const changedFields = Object.entries(typed)
-        .filter(
-          ([field, value]) =>
-            String(value) !== String(saved[field as keyof typeof typed]),
-        )
-        .map(([field]) => field);
+      const changedFields = changedEntryFields(saved, typed);
       if (changedFields.length === 0) {
         return { success: true };
       }
