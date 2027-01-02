@@ -237,6 +237,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `quotes.restore-quote` | quotes | experimental | Restore a quote from the archive |
 | `quotes.update-draft` | quotes | experimental | Replace a draft that nobody changed in the meantime |
 | `quotes.update-settings` | quotes | experimental | Change approvals, the discount limit, the days and the text of the consent |
+| `share-links.revoke` | share-links | experimental | Close one public address of a record |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
 | `users.invite` | users | stable | Invite a user by email to the organization with a role; the name limits are checked again after module hooks |
