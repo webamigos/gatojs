@@ -41,6 +41,18 @@ function itemNet(
   );
 }
 
+// WHY: only shown next to an item. The total is never the sum of these amounts.
+export function grossOfItem(
+  { net, taxPercent }: { net: string; taxPercent: string },
+  currency: string,
+): string {
+  const tax = roundDecimal(
+    percentOf(net, taxPercent),
+    currencyDigits(currency),
+  );
+  return addDecimals(net, tax);
+}
+
 // WHY: a rate is its id and not its percent, and its tax is rounded once from the sum. Rounding
 // the tax of each item would give another amount on a long quote.
 function rateTotals(

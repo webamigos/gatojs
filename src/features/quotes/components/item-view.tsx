@@ -11,7 +11,10 @@ export function ItemView({
   currency,
   notes = [],
 }: {
-  item: CustomerItem & { priceListName?: string | null };
+  item: Omit<CustomerItem, "gross"> & {
+    gross?: string | null;
+    priceListName?: string | null;
+  };
   currency: string;
   notes?: readonly string[];
 }) {
@@ -42,6 +45,13 @@ export function ItemView({
         <p className="text-base font-medium tabular-nums">
           {formatMoney(item.net, currency, locale)}
         </p>
+        {item.gross && (
+          <p className="tabular-nums">
+            {t("customer-item-gross", {
+              amount: formatMoney(item.gross, currency, locale),
+            })}
+          </p>
+        )}
         <p className="wrap-anywhere text-muted-foreground tabular-nums">
           {t("item-count", {
             quantity: formatDecimal(quantity, locale),

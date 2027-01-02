@@ -16,28 +16,21 @@ function ContactLink({ href, name }: { href: string; name: string }) {
 }
 
 // WHY: a sent version shows the person it was sent to, also when the quote has another one now.
-function Recipient({ quote: { person, current } }: { quote: QuoteDetails }) {
-  const t = useTranslations("quotes");
+function PersonOfVersion({
+  quote: { person, current },
+  missing,
+}: {
+  quote: QuoteDetails;
+  missing: string;
+}) {
   const name = current.isSent ? current.sentTo : person?.name;
   if (!name) {
-    return t("not-given");
+    return missing;
   }
   return person?.name === name ? (
     <ContactLink href={`/contacts/people/${person.id}`} name={name} />
   ) : (
     name
-  );
-}
-
-function PrivateCustomer({ person }: Pick<QuoteDetails, "person">) {
-  const t = useTranslations("quotes");
-  if (person === null) {
-    return t("no-customer");
-  }
-  return person.name ? (
-    <ContactLink href={`/contacts/people/${person.id}`} name={person.name} />
-  ) : (
-    t("customer-erased")
   );
 }
 
@@ -50,7 +43,12 @@ export function QuoteDetailsView({ quote }: { quote: QuoteDetails }) {
       ? [
           {
             label: t("field-buyer-kind"),
-            value: <PrivateCustomer person={person} />,
+            value: (
+              <PersonOfVersion
+                quote={quote}
+                missing={t(person ? "customer-erased" : "no-customer")}
+              />
+            ),
           },
         ]
       : [
@@ -65,7 +63,7 @@ export function QuoteDetailsView({ quote }: { quote: QuoteDetails }) {
           },
           {
             label: t("field-person"),
-            value: <Recipient quote={quote} />,
+            value: <PersonOfVersion quote={quote} missing={t("not-given")} />,
           },
         ];
   const facts = [
