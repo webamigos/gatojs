@@ -7,7 +7,7 @@ import {
   dateColumnToDay,
   resolveTimezone,
 } from "@/shared/lib/timezone";
-import { buyerSchema } from "../contracts/buyer.schemas";
+import { buyerSchema, type Buyer } from "../contracts/buyer.schemas";
 import type {
   CustomerItem,
   CustomerQuote,
@@ -17,6 +17,7 @@ import type {
 import { statusSchema, type QuoteStatus } from "../contracts/quote-status";
 import { namedTotals } from "./named-rates";
 import { quoteScope } from "./quote-scope";
+import { grossOfItem } from "./quote-totals";
 import { isAfterLastDay } from "./send-version";
 
 const ITEM = {
@@ -53,7 +54,11 @@ function shownState(
   }
 }
 
-function toItem(item: ItemRow): CustomerItem {
+function toItem(
+  item: ItemRow,
+  { buyer, currency }: { buyer: Buyer; currency: string },
+): CustomerItem {
+  const net = item.net.toFixed();
   return {
     code: item.code,
     name: item.name,
@@ -62,7 +67,11 @@ function toItem(item: ItemRow): CustomerItem {
     unitName: item.unitName,
     unitPrice: item.unitPrice.toFixed(),
     discountPercent: item.discountPercent.toFixed(),
-    net: item.net.toFixed(),
+    net,
+    gross:
+      buyer.kind === "person"
+        ? grossOfItem({ net, taxPercent: item.taxPercent.toFixed() }, currency)
+        : null,
     taxRateName: item.taxRateName,
   };
 }
@@ -143,6 +152,8 @@ export async function customerQuote({
   }
   const dayOf = (date: Date | undefined | null): string | null =>
     date ? calendarDayInTimeZone(date, timezone) : null;
+  const { currency } = quote;
+  const buyer = buyerSchema.parse(row.buyer);
   const shown: ShownQuote = {
     state,
     organizationName: organization.name,
@@ -151,12 +162,12 @@ export async function customerQuote({
     sentOn: dayOf(sentAt),
     validUntil: dateColumnToDay(row.validUntil),
     answeredOn: dayOf(answer?.answeredAt),
-    buyer: buyerSchema.parse(row.buyer),
+    buyer,
     introduction: row.introduction,
     terms: row.terms,
-    currency: quote.currency,
-    items: items.map(toItem),
-    rates: toRates(items, quote.currency),
+    currency,
+    items: items.map((item) => toItem(item, { buyer, currency })),
+    rates: toRates(items, currency),
     net: row.net.toFixed(),
     tax: row.tax.toFixed(),
     gross: row.gross.toFixed(),

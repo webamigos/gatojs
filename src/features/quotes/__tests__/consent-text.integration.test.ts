@@ -58,11 +58,15 @@ afterAll(async () => {
 
 function ask(locale: "en" | "pl", organizationId = world.orgA) {
   return runInRequestOrganization({ organizationId }, () =>
-    consentText(prisma, { organizationId }, locale),
+    consentText(
+      prisma,
+      { organizationId },
+      { locale, buyer: { kind: "company" } },
+    ),
   );
 }
 
-describe("the text next to the acceptance", () => {
+describe("the text next to the acceptance for a company", () => {
   it("is the standard one in the asked language without an own one", async () => {
     expect(await ask("en")).toBe(ENGLISH_CONSENT);
     expect(await ask("pl")).toBe(POLISH_CONSENT);

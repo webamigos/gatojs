@@ -100,9 +100,12 @@ function OpenQuote({
             <ItemView key={index} item={item} currency={currency} />
           ))}
         </ol>
-        <p className="mt-4 text-sm text-muted-foreground">
-          {t("customer-items-net")}
-        </p>
+        <div className="mt-4 space-y-1 text-sm text-muted-foreground">
+          <p>{t("customer-items-net")}</p>
+          {quote.buyer.kind === "person" && (
+            <p>{t("customer-items-rounding")}</p>
+          )}
+        </div>
       </SectionCard>
       <SectionCard title={t("section-totals")}>
         <TotalsList totals={quote} currency={currency} />

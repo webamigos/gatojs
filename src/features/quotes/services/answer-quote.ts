@@ -8,6 +8,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { calendarDayInTimeZone, resolveTimezone } from "@/shared/lib/timezone";
 import type { AnswerQuoteValues } from "../contracts/answer.schemas";
 import type { SavedAnswer } from "../contracts/answer.types";
+import { buyerSchema, type Buyer } from "../contracts/buyer.schemas";
 import { QUOTE_TARGET } from "../contracts/shared-quote";
 import { quoteWorkflow } from "../quote-workflow";
 import { consentText } from "./consent-text";
@@ -38,7 +39,7 @@ async function lockedVersion(
     throw refusal("quotes.link-closed");
   }
   await lockQuote(tx, { organizationId }, found.quoteId);
-  const { organization, answer, net, gross, ...version } =
+  const { organization, answer, buyer, net, gross, ...version } =
     await tx.quoteVersion.findFirstOrThrow({
       where,
       select: {
@@ -48,6 +49,7 @@ async function lockedVersion(
         validUntil: true,
         net: true,
         gross: true,
+        buyer: true,
         organization: { select: { timezone: true } },
         answer: { select: { answeredAt: true } },
         quote: {
@@ -62,6 +64,7 @@ async function lockedVersion(
     });
   return {
     version: { ...version, net: net.toFixed(), gross: gross.toFixed() },
+    buyer: buyerSchema.parse(buyer),
     answeredAt: answer?.answeredAt ?? null,
     timezone: resolveTimezone(organization.timezone, appTimezone()),
   };
@@ -70,6 +73,7 @@ async function lockedVersion(
 async function answerData(
   tx: QuoteClient,
   { id, organizationId }: OpenShareLink,
+  buyer: Buyer,
   input: AnswerQuoteValues,
 ) {
   const origin = {
@@ -88,7 +92,7 @@ async function answerData(
     firstName,
     lastName,
     email,
-    consentText: await consentText(tx, { organizationId }, locale),
+    consentText: await consentText(tx, { organizationId }, { locale, buyer }),
   };
 }
 
@@ -100,7 +104,10 @@ export async function answerThroughLink(
   const actor = externalActor({ organizationId });
   const isAccepted = input.answer === "accepted";
   const saved = await prisma.$transaction(async (tx) => {
-    const { version, answeredAt, timezone } = await lockedVersion(tx, link);
+    const { version, buyer, answeredAt, timezone } = await lockedVersion(
+      tx,
+      link,
+    );
     // WHY: somebody may have closed the link while this request waited for the lock.
     if (!(await holdShareLink(tx, QUOTE_TARGET, link))) {
       throw refusal("quotes.link-closed");
@@ -113,7 +120,7 @@ export async function answerThroughLink(
     if (code !== null) {
       throw refusal(code);
     }
-    const data = await answerData(tx, link, input);
+    const data = await answerData(tx, link, buyer, input);
     const transition = isAccepted ? "accept" : "reject";
     const change = await saveAnswer(tx, actor, version, transition, data);
     const payloads = answerPayloads(version, change);

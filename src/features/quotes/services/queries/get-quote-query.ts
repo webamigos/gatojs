@@ -83,10 +83,12 @@ function toItems(rows: VersionRow["items"]) {
   }));
 }
 
-function personInCopy(buyer: VersionRow["buyer"]): string | null {
-  return buyer === null
-    ? null
-    : (buyerSchema.parse(buyer).person?.name ?? null);
+function personInCopy(copy: VersionRow["buyer"]): string | null {
+  if (copy === null) {
+    return null;
+  }
+  const { kind, name, person } = buyerSchema.parse(copy);
+  return kind === "person" ? name : (person?.name ?? null);
 }
 
 // WHY: what was sent never changes, so only a draft asks the catalog of today.

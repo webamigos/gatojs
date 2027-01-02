@@ -17,7 +17,7 @@ import {
 } from "./quote-data";
 import { open, region } from "./quotes-ui-fixture";
 
-const SENT_VERSION = { ...FIRST_OF_TWO.current, sentTo: null };
+const SENT_VERSION = { ...FIRST_OF_TWO.current, sentTo: "Anna Nowak" };
 
 function openDetails(quote: QuoteDetails) {
   open(<QuoteDetailsView quote={quote} />);
@@ -83,13 +83,19 @@ describe("the customer on the page of a quote", () => {
     expect(labels()).not.toContain("Recipient");
   });
 
-  it.each([
-    ["a draft", PRIVATE_ERASED],
-    ["a sent version", { ...PRIVATE_ERASED, current: SENT_VERSION }],
-  ])("is named as removed, without a link, for %s", (_, quote) => {
-    openDetails(quote);
+  it("is named as removed, without a link, for a draft", () => {
+    openDetails(PRIVATE_ERASED);
 
     expect(customer()).toHaveTextContent(/^Personal data removed$/);
+    expect(within(region("Quote")).queryByRole("link")).toBeNull();
+    expect(labels()).not.toContain("Company");
+    expect(labels()).not.toContain("Recipient");
+  });
+
+  it("keeps the name from the copy, without a link, for a sent version after the data was removed", () => {
+    openDetails({ ...PRIVATE_ERASED, current: SENT_VERSION });
+
+    expect(customer()).toHaveTextContent(/^Anna Nowak$/);
     expect(within(region("Quote")).queryByRole("link")).toBeNull();
     expect(labels()).not.toContain("Company");
     expect(labels()).not.toContain("Recipient");

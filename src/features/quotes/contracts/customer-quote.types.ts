@@ -10,6 +10,7 @@ export interface CustomerItem {
   unitPrice: string;
   discountPercent: string;
   net: string;
+  gross: string | null;
   taxRateName: string;
 }
 

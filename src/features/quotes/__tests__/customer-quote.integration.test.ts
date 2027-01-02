@@ -93,6 +93,7 @@ const SHOWN = {
       unitPrice: "100",
       discountPercent: "10",
       net: "225",
+      gross: null,
       taxRateName: "Standard",
     },
     {
@@ -104,6 +105,7 @@ const SHOWN = {
       unitPrice: "50",
       discountPercent: "0",
       net: "50",
+      gross: null,
       taxRateName: "Reduced",
     },
   ],
