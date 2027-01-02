@@ -7,6 +7,33 @@ import { canChangeEntry } from "./entry-rules";
 import { personScope } from "./person-scope";
 import { refusal } from "./refusal";
 
+interface Party {
+  archivedAt: Date | null;
+}
+
+async function partiesOf(
+  tx: DataScopeClient,
+  context: OrgContext,
+  {
+    companyId,
+    personId,
+  }: { companyId: string | null; personId: string | null },
+): Promise<(Party | null)[]> {
+  const { organizationId } = context;
+  const visible = { organizationId, archivedAt: anyArchiveState };
+  const select = { archivedAt: true };
+  const parties: (Party | null)[] = [];
+  if (companyId !== null) {
+    const where = companyScope.where(context, { ...visible, id: companyId });
+    parties.push(await tx.company.findFirst({ where, select }));
+  }
+  if (personId !== null) {
+    const where = personScope.where(context, { ...visible, id: personId });
+    parties.push(await tx.person.findFirst({ where, select }));
+  }
+  return parties;
+}
+
 // WHY: an entry has no scope of its own. Who sees its company or its person reads the entry, and
 // who sees both changes it: a form without the hidden one would drop it.
 export async function findEntryToChange(
@@ -15,31 +42,8 @@ export async function findEntryToChange(
   { id, version }: { id: string; version: string },
 ) {
   const { organizationId } = context;
-  const active = { organizationId, archivedAt: null };
-  const visible = { organizationId, archivedAt: anyArchiveState };
   const entry = await tx.contactEntry.findFirst({
-    where: {
-      id,
-      organizationId,
-      OR: [
-        { company: companyScope.where(context, active) },
-        { person: personScope.where(context, active) },
-      ],
-      AND: [
-        {
-          OR: [
-            { companyId: null },
-            { company: companyScope.where(context, visible) },
-          ],
-        },
-        {
-          OR: [
-            { personId: null },
-            { person: personScope.where(context, visible) },
-          ],
-        },
-      ],
-    },
+    where: { id, organizationId },
     select: {
       kind: true,
       text: true,
@@ -50,7 +54,10 @@ export async function findEntryToChange(
       updatedAt: true,
     },
   });
-  if (entry === null) {
+  const parties = entry === null ? [] : await partiesOf(tx, context, entry);
+  const isHidden = parties.includes(null);
+  const isActive = parties.some((party) => party?.archivedAt === null);
+  if (entry === null || isHidden || !isActive) {
     throw refusal("core.record-not-found");
   }
   if (!canChangeEntry(context, entry)) {
