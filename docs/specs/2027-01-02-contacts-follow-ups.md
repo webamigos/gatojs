@@ -1,6 +1,6 @@
 # Follow-ups in contacts: spec
 
-Date: 2027-01-02 · Status: draft
+Date: 2027-01-02 · Status: accepted by the owner on 2027-01-02
 
 Adds to [contacts](2027-01-01-contacts.md), where "tasks and reminders" was a non-goal. The owner decided on 2027-01-01 that follow-ups are part of 1.0. This document says what exactly they are.
 
@@ -91,31 +91,31 @@ Every read goes through the data scope of the company and of the person. A proje
 
 Alternatives: (a) "come back on" as fields of `ContactEntry`; (b) an own table.
 Recommendation: (b). A follow-up is often added without a call ("write to them in March"), it is closed and moved, and an entry of the history should not change. The form of an entry still offers it in one step.
-Decided by:
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D2. Where do the reasons come from?
 
 Alternatives: (a) a fixed list in code; (b) a list of each organization; (c) free text.
 Recommendation: (b). Free text cannot be grouped, and a fixed list fits one company. The card is the same as for groups.
-Decided by:
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D3. What does "Done" do?
 
 Alternatives: (a) only closes; (b) closes and, when filled in, adds an entry to the history and the next follow-up, all in one transaction.
 Recommendation: (b), because otherwise the same call is written down twice or not at all.
-Decided by:
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D4. May everyone close and change the follow-ups of others?
 
 Alternatives: (a) yes, with `contacts.edit`; (b) only the assignee and `contacts.manage`.
 Recommendation: (a). People stand in for each other. The history of changes shows who did it.
-Decided by:
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D5. Mail in the morning with today's follow-ups?
 
 Alternatives: (a) not in 1.0; (b) a daily mail, when the project has `jobs`.
 Recommendation: (a). The list and a tile on the dashboard are enough to start. The mail can be added without a change of data.
-Decided by:
+Decided by: the owner, 2027-01-02, as recommended
 
 Messages are i18n keys with text in `pl` and `en`, in `src/features/contacts/i18n/`.
 
@@ -147,4 +147,4 @@ Both after T4 of contacts (the history), and each can be released alone.
 
 ## Open questions
 
-1. [open] Are D1 to D5 accepted as recommended? Recommendation: yes.
+None. D1 to D5 were accepted as recommended on 2027-01-02.
