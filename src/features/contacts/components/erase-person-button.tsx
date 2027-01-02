@@ -14,11 +14,13 @@ import { useContactsAction } from "./use-contacts-action";
 interface ErasePersonProps {
   personId: string;
   nameToType: string;
+  entryCount: number;
 }
 
 function ErasePersonDialog({
   personId,
   nameToType,
+  entryCount,
   onClose,
 }: ErasePersonProps & { onClose: () => void }) {
   const t = useTranslations("contacts");
@@ -42,7 +44,7 @@ function ErasePersonDialog({
   return (
     <ContactsDialog
       title={t("erase-title")}
-      description={t("erase-description")}
+      description={`${t("erase-description")} ${t("erase-entries", { count: entryCount })}`}
       action={t("erase")}
       destructive
       isBusy={isBusy}

@@ -16,10 +16,10 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the contacts manifest", () => {
   const manifest = () => readJson("gato/modules/contacts.json");
 
-  it("names the module, is at 0.2.1 and requires no other module", () => {
+  it("names the module, is at 0.3.0 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "contacts",
-      version: "0.2.1",
+      version: "0.3.0",
       requires: [],
     });
   });
@@ -45,13 +45,15 @@ describe("the contacts manifest", () => {
     ]);
   });
 
-  it("adds four relations to the organization and one to the user", () => {
+  it("adds five relations to the organization and two to the user", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "contactCompanies Company[]" },
       { model: "Organization", field: "contactCompanyGroups CompanyGroup[]" },
       { model: "Organization", field: "contactPeople Person[]" },
       { model: "Organization", field: "contactCompanyPeople CompanyPerson[]" },
+      { model: "Organization", field: "contactEntries ContactEntry[]" },
       { model: "User", field: "ownedCompanies Company[]" },
+      { model: "User", field: "contactEntries ContactEntry[]" },
     ]);
   });
 
@@ -62,7 +64,7 @@ describe("the contacts manifest", () => {
 
     expect(state.modules.contacts?.manifest).toMatchObject({
       name: "contacts",
-      version: "0.2.1",
+      version: "0.3.0",
     });
   });
 });

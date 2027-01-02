@@ -132,6 +132,9 @@ export function recordTraces(): void {
       "contacts.person-linked": recorderOf("person-linked"),
       "contacts.person-unlinked": recorderOf("person-unlinked"),
       "contacts.person-erased": recorderOf("person-erased"),
+      "contacts.entry-added": recorderOf("entry-added"),
+      "contacts.entry-updated": recorderOf("entry-updated"),
+      "contacts.entry-deleted": recorderOf("entry-deleted"),
       "contacts.group-saved": recorderOf("group-saved"),
       "contacts.group-deleted": recorderOf("group-deleted"),
     },
@@ -262,6 +265,7 @@ type ContactTable =
   | "contact_companies"
   | "contact_people"
   | "contact_company_people"
+  | "contact_entries"
   | "contact_company_groups";
 
 export async function refuseWrites(
@@ -274,6 +278,19 @@ export async function refuseWrites(
   );
   await prisma.$executeRawUnsafe(
     `CREATE TRIGGER refuse_contacts_write BEFORE ${writes} ON ${table}
+     FOR EACH ROW EXECUTE FUNCTION refuse_contacts_write()`,
+  );
+}
+
+export async function refuseCommitsOf(table: ContactTable): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `CREATE OR REPLACE FUNCTION refuse_contacts_write() RETURNS trigger LANGUAGE plpgsql AS
+     $$ BEGIN RAISE EXCEPTION 'the test refuses this commit'; END $$`,
+  );
+  await prisma.$executeRawUnsafe(
+    `CREATE CONSTRAINT TRIGGER refuse_contacts_commit
+     AFTER INSERT OR UPDATE OR DELETE ON ${table}
+     DEFERRABLE INITIALLY DEFERRED
      FOR EACH ROW EXECUTE FUNCTION refuse_contacts_write()`,
   );
 }

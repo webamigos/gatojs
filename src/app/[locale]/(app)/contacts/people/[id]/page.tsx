@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { env } from "@/env";
 import { BackToList } from "@/features/contacts/components/back-to-list";
+import { ContactHistory } from "@/features/contacts/components/contact-history";
 import { ErasePersonButton } from "@/features/contacts/components/erase-person-button";
 import { PersonCompanies } from "@/features/contacts/components/person-companies";
 import { PersonDetailsView } from "@/features/contacts/components/person-details";
@@ -9,6 +10,7 @@ import { PersonForm } from "@/features/contacts/components/person-form";
 import { SectionCard } from "@/features/contacts/components/section-card";
 import { archivePersonCommand } from "@/features/contacts/services/commands/archive-person-command";
 import { restorePersonCommand } from "@/features/contacts/services/commands/restore-person-command";
+import { listEntriesQuery } from "@/features/contacts/services/queries/list-entries-query";
 import { getPersonQuery } from "@/features/contacts/services/queries/get-person-query";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
 import { RestoreButton } from "@/shared/components/archive/restore-button";
@@ -87,6 +89,11 @@ export default async function PersonPage({ params }: PersonPageProps) {
         <PersonDetailsView person={person} />
       )}
       <PersonCompanies companies={companies} />
+      <ContactHistory
+        about={{ personId: id }}
+        page={await listEntriesQuery({ personId: id })}
+        canEdit={canChange}
+      />
       <Slot
         id="contacts.person.sections"
         context={{ personId: id }}
@@ -101,10 +108,12 @@ export default async function PersonPage({ params }: PersonPageProps) {
         <SectionCard title={t("section-erase")}>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("erase-description")}
+              {t("erase-description")}{" "}
+              {t("erase-entries", { count: person.entryCount })}
             </p>
             <ErasePersonButton
               personId={id}
+              entryCount={person.entryCount}
               nameToType={person.lastName ?? person.firstName ?? ""}
             />
           </div>
