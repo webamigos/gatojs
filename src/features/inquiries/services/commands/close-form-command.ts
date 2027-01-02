@@ -17,9 +17,27 @@ const closeForm = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.form-changed"],
-  run: async (): Promise<never> => {
-    throw new Error("not implemented");
-  },
+  run: ({ id }, { organizationId }, emit): Promise<OperationResult<void>> =>
+    prisma.$transaction(async (tx) => {
+      const { count } = await tx.inquiryForm.updateMany({
+        where: { id, organizationId, closedAt: null },
+        data: { closedAt: new Date() },
+      });
+      if (count === 0) {
+        const left = await tx.inquiryForm.count({
+          where: { id, organizationId },
+        });
+        return left === 0
+          ? failure("core.record-not-found")
+          : { success: true };
+      }
+      await emit(
+        "inquiries.form-changed",
+        { formId: id, change: "closed" },
+        { tx },
+      );
+      return { success: true };
+    }),
 });
 
 export async function closeFormCommand(

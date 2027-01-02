@@ -309,6 +309,26 @@ const UNFLAGGED_COMMANDS = new Map([
     "catalog.set-costs",
     "business data of the organization, not account control",
   ],
+  [
+    "inquiries.create-form",
+    "business data of the organization, not account control",
+  ],
+  [
+    "inquiries.update-form",
+    "business data of the organization, not account control",
+  ],
+  [
+    "inquiries.change-form-address",
+    "business data; the event names the person who gave the form a new address",
+  ],
+  [
+    "inquiries.close-form",
+    "business data of the organization, not account control",
+  ],
+  [
+    "inquiries.open-form",
+    "business data of the organization, not account control",
+  ],
   ["quotes.close-links", "business data; it only takes access away"],
   [
     "quotes.create-link",

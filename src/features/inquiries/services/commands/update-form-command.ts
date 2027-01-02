@@ -20,9 +20,28 @@ const updateForm = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.form-changed"],
-  run: async (): Promise<never> => {
-    throw new Error("not implemented");
-  },
+  run: (
+    { id, version, ...fields },
+    { organizationId },
+    emit,
+  ): Promise<OperationResult<void>> =>
+    prisma.$transaction(async (tx) => {
+      const { count } = await tx.inquiryForm.updateMany({
+        where: { id, organizationId, ...unchangedSince(version) },
+        data: fields,
+      });
+      if (count === 0) {
+        return recordChangedOrNotFound(() =>
+          tx.inquiryForm.count({ where: { id, organizationId } }),
+        );
+      }
+      await emit(
+        "inquiries.form-changed",
+        { formId: id, change: "updated" },
+        { tx },
+      );
+      return { success: true };
+    }),
 });
 
 export async function updateFormCommand(

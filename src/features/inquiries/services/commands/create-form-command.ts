@@ -17,9 +17,23 @@ const createForm = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.form-changed"],
-  run: async (): Promise<never> => {
-    throw new Error("not implemented");
-  },
+  run: (
+    fields,
+    { organizationId },
+    emit,
+  ): Promise<OperationResult<{ id: string }>> =>
+    prisma.$transaction(async (tx) => {
+      const form = await tx.inquiryForm.create({
+        data: { ...fields, organizationId, key: createFormKey() },
+        select: { id: true },
+      });
+      await emit(
+        "inquiries.form-changed",
+        { formId: form.id, change: "created" },
+        { tx },
+      );
+      return { success: true, data: form };
+    }),
 });
 
 export async function createFormCommand(

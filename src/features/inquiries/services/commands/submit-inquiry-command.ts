@@ -11,9 +11,31 @@ import { submitInquirySchema } from "../../contracts/inquiry.schemas";
 import { submitInquiry } from "../submit-inquiry";
 import { withInquiryForm } from "../with-inquiry-form";
 
+async function sentInquiry(
+  address: unknown,
+  input: unknown,
+): Promise<OperationResult<void>> {
+  const values = submitInquirySchema.safeParse(input);
+  try {
+    const answer = await withInquiryForm(address, async (form) =>
+      values.success
+        ? submitInquiry(form, values.data)
+        : failure("core.invalid-input"),
+    );
+    return answer.status === "open"
+      ? answer.value
+      : failure("inquiries.form-closed");
+  } catch (error) {
+    return handleCommandError(error, { code: "inquiries.save-failed" });
+  }
+}
+
 export async function submitInquiryCommand(
   address: unknown,
   input: unknown,
 ): Promise<OperationResult<void>> {
-  throw new Error("not implemented");
+  if (!isModuleEnabled("inquiries")) {
+    return translateActionResult(failure("inquiries.form-closed"));
+  }
+  return translateActionResult(await sentInquiry(address, input));
 }

@@ -22,5 +22,26 @@ export async function withInquiryForm<T>(
   address: unknown,
   fn: (form: OpenInquiryForm) => Promise<T>,
 ): Promise<InquiryFormAnswer<T>> {
-  throw new Error("not implemented");
+  const claim = isModuleEnabled("inquiries") ? readFormAddress(address) : null;
+  if (claim === null) {
+    return CLOSED;
+  }
+  const { organizationId, key } = claim;
+  const row = await prisma.inquiryForm.findFirst({
+    where: { organizationId, key, closedAt: null },
+    select: { ...FORM_FIELDS, id: true, updatedAt: true },
+  });
+  if (row === null) {
+    return CLOSED;
+  }
+  const form = {
+    ...toFormFields(row),
+    id: row.id,
+    organizationId,
+    version: recordVersion(row.updatedAt),
+  };
+  const value = await runInRequestOrganization({ organizationId }, () =>
+    runWithoutSession(() => fn(form)),
+  );
+  return { status: "open", value };
 }

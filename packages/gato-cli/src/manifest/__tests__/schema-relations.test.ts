@@ -511,6 +511,13 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "inquiries",
+        [
+          { model: "Organization", field: "inquiryForms InquiryForm[]" },
+          { model: "Organization", field: "inquiries Inquiry[]" },
+        ],
+      ],
+      [
         "jobs",
         [
           { model: "Organization", field: "jobOutbox JobOutbox[]" },
