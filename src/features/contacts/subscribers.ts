@@ -8,7 +8,8 @@ type Origin = Pick<
 
 interface ChangedRecord {
   action: string;
-  record: "company" | "person" | "entry" | "group";
+  record:
+    "company" | "person" | "entry" | "follow-up" | "follow-up-reason" | "group";
   id: string;
   newData?: Record<string, unknown>;
 }
@@ -132,6 +133,60 @@ export const subscribers = defineSubscribers({
         newData: { companyId, personId },
       });
     },
+  },
+  "contacts.follow-up-added": {
+    id: "contacts.audit-follow-up-added",
+    run: (event) => {
+      const { followUpId, ...newData } = event.payload;
+      return auditChange(event, {
+        action: event.name,
+        record: "follow-up",
+        id: followUpId,
+        newData,
+      });
+    },
+  },
+  "contacts.follow-up-updated": {
+    id: "contacts.audit-follow-up-updated",
+    run: (event) => {
+      const { followUpId, ...newData } = event.payload;
+      return auditChange(event, {
+        action: event.name,
+        record: "follow-up",
+        id: followUpId,
+        newData,
+      });
+    },
+  },
+  "contacts.follow-up-closed": {
+    id: "contacts.audit-follow-up-closed",
+    run: (event) => {
+      const { followUpId, ...newData } = event.payload;
+      return auditChange(event, {
+        action: event.name,
+        record: "follow-up",
+        id: followUpId,
+        newData,
+      });
+    },
+  },
+  "contacts.follow-up-reason-saved": {
+    id: "contacts.audit-follow-up-reason-saved",
+    run: (event) =>
+      auditChange(event, {
+        action: event.name,
+        record: "follow-up-reason",
+        id: event.payload.reasonId,
+      }),
+  },
+  "contacts.follow-up-reason-deleted": {
+    id: "contacts.audit-follow-up-reason-deleted",
+    run: (event) =>
+      auditChange(event, {
+        action: event.name,
+        record: "follow-up-reason",
+        id: event.payload.reasonId,
+      }),
   },
   "contacts.group-saved": {
     id: "contacts.audit-group-saved",

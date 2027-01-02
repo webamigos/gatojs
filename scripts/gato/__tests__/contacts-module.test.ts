@@ -16,10 +16,10 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the contacts manifest", () => {
   const manifest = () => readJson("gato/modules/contacts.json");
 
-  it("names the module, is at 0.3.0 and requires no other module", () => {
+  it("names the module, is at 0.4.0 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "contacts",
-      version: "0.3.0",
+      version: "0.4.0",
       requires: [],
     });
   });
@@ -45,15 +45,32 @@ describe("the contacts manifest", () => {
     ]);
   });
 
-  it("adds five relations to the organization and two to the user", () => {
+  it("adds seven relations to the organization and five to the user", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "contactCompanies Company[]" },
       { model: "Organization", field: "contactCompanyGroups CompanyGroup[]" },
       { model: "Organization", field: "contactPeople Person[]" },
       { model: "Organization", field: "contactCompanyPeople CompanyPerson[]" },
       { model: "Organization", field: "contactEntries ContactEntry[]" },
+      {
+        model: "Organization",
+        field: "contactFollowUpReasons FollowUpReason[]",
+      },
+      { model: "Organization", field: "contactFollowUps FollowUp[]" },
       { model: "User", field: "ownedCompanies Company[]" },
       { model: "User", field: "contactEntries ContactEntry[]" },
+      {
+        model: "User",
+        field: 'assignedFollowUps FollowUp[] @relation("FollowUpAssignee")',
+      },
+      {
+        model: "User",
+        field: 'createdFollowUps FollowUp[] @relation("FollowUpAuthor")',
+      },
+      {
+        model: "User",
+        field: 'closedFollowUps FollowUp[] @relation("FollowUpCloser")',
+      },
     ]);
   });
 
@@ -64,7 +81,7 @@ describe("the contacts manifest", () => {
 
     expect(state.modules.contacts?.manifest).toMatchObject({
       name: "contacts",
-      version: "0.3.0",
+      version: "0.4.0",
     });
   });
 });

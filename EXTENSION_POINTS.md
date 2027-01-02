@@ -135,6 +135,11 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `contacts.entry-added` | contacts | experimental | An entry was added to the history of contact, with its kind and ids and without its text |  |
 | `contacts.entry-deleted` | contacts | experimental | An entry was deleted, with its ids |  |
 | `contacts.entry-updated` | contacts | experimental | An entry was changed, with the names of the changed fields and without its text |  |
+| `contacts.follow-up-added` | contacts | experimental | A follow-up was planned, with its ids and without its note |  |
+| `contacts.follow-up-closed` | contacts | experimental | A follow-up was closed, with its outcome: done or cancelled |  |
+| `contacts.follow-up-reason-deleted` | contacts | experimental | A reason of follow-ups was deleted |  |
+| `contacts.follow-up-reason-saved` | contacts | experimental | A reason of follow-ups was added or renamed |  |
+| `contacts.follow-up-updated` | contacts | experimental | A follow-up was changed, with the names of the changed fields and without its note |  |
 | `contacts.group-deleted` | contacts | experimental | A group of companies was deleted |  |
 | `contacts.group-saved` | contacts | experimental | A group of companies was added or renamed |  |
 | `contacts.person-archived` | contacts | experimental | A person was archived |  |
@@ -218,21 +223,27 @@ Add `before` hooks from `command-hooks.ts`.
 | `catalog.update-product` | catalog | experimental | Change a product that nobody changed in the meantime |
 | `catalog.update-settings` | catalog | experimental | Change the currency, the defaults and the lowest allowed margin |
 | `contacts.add-entry` | contacts | experimental | Write down a note, a call, a meeting or an email with a company or a person |
+| `contacts.add-follow-up` | contacts | experimental | Plan when to come back to a company or a person, and who does it |
+| `contacts.add-follow-up-reasons` | contacts | experimental | Add several reasons of follow-ups at once, and skip the names that exist |
 | `contacts.archive-company` | contacts | experimental | Archive a company, also as a duplicate of another one |
 | `contacts.archive-person` | contacts | experimental | Archive a person |
+| `contacts.close-follow-up` | contacts | experimental | Close a follow-up, and with done also write down the contact and plan the next one |
 | `contacts.create-company` | contacts | experimental | Add a company |
 | `contacts.create-person` | contacts | experimental | Add a person, also linked to a company |
 | `contacts.delete-entry` | contacts | experimental | Delete an own entry, or any entry with contacts.manage |
+| `contacts.delete-follow-up-reason` | contacts | experimental | Delete a reason that no open follow-up uses |
 | `contacts.delete-group` | contacts | experimental | Delete a group that no company uses |
 | `contacts.erase-person` | contacts | experimental | Remove the personal data of a person for good |
 | `contacts.link-person` | contacts | experimental | Link a person to a company, or change the job title |
 | `contacts.restore-company` | contacts | experimental | Restore a company from the archive |
 | `contacts.restore-person` | contacts | experimental | Restore a person from the archive |
+| `contacts.save-follow-up-reason` | contacts | experimental | Add or rename a reason of follow-ups |
 | `contacts.save-group` | contacts | experimental | Add or rename a group of companies |
 | `contacts.set-primary-person` | contacts | experimental | Choose the main person of a company, or none |
 | `contacts.unlink-person` | contacts | experimental | Remove the link of a person to a company |
 | `contacts.update-company` | contacts | experimental | Change a company that nobody changed in the meantime |
 | `contacts.update-entry` | contacts | experimental | Change an own entry, or any entry with contacts.manage |
+| `contacts.update-follow-up` | contacts | experimental | Change the day, the reason, the note or the person of an open follow-up |
 | `contacts.update-person` | contacts | experimental | Change a person that nobody changed in the meantime |
 | `feature-flags.remove-flag-values` | feature-flags | experimental | Remove the saved values of a flag that is no longer in the code; global admins only, audited |
 | `feature-flags.set-app-value` | feature-flags | experimental | Set a flag for the whole app: default, on, or off for everybody; global admins only, audited |
@@ -307,9 +318,9 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | `catalog.view` | catalog | experimental | See products and all prices |
 | `catalog.view-costs` | catalog | experimental | See costs, margins and the lowest allowed margin |
 | `contacts.archive` | contacts | experimental | Archive and restore a company or a person |
-| `contacts.edit` | contacts | experimental | Add and change companies and people, and write down contacts |
+| `contacts.edit` | contacts | experimental | Add and change companies and people, write down contacts and plan follow-ups |
 | `contacts.erase` | contacts | experimental | Remove the personal data of a person for good |
-| `contacts.manage` | contacts | experimental | Add, change and delete groups of companies, and change entries of other people |
+| `contacts.manage` | contacts | experimental | Add, change and delete groups of companies and reasons of follow-ups, and change entries of other people |
 | `contacts.view` | contacts | experimental | See companies, people and groups |
 | `mcp.connect` | mcp | experimental | Connect an AI app that acts for the member in the organization |
 | `organizations.export-members` | organizations | experimental | Download the list of members as a file; needs the module list-export (default: owner, admin) |

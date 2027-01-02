@@ -6,6 +6,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { saveGroupSchema } from "../../contracts/group.schemas";
+import { nameKeyOf } from "../name-key";
 import { refuseBrokenConstraint } from "../refusal";
 
 const saveGroup = defineCommand({
@@ -25,7 +26,7 @@ const saveGroup = defineCommand({
   ): Promise<OperationResult<{ id: string }>> =>
     refuseBrokenConstraint("unique", "contacts.group-name-taken", () =>
       prisma.$transaction(async (tx) => {
-        const values = { name, nameKey: name.normalize("NFC").toLowerCase() };
+        const values = { name, nameKey: nameKeyOf(name) };
         if (id === undefined) {
           const added = await tx.companyGroup.create({
             data: { ...values, organizationId },

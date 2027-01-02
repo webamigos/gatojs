@@ -8,6 +8,7 @@ import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider
 import type { OperationResult } from "@/shared/types/common";
 import { TestIntlProvider } from "@/test/intl";
 import type { CompanyDetails } from "../../contracts/company.types";
+import type { FollowUpChoices } from "../../contracts/follow-up.types";
 import type { PersonDetails } from "../../contracts/person.types";
 import english from "../../i18n/en.json";
 import polish from "../../i18n/pl.json";
@@ -45,6 +46,18 @@ export const OWNERS = [
   { value: JAN_ID, label: "Jan Kowalski" },
   { value: MARTA_ID, label: "Marta Nowak" },
 ];
+
+export const QUOTE_SENT_ID = "0190a000-0000-7000-8000-0000000000a1";
+export const NO_ANSWER_ID = "0190a000-0000-7000-8000-0000000000a2";
+
+export const CHOICES: FollowUpChoices = {
+  userId: MARTA_ID,
+  people: OWNERS,
+  reasons: [
+    { value: NO_ANSWER_ID, label: "No answer" },
+    { value: QUOTE_SENT_ID, label: "Quote sent" },
+  ],
+};
 
 export const NORTHWIND: CompanyDetails = {
   id: COMPANY_ID,
@@ -123,6 +136,12 @@ export const commands = {
   addEntry: vi.fn<Command<{ id: string }>>(),
   updateEntry: vi.fn<Command<void>>(),
   deleteEntry: vi.fn<Command<void>>(),
+  addFollowUp: vi.fn<Command<{ id: string }>>(),
+  updateFollowUp: vi.fn<Command<void>>(),
+  closeFollowUp: vi.fn<Command<void>>(),
+  saveReason: vi.fn<Command<{ id: string }>>(),
+  addReasons: vi.fn<Command<{ added: number }>>(),
+  deleteReason: vi.fn<Command<void>>(),
   saveGroup: vi.fn<Command<{ id: string }>>(),
   deleteGroup: vi.fn<Command<void>>(),
 };

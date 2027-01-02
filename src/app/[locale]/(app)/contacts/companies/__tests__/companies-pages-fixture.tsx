@@ -13,6 +13,11 @@ import type {
   CompanyRow,
 } from "@/features/contacts/contracts/company.types";
 import type { EntryPage } from "@/features/contacts/contracts/entry.types";
+import type {
+  FollowUpChoices,
+  FollowUpReasonRow,
+  FollowUpView,
+} from "@/features/contacts/contracts/follow-up.types";
 import type { GroupRow } from "@/features/contacts/contracts/group.types";
 import type {
   CompanyPersonRow,
@@ -122,6 +127,9 @@ export const queries = {
   groups: vi.fn<() => Promise<GroupRow[]>>(),
   people: vi.fn<(input: unknown) => Promise<PaginatedResult<PersonRow>>>(),
   entries: vi.fn<(input: unknown) => Promise<EntryPage>>(),
+  followUps: vi.fn<(input: unknown) => Promise<FollowUpView[]>>(),
+  followUpChoices: vi.fn<() => Promise<FollowUpChoices>>(),
+  reasons: vi.fn<() => Promise<FollowUpReasonRow[]>>(),
   person: vi.fn<(id: string) => Promise<PersonDetails | null>>(),
 };
 
@@ -138,6 +146,9 @@ export const commandModule = {
   addEntryCommand: commands.addEntry,
   updateEntryCommand: commands.updateEntry,
   deleteEntryCommand: commands.deleteEntry,
+  addFollowUpCommand: commands.addFollowUp,
+  updateFollowUpCommand: commands.updateFollowUp,
+  closeFollowUpCommand: commands.closeFollowUp,
   linkPersonCommand: commands.linkPerson,
   unlinkPersonCommand: commands.unlinkPerson,
   setPrimaryPersonCommand: commands.setPrimary,

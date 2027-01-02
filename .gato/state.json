@@ -209,10 +209,10 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.3.0",
+      "version": "0.4.0",
       "manifest": {
         "name": "contacts",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
         "requiresCore": ">=0.129.2",
@@ -247,12 +247,32 @@
             "field": "contactEntries ContactEntry[]"
           },
           {
+            "model": "Organization",
+            "field": "contactFollowUpReasons FollowUpReason[]"
+          },
+          {
+            "model": "Organization",
+            "field": "contactFollowUps FollowUp[]"
+          },
+          {
             "model": "User",
             "field": "ownedCompanies Company[]"
           },
           {
             "model": "User",
             "field": "contactEntries ContactEntry[]"
+          },
+          {
+            "model": "User",
+            "field": "assignedFollowUps FollowUp[] @relation(\"FollowUpAssignee\")"
+          },
+          {
+            "model": "User",
+            "field": "createdFollowUps FollowUp[] @relation(\"FollowUpAuthor\")"
+          },
+          {
+            "model": "User",
+            "field": "closedFollowUps FollowUp[] @relation(\"FollowUpCloser\")"
           }
         ],
         "compose": null,
