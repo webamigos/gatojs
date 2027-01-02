@@ -25,6 +25,7 @@ export interface PersonDetails extends PersonFields {
   version: string;
   name: string | null;
   companies: PersonCompany[];
+  entryCount: number;
   archivedAt: Date | null;
   erasedAt: Date | null;
 }

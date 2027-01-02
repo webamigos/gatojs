@@ -29,6 +29,7 @@ model Company {
 
   primaryPerson Person?         @relation("PrimaryPerson", fields: [primaryPersonId], references: [id], onDelete: SetNull)
   people        CompanyPerson[]
+  entries       ContactEntry[]
 
   // gato:relations:start
   // gato:relations:end
@@ -79,6 +80,7 @@ model Person {
   organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   companies    CompanyPerson[]
   primaryOf    Company[]       @relation("PrimaryPerson")
+  entries      ContactEntry[]
 
   // gato:relations:start
   // gato:relations:end
@@ -105,4 +107,31 @@ model CompanyPerson {
   @@index([organizationId])
   @@index([personId])
   @@map("contact_company_people")
+}
+
+model ContactEntry {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  kind           String
+  text           String
+  occurredAt     DateTime @map("occurred_at") @db.Timestamptz
+  companyId      String?  @map("company_id") @db.Uuid
+  personId       String?  @map("person_id") @db.Uuid
+  authorId       String?  @map("author_id") @db.Uuid
+  authorName     String   @map("author_name")
+  source         String   @default("user")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  company      Company?     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  person       Person?      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  author       User?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, companyId, occurredAt, id])
+  @@index([organizationId, personId, occurredAt, id])
+  @@index([companyId])
+  @@index([personId])
+  @@index([authorId])
+  @@map("contact_entries")
 }

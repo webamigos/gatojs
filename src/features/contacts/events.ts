@@ -4,6 +4,11 @@ import { defineEvents } from "@/shared/lib/events";
 
 const personEvent = z.object({ personId: z.string() });
 const linkEvent = z.object({ companyId: z.string(), personId: z.string() });
+const entryEvent = z.object({
+  entryId: z.string(),
+  companyId: z.string().nullable(),
+  personId: z.string().nullable(),
+});
 const groupEvent = z.object({ groupId: z.string() });
 
 export const events = defineEvents({
@@ -23,6 +28,11 @@ export const events = defineEvents({
   "contacts.person-linked": linkEvent,
   "contacts.person-unlinked": linkEvent,
   "contacts.person-erased": personEvent,
+  "contacts.entry-added": entryEvent.extend({ kind: z.string() }),
+  "contacts.entry-updated": entryEvent.extend({
+    changedFields: z.array(z.string()),
+  }),
+  "contacts.entry-deleted": entryEvent,
   "contacts.group-saved": groupEvent,
   "contacts.group-deleted": groupEvent,
 });

@@ -28,7 +28,7 @@
     },
     "contacts.edit": {
       "stability": "experimental",
-      "description": "Add and change companies and people"
+      "description": "Add and change companies and people, and write down contacts"
     },
     "contacts.archive": {
       "stability": "experimental",
@@ -36,7 +36,7 @@
     },
     "contacts.manage": {
       "stability": "experimental",
-      "description": "Add, change and delete groups of companies"
+      "description": "Add, change and delete groups of companies, and change entries of other people"
     },
     "contacts.erase": {
       "stability": "experimental",
@@ -95,6 +95,18 @@
     "contacts.group-deleted": {
       "stability": "experimental",
       "description": "A group of companies was deleted"
+    },
+    "contacts.entry-added": {
+      "stability": "experimental",
+      "description": "An entry was added to the history of contact, with its kind and ids and without its text"
+    },
+    "contacts.entry-updated": {
+      "stability": "experimental",
+      "description": "An entry was changed, with the names of the changed fields and without its text"
+    },
+    "contacts.entry-deleted": {
+      "stability": "experimental",
+      "description": "An entry was deleted, with its ids"
     }
   },
   "commands": {
@@ -153,6 +165,18 @@
     "contacts.delete-group": {
       "stability": "experimental",
       "description": "Delete a group that no company uses"
+    },
+    "contacts.add-entry": {
+      "stability": "experimental",
+      "description": "Write down a note, a call, a meeting or an email with a company or a person"
+    },
+    "contacts.update-entry": {
+      "stability": "experimental",
+      "description": "Change an own entry, or any entry with contacts.manage"
+    },
+    "contacts.delete-entry": {
+      "stability": "experimental",
+      "description": "Delete an own entry, or any entry with contacts.manage"
     }
   }
 }
