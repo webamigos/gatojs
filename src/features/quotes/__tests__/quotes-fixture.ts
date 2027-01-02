@@ -410,6 +410,8 @@ export function recordQuoteTraces(): void {
       "quotes.draft-updated": recorderOf("draft-updated"),
       "quotes.status-changed": recorderOf("status-changed"),
       "quotes.sent": recorderOf("sent"),
+      "quotes.accepted": recorderOf("accepted"),
+      "quotes.rejected": recorderOf("rejected"),
       "quotes.archived": recorderOf("archived"),
       "quotes.restored": recorderOf("restored"),
       "quotes.settings-changed": recorderOf("settings-changed"),
@@ -438,6 +440,7 @@ type QuoteTable =
   | "quote_versions"
   | "quote_items"
   | "quote_settings"
+  | "quote_answers"
   | "share_links"
   | "status_changes";
 
@@ -447,6 +450,7 @@ export async function refuseQuoteWrites(
     "quote_versions",
     "quote_items",
     "quote_settings",
+    "quote_answers",
     "share_links",
   ],
 ): Promise<void> {
@@ -485,5 +489,17 @@ export async function refuseQuoteCommits(): Promise<void> {
 export async function allowQuoteWrites(): Promise<void> {
   await prisma.$executeRawUnsafe(
     "DROP FUNCTION IF EXISTS refuse_quotes_write() CASCADE",
+  );
+}
+
+export async function refuseCommits(table: QuoteTable): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `CREATE OR REPLACE FUNCTION refuse_quotes_write() RETURNS trigger LANGUAGE plpgsql AS
+     $$ BEGIN RAISE EXCEPTION 'the test refuses this write'; END $$`,
+  );
+  await prisma.$executeRawUnsafe(
+    `CREATE CONSTRAINT TRIGGER refuse_quotes_commit AFTER INSERT OR UPDATE ON ${table}
+     DEFERRABLE INITIALLY DEFERRED
+     FOR EACH ROW EXECUTE FUNCTION refuse_quotes_write()`,
   );
 }

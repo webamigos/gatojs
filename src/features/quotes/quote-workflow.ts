@@ -100,5 +100,31 @@ export const quoteWorkflow = defineWorkflow({
       permission: "quotes.send",
       labelKey: "transition-send",
     },
+    accept: {
+      from: ["sent"],
+      to: "accepted",
+      permission: null,
+      external: true,
+      labelKey: "transition-accept",
+    },
+    reject: {
+      from: ["sent"],
+      to: "rejected",
+      permission: null,
+      external: true,
+      labelKey: "transition-reject",
+    },
+    "record-acceptance": {
+      from: ["sent"],
+      to: "accepted",
+      permission: "quotes.send",
+      labelKey: "transition-record-acceptance",
+    },
+    "record-rejection": {
+      from: ["sent"],
+      to: "rejected",
+      permission: "quotes.send",
+      labelKey: "transition-record-rejection",
+    },
   },
 });

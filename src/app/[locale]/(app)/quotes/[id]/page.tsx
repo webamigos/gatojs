@@ -1,11 +1,13 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { AnswerCard } from "@/features/quotes/components/answer-card";
 import { ApprovalCard } from "@/features/quotes/components/approval-card";
 import { ArchivedNotice } from "@/features/quotes/components/archived-notice";
 import { BackToQuotes } from "@/features/quotes/components/back-to-quotes";
 import { MarginsCard } from "@/features/quotes/components/margins-card";
 import { QuoteDetailsView } from "@/features/quotes/components/quote-details";
+import { RecordAnswerCard } from "@/features/quotes/components/record-answer-card";
 import { SectionCard } from "@/features/quotes/components/section-card";
 import { SendingCard } from "@/features/quotes/components/sending-card";
 import { StatusBadge } from "@/features/quotes/components/status-badge";
@@ -15,6 +17,7 @@ import { QUOTE_TARGET } from "@/features/quotes/contracts/shared-quote";
 import { quoteWorkflow } from "@/features/quotes/quote-workflow";
 import { archiveQuoteCommand } from "@/features/quotes/services/commands/archive-quote-command";
 import { restoreQuoteCommand } from "@/features/quotes/services/commands/restore-quote-command";
+import { getAnswerQuery } from "@/features/quotes/services/queries/get-answer-query";
 import { getMarginsQuery } from "@/features/quotes/services/queries/get-margins-query";
 import { getQuoteQuery } from "@/features/quotes/services/queries/get-quote-query";
 import { getStatusChangesQuery } from "@/features/quotes/services/queries/get-status-changes-query";
@@ -26,7 +29,7 @@ import { RestoreButton } from "@/shared/components/archive/restore-button";
 import { PageHeader } from "@/shared/components/page-header";
 import { can } from "@/shared/lib/auth/permissions";
 import { requirePermission } from "@/shared/lib/auth/require-permission";
-import { formatDateTime } from "@/shared/lib/timezone";
+import { calendarDayInTimeZone, formatDateTime } from "@/shared/lib/timezone";
 
 interface QuotePageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -36,10 +39,11 @@ export default async function QuotePage({ params }: QuotePageProps) {
   const { locale, id } = await params;
   setRequestLocale(locale);
   const context = await requirePermission("quotes.view");
-  const [t, quote, transitions, margins] = await Promise.all([
+  const [t, quote, transitions, answer, margins] = await Promise.all([
     getTranslations("quotes"),
     getQuoteQuery(id),
     getStatusChangesQuery(id),
+    getAnswerQuery(id),
     can(context, "catalog.view-costs") ? getMarginsQuery(id) : null,
   ]);
   if (quote === null) {
@@ -105,12 +109,19 @@ export default async function QuotePage({ params }: QuotePageProps) {
         />
       )}
       {isApprovalShown && <ApprovalCard reasons={current.approvalReasons} />}
+      {answer !== null && <AnswerCard answer={answer} />}
       {isSendingShown && (
         <SendingCard
           number={number}
           versionId={current.id}
           version={current.version}
           isSent={current.status === "sent"}
+        />
+      )}
+      {isSendingShown && current.status === "sent" && (
+        <RecordAnswerCard
+          versionId={current.id}
+          today={calendarDayInTimeZone(new Date(), context.timezone)}
         />
       )}
       {quote.wasSent && (

@@ -159,9 +159,11 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-removed` | organizations | stable | A member left, was removed, or had the account removed. Only in the last case the user row is gone and actorUserId is null or an admin from outside | yes |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed | yes |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default | yes |
+| `quotes.accepted` | quotes | experimental | A version was accepted, with its number, ids, net, gross and currency, and without the person who answered |  |
 | `quotes.archived` | quotes | experimental | A quote was archived |  |
 | `quotes.created` | quotes | experimental | A quote was made, with its number and the ids of the quote and its first version |  |
 | `quotes.draft-updated` | quotes | experimental | A draft was saved again, without its amounts |  |
+| `quotes.rejected` | quotes | experimental | A version was rejected, with its number and ids, and without the comment |  |
 | `quotes.restored` | quotes | experimental | A quote was restored from the archive |  |
 | `quotes.sent` | quotes | experimental | A version was sent, with its number and ids, and without the address of the link |  |
 | `quotes.settings-changed` | quotes | experimental | The settings of quotes were changed, with the names of the changed fields |  |
@@ -256,6 +258,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `quotes.close-links` | quotes | experimental | Close every link to a version |
 | `quotes.create-link` | quotes | experimental | Make another link to a version that was sent |
 | `quotes.create-quote` | quotes | experimental | Make a quote with its first version as a draft |
+| `quotes.record-answer` | quotes | experimental | Write down an answer that the customer gave by mail, by phone or on paper |
 | `quotes.restore-quote` | quotes | experimental | Restore a quote from the archive |
 | `quotes.send` | quotes | experimental | Send an approved version: it can no longer change, and gets a link for the customer |
 | `quotes.update-draft` | quotes | experimental | Replace a draft that nobody changed in the meantime |

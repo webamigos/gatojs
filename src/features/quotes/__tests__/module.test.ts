@@ -89,6 +89,7 @@ describe("the quotes module", () => {
       "quotes.send",
       "quotes.create-link",
       "quotes.close-links",
+      "quotes.record-answer",
       "quotes.archive-quote",
       "quotes.restore-quote",
       "quotes.update-settings",
@@ -104,9 +105,11 @@ describe("the quotes module", () => {
         .filter((key) => key.startsWith("quotes."))
         .toSorted(),
     ).toEqual([
+      "quotes.accepted",
       "quotes.archived",
       "quotes.created",
       "quotes.draft-updated",
+      "quotes.rejected",
       "quotes.restored",
       "quotes.sent",
       "quotes.settings-changed",
@@ -141,6 +144,11 @@ describe("the events of quotes", () => {
   const secrets = {
     companyName: "Northwind",
     personName: "Anna Nowak",
+    firstName: "Anna",
+    lastName: "Nowak",
+    email: "anna@northwind.example",
+    comment: "SECRET-COMMENT",
+    consentText: "SECRET-CONSENT",
     net: "100",
     gross: "123",
     unitPrice: "100",
@@ -163,6 +171,7 @@ describe("the events of quotes", () => {
     ["quotes.created", version],
     ["quotes.draft-updated", version],
     ["quotes.sent", version],
+    ["quotes.rejected", version],
     [
       "quotes.status-changed",
       {
@@ -182,6 +191,14 @@ describe("the events of quotes", () => {
     ["quotes.settings-changed", { changedFields: ["approvalsOn"] }],
   ] as const)("%s carries no name, amount or note", (name, payload) => {
     expect(events[name].parse({ ...secrets, ...payload })).toEqual(payload);
+  });
+
+  it("quotes.accepted carries the sums and the currency, and no name or comment", () => {
+    const payload = { ...version, net: "275", gross: "331", currency: "PLN" };
+
+    expect(events["quotes.accepted"].parse({ ...secrets, ...payload })).toEqual(
+      payload,
+    );
   });
 });
 
@@ -207,6 +224,9 @@ describe("the texts of quotes", () => {
         "customer-expired":
           "This quote was valid until {date}. Ask for a new one.",
         "customer-rejected": "You rejected this quote.",
+        "answer-anyone": "Anyone who has this link can accept the quote.",
+        "answer-consent":
+          "I accept this quote. I confirm that I may do it for the company.",
         errors: {
           "not-a-draft": "This version can no longer be changed",
           "amount-too-large":
@@ -220,6 +240,10 @@ describe("the texts of quotes", () => {
           "validity-ended":
             "The last valid day has passed. Change the day first",
           "not-sent": "This version was not sent",
+          "already-accepted": "The customer has already accepted this quote",
+          "already-rejected": "This quote was already rejected",
+          outdated: "This quote is outdated. Ask for the new version",
+          expired: "The quote is no longer valid. Ask for a new one",
         },
       },
     ],
@@ -233,6 +257,9 @@ describe("the texts of quotes", () => {
           "Ta oferta jest nieaktualna. Poproś o nową wersję.",
         "customer-expired": "Oferta była ważna do {date}. Poproś o nową.",
         "customer-rejected": "Oferta została odrzucona.",
+        "answer-anyone": "Ofertę może zaakceptować każdy, kto ma ten link.",
+        "answer-consent":
+          "Akceptuję tę ofertę. Potwierdzam, że mogę to zrobić w imieniu firmy.",
         errors: {
           "not-a-draft": "Tej wersji nie można już zmienić",
           "amount-too-large": "Kwota jest za duża. Sprawdź cenę i ilość",
@@ -242,6 +269,10 @@ describe("the texts of quotes", () => {
           "not-author": "Może to zrobić tylko autor oferty",
           "prices-changed":
             "Ceny zmieniły się od ostatniego zapisu. Sprawdź kwoty",
+          "already-accepted": "Klient zaakceptował już tę ofertę",
+          "already-rejected": "Ta oferta została już odrzucona",
+          outdated: "Ta oferta jest nieaktualna. Poproś o nową wersję",
+          expired: "Termin ważności oferty minął. Poproś o nową",
         },
       },
     ],

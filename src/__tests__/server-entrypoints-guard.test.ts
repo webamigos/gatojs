@@ -22,6 +22,10 @@ const SESSION_GUARDS = new Set([
 
 const UNGUARDED_ALLOWED = new Map([
   [
+    "src/features/quotes/services/commands/answer-quote.ts#answerQuote",
+    "a customer without an account; withShareLink checks the link, and public-pages-use-share-link.test.ts checks that all work is inside it",
+  ],
+  [
     "src/features/share-links/services/commands/record-opening.ts#recordOpening",
     "a visitor without an account; withShareLink checks the link, and public-pages-use-share-link.test.ts checks that all work is inside it",
   ],
