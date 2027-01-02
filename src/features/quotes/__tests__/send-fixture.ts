@@ -47,6 +47,7 @@ export const NORTHWIND_ADDRESS = {
 };
 
 export const NORTHWIND_BUYER = {
+  kind: "company",
   name: "Northwind",
   identifierValue: "PL5260001246",
   street: "Prosta 1",
