@@ -1,6 +1,6 @@
 # Quotes for private customers: spec
 
-Date: 2027-01-02 · Status: draft
+Date: 2027-01-02 · Status: accepted by the owner on 2027-01-02
 
 A company that sells to homes (windows, furniture, heat pumps, renovations) makes quotes for a person, not for a company. Today a quote must have a company, so a salesperson would have to invent one.
 
@@ -61,10 +61,14 @@ Recommendation: (a), because the draft can have hours of work in it. The list sh
 Alternatives: (a) the price lists that are for everybody; (b) a separate mark "price list for private customers".
 Recommendation: (a) in 1.0. A group of customers belongs to a company, so a person has none.
 
+Decided by: the owner, 2027-01-02, as recommended
+
 ### D6. What the customer sees
 
 Alternatives: (a) items net, then the tax and a large total with tax, as for a company; (b) for a private person each item also shows its amount with tax.
 Recommendation: (b). A private person compares prices with tax. The amounts of items with tax are only shown; the total is still counted by rate, and a note says that the sum of items can differ from it by a rounding.
+
+Decided by: the owner, 2027-01-02, as recommended
 
 ### D7. Messages
 
@@ -80,5 +84,4 @@ All three before the release of `quotes`, so that no project migrates a required
 
 ## Open questions
 
-1. [open] Is the amount with tax shown next to each item for a private person (D6)? Recommendation: yes.
-2. [open] Are separate price lists for private customers needed in 1.0 (D5)? Recommendation: no, the lists for everybody are enough.
+None. Both questions were answered by the owner on 2027-01-02: amounts with tax next to each item (D6), and no separate price lists for private customers in 1.0 (D5).
