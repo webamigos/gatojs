@@ -257,10 +257,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.129.2",
+      "version": "0.129.3",
       "manifest": {
         "name": "core",
-        "version": "0.129.2",
+        "version": "0.129.3",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -930,7 +930,7 @@
           "numbering",
           "workflows"
         ],
-        "requiresCore": ">=0.129.0",
+        "requiresCore": ">=0.129.3",
         "files": [
           "prisma/schema/quotes.prisma",
           "src/app/api/quotes/**",
