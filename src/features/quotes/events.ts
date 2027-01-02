@@ -19,6 +19,7 @@ export const events = defineEvents({
       .pick({ quoteId: true, number: true, versionNumber: true })
       .partial().shape,
   ),
+  "quotes.sent": quoteVersion,
   "quotes.archived": archiveEvent,
   "quotes.restored": archiveEvent,
   "quotes.settings-changed": z.object({ changedFields: z.array(z.string()) }),

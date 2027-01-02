@@ -16,6 +16,10 @@
       "stability": "experimental",
       "description": "Write, change and archive quotes"
     },
+    "quotes.send": {
+      "stability": "experimental",
+      "description": "Send a quote to the customer, and make or close its links"
+    },
     "quotes.approve": {
       "stability": "experimental",
       "description": "Approve a quote that needs it, or return it to its author"
@@ -37,6 +41,10 @@
     "quotes.status-changed": {
       "stability": "experimental",
       "description": "The status of a version changed, with the ids and both statuses"
+    },
+    "quotes.sent": {
+      "stability": "experimental",
+      "description": "A version was sent, with its number and ids, and without the address of the link"
     },
     "quotes.archived": {
       "stability": "experimental",
@@ -63,6 +71,18 @@
     "quotes.change-status": {
       "stability": "experimental",
       "description": "Confirm, submit, approve, return, withdraw or reopen a version"
+    },
+    "quotes.send": {
+      "stability": "experimental",
+      "description": "Send an approved version: it can no longer change, and gets a link for the customer"
+    },
+    "quotes.create-link": {
+      "stability": "experimental",
+      "description": "Make another link to a version that was sent"
+    },
+    "quotes.close-links": {
+      "stability": "experimental",
+      "description": "Close every link to a version"
     },
     "quotes.archive-quote": {
       "stability": "experimental",

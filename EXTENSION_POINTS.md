@@ -158,6 +158,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `quotes.created` | quotes | experimental | A quote was made, with its number and the ids of the quote and its first version |  |
 | `quotes.draft-updated` | quotes | experimental | A draft was saved again, without its amounts |  |
 | `quotes.restored` | quotes | experimental | A quote was restored from the archive |  |
+| `quotes.sent` | quotes | experimental | A version was sent, with its number and ids, and without the address of the link |  |
 | `quotes.settings-changed` | quotes | experimental | The settings of quotes were changed, with the names of the changed fields |  |
 | `quotes.status-changed` | quotes | experimental | The status of a version changed, with the ids and both statuses |  |
 | `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
@@ -241,8 +242,11 @@ Add `before` hooks from `command-hooks.ts`.
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `quotes.archive-quote` | quotes | experimental | Archive a quote that waits for nobody |
 | `quotes.change-status` | quotes | experimental | Confirm, submit, approve, return, withdraw or reopen a version |
+| `quotes.close-links` | quotes | experimental | Close every link to a version |
+| `quotes.create-link` | quotes | experimental | Make another link to a version that was sent |
 | `quotes.create-quote` | quotes | experimental | Make a quote with its first version as a draft |
 | `quotes.restore-quote` | quotes | experimental | Restore a quote from the archive |
+| `quotes.send` | quotes | experimental | Send an approved version: it can no longer change, and gets a link for the customer |
 | `quotes.update-draft` | quotes | experimental | Replace a draft that nobody changed in the meantime |
 | `quotes.update-settings` | quotes | experimental | Change approvals, the discount limit, the days and the text of the consent |
 | `share-links.revoke` | share-links | experimental | Close one public address of a record |
@@ -311,6 +315,7 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | `quotes.approve` | quotes | experimental | Approve a quote that needs it, or return it to its author |
 | `quotes.edit` | quotes | experimental | Write, change and archive quotes |
 | `quotes.manage` | quotes | experimental | Change the settings of quotes |
+| `quotes.send` | quotes | experimental | Send a quote to the customer, and make or close its links |
 | `quotes.view` | quotes | experimental | See quotes |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
 | `uploads.view-all` | uploads | experimental | See the files of all members in the file list; without it a member sees only their own (default: owner, admin) |

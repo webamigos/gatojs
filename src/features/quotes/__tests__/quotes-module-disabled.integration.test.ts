@@ -19,8 +19,11 @@ vi.mock(
 import { prisma } from "@/shared/lib/prisma";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
 import { changeStatusCommand } from "../services/commands/change-status-command";
+import { closeLinksCommand } from "../services/commands/close-links-command";
+import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
+import { sendQuoteCommand } from "../services/commands/send-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { updateSettingsCommand } from "../services/commands/update-settings-command";
 import { getMarginsQuery } from "../services/queries/get-margins-query";
@@ -33,19 +36,30 @@ import {
   PAGE_NOT_FOUND,
   quoteInput,
   SAVE_FAILED,
+  SAVED_AT,
   SAVED_VERSION,
   seedQuote,
   signInAs,
   storedQuotes,
   type QuotesWorld,
 } from "./quotes-fixture";
+import { seedLinkTo } from "./send-fixture";
 
 let world: QuotesWorld;
 let quote: { id: string; versionId: string };
+let approved: { id: string; versionId: string };
+let sent: { id: string; versionId: string };
 
 beforeEach(async () => {
   world = await createQuotesWorld();
   quote = await seedQuote(world.orgA, world.own, "Q/1/2026");
+  approved = await seedQuote(world.orgA, world.own, "Q/2/2026", {
+    version: { status: "approved" },
+  });
+  sent = await seedQuote(world.orgA, world.own, "Q/3/2026", {
+    version: { status: "sent", sentAt: SAVED_AT },
+  });
+  await seedLinkTo(world.orgA, sent.versionId);
   await signInAs(world.olga, world.orgA);
 });
 
@@ -75,6 +89,16 @@ describe("the quotes turned off", () => {
           version: SAVED_VERSION,
         }),
     ],
+    [
+      "sendQuote",
+      () =>
+        sendQuoteCommand({
+          versionId: approved.versionId,
+          version: SAVED_VERSION,
+        }),
+    ],
+    ["createLink", () => createLinkCommand({ versionId: sent.versionId })],
+    ["closeLinks", () => closeLinksCommand({ versionId: sent.versionId })],
     ["archiveQuote", () => archiveQuoteCommand({ recordId: quote.id })],
     ["restoreQuote", () => restoreQuoteCommand({ recordId: quote.id })],
     [
