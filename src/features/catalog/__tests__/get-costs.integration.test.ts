@@ -168,12 +168,24 @@ describe("the query of costs", () => {
     });
   });
 
-  it("is there for an archived product", async () => {
+  it("has the variants by their position, also when they were made in another order", async () => {
+    const { id } = await seedProduct(world.orgA, world.inA, "Hose", [
+      { code: "H3", position: 2 },
+      { code: "H1", position: 0 },
+      { code: "H2", position: 1 },
+    ]);
+
+    expect((await getCostsQuery(id))?.variants.map(({ code }) => code)).toEqual(
+      ["H1", "H2", "H3"],
+    );
+  });
+
+  it("is there for an archived product, without its archived variant", async () => {
     const { id, variantIds } = await seedProduct(
       world.orgA,
       world.inA,
       "Old",
-      [{ code: "O1" }],
+      [{ code: "O1" }, { code: "O2", archivedAt: SAVED_AT }],
       { archivedAt: SAVED_AT },
     );
     await seedCosts(world.orgA, id, { costs: [[variantIds[0] ?? "", "0"]] });

@@ -253,6 +253,23 @@ describe("saved costs", () => {
     expect(audits).toHaveLength(1);
   });
 
+  it("are saved with one event when only one of two sent costs is another", async () => {
+    expect(await save([cost(first, "80"), cost(second, "91")])).toEqual({
+      success: true,
+    });
+
+    expect(await storedCosts(world.orgA)).toEqual({
+      [first]: "80",
+      [second]: "91",
+      [archived]: "55",
+    });
+    expect(await storedMinimum(product)).toBe("20");
+    expect(await version()).toBe(NEW_VERSION);
+    expect(sentEvents()).toEqual([
+      { name: "catalog.costs-changed", payload: { productId: product } },
+    ]);
+  });
+
   it("are told in an event and logged without any amount", async () => {
     await save([cost(first, "7331.4242"), cost(second, "90")], {
       minMarginPercent: "37.91",
