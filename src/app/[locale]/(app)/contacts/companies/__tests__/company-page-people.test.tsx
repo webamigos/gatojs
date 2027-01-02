@@ -83,6 +83,25 @@ vi.mock(
   "@/features/contacts/services/commands/restore-company-command",
   async () => (await import("./companies-pages-fixture")).commandModule,
 );
+vi.mock(
+  "@/features/contacts/services/queries/list-entries-query",
+  async () => ({
+    listEntriesQuery: (await import("./companies-pages-fixture")).queries
+      .entries,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/commands/add-entry-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/update-entry-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/delete-entry-command",
+  async () => (await import("./companies-pages-fixture")).commandModule,
+);
 vi.mock("@/shared/components/slot", () => ({
   Slot: ({
     id,
@@ -152,6 +171,9 @@ beforeEach(() => {
   queries.groupOptions.mockReset().mockResolvedValue(GROUPS);
   queries.companyPeople.mockReset().mockResolvedValue([ANNA_OF_NORTHWIND]);
   queries.company.mockReset().mockResolvedValue(NORTHWIND);
+  queries.entries
+    .mockReset()
+    .mockResolvedValue({ entries: [], nextCursor: null });
 });
 
 describe("the people on /contacts/companies/<id>", () => {

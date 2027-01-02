@@ -28,10 +28,14 @@ import {
   toast,
 } from "./contacts-ui-fixture";
 
-async function openDialog({ serviceMode = false } = {}) {
+async function openDialog({ serviceMode = false, entryCount = 0 } = {}) {
   render(
     inContactsApp(
-      <ErasePersonButton personId={ANNA_ID} nameToType="Zielińska" />,
+      <ErasePersonButton
+        personId={ANNA_ID}
+        nameToType="Zielińska"
+        entryCount={entryCount}
+      />,
       { serviceMode },
     ),
   );
@@ -59,11 +63,55 @@ describe("the removal of personal data", () => {
     const { element, name } = await openDialog();
 
     expect(element).toHaveAccessibleDescription(
-      "The name, email, phone and links to companies will be removed for good. This cannot be undone.",
+      "The name, email, phone and links to companies will be removed for good. This cannot be undone. There are no entries about this person in the history of contact. Other texts are not searched.",
     );
     expect(name).toHaveValue("");
     expect(name).toBeRequired();
     expect(commands.erasePerson).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      0,
+      "There are no entries about this person in the history of contact. Other texts are not searched.",
+    ],
+    [
+      1,
+      "1 entry about this person in the history of contact will also be removed. Other texts are not searched.",
+    ],
+    [
+      2,
+      "2 entries about this person in the history of contact will also be removed. Other texts are not searched.",
+    ],
+  ])("says what happens with %i entries", async (entryCount, text) => {
+    const { element } = await openDialog({ entryCount });
+
+    expect(element).toHaveAccessibleDescription(
+      `The name, email, phone and links to companies will be removed for good. This cannot be undone. ${text}`,
+    );
+  });
+
+  it.each([
+    [0, "W historii kontaktów nie ma wpisów o tej osobie."],
+    [1, "Zniknie też 1 wpis o tej osobie w historii kontaktów."],
+    [2, "Znikną też 2 wpisy o tej osobie w historii kontaktów."],
+    [5, "Zniknie też 5 wpisów o tej osobie w historii kontaktów."],
+  ])("says in Polish what happens with %i entries", async (count, text) => {
+    render(
+      inContactsApp(
+        <ErasePersonButton
+          personId={ANNA_ID}
+          nameToType="Zielińska"
+          entryCount={count}
+        />,
+        { locale: "pl" },
+      ),
+    );
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(await screen.findByRole("dialog")).toHaveAccessibleDescription(
+      expect.stringContaining(`${text} Inne teksty nie są przeszukiwane.`),
+    );
   });
 
   it.each(["", "Zielinska", "zielińska", "Zieliń", "Anna Zielińska", "Anna"])(
