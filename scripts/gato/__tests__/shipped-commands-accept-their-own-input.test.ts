@@ -143,6 +143,12 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       occurredAt: "2027-03-01T10:00:00.000Z",
       companyId: UPPER_ID,
       personId: null,
+      followUp: {
+        dueOn: "2027-03-10",
+        reasonId: UPPER_ID,
+        note: " ",
+        assigneeId: null,
+      },
     },
     output: {
       kind: "call",
@@ -150,6 +156,12 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       occurredAt: "2027-03-01T10:00:00.000Z",
       companyId: ID,
       personId: null,
+      followUp: {
+        dueOn: "2027-03-10",
+        reasonId: ID,
+        note: null,
+        assigneeId: null,
+      },
     },
   },
   "contacts.update-entry": {
@@ -175,6 +187,70 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
   "contacts.delete-entry": {
     input: { id: UPPER_ID, version: "2027-03-01T10:00:00.000Z" },
     output: { id: ID, version: "2027-03-01T10:00:00.000Z" },
+  },
+  "contacts.add-follow-up": {
+    input: {
+      dueOn: "2027-03-10",
+      reasonId: UPPER_ID,
+      note: " Ask about the quote ",
+      assigneeId: UPPER_ID,
+      companyId: UPPER_ID,
+      personId: null,
+    },
+    output: {
+      dueOn: "2027-03-10",
+      reasonId: ID,
+      note: "Ask about the quote",
+      assigneeId: ID,
+      companyId: ID,
+      personId: null,
+    },
+  },
+  "contacts.update-follow-up": {
+    input: {
+      id: UPPER_ID,
+      version: "2027-03-01T10:00:00.000Z",
+      dueOn: "2027-03-10",
+      reasonId: null,
+      note: " ",
+      assigneeId: null,
+    },
+    output: {
+      id: ID,
+      version: "2027-03-01T10:00:00.000Z",
+      dueOn: "2027-03-10",
+      reasonId: null,
+      note: null,
+      assigneeId: null,
+    },
+  },
+  "contacts.close-follow-up": {
+    input: {
+      id: UPPER_ID,
+      version: "2027-03-01T10:00:00.000Z",
+      outcome: "done",
+      entry: { kind: "call", text: " Anna called " },
+      next: { dueOn: "2027-03-20", note: "" },
+    },
+    output: {
+      id: ID,
+      version: "2027-03-01T10:00:00.000Z",
+      outcome: "done",
+      entry: { kind: "call", text: "Anna called" },
+      next: { dueOn: "2027-03-20", note: null },
+    },
+  },
+  "contacts.save-follow-up-reason": {
+    input: { id: UPPER_ID, name: " No answer " },
+    output: { id: ID, name: "No answer" },
+  },
+  "contacts.add-follow-up-reasons": {
+    input: { names: [" No answer ", "Quote sent"] },
+    output: { names: ["No answer", "Quote sent"] },
+  },
+  "contacts.delete-follow-up-reason": {
+    input: { id: UPPER_ID },
+    output: { id: ID },
   },
   "contacts.link-person": {
     input: { companyId: UPPER_ID, personId: UPPER_ID, jobTitle: " " },

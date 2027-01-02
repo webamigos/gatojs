@@ -160,11 +160,46 @@ vi.mock(
     (await import("../companies/__tests__/companies-pages-fixture"))
       .commandModule,
 );
+vi.mock(
+  "@/features/contacts/services/commands/add-follow-up-command",
+  async () =>
+    (await import("../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/update-follow-up-command",
+  async () =>
+    (await import("../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/close-follow-up-command",
+  async () =>
+    (await import("../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/queries/list-open-follow-ups-query",
+  async () => ({
+    listOpenFollowUpsQuery: (
+      await import("../companies/__tests__/companies-pages-fixture")
+    ).queries.followUps,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/queries/get-follow-up-choices-query",
+  async () => ({
+    getFollowUpChoicesQuery: (
+      await import("../companies/__tests__/companies-pages-fixture")
+    ).queries.followUpChoices,
+  }),
+);
 vi.mock("@/shared/components/slot", () => ({ Slot: () => null }));
 
 import {
   ANNA,
   ANNA_ID,
+  CHOICES,
   commands,
   COMPANY_ID,
   GROUPS,
@@ -215,6 +250,8 @@ beforeEach(() => {
   queries.companyPeople.mockReset().mockResolvedValue([]);
   queries.company.mockReset().mockResolvedValue(NORTHWIND);
   queries.person.mockReset().mockResolvedValue(ANNA);
+  queries.followUps.mockReset().mockResolvedValue([]);
+  queries.followUpChoices.mockReset().mockResolvedValue(CHOICES);
   queries.entries
     .mockReset()
     .mockResolvedValue({ entries: [ENTRY], nextCursor: null });
@@ -313,6 +350,9 @@ describe("the removal of personal data on the page of a person", () => {
     const text =
       "2 entries about this person in the history of contact will also be removed.";
     expect(section).toHaveTextContent(text);
+    expect(section).toHaveTextContent(
+      "Follow-ups with this person will also be removed.",
+    );
 
     await user.click(
       within(section).getByRole("button", { name: "Remove for good" }),

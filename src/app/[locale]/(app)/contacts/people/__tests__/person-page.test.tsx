@@ -95,6 +95,40 @@ vi.mock(
     (await import("../../companies/__tests__/companies-pages-fixture"))
       .commandModule,
 );
+vi.mock(
+  "@/features/contacts/services/commands/add-follow-up-command",
+  async () =>
+    (await import("../../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/update-follow-up-command",
+  async () =>
+    (await import("../../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/close-follow-up-command",
+  async () =>
+    (await import("../../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/queries/list-open-follow-ups-query",
+  async () => ({
+    listOpenFollowUpsQuery: (
+      await import("../../companies/__tests__/companies-pages-fixture")
+    ).queries.followUps,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/queries/get-follow-up-choices-query",
+  async () => ({
+    getFollowUpChoicesQuery: (
+      await import("../../companies/__tests__/companies-pages-fixture")
+    ).queries.followUpChoices,
+  }),
+);
 vi.mock("@/shared/components/slot", () => ({
   Slot: ({
     id,
@@ -127,6 +161,7 @@ vi.mock("@/shared/components/slot", () => ({
 import {
   ANNA,
   ANNA_ID,
+  CHOICES,
   commands,
   COMPANY_ID,
   prepareBrowser,
@@ -187,6 +222,8 @@ beforeEach(() => {
   resetContactsUi();
   signInAs("owner");
   queries.person.mockReset().mockResolvedValue(ACTIVE);
+  queries.followUps.mockReset().mockResolvedValue([]);
+  queries.followUpChoices.mockReset().mockResolvedValue(CHOICES);
   queries.entries
     .mockReset()
     .mockResolvedValue({ entries: [], nextCursor: null });
@@ -229,9 +266,15 @@ describe("/contacts/people/<id>", () => {
     [
       "owner",
       ACTIVE,
-      ["Archive: Anna Zielińska", "Save", "Add an entry", "Remove for good"],
+      [
+        "Archive: Anna Zielińska",
+        "Save",
+        "Add a follow-up",
+        "Add an entry",
+        "Remove for good",
+      ],
     ],
-    ["assistant", ACTIVE, ["Save", "Add an entry"]],
+    ["assistant", ACTIVE, ["Save", "Add a follow-up", "Add an entry"]],
     ["archivist", ACTIVE, ["Archive: Anna Zielińska"]],
     ["eraser", ACTIVE, ["Remove for good"]],
     ["reader", ACTIVE, []],

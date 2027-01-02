@@ -34,6 +34,7 @@ import {
 import {
   answerLater,
   button,
+  CHOICES,
   commands,
   prepareBrowser,
   refresh,
@@ -125,7 +126,7 @@ describe("an empty history", () => {
     [true, "No contact yet. Write down the first call or meeting."],
     [false, "No contact yet."],
   ])("for a viewer who may edit: %s, says so", (canEdit, text) => {
-    openHistory({ page: onePage(), canEdit });
+    openHistory({ page: onePage(), choices: canEdit ? CHOICES : null });
 
     expect(history().getByText(text)).toBeVisible();
     expect(
@@ -145,7 +146,10 @@ describe("the buttons of an entry", () => {
   ])(
     "for a viewer who may edit: %s, and an entry that may be changed: %s",
     (canEdit, canChange, count) => {
-      openHistory({ canEdit, page: onePage({ ...ENTRY, canChange }) });
+      openHistory({
+        choices: canEdit ? CHOICES : null,
+        page: onePage({ ...ENTRY, canChange }),
+      });
 
       const row = within(rowOf("Asked for a quote"));
       expect(row.queryAllByRole("button")).toHaveLength(count);

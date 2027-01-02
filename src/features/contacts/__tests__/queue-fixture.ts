@@ -16,7 +16,7 @@ interface TablesOfJobs {
 // WHY: this model exists only with the jobs module; projects without it still type-check.
 const { jobOutbox } = prisma as unknown as TablesOfJobs;
 
-export const queue = { refuses: true };
+export const queue = { refuses: true, refusesOnly: "" };
 export const refusedJobs: string[] = [];
 
 function probeOfQueue(event: string) {
@@ -25,7 +25,7 @@ function probeOfQueue(event: string) {
     queued: {
       job: "probe.contacts-changed",
       payload: () => {
-        if (queue.refuses) {
+        if (queue.refuses || queue.refusesOnly === event) {
           refusedJobs.push(event);
           throw new Error("the queue refuses the job");
         }
@@ -57,6 +57,7 @@ export function queueJobOfEvents(events: string[]): void {
 export function refuseJobs(): void {
   refusedJobs.length = 0;
   queue.refuses = true;
+  queue.refusesOnly = "";
 }
 
 export function queuedJobs(): Promise<{ job: string }[]> {

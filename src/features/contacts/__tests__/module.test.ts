@@ -50,7 +50,7 @@ describe("the contacts module", () => {
     });
   });
 
-  it("lets a member see and edit, and only an owner or an admin archive, manage groups and erase", () => {
+  it("lets a member see and edit, and only an owner or an admin archive, manage groups and reasons and erase", () => {
     expect(contactsModule.permissions).toEqual({
       "contacts.view": {
         defaultRoles: ["owner", "admin", "member"],
@@ -93,6 +93,12 @@ describe("the contacts module", () => {
         "contacts.add-entry",
         "contacts.update-entry",
         "contacts.delete-entry",
+        "contacts.add-follow-up",
+        "contacts.update-follow-up",
+        "contacts.close-follow-up",
+        "contacts.save-follow-up-reason",
+        "contacts.add-follow-up-reasons",
+        "contacts.delete-follow-up-reason",
         "contacts.save-group",
         "contacts.delete-group",
       ],
@@ -116,6 +122,26 @@ describe("the contacts module", () => {
         { action: "contacts.entry-added", labelKey: "audit-entry-added" },
         { action: "contacts.entry-updated", labelKey: "audit-entry-updated" },
         { action: "contacts.entry-deleted", labelKey: "audit-entry-deleted" },
+        {
+          action: "contacts.follow-up-added",
+          labelKey: "audit-follow-up-added",
+        },
+        {
+          action: "contacts.follow-up-updated",
+          labelKey: "audit-follow-up-updated",
+        },
+        {
+          action: "contacts.follow-up-closed",
+          labelKey: "audit-follow-up-closed",
+        },
+        {
+          action: "contacts.follow-up-reason-saved",
+          labelKey: "audit-follow-up-reason-saved",
+        },
+        {
+          action: "contacts.follow-up-reason-deleted",
+          labelKey: "audit-follow-up-reason-deleted",
+        },
         { action: "contacts.group-saved", labelKey: "audit-group-saved" },
         { action: "contacts.group-deleted", labelKey: "audit-group-deleted" },
       ],
@@ -144,6 +170,11 @@ describe("the contacts module", () => {
       "contacts.entry-added",
       "contacts.entry-deleted",
       "contacts.entry-updated",
+      "contacts.follow-up-added",
+      "contacts.follow-up-closed",
+      "contacts.follow-up-reason-deleted",
+      "contacts.follow-up-reason-saved",
+      "contacts.follow-up-updated",
       "contacts.group-deleted",
       "contacts.group-saved",
       "contacts.person-archived",
@@ -174,6 +205,9 @@ describe("the events of contacts", () => {
     text: "Anna asked for a quote",
     occurredAt: "2027-03-01T10:00:00.000Z",
     authorName: "Marek",
+    note: "Anna is on holiday",
+    dueOn: "2027-03-10",
+    assigneeId: "user-1",
   };
 
   it.each([
@@ -222,6 +256,30 @@ describe("the events of contacts", () => {
       "contacts.entry-deleted",
       { entryId: "entry-1", companyId: "company-1", personId: "person-1" },
     ],
+    [
+      "contacts.follow-up-added",
+      { followUpId: "follow-up-1", companyId: "company-1", personId: null },
+    ],
+    [
+      "contacts.follow-up-updated",
+      {
+        followUpId: "follow-up-1",
+        companyId: null,
+        personId: "person-1",
+        changedFields: ["note"],
+      },
+    ],
+    [
+      "contacts.follow-up-closed",
+      {
+        followUpId: "follow-up-1",
+        companyId: "company-1",
+        personId: "person-1",
+        outcome: "done",
+      },
+    ],
+    ["contacts.follow-up-reason-saved", { reasonId: "reason-1" }],
+    ["contacts.follow-up-reason-deleted", { reasonId: "reason-1" }],
     ["contacts.group-saved", { groupId: "group-1" }],
     ["contacts.group-deleted", { groupId: "group-1" }],
   ] as const)("%s carries no value of the record", (name, payload) => {
@@ -263,6 +321,13 @@ describe("the texts of contacts", () => {
           "group-not-found": "There is no such group",
           "group-in-use": "This group is in use",
           "group-name-taken": "A group with this name already exists",
+          "reason-in-use":
+            "This reason is used. Change it in the follow-ups first.",
+          "reason-not-found": "There is no such reason",
+          "reason-name-taken": "A reason with this name already exists",
+          "follow-up-closed": "This follow-up is already closed.",
+          "assignee-not-member":
+            "This person is no longer in the organization.",
         },
       },
     ],
@@ -284,6 +349,12 @@ describe("the texts of contacts", () => {
           "group-not-found": "Nie ma takiej grupy",
           "group-in-use": "Ta grupa jest używana",
           "group-name-taken": "Grupa o tej nazwie już istnieje",
+          "reason-in-use":
+            "Ten powód jest używany. Najpierw zmień go w powrotach.",
+          "reason-not-found": "Nie ma takiego powodu",
+          "reason-name-taken": "Powód o tej nazwie już istnieje",
+          "follow-up-closed": "Ten powrót jest już zamknięty.",
+          "assignee-not-member": "Tej osoby nie ma już w organizacji.",
         },
       },
     ],
@@ -310,6 +381,11 @@ describe("the texts of contacts", () => {
       "audit-entry-added": expect.stringMatching(/\S/),
       "audit-entry-updated": expect.stringMatching(/\S/),
       "audit-entry-deleted": expect.stringMatching(/\S/),
+      "audit-follow-up-added": expect.stringMatching(/\S/),
+      "audit-follow-up-updated": expect.stringMatching(/\S/),
+      "audit-follow-up-closed": expect.stringMatching(/\S/),
+      "audit-follow-up-reason-saved": expect.stringMatching(/\S/),
+      "audit-follow-up-reason-deleted": expect.stringMatching(/\S/),
       "audit-group-saved": expect.stringMatching(/\S/),
       "audit-group-deleted": expect.stringMatching(/\S/),
     });

@@ -135,6 +135,11 @@ export function recordTraces(): void {
       "contacts.entry-added": recorderOf("entry-added"),
       "contacts.entry-updated": recorderOf("entry-updated"),
       "contacts.entry-deleted": recorderOf("entry-deleted"),
+      "contacts.follow-up-added": recorderOf("follow-up-added"),
+      "contacts.follow-up-updated": recorderOf("follow-up-updated"),
+      "contacts.follow-up-closed": recorderOf("follow-up-closed"),
+      "contacts.follow-up-reason-saved": recorderOf("reason-saved"),
+      "contacts.follow-up-reason-deleted": recorderOf("reason-deleted"),
       "contacts.group-saved": recorderOf("group-saved"),
       "contacts.group-deleted": recorderOf("group-deleted"),
     },
@@ -266,6 +271,8 @@ type ContactTable =
   | "contact_people"
   | "contact_company_people"
   | "contact_entries"
+  | "contact_follow_ups"
+  | "contact_follow_up_reasons"
   | "contact_company_groups";
 
 export async function refuseWrites(
