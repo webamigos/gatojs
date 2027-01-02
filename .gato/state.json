@@ -209,10 +209,10 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.2.1",
+      "version": "0.3.0",
       "manifest": {
         "name": "contacts",
-        "version": "0.2.1",
+        "version": "0.3.0",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
         "requiresCore": ">=0.129.2",
@@ -243,8 +243,16 @@
             "field": "contactCompanyPeople CompanyPerson[]"
           },
           {
+            "model": "Organization",
+            "field": "contactEntries ContactEntry[]"
+          },
+          {
             "model": "User",
             "field": "ownedCompanies Company[]"
+          },
+          {
+            "model": "User",
+            "field": "contactEntries ContactEntry[]"
           }
         ],
         "compose": null,

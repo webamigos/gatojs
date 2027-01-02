@@ -5,11 +5,13 @@ import { ArchivedCompanyNotice } from "@/features/contacts/components/archived-c
 import { BackToList } from "@/features/contacts/components/back-to-list";
 import { CompanyDetailsView } from "@/features/contacts/components/company-details";
 import { CompanyPeople } from "@/features/contacts/components/company-people";
+import { ContactHistory } from "@/features/contacts/components/contact-history";
 import { CompanyForm } from "@/features/contacts/components/company-form";
 import { archiveCompanyCommand } from "@/features/contacts/services/commands/archive-company-command";
 import { restoreCompanyCommand } from "@/features/contacts/services/commands/restore-company-command";
 import { getCompanyQuery } from "@/features/contacts/services/queries/get-company-query";
 import { listCompanyPeopleQuery } from "@/features/contacts/services/queries/list-company-people-query";
+import { listEntriesQuery } from "@/features/contacts/services/queries/list-entries-query";
 import { listGroupOptionsQuery } from "@/features/contacts/services/queries/list-group-options-query";
 import { listOwnersQuery } from "@/features/contacts/services/queries/list-owners-query";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
@@ -81,6 +83,11 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
       <CompanyPeople
         companyId={id}
         people={await listCompanyPeopleQuery(id)}
+        canEdit={canChange}
+      />
+      <ContactHistory
+        about={{ companyId: id }}
+        page={await listEntriesQuery({ companyId: id })}
         canEdit={canChange}
       />
       <Slot

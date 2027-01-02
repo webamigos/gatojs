@@ -174,6 +174,18 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data of the organization, not account control",
   ],
   [
+    "contacts.add-entry",
+    "business data; the event and the log of changes name the person",
+  ],
+  [
+    "contacts.update-entry",
+    "business data; the event and the log of changes name the person",
+  ],
+  [
+    "contacts.delete-entry",
+    "business data; the event and the log of changes name the person",
+  ],
+  [
     "contacts.link-person",
     "business data of the organization, not account control",
   ],

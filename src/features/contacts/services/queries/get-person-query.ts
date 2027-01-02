@@ -29,6 +29,7 @@ export async function getPersonQuery(
       updatedAt: true,
       archivedAt: true,
       erasedAt: true,
+      _count: { select: { entries: { where: { organizationId } } } },
       companies: {
         where: {
           organizationId,
@@ -56,6 +57,7 @@ export async function getPersonQuery(
     name: personName(found),
     archivedAt,
     erasedAt,
+    entryCount: found._count.entries,
     companies: companies.map(({ jobTitle, company }) => ({
       id: company.id,
       name: company.name,

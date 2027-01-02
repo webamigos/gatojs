@@ -75,6 +75,18 @@ describe("the log of changes of contacts", () => {
         id: "contacts.audit-person-erased",
         run: expect.any(Function),
       },
+      "contacts.entry-added": {
+        id: "contacts.audit-entry-added",
+        run: expect.any(Function),
+      },
+      "contacts.entry-updated": {
+        id: "contacts.audit-entry-updated",
+        run: expect.any(Function),
+      },
+      "contacts.entry-deleted": {
+        id: "contacts.audit-entry-deleted",
+        run: expect.any(Function),
+      },
       "contacts.group-saved": {
         id: "contacts.audit-group-saved",
         run: expect.any(Function),
@@ -159,6 +171,47 @@ describe("the log of changes of contacts", () => {
       "contacts.person-erased",
       { personId: "person-1" },
       { entityType: "contacts.person", entityId: "person-1" },
+    ],
+    [
+      "contacts.entry-added",
+      {
+        entryId: "entry-1",
+        companyId: "company-1",
+        personId: null,
+        kind: "call",
+      },
+      {
+        entityType: "contacts.entry",
+        entityId: "entry-1",
+        newData: { companyId: "company-1", personId: null, kind: "call" },
+      },
+    ],
+    [
+      "contacts.entry-updated",
+      {
+        entryId: "entry-1",
+        companyId: null,
+        personId: "person-1",
+        changedFields: ["text"],
+      },
+      {
+        entityType: "contacts.entry",
+        entityId: "entry-1",
+        newData: {
+          companyId: null,
+          personId: "person-1",
+          changedFields: ["text"],
+        },
+      },
+    ],
+    [
+      "contacts.entry-deleted",
+      { entryId: "entry-1", companyId: "company-1", personId: "person-1" },
+      {
+        entityType: "contacts.entry",
+        entityId: "entry-1",
+        newData: { companyId: "company-1", personId: "person-1" },
+      },
     ],
     [
       "contacts.group-saved",

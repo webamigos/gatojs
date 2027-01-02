@@ -26,6 +26,7 @@ import {
   UNKNOWN_ID,
   type World,
 } from "./contacts-fixture";
+import { seedEntry } from "./entries-fixture";
 import { ANNA, ERASED, linkPerson, seedPerson } from "./people-fixture";
 
 const NOT_IDS = [UNKNOWN_ID, "new", "", undefined as unknown as string];
@@ -76,7 +77,23 @@ describe("one person", () => {
       ],
       archivedAt: null,
       erasedAt: null,
+      entryCount: 0,
     });
+  });
+
+  it("has the number of entries about the person, also those with a company", async () => {
+    const anna = await seedPerson(world.orgA, ANNA);
+    const ewa = await seedPerson(world.orgA, { firstName: "Ewa" });
+    const foreign = await seedPerson(world.orgB, ANNA);
+    const company = await seedCompany(world.orgA, "Northwind");
+    await seedEntry(world.orgA, { personId: anna });
+    await seedEntry(world.orgA, { personId: anna, companyId: company });
+    await seedEntry(world.orgA, { companyId: company });
+    await seedEntry(world.orgA, { personId: ewa });
+    await seedEntry(world.orgB, { personId: foreign });
+
+    expect(await getPersonQuery(anna)).toMatchObject({ entryCount: 2 });
+    expect(await getPersonQuery(ewa)).toMatchObject({ entryCount: 1 });
   });
 
   it("is shown from the archive", async () => {
@@ -103,6 +120,7 @@ describe("one person", () => {
       companies: [],
       archivedAt: new Date("2027-03-01T09:00:00.000Z"),
       erasedAt: new Date("2027-03-01T09:00:00.000Z"),
+      entryCount: 0,
     });
   });
 

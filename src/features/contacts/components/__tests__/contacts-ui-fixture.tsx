@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import coreEnglish from "@/app/messages/en.json";
 import corePolish from "@/app/messages/pl.json";
 import { ServiceModeProvider } from "@/shared/components/service-mode/service-mode-provider";
+import { TimezoneProvider } from "@/shared/components/timezone/timezone-provider";
 import type { OperationResult } from "@/shared/types/common";
 import { TestIntlProvider } from "@/test/intl";
 import type { CompanyDetails } from "../../contracts/company.types";
@@ -98,6 +99,7 @@ export const ANNA: PersonDetails = {
   companies: [],
   archivedAt: null,
   erasedAt: null,
+  entryCount: 0,
 };
 
 export const navigate = vi.fn<(href: string) => void>();
@@ -118,6 +120,9 @@ export const commands = {
   linkPerson: vi.fn<Command<void>>(),
   unlinkPerson: vi.fn<Command<void>>(),
   setPrimary: vi.fn<Command<void>>(),
+  addEntry: vi.fn<Command<{ id: string }>>(),
+  updateEntry: vi.fn<Command<void>>(),
+  deleteEntry: vi.fn<Command<void>>(),
   saveGroup: vi.fn<Command<{ id: string }>>(),
   deleteGroup: vi.fn<Command<void>>(),
 };
@@ -157,7 +162,8 @@ export function inContactsApp(
   {
     locale = "en",
     serviceMode = false,
-  }: { locale?: Locale; serviceMode?: boolean } = {},
+    timezone = "UTC",
+  }: { locale?: Locale; serviceMode?: boolean; timezone?: string } = {},
 ) {
   return (
     <TestIntlProvider
@@ -170,7 +176,7 @@ export function inContactsApp(
         organizationId={ORGANIZATION_ID}
         organizationName="Acme"
       >
-        {content}
+        <TimezoneProvider timezone={timezone}>{content}</TimezoneProvider>
       </ServiceModeProvider>
     </TestIntlProvider>
   );

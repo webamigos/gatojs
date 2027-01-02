@@ -69,6 +69,32 @@ vi.mock(
     (await import("../../companies/__tests__/companies-pages-fixture"))
       .commandModule,
 );
+vi.mock(
+  "@/features/contacts/services/queries/list-entries-query",
+  async () => ({
+    listEntriesQuery: (
+      await import("../../companies/__tests__/companies-pages-fixture")
+    ).queries.entries,
+  }),
+);
+vi.mock(
+  "@/features/contacts/services/commands/add-entry-command",
+  async () =>
+    (await import("../../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/update-entry-command",
+  async () =>
+    (await import("../../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
+vi.mock(
+  "@/features/contacts/services/commands/delete-entry-command",
+  async () =>
+    (await import("../../companies/__tests__/companies-pages-fixture"))
+      .commandModule,
+);
 vi.mock("@/shared/components/slot", () => ({
   Slot: ({
     id,
@@ -161,6 +187,9 @@ beforeEach(() => {
   resetContactsUi();
   signInAs("owner");
   queries.person.mockReset().mockResolvedValue(ACTIVE);
+  queries.entries
+    .mockReset()
+    .mockResolvedValue({ entries: [], nextCursor: null });
 });
 
 describe("/contacts/people/<id>", () => {
@@ -197,8 +226,12 @@ describe("/contacts/people/<id>", () => {
   });
 
   it.each([
-    ["owner", ACTIVE, ["Archive: Anna Zielińska", "Save", "Remove for good"]],
-    ["assistant", ACTIVE, ["Save"]],
+    [
+      "owner",
+      ACTIVE,
+      ["Archive: Anna Zielińska", "Save", "Add an entry", "Remove for good"],
+    ],
+    ["assistant", ACTIVE, ["Save", "Add an entry"]],
     ["archivist", ACTIVE, ["Archive: Anna Zielińska"]],
     ["eraser", ACTIVE, ["Remove for good"]],
     ["reader", ACTIVE, []],
