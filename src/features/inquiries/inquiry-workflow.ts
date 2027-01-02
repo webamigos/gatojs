@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { defineWorkflow } from "@/features/workflows/define-workflow";
 import { INQUIRY_RESULTS, STATUS_BADGES } from "./contracts/inquiry-status";
-import { areMembers } from "./services/members";
 
 export const inquiryWorkflow = defineWorkflow({
   key: "inquiries.inquiry",
@@ -24,19 +23,8 @@ export const inquiryWorkflow = defineWorkflow({
       to: "in_progress",
       permission: "inquiries.edit",
       labelKey: "transition-start",
-      onTransition: async (tx, { recordId }, actor) => {
-        const { organizationId, actorUserId } = actor;
-        // WHY: in service mode the actor does not belong to the organization, so the inquiry would
-        // wait for somebody from outside.
-        if (
-          actorUserId !== null &&
-          (await areMembers(tx, organizationId, [actorUserId]))
-        ) {
-          await tx.inquiry.updateMany({
-            where: { id: recordId, organizationId, ownerId: null },
-            data: { ownerId: actorUserId },
-          });
-        }
+      onTransition: async () => {
+        throw new Error("not implemented");
       },
     },
     finish: {
@@ -62,11 +50,8 @@ export const inquiryWorkflow = defineWorkflow({
         },
         keep: ["result"],
       },
-      onTransition: async (tx, { recordId }, { organizationId }, input) => {
-        await tx.inquiry.updateMany({
-          where: { id: recordId, organizationId },
-          data: { result: input.result },
-        });
+      onTransition: async () => {
+        throw new Error("not implemented");
       },
     },
     "mark-spam": {
@@ -87,11 +72,8 @@ export const inquiryWorkflow = defineWorkflow({
       to: "in_progress",
       permission: "inquiries.edit",
       labelKey: "transition-reopen",
-      onTransition: async (tx, { recordId }, { organizationId }) => {
-        await tx.inquiry.updateMany({
-          where: { id: recordId, organizationId },
-          data: { result: null },
-        });
+      onTransition: async () => {
+        throw new Error("not implemented");
       },
     },
   },

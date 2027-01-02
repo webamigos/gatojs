@@ -15,26 +15,5 @@ export async function claimConfirmation({
   inquiryId,
   email,
 }: Confirmed): Promise<boolean> {
-  const now = new Date();
-  const own = { id: inquiryId, organizationId };
-  await prisma.inquiry.updateMany({
-    where: own,
-    data: { confirmationSentAt: now },
-  });
-  const earlier = await prisma.inquiry.count({
-    where: {
-      organizationId,
-      email,
-      id: { not: inquiryId },
-      confirmationSentAt: { gt: new Date(now.getTime() - HOUR_MS) },
-    },
-  });
-  if (earlier === 0) {
-    return true;
-  }
-  await prisma.inquiry.updateMany({
-    where: own,
-    data: { confirmationSentAt: null },
-  });
-  return false;
+  throw new Error("not implemented");
 }

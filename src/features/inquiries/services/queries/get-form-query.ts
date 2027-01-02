@@ -30,15 +30,10 @@ export async function getFormQuery(
   if (row === null) {
     return null;
   }
-  // WHY: who left the organization gets no mails, and their id would stop the next save.
-  const members = await prisma.member.findMany({
-    where: { organizationId, userId: { in: row.notifiedUserIds } },
-    select: { userId: true },
-  });
   return {
     ...toFormFields(row),
     isConfirmationOn: row.isConfirmationOn,
-    notifiedUserIds: members.map(({ userId }) => userId),
+    notifiedUserIds: [],
     id: row.id,
     url: formUrl({ organizationId, key: row.key }),
     isOpen: row.closedAt === null,

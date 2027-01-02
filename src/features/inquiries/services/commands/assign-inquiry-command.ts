@@ -18,28 +18,9 @@ const assignInquiry = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.assigned"],
-  run: (
-    { id, ownerId },
-    { organizationId },
-    emit,
-  ): Promise<OperationResult<void>> =>
-    prisma.$transaction(async (tx) => {
-      if (
-        ownerId !== null &&
-        !(await areMembers(tx, organizationId, [ownerId]))
-      ) {
-        return failure("inquiries.owner-not-member");
-      }
-      const { count } = await tx.inquiry.updateMany({
-        where: { id, organizationId },
-        data: { ownerId },
-      });
-      if (count === 0) {
-        return failure("inquiries.not-found");
-      }
-      await emit("inquiries.assigned", { inquiryId: id, ownerId }, { tx });
-      return { success: true };
-    }),
+  run: async (): Promise<never> => {
+    throw new Error("not implemented");
+  },
 });
 
 export async function assignInquiryCommand(

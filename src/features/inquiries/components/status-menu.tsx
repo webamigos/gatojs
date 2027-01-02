@@ -10,15 +10,6 @@ interface StatusMenuProps {
   transitions: readonly TransitionView[];
 }
 
-export function StatusMenu({ inquiry, transitions }: StatusMenuProps) {
-  const { id, sender, status } = inquiry;
-  return (
-    <TransitionActions
-      action={changeStatusCommand}
-      recordId={id}
-      recordLabel={sender}
-      status={status}
-      transitions={transitions}
-    />
-  );
+export function StatusMenu({ inquiry, transitions }: StatusMenuProps): never {
+  throw new Error("not implemented");
 }

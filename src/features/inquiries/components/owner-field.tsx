@@ -15,35 +15,10 @@ interface OwnerFieldProps {
   members: readonly SelectOption[];
 }
 
-export function OwnerField({ inquiryId, owner, members }: OwnerFieldProps) {
-  const t = useTranslations("inquiries");
-  const router = useRouter();
-  const { send, isBusy, dialog } = useInquiriesAction();
-
-  function assign(ownerId: string | null) {
-    void send(assignInquiryCommand, { id: inquiryId, ownerId }, () => {
-      toast.success(t("owner-saved"));
-      router.refresh();
-    });
-  }
-
-  return (
-    <>
-      <LabelledField label={t("col-owner")}>
-        {(control) => (
-          <SearchableSelect
-            {...control}
-            placeholder={t("owner-nobody")}
-            value={owner?.value ?? null}
-            selected={owner}
-            onChange={assign}
-            options={members}
-            readOnly={isBusy}
-            className="w-full sm:max-w-sm"
-          />
-        )}
-      </LabelledField>
-      {dialog}
-    </>
-  );
+export function OwnerField({
+  inquiryId,
+  owner,
+  members,
+}: OwnerFieldProps): never {
+  throw new Error("not implemented");
 }

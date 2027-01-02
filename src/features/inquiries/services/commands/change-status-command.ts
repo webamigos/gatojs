@@ -18,10 +18,9 @@ const changeStatus = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.status-changed"],
-  run: (input, context, emit): Promise<OperationResult<StatusTransition>> =>
-    runTransition(inquiryWorkflow, context, input, (tx, change) =>
-      emit("inquiries.status-changed", change, { tx }),
-    ),
+  run: async (): Promise<never> => {
+    throw new Error("not implemented");
+  },
 });
 
 export async function changeStatusCommand(

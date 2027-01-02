@@ -23,14 +23,5 @@ export interface InquiryListFilters extends ListParams<
 }
 
 export function readInquiryListFilters(input: unknown): InquiryListFilters {
-  const { status, ownerId, formId } = toRecord(input);
-  return {
-    ...readListParams(input, {
-      sortColumns: INQUIRY_SORT_COLUMNS,
-      defaultSort: { sortBy: "createdAt", sortDir: "asc" },
-    }),
-    status: valueOrUndefined(statusFilterSchema, status),
-    ownerId: valueOrUndefined(idSchema, ownerId),
-    formId: valueOrUndefined(idSchema, formId),
-  };
+  throw new Error("not implemented");
 }

@@ -19,51 +19,6 @@ export function PeopleField({
   value,
   isLocked,
   onChange,
-}: PeopleFieldProps) {
-  const t = useTranslations("inquiries");
-  const chosen = members.filter((member) => value.includes(member.value));
-  const others = members.filter((member) => !value.includes(member.value));
-
-  return (
-    <div className="space-y-3">
-      <LabelledField label={t("field-notified")} hint={t("notified-hint")}>
-        {(control) => (
-          <SearchableSelect
-            {...control}
-            key={value.length}
-            placeholder={t("notified-add")}
-            value={null}
-            onChange={(id) => id !== null && onChange([...value, id])}
-            options={others}
-            readOnly={isLocked}
-            className="w-full sm:max-w-sm"
-          />
-        )}
-      </LabelledField>
-      {chosen.length === 0 ? (
-        <p className="text-sm">{t("notified-nobody")}</p>
-      ) : (
-        <ul className="flex flex-wrap gap-2" aria-label={t("field-notified")}>
-          {chosen.map(({ value: id, label }) => (
-            <li
-              key={id}
-              className="flex max-w-full items-center gap-1 rounded-md border pl-3 text-sm"
-            >
-              <span className="wrap-anywhere">{label}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t("remove-person", { name: label })}
-                disabled={isLocked}
-                onClick={() => onChange(value.filter((other) => other !== id))}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+}: PeopleFieldProps): never {
+  throw new Error("not implemented");
 }

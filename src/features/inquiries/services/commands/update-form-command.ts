@@ -28,9 +28,6 @@ const updateForm = defineCommand({
     emit,
   ): Promise<OperationResult<void>> =>
     prisma.$transaction(async (tx) => {
-      if (!(await areMembers(tx, organizationId, fields.notifiedUserIds))) {
-        return failure("inquiries.owner-not-member");
-      }
       const { count } = await tx.inquiryForm.updateMany({
         where: { id, organizationId, ...unchangedSince(version) },
         data: fields,

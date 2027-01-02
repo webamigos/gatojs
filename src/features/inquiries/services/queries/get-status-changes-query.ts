@@ -10,13 +10,5 @@ import { inquiryWorkflow } from "../../inquiry-workflow";
 export async function getStatusChangesQuery(
   id: string,
 ): Promise<TransitionView[]> {
-  const context = await requirePermission("inquiries.view");
-  const inquiry = isId(id)
-    ? await prisma.inquiry.findFirst({
-        where: { id, organizationId: context.organizationId },
-      })
-    : null;
-  return inquiry === null
-    ? []
-    : availableTransitions(inquiryWorkflow, context, inquiry);
+  throw new Error("not implemented");
 }

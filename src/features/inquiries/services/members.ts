@@ -5,8 +5,5 @@ export async function areMembers(
   organizationId: string,
   userIds: readonly string[],
 ): Promise<boolean> {
-  const count = await tx.member.count({
-    where: { organizationId, userId: { in: [...userIds] } },
-  });
-  return count === userIds.length;
+  throw new Error("not implemented");
 }

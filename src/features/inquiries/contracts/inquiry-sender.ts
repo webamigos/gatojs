@@ -4,5 +4,5 @@ interface Sender {
 }
 
 export function senderName({ name, email }: Sender): string {
-  return name ?? email;
+  throw new Error("not implemented");
 }
