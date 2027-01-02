@@ -12,6 +12,7 @@ const quoteVersion = z.object({
 
 export const events = defineEvents({
   "quotes.created": quoteVersion,
+  "quotes.version-created": quoteVersion,
   "quotes.draft-updated": quoteVersion,
   // WHY: optional, because the engine of workflows knows only the fields of a transition.
   "quotes.status-changed": statusTransitionEvent.extend(
@@ -26,6 +27,7 @@ export const events = defineEvents({
     currency: z.string(),
   }),
   "quotes.rejected": quoteVersion,
+  "quotes.expired": quoteVersion,
   "quotes.archived": archiveEvent,
   "quotes.restored": archiveEvent,
   "quotes.settings-changed": z.object({ changedFields: z.array(z.string()) }),

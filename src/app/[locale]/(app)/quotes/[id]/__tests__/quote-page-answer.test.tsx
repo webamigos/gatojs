@@ -66,6 +66,12 @@ vi.mock("@/features/share-links/components/share-link-list", () => ({
   ),
 }));
 vi.mock(
+  "@/features/quotes/services/commands/create-version-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.createVersion,
+);
+vi.mock(
   "@/features/quotes/services/commands/send-quote-command",
   async () =>
     (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
@@ -113,7 +119,7 @@ vi.mock(
       .commandFiles.restoreQuote,
 );
 
-import { DRAFT } from "@/features/quotes/components/__tests__/quote-data";
+import { inStatus as quoteInStatus } from "@/features/quotes/components/__tests__/quote-data";
 import {
   prepareBrowser,
   QUOTE_ID,
@@ -140,10 +146,13 @@ const ANSWER: AnswerDetails = {
 const ARCHIVED_AT = new Date("2027-03-01T03:30:00.000Z");
 
 const page = () =>
-  QuotePage({ params: Promise.resolve({ locale: "en", id: QUOTE_ID }) });
+  QuotePage({
+    params: Promise.resolve({ locale: "en", id: QUOTE_ID }),
+    searchParams: Promise.resolve({}),
+  });
 
 function inStatus(status: QuoteStatus, archivedAt: Date | null = null) {
-  return { ...DRAFT, archivedAt, current: { ...DRAFT.current, status } };
+  return { ...quoteInStatus(status), archivedAt };
 }
 
 const card = (name: string) => screen.queryByRole("region", { name });
@@ -172,7 +181,7 @@ describe("/quotes/<id> with an answer of the customer", () => {
       expect(answerCard()).toHaveTextContent("Mar 5, 2027");
       expect(recordCard()).toBeNull();
       expect(queries.answer.mock.calls).toEqual([
-        ["0190a000-0000-7000-8000-000000000001"],
+        ["0190a000-0000-7000-8000-000000000001", undefined],
       ]);
     },
   );

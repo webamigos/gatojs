@@ -285,10 +285,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.129.3",
+      "version": "0.129.4",
       "manifest": {
         "name": "core",
-        "version": "0.129.3",
+        "version": "0.129.4",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [
@@ -947,10 +947,10 @@
       "files": {}
     },
     "quotes": {
-      "version": "0.4.0",
+      "version": "0.5.0",
       "manifest": {
         "name": "quotes",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
         "requires": [
           "contacts",

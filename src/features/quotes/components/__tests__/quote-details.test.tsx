@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock(
@@ -111,6 +111,37 @@ describe("the page of a quote", () => {
     ]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
+  });
+
+  it("has no texts when none was typed", () => {
+    openDetails({
+      ...DRAFT,
+      current: {
+        ...DRAFT.current,
+        introduction: null,
+        terms: null,
+        internalNote: null,
+      },
+    });
+
+    expect(region("Totals")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Texts" })).toBeNull();
+    expect(screen.queryByText("Texts")).toBeNull();
+  });
+
+  it("has only the terms when only they were typed", () => {
+    openDetails({
+      ...DRAFT,
+      current: { ...DRAFT.current, introduction: null, internalNote: null },
+    });
+
+    const texts = within(region("Texts"));
+    expect(
+      texts.getAllByRole("term").map(({ textContent }) => textContent),
+    ).toEqual(["Terms"]);
+    expect(
+      texts.getAllByRole("definition").map(({ textContent }) => textContent),
+    ).toEqual(["Paid in 14 days"]);
   });
 
   it("is in the language of the page", () => {

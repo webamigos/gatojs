@@ -23,6 +23,7 @@ import { changeStatusCommand } from "../services/commands/change-status-command"
 import { closeLinksCommand } from "../services/commands/close-links-command";
 import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
+import { createVersionCommand } from "../services/commands/create-version-command";
 import { recordAnswerCommand } from "../services/commands/record-answer-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { sendQuoteCommand } from "../services/commands/send-quote-command";
@@ -100,6 +101,10 @@ describe("the quotes turned off", () => {
           versionId: approved.versionId,
           version: SAVED_VERSION,
         }),
+    ],
+    [
+      "createVersion",
+      () => createVersionCommand({ versionId: sent.versionId }),
     ],
     ["createLink", () => createLinkCommand({ versionId: sent.versionId })],
     ["closeLinks", () => closeLinksCommand({ versionId: sent.versionId })],

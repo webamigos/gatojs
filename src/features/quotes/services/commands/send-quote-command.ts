@@ -26,11 +26,21 @@ const sendQuote = defineCommand({
     emit,
   ): Promise<OperationResult<{ url: string }>> => {
     const { versionId } = input;
-    const { change, url } = await prisma.$transaction(async (tx) => {
+    const { changes, url } = await prisma.$transaction(async (tx) => {
       const sent = await sendVersion(tx, context, input);
       const { quote, versionNumber } = sent.found;
       const facts = { quoteId: quote.id, number: quote.number, versionNumber };
-      await emit("quotes.status-changed", { ...sent.change, ...facts }, { tx });
+      const changed = [
+        { change: sent.change, versionNumber },
+        ...sent.superseded,
+      ];
+      for (const { change, versionNumber: changedNumber } of changed) {
+        await emit(
+          "quotes.status-changed",
+          { ...change, ...facts, versionNumber: changedNumber },
+          { tx },
+        );
+      }
       await emit("quotes.sent", { ...facts, versionId }, { tx });
       await emit(
         "share-links.created",
@@ -41,9 +51,14 @@ const sendQuote = defineCommand({
         },
         { tx },
       );
-      return { change: sent.change, url: sent.link.url };
+      return {
+        changes: changed.map(({ change }) => change),
+        url: sent.link.url,
+      };
     });
-    await auditTransition(quoteWorkflow, context, change);
+    for (const change of changes) {
+      await auditTransition(quoteWorkflow, context, change);
+    }
     return { success: true, data: { url } };
   },
 });

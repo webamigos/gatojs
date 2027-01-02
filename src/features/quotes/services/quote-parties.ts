@@ -3,6 +3,7 @@ import {
   requirePersonOfCompany,
 } from "@/features/contacts/api";
 import type { QuoteValues } from "../contracts/quote.schemas";
+import { DomainError } from "@/shared/utils/error-handling";
 import { refusal, type QuoteClient, type QuoteContext } from "./quote-client";
 
 export type QuoteParties = Pick<
@@ -41,5 +42,30 @@ export async function assertNewParties(
   }
   if (ownerId !== null && ownerId !== saved?.ownerId) {
     await assertMember(tx, context, ownerId);
+  }
+}
+
+const PERSON_IS_GONE: readonly (string | undefined)[] = [
+  "contacts.person-not-found",
+  "contacts.person-erased",
+  "contacts.person-not-linked",
+];
+
+export async function personStillThere(
+  tx: QuoteClient,
+  context: QuoteContext,
+  { companyId, personId }: Pick<QuoteParties, "companyId" | "personId">,
+): Promise<string | null> {
+  if (personId === null) {
+    return null;
+  }
+  try {
+    await requirePersonOfCompany(tx, context, { personId, companyId });
+    return personId;
+  } catch (error) {
+    if (error instanceof DomainError && PERSON_IS_GONE.includes(error.code)) {
+      return null;
+    }
+    throw error;
   }
 }

@@ -407,11 +407,13 @@ export function recordQuoteTraces(): void {
     module: "quotes",
     value: {
       "quotes.created": recorderOf("created"),
+      "quotes.version-created": recorderOf("version-created"),
       "quotes.draft-updated": recorderOf("draft-updated"),
       "quotes.status-changed": recorderOf("status-changed"),
       "quotes.sent": recorderOf("sent"),
       "quotes.accepted": recorderOf("accepted"),
       "quotes.rejected": recorderOf("rejected"),
+      "quotes.expired": recorderOf("expired"),
       "quotes.archived": recorderOf("archived"),
       "quotes.restored": recorderOf("restored"),
       "quotes.settings-changed": recorderOf("settings-changed"),

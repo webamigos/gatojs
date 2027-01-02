@@ -100,6 +100,21 @@ export const quoteWorkflow = defineWorkflow({
       permission: "quotes.send",
       labelKey: "transition-send",
     },
+    // WHY: the customer never sees two valid versions. Only the sending of a newer one does this.
+    supersede: {
+      from: ["sent", "rejected", "expired"],
+      to: "superseded",
+      permission: "quotes.send",
+      labelKey: "transition-supersede",
+    },
+    expire: {
+      from: ["sent"],
+      to: "expired",
+      permission: null,
+      labelKey: "transition-expire",
+      refuse: (_version, { userId }) =>
+        userId === null ? null : "workflows.transition-not-allowed",
+    },
     accept: {
       from: ["sent"],
       to: "accepted",

@@ -33,6 +33,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
+import { createVersionCommand } from "../services/commands/create-version-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { updateSettingsCommand } from "../services/commands/update-settings-command";
@@ -60,9 +61,11 @@ import {
   seedQuote,
   signInAs,
 } from "./quotes-fixture";
+import { seedSent } from "./send-fixture";
 
 const EVENTS = [
   "quotes.created",
+  "quotes.version-created",
   "quotes.draft-updated",
   "quotes.status-changed",
   "quotes.archived",
@@ -109,12 +112,17 @@ function queuedJobs() {
 let world: ApprovalWorld;
 let draft: SeededQuote;
 let archived: SeededQuote;
+let sent: SeededQuote;
 
 const WRITES: [
   event: string,
   write: () => Promise<{ success: boolean; code?: string }>,
 ][] = [
   ["quotes.created", () => createQuoteCommand(quoteInput(world.own))],
+  [
+    "quotes.version-created",
+    () => createVersionCommand({ versionId: sent.versionId }),
+  ],
   [
     "quotes.draft-updated",
     () =>
@@ -168,6 +176,7 @@ beforeEach(async () => {
   archived = await seedQuote(world.orgA, world.own, "Q/9/2027", {
     quote: { archivedAt: SAVED_AT },
   });
+  sent = await seedSent(world, {}, "Q/7/2027");
   await signInAs(world.olga, world.orgA);
   forgetQuoteTraces();
   refusedJobs.length = 0;

@@ -4,21 +4,47 @@ import type { OrgContext } from "@/shared/lib/auth/org-context";
 import { recordVersion } from "@/shared/lib/commands/record-version";
 import { calendarDayInTimeZone, dateColumnToDay } from "@/shared/lib/timezone";
 import { quoteWorkflow } from "../quote-workflow";
+import { isReplaced } from "../contracts/quote-status";
 import { buyerOf } from "./buyer";
 import { findVersion, type FoundVersion } from "./find-version";
 import { refusal, type QuoteClient } from "./quote-client";
 import { createQuoteLink, type QuoteLink } from "./quote-link";
 
+interface SupersededVersion {
+  versionNumber: number;
+  change: StatusTransition;
+}
+
 export interface SentVersion {
   found: FoundVersion;
   change: StatusTransition;
   link: QuoteLink;
+  superseded: SupersededVersion[];
 }
 
 export function isAfterLastDay(validUntil: Date, timezone: string): boolean {
   return (
     dateColumnToDay(validUntil) < calendarDayInTimeZone(new Date(), timezone)
   );
+}
+
+async function supersedeOthers(
+  tx: QuoteClient,
+  context: OrgContext,
+  { id: sentId, quote }: FoundVersion,
+): Promise<SupersededVersion[]> {
+  const superseded: SupersededVersion[] = [];
+  for (const { id, versionNumber, status } of quote.versions) {
+    if (id !== sentId && isReplaced(status)) {
+      const change = await applyTransition(tx, quoteWorkflow, context, {
+        recordId: id,
+        transition: "supersede",
+        from: status,
+      });
+      superseded.push({ versionNumber, change });
+    }
+  }
+  return superseded;
 }
 
 export async function sendVersion(
@@ -29,6 +55,9 @@ export async function sendVersion(
   const found = await findVersion(tx, context, versionId);
   if (found.status !== "approved") {
     throw refusal("workflows.status-changed");
+  }
+  if (found.quote.versions.some(({ status }) => status === "accepted")) {
+    throw refusal("quotes.already-accepted");
   }
   if (recordVersion(found.updatedAt) !== version) {
     throw refusal("core.record-changed");
@@ -46,5 +75,7 @@ export async function sendVersion(
     where: { id: versionId, organizationId: context.organizationId },
     data: { buyer, sentAt: new Date() },
   });
-  return { found, change, link: await createQuoteLink(tx, context, found) };
+  const superseded = await supersedeOthers(tx, context, found);
+  const link = await createQuoteLink(tx, context, found);
+  return { found, change, superseded, link };
 }

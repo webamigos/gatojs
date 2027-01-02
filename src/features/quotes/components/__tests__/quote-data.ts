@@ -1,3 +1,4 @@
+import type { QuoteStatus } from "../../contracts/quote-status";
 import type {
   FormChoices,
   QuoteDetails,
@@ -50,6 +51,8 @@ export const CABLE_ITEM: QuoteItemView = {
   net: "180",
   taxRateId: FULL_RATE_ID,
   taxRateName: "Full",
+  isAvailable: true,
+  before: null,
 };
 
 export const DELIVERY_ITEM: QuoteItemView = {
@@ -68,6 +71,8 @@ export const DELIVERY_ITEM: QuoteItemView = {
   net: "20",
   taxRateId: LOW_RATE_ID,
   taxRateName: "Reduced",
+  isAvailable: true,
+  before: null,
 };
 
 export const DRAFT: QuoteDetails = {
@@ -79,6 +84,16 @@ export const DRAFT: QuoteDetails = {
   currency: "EUR",
   archivedAt: null,
   wasSent: false,
+  canHaveNewVersion: false,
+  currentVersionNumber: 1,
+  versions: [
+    {
+      versionNumber: 1,
+      status: "draft",
+      gross: "243",
+      validUntil: "2027-04-15",
+    },
+  ],
   current: {
     id: VERSION_ID,
     versionNumber: 1,
@@ -89,6 +104,9 @@ export const DRAFT: QuoteDetails = {
     terms: "Paid in 14 days",
     internalNote: "Asks for more",
     approvalReasons: [],
+    isSent: false,
+    sentTo: null,
+    hasLostPerson: false,
     net: "200",
     tax: "43",
     gross: "243",
@@ -97,5 +115,48 @@ export const DRAFT: QuoteDetails = {
       { taxRateId: FULL_RATE_ID, taxRateName: "Full", net: "180", tax: "41.4" },
       { taxRateId: LOW_RATE_ID, taxRateName: "Reduced", net: "20", tax: "1.6" },
     ],
+  },
+};
+
+export function inStatus(status: QuoteStatus): QuoteDetails {
+  return {
+    ...DRAFT,
+    versions: DRAFT.versions.map((version) => ({ ...version, status })),
+    current: { ...DRAFT.current, status },
+  };
+}
+
+export const TWO_VERSIONS: QuoteDetails = {
+  ...DRAFT,
+  wasSent: true,
+  currentVersionNumber: 2,
+  versions: [
+    {
+      versionNumber: 2,
+      status: "draft",
+      gross: "243",
+      validUntil: "2027-04-15",
+    },
+    {
+      versionNumber: 1,
+      status: "sent",
+      gross: "110.7",
+      validUntil: "2027-03-20",
+    },
+  ],
+  current: { ...DRAFT.current, versionNumber: 2 },
+};
+
+export const FIRST_OF_TWO: QuoteDetails = {
+  ...TWO_VERSIONS,
+  current: {
+    ...DRAFT.current,
+    id: "0190a000-0000-7000-8000-000000000100",
+    versionNumber: 1,
+    status: "sent",
+    gross: "110.7",
+    validUntil: "2027-03-20",
+    isSent: true,
+    sentTo: "Anna Kowalska",
   },
 };

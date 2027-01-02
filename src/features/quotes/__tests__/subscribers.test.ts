@@ -28,6 +28,7 @@ describe("the subscribers of quotes", () => {
       ["quotes.accepted", "quotes.mail-accepted"],
       ["quotes.rejected", "quotes.mail-rejected"],
       ["quotes.created", "quotes.audit-created"],
+      ["quotes.version-created", "quotes.audit-version-created"],
       ["contacts.person-erased", "quotes.forget-person"],
     ]);
   });
