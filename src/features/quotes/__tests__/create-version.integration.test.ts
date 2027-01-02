@@ -251,6 +251,9 @@ describe("a new version", () => {
         organizationId: world.orgA,
         actorUserId: world.marek.id,
         action: "quotes.version-created",
+        entityType: "quotes.quote",
+        entityId: quote.id,
+        newData: { number: "Q/1/2027", versionNumber: 2 },
       }),
     ]);
     expect(JSON.stringify([sentEvents(), audits])).not.toMatch(
@@ -265,8 +268,8 @@ describe("a new version", () => {
     await makeVersion(quote);
 
     expect(await dataBehind(token)).toMatchObject({
-      state: "open",
-      versionNumber: 1,
+      status: "open",
+      value: { state: "open", versionNumber: 1 },
     });
   });
 

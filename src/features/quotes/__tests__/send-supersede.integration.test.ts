@@ -225,10 +225,13 @@ describe("sending a newer version", () => {
 
     const token = tokenOf(await send(second));
 
-    expect(await dataBehind(first.token)).toEqual({ state: "outdated" });
+    expect(await dataBehind(first.token)).toEqual({
+      status: "open",
+      value: { state: "outdated" },
+    });
     expect(await dataBehind(token)).toMatchObject({
-      state: "open",
-      versionNumber: 2,
+      status: "open",
+      value: { state: "open", versionNumber: 2 },
     });
     expect(await accept({ token })).toEqual(savedOn("2027-03-01"));
   });
