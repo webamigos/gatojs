@@ -56,10 +56,12 @@ import { changeStatusCommand } from "../services/commands/change-status-command"
 import { closeLinksCommand } from "../services/commands/close-links-command";
 import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
+import { recordAnswerCommand } from "../services/commands/record-answer-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { sendQuoteCommand } from "../services/commands/send-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { findCompanyOptionQuery } from "../services/queries/find-company-option-query";
+import { getAnswerQuery } from "../services/queries/get-answer-query";
 import { getFormChoicesQuery } from "../services/queries/get-form-choices-query";
 import { getMarginsQuery } from "../services/queries/get-margins-query";
 import { getQuoteQuery } from "../services/queries/get-quote-query";
@@ -116,6 +118,7 @@ function preview() {
 const queries: [string, () => Promise<unknown>][] = [
   ["listQuotes", () => listQuotesQuery({})],
   ["getQuote", () => getQuoteQuery(ofMarek.id)],
+  ["getAnswer", () => getAnswerQuery(ofMarek.id)],
   ["getMargins", () => getMarginsQuery(ofMarek.id)],
   ["getStatusChanges", () => getStatusChangesQuery(ofMarek.id)],
   ["previewTotals", preview],
@@ -264,7 +267,7 @@ describe("a role that may write quotes and not see all of them", () => {
   });
 });
 
-describe("sending a quote and its links", () => {
+describe("sending a quote, its links and its answer", () => {
   async function seedToSend(number: string, ownerId: string) {
     const approved = await seedQuote(world.orgA, world.own, `${number}/2026`, {
       quote: { ownerId },
@@ -283,6 +286,15 @@ describe("sending a quote and its links", () => {
       () => sendQuoteCommand({ versionId: approved, version: SAVED_VERSION }),
       () => createLinkCommand({ versionId: sent }),
       () => closeLinksCommand({ versionId: sent }),
+      () =>
+        recordAnswerCommand({
+          versionId: sent,
+          answer: "accepted",
+          day: "2027-03-01",
+          firstName: "Anna",
+          lastName: "Nowak",
+          comment: null,
+        }),
     ];
   }
 

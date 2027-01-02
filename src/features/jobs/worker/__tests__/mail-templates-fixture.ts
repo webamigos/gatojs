@@ -87,6 +87,17 @@ export const SHIPPED_TEMPLATES: readonly MailTemplateSample[] = [
     shows: [">signed-in<", ">session-end<"],
   },
   {
+    id: "quotes.quote-answered",
+    file: "src/features/quotes/emails/quote-answered.tsx",
+    exportName: "quoteAnsweredEmail",
+    props: {
+      number: "Q/1/2027",
+      answer: "accepted",
+      url: "https://app.example.com/quotes/1",
+    },
+    shows: [">cta<", 'href="https://app.example.com/quotes/1"'],
+  },
+  {
     id: "webhooks.endpoint-disabled",
     file: "src/features/webhooks/emails/endpoint-disabled.tsx",
     exportName: "endpointDisabledEmail",

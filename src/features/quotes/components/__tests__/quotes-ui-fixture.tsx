@@ -86,6 +86,8 @@ export const commands = {
   sendQuote: vi.fn<Command<{ url: string }>>(),
   createLink: vi.fn<Command<{ url: string }>>(),
   closeLinks: vi.fn<Command<{ closed: number }>>(),
+  answerQuote: vi.fn<Command<{ answeredOn: string }>>(),
+  recordAnswer: vi.fn<Command<{ answeredOn: string }>>(),
   archiveQuote: vi.fn<Command<{ recordId: string }>>(),
   restoreQuote: vi.fn<Command<{ recordId: string }>>(),
   updateSettings: vi.fn<Command<void>>(),
@@ -98,6 +100,8 @@ export const commandFiles = {
   sendQuote: { sendQuoteCommand: commands.sendQuote },
   createLink: { createLinkCommand: commands.createLink },
   closeLinks: { closeLinksCommand: commands.closeLinks },
+  answerQuote: { answerQuote: commands.answerQuote },
+  recordAnswer: { recordAnswerCommand: commands.recordAnswer },
   archiveQuote: { archiveQuoteCommand: commands.archiveQuote },
   restoreQuote: { restoreQuoteCommand: commands.restoreQuote },
   updateSettings: { updateSettingsCommand: commands.updateSettings },
@@ -197,6 +201,10 @@ export function combobox(name: string | RegExp): HTMLElement {
 
 export function button(name: string | RegExp): HTMLElement {
   return screen.getByRole("button", { name });
+}
+
+export function radio(name: string | RegExp): HTMLElement {
+  return screen.getByRole("radio", { name });
 }
 
 export function region(name: string): HTMLElement {

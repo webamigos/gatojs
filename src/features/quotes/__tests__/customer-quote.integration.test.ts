@@ -333,7 +333,7 @@ describe("a quote of another organization", () => {
 });
 
 describe("the page behind the link", () => {
-  it("has the quote in English, and no button or field", async () => {
+  it("has the quote in English, and a choice without a field to fill or a button", async () => {
     const { versionId } = await seedForCustomer(world);
 
     const html = htmlOf(await pageBehind(await linkFor(world.orgA, versionId)));
@@ -360,7 +360,11 @@ describe("the page behind the link", () => {
     ]) {
       expect(text).toContain(part);
     }
-    expect(html).not.toMatch(/<(?:button|form|input|textarea)\b/);
+    expect(text).toContain("Anyone who has this link can accept the quote.");
+    expect(html.match(/role="radio"/g)).toHaveLength(2);
+    expect(html).not.toMatch(
+      /<(?:button|textarea)\b|role="checkbox"|aria-checked="true"/,
+    );
   });
 
   it("has the amounts and days of the Polish page in Polish", async () => {

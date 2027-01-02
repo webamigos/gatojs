@@ -279,6 +279,10 @@ const UNFLAGGED_COMMANDS = new Map([
     "business data; the event names the person who made the link",
   ],
   [
+    "quotes.record-answer",
+    "business data; the event and the log of changes name who really wrote it down",
+  ],
+  [
     "quotes.send",
     "business data; the approval before it is blocked by the engine of workflows",
   ],
