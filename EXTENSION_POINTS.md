@@ -20,7 +20,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
 | `feature-flags` | feature-flags | experimental | Feature flags: turn a part of the app on for one organization or for all, without a deployment |
-| `inquiries` | inquiries | experimental | Public forms for inquiries from people without an account, and their settings |
+| `inquiries` | inquiries | experimental | Public forms for inquiries without an account. A project's own check against spam goes to src/features/inquiries/inquiry-check.ts |
 | `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `list-export` | list-export | experimental | Export of a list to Excel and CSV, with the filters and the order from the screen |

@@ -23,7 +23,7 @@ export const extensionPoints = {
     { key: "devtools", module: "devtools", stability: "experimental", description: "Development-only console showing commands, events, queries and requests of the running app" },
     { key: "encryption", module: "encryption", stability: "stable", description: "Per-organization envelope encryption with data keys wrapped by a master key" },
     { key: "feature-flags", module: "feature-flags", stability: "experimental", description: "Feature flags: turn a part of the app on for one organization or for all, without a deployment" },
-    { key: "inquiries", module: "inquiries", stability: "experimental", description: "Public forms for inquiries from people without an account, and their settings" },
+    { key: "inquiries", module: "inquiries", stability: "experimental", description: "Public forms for inquiries without an account. A project's own check against spam goes to src/features/inquiries/inquiry-check.ts" },
     { key: "jobs", module: "jobs", stability: "stable", description: "Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox" },
     { key: "legal", module: "legal", stability: "stable", description: "Public terms and privacy pages and an opt-in cookie consent banner" },
     { key: "list-export", module: "list-export", stability: "experimental", description: "Export of a list to Excel and CSV, with the filters and the order from the screen" },

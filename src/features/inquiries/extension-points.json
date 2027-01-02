@@ -1,6 +1,6 @@
 {
   "stability": "experimental",
-  "description": "Public forms for inquiries from people without an account, and their settings. A project adds its own check against spam in src/features/inquiries/inquiry-check.ts, which updates leave alone",
+  "description": "Public forms for inquiries without an account. A project's own check against spam goes to src/features/inquiries/inquiry-check.ts",
   "nav": {
     "inquiries.forms": {
       "stability": "experimental",
