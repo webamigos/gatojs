@@ -37,7 +37,10 @@ import {
   signInAs,
   type World,
 } from "../../../__tests__/inquiries-fixture";
-import { leaveOrganization } from "../../../__tests__/inquiry-work-fixture";
+import {
+  joinOrganization,
+  leaveOrganization,
+} from "../../../__tests__/inquiry-work-fixture";
 import { listFormOptionsQuery } from "../list-form-options-query";
 import { listMembersQuery } from "../list-members-query";
 
@@ -65,6 +68,31 @@ describe("the people to choose from", () => {
     expect(await listMembersQuery()).toEqual([
       { value: world.marek.id, label: "marek" },
       { value: world.paula.id, label: "paula" },
+    ]);
+  });
+
+  it("stand by the name, and two with one name by the id", async () => {
+    const ZOE = "0190a000-0000-7000-8000-000000000001";
+    const FIRST_ADAM = "0190a000-0000-7000-8000-000000000002";
+    const SECOND_ADAM = "0190a000-0000-7000-8000-000000000003";
+    for (const [id, name] of [
+      [SECOND_ADAM, "adam"],
+      [ZOE, "zoe"],
+      [FIRST_ADAM, "adam"],
+    ] as const) {
+      await prisma.user.create({
+        data: { id, name, email: `${id}@example.com` },
+      });
+      await joinOrganization({ id, role: "user" }, ORG_A);
+    }
+
+    expect(await listMembersQuery()).toEqual([
+      { value: FIRST_ADAM, label: "adam" },
+      { value: SECOND_ADAM, label: "adam" },
+      { value: world.marek.id, label: "marek" },
+      { value: world.olga.id, label: "olga" },
+      { value: world.paula.id, label: "paula" },
+      { value: ZOE, label: "zoe" },
     ]);
   });
 
