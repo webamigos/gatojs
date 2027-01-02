@@ -285,163 +285,174 @@ export function DataTable<TData>({
   });
 
   const rows = table.getRowModel().rows;
-  const hasHideableColumns = getHideableColumnDefs(columns).length >= 2;
+  const hasColumnsButton =
+    !isControlledVisibility && getHideableColumnDefs(columns).length >= 2;
+  const lastColumnId = table.getVisibleLeafColumns().at(-1)?.id;
 
   return (
     <div className="space-y-3">
-      {!isControlledVisibility && hasHideableColumns && (
-        <div className="flex justify-end">
-          <DataTableColumnVisibility
-            columns={columns}
-            visibility={columnVisibility}
-            onVisibilityChange={onColumnVisibilityChange}
-          />
-        </div>
-      )}
-      <div className={cn("overflow-x-auto", rows.length === 0 && "@container")}>
-        <Table aria-label={ariaLabel}>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  const canSort = enableSorting && header.column.getCanSort();
-                  const sorted = header.column.getIsSorted();
-                  return (
-                    <TableHead
-                      key={header.id}
-                      className={
-                        (
-                          header.column.columnDef.meta as
-                            { className?: string } | undefined
-                        )?.className
-                      }
-                      aria-sort={
-                        // eslint-disable-next-line no-nested-ternary
-                        sorted === "asc"
-                          ? "ascending"
-                          : sorted === "desc"
-                            ? "descending"
-                            : undefined
-                      }
-                    >
-                      {/* eslint-disable-next-line no-nested-ternary */}
-                      {header.isPlaceholder ? null : canSort ? (
-                        <button
-                          type="button"
-                          className={cn(
-                            "inline-flex w-full items-center gap-1 select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded",
-                            (
-                              header.column.columnDef.meta as
-                                { className?: string } | undefined
-                            )?.className?.includes("text-right") &&
-                              "justify-end",
-                          )}
-                          onClick={header.column.getToggleSortingHandler()}
-                        >
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                          <span
+      <div className="relative">
+        {hasColumnsButton && (
+          <div className="absolute top-0 right-0 z-20 flex h-10 items-center bg-muted px-1">
+            <DataTableColumnVisibility
+              columns={columns}
+              visibility={columnVisibility}
+              onVisibilityChange={onColumnVisibilityChange}
+              iconOnly
+            />
+          </div>
+        )}
+        <div
+          className={cn("overflow-x-auto", rows.length === 0 && "@container")}
+        >
+          <Table aria-label={ariaLabel}>
+            <TableHeader>
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow key={headerGroup.id}>
+                  {headerGroup.headers.map((header) => {
+                    const canSort = enableSorting && header.column.getCanSort();
+                    const sorted = header.column.getIsSorted();
+                    return (
+                      <TableHead
+                        key={header.id}
+                        className={cn(
+                          header.column.columnDef.meta?.className,
+                          hasColumnsButton &&
+                            header.column.id === lastColumnId &&
+                            "pr-10",
+                        )}
+                        aria-sort={
+                          // eslint-disable-next-line no-nested-ternary
+                          sorted === "asc"
+                            ? "ascending"
+                            : sorted === "desc"
+                              ? "descending"
+                              : undefined
+                        }
+                      >
+                        {/* eslint-disable-next-line no-nested-ternary */}
+                        {header.isPlaceholder ? null : canSort ? (
+                          <button
+                            type="button"
                             className={cn(
-                              "text-muted-foreground",
+                              "inline-flex w-full items-center gap-1 select-none hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded",
                               (
                                 header.column.columnDef.meta as
                                   { className?: string } | undefined
                               )?.className?.includes("text-right") &&
-                                "order-first",
+                                "justify-end",
                             )}
+                            onClick={header.column.getToggleSortingHandler()}
                           >
-                            {sorted === "asc" && (
-                              <ChevronUp className="h-3 w-3" />
+                            {flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
                             )}
-                            {sorted === "desc" && (
-                              <ChevronDown className="h-3 w-3" />
+                            <span
+                              className={cn(
+                                "text-muted-foreground",
+                                (
+                                  header.column.columnDef.meta as
+                                    { className?: string } | undefined
+                                )?.className?.includes("text-right") &&
+                                  "order-first",
+                              )}
+                            >
+                              {sorted === "asc" && (
+                                <ChevronUp className="h-3 w-3" />
+                              )}
+                              {sorted === "desc" && (
+                                <ChevronDown className="h-3 w-3" />
+                              )}
+                              {!sorted && (
+                                <ChevronsUpDown className="h-3 w-3" />
+                              )}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1">
+                            {flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
                             )}
-                            {!sorted && <ChevronsUpDown className="h-3 w-3" />}
                           </span>
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          {flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                        </span>
-                      )}
-                    </TableHead>
+                        )}
+                      </TableHead>
+                    );
+                  })}
+                </TableRow>
+              ))}
+            </TableHeader>
+            <TableBody>
+              {rows.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={table.getVisibleLeafColumns().length}
+                    className="p-0"
+                  >
+                    <div className="sticky left-0 flex min-h-24 w-[100cqw] items-center justify-center p-2 text-center whitespace-normal text-muted-foreground">
+                      {emptyMessage ?? tCommon("no-results")}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                rows.map((row) => {
+                  const subRow = renderSubRow ? renderSubRow(row) : null;
+                  const isExpandable = subRow !== null && row.getCanExpand();
+                  // Expanding stays the row's action where a sub-row exists.
+                  const activateRow = resolveRowActivation(
+                    row,
+                    isExpandable,
+                    onRowClick,
                   );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={table.getVisibleLeafColumns().length}
-                  className="p-0"
-                >
-                  <div className="sticky left-0 flex min-h-24 w-[100cqw] items-center justify-center p-2 text-center whitespace-normal text-muted-foreground">
-                    {emptyMessage ?? tCommon("no-results")}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((row) => {
-                const subRow = renderSubRow ? renderSubRow(row) : null;
-                const isExpandable = subRow !== null && row.getCanExpand();
-                // Expanding stays the row's action where a sub-row exists.
-                const activateRow = resolveRowActivation(
-                  row,
-                  isExpandable,
-                  onRowClick,
-                );
-                return (
-                  <Fragment key={row.id}>
-                    <TableRow
-                      className={activateRow ? "cursor-pointer" : undefined}
-                      tabIndex={activateRow ? 0 : undefined}
-                      aria-expanded={
-                        isExpandable ? row.getIsExpanded() : undefined
-                      }
-                      onClick={activateRow}
-                      onKeyDown={
-                        activateRow
-                          ? (e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                activateRow();
+                  return (
+                    <Fragment key={row.id}>
+                      <TableRow
+                        className={activateRow ? "cursor-pointer" : undefined}
+                        tabIndex={activateRow ? 0 : undefined}
+                        aria-expanded={
+                          isExpandable ? row.getIsExpanded() : undefined
+                        }
+                        onClick={activateRow}
+                        onKeyDown={
+                          activateRow
+                            ? (e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  activateRow();
+                                }
                               }
+                            : undefined
+                        }
+                      >
+                        {row.getVisibleCells().map((cell) => (
+                          <TableCell
+                            key={cell.id}
+                            className={
+                              cell.column.columnDef.meta?.cellClassName
                             }
-                          : undefined
-                      }
-                    >
-                      {row.getVisibleCells().map((cell) => (
-                        <TableCell
-                          key={cell.id}
-                          className={cell.column.columnDef.meta?.cellClassName}
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                    {isExpandable && row.getIsExpanded() && (
-                      <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableCell colSpan={columns.length} className="p-0">
-                          {subRow}
-                        </TableCell>
+                          >
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </TableCell>
+                        ))}
                       </TableRow>
-                    )}
-                  </Fragment>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
+                      {isExpandable && row.getIsExpanded() && (
+                        <TableRow className="bg-muted/30 hover:bg-muted/30">
+                          <TableCell colSpan={columns.length} className="p-0">
+                            {subRow}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </Fragment>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
       {pagination && (
