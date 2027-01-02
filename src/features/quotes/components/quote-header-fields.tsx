@@ -11,7 +11,7 @@ import { fetchOptions } from "@/shared/lib/options/fetch-options";
 import type { SelectOption } from "@/shared/lib/options/select-option";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { BUYER_KINDS, type BuyerKind } from "../contracts/buyer-kind";
-import type { QuoteDetails } from "../contracts/quote.types";
+import type { NewCustomer, QuoteDetails } from "../contracts/quote.types";
 import { BUYER_LABELS } from "./buyer-labels";
 import { LabelledField } from "./labelled-field";
 import type { QuoteFormValues } from "./quote-form-values";
@@ -19,6 +19,7 @@ import type { QuoteFormValues } from "./quote-form-values";
 interface QuoteHeaderFieldsProps {
   form: UseFormReturn<QuoteFormValues>;
   quote: QuoteDetails | undefined;
+  customer: Pick<QuoteDetails, "company" | "person"> | NewCustomer | null;
   owners: readonly SelectOption[];
   buyerKind: BuyerKind;
   companyId: string | null;
@@ -38,6 +39,7 @@ function toOption(
 export function QuoteHeaderFields({
   form: { control, setValue },
   quote,
+  customer,
   owners,
   buyerKind,
   companyId,
@@ -108,10 +110,10 @@ export function QuoteHeaderFields({
                   {...attributes}
                   {...field}
                   selected={
-                    quote?.person
+                    customer?.person
                       ? {
-                          value: quote.person.id,
-                          label: quote.person.name || t("customer-erased"),
+                          value: customer.person.id,
+                          label: customer.person.name || t("customer-erased"),
                         }
                       : null
                   }
@@ -142,7 +144,7 @@ export function QuoteHeaderFields({
                       field.onChange(next);
                       setValue("personId", null, { shouldDirty: true });
                     }}
-                    selected={toOption(quote?.company)}
+                    selected={toOption(customer?.company)}
                     search={searchCompanies}
                     readOnly={isLocked || wasSent}
                   />
@@ -163,7 +165,7 @@ export function QuoteHeaderFields({
                   <SearchableSelect
                     {...attributes}
                     {...field}
-                    selected={toOption(quote?.person)}
+                    selected={toOption(customer?.person)}
                     search={searchPeople}
                     readOnly={isLocked}
                     disabled={companyId === null}

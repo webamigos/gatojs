@@ -209,10 +209,10 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.6.0",
+      "version": "0.8.0",
       "manifest": {
         "name": "contacts",
-        "version": "0.6.0",
+        "version": "0.8.0",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
         "requiresCore": ">=0.129.2",
@@ -603,6 +603,7 @@
         "version": "0.1.0",
         "description": "Inquiries from a public form for people without an account, and one list with a status and a person in charge of each",
         "requires": [
+          "contacts",
           "workflows"
         ],
         "requiresCore": ">=0.129.3",
@@ -627,6 +628,18 @@
           {
             "model": "User",
             "field": "ownedInquiries Inquiry[]"
+          },
+          {
+            "model": "Organization",
+            "field": "inquirySettings InquirySettings?"
+          },
+          {
+            "model": "Company",
+            "field": "inquiries Inquiry[]"
+          },
+          {
+            "model": "Person",
+            "field": "inquiries Inquiry[]"
           }
         ],
         "compose": null,
@@ -989,10 +1002,10 @@
       "files": {}
     },
     "quotes": {
-      "version": "0.7.0",
+      "version": "0.8.0",
       "manifest": {
         "name": "quotes",
-        "version": "0.7.0",
+        "version": "0.8.0",
         "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
         "requires": [
           "contacts",

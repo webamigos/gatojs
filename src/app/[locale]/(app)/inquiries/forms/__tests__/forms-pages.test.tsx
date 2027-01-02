@@ -27,6 +27,17 @@ vi.mock(
   async () => (await import("./forms-pages-fixture")).queryFiles.members,
 );
 vi.mock(
+  "@/features/inquiries/services/queries/get-settings-query",
+  async () => (await import("./forms-pages-fixture")).queryFiles.settings,
+);
+vi.mock(
+  "@/features/inquiries/services/commands/update-settings-command",
+  async () =>
+    (
+      await import("@/features/inquiries/components/__tests__/inquiries-ui-fixture")
+    ).commandFiles.updateSettings,
+);
+vi.mock(
   "sonner",
   async () =>
     (
@@ -81,6 +92,7 @@ import {
   FORM_URL,
   MARTA_ID,
   prepareBrowser,
+  region,
   textbox,
   type Locale,
 } from "@/features/inquiries/components/__tests__/inquiries-ui-fixture";
@@ -180,6 +192,36 @@ describe("/inquiries/forms", () => {
       "href",
       "/inquiries",
     );
+  });
+});
+
+describe("the time of keeping inquiries on /inquiries/forms", () => {
+  it.each([
+    ["en", "Deleting old inquiries", /^Months to keep finished inquiries/],
+    [
+      "pl",
+      "Usuwanie starych zapytań",
+      /^Ile miesięcy trzymać zakończone zapytania/,
+    ],
+  ] as const)(
+    "is in %s the saved number of months",
+    async (locale, title, field) => {
+      queries.settings.mockResolvedValue({
+        version: "2027-03-01T10:00:00.123Z",
+        keepMonths: 24,
+      });
+
+      showPage(await PAGES.list(locale), locale);
+
+      expect(region(title)).toContainElement(textbox(field));
+      expect(textbox(field)).toHaveValue("24");
+    },
+  );
+
+  it("is 12 months before anybody sets it", async () => {
+    showPage(await PAGES.list());
+
+    expect(textbox(/^Months to keep finished inquiries/)).toHaveValue("12");
   });
 });
 

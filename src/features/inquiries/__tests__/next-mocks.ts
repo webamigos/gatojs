@@ -1,10 +1,12 @@
 import { createTranslator } from "next-intl";
 import coreMessages from "@/app/messages/en.json";
+import contactsMessages from "@/features/contacts/i18n/en.json";
 import workflowsMessages from "@/features/workflows/i18n/en.json";
 import inquiriesMessages from "../i18n/en.json";
 
 const messages = {
   ...coreMessages,
+  contacts: contactsMessages,
   inquiries: inquiriesMessages,
   workflows: workflowsMessages,
 };

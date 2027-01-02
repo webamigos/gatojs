@@ -2,6 +2,8 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { BackToInquiries } from "@/features/inquiries/components/back-to-inquiries";
 import { FormsList } from "@/features/inquiries/components/forms-list";
+import { SettingsCard } from "@/features/inquiries/components/settings-card";
+import { getSettingsQuery } from "@/features/inquiries/services/queries/get-settings-query";
 import { listFormsQuery } from "@/features/inquiries/services/queries/list-forms-query";
 import { Link } from "@/i18n/routing";
 import { PageHeader } from "@/shared/components/page-header";
@@ -15,9 +17,10 @@ export default async function FormsPage({ params }: FormsPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   await requirePermission("inquiries.manage");
-  const [t, forms] = await Promise.all([
+  const [t, forms, settings] = await Promise.all([
     getTranslations("inquiries"),
     listFormsQuery(),
+    getSettingsQuery(),
   ]);
 
   return (
@@ -35,6 +38,7 @@ export default async function FormsPage({ params }: FormsPageProps) {
         />
       </div>
       <FormsList forms={forms} />
+      <SettingsCard settings={settings} />
     </div>
   );
 }

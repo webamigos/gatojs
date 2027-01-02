@@ -459,3 +459,51 @@ describe("the sections of other modules on /contacts/people/<id>", () => {
     },
   );
 });
+
+describe("what can be made for the person on /contacts/people/<id>", () => {
+  const ACTIONS = { name: "contacts.customer.actions" };
+  const PRIVATE: PersonDetails = { ...ACTIVE, companies: [] };
+
+  it.each([
+    ["owner", "user | owner | owner | true"],
+    ["archivist", "user | member | archivist | true"],
+    ["assistant", "user | member | assistant | true"],
+    ["reader", "user | member | member | true"],
+  ] as const)(
+    "knows a person without a company and the %s who looks",
+    async (viewer, shown) => {
+      signInAs(viewer);
+      queries.person.mockResolvedValue(PRIVATE);
+
+      showPage(await page());
+
+      expect(screen.getByRole("region", ACTIONS).textContent).toBe(
+        `{"companyId":null,"personId":"0190a000-0000-7000-8000-0000000000e1"}${shown}`,
+      );
+    },
+  );
+
+  it.each([
+    ["has a company", ACTIVE, "Anna Zielińska"],
+    ["is archived", { ...PRIVATE, archivedAt: MOMENT }, "Anna Zielińska"],
+    [
+      "has no personal data any more",
+      { ...ERASED, companies: [] },
+      "Removed person",
+    ],
+    [
+      "has no personal data and is not archived",
+      { ...ERASED, companies: [], archivedAt: null },
+      "Removed person",
+    ],
+  ])("is not there when the person %s", async (_, person, title) => {
+    queries.person.mockResolvedValue(person);
+
+    showPage(await page());
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: title }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", ACTIONS)).toBeNull();
+  });
+});

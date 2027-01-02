@@ -37,6 +37,7 @@ model Organization {
   featureFlagValues FeatureFlagOrganizationValue[]
   inquiryForms InquiryForm[]
   inquiries Inquiry[]
+  inquirySettings InquirySettings?
   jobOutbox JobOutbox[]
   jobOrganizationSlots JobOrganizationSlot[]
   mcpConnectSelections McpConnectSelection[]

@@ -5,10 +5,7 @@ import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { createCompanySchema } from "../../contracts/company.schemas";
-import { assertOwnerIsMember } from "../company-owner";
-import { emailDomainOf } from "../email-domain";
-import { assertGroupExists } from "../references";
-import { refuseBrokenConstraint } from "../refusal";
+import { addCompany } from "../add-contact";
 
 const createCompany = defineCommand({
   key: "contacts.create-company",
@@ -20,31 +17,11 @@ const createCompany = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.company-created"],
-  run: (
-    fields,
-    { organizationId },
-    emit,
-  ): Promise<OperationResult<{ id: string }>> =>
-    prisma.$transaction(async (tx) => {
-      await assertOwnerIsMember(tx, organizationId, fields.ownerId);
-      await assertGroupExists(tx, { organizationId }, fields.groupId);
-      const { email = null, website = null } = fields;
-      const { id } = await refuseBrokenConstraint(
-        "reference",
-        "contacts.group-not-found",
-        () =>
-          tx.company.create({
-            data: {
-              ...fields,
-              organizationId,
-              emailDomain: emailDomainOf({ email, website }),
-            },
-            select: { id: true },
-          }),
-      );
-      await emit("contacts.company-created", { companyId: id }, { tx });
-      return { success: true, data: { id } };
-    }),
+  run: (fields, context, emit): Promise<OperationResult<{ id: string }>> =>
+    prisma.$transaction(async (tx) => ({
+      success: true,
+      data: await addCompany(tx, context, emit, fields),
+    })),
 });
 
 export async function createCompanyCommand(

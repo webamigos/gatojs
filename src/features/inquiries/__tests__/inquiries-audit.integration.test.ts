@@ -36,10 +36,12 @@ import { assignInquiryCommand } from "../services/commands/assign-inquiry-comman
 import { changeFormAddressCommand } from "../services/commands/change-form-address-command";
 import { closeFormCommand } from "../services/commands/close-form-command";
 import { createFormCommand } from "../services/commands/create-form-command";
+import { linkContactCommand } from "../services/commands/link-contact-command";
 import { openFormCommand } from "../services/commands/open-form-command";
 import { saveNoteCommand } from "../services/commands/save-note-command";
 import { submitInquiryCommand } from "../services/commands/submit-inquiry-command";
 import { updateFormCommand } from "../services/commands/update-form-command";
+import { updateSettingsCommand } from "../services/commands/update-settings-command";
 import { ADDRESS, FORM_INPUT, ORG_A } from "./inquiries-data";
 import {
   confirmationOf,
@@ -54,6 +56,7 @@ import {
   signInAs,
   type World,
 } from "./inquiries-fixture";
+import { linkPerson, seedCompany, seedPerson } from "./inquiry-contact-fixture";
 import { changeStatus, seedInquiry } from "./inquiry-work-fixture";
 
 const audits: AuditEvent[] = [];
@@ -147,6 +150,41 @@ it("every change of an inquiry by support in service mode gets an entry of the l
     }),
   ]);
   expect(JSON.stringify(audits)).not.toMatch(/SECRET-NOTE|anna/i);
+});
+
+it("a link to a contact and new settings by support in service mode get an entry of the log", async () => {
+  const id = await seedInquiry(ORG_A, await seedForm(ORG_A));
+  const personId = await seedPerson(ORG_A, { lastName: "Nowak" });
+  const companyId = await seedCompany(ORG_A, "Northwind");
+  await linkPerson(ORG_A, companyId, personId);
+  await signInAs(world.support, ORG_A);
+  const confirmation = confirmationOf(ORG_A);
+
+  await linkContactCommand({ id, personId, companyId }, confirmation);
+  await updateSettingsCommand({ version: null, keepMonths: 24 }, confirmation);
+
+  const origin = {
+    organizationId: ORG_A,
+    actorUserId: world.support.id,
+    serviceMode: true,
+    impersonatedBy: null,
+  };
+  expect(audits).toEqual([
+    {
+      ...origin,
+      action: "inquiries.contact-linked",
+      entityType: "inquiries.inquiry",
+      entityId: id,
+      newData: { personId, companyId },
+    },
+    {
+      ...origin,
+      action: "inquiries.settings-changed",
+      entityType: "inquiries.settings",
+      entityId: ORG_A,
+      newData: { keepMonths: 24 },
+    },
+  ]);
 });
 
 it("a received inquiry gets no entry of the log", async () => {

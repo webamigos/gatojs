@@ -341,6 +341,18 @@ const UNFLAGGED_COMMANDS = new Map([
     "inquiries.save-note",
     "business data; the log of changes names who really wrote it",
   ],
+  [
+    "inquiries.link-contact",
+    "business data; the log of changes names who really linked the person",
+  ],
+  [
+    "inquiries.create-contact",
+    "business data; the log of changes names who really added the person",
+  ],
+  [
+    "inquiries.update-settings",
+    "business data; the log of changes names who really changed the time of keeping",
+  ],
   ["quotes.close-links", "business data; it only takes access away"],
   [
     "quotes.create-link",

@@ -24,6 +24,7 @@ vi.mock("@/shared/lib/redis/client", async (importOriginal) =>
 
 import { prisma } from "@/shared/lib/prisma";
 import {
+  KEY,
   ORG_A,
   ORG_B,
   OTHER_KEY,
@@ -36,7 +37,10 @@ import {
   signInAs,
   type World,
 } from "../../../__tests__/inquiries-fixture";
-import { leaveOrganization } from "../../../__tests__/inquiry-work-fixture";
+import {
+  joinOrganization,
+  leaveOrganization,
+} from "../../../__tests__/inquiry-work-fixture";
 import { listFormOptionsQuery } from "../list-form-options-query";
 import { listMembersQuery } from "../list-members-query";
 
@@ -64,6 +68,31 @@ describe("the people to choose from", () => {
     expect(await listMembersQuery()).toEqual([
       { value: world.marek.id, label: "marek" },
       { value: world.paula.id, label: "paula" },
+    ]);
+  });
+
+  it("stand by the name, and two with one name by the id", async () => {
+    const ZOE = "0190a000-0000-7000-8000-000000000001";
+    const FIRST_ADAM = "0190a000-0000-7000-8000-000000000002";
+    const SECOND_ADAM = "0190a000-0000-7000-8000-000000000003";
+    for (const [id, name] of [
+      [SECOND_ADAM, "adam"],
+      [ZOE, "zoe"],
+      [FIRST_ADAM, "adam"],
+    ] as const) {
+      await prisma.user.create({
+        data: { id, name, email: `${id}@example.com` },
+      });
+      await joinOrganization({ id, role: "user" }, ORG_A);
+    }
+
+    expect(await listMembersQuery()).toEqual([
+      { value: FIRST_ADAM, label: "adam" },
+      { value: SECOND_ADAM, label: "adam" },
+      { value: world.marek.id, label: "marek" },
+      { value: world.olga.id, label: "olga" },
+      { value: world.paula.id, label: "paula" },
+      { value: ZOE, label: "zoe" },
     ]);
   });
 
@@ -102,6 +131,28 @@ describe("the forms to choose from", () => {
     await signInAs(world.celina, ORG_B);
     expect(await listFormOptionsQuery()).toEqual([
       { value: foreign, label: "Of Beta" },
+    ]);
+  });
+
+  it("stand by the title, and two with one title by the id", async () => {
+    const FIRST = "0190a000-0000-7000-8000-000000000001";
+    const SECOND = "0190a000-0000-7000-8000-000000000002";
+    const THIRD = "0190a000-0000-7000-8000-000000000003";
+    const FOURTH = "0190a000-0000-7000-8000-000000000004";
+    for (const [id, key, title] of [
+      [FIRST, KEY, "Workshops"],
+      [THIRD, OTHER_KEY, "Courses"],
+      [SECOND, UNKNOWN_KEY, "Courses"],
+      [FOURTH, "k7Rz-Qw_AAAAAAAAAAAAAw", "Ask us"],
+    ] as const) {
+      await seedForm(ORG_A, { id, key, title });
+    }
+
+    expect(await listFormOptionsQuery()).toEqual([
+      { value: FOURTH, label: "Ask us" },
+      { value: SECOND, label: "Courses" },
+      { value: THIRD, label: "Courses" },
+      { value: FIRST, label: "Workshops" },
     ]);
   });
 });

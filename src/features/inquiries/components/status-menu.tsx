@@ -16,7 +16,7 @@ export function StatusMenu({ inquiry, transitions }: StatusMenuProps) {
     <TransitionActions
       action={changeStatusCommand}
       recordId={id}
-      recordLabel={sender}
+      recordLabel={sender ?? undefined}
       status={status}
       transitions={transitions}
     />

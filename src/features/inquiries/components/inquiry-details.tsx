@@ -32,17 +32,30 @@ export function InquiryDetailsView({
   return (
     <SectionCard title={t("section-sender")}>
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Detail label={t("field-message")} isWide>
-          {message}
-        </Detail>
-        <Detail label={t("field-name")}>{name ?? t("not-given")}</Detail>
-        <Detail label={t("field-email")}>
-          <a href={`mailto:${email}`} className="underline underline-offset-4">
-            {email}
-          </a>
-        </Detail>
-        <Detail label={t("field-phone")}>{phone ?? t("not-given")}</Detail>
-        <Detail label={t("field-company")}>{company ?? t("not-given")}</Detail>
+        {email === null ? (
+          <Detail label={t("sender-erased")} isWide>
+            {t("erased-note")}
+          </Detail>
+        ) : (
+          <>
+            <Detail label={t("field-message")} isWide>
+              {message}
+            </Detail>
+            <Detail label={t("field-name")}>{name ?? t("not-given")}</Detail>
+            <Detail label={t("field-email")}>
+              <a
+                href={`mailto:${email}`}
+                className="underline underline-offset-4"
+              >
+                {email}
+              </a>
+            </Detail>
+            <Detail label={t("field-phone")}>{phone ?? t("not-given")}</Detail>
+            <Detail label={t("field-company")}>
+              {company ?? t("not-given")}
+            </Detail>
+          </>
+        )}
         <Detail label={t("col-created-at")}>{receivedAt}</Detail>
         <Detail label={t("col-form")}>{inquiry.formTitle}</Detail>
         {inquiry.result !== null && (

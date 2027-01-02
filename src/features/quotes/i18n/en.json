@@ -225,6 +225,7 @@
   "item-name-before": "Name in version {version}: {name}",
   "item-tax-before": "Tax in version {version}: {rate}",
   "person-lost": "The recipient of the previous version is no longer available. Choose another one.",
+  "make-quote": "Make a quote",
   "errors": {
     "save-failed": "The quote could not be saved. Try again",
     "not-a-draft": "This version can no longer be changed",

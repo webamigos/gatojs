@@ -27,11 +27,13 @@ model Inquiry {
   organizationId     String    @map("organization_id") @db.Uuid
   formId             String    @map("form_id") @db.Uuid
   ownerId            String?   @map("owner_id") @db.Uuid
-  email              String
+  companyId          String?   @map("company_id") @db.Uuid
+  personId           String?   @map("person_id") @db.Uuid
+  email              String?
   name               String?
   phone              String?
   company            String?
-  message            String
+  message            String?
   consentText        String?   @map("consent_text")
   status             String    @default("new")
   statusSince        DateTime  @default(now()) @map("status_since") @db.Timestamptz
@@ -44,6 +46,8 @@ model Inquiry {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   form         InquiryForm  @relation(fields: [formId], references: [id], onDelete: Cascade)
   owner        User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  linkedCompany Company?    @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  linkedPerson Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
 
   // gato:relations:start
   // gato:relations:end
@@ -52,5 +56,19 @@ model Inquiry {
   @@index([organizationId, email, confirmationSentAt])
   @@index([formId])
   @@index([ownerId])
+  @@index([companyId])
+  @@index([personId])
   @@map("inquiries")
+}
+
+model InquirySettings {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @unique @map("organization_id") @db.Uuid
+  keepMonths     Int      @map("keep_months")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("inquiry_settings")
 }

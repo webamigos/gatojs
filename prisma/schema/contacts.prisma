@@ -33,6 +33,7 @@ model Company {
   followUps     FollowUp[]
 
   // gato:relations:start
+  inquiries Inquiry[]
   quotes Quote[]
   // gato:relations:end
 
@@ -90,6 +91,7 @@ model Person {
   followUps    FollowUp[]
 
   // gato:relations:start
+  inquiries Inquiry[]
   quotes Quote[]
   // gato:relations:end
 

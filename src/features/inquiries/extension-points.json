@@ -41,6 +41,14 @@
     "inquiries.note-saved": {
       "stability": "experimental",
       "description": "The note of an inquiry changed, without its text"
+    },
+    "inquiries.contact-linked": {
+      "stability": "experimental",
+      "description": "An inquiry got a person from contacts, with the ids and without personal data"
+    },
+    "inquiries.settings-changed": {
+      "stability": "experimental",
+      "description": "The time after which finished inquiries are deleted changed"
     }
   },
   "commands": {
@@ -75,6 +83,30 @@
     "inquiries.save-note": {
       "stability": "experimental",
       "description": "Save the note of an inquiry that nobody changed in the meantime"
+    },
+    "inquiries.link-contact": {
+      "stability": "experimental",
+      "description": "Link an inquiry to a person from contacts"
+    },
+    "inquiries.create-contact": {
+      "stability": "experimental",
+      "description": "Add the sender of an inquiry to contacts, also with a company"
+    },
+    "inquiries.update-settings": {
+      "stability": "experimental",
+      "description": "Change after how many months a finished inquiry is deleted"
+    }
+  },
+  "jobs": {
+    "inquiries.prune": {
+      "stability": "experimental",
+      "description": "Deletes finished inquiries after the time set by the organization, and spam after 30 days, with their history"
+    }
+  },
+  "schedules": {
+    "inquiries.prune-daily": {
+      "stability": "experimental",
+      "description": "Runs inquiries.prune at 4:45 every day in the organization's timezone, on by default"
     }
   }
 }

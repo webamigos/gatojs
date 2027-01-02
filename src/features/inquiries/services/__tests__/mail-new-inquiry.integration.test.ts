@@ -33,6 +33,23 @@ vi.mock("@/shared/lib/redis/client", async (importOriginal) =>
     await importOriginal<typeof import("@/shared/lib/redis/client")>(),
   ),
 );
+const address = vi.hoisted(() => ({ appUrl: null as string | null }));
+
+// WHY: everything but the address of the app comes from the real environment.
+vi.mock("@/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/env")>();
+  return {
+    env: new Proxy(
+      {},
+      {
+        get: (_target, name) =>
+          name === "APP_URL" && address.appUrl !== null
+            ? address.appUrl
+            : Reflect.get(original.env, name),
+      },
+    ),
+  };
+});
 vi.mock("../../inquiry-check", () => ({
   checkInquiry: async () => "accept",
 }));
@@ -79,6 +96,17 @@ function recipients(): string[] {
   return mails.sent.map(({ to }) => to).toSorted();
 }
 
+function errorsInLog() {
+  return logs.records
+    .filter(({ level }) => level === "error")
+    .map(({ attributes }) => attributes);
+}
+
+// WHY: the mail of the core logs an error of its own, and that one does not know the inquiry.
+function errorsAboutInquiries() {
+  return errorsInLog().filter((attributes) => "inquiryId" in attributes);
+}
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   world = await createWorld();
@@ -93,6 +121,7 @@ beforeEach(async () => {
 afterEach(async () => {
   mails.restore();
   logs.restore();
+  address.appUrl = null;
   vi.useRealTimers();
 });
 
@@ -122,6 +151,30 @@ describe("the mail about a new inquiry", () => {
       expect(`${mail.subject}${mail.text}${mail.html}`).not.toMatch(PERSONAL);
     }
   });
+
+  it("that was sent leaves no error in the log", async () => {
+    await submit();
+
+    expect(mails.sent).toHaveLength(2);
+    expect(errorsInLog()).toEqual([]);
+  });
+
+  it.each(["https://app.example.com/", "https://app.example.com"])(
+    "has a link with a single slash when the address of the app is %s",
+    async (appUrl) => {
+      address.appUrl = appUrl;
+
+      await submit();
+
+      const [inquiry] = await storedInquiries();
+      const url = `https://app.example.com/inquiries/${inquiry?.id}`;
+      expect(mails.sent).toHaveLength(2);
+      for (const mail of mails.sent) {
+        expect(mail.html).toContain(`href="${url}"`);
+        expect(mail.text).toContain(url);
+      }
+    },
+  );
 
   it("is not sent when nobody is chosen", async () => {
     await changeStoredForm(formId, {
@@ -250,7 +303,7 @@ describe("a mail that cannot be sent", () => {
     }
   });
 
-  it("leaves an error in the log with the ids and the code", async () => {
+  it("leaves one error for each person in the log with the ids and the code", async () => {
     mails.restore();
     mails = captureMail({ fail: "mail.provider-failed" });
 
@@ -258,12 +311,12 @@ describe("a mail that cannot be sent", () => {
 
     expect(recipients()).toEqual(["marek@example.com", "olga@example.com"]);
     const [inquiry] = await storedInquiries();
-    const errors = logs.records.filter(({ level }) => level === "error");
-    expect(
-      errors.map(({ attributes }) => Object.values(attributes ?? {})),
-    ).toContainEqual(
-      expect.arrayContaining([ORG_A, inquiry?.id, "mail.provider-failed"]),
-    );
+    const entry = {
+      organizationId: ORG_A,
+      inquiryId: inquiry?.id,
+      code: "mail.provider-failed",
+    };
+    expect(errorsAboutInquiries()).toEqual([entry, entry]);
     expect(JSON.stringify(logs.records)).not.toMatch(
       /(marek|olga|anna)@example/i,
     );

@@ -75,5 +75,8 @@ describe("an inquiry in the registry of workflows", () => {
     expect(described({ name: null })).toEqual([
       { label: "anna@example.com", href },
     ]);
+    expect(described({ name: null, email: null })).toEqual([
+      { label: "–", href },
+    ]);
   });
 });

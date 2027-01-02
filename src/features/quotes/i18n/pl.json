@@ -225,6 +225,7 @@
   "item-name-before": "Nazwa w wersji {version}: {name}",
   "item-tax-before": "Podatek w wersji {version}: {rate}",
   "person-lost": "Odbiorca poprzedniej wersji nie jest już dostępny. Wybierz inną osobę.",
+  "make-quote": "Przygotuj ofertę",
   "errors": {
     "save-failed": "Nie udało się zapisać oferty. Spróbuj ponownie",
     "not-a-draft": "Tej wersji nie można już zmienić",

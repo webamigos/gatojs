@@ -17,12 +17,12 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the inquiries manifest", () => {
   const manifest = () => readJson("gato/modules/inquiries.json");
 
-  it("is at 0.1.0 and requires the core at 0.129.3 and the module of workflows", () => {
+  it("is at 0.1.0 and requires the core at 0.129.3 and the modules of contacts and workflows", () => {
     expect(manifest()).toMatchObject({
       name: "inquiries",
       version: "0.1.0",
       requiresCore: ">=0.129.3",
-      requires: ["workflows"],
+      requires: ["contacts", "workflows"],
     });
   });
 
@@ -43,11 +43,17 @@ describe("the inquiries manifest", () => {
     ]);
   });
 
-  it("adds its relations to the organization and to the person in charge", () => {
+  it("adds its relations to the organization, the person in charge and contacts", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "inquiryForms InquiryForm[]" },
       { model: "Organization", field: "inquiries Inquiry[]" },
       { model: "User", field: "ownedInquiries Inquiry[]" },
+      {
+        model: "Organization",
+        field: "inquirySettings InquirySettings?",
+      },
+      { model: "Company", field: "inquiries Inquiry[]" },
+      { model: "Person", field: "inquiries Inquiry[]" },
     ]);
   });
 
@@ -59,7 +65,7 @@ describe("the inquiries manifest", () => {
     expect(state.modules.inquiries?.manifest).toMatchObject({
       name: "inquiries",
       version: "0.1.0",
-      requires: ["workflows"],
+      requires: ["contacts", "workflows"],
     });
   });
 });

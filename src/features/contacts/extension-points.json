@@ -23,6 +23,10 @@
     "contacts.person.sections": {
       "stability": "experimental",
       "description": "Server sections on the page of a person, rendered with the person id"
+    },
+    "contacts.customer.actions": {
+      "stability": "experimental",
+      "description": "Links to what can be made for a company or a person, for example a quote, rendered with their ids on their page and on a record linked to them"
     }
   },
   "permissions": {

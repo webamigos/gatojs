@@ -40,9 +40,9 @@ function inquiriesKeys(points: readonly { key: string }[]): string[] {
 }
 
 describe("the inquiries module", () => {
-  it("is registered once and requires only workflows", () => {
+  it("is registered once and requires contacts and workflows", () => {
     expect(modules.filter(({ key }) => key === "inquiries")).toHaveLength(1);
-    expect(inquiriesModule.requires).toEqual(["workflows"]);
+    expect(inquiriesModule.requires).toEqual(["contacts", "workflows"]);
   });
 
   it("shows one link to the list to everybody who may see inquiries", () => {
@@ -78,7 +78,7 @@ describe("the inquiries module", () => {
     });
   });
 
-  it("declares eight commands, three entries of the log and five events", () => {
+  it("declares eleven commands, five entries of the log and seven events", () => {
     expect(inquiriesModule.commands).toEqual([
       "inquiries.create-form",
       "inquiries.update-form",
@@ -88,17 +88,27 @@ describe("the inquiries module", () => {
       "inquiries.change-status",
       "inquiries.assign",
       "inquiries.save-note",
+      "inquiries.link-contact",
+      "inquiries.create-contact",
+      "inquiries.update-settings",
     ]);
     expect(inquiriesModule.auditActions).toEqual([
       { action: "inquiries.form-changed", labelKey: "audit-form-changed" },
       { action: "inquiries.assigned", labelKey: "audit-assigned" },
       { action: "inquiries.note-saved", labelKey: "audit-note-saved" },
+      { action: "inquiries.contact-linked", labelKey: "audit-contact-linked" },
+      {
+        action: "inquiries.settings-changed",
+        labelKey: "audit-settings-changed",
+      },
     ]);
     expect(inquiriesKeys(extensionPoints.events)).toEqual([
       "inquiries.assigned",
+      "inquiries.contact-linked",
       "inquiries.form-changed",
       "inquiries.note-saved",
       "inquiries.received",
+      "inquiries.settings-changed",
       "inquiries.status-changed",
     ]);
     expect(inquiriesKeys(extensionPoints.commands)).toEqual([
@@ -106,10 +116,13 @@ describe("the inquiries module", () => {
       "inquiries.change-form-address",
       "inquiries.change-status",
       "inquiries.close-form",
+      "inquiries.create-contact",
       "inquiries.create-form",
+      "inquiries.link-contact",
       "inquiries.open-form",
       "inquiries.save-note",
       "inquiries.update-form",
+      "inquiries.update-settings",
     ]);
   });
 });
@@ -160,6 +173,15 @@ describe("the events of inquiries", () => {
     ["inquiries.assigned", { inquiryId: "inquiry-1", ownerId: "user-olga" }],
     ["inquiries.assigned", { inquiryId: "inquiry-1", ownerId: null }],
     ["inquiries.note-saved", { inquiryId: "inquiry-1" }],
+    [
+      "inquiries.contact-linked",
+      { inquiryId: "inquiry-1", personId: "person-1", companyId: "company-1" },
+    ],
+    [
+      "inquiries.contact-linked",
+      { inquiryId: "inquiry-1", personId: "person-1", companyId: null },
+    ],
+    ["inquiries.settings-changed", { keepMonths: 24 }],
   ] as const)("%s carries %j and nothing else", (name, payload) => {
     expect(
       events[name].parse({
@@ -207,6 +229,7 @@ describe("the texts of inquiries", () => {
           "not-found": "This inquiry does not exist",
           "owner-not-member": "This person does not belong to the organization",
           "result-missing": "Choose how the inquiry ended",
+          "already-linked": "This inquiry already has a person from contacts",
         },
         "status-new": "New",
         "status-in_progress": "In progress",
@@ -233,6 +256,7 @@ describe("the texts of inquiries", () => {
           "not-found": "Nie ma takiego zapytania",
           "owner-not-member": "Ta osoba nie należy do organizacji",
           "result-missing": "Wybierz, jak zakończyło się zapytanie",
+          "already-linked": "To zapytanie ma już osobę z kontaktów",
         },
         "status-new": "Nowe",
         "status-in_progress": "W toku",

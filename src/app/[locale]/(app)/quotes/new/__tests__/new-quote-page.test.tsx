@@ -29,6 +29,11 @@ vi.mock(
     (await import("../../__tests__/quotes-pages-fixture")).queryFiles
       .salespeople,
 );
+vi.mock(
+  "@/features/quotes/services/queries/get-new-customer-query",
+  async () =>
+    (await import("../../__tests__/quotes-pages-fixture")).queryFiles.customer,
+);
 vi.mock("sonner", async () => ({
   toast: (
     await import("@/features/quotes/components/__tests__/quotes-ui-fixture")
@@ -54,11 +59,14 @@ vi.mock(
 );
 
 import {
+  combobox,
   prepareBrowser,
+  radio,
   type Locale,
 } from "@/features/quotes/components/__tests__/quotes-ui-fixture";
 import {
   NOT_FOUND,
+  queries,
   readQueries,
   resetPages,
   showPage,
@@ -67,8 +75,23 @@ import {
 } from "../../__tests__/quotes-pages-fixture";
 import NewQuotePage from "../page";
 
-const page = (locale: Locale = "en") =>
-  NewQuotePage({ params: Promise.resolve({ locale }) });
+const NORTHWIND = {
+  id: "0190a000-0000-7000-8000-000000000301",
+  name: "Northwind Traders",
+};
+const ANNA = {
+  id: "0190a000-0000-7000-8000-000000000401",
+  name: "Anna Kowalska",
+};
+
+const page = (
+  locale: Locale = "en",
+  searchParams: Record<string, string | string[]> = {},
+) =>
+  NewQuotePage({
+    params: Promise.resolve({ locale }),
+    searchParams: Promise.resolve(searchParams),
+  });
 
 beforeAll(prepareBrowser);
 
@@ -125,5 +148,53 @@ describe("/quotes/new", () => {
 
     await expect(page()).rejects.toThrow("NEXT_REDIRECT /sign-in");
     expect(readQueries()).toEqual([]);
+  });
+});
+
+describe("/quotes/new with a customer in the address", () => {
+  it.each([
+    [{ companyId: NORTHWIND.id, personId: ANNA.id }],
+    [{ companyId: [NORTHWIND.id, "other"] }],
+    [{}],
+  ])("asks for the customer with the address as it is: %j", async (params) => {
+    await page("en", params);
+
+    expect(queries.customer.mock.calls).toEqual([[params]]);
+  });
+
+  it("starts with the company and the recipient", async () => {
+    queries.customer.mockResolvedValue({ company: NORTHWIND, person: ANNA });
+
+    showPage(await page());
+
+    expect(radio("Company")).toBeChecked();
+    expect(combobox(/^Company/)).toHaveValue("Northwind Traders");
+    expect(combobox(/^Recipient/)).toHaveValue("Anna Kowalska");
+  });
+
+  it("starts with a private person", async () => {
+    queries.customer.mockResolvedValue({ company: null, person: ANNA });
+
+    showPage(await page());
+
+    expect(radio("Private person")).toBeChecked();
+    expect(combobox(/^Person/)).toHaveValue("Anna Kowalska");
+  });
+
+  it("starts empty when the query finds no customer", async () => {
+    showPage(await page("en", { companyId: NORTHWIND.id }));
+
+    expect(radio("Company")).toBeChecked();
+    expect(combobox(/^Company/)).toHaveValue("");
+    expect(combobox(/^Recipient/)).toHaveValue("");
+  });
+
+  it("does not exist for a person who may not edit, and reads no customer", async () => {
+    signInAs("reader");
+
+    await expect(page("en", { companyId: NORTHWIND.id })).rejects.toMatchObject(
+      NOT_FOUND,
+    );
+    expect(queries.customer).not.toHaveBeenCalled();
   });
 });

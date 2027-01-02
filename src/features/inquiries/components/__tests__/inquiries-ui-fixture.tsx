@@ -133,6 +133,9 @@ export const commands = {
   changeStatus: vi.fn<Command<never>>(),
   assignInquiry: vi.fn<Command<void>>(),
   saveNote: vi.fn<Command<void>>(),
+  linkContact: vi.fn<Command<void>>(),
+  createContact: vi.fn<Command<void>>(),
+  updateSettings: vi.fn<Command<void>>(),
   submitInquiry:
     vi.fn<
       (
@@ -151,6 +154,9 @@ export const commandFiles = {
   changeStatus: { changeStatusCommand: commands.changeStatus },
   assignInquiry: { assignInquiryCommand: commands.assignInquiry },
   saveNote: { saveNoteCommand: commands.saveNote },
+  linkContact: { linkContactCommand: commands.linkContact },
+  createContact: { createContactCommand: commands.createContact },
+  updateSettings: { updateSettingsCommand: commands.updateSettings },
   submitInquiry: { submitInquiryCommand: commands.submitInquiry },
 };
 

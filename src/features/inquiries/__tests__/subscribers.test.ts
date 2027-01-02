@@ -115,6 +115,39 @@ describe("the audit log of inquiries", () => {
 
     expect(written).toEqual([{ ...entry, action: "inquiries.note-saved" }]);
   });
+
+  it.each(["company-1", null])(
+    "has the linked person and the company: %s",
+    async (companyId) => {
+      await tell(
+        "inquiries.contact-linked",
+        { inquiryId: "inquiry-1", personId: "person-1", companyId },
+        origin,
+      );
+
+      expect(written).toEqual([
+        {
+          ...entry,
+          action: "inquiries.contact-linked",
+          newData: { personId: "person-1", companyId },
+        },
+      ]);
+    },
+  );
+
+  it("has the new time of keeping, on the settings of the organization", async () => {
+    await tell("inquiries.settings-changed", { keepMonths: 24 }, origin);
+
+    expect(written).toEqual([
+      {
+        ...entry,
+        action: "inquiries.settings-changed",
+        entityType: "inquiries.settings",
+        entityId: ORG_A,
+        newData: { keepMonths: 24 },
+      },
+    ]);
+  });
 });
 
 describe("the subscribers of inquiries", () => {
@@ -128,6 +161,9 @@ describe("the subscribers of inquiries", () => {
       "inquiries.form-changed": ["inquiries.audit-form-changed"],
       "inquiries.assigned": ["inquiries.audit-assigned"],
       "inquiries.note-saved": ["inquiries.audit-note-saved"],
+      "inquiries.contact-linked": ["inquiries.audit-contact-linked"],
+      "inquiries.settings-changed": ["inquiries.audit-settings-changed"],
+      "contacts.person-erased": ["inquiries.forget-person"],
       "inquiries.received": [
         "inquiries.mail-confirmation",
         "inquiries.mail-new-inquiry",

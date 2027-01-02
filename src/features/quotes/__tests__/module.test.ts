@@ -8,6 +8,7 @@ import { events } from "../events";
 import quotesModule from "../module";
 import { quoteNumbering } from "../numberings";
 import { shareTargets } from "../share-targets";
+import { slots } from "../slots";
 
 type Messages = Record<string, string | Record<string, string>>;
 
@@ -128,6 +129,19 @@ describe("the quotes module", () => {
       field: "number",
     });
     expect(quoteArchive).toMatchObject({ key: "quotes.quote", model: "Quote" });
+  });
+});
+
+describe("the quotes in other modules", () => {
+  it("offer one thing that can be made for a customer of contacts", () => {
+    expect(slots).toEqual([
+      {
+        slot: "contacts.customer.actions",
+        id: "quotes.make-quote",
+        priority: 50,
+        component: expect.any(Function),
+      },
+    ]);
   });
 });
 

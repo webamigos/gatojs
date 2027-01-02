@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import contactsModule from "@/features/contacts/module";
 import {
   MEMBERS,
   resetInquiriesUi,
@@ -8,6 +9,7 @@ import {
   INQUIRY,
 } from "@/features/inquiries/components/__tests__/inquiry-data";
 import type {
+  ContactMatch,
   InquiryDetails,
   InquiryRow,
 } from "@/features/inquiries/contracts/inquiry.types";
@@ -25,9 +27,23 @@ export {
   signOut,
 } from "../forms/__tests__/forms-pages-fixture";
 
-// WHY: every member may see and edit inquiries by default, so a project that narrows it is needed here.
+// WHY: every member may see and edit inquiries and contacts by default, so a project that narrows it is needed here.
 export const registry = {
   modules: [
+    {
+      ...contactsModule,
+      permissions: {
+        ...contactsModule.permissions,
+        "contacts.view": {
+          defaultRoles: ["owner", "admin"],
+          labelKey: "permission-view",
+        },
+        "contacts.edit": {
+          defaultRoles: ["owner", "admin"],
+          labelKey: "permission-edit",
+        },
+      },
+    },
     {
       ...inquiriesModule,
       permissions: {
@@ -63,6 +79,26 @@ export const config = {
         permissions: ["inquiries.view", "inquiries.manage"],
         label: { en: "Manager of forms" },
       },
+      seller: {
+        base: "member",
+        permissions: [
+          "inquiries.view",
+          "inquiries.edit",
+          "contacts.view",
+          "contacts.edit",
+        ],
+        label: { en: "Seller" },
+      },
+      bookkeeper: {
+        base: "member",
+        permissions: ["inquiries.view", "contacts.view", "contacts.edit"],
+        label: { en: "Bookkeeper" },
+      },
+      visitor: {
+        base: "member",
+        permissions: ["inquiries.view", "inquiries.edit", "contacts.view"],
+        label: { en: "Visitor of contacts" },
+      },
     },
   },
 };
@@ -73,6 +109,9 @@ const PEOPLE = {
   reader: { orgRole: "member", memberRole: "reader" },
   clerk: { orgRole: "member", memberRole: "clerk" },
   manager: { orgRole: "member", memberRole: "manager" },
+  seller: { orgRole: "member", memberRole: "seller" },
+  bookkeeper: { orgRole: "member", memberRole: "bookkeeper" },
+  visitor: { orgRole: "member", memberRole: "visitor" },
 } as const;
 
 export type Person = keyof typeof PEOPLE;
@@ -90,6 +129,7 @@ export const queries = {
   inquiry: vi.fn<(id: string) => Promise<InquiryDetails | null>>(),
   changes: vi.fn<(id: string) => Promise<TransitionView[]>>(),
   members: vi.fn<() => Promise<SelectOption[]>>(),
+  matches: vi.fn<(email: string) => Promise<ContactMatch[]>>(),
   forms: vi.fn<() => Promise<SelectOption[]>>(),
 };
 
@@ -98,6 +138,7 @@ export const queryFiles = {
   inquiry: { getInquiryQuery: queries.inquiry },
   changes: { getStatusChangesQuery: queries.changes },
   members: { listMembersQuery: queries.members },
+  matches: { listContactMatchesQuery: queries.matches },
   forms: { listFormOptionsQuery: queries.forms },
 };
 
@@ -126,6 +167,7 @@ export function resetPages(): void {
   queries.inquiry.mockReset().mockResolvedValue(INQUIRY);
   queries.changes.mockReset().mockResolvedValue([START]);
   queries.members.mockReset().mockResolvedValue(MEMBERS);
+  queries.matches.mockReset().mockResolvedValue([]);
   queries.forms.mockReset().mockResolvedValue([
     { value: "0190a000-0000-7000-8000-000000000001", label: "Website" },
     { value: "0190a000-0000-7000-8000-000000000002", label: "Old fair" },

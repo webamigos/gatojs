@@ -18,4 +18,10 @@ export const events = defineEvents({
     ownerId: z.string().nullable(),
   }),
   "inquiries.note-saved": z.object({ inquiryId: z.string() }),
+  "inquiries.contact-linked": z.object({
+    inquiryId: z.string(),
+    personId: z.string(),
+    companyId: z.string().nullable(),
+  }),
+  "inquiries.settings-changed": z.object({ keepMonths: z.number() }),
 });
