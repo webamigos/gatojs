@@ -28,6 +28,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `mcp` | mcp | experimental | OAuth authorization server that lets AI apps connect to the app over MCP |
 | `numbering` | numbering | experimental | Document numbers in a set format, with a counter per organization, key and period |
 | `organizations` | organizations | stable | Organizations, memberships, invitation acceptance and the no-organization page; accept, reject and get invitation hooks may see a link value as the id |
+| `quotes` | quotes | experimental | Quotes for companies with items from the catalog, discounts and sums counted by the server |
 | `share-links` | share-links | experimental | Share links: a public address of one record, with an end, that can be closed at once |
 | `storage` | storage | experimental | Object storage for other modules: local disk or S3 |
 | `uploads` | uploads | stable | Files for your features: an upload component and API, on disk or in S3 (no page of its own) |
@@ -52,6 +53,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `feature-flags.admin` | feature-flags | experimental | Feature flags page link in the sidebar, visible to global admins only |
 | `jobs.admin` | jobs | stable | Jobs admin page link in the sidebar, visible to global admins only |
 | `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
+| `quotes.quotes` | quotes | experimental | Quotes link in the sidebar |
 | `users.list` | users | stable | Users link in the sidebar (Members when MULTI_ORG is on) |
 | `webhooks.list` | webhooks | experimental | Webhooks link in the sidebar |
 
@@ -152,6 +154,11 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-removed` | organizations | stable | A member left, was removed, or had the account removed. Only in the last case the user row is gone and actorUserId is null or an admin from outside | yes |
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed | yes |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default | yes |
+| `quotes.archived` | quotes | experimental | A quote was archived |  |
+| `quotes.created` | quotes | experimental | A quote was made, with its number and the ids of the quote and its first version |  |
+| `quotes.draft-updated` | quotes | experimental | A draft was saved again, without its amounts |  |
+| `quotes.restored` | quotes | experimental | A quote was restored from the archive |  |
+| `quotes.settings-changed` | quotes | experimental | The settings of quotes were changed, with the names of the changed fields |  |
 | `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
 | `share-links.opened` | share-links | experimental | A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event |  |
 | `share-links.revoked` | share-links | experimental | A public address of a record was closed |  |
@@ -231,6 +238,11 @@ Add `before` hooks from `command-hooks.ts`.
 | `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |
 | `organizations.resend-invitation` | organizations | experimental | Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
+| `quotes.archive-quote` | quotes | experimental | Archive a quote that waits for nobody |
+| `quotes.create-quote` | quotes | experimental | Make a quote with its first version as a draft |
+| `quotes.restore-quote` | quotes | experimental | Restore a quote from the archive |
+| `quotes.update-draft` | quotes | experimental | Replace a draft that nobody changed in the meantime |
+| `quotes.update-settings` | quotes | experimental | Change approvals, the discount limit, the days and the text of the consent |
 | `share-links.revoke` | share-links | experimental | Close one public address of a record |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
@@ -294,6 +306,9 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | `organizations.export-members` | organizations | experimental | Download the list of members as a file; needs the module list-export (default: owner, admin) |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
 | `organizations.view-members` | organizations | experimental | List the members with their names and roles through the tool organizations.list-members (default: owner, admin) |
+| `quotes.edit` | quotes | experimental | Write, change and archive quotes |
+| `quotes.manage` | quotes | experimental | Change the settings of quotes |
+| `quotes.view` | quotes | experimental | See quotes |
 | `uploads.delete-others` | uploads | stable | Delete files uploaded by other members (default: owner, admin) |
 | `uploads.view-all` | uploads | experimental | See the files of all members in the file list; without it a member sees only their own (default: owner, admin) |
 | `webhooks.manage` | webhooks | experimental | Read, add, change and delete the webhook endpoints of the organization and rotate their secrets |

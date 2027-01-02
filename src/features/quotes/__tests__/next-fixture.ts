@@ -1,0 +1,27 @@
+import { createTranslator } from "next-intl";
+import coreMessages from "@/app/messages/en.json";
+import catalogMessages from "@/features/catalog/i18n/en.json";
+import contactsMessages from "@/features/contacts/i18n/en.json";
+import numberingMessages from "@/features/numbering/i18n/en.json";
+import quotesMessages from "../i18n/en.json";
+
+const messages = {
+  ...coreMessages,
+  catalog: catalogMessages,
+  contacts: contactsMessages,
+  numbering: numberingMessages,
+  quotes: quotesMessages,
+};
+
+export const englishIntl = {
+  getLocale: async () => "en",
+  setRequestLocale: () => undefined,
+  getTranslations: async (namespace: string) =>
+    createTranslator({
+      locale: "en",
+      messages,
+      namespace: namespace as never,
+    }),
+};
+
+export { routingThatRedirects } from "@/features/catalog/__tests__/next-fixture";

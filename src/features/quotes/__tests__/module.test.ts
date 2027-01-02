@@ -1,0 +1,177 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { extensionPoints } from "@/extension-points.generated";
+import { modules } from "@/modules.data.generated";
+import { quoteArchive } from "../archives";
+import { events } from "../events";
+import quotesModule from "../module";
+import { quoteNumbering } from "../numberings";
+
+type Messages = Record<string, string | Record<string, string>>;
+
+function readMessages(locale: string): Messages {
+  return JSON.parse(
+    readFileSync(path.join(__dirname, "..", "i18n", `${locale}.json`), "utf8"),
+  ) as Messages;
+}
+
+function textsOf(messages: Messages): [string, string][] {
+  return Object.entries(messages).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[key, value] as [string, string]]
+      : textsOf(value).map(([inner, text]): [string, string] => [
+          `${key}.${inner}`,
+          text,
+        ]),
+  );
+}
+
+describe("the quotes module", () => {
+  it("is registered once and uses four modules", () => {
+    expect(modules.filter(({ key }) => key === "quotes")).toHaveLength(1);
+    expect(quotesModule.requires).toEqual([
+      "contacts",
+      "catalog",
+      "numbering",
+      "workflows",
+    ]);
+  });
+
+  it("is open to every role, and its link needs the right to see quotes", () => {
+    expect(quotesModule).toMatchObject({
+      key: "quotes",
+      roles: ["owner", "admin", "member"],
+      routePrefixes: ["/quotes"],
+      nav: [
+        {
+          id: "quotes.quotes",
+          href: "/quotes",
+          labelKey: "nav-quotes",
+          permission: "quotes.view",
+        },
+      ],
+    });
+  });
+
+  it("lets a member write quotes and not change the settings", () => {
+    expect(quotesModule.permissions).toEqual({
+      "quotes.view": {
+        defaultRoles: ["owner", "admin", "member"],
+        labelKey: "permission-view",
+      },
+      "quotes.edit": {
+        defaultRoles: ["owner", "admin", "member"],
+        labelKey: "permission-edit",
+      },
+      "quotes.manage": {
+        defaultRoles: ["owner", "admin"],
+        labelKey: "permission-manage",
+      },
+    });
+  });
+
+  it("declares its commands, events and entries of the log", () => {
+    expect(quotesModule.commands).toEqual([
+      "quotes.create-quote",
+      "quotes.update-draft",
+      "quotes.archive-quote",
+      "quotes.restore-quote",
+      "quotes.update-settings",
+    ]);
+    expect(quotesModule.auditActions?.map(({ action }) => action)).toEqual([
+      "quotes.created",
+      "quotes.draft-updated",
+      "quotes.settings-changed",
+    ]);
+    expect(
+      extensionPoints.events
+        .map(({ key }) => key)
+        .filter((key) => key.startsWith("quotes."))
+        .toSorted(),
+    ).toEqual([
+      "quotes.archived",
+      "quotes.created",
+      "quotes.draft-updated",
+      "quotes.restored",
+      "quotes.settings-changed",
+    ]);
+  });
+
+  it("numbers quotes from 1 in every year and archives them", () => {
+    expect(quoteNumbering).toMatchObject({
+      key: "quotes.quote",
+      model: "Quote",
+      field: "number",
+    });
+    expect(quoteArchive).toMatchObject({ key: "quotes.quote", model: "Quote" });
+  });
+});
+
+describe("the events of quotes", () => {
+  const secrets = {
+    companyName: "Northwind",
+    personName: "Anna Nowak",
+    net: "100",
+    gross: "123",
+    unitPrice: "100",
+    internalNote: "SECRET-NOTE",
+    maxDiscountPercent: "10",
+  };
+  const version = {
+    quoteId: "quote-1",
+    number: "Q/1/2027",
+    versionId: "version-1",
+    versionNumber: 1,
+  };
+
+  it.each([
+    ["quotes.created", version],
+    ["quotes.draft-updated", version],
+    ["quotes.archived", { recordId: "quote-1" }],
+    ["quotes.restored", { recordId: "quote-1" }],
+    ["quotes.settings-changed", { changedFields: ["approvalsOn"] }],
+  ] as const)("%s carries no name, amount or note", (name, payload) => {
+    expect(events[name].parse({ ...secrets, ...payload })).toEqual(payload);
+  });
+});
+
+describe("the texts of quotes", () => {
+  it("have the same keys in en and pl, and none is empty", () => {
+    const english = textsOf(readMessages("en"));
+    const polish = textsOf(readMessages("pl"));
+
+    expect(polish.map(([key]) => key)).toEqual(english.map(([key]) => key));
+    expect(
+      [...english, ...polish].filter(([, text]) => text.trim() === ""),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      "en",
+      {
+        "quotes-empty": "No quotes yet. Make the first one.",
+        "item-no-list-price": "The product has no price on any list.",
+        errors: {
+          "not-a-draft": "This version can no longer be changed",
+          "amount-too-large":
+            "The amount is too large. Check the price and the quantity",
+        },
+      },
+    ],
+    [
+      "pl",
+      {
+        "quotes-empty": "Nie ma jeszcze ofert. Przygotuj pierwszą.",
+        "item-no-list-price": "Produkt nie ma ceny w żadnym cenniku.",
+        errors: {
+          "not-a-draft": "Tej wersji nie można już zmienić",
+          "amount-too-large": "Kwota jest za duża. Sprawdź cenę i ilość",
+        },
+      },
+    ],
+  ])("are those of the spec in %s", (locale, texts) => {
+    expect(readMessages(locale)).toMatchObject(texts);
+  });
+});

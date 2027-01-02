@@ -17,12 +17,17 @@ import { personScope } from "../person-scope";
 
 export async function searchPeopleQuery(
   search: string | undefined,
+  companyId?: string,
 ): Promise<OptionPage> {
   const context = await requirePermission("contacts.view");
+  const { organizationId } = context;
   const people = await prisma.person.findMany({
     where: personScope.where(context, {
       ...(search === undefined ? {} : personSearchWhere(search)),
-      organizationId: context.organizationId,
+      ...(companyId === undefined
+        ? {}
+        : { companies: { some: { organizationId, companyId } } }),
+      organizationId,
       archivedAt: null,
     }),
     select: { ...PERSON_FIELDS, id: true },

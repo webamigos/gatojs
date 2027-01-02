@@ -1,0 +1,156 @@
+model Quote {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  number           String
+  companyId        String    @map("company_id") @db.Uuid
+  personId         String?   @map("person_id") @db.Uuid
+  ownerId          String?   @map("owner_id") @db.Uuid
+  currency         String
+  currentVersionId String?   @unique @map("current_version_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  archivedAt       DateTime? @map("archived_at") @db.Timestamptz
+  archivedById     String?   @map("archived_by_id") @db.Uuid
+
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  person         Person?        @relation(fields: [personId], references: [id], onDelete: Restrict)
+  owner          User?          @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  currentVersion QuoteVersion?  @relation("CurrentQuoteVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  versions       QuoteVersion[] @relation("QuoteVersions")
+  answers        QuoteAnswer[]
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@unique([organizationId, number])
+  @@index([organizationId, companyId])
+  @@index([organizationId, ownerId])
+  @@index([companyId])
+  @@index([personId])
+  @@index([ownerId])
+  @@map("quotes")
+}
+
+model QuoteVersion {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  quoteId         String    @map("quote_id") @db.Uuid
+  versionNumber   Int       @map("version_number")
+  status          String    @default("draft")
+  statusSince     DateTime  @default(now()) @map("status_since") @db.Timestamptz
+  validUntil      DateTime  @map("valid_until") @db.Date
+  introduction    String?
+  terms           String?
+  internalNote    String?   @map("internal_note")
+  net             Decimal   @db.Decimal(19, 4)
+  tax             Decimal   @db.Decimal(19, 4)
+  gross           Decimal   @db.Decimal(19, 4)
+  approvalReasons String[]  @default([]) @map("approval_reasons")
+  createdById     String?   @map("created_by_id") @db.Uuid
+  submittedById   String?   @map("submitted_by_id") @db.Uuid
+  submittedAt     DateTime? @map("submitted_at") @db.Timestamptz
+  sentAt          DateTime? @map("sent_at") @db.Timestamptz
+  buyer           Json?
+  calculation     Int       @default(1)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote        Quote        @relation("QuoteVersions", fields: [quoteId], references: [id], onDelete: Cascade)
+  currentOf    Quote?       @relation("CurrentQuoteVersion")
+  createdBy    User?        @relation("QuoteVersionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  submittedBy  User?        @relation("QuoteVersionSubmitter", fields: [submittedById], references: [id], onDelete: SetNull)
+  items        QuoteItem[]
+  answer       QuoteAnswer?
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@unique([quoteId, versionNumber])
+  @@index([organizationId, status, validUntil])
+  @@index([createdById])
+  @@index([submittedById])
+  @@map("quote_versions")
+}
+
+model QuoteItem {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  versionId       String   @map("version_id") @db.Uuid
+  position        Int
+  variantId       String?  @map("variant_id") @db.Uuid
+  code            String?
+  name            String
+  description     String?
+  unitName        String   @map("unit_name")
+  quantityDigits  Int      @map("quantity_digits")
+  quantity        Decimal  @db.Decimal(12, 3)
+  listPrice       Decimal? @map("list_price") @db.Decimal(19, 4)
+  priceListName   String?  @map("price_list_name")
+  unitPrice       Decimal  @map("unit_price") @db.Decimal(19, 4)
+  discountPercent Decimal  @map("discount_percent") @db.Decimal(5, 2)
+  net             Decimal  @db.Decimal(19, 4)
+  taxRateId       String   @map("tax_rate_id") @db.Uuid
+  taxRateName     String   @map("tax_rate_name")
+  taxPercent      Decimal  @map("tax_percent") @db.Decimal(5, 2)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  version      QuoteVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  taxRate      TaxRate         @relation(fields: [taxRateId], references: [id], onDelete: Restrict)
+
+  @@unique([versionId, position])
+  @@index([organizationId])
+  @@index([variantId])
+  @@index([taxRateId])
+  @@map("quote_items")
+}
+
+model QuoteAnswer {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  quoteId         String   @map("quote_id") @db.Uuid
+  versionId       String   @unique @map("version_id") @db.Uuid
+  acceptedQuoteId String?  @unique @map("accepted_quote_id") @db.Uuid
+  answer          String
+  firstName       String?  @map("first_name")
+  lastName        String?  @map("last_name")
+  email           String?
+  consentText     String?  @map("consent_text")
+  comment         String?
+  answeredAt      DateTime @map("answered_at") @db.Timestamptz
+  channel         String
+  shareLinkId     String?  @map("share_link_id") @db.Uuid
+  recordedById    String?  @map("recorded_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quote        Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  version      QuoteVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  recordedBy   User?        @relation("QuoteAnswerRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([quoteId])
+  @@index([recordedById])
+  @@map("quote_answers")
+}
+
+model QuoteSettings {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  organizationId     String   @unique @map("organization_id") @db.Uuid
+  approvalsOn        Boolean  @default(true) @map("approvals_on")
+  maxDiscountPercent Decimal  @default(0) @map("max_discount_percent") @db.Decimal(5, 2)
+  validForDays       Int      @default(30) @map("valid_for_days")
+  linkDaysAfterEnd   Int      @default(90) @map("link_days_after_end")
+  consentText        Json     @default("{}") @map("consent_text")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("quote_settings")
+}

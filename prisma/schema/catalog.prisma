@@ -33,6 +33,7 @@ model TaxRate {
   settings     CatalogSettings[]
 
   // gato:relations:start
+  quoteItems QuoteItem[]
   // gato:relations:end
 
   @@index([organizationId])
@@ -104,6 +105,7 @@ model ProductVariant {
   cost         VariantCost?
 
   // gato:relations:start
+  quoteItems QuoteItem[]
   // gato:relations:end
 
   @@unique([organizationId, codeKey])

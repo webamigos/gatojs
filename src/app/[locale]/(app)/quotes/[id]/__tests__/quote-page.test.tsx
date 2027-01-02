@@ -1,0 +1,210 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next-intl/server", async () => ({
+  ...(await import("../../__tests__/quotes-pages-fixture")).pageIntl,
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/env", () => ({ env: { MULTI_ORG: true } }));
+vi.mock("@/gato.config", async () => ({
+  ...(await import("../../__tests__/quotes-pages-fixture")).config,
+}));
+vi.mock("@/modules.data.generated", async () => ({
+  ...(await import("../../__tests__/quotes-pages-fixture")).registry,
+}));
+vi.mock("@/shared/lib/auth/require-module-access", async () => ({
+  ...(await import("../../__tests__/quotes-pages-fixture")).session,
+}));
+vi.mock(
+  "@/features/quotes/services/queries/get-quote-query",
+  async () =>
+    (await import("../../__tests__/quotes-pages-fixture")).queryFiles.quote,
+);
+vi.mock("sonner", async () => ({
+  toast: (
+    await import("@/features/quotes/components/__tests__/quotes-ui-fixture")
+  ).toast,
+}));
+vi.mock(
+  "@/i18n/routing",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .routing,
+);
+vi.mock(
+  "@/features/quotes/services/commands/archive-quote-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.archiveQuote,
+);
+vi.mock(
+  "@/features/quotes/services/commands/restore-quote-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.restoreQuote,
+);
+
+import { DRAFT } from "@/features/quotes/components/__tests__/quote-data";
+import {
+  commands,
+  prepareBrowser,
+  QUOTE_ID,
+  type Locale,
+} from "@/features/quotes/components/__tests__/quotes-ui-fixture";
+import type { QuoteStatus } from "@/features/quotes/contracts/quote-status";
+import { answerQuestion } from "@/test/confirm-dialog";
+import {
+  NOT_FOUND,
+  queries,
+  readQueries,
+  resetPages,
+  showPage,
+  signInAs,
+  signOut,
+} from "../../__tests__/quotes-pages-fixture";
+import QuotePage from "../page";
+
+const ARCHIVED = { ...DRAFT, archivedAt: new Date("2027-03-01T03:30:00.000Z") };
+
+const page = (locale: Locale = "en") =>
+  QuotePage({ params: Promise.resolve({ locale, id: QUOTE_ID }) });
+
+function inStatus(status: QuoteStatus) {
+  return { ...DRAFT, current: { ...DRAFT.current, status } };
+}
+
+function offered(): string[] {
+  return ["Change", "Archive: Q/1/2027", "Restore: Q/1/2027"].filter(
+    (name) =>
+      screen.queryByRole("link", { name }) !== null ||
+      screen.queryByRole("button", { name }) !== null,
+  );
+}
+
+beforeAll(prepareBrowser);
+
+beforeEach(resetPages);
+
+describe("/quotes/<id>", () => {
+  it.each([
+    ["en", /^Quote Q\/1\/2027\s*Draft$/, "Quotes", "Change"],
+    ["pl", /^Oferta Q\/1\/2027\s*Szkic$/, "Oferty", "Zmień"],
+  ] as const)(
+    "has the number and the status in its heading, a way back and a way to change it in %s",
+    async (locale, title, back, change) => {
+      showPage(await page(locale), locale);
+
+      expect(
+        screen.getByRole("heading", { level: 1, name: title }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: back })).toHaveAttribute(
+        "href",
+        "/quotes",
+      );
+      expect(screen.getByRole("link", { name: change })).toHaveAttribute(
+        "href",
+        "/quotes/0190a000-0000-7000-8000-000000000001/edit",
+      );
+      expect(queries.quote.mock.calls).toEqual([
+        ["0190a000-0000-7000-8000-000000000001"],
+      ]);
+    },
+  );
+
+  it("does not exist when the query finds no quote", async () => {
+    queries.quote.mockResolvedValue(null);
+
+    await expect(page()).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  it("does not exist for a person who may not see quotes", async () => {
+    signInAs("stranger");
+
+    await expect(page()).rejects.toMatchObject(NOT_FOUND);
+    expect(readQueries()).toEqual([]);
+  });
+
+  it("reads nothing for a visitor without a session", async () => {
+    signOut();
+
+    await expect(page()).rejects.toThrow("NEXT_REDIRECT /sign-in");
+    expect(readQueries()).toEqual([]);
+  });
+
+  it.each<[QuoteStatus, string[]]>([
+    ["draft", ["Change", "Archive: Q/1/2027"]],
+    ["pending_approval", []],
+    ["approved", []],
+    ["sent", []],
+    ["accepted", ["Archive: Q/1/2027"]],
+    ["rejected", ["Archive: Q/1/2027"]],
+    ["expired", ["Archive: Q/1/2027"]],
+    ["superseded", ["Archive: Q/1/2027"]],
+  ])("in the status %s offers %j", async (status, names) => {
+    signInAs("seller");
+    queries.quote.mockResolvedValue(inStatus(status));
+
+    showPage(await page());
+
+    expect(offered()).toEqual(names);
+  });
+
+  it.each(["reader", "manager"] as const)(
+    "has only the data for the %s, who may not edit",
+    async (person) => {
+      signInAs(person);
+
+      showPage(await page());
+
+      expect(screen.getByText("Copper cable")).toBeInTheDocument();
+      expect(offered()).toEqual([]);
+      expect(screen.queryByText(/^Archived on/)).toBeNull();
+    },
+  );
+
+  it("archives this quote after a question", async () => {
+    const user = userEvent.setup();
+    showPage(await page());
+
+    await user.click(screen.getByRole("button", { name: "Archive: Q/1/2027" }));
+    await answerQuestion("Archive this record?", "Archive");
+
+    await waitFor(() => expect(commands.archiveQuote).toHaveBeenCalledOnce());
+    expect(commands.archiveQuote.mock.calls[0]?.[0]).toEqual({
+      recordId: "0190a000-0000-7000-8000-000000000001",
+    });
+  });
+});
+
+describe("/quotes/<id> of an archived quote", () => {
+  beforeEach(() => {
+    queries.quote.mockResolvedValue(ARCHIVED);
+  });
+
+  it("has the day in the time zone of the organization, and can only be restored", async () => {
+    const user = userEvent.setup();
+    showPage(await page());
+    expect(screen.getByText(/^Archived on 2\/28\/27/)).toBeInTheDocument();
+    expect(offered()).toEqual(["Restore: Q/1/2027"]);
+
+    await user.click(screen.getByRole("button", { name: "Restore: Q/1/2027" }));
+
+    await waitFor(() => expect(commands.restoreQuote).toHaveBeenCalledOnce());
+    expect(commands.restoreQuote.mock.calls[0]?.[0]).toEqual({
+      recordId: "0190a000-0000-7000-8000-000000000001",
+    });
+  });
+
+  it("has no button for a person who may not edit", async () => {
+    signInAs("reader");
+
+    showPage(await page());
+
+    expect(screen.getByText(/^Archived on/)).toBeInTheDocument();
+    expect(offered()).toEqual([]);
+  });
+});

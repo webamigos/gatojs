@@ -24,10 +24,14 @@ vi.mock("@/i18n/routing", () => ({
 import {
   createWorld,
   SAVED_AT,
+  seedCompany,
   signInAs,
   type World,
 } from "@/features/contacts/__tests__/contacts-fixture";
-import { seedPerson } from "@/features/contacts/__tests__/people-fixture";
+import {
+  linkPerson,
+  seedPerson,
+} from "@/features/contacts/__tests__/people-fixture";
 import { prisma } from "@/shared/lib/prisma";
 import { scopesOf, seenQueries } from "@/test/integration/query-scopes";
 import { GET } from "../route";
@@ -101,6 +105,20 @@ describe("GET /api/contacts/people/options", () => {
       });
     },
   );
+
+  it("gives only the people of the company in the address", async () => {
+    await signInAs(world.olga, world.orgA);
+    const company = await seedCompany(world.orgA, "Northwind");
+    await linkPerson(world.orgA, company, anna);
+
+    expect(await (await get(`?companyId=${company}`)).json()).toEqual({
+      options: [{ value: anna, label: "Anna Nowak" }],
+      hasMore: false,
+    });
+    expect(await (await get(`?query=ewa&companyId=${company}`)).json()).toEqual(
+      { options: [], hasMore: false },
+    );
+  });
 
   it("does not take the organization from the address", async () => {
     await signInAs(world.olga, world.orgA);

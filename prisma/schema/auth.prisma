@@ -35,6 +35,10 @@ model User {
   oauthConsents OauthConsent[]
   mcpConnectSelections McpConnectSelection[]
   mcpGrantActivities McpGrantActivity[]
+  ownedQuotes Quote[]
+  createdQuoteVersions QuoteVersion[] @relation("QuoteVersionCreator")
+  submittedQuoteVersions QuoteVersion[] @relation("QuoteVersionSubmitter")
+  recordedQuoteAnswers QuoteAnswer[] @relation("QuoteAnswerRecorder")
   createdShareLinks ShareLink[] @relation("ShareLinkCreator")
   revokedShareLinks ShareLink[] @relation("ShareLinkRevoker")
   uploads Upload[]

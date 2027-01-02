@@ -542,6 +542,36 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "quotes",
+        [
+          { model: "Organization", field: "quotes Quote[]" },
+          { model: "Organization", field: "quoteVersions QuoteVersion[]" },
+          { model: "Organization", field: "quoteItems QuoteItem[]" },
+          { model: "Organization", field: "quoteAnswers QuoteAnswer[]" },
+          { model: "Organization", field: "quoteSettings QuoteSettings?" },
+          { model: "User", field: "ownedQuotes Quote[]" },
+          {
+            model: "User",
+            field:
+              'createdQuoteVersions QuoteVersion[] @relation("QuoteVersionCreator")',
+          },
+          {
+            model: "User",
+            field:
+              'submittedQuoteVersions QuoteVersion[] @relation("QuoteVersionSubmitter")',
+          },
+          {
+            model: "User",
+            field:
+              'recordedQuoteAnswers QuoteAnswer[] @relation("QuoteAnswerRecorder")',
+          },
+          { model: "Company", field: "quotes Quote[]" },
+          { model: "Person", field: "quotes Quote[]" },
+          { model: "ProductVariant", field: "quoteItems QuoteItem[]" },
+          { model: "TaxRate", field: "quoteItems QuoteItem[]" },
+        ],
+      ],
+      [
         "share-links",
         [
           {

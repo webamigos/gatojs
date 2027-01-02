@@ -38,6 +38,11 @@ model Organization {
   mcpConnectSelections McpConnectSelection[]
   mcpGrantActivities McpGrantActivity[]
   numberSequences NumberSequence[]
+  quotes Quote[]
+  quoteVersions QuoteVersion[]
+  quoteItems QuoteItem[]
+  quoteAnswers QuoteAnswer[]
+  quoteSettings QuoteSettings?
   shareLinks ShareLink[]
   shareLinkOpenings ShareLinkOpening[]
   uploads Upload[]

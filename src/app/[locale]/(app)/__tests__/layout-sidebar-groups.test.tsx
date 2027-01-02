@@ -64,6 +64,7 @@ vi.mock("@/gato.config", async () => ({
     await import("@/shared/components/__tests__/sidebar-groups-fixture")
   ).gatoConfig,
 }));
+vi.mock("@/server-registry.generated", () => ({ gatoConfig: {} }));
 vi.mock("@/nav-icons.generated", () => ({ navIcons: {} }));
 
 import {

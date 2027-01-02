@@ -1,0 +1,68 @@
+{
+  "stability": "experimental",
+  "description": "Quotes for companies with items from the catalog, discounts and sums counted by the server",
+  "nav": {
+    "quotes.quotes": {
+      "stability": "experimental",
+      "description": "Quotes link in the sidebar"
+    }
+  },
+  "permissions": {
+    "quotes.view": {
+      "stability": "experimental",
+      "description": "See quotes"
+    },
+    "quotes.edit": {
+      "stability": "experimental",
+      "description": "Write, change and archive quotes"
+    },
+    "quotes.manage": {
+      "stability": "experimental",
+      "description": "Change the settings of quotes"
+    }
+  },
+  "events": {
+    "quotes.created": {
+      "stability": "experimental",
+      "description": "A quote was made, with its number and the ids of the quote and its first version"
+    },
+    "quotes.draft-updated": {
+      "stability": "experimental",
+      "description": "A draft was saved again, without its amounts"
+    },
+    "quotes.archived": {
+      "stability": "experimental",
+      "description": "A quote was archived"
+    },
+    "quotes.restored": {
+      "stability": "experimental",
+      "description": "A quote was restored from the archive"
+    },
+    "quotes.settings-changed": {
+      "stability": "experimental",
+      "description": "The settings of quotes were changed, with the names of the changed fields"
+    }
+  },
+  "commands": {
+    "quotes.create-quote": {
+      "stability": "experimental",
+      "description": "Make a quote with its first version as a draft"
+    },
+    "quotes.update-draft": {
+      "stability": "experimental",
+      "description": "Replace a draft that nobody changed in the meantime"
+    },
+    "quotes.archive-quote": {
+      "stability": "experimental",
+      "description": "Archive a quote that waits for nobody"
+    },
+    "quotes.restore-quote": {
+      "stability": "experimental",
+      "description": "Restore a quote from the archive"
+    },
+    "quotes.update-settings": {
+      "stability": "experimental",
+      "description": "Change approvals, the discount limit, the days and the text of the consent"
+    }
+  }
+}
