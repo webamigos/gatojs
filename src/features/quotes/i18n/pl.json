@@ -194,6 +194,25 @@
   "record-save": "Zapisz odpowiedź",
   "answer-recorded": "Odpowiedź zapisana",
   "invalid-answer-day": "Wybierz dzień od wysłania oferty do dzisiaj",
+  "emails": {
+    "quote-answered": {
+      "subject-accepted": "Oferta {number} została zaakceptowana",
+      "subject-rejected": "Oferta {number} została odrzucona",
+      "cta": "Otwórz ofertę"
+    }
+  },
+  "audit-version-created": "Dodano nową wersję oferty",
+  "transition-supersede": "Zastąpiona nowszą wersją",
+  "transition-expire": "Wygasła po terminie ważności",
+  "section-versions": "Wersje",
+  "version-number": "Wersja {version}",
+  "version-valid-until": "Ważna do {date}",
+  "version-new": "Przygotuj nową wersję",
+  "version-created": "Nowa wersja zapisana jako szkic",
+  "item-price-before": "Cena w wersji {version}: {price}",
+  "item-name-before": "Nazwa w wersji {version}: {name}",
+  "item-tax-before": "Podatek w wersji {version}: {rate}",
+  "person-lost": "Odbiorca poprzedniej wersji nie jest już dostępny. Wybierz inną osobę.",
   "errors": {
     "save-failed": "Nie udało się zapisać oferty. Spróbuj ponownie",
     "not-a-draft": "Tej wersji nie można już zmienić",
@@ -214,13 +233,7 @@
     "expired": "Termin ważności oferty minął. Poproś o nową",
     "link-closed": "Ten link nie działa. Poproś osobę, która go wysłała, o nowy",
     "too-many-attempts": "Za dużo prób. Spróbuj ponownie za minutę",
-    "answer-not-saved": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie"
-  },
-  "emails": {
-    "quote-answered": {
-      "subject-accepted": "Oferta {number} została zaakceptowana",
-      "subject-rejected": "Oferta {number} została odrzucona",
-      "cta": "Otwórz ofertę"
-    }
+    "answer-not-saved": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie",
+    "version-in-work": "Ta oferta ma już wersję w przygotowaniu"
   }
 }
