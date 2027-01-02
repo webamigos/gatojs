@@ -1,14 +1,22 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { ApprovalCard } from "@/features/quotes/components/approval-card";
 import { ArchivedNotice } from "@/features/quotes/components/archived-notice";
 import { BackToQuotes } from "@/features/quotes/components/back-to-quotes";
+import { MarginsCard } from "@/features/quotes/components/margins-card";
 import { QuoteDetailsView } from "@/features/quotes/components/quote-details";
+import { SectionCard } from "@/features/quotes/components/section-card";
 import { StatusBadge } from "@/features/quotes/components/status-badge";
+import { StatusMenu } from "@/features/quotes/components/status-menu";
 import { isOpen } from "@/features/quotes/contracts/quote-status";
+import { quoteWorkflow } from "@/features/quotes/quote-workflow";
 import { archiveQuoteCommand } from "@/features/quotes/services/commands/archive-quote-command";
 import { restoreQuoteCommand } from "@/features/quotes/services/commands/restore-quote-command";
+import { getMarginsQuery } from "@/features/quotes/services/queries/get-margins-query";
 import { getQuoteQuery } from "@/features/quotes/services/queries/get-quote-query";
+import { getStatusChangesQuery } from "@/features/quotes/services/queries/get-status-changes-query";
+import { StatusHistory } from "@/features/workflows/components/status-history";
 import { Link } from "@/i18n/routing";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
 import { RestoreButton } from "@/shared/components/archive/restore-button";
@@ -25,15 +33,20 @@ export default async function QuotePage({ params }: QuotePageProps) {
   const { locale, id } = await params;
   setRequestLocale(locale);
   const context = await requirePermission("quotes.view");
-  const [t, quote] = await Promise.all([
+  const [t, quote, transitions, margins] = await Promise.all([
     getTranslations("quotes"),
     getQuoteQuery(id),
+    getStatusChangesQuery(id),
+    can(context, "catalog.view-costs") ? getMarginsQuery(id) : null,
   ]);
   if (quote === null) {
     notFound();
   }
   const { number, archivedAt, current } = quote;
   const canEdit = can(context, "quotes.edit");
+  const isApprovalShown =
+    current.approvalReasons.length > 0 &&
+    (current.status === "draft" || current.status === "pending_approval");
   const isActive = canEdit && archivedAt === null;
 
   return (
@@ -49,6 +62,7 @@ export default async function QuotePage({ params }: QuotePageProps) {
           }
           actions={
             <>
+              <StatusMenu quote={quote} transitions={transitions} />
               {isActive && current.status === "draft" && (
                 <Link
                   href={`/quotes/${id}/edit`}
@@ -83,7 +97,18 @@ export default async function QuotePage({ params }: QuotePageProps) {
           })}
         />
       )}
+      {isApprovalShown && <ApprovalCard reasons={current.approvalReasons} />}
       <QuoteDetailsView quote={quote} />
+      {margins !== null && (
+        <MarginsCard
+          items={current.items}
+          margins={margins}
+          currency={quote.currency}
+        />
+      )}
+      <SectionCard title={t("section-history")}>
+        <StatusHistory workflow={quoteWorkflow} recordId={current.id} />
+      </SectionCard>
     </div>
   );
 }

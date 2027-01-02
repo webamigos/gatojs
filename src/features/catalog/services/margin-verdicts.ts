@@ -10,7 +10,7 @@ import { readSettings } from "./settings";
 
 const NEVER_BELOW_THE_COST = "0";
 
-interface MarginFacts {
+export interface MarginLine {
   net: string;
   quantity: string;
   cost: string;
@@ -24,7 +24,7 @@ export function marginVerdict({
   quantity,
   cost,
   minimum,
-}: MarginFacts): MarginVerdict {
+}: MarginLine): MarginVerdict {
   const left = subtractDecimals(net, multiplyDecimals(cost, quantity));
   const isFree = compareDecimals(net, "0") === 0;
   const isEnough =
@@ -35,11 +35,11 @@ export function marginVerdict({
   return isEnough ? "ok" : "below-minimum";
 }
 
-export async function marginVerdicts(
+export async function marginLines(
   db: CatalogClient,
   context: CatalogContext,
   { currency, lines }: MarginRequest,
-): Promise<MarginVerdict[]> {
+): Promise<(MarginLine | null)[]> {
   const settings = await readSettings(db, context);
   const costs = await costsForVerdicts(
     db,
@@ -49,9 +49,9 @@ export async function marginVerdicts(
   return lines.map(({ variantId, net, quantity }) => {
     const found = variantId === null ? undefined : costs.get(variantId);
     if (found === undefined || settings.currency !== currency) {
-      return "unknown";
+      return null;
     }
-    return marginVerdict({
+    return {
       net,
       quantity,
       cost: found.cost,
@@ -59,6 +59,15 @@ export async function marginVerdicts(
         found.minMarginPercent ??
         settings.defaultMinMarginPercent ??
         NEVER_BELOW_THE_COST,
-    });
+    };
   });
+}
+
+export async function marginVerdicts(
+  db: CatalogClient,
+  context: CatalogContext,
+  request: MarginRequest,
+): Promise<MarginVerdict[]> {
+  const lines = await marginLines(db, context, request);
+  return lines.map((line) => (line === null ? "unknown" : marginVerdict(line)));
 }

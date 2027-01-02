@@ -188,7 +188,7 @@ describe.each([
       ["query", QUERIES, refusedQueries],
       ["route", ROUTE_CALLS, []],
       ["page", PAGE_CALLS, refusedPages],
-      ["function for other modules", API, ["readCosts"]],
+      ["function for other modules", API, ["marginFacts", "readCosts"]],
     ] as [string, Record<string, Case>, string[]][])(
       "finds no cost and no lowest margin in any %s",
       async (_name, cases, refused) => {

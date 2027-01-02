@@ -1,4 +1,5 @@
 import type { SelectOption } from "@/shared/lib/options/select-option";
+import type { ApprovalReason } from "./approval-reason";
 import type { QuoteStatus } from "./quote-status";
 
 export interface NamedRecord {
@@ -59,6 +60,7 @@ export interface QuoteVersionDetails extends QuoteSums {
   introduction: string | null;
   terms: string | null;
   internalNote: string | null;
+  approvalReasons: ApprovalReason[];
   items: QuoteItemView[];
   rates: NamedRateTotal[];
 }

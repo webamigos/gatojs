@@ -2,6 +2,8 @@ import { createTranslator } from "next-intl";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
+import type { MarginFacts } from "@/features/catalog/api";
+import catalogModule from "@/features/catalog/module";
 import {
   CHOICES,
   DRAFT,
@@ -20,6 +22,7 @@ import type {
   QuoteSettingsView,
 } from "@/features/quotes/contracts/quote.types";
 import quotesModule from "@/features/quotes/module";
+import type { TransitionView } from "@/features/workflows/contracts/status-view.types";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { SelectOption } from "@/shared/lib/options/select-option";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -44,6 +47,7 @@ export const pageIntl = {
 // WHY: every member may see and edit quotes by default, so a project that narrows it is needed here.
 export const registry = {
   modules: [
+    catalogModule,
     {
       ...quotesModule,
       permissions: {
@@ -74,6 +78,11 @@ export const config = {
         permissions: ["quotes.view", "quotes.edit"],
         label: { en: "Seller" },
       },
+      head: {
+        base: "member",
+        permissions: ["quotes.view", "catalog.view-costs"],
+        label: { en: "Head of sales" },
+      },
       manager: {
         base: "member",
         permissions: ["quotes.view", "quotes.manage"],
@@ -88,6 +97,7 @@ const PEOPLE = {
   stranger: { orgRole: "member", memberRole: "member" },
   reader: { orgRole: "member", memberRole: "reader" },
   seller: { orgRole: "member", memberRole: "seller" },
+  head: { orgRole: "member", memberRole: "head" },
   manager: { orgRole: "member", memberRole: "manager" },
 } as const;
 
@@ -100,6 +110,9 @@ export const session = {
 export const queries = {
   quotes: vi.fn<(input: unknown) => Promise<PaginatedResult<QuoteRow>>>(),
   quote: vi.fn<(id: string) => Promise<QuoteDetails | null>>(),
+  changes: vi.fn<(id: string) => Promise<TransitionView[]>>(),
+  margins:
+    vi.fn<(id: string) => Promise<ReadonlyMap<string, MarginFacts | null>>>(),
   settings: vi.fn<() => Promise<QuoteSettingsView>>(),
   choices: vi.fn<() => Promise<FormChoices>>(),
   salespeople: vi.fn<() => Promise<SelectOption[]>>(),
@@ -109,6 +122,8 @@ export const queries = {
 export const queryFiles = {
   quotes: { listQuotesQuery: queries.quotes },
   quote: { getQuoteQuery: queries.quote },
+  changes: { getStatusChangesQuery: queries.changes },
+  margins: { getMarginsQuery: queries.margins },
   settings: { getSettingsQuery: queries.settings },
   choices: { getFormChoicesQuery: queries.choices },
   salespeople: { listSalespeopleQuery: queries.salespeople },
@@ -160,6 +175,8 @@ export function resetPages(): void {
     pageSize: 50,
   });
   queries.quote.mockReset().mockResolvedValue(DRAFT);
+  queries.changes.mockReset().mockResolvedValue([]);
+  queries.margins.mockReset().mockResolvedValue(new Map());
   queries.settings.mockReset().mockResolvedValue({
     version: "2027-03-01T10:00:00.123Z",
     approvalsOn: true,

@@ -20,3 +20,9 @@ export interface MarginRequest {
 }
 
 export type MarginVerdict = "ok" | "below-minimum" | "unknown";
+
+export interface MarginFacts {
+  cost: string;
+  marginPercent: string | null;
+  minMarginPercent: string;
+}

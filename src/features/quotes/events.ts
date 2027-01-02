@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { statusTransitionEvent } from "@/features/workflows/contracts/transition.schemas";
 import { archiveEvent } from "@/shared/lib/archive/archive.schemas";
 import { defineEvents } from "@/shared/lib/events";
 
@@ -12,6 +13,12 @@ const quoteVersion = z.object({
 export const events = defineEvents({
   "quotes.created": quoteVersion,
   "quotes.draft-updated": quoteVersion,
+  // WHY: optional, because the engine of workflows knows only the fields of a transition.
+  "quotes.status-changed": statusTransitionEvent.extend(
+    quoteVersion
+      .pick({ quoteId: true, number: true, versionNumber: true })
+      .partial().shape,
+  ),
   "quotes.archived": archiveEvent,
   "quotes.restored": archiveEvent,
   "quotes.settings-changed": z.object({ changedFields: z.array(z.string()) }),

@@ -334,6 +334,22 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       variants: [{ variantId: ID, cost: "1.5" }],
     },
   },
+  "quotes.change-status": {
+    input: {
+      recordId: UPPER_ID,
+      transition: "return",
+      from: "pending_approval",
+      reason: " Too much ",
+      version: "2027-03-01T10:00:00.000Z",
+    },
+    output: {
+      recordId: ID,
+      transition: "return",
+      from: "pending_approval",
+      reason: "Too much",
+      version: "2027-03-01T10:00:00.000Z",
+    },
+  },
   "quotes.create-quote": {
     input: {
       companyId: UPPER_ID,

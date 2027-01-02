@@ -927,10 +927,10 @@
       "files": {}
     },
     "quotes": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": {
         "name": "quotes",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
         "requires": [
           "contacts",

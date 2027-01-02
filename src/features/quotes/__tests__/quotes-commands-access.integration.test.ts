@@ -24,6 +24,7 @@ vi.mock(
 
 import { prisma } from "@/shared/lib/prisma";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
+import { changeStatusCommand } from "../services/commands/change-status-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
@@ -62,6 +63,7 @@ let foreign: Quotes;
 interface Quotes {
   draft: { id: string; versionId: string };
   archived: string;
+  submittable: string;
 }
 
 async function seedQuotes(
@@ -75,6 +77,12 @@ async function seedQuotes(
         quote: { archivedAt: SAVED_AT },
       })
     ).id,
+    submittable: (
+      await seedQuote(organizationId, records, "Q/3/2026", {
+        version: { net: "70", tax: "0", gross: "70" },
+        items: [{ taxRateName: "Exempt", taxPercent: "0" }],
+      })
+    ).versionId,
   };
 }
 
@@ -88,6 +96,16 @@ const commands: [string, Command, () => object][] = [
     () => ({
       ...quoteInput(world.own),
       versionId: own.draft.versionId,
+      version: SAVED_VERSION,
+    }),
+  ],
+  [
+    "changeStatus",
+    changeStatusCommand,
+    () => ({
+      recordId: own.submittable,
+      transition: "submit",
+      from: "draft",
       version: SAVED_VERSION,
     }),
   ],
@@ -236,6 +254,16 @@ describe("a quote of another organization", () => {
         updateDraftCommand({
           ...quoteInput(world.own),
           versionId: foreign.draft.versionId,
+          version: SAVED_VERSION,
+        }),
+    ],
+    [
+      "changeStatus",
+      () =>
+        changeStatusCommand({
+          recordId: foreign.submittable,
+          transition: "submit",
+          from: "draft",
           version: SAVED_VERSION,
         }),
     ],

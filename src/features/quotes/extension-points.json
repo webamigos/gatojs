@@ -16,6 +16,10 @@
       "stability": "experimental",
       "description": "Write, change and archive quotes"
     },
+    "quotes.approve": {
+      "stability": "experimental",
+      "description": "Approve a quote that needs it, or return it to its author"
+    },
     "quotes.manage": {
       "stability": "experimental",
       "description": "Change the settings of quotes"
@@ -29,6 +33,10 @@
     "quotes.draft-updated": {
       "stability": "experimental",
       "description": "A draft was saved again, without its amounts"
+    },
+    "quotes.status-changed": {
+      "stability": "experimental",
+      "description": "The status of a version changed, with the ids and both statuses"
     },
     "quotes.archived": {
       "stability": "experimental",
@@ -51,6 +59,10 @@
     "quotes.update-draft": {
       "stability": "experimental",
       "description": "Replace a draft that nobody changed in the meantime"
+    },
+    "quotes.change-status": {
+      "stability": "experimental",
+      "description": "Confirm, submit, approve, return, withdraw or reopen a version"
     },
     "quotes.archive-quote": {
       "stability": "experimental",

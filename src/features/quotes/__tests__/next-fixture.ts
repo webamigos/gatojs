@@ -3,6 +3,7 @@ import coreMessages from "@/app/messages/en.json";
 import catalogMessages from "@/features/catalog/i18n/en.json";
 import contactsMessages from "@/features/contacts/i18n/en.json";
 import numberingMessages from "@/features/numbering/i18n/en.json";
+import workflowsMessages from "@/features/workflows/i18n/en.json";
 import quotesMessages from "../i18n/en.json";
 
 const messages = {
@@ -11,6 +12,7 @@ const messages = {
   contacts: contactsMessages,
   numbering: numberingMessages,
   quotes: quotesMessages,
+  workflows: workflowsMessages,
 };
 
 export const englishIntl = {
@@ -24,4 +26,7 @@ export const englishIntl = {
     }),
 };
 
-export { routingThatRedirects } from "@/features/catalog/__tests__/next-fixture";
+export {
+  routingThatRedirects,
+  routingWithLinks,
+} from "@/features/catalog/__tests__/next-fixture";

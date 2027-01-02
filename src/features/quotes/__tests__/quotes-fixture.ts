@@ -227,9 +227,14 @@ export async function seedVersion(
   items: ItemFields[] = [{}],
 ): Promise<string> {
   const { id } = await withoutTenantScope("test seed", async () => {
+    const { number } = await prisma.quote.findFirstOrThrow({
+      where: { id: quoteId, archivedAt: anyArchiveState },
+      select: { number: true },
+    });
     const version = await prisma.quoteVersion.create({
       data: {
         ...SAVED,
+        quoteNumber: number,
         versionNumber: 1,
         net: "70",
         tax: "16.1",
@@ -402,6 +407,7 @@ export function recordQuoteTraces(): void {
     value: {
       "quotes.created": recorderOf("created"),
       "quotes.draft-updated": recorderOf("draft-updated"),
+      "quotes.status-changed": recorderOf("status-changed"),
       "quotes.archived": recorderOf("archived"),
       "quotes.restored": recorderOf("restored"),
       "quotes.settings-changed": recorderOf("settings-changed"),
@@ -436,6 +442,26 @@ export async function refuseQuoteWrites(
   for (const table of tables) {
     await prisma.$executeRawUnsafe(
       `CREATE TRIGGER refuse_quotes_write BEFORE INSERT OR UPDATE ON ${table}
+       FOR EACH ROW EXECUTE FUNCTION refuse_quotes_write()`,
+    );
+  }
+}
+
+export async function refuseQuoteCommits(): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `CREATE OR REPLACE FUNCTION refuse_quotes_write() RETURNS trigger LANGUAGE plpgsql AS
+     $$ BEGIN RAISE EXCEPTION 'the test refuses this commit'; END $$`,
+  );
+  for (const table of [
+    "quotes",
+    "quote_versions",
+    "quote_items",
+    "quote_settings",
+  ]) {
+    await prisma.$executeRawUnsafe(
+      `CREATE CONSTRAINT TRIGGER refuse_quotes_write
+       AFTER INSERT OR UPDATE OR DELETE ON ${table}
+       DEFERRABLE INITIALLY DEFERRED
        FOR EACH ROW EXECUTE FUNCTION refuse_quotes_write()`,
     );
   }

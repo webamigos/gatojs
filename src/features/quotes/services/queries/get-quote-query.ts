@@ -8,6 +8,7 @@ import { recordVersion } from "@/shared/lib/commands/record-version";
 import { isId } from "@/shared/lib/ids";
 import { prisma } from "@/shared/lib/prisma";
 import { dateColumnToDay } from "@/shared/lib/timezone";
+import { approvalReasonSchema } from "../../contracts/approval-reason";
 import { statusSchema } from "../../contracts/quote-status";
 import type {
   QuoteDetails,
@@ -47,6 +48,7 @@ function versionSelect(organizationId: string) {
     introduction: true,
     terms: true,
     internalNote: true,
+    approvalReasons: true,
     net: true,
     tax: true,
     gross: true,
@@ -71,6 +73,7 @@ function toVersion(
     tax,
     gross,
     items,
+    approvalReasons,
     ...rest
   }: VersionRow,
   currency: string,
@@ -88,6 +91,9 @@ function toVersion(
     ...rest,
     version: recordVersion(updatedAt),
     status: statusSchema.parse(status),
+    approvalReasons: approvalReasons.map((reason) =>
+      approvalReasonSchema.parse(reason),
+    ),
     validUntil: dateColumnToDay(validUntil),
     net: net.toFixed(),
     tax: tax.toFixed(),
