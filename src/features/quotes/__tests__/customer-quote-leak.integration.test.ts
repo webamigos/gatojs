@@ -107,6 +107,13 @@ describe("the search for a secret", () => {
   });
 });
 
+function withoutIds(text: string): string {
+  return text.replaceAll(
+    /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/g,
+    "",
+  );
+}
+
 describe("the page for the customer", () => {
   it.each(["sent", "accepted", "rejected", "expired", "superseded"])(
     "has no secret of the company in its data, its properties and its HTML: %s",
@@ -139,7 +146,7 @@ describe("the page for the customer", () => {
       wholeText(page).replaceAll(token, ""),
       textOf(htmlOf(page)),
     ]) {
-      expect(text).not.toMatch(
+      expect(withoutIds(text)).not.toMatch(
         /331|275|225|Q\/1|Northwind|Nowak|Org A|2027|GOODS|PLN/,
       );
     }
@@ -167,7 +174,7 @@ describe("the commands of sending", () => {
     for (const value of [answers, received, audits]) {
       expect(secretsOfCompany(wholeText(value))).toEqual([]);
     }
-    expect(wholeText([received, audits])).not.toMatch(
+    expect(withoutIds(wholeText([received, audits]))).not.toMatch(
       /Northwind|Nowak|PL5260001246|anna@|331/,
     );
   });
