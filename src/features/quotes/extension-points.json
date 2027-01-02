@@ -46,6 +46,14 @@
       "stability": "experimental",
       "description": "A version was sent, with its number and ids, and without the address of the link"
     },
+    "quotes.accepted": {
+      "stability": "experimental",
+      "description": "A version was accepted, with its number, ids, net, gross and currency, and without the person who answered"
+    },
+    "quotes.rejected": {
+      "stability": "experimental",
+      "description": "A version was rejected, with its number and ids, and without the comment"
+    },
     "quotes.archived": {
       "stability": "experimental",
       "description": "A quote was archived"
@@ -83,6 +91,10 @@
     "quotes.close-links": {
       "stability": "experimental",
       "description": "Close every link to a version"
+    },
+    "quotes.record-answer": {
+      "stability": "experimental",
+      "description": "Write down an answer that the customer gave by mail, by phone or on paper"
     },
     "quotes.archive-quote": {
       "stability": "experimental",

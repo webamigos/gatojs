@@ -20,6 +20,12 @@ export const events = defineEvents({
       .partial().shape,
   ),
   "quotes.sent": quoteVersion,
+  "quotes.accepted": quoteVersion.extend({
+    net: z.string(),
+    gross: z.string(),
+    currency: z.string(),
+  }),
+  "quotes.rejected": quoteVersion,
   "quotes.archived": archiveEvent,
   "quotes.restored": archiveEvent,
   "quotes.settings-changed": z.object({ changedFields: z.array(z.string()) }),

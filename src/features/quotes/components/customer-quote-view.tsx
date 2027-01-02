@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatCalendarDay } from "@/shared/lib/timezone";
 import type {
@@ -26,7 +27,10 @@ function StateNotice({ quote }: { quote: ShownQuote }) {
     rejected: t("customer-rejected"),
   };
   return (
-    <p className="rounded-lg border bg-muted p-4 text-sm font-medium">
+    <p
+      role="status"
+      className="rounded-lg border bg-muted p-4 text-sm font-medium"
+    >
       {texts[state]}
     </p>
   );
@@ -49,7 +53,13 @@ function Buyer({ buyer }: { buyer: ShownQuote["buyer"] }) {
   );
 }
 
-function OpenQuote({ quote }: { quote: ShownQuote }) {
+function OpenQuote({
+  quote,
+  answerForm,
+}: {
+  quote: ShownQuote;
+  answerForm: ReactNode;
+}) {
   const t = useTranslations("quotes");
   const locale = useLocale();
   const { number, versionNumber, sentOn, currency, introduction, terms } =
@@ -97,11 +107,20 @@ function OpenQuote({ quote }: { quote: ShownQuote }) {
           <p className="wrap-anywhere whitespace-pre-line">{terms}</p>
         </SectionCard>
       )}
+      {quote.state === "open" && answerForm}
     </div>
   );
 }
 
-export function CustomerQuoteView({ quote }: { quote: CustomerQuote }) {
+interface CustomerQuoteViewProps {
+  quote: CustomerQuote;
+  answerForm?: ReactNode;
+}
+
+export function CustomerQuoteView({
+  quote,
+  answerForm,
+}: CustomerQuoteViewProps) {
   const t = useTranslations("quotes");
   if (quote.state === "outdated") {
     return (
@@ -110,5 +129,5 @@ export function CustomerQuoteView({ quote }: { quote: CustomerQuote }) {
       </h1>
     );
   }
-  return <OpenQuote quote={quote} />;
+  return <OpenQuote quote={quote} answerForm={answerForm} />;
 }

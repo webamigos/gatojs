@@ -44,6 +44,7 @@ export default defineModule({
     "quotes.send",
     "quotes.create-link",
     "quotes.close-links",
+    "quotes.record-answer",
     "quotes.archive-quote",
     "quotes.restore-quote",
     "quotes.update-settings",
