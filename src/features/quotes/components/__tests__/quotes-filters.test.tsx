@@ -147,11 +147,11 @@ describe("the filters of the list of quotes", () => {
     expect(navigate.mock.calls).toEqual([["/quotes"]]);
   });
 
-  it("search by number or company and open the archive", async () => {
+  it("search by number or customer and open the archive", async () => {
     const user = openTable([FIRST]);
 
     await user.type(
-      screen.getByRole("searchbox", { name: "Search by number or company" }),
+      screen.getByRole("searchbox", { name: "Search by number or customer" }),
       "Q/1{Enter}",
     );
     expect(navigate.mock.calls).toEqual([["/quotes?search=Q%2F1"]]);
