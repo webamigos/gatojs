@@ -346,7 +346,7 @@ export async function setListPrice(
   );
 }
 
-async function storedEverything() {
+export async function storedEverything() {
   return {
     ...(await storedQuotes()),
     history: await withoutTenantScope("test assertion", () =>

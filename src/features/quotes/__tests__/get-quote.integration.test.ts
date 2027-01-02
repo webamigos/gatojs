@@ -20,6 +20,7 @@ import {
   createQuotesWorld,
   SAVED_AT,
   SAVED_VERSION,
+  seedPerson,
   seedQuote,
   seedVersion,
   signInAs,
@@ -169,6 +170,20 @@ describe("a quote", () => {
       person: null,
       owner: null,
       archivedAt: SAVED_AT,
+    });
+  });
+
+  it.each([
+    [{ firstName: "Anna" }, "Anna"],
+    [{ lastName: "Nowak" }, "Nowak"],
+  ])("shows a person with only %j as %j", async (fields, name) => {
+    const personId = await seedPerson(world.orgA, fields);
+    const { id } = await seedQuote(world.orgA, world.own, "Q/1/2027", {
+      quote: { personId },
+    });
+
+    expect(await getQuoteQuery(id)).toMatchObject({
+      person: { id: personId, name },
     });
   });
 

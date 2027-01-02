@@ -146,6 +146,40 @@ describe("the salespeople", () => {
   });
 });
 
+describe("the salespeople with the same name", () => {
+  const ZOE = "0190a000-0000-7000-8000-000000000001";
+  const FIRST_ADAM = "0190a000-0000-7000-8000-000000000002";
+  const SECOND_ADAM = "0190a000-0000-7000-8000-000000000003";
+
+  it("stand in one order, whoever joined first", async () => {
+    for (const [id, name] of [
+      [SECOND_ADAM, "adam"],
+      [ZOE, "zoe"],
+      [FIRST_ADAM, "adam"],
+    ] as const) {
+      await prisma.user.create({
+        data: { id, name, email: `${id}@example.com` },
+      });
+      await prisma.member.create({
+        data: {
+          organizationId: world.orgA,
+          userId: id,
+          role: "member",
+          createdAt: NOW,
+        },
+      });
+    }
+
+    expect(await listSalespeopleQuery()).toEqual([
+      { value: FIRST_ADAM, label: "adam" },
+      { value: SECOND_ADAM, label: "adam" },
+      { value: world.marek.id, label: "marek" },
+      { value: world.olga.id, label: "olga" },
+      { value: ZOE, label: "zoe" },
+    ]);
+  });
+});
+
 describe("the company chosen in a filter", () => {
   it("has its name, also from the archive", async () => {
     const option = { value: world.own.northwind, label: "Northwind" };

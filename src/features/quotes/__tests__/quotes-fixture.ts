@@ -447,6 +447,26 @@ export async function refuseQuoteWrites(
   }
 }
 
+export async function refuseQuoteCommits(): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `CREATE OR REPLACE FUNCTION refuse_quotes_write() RETURNS trigger LANGUAGE plpgsql AS
+     $$ BEGIN RAISE EXCEPTION 'the test refuses this commit'; END $$`,
+  );
+  for (const table of [
+    "quotes",
+    "quote_versions",
+    "quote_items",
+    "quote_settings",
+  ]) {
+    await prisma.$executeRawUnsafe(
+      `CREATE CONSTRAINT TRIGGER refuse_quotes_write
+       AFTER INSERT OR UPDATE OR DELETE ON ${table}
+       DEFERRABLE INITIALLY DEFERRED
+       FOR EACH ROW EXECUTE FUNCTION refuse_quotes_write()`,
+    );
+  }
+}
+
 export async function allowQuoteWrites(): Promise<void> {
   await prisma.$executeRawUnsafe(
     "DROP FUNCTION IF EXISTS refuse_quotes_write() CASCADE",

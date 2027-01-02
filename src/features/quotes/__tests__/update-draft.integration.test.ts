@@ -36,6 +36,7 @@ import {
   forgetQuoteTraces,
   INVALID_INPUT,
   leaveOrganization,
+  linkPerson,
   NEW_VERSION,
   NOT_A_DRAFT,
   NOT_FOUND,
@@ -378,6 +379,22 @@ describe("a draft whose people and company changed in the meantime", () => {
     );
   });
 
+  it.each([
+    ["an archived company", () => world.own.contoso],
+    ["a company of B", () => world.foreign.contoso],
+    ["an unknown company", () => UNKNOWN_ID],
+  ])(
+    "cannot move to %s, also with the person who was there",
+    async (_name, companyId) => {
+      await archiveCompany(world.own.contoso);
+
+      await expectNothingChanged(
+        () => save({ companyId: companyId() }),
+        COMPANY_NOT_FOUND,
+      );
+    },
+  );
+
   it("keeps a person who is no longer linked and a salesperson who left", async () => {
     await withoutTenantScope("test seed", () =>
       prisma.companyPerson.deleteMany({
@@ -398,6 +415,18 @@ describe("a draft whose people and company changed in the meantime", () => {
       () => save({ companyId: world.own.contoso }),
       PERSON_NOT_LINKED,
     );
+  });
+
+  it("keeps the person when the other company has the same one", async () => {
+    await linkPerson(world.orgA, world.own.contoso, world.own.anna);
+
+    expect(await save({ companyId: world.own.contoso })).toEqual({
+      success: true,
+    });
+    expect(await storedQuote(quote.id)).toMatchObject({
+      companyId: world.own.contoso,
+      personId: world.own.anna,
+    });
   });
 });
 
