@@ -150,6 +150,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `organizations.member-role-changed` | organizations | stable | The organization role of a member changed | yes |
 | `organizations.timezone-changed` | organizations | stable | The organization timezone changed; previous and timezone are the stored values, null meaning the app default | yes |
 | `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
+| `share-links.opened` | share-links | experimental | A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event |  |
 | `share-links.revoked` | share-links | experimental | A public address of a record was closed |  |
 | `uploads.created` | uploads | experimental | A file was stored for the organization |  |
 | `uploads.deleted` | uploads | stable | A file was deleted from the organization and its storage | yes |
@@ -224,6 +225,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |
 | `organizations.resend-invitation` | organizations | experimental | Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
+| `share-links.revoke` | share-links | experimental | Close one public address of a record |
 | `uploads.delete` | uploads | stable | Delete a file of the organization from the database and storage |
 | `users.ban` | users | stable | Suspend a user account for a preset time or indefinitely and end its sessions |
 | `users.invite` | users | stable | Invite a user by email to the organization with a role; the name limits are checked again after module hooks |

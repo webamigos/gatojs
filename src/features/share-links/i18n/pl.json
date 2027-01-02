@@ -1,7 +1,32 @@
 {
   "audit-created": "Utworzono link do rekordu",
   "audit-revoked": "Zamknięto link do rekordu",
+  "title": "Linki publiczne",
+  "none": "Nie ma jeszcze linku.",
+  "copy-now": "Skopiuj link teraz. Nie przechowujemy go, więc nie pokażemy go ponownie.",
+  "address": "Adres linku",
+  "copy": "Kopiuj",
+  "copied": "Link skopiowany",
+  "copy-failed": "Nie udało się skopiować. Zaznacz link i skopiuj go ręcznie.",
+  "made": "Utworzono {date}",
+  "made-by": "Utworzono {date}, {name}",
+  "works-until": "Działa do {date}",
+  "ended": "Wygasł {date}",
+  "closed-on": "Zamknięto {date}",
+  "not-opened": "Jeszcze nie otwarto",
+  "opened": "{count, plural, one {Otwarto raz, {date}} few {Otwarto # razy, ostatnio {date}} many {Otwarto # razy, ostatnio {date}} other {Otwarto # razy, ostatnio {date}}}",
+  "mail-note": "Program pocztowy może sam otworzyć link.",
+  "close": "Zamknij",
+  "close-of": "Zamknij link: {link}",
+  "close-title": "Zamknąć link?",
+  "close-description": "Nikt go już nie otworzy.",
+  "link-closed": "Link zamknięty",
+  "visitor-closed": "Ten link nie działa. Poproś osobę, która go wysłała, o nowy.",
+  "visitor-limited": "Za dużo prób. Spróbuj ponownie za minutę.",
+  "visitor-error": "Coś poszło nie tak. Spróbuj ponownie.",
+  "visitor-retry": "Spróbuj ponownie",
   "errors": {
-    "too-many": "Ten rekord ma już 10 działających linków. Najpierw zamknij jeden z nich"
+    "too-many": "Ten rekord ma już 10 działających linków. Najpierw zamknij jeden z nich",
+    "close-failed": "Nie udało się zamknąć linku. Spróbuj ponownie"
   }
 }
