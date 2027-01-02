@@ -95,6 +95,17 @@ function recipients(): string[] {
   return mails.sent.map(({ to }) => to);
 }
 
+function errorsInLog() {
+  return logs.records
+    .filter(({ level }) => level === "error")
+    .map(({ attributes }) => attributes);
+}
+
+// WHY: the mail of the core logs an error of its own, and that one does not know the inquiry.
+function errorsAboutInquiries() {
+  return errorsInLog().filter((attributes) => "inquiryId" in attributes);
+}
+
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   await createWorld();
@@ -150,6 +161,13 @@ describe("the confirmation for the sender", () => {
       expect(`${mail?.subject}${mail?.text}${mail?.html}`).not.toMatch(TYPED);
     },
   );
+
+  it("that was sent leaves no error in the log", async () => {
+    await submit();
+
+    expect(recipients()).toEqual(["anna@example.com"]);
+    expect(errorsInLog()).toEqual([]);
+  });
 
   it("is in the default language when the project has dropped the one of the form", async () => {
     await changeStoredForm(formId, { locale: "de", updatedAt: SAVED_AT });
@@ -297,12 +315,13 @@ describe("a confirmation that cannot be sent", () => {
 
     expect(recipients()).toEqual(["anna@example.com"]);
     const [inquiry] = await storedInquiries();
-    const errors = logs.records.filter(({ level }) => level === "error");
-    expect(
-      errors.map(({ attributes }) => Object.values(attributes ?? {})),
-    ).toContainEqual(
-      expect.arrayContaining([ORG_A, inquiry?.id, "mail.provider-failed"]),
-    );
+    expect(errorsAboutInquiries()).toEqual([
+      {
+        organizationId: ORG_A,
+        inquiryId: inquiry?.id,
+        code: "mail.provider-failed",
+      },
+    ]);
     expect(JSON.stringify(logs.records)).not.toMatch(TYPED);
   });
 
