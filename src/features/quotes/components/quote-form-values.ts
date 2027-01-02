@@ -1,3 +1,4 @@
+import type { BuyerKind } from "../contracts/buyer-kind";
 import {
   catalogItemSchema,
   quoteHeaderSchema,
@@ -25,6 +26,7 @@ export interface ItemFormValues {
 }
 
 export interface QuoteFormValues {
+  buyerKind: BuyerKind;
   companyId: string | null;
   personId: string | null;
   ownerId: string | null;
@@ -65,6 +67,7 @@ export function newQuoteValues({
   validUntil,
 }: FormChoices): QuoteFormValues {
   return {
+    buyerKind: "company",
     companyId: null,
     personId: null,
     ownerId,
@@ -85,7 +88,8 @@ export function savedQuoteValues({
   current,
 }: QuoteDetails): QuoteFormValues {
   return {
-    companyId: company.id,
+    buyerKind: company === null ? "person" : "company",
+    companyId: company?.id ?? null,
     personId: person?.id ?? null,
     ownerId: owner?.id ?? null,
     currency,
@@ -177,11 +181,13 @@ export function isPriceMissing(
 }
 
 export function wrongQuoteFields(
-  { items, ...header }: QuoteFormValues,
+  { items, buyerKind, ...header }: QuoteFormValues,
   known: readonly KnownItem[],
 ): Set<string> {
   const { error } = quoteHeaderSchema.safeParse(header);
+  const customer = buyerKind === "company" ? "companyId" : "personId";
   return new Set([
+    ...(header[customer] === null ? [customer] : []),
     ...(error?.issues ?? []).map(({ path }) => String(path[0])),
     ...items.flatMap((item, index) =>
       [

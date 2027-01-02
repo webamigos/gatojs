@@ -20,6 +20,7 @@ import type {
 import { itemsBefore } from "../items-before";
 import { namedTotals } from "../named-rates";
 import type { QuoteContext } from "../quote-client";
+import { nameOfPerson } from "../customer";
 import { quoteScope } from "../quote-scope";
 
 const SEES_PARTIES = "a person who sees a quote also sees for whom it is";
@@ -163,16 +164,6 @@ function toVersion(
   };
 }
 
-function nameOfPerson({
-  firstName,
-  lastName,
-}: {
-  firstName: string | null;
-  lastName: string | null;
-}): string {
-  return [firstName, lastName].filter(Boolean).join(" ");
-}
-
 export async function getQuoteQuery(
   id: string,
   versionNumber?: number,
@@ -259,7 +250,7 @@ export async function getQuoteQuery(
   }));
   return {
     ...rest,
-    company: {
+    company: company && {
       id: company.id,
       name: company.name,
       isArchived: company.archivedAt !== null,
