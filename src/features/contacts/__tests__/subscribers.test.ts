@@ -20,7 +20,7 @@ type Subscribers = Record<
   { id: string; run: (event: unknown) => Promise<void> }
 >;
 
-function companyEvent(name: string, payload: object) {
+function contactEvent(name: string, payload: object) {
   return Object.freeze({
     id: "0190a000-0000-7000-8000-0000000000e1",
     occurredAt: "2027-03-01T10:00:00.000Z",
@@ -36,7 +36,7 @@ function companyEvent(name: string, payload: object) {
 
 async function send(name: string, payload: object): Promise<void> {
   await (subscribers as unknown as Subscribers)[name]?.run(
-    companyEvent(name, payload),
+    contactEvent(name, payload),
   );
 }
 
@@ -44,7 +44,7 @@ beforeEach(() => {
   written.length = 0;
 });
 
-describe("the log of changes of companies", () => {
+describe("the log of changes of contacts", () => {
   it("has a fixed id for each subscriber, and none for the archive", () => {
     expect(subscribers).toEqual({
       "contacts.company-created": {
@@ -53,6 +53,34 @@ describe("the log of changes of companies", () => {
       },
       "contacts.company-updated": {
         id: "contacts.audit-company-updated",
+        run: expect.any(Function),
+      },
+      "contacts.person-created": {
+        id: "contacts.audit-person-created",
+        run: expect.any(Function),
+      },
+      "contacts.person-updated": {
+        id: "contacts.audit-person-updated",
+        run: expect.any(Function),
+      },
+      "contacts.person-linked": {
+        id: "contacts.audit-person-linked",
+        run: expect.any(Function),
+      },
+      "contacts.person-unlinked": {
+        id: "contacts.audit-person-unlinked",
+        run: expect.any(Function),
+      },
+      "contacts.person-erased": {
+        id: "contacts.audit-person-erased",
+        run: expect.any(Function),
+      },
+      "contacts.group-saved": {
+        id: "contacts.audit-group-saved",
+        run: expect.any(Function),
+      },
+      "contacts.group-deleted": {
+        id: "contacts.audit-group-deleted",
         run: expect.any(Function),
       },
     });
@@ -90,6 +118,69 @@ describe("the log of changes of companies", () => {
         entityType: "contacts.company",
         entityId: "company-1",
         newData: { changedFields: ["city", "email"] },
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      "contacts.person-created",
+      { personId: "person-1" },
+      { entityType: "contacts.person", entityId: "person-1" },
+    ],
+    [
+      "contacts.person-updated",
+      { personId: "person-1", changedFields: ["lastName"] },
+      {
+        entityType: "contacts.person",
+        entityId: "person-1",
+        newData: { changedFields: ["lastName"] },
+      },
+    ],
+    [
+      "contacts.person-linked",
+      { companyId: "company-1", personId: "person-1" },
+      {
+        entityType: "contacts.company",
+        entityId: "company-1",
+        newData: { personId: "person-1" },
+      },
+    ],
+    [
+      "contacts.person-unlinked",
+      { companyId: "company-1", personId: "person-1" },
+      {
+        entityType: "contacts.company",
+        entityId: "company-1",
+        newData: { personId: "person-1" },
+      },
+    ],
+    [
+      "contacts.person-erased",
+      { personId: "person-1" },
+      { entityType: "contacts.person", entityId: "person-1" },
+    ],
+    [
+      "contacts.group-saved",
+      { groupId: "group-1" },
+      { entityType: "contacts.group", entityId: "group-1" },
+    ],
+    [
+      "contacts.group-deleted",
+      { groupId: "group-1" },
+      { entityType: "contacts.group", entityId: "group-1" },
+    ],
+  ])("has one entry for %s", async (name, payload, entry) => {
+    await send(name, payload);
+
+    expect(written).toEqual([
+      {
+        organizationId: ORGANIZATION,
+        actorUserId: "user-anna",
+        serviceMode: true,
+        impersonatedBy: "user-boss",
+        action: name,
+        ...entry,
       },
     ]);
   });

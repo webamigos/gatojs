@@ -18,6 +18,8 @@ model Organization {
   auditLogs AuditLog[]
   contactCompanies Company[]
   contactCompanyGroups CompanyGroup[]
+  contactPeople Person[]
+  contactCompanyPeople CompanyPerson[]
   dataKey OrganizationDataKey?
   featureFlagValues FeatureFlagOrganizationValue[]
   jobOutbox JobOutbox[]

@@ -90,6 +90,69 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { recordId: UPPER_ID, reason: "Closed" },
     output: { recordId: ID, reason: "Closed" },
   },
+  "contacts.create-person": {
+    input: {
+      firstName: " Ada ",
+      lastName: "",
+      email: " Ada@Example.com ",
+      phone: "",
+      company: { id: UPPER_ID, jobTitle: " Buyer " },
+    },
+    output: {
+      firstName: "Ada",
+      lastName: null,
+      email: "ada@example.com",
+      phone: null,
+      company: { id: ID, jobTitle: "Buyer" },
+    },
+  },
+  "contacts.update-person": {
+    input: {
+      id: UPPER_ID,
+      version: "2027-01-01T10:00:00.000Z",
+      firstName: "",
+      lastName: " Lovelace ",
+      email: "",
+      phone: " 123 ",
+    },
+    output: {
+      id: ID,
+      version: "2027-01-01T10:00:00.000Z",
+      firstName: null,
+      lastName: "Lovelace",
+      email: null,
+      phone: "123",
+    },
+  },
+  "contacts.archive-person": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "contacts.restore-person": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "contacts.erase-person": {
+    input: { id: UPPER_ID, typedName: " Lovelace " },
+    output: { id: ID, typedName: "Lovelace" },
+  },
+  "contacts.link-person": {
+    input: { companyId: UPPER_ID, personId: UPPER_ID, jobTitle: " " },
+    output: { companyId: ID, personId: ID, jobTitle: null },
+  },
+  "contacts.unlink-person": {
+    input: { companyId: UPPER_ID, personId: UPPER_ID },
+    output: { companyId: ID, personId: ID },
+  },
+  "contacts.set-primary-person": {
+    input: { companyId: UPPER_ID, personId: null },
+    output: { companyId: ID, personId: null },
+  },
+  "contacts.save-group": {
+    input: { name: " Wholesale " },
+    output: { name: "Wholesale" },
+  },
+  "contacts.delete-group": { input: { id: UPPER_ID }, output: { id: ID } },
   "feature-flags.set-app-value": {
     input: {
       key: "projects.ai-summary",

@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import {
+  commands,
   inContactsApp,
   MESSAGES,
   type Locale,
@@ -11,6 +12,12 @@ import type {
   CompanyDetails,
   CompanyRow,
 } from "@/features/contacts/contracts/company.types";
+import type { GroupRow } from "@/features/contacts/contracts/group.types";
+import type {
+  CompanyPersonRow,
+  PersonDetails,
+  PersonRow,
+} from "@/features/contacts/contracts/person.types";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { SelectOption } from "@/shared/lib/options/select-option";
 import type { PaginatedResult } from "@/shared/types/common";
@@ -52,6 +59,14 @@ export const registry = {
           defaultRoles: ["owner"],
           labelKey: "permission-archive",
         },
+        "contacts.manage": {
+          defaultRoles: ["owner"],
+          labelKey: "permission-manage",
+        },
+        "contacts.erase": {
+          defaultRoles: ["owner"],
+          labelKey: "permission-erase",
+        },
       },
     },
   ],
@@ -70,6 +85,16 @@ export const config = {
         permissions: ["contacts.archive"],
         label: { en: "Archivist" },
       },
+      organizer: {
+        base: "member",
+        permissions: ["contacts.manage"],
+        label: { en: "Organizer" },
+      },
+      eraser: {
+        base: "member",
+        permissions: ["contacts.erase"],
+        label: { en: "Eraser" },
+      },
     },
   },
 };
@@ -79,6 +104,8 @@ const PEOPLE = {
   reader: { orgRole: "member", memberRole: "member" },
   assistant: { orgRole: "member", memberRole: "assistant" },
   archivist: { orgRole: "member", memberRole: "archivist" },
+  organizer: { orgRole: "member", memberRole: "organizer" },
+  eraser: { orgRole: "member", memberRole: "eraser" },
 } as const;
 
 export const session = {
@@ -89,6 +116,26 @@ export const queries = {
   list: vi.fn<(input: unknown) => Promise<PaginatedResult<CompanyRow>>>(),
   owners: vi.fn<() => Promise<SelectOption[]>>(),
   company: vi.fn<(id: string) => Promise<CompanyDetails | null>>(),
+  companyPeople: vi.fn<(id: string) => Promise<CompanyPersonRow[]>>(),
+  groupOptions: vi.fn<() => Promise<SelectOption[]>>(),
+  groups: vi.fn<() => Promise<GroupRow[]>>(),
+  people: vi.fn<(input: unknown) => Promise<PaginatedResult<PersonRow>>>(),
+  person: vi.fn<(id: string) => Promise<PersonDetails | null>>(),
+};
+
+export const commandModule = {
+  createCompanyCommand: commands.create,
+  updateCompanyCommand: commands.update,
+  archiveCompanyCommand: commands.archive,
+  restoreCompanyCommand: commands.restore,
+  createPersonCommand: commands.createPerson,
+  updatePersonCommand: commands.updatePerson,
+  archivePersonCommand: commands.archivePerson,
+  restorePersonCommand: commands.restorePerson,
+  erasePersonCommand: commands.erasePerson,
+  linkPersonCommand: commands.linkPerson,
+  unlinkPersonCommand: commands.unlinkPerson,
+  setPrimaryPersonCommand: commands.setPrimary,
 };
 
 export function signInAs(person: keyof typeof PEOPLE): void {

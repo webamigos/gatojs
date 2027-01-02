@@ -1,3 +1,9 @@
 export type { CompanyForReference } from "./contracts/company.types";
+export type { PersonForReference } from "./contracts/person.types";
 export { companyScope } from "./services/company-scope";
-export { requireCompany } from "./services/references";
+export { personScope } from "./services/person-scope";
+export {
+  requireCompany,
+  requireGroup,
+  requirePerson,
+} from "./services/references";

@@ -13,6 +13,7 @@ model Company {
   website         String?
   emailDomain     String?   @map("email_domain")
   groupId         String?   @map("group_id") @db.Uuid
+  primaryPersonId String?   @map("primary_person_id") @db.Uuid
   ownerId         String?   @map("owner_id") @db.Uuid
   duplicateOfId   String?   @map("duplicate_of_id") @db.Uuid
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -26,6 +27,9 @@ model Company {
   duplicateOf  Company?      @relation("CompanyDuplicates", fields: [duplicateOfId], references: [id], onDelete: SetNull)
   duplicates   Company[]     @relation("CompanyDuplicates")
 
+  primaryPerson Person?         @relation("PrimaryPerson", fields: [primaryPersonId], references: [id], onDelete: SetNull)
+  people        CompanyPerson[]
+
   // gato:relations:start
   // gato:relations:end
 
@@ -35,6 +39,7 @@ model Company {
   @@index([organizationId, groupId])
   @@index([groupId])
   @@index([ownerId])
+  @@index([primaryPersonId])
   @@index([duplicateOfId])
   @@map("contact_companies")
 }
@@ -55,4 +60,48 @@ model CompanyGroup {
 
   @@unique([organizationId, nameKey])
   @@map("contact_company_groups")
+}
+
+model Person {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  firstName      String?   @map("first_name")
+  lastName       String?   @map("last_name")
+  email          String?
+  phone          String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz
+  archivedById   String?   @map("archived_by_id") @db.Uuid
+  erasedAt       DateTime? @map("erased_at") @db.Timestamptz
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  companies    CompanyPerson[]
+  primaryOf    Company[]       @relation("PrimaryPerson")
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@index([organizationId, lastName])
+  @@index([organizationId, email])
+  @@map("contact_people")
+}
+
+model CompanyPerson {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  companyId      String   @map("company_id") @db.Uuid
+  personId       String   @map("person_id") @db.Uuid
+  jobTitle       String?  @map("job_title")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  person       Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, personId])
+  @@index([organizationId])
+  @@index([personId])
+  @@map("contact_company_people")
 }

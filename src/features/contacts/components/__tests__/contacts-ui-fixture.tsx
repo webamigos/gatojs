@@ -7,6 +7,7 @@ import { ServiceModeProvider } from "@/shared/components/service-mode/service-mo
 import type { OperationResult } from "@/shared/types/common";
 import { TestIntlProvider } from "@/test/intl";
 import type { CompanyDetails } from "../../contracts/company.types";
+import type { PersonDetails } from "../../contracts/person.types";
 import english from "../../i18n/en.json";
 import polish from "../../i18n/pl.json";
 
@@ -29,6 +30,16 @@ export const MARTA_ID = "0190a000-0000-7000-8000-0000000000b1";
 export const JAN_ID = "0190a000-0000-7000-8000-0000000000b2";
 export const FORMER_ID = "0190a000-0000-7000-8000-0000000000b3";
 
+export const PARTNERS_ID = "0190a000-0000-7000-8000-0000000000d1";
+export const RESELLERS_ID = "0190a000-0000-7000-8000-0000000000d2";
+export const ANNA_ID = "0190a000-0000-7000-8000-0000000000e1";
+export const PIOTR_ID = "0190a000-0000-7000-8000-0000000000e2";
+
+export const GROUPS = [
+  { value: PARTNERS_ID, label: "Partners" },
+  { value: RESELLERS_ID, label: "Resellers" },
+];
+
 export const OWNERS = [
   { value: JAN_ID, label: "Jan Kowalski" },
   { value: MARTA_ID, label: "Marta Nowak" },
@@ -49,6 +60,8 @@ export const NORTHWIND: CompanyDetails = {
   website: "https://northwind.example",
   ownerId: MARTA_ID,
   owner: { value: MARTA_ID, label: "Marta Nowak" },
+  groupId: PARTNERS_ID,
+  group: { value: PARTNERS_ID, label: "Partners" },
   archivedAt: null,
   duplicateOf: null,
 };
@@ -68,8 +81,23 @@ export const ONLY_A_NAME: CompanyDetails = {
   website: null,
   ownerId: null,
   owner: null,
+  groupId: null,
+  group: null,
   archivedAt: null,
   duplicateOf: null,
+};
+
+export const ANNA: PersonDetails = {
+  id: ANNA_ID,
+  version: "2027-03-02T09:00:00.456Z",
+  name: "Anna Zielińska",
+  firstName: "Anna",
+  lastName: "Zielińska",
+  email: "anna@mail.test",
+  phone: "+48 600 300 400",
+  companies: [],
+  archivedAt: null,
+  erasedAt: null,
 };
 
 export const navigate = vi.fn<(href: string) => void>();
@@ -82,6 +110,16 @@ export const commands = {
   update: vi.fn<Command<void>>(),
   archive: vi.fn<Command<{ recordId: string }>>(),
   restore: vi.fn<Command<{ recordId: string }>>(),
+  createPerson: vi.fn<Command<{ id: string }>>(),
+  updatePerson: vi.fn<Command<void>>(),
+  archivePerson: vi.fn<Command<{ recordId: string }>>(),
+  restorePerson: vi.fn<Command<{ recordId: string }>>(),
+  erasePerson: vi.fn<Command<void>>(),
+  linkPerson: vi.fn<Command<void>>(),
+  unlinkPerson: vi.fn<Command<void>>(),
+  setPrimary: vi.fn<Command<void>>(),
+  saveGroup: vi.fn<Command<{ id: string }>>(),
+  deleteGroup: vi.fn<Command<void>>(),
 };
 
 export const routing = {

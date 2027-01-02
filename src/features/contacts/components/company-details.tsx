@@ -15,9 +15,10 @@ function addressOf(
 export function CompanyDetailsView({ company }: { company: CompanyDetails }) {
   const t = useTranslations("contacts");
   const locale = useLocale();
-  const { identifierValue, owner, email, phone, website } = company;
+  const { identifierValue, owner, group, email, phone, website } = company;
   const rows = [
     [t("field-identifier"), identifierValue],
+    [t("field-group"), group?.label],
     [t("field-owner"), owner?.label],
     [t("section-address"), addressOf(company, locale)],
     [t("field-email"), email],

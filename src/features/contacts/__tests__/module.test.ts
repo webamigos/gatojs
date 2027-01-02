@@ -28,7 +28,7 @@ describe("the contacts module", () => {
     expect(modules.filter(({ key }) => key === "contacts")).toHaveLength(1);
   });
 
-  it("is open to every role, and its link needs the right to see companies", () => {
+  it("is open to every role, and its links need the right to see contacts", () => {
     expect(contactsModule).toMatchObject({
       key: "contacts",
       roles: ["owner", "admin", "member"],
@@ -40,11 +40,17 @@ describe("the contacts module", () => {
           labelKey: "nav-companies",
           permission: "contacts.view",
         },
+        {
+          id: "contacts.people",
+          href: "/contacts/people",
+          labelKey: "nav-people",
+          permission: "contacts.view",
+        },
       ],
     });
   });
 
-  it("lets a member see and edit, and only an owner or an admin archive", () => {
+  it("lets a member see and edit, and only an owner or an admin archive, manage groups and erase", () => {
     expect(contactsModule.permissions).toEqual({
       "contacts.view": {
         defaultRoles: ["owner", "admin", "member"],
@@ -58,6 +64,14 @@ describe("the contacts module", () => {
         defaultRoles: ["owner", "admin"],
         labelKey: "permission-archive",
       },
+      "contacts.manage": {
+        defaultRoles: ["owner", "admin"],
+        labelKey: "permission-manage",
+      },
+      "contacts.erase": {
+        defaultRoles: ["owner", "admin"],
+        labelKey: "permission-erase",
+      },
     });
   });
 
@@ -68,6 +82,16 @@ describe("the contacts module", () => {
         "contacts.update-company",
         "contacts.archive-company",
         "contacts.restore-company",
+        "contacts.create-person",
+        "contacts.update-person",
+        "contacts.archive-person",
+        "contacts.restore-person",
+        "contacts.erase-person",
+        "contacts.link-person",
+        "contacts.unlink-person",
+        "contacts.set-primary-person",
+        "contacts.save-group",
+        "contacts.delete-group",
       ],
       auditActions: [
         {
@@ -78,13 +102,24 @@ describe("the contacts module", () => {
           action: "contacts.company-updated",
           labelKey: "audit-company-updated",
         },
+        { action: "contacts.person-created", labelKey: "audit-person-created" },
+        { action: "contacts.person-updated", labelKey: "audit-person-updated" },
+        { action: "contacts.person-linked", labelKey: "audit-person-linked" },
+        {
+          action: "contacts.person-unlinked",
+          labelKey: "audit-person-unlinked",
+        },
+        { action: "contacts.person-erased", labelKey: "audit-person-erased" },
+        { action: "contacts.group-saved", labelKey: "audit-group-saved" },
+        { action: "contacts.group-deleted", labelKey: "audit-group-deleted" },
       ],
     });
   });
 
-  it("has one server slot, for the sections on the page of a company", () => {
+  it("has server slots for the sections on the pages of a company and a person", () => {
     expect(slotDefinitions).toEqual([
       { id: "contacts.company.sections", kind: "server" },
+      { id: "contacts.person.sections", kind: "server" },
     ]);
   });
 
@@ -100,18 +135,33 @@ describe("the contacts module", () => {
       "contacts.company-created",
       "contacts.company-restored",
       "contacts.company-updated",
+      "contacts.group-deleted",
+      "contacts.group-saved",
+      "contacts.person-archived",
+      "contacts.person-created",
+      "contacts.person-erased",
+      "contacts.person-linked",
+      "contacts.person-restored",
+      "contacts.person-unlinked",
+      "contacts.person-updated",
     ]);
     expect(keysOf(extensionPoints.slots)).toEqual([
       "contacts.company.sections",
+      "contacts.person.sections",
     ]);
   });
 });
 
-describe("the events of a company", () => {
+describe("the events of contacts", () => {
   const values = {
     name: "Northwind",
     city: "Gdynia",
     email: "office@northwind.example",
+    firstName: "Anna",
+    lastName: "Nowak",
+    phone: "100",
+    jobTitle: "Accountant",
+    nameKey: "northwind",
   };
 
   it.each([
@@ -122,7 +172,25 @@ describe("the events of a company", () => {
     ],
     ["contacts.company-archived", { recordId: "company-1" }],
     ["contacts.company-restored", { recordId: "company-1" }],
-  ] as const)("%s carries no value of a company", (name, payload) => {
+    ["contacts.person-created", { personId: "person-1" }],
+    [
+      "contacts.person-updated",
+      { personId: "person-1", changedFields: ["lastName"] },
+    ],
+    ["contacts.person-archived", { recordId: "person-1" }],
+    ["contacts.person-restored", { recordId: "person-1" }],
+    [
+      "contacts.person-linked",
+      { companyId: "company-1", personId: "person-1" },
+    ],
+    [
+      "contacts.person-unlinked",
+      { companyId: "company-1", personId: "person-1" },
+    ],
+    ["contacts.person-erased", { personId: "person-1" }],
+    ["contacts.group-saved", { groupId: "group-1" }],
+    ["contacts.group-deleted", { groupId: "group-1" }],
+  ] as const)("%s carries no value of the record", (name, payload) => {
     expect(
       events[name].parse({ ...values, duplicateOfId: "company-2", ...payload }),
     ).toEqual(payload);
@@ -148,10 +216,17 @@ describe("the texts of contacts", () => {
       {
         "companies-empty": "No companies yet. Add the first one.",
         "companies-none-found": "No company matches the search.",
+        "person-removed": "Removed person",
         errors: {
           "company-not-found": "There is no such company",
           "owner-not-member": "This person does not belong to the organization",
-          "save-failed": "The company could not be saved. Try again",
+          "save-failed": "The change could not be saved. Try again",
+          "person-not-found": "There is no such person",
+          "person-not-linked": "This person is not linked to the company",
+          "person-erased": "The data of this person was removed",
+          "group-not-found": "There is no such group",
+          "group-in-use": "This group is in use",
+          "group-name-taken": "A group with this name already exists",
         },
       },
     ],
@@ -160,10 +235,17 @@ describe("the texts of contacts", () => {
       {
         "companies-empty": "Nie ma jeszcze firm. Dodaj pierwszą.",
         "companies-none-found": "Żadna firma nie pasuje do wyszukiwania.",
+        "person-removed": "Osoba usunięta",
         errors: {
           "company-not-found": "Nie ma takiej firmy",
           "owner-not-member": "Ta osoba nie należy do organizacji",
-          "save-failed": "Nie udało się zapisać firmy. Spróbuj ponownie",
+          "save-failed": "Nie udało się zapisać zmiany. Spróbuj ponownie",
+          "person-not-found": "Nie ma takiej osoby",
+          "person-not-linked": "Ta osoba nie jest przypisana do firmy",
+          "person-erased": "Dane tej osoby zostały usunięte",
+          "group-not-found": "Nie ma takiej grupy",
+          "group-in-use": "Ta grupa jest używana",
+          "group-name-taken": "Grupa o tej nazwie już istnieje",
         },
       },
     ],
@@ -179,6 +261,16 @@ describe("the texts of contacts", () => {
       "permission-archive": expect.stringMatching(/\S/),
       "audit-company-created": expect.stringMatching(/\S/),
       "audit-company-updated": expect.stringMatching(/\S/),
+      "nav-people": expect.stringMatching(/\S/),
+      "permission-manage": expect.stringMatching(/\S/),
+      "permission-erase": expect.stringMatching(/\S/),
+      "audit-person-created": expect.stringMatching(/\S/),
+      "audit-person-updated": expect.stringMatching(/\S/),
+      "audit-person-linked": expect.stringMatching(/\S/),
+      "audit-person-unlinked": expect.stringMatching(/\S/),
+      "audit-person-erased": expect.stringMatching(/\S/),
+      "audit-group-saved": expect.stringMatching(/\S/),
+      "audit-group-deleted": expect.stringMatching(/\S/),
     });
   });
 });

@@ -20,6 +20,7 @@ const ROW = {
   identifierValue: true,
   city: true,
   owner: { select: { name: true } },
+  group: { select: { name: true } },
 } as const satisfies Prisma.CompanySelect;
 
 function orderOf({
@@ -48,9 +49,14 @@ function searchWhere(search: string | undefined): Prisma.CompanyWhereInput {
 
 function toRow({
   owner,
+  group,
   ...company
 }: Prisma.CompanyGetPayload<{ select: typeof ROW }>): CompanyRow {
-  return { ...company, ownerName: owner?.name ?? null };
+  return {
+    ...company,
+    ownerName: owner?.name ?? null,
+    groupName: group?.name ?? null,
+  };
 }
 
 export async function listCompaniesQuery(
@@ -58,10 +64,11 @@ export async function listCompaniesQuery(
 ): Promise<PaginatedResult<CompanyRow>> {
   const context = await requirePermission("contacts.view");
   const filters = readCompanyListFilters(input);
-  const { page, pageSize, search, archived, ownerId } = filters;
+  const { page, pageSize, search, archived, ownerId, groupId } = filters;
   const where = companyScope.where(context, {
     ...searchWhere(search),
     ...(ownerId === undefined ? {} : { ownerId }),
+    ...(groupId === undefined ? {} : { groupId }),
     organizationId: context.organizationId,
     archivedAt: archived ? archivedOnly : null,
   });

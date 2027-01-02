@@ -18,6 +18,7 @@ import { updateCompanyCommand } from "../services/commands/update-company-comman
 import {
   CountryField,
   FormSection,
+  GroupField,
   OwnerField,
   TextField,
 } from "./company-form-fields";
@@ -31,6 +32,7 @@ import {
 interface CompanyFormProps {
   company?: CompanyDetails;
   owners: readonly SelectOption[];
+  groups: readonly SelectOption[];
 }
 
 interface OpenedFormProps extends CompanyFormProps {
@@ -115,6 +117,7 @@ function useSaveCompany(company: CompanyDetails | undefined) {
 function OpenedForm({
   company,
   owners,
+  groups,
   onReload,
   isReloading,
 }: OpenedFormProps) {
@@ -148,6 +151,11 @@ function OpenedForm({
             isLocked={isBusy}
           />
           <CountryField isLocked={isBusy} />
+          <GroupField
+            groups={groups}
+            group={company?.group ?? null}
+            isLocked={isBusy}
+          />
           <OwnerField
             owners={owners}
             owner={company?.owner ?? null}
@@ -206,13 +214,14 @@ function OpenedForm({
   );
 }
 
-export function CompanyForm({ company, owners }: CompanyFormProps) {
+export function CompanyForm({ company, owners, groups }: CompanyFormProps) {
   const { record, reload, isReloading } = useReloadedRecord(company);
   return (
     <OpenedForm
       key={record?.version}
       company={record}
       owners={owners}
+      groups={groups}
       onReload={reload}
       isReloading={isReloading}
     />

@@ -34,6 +34,13 @@ vi.mock("@/features/contacts/services/queries/list-owners-query", async () => ({
   listOwnersQuery: (await import("./companies-pages-fixture")).queries.owners,
 }));
 vi.mock(
+  "@/features/contacts/services/queries/list-group-options-query",
+  async () => ({
+    listGroupOptionsQuery: (await import("./companies-pages-fixture")).queries
+      .groupOptions,
+  }),
+);
+vi.mock(
   "@/features/contacts/services/queries/list-companies-query",
   async () => ({
     listCompaniesQuery: (await import("./companies-pages-fixture")).queries
@@ -58,8 +65,10 @@ vi.mock(
 );
 
 import {
+  GROUPS,
   MARTA_ID,
   OWNERS,
+  PARTNERS_ID,
   prepareBrowser,
   resetContactsUi,
   type Locale,
@@ -92,6 +101,7 @@ beforeEach(() => {
   resetContactsUi();
   signInAs("owner");
   queries.owners.mockReset().mockResolvedValue(OWNERS);
+  queries.groupOptions.mockReset().mockResolvedValue(GROUPS);
   queries.list.mockReset().mockResolvedValue({
     items: [
       {
@@ -99,6 +109,7 @@ beforeEach(() => {
         name: "Northwind Traders",
         identifierValue: "ABC/1",
         city: "Gdańsk",
+        groupName: "Partners",
         ownerName: "Marta Nowak",
       },
     ],
@@ -137,11 +148,19 @@ describe("/contacts/companies", () => {
   });
 
   it("shows the filters of the address and hands them to the query", async () => {
-    await openPage({ search: "north", ownerId: MARTA_ID, archived: "true" });
+    await openPage({
+      search: "north",
+      ownerId: MARTA_ID,
+      groupId: PARTNERS_ID,
+      archived: "true",
+    });
 
     expect(screen.getByRole("searchbox")).toHaveValue("north");
     expect(screen.getByRole("combobox", { name: "Owner" })).toHaveValue(
       "Marta Nowak",
+    );
+    expect(screen.getByRole("combobox", { name: "Group" })).toHaveValue(
+      "Partners",
     );
     expect(screen.getByRole("button", { name: "Archived" })).toHaveAttribute(
       "aria-pressed",
@@ -152,11 +171,25 @@ describe("/contacts/companies", () => {
         {
           search: "north",
           ownerId: "0190a000-0000-7000-8000-0000000000b1",
+          groupId: "0190a000-0000-7000-8000-0000000000d1",
           archived: "true",
         },
       ],
     ]);
   });
+
+  it.each(["owner", "reader"] as const)(
+    "leads the %s to the groups of companies",
+    async (person) => {
+      signInAs(person);
+
+      await openPage();
+
+      expect(
+        screen.getByRole("link", { name: "Groups of companies" }),
+      ).toHaveAttribute("href", "/contacts/groups");
+    },
+  );
 
   it.each(["owner", "assistant"] as const)(
     "offers a new company to the %s, who may edit",
@@ -214,6 +247,7 @@ describe("/contacts/companies", () => {
     await expect(page()).rejects.toThrow("NEXT_REDIRECT /sign-in");
     expect(queries.list).not.toHaveBeenCalled();
     expect(queries.owners).not.toHaveBeenCalled();
+    expect(queries.groupOptions).not.toHaveBeenCalled();
   });
 
   it("does not exist for a person without a role in the organization", async () => {

@@ -23,10 +23,11 @@ function valueAfter(lines: string[], label: string): string | undefined {
 }
 
 describe("the data of a company that cannot be changed", () => {
-  it("has the number, the owner, the email and the phone next to their names", () => {
+  it("has the number, the group, the owner, the email and the phone next to their names", () => {
     const lines = openDetails(NORTHWIND);
 
     expect(valueAfter(lines, "Tax number")).toBe("ABC/1");
+    expect(valueAfter(lines, "Group")).toBe("Partners");
     expect(valueAfter(lines, "Owner")).toBe("Marta Nowak");
     expect(valueAfter(lines, "Email")).toBe("office@mail.test");
     expect(valueAfter(lines, "Phone")).toBe("+48 600 100 200");
@@ -86,12 +87,17 @@ describe("the data of a company that cannot be changed", () => {
     expect(lines).toContain("<b>Marta</b>");
   });
 
-  it.each(["Tax number", "Owner", "Address", "Email", "Phone", "Website"])(
-    "has a dash when there is no %s",
-    (label) => {
-      expect(valueAfter(openDetails(ONLY_A_NAME), label)).toBe("–");
-    },
-  );
+  it.each([
+    "Tax number",
+    "Group",
+    "Owner",
+    "Address",
+    "Email",
+    "Phone",
+    "Website",
+  ])("has a dash when there is no %s", (label) => {
+    expect(valueAfter(openDetails(ONLY_A_NAME), label)).toBe("–");
+  });
 
   it("has no link when there is no website", () => {
     openDetails(ONLY_A_NAME);

@@ -21,6 +21,7 @@ const EMPTY: CompanyFormValues = {
   identifierValue: "",
   country: "",
   ownerId: "",
+  groupId: "",
   street: "",
   postalCode: "",
   city: "",

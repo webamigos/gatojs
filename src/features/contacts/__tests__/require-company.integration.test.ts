@@ -76,6 +76,7 @@ describe("a company that another module points at", () => {
       email: "office@northwind.example",
       phone: "100",
       website: "https://northwind.example",
+      groupId: null,
     });
   });
 

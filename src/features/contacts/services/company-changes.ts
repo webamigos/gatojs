@@ -12,6 +12,7 @@ export const COMPANY_FIELDS = {
   phone: true,
   website: true,
   ownerId: true,
+  groupId: true,
 } as const satisfies Record<keyof CompanyFields, true>;
 
 const FIELD_NAMES = Object.keys(COMPANY_FIELDS) as (keyof CompanyFields)[];

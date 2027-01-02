@@ -4,6 +4,8 @@ import { readCompanyListFilters } from "../company-list.schemas";
 
 const OWNER = "0190a000-0000-7000-8000-0000000000e1";
 
+const GROUP = "0190a000-0000-7000-8000-0000000000a1";
+
 const DEFAULTS = {
   page: 1,
   pageSize: 50,
@@ -12,6 +14,7 @@ const DEFAULTS = {
   search: undefined,
   archived: false,
   ownerId: undefined,
+  groupId: undefined,
 };
 
 describe("the filters of the list of companies", () => {
@@ -32,6 +35,7 @@ describe("the filters of the list of companies", () => {
         search: " northwind ",
         archived: "true",
         ownerId: OWNER,
+        groupId: GROUP,
       }),
     ).toEqual({
       page: 3,
@@ -41,6 +45,7 @@ describe("the filters of the list of companies", () => {
       search: "northwind",
       archived: true,
       ownerId: OWNER,
+      groupId: GROUP,
     });
   });
 
@@ -52,6 +57,10 @@ describe("the filters of the list of companies", () => {
     { ownerId: "" },
     { ownerId: [OWNER, OWNER] },
     { ownerId: { not: null } },
+    { groupId: "wholesale" },
+    { groupId: "" },
+    { groupId: [GROUP, GROUP] },
+    { groupId: { not: null } },
     { archived: "1" },
     { archived: ["true"] },
     { page: "-1" },

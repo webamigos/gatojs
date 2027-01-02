@@ -64,7 +64,37 @@ export const OWNER_NOT_MEMBER = {
 export const SAVE_FAILED = {
   success: false,
   code: "contacts.save-failed",
-  error: "The company could not be saved. Try again",
+  error: "The change could not be saved. Try again",
+};
+export const RECORD_CHANGED = {
+  success: false,
+  code: "core.record-changed",
+  error: "Somebody saved this record first. Your changes are not saved.",
+};
+export const COMPANY_NOT_FOUND = {
+  success: false,
+  code: "contacts.company-not-found",
+  error: "There is no such company",
+};
+export const PERSON_NOT_FOUND = {
+  success: false,
+  code: "contacts.person-not-found",
+  error: "There is no such person",
+};
+export const PERSON_ERASED = {
+  success: false,
+  code: "contacts.person-erased",
+  error: "The data of this person was removed",
+};
+export const PERSON_NOT_LINKED = {
+  success: false,
+  code: "contacts.person-not-linked",
+  error: "This person is not linked to the company",
+};
+export const GROUP_NOT_FOUND = {
+  success: false,
+  code: "contacts.group-not-found",
+  error: "There is no such group",
 };
 export const CONFIRMATION_REQUIRED = {
   success: false,
@@ -95,6 +125,15 @@ export function recordTraces(): void {
       "contacts.company-updated": recorderOf("updated"),
       "contacts.company-archived": recorderOf("archived"),
       "contacts.company-restored": recorderOf("restored"),
+      "contacts.person-created": recorderOf("person-created"),
+      "contacts.person-updated": recorderOf("person-updated"),
+      "contacts.person-archived": recorderOf("person-archived"),
+      "contacts.person-restored": recorderOf("person-restored"),
+      "contacts.person-linked": recorderOf("person-linked"),
+      "contacts.person-unlinked": recorderOf("person-unlinked"),
+      "contacts.person-erased": recorderOf("person-erased"),
+      "contacts.group-saved": recorderOf("group-saved"),
+      "contacts.group-deleted": recorderOf("group-deleted"),
     },
   });
 }
@@ -117,6 +156,7 @@ export function signOut(): void {
 export async function signInAs(
   { id, role }: Person,
   organizationId: string,
+  impersonatedBy: string | null = null,
 ): Promise<void> {
   const session = await createSession({
     userId: id,
@@ -124,7 +164,11 @@ export async function signInAs(
   });
   setSession({
     user: { id, role },
-    session: { id: session.id, activeOrganizationId: organizationId },
+    session: {
+      id: session.id,
+      activeOrganizationId: organizationId,
+      impersonatedBy,
+    },
   });
 }
 
@@ -214,19 +258,28 @@ export async function storedNames(organizationId: string): Promise<string[]> {
   return rows.map(({ name }) => name);
 }
 
-export async function refuseWrites(): Promise<void> {
+type ContactTable =
+  | "contact_companies"
+  | "contact_people"
+  | "contact_company_people"
+  | "contact_company_groups";
+
+export async function refuseWrites(
+  table: ContactTable = "contact_companies",
+  writes = "INSERT OR UPDATE",
+): Promise<void> {
   await prisma.$executeRawUnsafe(
-    `CREATE FUNCTION refuse_company_write() RETURNS trigger LANGUAGE plpgsql AS
+    `CREATE OR REPLACE FUNCTION refuse_contacts_write() RETURNS trigger LANGUAGE plpgsql AS
      $$ BEGIN RAISE EXCEPTION 'the test refuses this write'; END $$`,
   );
   await prisma.$executeRawUnsafe(
-    `CREATE TRIGGER refuse_company_write BEFORE INSERT OR UPDATE ON contact_companies
-     FOR EACH ROW EXECUTE FUNCTION refuse_company_write()`,
+    `CREATE TRIGGER refuse_contacts_write BEFORE ${writes} ON ${table}
+     FOR EACH ROW EXECUTE FUNCTION refuse_contacts_write()`,
   );
 }
 
 export async function allowWrites(): Promise<void> {
   await prisma.$executeRawUnsafe(
-    "DROP FUNCTION IF EXISTS refuse_company_write() CASCADE",
+    "DROP FUNCTION IF EXISTS refuse_contacts_write() CASCADE",
   );
 }

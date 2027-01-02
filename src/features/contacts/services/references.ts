@@ -2,12 +2,15 @@ import type {
   DataScopeClient,
   PersonContext,
 } from "@/shared/lib/auth/data-scope";
+import { anyArchiveState } from "@/shared/lib/archive/archive-state";
 import { isId } from "@/shared/lib/ids";
-import { DomainError } from "@/shared/utils/error-handling";
 import type { CompanyForReference } from "../contracts/company.types";
+import type { PersonForReference } from "../contracts/person.types";
 import { companyScope } from "./company-scope";
-
-const COMPANY_NOT_FOUND = "contacts.company-not-found";
+import { PERSON_FIELDS, personFieldsOf, personName } from "./person-fields";
+import { lockPerson } from "./person-lock";
+import { personScope } from "./person-scope";
+import { refusal } from "./refusal";
 
 export async function requireCompany(
   tx: DataScopeClient,
@@ -33,11 +36,69 @@ export async function requireCompany(
           email: true,
           phone: true,
           website: true,
+          groupId: true,
         },
       })
     : null;
   if (company === null) {
-    throw new DomainError(COMPANY_NOT_FOUND, { code: COMPANY_NOT_FOUND });
+    throw refusal("contacts.company-not-found");
   }
   return company;
+}
+
+export async function requirePerson(
+  tx: DataScopeClient,
+  context: PersonContext,
+  personId: string,
+): Promise<PersonForReference> {
+  if (!isId(personId)) {
+    throw refusal("contacts.person-not-found");
+  }
+  await lockPerson(tx, context, personId);
+  const found = await tx.person.findFirst({
+    where: personScope.where(context, {
+      organizationId: context.organizationId,
+      id: personId,
+      archivedAt: anyArchiveState,
+    }),
+    select: { ...PERSON_FIELDS, id: true, archivedAt: true, erasedAt: true },
+  });
+  if (found?.erasedAt) {
+    throw refusal("contacts.person-erased");
+  }
+  if (found === null || found.archivedAt !== null) {
+    throw refusal("contacts.person-not-found");
+  }
+  return {
+    ...personFieldsOf(found),
+    id: found.id,
+    name: personName(found) ?? "",
+  };
+}
+
+export async function requireGroup(
+  tx: DataScopeClient,
+  { organizationId }: Pick<PersonContext, "organizationId">,
+  groupId: string,
+): Promise<{ id: string; name: string }> {
+  const group = isId(groupId)
+    ? await tx.companyGroup.findFirst({
+        where: { id: groupId, organizationId },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (group === null) {
+    throw refusal("contacts.group-not-found");
+  }
+  return group;
+}
+
+export async function assertGroupExists(
+  tx: DataScopeClient,
+  context: Pick<PersonContext, "organizationId">,
+  groupId: string | null | undefined,
+): Promise<void> {
+  if (groupId) {
+    await requireGroup(tx, context, groupId);
+  }
 }

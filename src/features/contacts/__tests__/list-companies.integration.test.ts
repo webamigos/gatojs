@@ -98,6 +98,7 @@ describe("the list of companies", () => {
       name: "Northwind Traders",
       identifierValue: "1234563218",
       city: "Gdynia",
+      groupName: null,
       ownerName: "marek",
     });
     expect(page.items[5]).toStrictEqual({
@@ -105,6 +106,7 @@ describe("the list of companies", () => {
       name: "Photo Lab",
       identifierValue: null,
       city: null,
+      groupName: null,
       ownerName: null,
     });
   });

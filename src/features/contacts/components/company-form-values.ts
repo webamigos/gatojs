@@ -13,6 +13,7 @@ const FORM_FIELDS = [
   "identifierValue",
   "country",
   "ownerId",
+  "groupId",
   "street",
   "postalCode",
   "city",
@@ -32,12 +33,14 @@ export function companyFormValues(
 export function companyInput({
   identifierValue: typedNumber,
   ownerId,
+  groupId,
   ...fields
 }: CompanyFormValues) {
   const identifierValue = typedNumber.trim() || null;
   return {
     ...fields,
     ownerId: ownerId || null,
+    groupId: groupId || null,
     identifierType: identifierValue === null ? null : OTHER_IDENTIFIER,
     identifierValue,
   };

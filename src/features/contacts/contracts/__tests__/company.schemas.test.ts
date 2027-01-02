@@ -39,6 +39,7 @@ describe("the fields of a new company", () => {
         phone: " +48 58 100 20 30 ",
         website: " northwind.example ",
         ownerId: ID,
+        groupId: OTHER_ID,
       }),
     ).toEqual({
       name: "Northwind Traders",
@@ -52,6 +53,7 @@ describe("the fields of a new company", () => {
       phone: "+48 58 100 20 30",
       website: "https://northwind.example",
       ownerId: ID,
+      groupId: OTHER_ID,
     });
     expect(createCompanySchema.parse({ name: "Northwind" })).toStrictEqual({
       name: "Northwind",
@@ -191,7 +193,7 @@ describe("the fields of a new company", () => {
         name: "Northwind",
         organizationId: OTHER_ID,
         emailDomain: "evil.example",
-        groupId: OTHER_ID,
+        primaryPersonId: OTHER_ID,
         archivedAt: VERSION,
         duplicateOfId: OTHER_ID,
       }),
@@ -255,6 +257,8 @@ describe("the input of a change", () => {
     [{ id: ID, version: VERSION, name: "" }],
     [{ id: ID, version: VERSION, name: null }],
     [{ id: ID, version: VERSION, ownerId: "somebody" }],
+    [{ id: ID, version: VERSION, groupId: "wholesale" }],
+    [{ id: ID, version: VERSION, groupId: "" }],
     [{ id: ID, version: VERSION, country: "pl" }],
   ])("is refused: %j", (input) => {
     expect(updateCompanySchema.safeParse(input).success).toBe(false);

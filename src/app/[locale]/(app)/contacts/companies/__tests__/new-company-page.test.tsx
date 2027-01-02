@@ -35,6 +35,13 @@ vi.mock("@/features/contacts/services/queries/list-owners-query", async () => ({
   listOwnersQuery: (await import("./companies-pages-fixture")).queries.owners,
 }));
 vi.mock(
+  "@/features/contacts/services/queries/list-group-options-query",
+  async () => ({
+    listGroupOptionsQuery: (await import("./companies-pages-fixture")).queries
+      .groupOptions,
+  }),
+);
+vi.mock(
   "@/features/contacts/services/commands/create-company-command",
   async () => ({
     createCompanyCommand: (
@@ -53,6 +60,7 @@ vi.mock(
 
 import {
   commands,
+  GROUPS,
   navigate,
   OWNERS,
   prepareBrowser,
@@ -77,6 +85,7 @@ beforeEach(() => {
   resetContactsUi();
   signInAs("owner");
   queries.owners.mockReset().mockResolvedValue(OWNERS);
+  queries.groupOptions.mockReset().mockResolvedValue(GROUPS);
 });
 
 describe("/contacts/companies/new", () => {
@@ -115,6 +124,19 @@ describe("/contacts/companies/new", () => {
     ]);
   });
 
+  it("offers the groups of the organization", async () => {
+    const user = userEvent.setup();
+    showPage(await page());
+
+    await user.click(screen.getByRole("combobox", { name: "Group" }));
+
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Partners",
+      "Resellers",
+    ]);
+  });
+
   it("lets a custom role with the permission add a company", async () => {
     signInAs("assistant");
     commands.create.mockResolvedValue({
@@ -144,6 +166,7 @@ describe("/contacts/companies/new", () => {
 
       await expect(page()).rejects.toMatchObject(NOT_FOUND);
       expect(queries.owners).not.toHaveBeenCalled();
+      expect(queries.groupOptions).not.toHaveBeenCalled();
     },
   );
 
@@ -152,5 +175,6 @@ describe("/contacts/companies/new", () => {
 
     await expect(page()).rejects.toThrow("NEXT_REDIRECT /sign-in");
     expect(queries.owners).not.toHaveBeenCalled();
+    expect(queries.groupOptions).not.toHaveBeenCalled();
   });
 });
