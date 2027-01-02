@@ -11,6 +11,7 @@ export async function getMarginsQuery(
   quoteId: string,
 ): Promise<ReadonlyMap<string, MarginFacts | null>> {
   const context = await requirePermission("quotes.view");
+  await requirePermission("catalog.view-costs");
   const { organizationId } = context;
   const quote = isId(quoteId)
     ? await prisma.quote.findFirst({

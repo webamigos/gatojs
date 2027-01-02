@@ -82,6 +82,7 @@ function amountsOf({
 
 export interface Recounted {
   arePricesChanged: boolean;
+  gross: string;
   reasons: ApprovalReason[];
 }
 
@@ -129,5 +130,5 @@ export async function recountDraft(
       data: { approvalReasons: reasons },
     });
   }
-  return { arePricesChanged, reasons };
+  return { arePricesChanged, gross: content.version.gross, reasons };
 }

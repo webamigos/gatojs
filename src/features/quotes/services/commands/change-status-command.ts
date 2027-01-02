@@ -3,6 +3,7 @@
 import { applyTransition, auditTransition } from "@/features/workflows/api";
 import type { StatusTransition } from "@/features/workflows/contracts/transition.schemas";
 import { can } from "@/shared/lib/auth/permissions";
+import { auditActor, trackAudit } from "@/shared/lib/audit";
 import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { recordVersion } from "@/shared/lib/commands/record-version";
@@ -67,12 +68,16 @@ const changeStatus = defineCommand({
         throw refusal("core.record-changed");
       }
       if (isCounted && status === "draft") {
-        const code = refusalOfCounted(
-          transition,
-          await recountDraft(tx, context, found),
-        );
+        const counted = await recountDraft(tx, context, found);
+        const code = refusalOfCounted(transition, counted);
         if (code !== null) {
-          return { code };
+          const { arePricesChanged, gross } = counted;
+          return {
+            code,
+            repriced: arePricesChanged
+              ? { quoteId: quote.id, before: found.gross, after: gross }
+              : null,
+          };
         }
       }
       const change = await applyTransition(tx, quoteWorkflow, context, input);
@@ -89,6 +94,17 @@ const changeStatus = defineCommand({
       return { change };
     });
     if (outcome.change === undefined) {
+      const { repriced } = outcome;
+      if (repriced !== null) {
+        await trackAudit({
+          ...auditActor(context),
+          action: "quotes.draft-updated",
+          entityType: "quotes.quote",
+          entityId: repriced.quoteId,
+          oldData: { gross: repriced.before },
+          newData: { gross: repriced.after },
+        });
+      }
       return failure(outcome.code);
     }
     await auditTransition(quoteWorkflow, context, outcome.change);
