@@ -12,17 +12,19 @@ import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
 import { rowControlProps, useRowFocus } from "@/shared/hooks/use-row-focus";
 import { formatDateTime } from "@/shared/lib/timezone";
 import type { EntryPage, EntryView } from "../contracts/entry.types";
+import type { FollowUpChoices } from "../contracts/follow-up.types";
 import { deleteEntryCommand } from "../services/commands/delete-entry-command";
 import { EntryDialog } from "./entry-dialog";
 import type { EntryParties } from "./entry-form-values";
 import { fetchEntries } from "./fetch-entries";
+import { otherParty } from "./other-party";
 import { SectionCard } from "./section-card";
 import { useContactsAction } from "./use-contacts-action";
 
 interface ContactHistoryProps {
   about: EntryParties;
   page: EntryPage;
-  canEdit: boolean;
+  choices: FollowUpChoices | null;
 }
 
 interface OlderEntries extends EntryPage {
@@ -34,7 +36,8 @@ function eachOnce(entries: EntryView[]): EntryView[] {
   return [...new Map(entries.map((entry) => [entry.id, entry])).values()];
 }
 
-export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
+export function ContactHistory({ about, page, choices }: ContactHistoryProps) {
+  const canEdit = choices !== null;
   const t = useTranslations("contacts");
   const te = useTranslations("errors");
   const router = useRouter();
@@ -133,9 +136,10 @@ export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
           </BusyButton>
         )}
       </div>
-      {opened !== null && (
+      {opened !== null && choices !== null && (
         <EntryDialog
           about={about}
+          choices={choices}
           entry={opened.entry}
           onChanged={reload}
           onClose={() => setOpened(null)}
@@ -154,13 +158,6 @@ interface EntryProps {
   isLocked: boolean;
   onChange: () => void;
   onRemove: () => void;
-}
-
-function otherParty(about: EntryParties, { company, person }: EntryView) {
-  if ("companyId" in about) {
-    return person && { href: `/contacts/people/${person.id}`, ...person };
-  }
-  return company && { href: `/contacts/companies/${company.id}`, ...company };
 }
 
 function Entry({

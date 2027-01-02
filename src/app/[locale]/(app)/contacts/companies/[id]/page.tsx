@@ -5,6 +5,7 @@ import { ArchivedCompanyNotice } from "@/features/contacts/components/archived-c
 import { BackToList } from "@/features/contacts/components/back-to-list";
 import { CompanyDetailsView } from "@/features/contacts/components/company-details";
 import { CompanyPeople } from "@/features/contacts/components/company-people";
+import { FollowUpsCard } from "@/features/contacts/components/follow-ups-card";
 import { ContactHistory } from "@/features/contacts/components/contact-history";
 import { CompanyForm } from "@/features/contacts/components/company-form";
 import { archiveCompanyCommand } from "@/features/contacts/services/commands/archive-company-command";
@@ -14,6 +15,8 @@ import { listCompanyPeopleQuery } from "@/features/contacts/services/queries/lis
 import { listEntriesQuery } from "@/features/contacts/services/queries/list-entries-query";
 import { listGroupOptionsQuery } from "@/features/contacts/services/queries/list-group-options-query";
 import { listOwnersQuery } from "@/features/contacts/services/queries/list-owners-query";
+import { getFollowUpChoicesQuery } from "@/features/contacts/services/queries/get-follow-up-choices-query";
+import { listOpenFollowUpsQuery } from "@/features/contacts/services/queries/list-open-follow-ups-query";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
 import { RestoreButton } from "@/shared/components/archive/restore-button";
 import { PageHeader } from "@/shared/components/page-header";
@@ -37,6 +40,7 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
   const { name, archivedAt, duplicateOf } = company;
   const canArchive = can(context, "contacts.archive");
   const canChange = archivedAt === null && can(context, "contacts.edit");
+  const choices = canChange ? await getFollowUpChoicesQuery() : null;
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -85,10 +89,16 @@ export default async function CompanyPage({ params }: CompanyPageProps) {
         people={await listCompanyPeopleQuery(id)}
         canEdit={canChange}
       />
+      <FollowUpsCard
+        about={{ companyId: id }}
+        followUps={await listOpenFollowUpsQuery({ companyId: id })}
+        choices={choices}
+        canManage={can(context, "contacts.manage")}
+      />
       <ContactHistory
         about={{ companyId: id }}
         page={await listEntriesQuery({ companyId: id })}
-        canEdit={canChange}
+        choices={choices}
       />
       <Slot
         id="contacts.company.sections"
