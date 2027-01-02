@@ -21,29 +21,7 @@ const deleteEntry = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.entry-deleted"],
-  run: (input, context, emit): Promise<OperationResult<void>> =>
-    prisma.$transaction(async (tx) => {
-      const { companyId, personId } = await findEntryToChange(
-        tx,
-        context,
-        input,
-      );
-      const own = { id: input.id, organizationId: context.organizationId };
-      const { count } = await tx.contactEntry.deleteMany({
-        where: { ...own, ...unchangedSince(input.version) },
-      });
-      if (count === 0) {
-        return recordChangedOrNotFound(() =>
-          tx.contactEntry.count({ where: own }),
-        );
-      }
-      await emit(
-        "contacts.entry-deleted",
-        { entryId: input.id, companyId, personId },
-        { tx },
-      );
-      return { success: true };
-    }),
+  run: async (): Promise<never> => { throw new Error("not implemented"); },
 });
 
 export async function deleteEntryCommand(

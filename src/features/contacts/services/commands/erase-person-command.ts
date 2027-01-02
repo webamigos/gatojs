@@ -67,10 +67,6 @@ const erasePerson = defineCommand({
       await tx.companyPerson.deleteMany({
         where: { organizationId, personId: id },
       });
-      // WHY: a text about a person can hold anything about them, so no entry with them stays.
-      await tx.contactEntry.deleteMany({
-        where: { organizationId, personId: id },
-      });
       await tx.company.updateMany({
         where: {
           organizationId,
