@@ -32,6 +32,10 @@ import { archiveProductCommand } from "../services/commands/archive-product-comm
 import { restoreProductCommand } from "../services/commands/restore-product-command";
 import { archiveVariantCommand } from "../services/commands/archive-variant-command";
 import { restoreVariantCommand } from "../services/commands/restore-variant-command";
+import { archivePriceListCommand } from "../services/commands/archive-price-list-command";
+import { restorePriceListCommand } from "../services/commands/restore-price-list-command";
+import { savePriceListCommand } from "../services/commands/save-price-list-command";
+import { setPricesCommand } from "../services/commands/set-prices-command";
 import {
   allowWrites,
   audits,
@@ -39,6 +43,7 @@ import {
   createWorld,
   DENIED,
   forgetTraces,
+  GROUP_NOT_FOUND,
   INVALID_INPUT,
   NOT_FOUND,
   NOW,
@@ -53,10 +58,13 @@ import {
   storedCatalog,
   TAX_RATE_NOT_FOUND,
   UNIT_NOT_FOUND,
+  VARIANT_NOT_FOUND,
   type World,
 } from "./catalog-fixture";
 import {
   COMMANDS,
+  priceListValues,
+  pricesOf,
   productValues,
   seedRecords,
   type Records,
@@ -214,6 +222,45 @@ describe("a record of another organization", () => {
     [
       "restoreVariant",
       () => restoreVariantCommand({ recordId: foreign.archivedVariant }),
+      NOT_FOUND,
+    ],
+    [
+      "savePriceList",
+      () =>
+        savePriceListCommand({
+          ...priceListValues(own),
+          id: foreign.priceList,
+          version: SAVED_VERSION,
+        }),
+      NOT_FOUND,
+    ],
+    [
+      "savePriceList with its group",
+      () =>
+        savePriceListCommand({
+          ...priceListValues(own),
+          groupIds: [own.group, foreign.group],
+        }),
+      GROUP_NOT_FOUND,
+    ],
+    [
+      "setPrices",
+      () => setPricesCommand(pricesOf(foreign.priceList, own.variant)),
+      NOT_FOUND,
+    ],
+    [
+      "setPrices with its variant",
+      () => setPricesCommand(pricesOf(own.priceList, foreign.variant)),
+      VARIANT_NOT_FOUND,
+    ],
+    [
+      "archivePriceList",
+      () => archivePriceListCommand({ recordId: foreign.priceList }),
+      NOT_FOUND,
+    ],
+    [
+      "restorePriceList",
+      () => restorePriceListCommand({ recordId: foreign.archivedPriceList }),
       NOT_FOUND,
     ],
   ])("is not found by %s", async (_name, attempt, refusal) => {

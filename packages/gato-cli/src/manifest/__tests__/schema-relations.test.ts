@@ -436,6 +436,19 @@ describe("shipped module manifests", () => {
             model: "Organization",
             field: "catalogProductVariants ProductVariant[]",
           },
+          { model: "Organization", field: "catalogPriceLists PriceList[]" },
+          {
+            model: "Organization",
+            field: "catalogPriceListGroups PriceListGroup[]",
+          },
+          {
+            model: "Organization",
+            field: "catalogPriceListItems PriceListItem[]",
+          },
+          {
+            model: "CompanyGroup",
+            field: "catalogPriceLists PriceListGroup[]",
+          },
         ],
       ],
       [

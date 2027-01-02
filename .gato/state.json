@@ -108,15 +108,18 @@
       "files": {}
     },
     "catalog": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "manifest": {
         "name": "catalog",
-        "version": "0.1.0",
-        "description": "Products with variants, units and tax rates of an organization",
-        "requires": [],
-        "requiresCore": ">=0.129.0",
+        "version": "0.2.0",
+        "description": "Products with variants, units and tax rates, and price lists for everyone or for groups of companies",
+        "requires": [
+          "contacts"
+        ],
+        "requiresCore": ">=0.129.2",
         "files": [
           "prisma/schema/catalog.prisma",
+          "src/app/api/catalog/**",
           "src/app/[locale]/(app)/catalog/**",
           "src/features/catalog/**"
         ],
@@ -143,6 +146,22 @@
           {
             "model": "Organization",
             "field": "catalogProductVariants ProductVariant[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogPriceLists PriceList[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogPriceListGroups PriceListGroup[]"
+          },
+          {
+            "model": "Organization",
+            "field": "catalogPriceListItems PriceListItem[]"
+          },
+          {
+            "model": "CompanyGroup",
+            "field": "catalogPriceLists PriceListGroup[]"
           }
         ],
         "compose": null,
@@ -182,13 +201,13 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.2.0",
+      "version": "0.2.1",
       "manifest": {
         "name": "contacts",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
-        "requiresCore": ">=0.129.0",
+        "requiresCore": ">=0.129.2",
         "files": [
           "prisma/schema/contacts.prisma",
           "src/app/[locale]/(app)/contacts/**",
@@ -230,10 +249,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.129.1",
+      "version": "0.129.2",
       "manifest": {
         "name": "core",
-        "version": "0.129.1",
+        "version": "0.129.2",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [

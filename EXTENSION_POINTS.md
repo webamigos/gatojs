@@ -13,7 +13,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
 | `auth` | auth | stable | Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue |
-| `catalog` | catalog | experimental | Products with variants, units and tax rates, and facts about a variant for other modules |
+| `catalog` | catalog | experimental | Products with variants, units and tax rates, price lists, and the price of a variant for a customer |
 | `charts` | charts | experimental | Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode |
 | `contacts` | contacts | experimental | Companies, people and groups of an organization: lists, pages, and relations for the records of other modules |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
@@ -44,6 +44,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `account.home` | account | stable | Account link in the sidebar |
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
+| `catalog.price-lists` | catalog | experimental | Price lists link in the sidebar |
 | `catalog.products` | catalog | experimental | Products link in the sidebar |
 | `contacts.companies` | contacts | experimental | Companies link in the sidebar |
 | `contacts.people` | contacts | experimental | People link in the sidebar |
@@ -113,6 +114,10 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
 | `catalog.dictionary-changed` | catalog | experimental | A unit or a tax rate was added, changed, deleted or archived |  |
+| `catalog.price-list-archived` | catalog | experimental | A price list was archived |  |
+| `catalog.price-list-restored` | catalog | experimental | A price list was restored from the archive |  |
+| `catalog.price-list-saved` | catalog | experimental | A price list was added or changed, without its prices |  |
+| `catalog.prices-changed` | catalog | experimental | Prices of a list were changed, with the number of changed prices and without the amounts |  |
 | `catalog.product-archived` | catalog | experimental | A product was archived |  |
 | `catalog.product-created` | catalog | experimental | A product was added with its variants |  |
 | `catalog.product-restored` | catalog | experimental | A product was restored from the archive |  |
@@ -180,15 +185,19 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
+| `catalog.archive-price-list` | catalog | experimental | Archive a price list |
 | `catalog.archive-product` | catalog | experimental | Archive a product |
 | `catalog.archive-tax-rate` | catalog | experimental | Archive a tax rate that no active product uses |
 | `catalog.archive-variant` | catalog | experimental | Archive a variant, but not the last one |
 | `catalog.create-product` | catalog | experimental | Add a product with its variants |
 | `catalog.delete-unit` | catalog | experimental | Delete a unit that no product uses |
+| `catalog.restore-price-list` | catalog | experimental | Restore a price list from the archive |
 | `catalog.restore-product` | catalog | experimental | Restore a product from the archive |
 | `catalog.restore-variant` | catalog | experimental | Restore a variant from the archive |
+| `catalog.save-price-list` | catalog | experimental | Add a price list or change its name, currency, groups and days |
 | `catalog.save-tax-rate` | catalog | experimental | Add a tax rate or change its name |
 | `catalog.save-unit` | catalog | experimental | Add or change a unit |
+| `catalog.set-prices` | catalog | experimental | Replace the prices of some variants in one list |
 | `catalog.update-product` | catalog | experimental | Change a product that nobody changed in the meantime |
 | `catalog.update-settings` | catalog | experimental | Change the currency, the defaults and the lowest allowed margin |
 | `contacts.archive-company` | contacts | experimental | Archive a company, also as a duplicate of another one |

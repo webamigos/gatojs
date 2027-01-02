@@ -16,16 +16,16 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the contacts manifest", () => {
   const manifest = () => readJson("gato/modules/contacts.json");
 
-  it("names the module, is at 0.2.0 and requires no other module", () => {
+  it("names the module, is at 0.2.1 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "contacts",
-      version: "0.2.0",
+      version: "0.2.1",
       requires: [],
     });
   });
 
-  it("requires the core at 0.129.0", () => {
-    expect(manifest().requiresCore).toBe(">=0.129.0");
+  it("requires the core at 0.129.2", () => {
+    expect(manifest().requiresCore).toBe(">=0.129.2");
   });
 
   it("brings no dependencies and no variables", () => {
@@ -62,7 +62,7 @@ describe("the contacts manifest", () => {
 
     expect(state.modules.contacts?.manifest).toMatchObject({
       name: "contacts",
-      version: "0.2.0",
+      version: "0.2.1",
     });
   });
 });

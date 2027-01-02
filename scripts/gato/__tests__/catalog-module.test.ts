@@ -16,12 +16,12 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the catalog manifest", () => {
   const manifest = () => readJson("gato/modules/catalog.json");
 
-  it("is at 0.1.0 and requires the core at 0.129.0 and no other module", () => {
+  it("is at 0.2.0 and requires the core at 0.129.2 and contacts", () => {
     expect(manifest()).toMatchObject({
       name: "catalog",
-      version: "0.1.0",
-      requiresCore: ">=0.129.0",
-      requires: [],
+      version: "0.2.0",
+      requiresCore: ">=0.129.2",
+      requires: ["contacts"],
     });
   });
 
@@ -33,15 +33,16 @@ describe("the catalog manifest", () => {
     });
   });
 
-  it("owns its schema, its pages and the feature", () => {
+  it("owns its schema, its routes, its pages and the feature", () => {
     expect(manifest().files).toEqual([
       "prisma/schema/catalog.prisma",
+      "src/app/api/catalog/**",
       "src/app/[locale]/(app)/catalog/**",
       "src/features/catalog/**",
     ]);
   });
 
-  it("adds five relations to the organization", () => {
+  it("adds eight relations to the organization and one to the group of companies", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "catalogUnits CatalogUnit[]" },
       { model: "Organization", field: "catalogTaxRates TaxRate[]" },
@@ -51,6 +52,16 @@ describe("the catalog manifest", () => {
         model: "Organization",
         field: "catalogProductVariants ProductVariant[]",
       },
+      { model: "Organization", field: "catalogPriceLists PriceList[]" },
+      {
+        model: "Organization",
+        field: "catalogPriceListGroups PriceListGroup[]",
+      },
+      {
+        model: "Organization",
+        field: "catalogPriceListItems PriceListItem[]",
+      },
+      { model: "CompanyGroup", field: "catalogPriceLists PriceListGroup[]" },
     ]);
   });
 
@@ -61,7 +72,7 @@ describe("the catalog manifest", () => {
 
     expect(state.modules.catalog?.manifest).toMatchObject({
       name: "catalog",
-      version: "0.1.0",
+      version: "0.2.0",
     });
   });
 });

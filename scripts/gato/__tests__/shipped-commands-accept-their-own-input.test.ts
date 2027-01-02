@@ -234,6 +234,51 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { recordId: UPPER_ID, reason: "Closed" },
     output: { recordId: ID, reason: "Closed" },
   },
+  "catalog.save-price-list": {
+    input: {
+      name: " Wholesale ",
+      currency: "EUR",
+      forEveryone: false,
+      groupIds: [UPPER_ID],
+      validFrom: "2027-01-01",
+      validTo: null,
+    },
+    output: {
+      name: "Wholesale",
+      currency: "EUR",
+      forEveryone: false,
+      groupIds: [ID],
+      validFrom: "2027-01-01",
+      validTo: null,
+    },
+  },
+  "catalog.set-prices": {
+    input: {
+      priceListId: UPPER_ID,
+      version: "2027-01-01T10:00:00.000Z",
+      variants: [
+        {
+          variantId: UPPER_ID,
+          steps: [{ minQuantity: "0", unitPrice: "1.25" }],
+        },
+      ],
+    },
+    output: {
+      priceListId: ID,
+      version: "2027-01-01T10:00:00.000Z",
+      variants: [
+        { variantId: ID, steps: [{ minQuantity: "0", unitPrice: "1.25" }] },
+      ],
+    },
+  },
+  "catalog.archive-price-list": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "catalog.restore-price-list": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
   "feature-flags.set-app-value": {
     input: {
       key: "projects.ai-summary",

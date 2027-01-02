@@ -43,6 +43,10 @@ const EVENTS = [
   "catalog.product-restored",
   "catalog.variant-archived",
   "catalog.variant-restored",
+  "catalog.price-list-saved",
+  "catalog.price-list-archived",
+  "catalog.price-list-restored",
+  "catalog.prices-changed",
 ];
 
 const refusedJobs: string[] = [];

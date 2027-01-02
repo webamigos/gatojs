@@ -61,4 +61,17 @@ export const subscribers = defineSubscribers({
         newData: { changedFields: event.payload.changedFields },
       }),
   },
+  "catalog.price-list-saved": {
+    id: "catalog.audit-price-list-saved",
+    run: (event) =>
+      auditEvent(event, {
+        action: event.name,
+        entityType: "catalog.price-list",
+        entityId: event.payload.priceListId,
+        newData: {
+          change: event.payload.change,
+          changedFields: event.payload.changedFields,
+        },
+      }),
+  },
 });
