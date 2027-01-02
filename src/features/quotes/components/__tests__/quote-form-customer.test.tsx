@@ -162,6 +162,18 @@ describe("a new quote with and without a chosen customer", () => {
     expect(asksBeforeLeaving()).toBe(false);
   });
 
+  it("can be left without a question after a person was chosen and taken back", async () => {
+    const user = openFor(null);
+    await user.click(radio("Private person"));
+    await chooseIn(user, combobox(/^Person/), "ewa", "Ewa Adamska");
+    expect(asksBeforeLeaving()).toBe(true);
+
+    await user.click(radio("Company"));
+
+    expect(combobox(/^Recipient/)).toHaveValue("");
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
   it("starts as before when nobody is chosen", () => {
     openFor(null);
 

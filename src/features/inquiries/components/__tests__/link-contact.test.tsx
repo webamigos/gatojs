@@ -66,6 +66,17 @@ describe("people in contacts with the email of the sender", () => {
     ]);
   });
 
+  it("are no list at all when nobody has this email", () => {
+    open(<LinkContact inquiry={INQUIRY} matches={[]} />);
+
+    expect(
+      screen.getByText("This person is not in contacts yet."),
+    ).toBeVisible();
+    expect(screen.queryByText("Contacts with the same email:")).toBeNull();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(button("Add to contacts")).toBeEnabled();
+  });
+
   it("are listed in Polish", () => {
     show({ locale: "pl" });
 

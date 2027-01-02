@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", async () => (await import("./inquiries-ui-fixture")).sonner);
@@ -25,6 +25,7 @@ import {
   CONNECTION_TEXT,
   DENIED,
   DENIED_TEXT,
+  formOf,
   NEW_VERSION,
   OLD_VERSION,
   openWithRefresh,
@@ -144,6 +145,15 @@ describe("the time of keeping inquiries", () => {
 
     await waitFor(() => expect(commands.updateSettings).toHaveBeenCalledOnce());
     expect(screen.queryByText(WRONG)).toBeNull();
+  });
+
+  it("is saved without a reload of the page", async () => {
+    show();
+
+    const isLeftToBrowser = fireEvent.submit(formOf(months()));
+
+    expect(isLeftToBrowser).toBe(false);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
   });
 
   it("is sent once after a double click", async () => {

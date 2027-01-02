@@ -38,11 +38,11 @@ export const pageIntl = {
     pageLocale.value = locale;
   },
   getLocale: async () => pageLocale.value,
-  getTranslations: async () =>
+  getTranslations: async (namespace: "quotes") =>
     createTranslator({
       locale: pageLocale.value,
       messages: MESSAGES[pageLocale.value],
-      namespace: "quotes",
+      namespace,
     }),
 };
 

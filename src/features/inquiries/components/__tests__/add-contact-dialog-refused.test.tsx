@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", async () => (await import("./inquiries-ui-fixture")).sonner);
@@ -36,6 +36,7 @@ import {
   CONNECTION_TEXT,
   DENIED,
   DENIED_TEXT,
+  formOf,
   pasteInto,
   prepareBrowser,
   refresh,
@@ -171,6 +172,30 @@ describe("a person who is not added to contacts", () => {
     await answer({ success: true });
     await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
     expect(commands.createContact).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the dialog open after Escape until the answer comes", async () => {
+    const answer = answerLater(commands.createContact);
+    const user = await openDialog();
+    await user.click(saveButton());
+    expect(commands.createContact).toHaveBeenCalledOnce();
+
+    await user.keyboard("{Escape}");
+
+    expect(dialog()).toBeVisible();
+    await answer(DENIED);
+    expect(textbox(LAST_NAME)).toHaveValue("Kowalska");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("does not reload the page", async () => {
+    await openDialog();
+
+    const isLeftToBrowser = fireEvent.submit(formOf(textbox(LAST_NAME)));
+
+    expect(isLeftToBrowser).toBe(false);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("is sent once after Enter pressed twice", async () => {
