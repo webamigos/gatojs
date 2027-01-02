@@ -32,21 +32,22 @@ async function priceOf(question: unknown): Promise<FoundPrice> {
 
 export async function findPriceQuery({
   variantId,
-  companyId = null,
+  companyId,
   quantity,
   day,
   ...asked
-}: FindPriceInput & { companyId?: string | null }): Promise<ReadPrice> {
+}: FindPriceInput): Promise<ReadPrice> {
   const context = await requirePermission("catalog.view");
   const currency =
     asked.currency ?? (await catalogDefaults(prisma, context)).currency;
-  const areIds = isId(variantId) && (companyId === null || isId(companyId));
+  const areIds =
+    isId(variantId) && (companyId === undefined || isId(companyId));
   if (!areIds || currency === null) {
     return NO_PRICE;
   }
   const found = await priceOf({
     variantId,
-    companyId,
+    companyId: companyId ?? null,
     quantity,
     currency,
     day: day ?? calendarDayInTimeZone(new Date(), context.timezone),
