@@ -1,71 +1,9 @@
 import { dateColumnToDay } from "@/shared/lib/timezone";
 import type { ApprovalReason } from "../contracts/approval-reason";
-import type { QuoteItemInput } from "../contracts/quote.schemas";
 import { draftContent } from "./draft-content";
 import type { FoundVersion } from "./find-version";
 import type { QuoteClient, QuoteContext } from "./quote-client";
-
-const ITEM = {
-  variantId: true,
-  code: true,
-  name: true,
-  description: true,
-  unitName: true,
-  quantity: true,
-  listPrice: true,
-  unitPrice: true,
-  discountPercent: true,
-  net: true,
-  taxRateId: true,
-  taxPercent: true,
-} as const;
-
-async function readItems(
-  tx: QuoteClient,
-  { organizationId }: QuoteContext,
-  versionId: string,
-) {
-  const rows = await tx.quoteItem.findMany({
-    where: { organizationId, versionId },
-    orderBy: { position: "asc" },
-    select: ITEM,
-  });
-  return rows.map((row) => ({
-    ...row,
-    quantity: row.quantity.toFixed(),
-    listPrice: row.listPrice?.toFixed() ?? null,
-    unitPrice: row.unitPrice.toFixed(),
-    discountPercent: row.discountPercent.toFixed(),
-    net: row.net.toFixed(),
-    taxPercent: row.taxPercent.toFixed(),
-  }));
-}
-
-type SavedItem = Awaited<ReturnType<typeof readItems>>[number];
-
-function asTyped(item: SavedItem): QuoteItemInput {
-  const { variantId, quantity, discountPercent, listPrice, unitPrice } = item;
-  if (variantId !== null) {
-    return {
-      variantId,
-      quantity,
-      discountPercent,
-      ...(listPrice === null && { unitPrice }),
-    };
-  }
-  const { code, name, description, unitName, taxRateId } = item;
-  return {
-    variantId,
-    code,
-    name,
-    description,
-    unitName,
-    quantity,
-    unitPrice,
-    discountPercent,
-    taxRateId,
-  };
-}
+import { asTyped, readItems, type SavedItem } from "./saved-items";
 
 function amountsOf({
   listPrice,

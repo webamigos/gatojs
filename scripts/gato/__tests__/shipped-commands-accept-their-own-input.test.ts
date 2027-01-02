@@ -498,6 +498,10 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { versionId: UPPER_ID },
     output: { versionId: ID },
   },
+  "quotes.create-version": {
+    input: { versionId: UPPER_ID },
+    output: { versionId: ID },
+  },
   "quotes.record-answer": {
     input: {
       versionId: UPPER_ID,

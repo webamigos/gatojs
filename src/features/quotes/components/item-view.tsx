@@ -9,9 +9,11 @@ import type { CustomerItem } from "../contracts/customer-quote.types";
 export function ItemView({
   item,
   currency,
+  notes = [],
 }: {
   item: CustomerItem & { priceListName?: string | null };
   currency: string;
+  notes?: readonly string[];
 }) {
   const t = useTranslations("quotes");
   const locale = useLocale();
@@ -30,6 +32,11 @@ export function ItemView({
             {item.description}
           </p>
         )}
+        {notes.map((note) => (
+          <p key={note} className="text-sm wrap-anywhere">
+            {note}
+          </p>
+        ))}
       </div>
       <div className="space-y-1 text-sm sm:text-right">
         <p className="text-base font-medium tabular-nums">

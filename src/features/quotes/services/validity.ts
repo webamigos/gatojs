@@ -1,4 +1,8 @@
-import { calendarDayInTimeZone } from "@/shared/lib/timezone";
+import {
+  calendarDayInTimeZone,
+  dateColumnToDay,
+  dayToDateColumn,
+} from "@/shared/lib/timezone";
 import { refusal, type QuoteContext } from "./quote-client";
 
 const MAX_YEARS_AHEAD = 5;
@@ -18,4 +22,13 @@ export function assertValidUntil(
   ) {
     throw refusal("core.invalid-input");
   }
+}
+
+export function usualLastDay(
+  { timezone }: Pick<QuoteContext, "timezone">,
+  validForDays: number,
+): string {
+  const day = dayToDateColumn(calendarDayInTimeZone(new Date(), timezone));
+  day.setUTCDate(day.getUTCDate() + validForDays);
+  return dateColumnToDay(day);
 }

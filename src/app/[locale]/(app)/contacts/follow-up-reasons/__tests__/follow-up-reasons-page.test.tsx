@@ -99,8 +99,8 @@ beforeEach(() => {
 
 describe("/contacts/follow-up-reasons", () => {
   it.each([
-    ["en", "Reasons of follow-ups", "Companies"],
-    ["pl", "Powody powrotów", "Firmy"],
+    ["en", "Reasons of follow-ups", "Follow-ups"],
+    ["pl", "Powody powrotów", "Powroty"],
   ] as const)(
     "in %s has the heading %s, a way back to %s and the reasons",
     async (locale, title, list) => {
@@ -111,7 +111,7 @@ describe("/contacts/follow-up-reasons", () => {
       ).toBeInTheDocument();
       expect(screen.getByRole("link", { name: list })).toHaveAttribute(
         "href",
-        "/contacts/companies",
+        "/contacts/follow-ups",
       );
       expect(screen.getByText("No answer")).toBeInTheDocument();
     },

@@ -21,6 +21,7 @@ interface DataTableColumnVisibilityProps<TData> {
   visibility: VisibilityState;
   onVisibilityChange: (updater: Updater<VisibilityState>) => void;
   size?: ButtonVariantsProps["size"];
+  iconOnly?: boolean;
 }
 
 function getColumnId<TData>(column: ColumnDef<TData>): string | undefined {
@@ -33,6 +34,13 @@ function getColumnId<TData>(column: ColumnDef<TData>): string | undefined {
   return undefined;
 }
 
+function getColumnLabel<TData>(column: ColumnDef<TData>): string | undefined {
+  return (
+    column.meta?.label ??
+    (typeof column.header === "string" ? column.header : undefined)
+  );
+}
+
 export function getHideableColumnDefs<TData>(columns: ColumnDef<TData>[]) {
   return columns.filter((column) => column.enableHiding !== false);
 }
@@ -42,6 +50,7 @@ export function DataTableColumnVisibility<TData>({
   visibility,
   onVisibilityChange,
   size = "toolbar",
+  iconOnly = false,
 }: DataTableColumnVisibilityProps<TData>) {
   const t = useTranslations("common");
   const hideableColumns = getHideableColumnDefs(columns);
@@ -52,10 +61,26 @@ export function DataTableColumnVisibility<TData>({
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="outline" size={size} />}>
-        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-        {t("columns")}
-      </PopoverTrigger>
+      {iconOnly ? (
+        <PopoverTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground hover:bg-foreground/10 aria-expanded:bg-foreground/10 max-sm:size-10 dark:hover:bg-foreground/10"
+            />
+          }
+          aria-label={t("columns")}
+          title={t("columns")}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+        </PopoverTrigger>
+      ) : (
+        <PopoverTrigger render={<Button variant="outline" size={size} />}>
+          <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+          {t("columns")}
+        </PopoverTrigger>
+      )}
       <PopoverContent
         align="end"
         className="w-60"
@@ -78,7 +103,7 @@ export function DataTableColumnVisibility<TData>({
           if (!id) {
             return null;
           }
-          const label = column.meta?.label ?? id;
+          const label = getColumnLabel(column) ?? id;
           const isVisible = visibility[id] !== false;
           return (
             <div
@@ -97,7 +122,7 @@ export function DataTableColumnVisibility<TData>({
                 onCheckedChange={(checked) =>
                   onVisibilityChange({ ...visibility, [id]: checked })
                 }
-                aria-label={String(label)}
+                aria-label={label}
               />
             </div>
           );

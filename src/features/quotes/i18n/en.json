@@ -194,6 +194,25 @@
   "record-save": "Save the answer",
   "answer-recorded": "Answer saved",
   "invalid-answer-day": "Choose a day from the day of sending until today",
+  "emails": {
+    "quote-answered": {
+      "subject-accepted": "Quote {number} was accepted",
+      "subject-rejected": "Quote {number} was rejected",
+      "cta": "Open the quote"
+    }
+  },
+  "audit-version-created": "New version of a quote added",
+  "transition-supersede": "Replaced by a newer version",
+  "transition-expire": "Expired after the last valid day",
+  "section-versions": "Versions",
+  "version-number": "Version {version}",
+  "version-valid-until": "Valid until {date}",
+  "version-new": "Make a new version",
+  "version-created": "New version saved as a draft",
+  "item-price-before": "Price in version {version}: {price}",
+  "item-name-before": "Name in version {version}: {name}",
+  "item-tax-before": "Tax in version {version}: {rate}",
+  "person-lost": "The recipient of the previous version is no longer available. Choose another one.",
   "errors": {
     "save-failed": "The quote could not be saved. Try again",
     "not-a-draft": "This version can no longer be changed",
@@ -214,13 +233,7 @@
     "expired": "The quote is no longer valid. Ask for a new one",
     "link-closed": "This link does not work. Ask the person who sent it for a new one",
     "too-many-attempts": "Too many attempts. Try again in a minute",
-    "answer-not-saved": "The answer could not be saved. Try again"
-  },
-  "emails": {
-    "quote-answered": {
-      "subject-accepted": "Quote {number} was accepted",
-      "subject-rejected": "Quote {number} was rejected",
-      "cta": "Open the quote"
-    }
+    "answer-not-saved": "The answer could not be saved. Try again",
+    "version-in-work": "This quote already has a version in work"
   }
 }

@@ -254,6 +254,14 @@ export function combobox(name: string | RegExp): HTMLElement {
   return screen.getByRole("combobox", { name });
 }
 
+export function formOf(element: HTMLElement): HTMLFormElement {
+  const form = element.closest("form");
+  if (form === null) {
+    throw new Error("The element is not in a form");
+  }
+  return form;
+}
+
 export async function retype(user: User, field: HTMLElement, text: string) {
   await user.clear(field);
   await user.type(field, text);

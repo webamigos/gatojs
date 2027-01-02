@@ -3,19 +3,10 @@ import "server-only";
 import { catalogDefaults, listTaxRates } from "@/features/catalog/api";
 import { requirePermission } from "@/shared/lib/auth/require-permission";
 import { prisma } from "@/shared/lib/prisma";
-import {
-  calendarDayInTimeZone,
-  dateColumnToDay,
-  dayToDateColumn,
-} from "@/shared/lib/timezone";
+import { calendarDayInTimeZone } from "@/shared/lib/timezone";
 import type { FormChoices } from "../../contracts/quote.types";
 import { readSettings } from "../settings";
-
-function daysLater(day: string, days: number): string {
-  const date = dayToDateColumn(day);
-  date.setUTCDate(date.getUTCDate() + days);
-  return dateColumnToDay(date);
-}
+import { usualLastDay } from "../validity";
 
 export async function getFormChoicesQuery(): Promise<FormChoices> {
   const context = await requirePermission("quotes.edit");
@@ -24,10 +15,9 @@ export async function getFormChoicesQuery(): Promise<FormChoices> {
     listTaxRates(prisma, context),
     readSettings(prisma, context),
   ]);
-  const today = calendarDayInTimeZone(new Date(), context.timezone);
   return {
-    today,
-    validUntil: daysLater(today, validForDays),
+    today: calendarDayInTimeZone(new Date(), context.timezone),
+    validUntil: usualLastDay(context, validForDays),
     ownerId: context.serviceMode ? null : context.userId,
     currency: defaults.currency,
     taxRateId: defaults.taxRateId,

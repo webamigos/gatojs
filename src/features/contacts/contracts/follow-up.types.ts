@@ -28,3 +28,17 @@ export interface FollowUpChoices {
   people: readonly SelectOption[];
   userId: string;
 }
+
+export interface FollowUpRow extends FollowUpView {
+  phone: string | null;
+}
+
+export interface FollowUpReasonCount extends Named {
+  count: number;
+}
+
+export interface FollowUpCounts {
+  states: Record<FollowUpState, number>;
+  reasons: readonly FollowUpReasonCount[];
+  withoutReason: number;
+}

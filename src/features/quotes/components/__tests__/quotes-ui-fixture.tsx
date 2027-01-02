@@ -81,6 +81,7 @@ export const toast = { success: vi.fn(), error: vi.fn() };
 
 export const commands = {
   createQuote: vi.fn<Command<{ id: string }>>(),
+  createVersion: vi.fn<Command<{ versionNumber: number }>>(),
   updateDraft: vi.fn<Command<void>>(),
   changeStatus: vi.fn<Command<StatusTransition>>(),
   sendQuote: vi.fn<Command<{ url: string }>>(),
@@ -95,6 +96,7 @@ export const commands = {
 
 export const commandFiles = {
   createQuote: { createQuoteCommand: commands.createQuote },
+  createVersion: { createVersionCommand: commands.createVersion },
   updateDraft: { updateDraftCommand: commands.updateDraft },
   changeStatus: { changeStatusCommand: commands.changeStatus },
   sendQuote: { sendQuoteCommand: commands.sendQuote },

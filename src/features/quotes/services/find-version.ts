@@ -1,4 +1,5 @@
 import { isId } from "@/shared/lib/ids";
+import { statusSchema } from "../contracts/quote-status";
 import {
   lockQuote,
   refusal,
@@ -84,6 +85,11 @@ export async function findVersion(
     gross: version.gross.toFixed(),
     quote: {
       ...fields,
+      versions: versions.map(({ id, versionNumber, status }) => ({
+        id,
+        versionNumber,
+        status: statusSchema.parse(status),
+      })),
       wasSent: versions.some(({ sentAt }) => sentAt !== null),
     },
   };

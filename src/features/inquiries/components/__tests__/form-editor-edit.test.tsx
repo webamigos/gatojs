@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", async () => (await import("./inquiries-ui-fixture")).sonner);
@@ -19,6 +19,7 @@ import { answerQuestion } from "@/test/confirm-dialog";
 import type { InquiryFormDetails } from "../../contracts/form.types";
 import { FormEditor } from "../form-editor";
 import {
+  answerLater,
   button,
   CHANGED,
   CHANGED_TEXT,
@@ -27,6 +28,7 @@ import {
   commands,
   CONFIRMATION,
   MEMBERS,
+  formOf,
   navigate,
   NEW_VERSION,
   OLGA_ID,
@@ -132,6 +134,65 @@ describe("the editor of a saved form", () => {
     ]);
     expect(commands.createForm).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("loads the page again after it is saved", async () => {
+    const user = show(WEBSITE);
+
+    await saveTitle(user, "Shop");
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("goes with the fresh version when it is saved for the second time", async () => {
+    const user = show(WEBSITE);
+    inDatabase = { ...WEBSITE, title: "Shop", version: NEW_VERSION };
+    await saveTitle(user, "Shop");
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+
+    await saveTitle(user, "Shop in Leeds");
+
+    await waitFor(() => expect(commands.updateForm).toHaveBeenCalledTimes(2));
+    expect(commands.updateForm.mock.calls[1]?.[0]).toMatchObject({
+      title: "Shop in Leeds",
+      version: "2027-03-01T10:05:00.000Z",
+    });
+  });
+
+  it.each([
+    ["en", /^Language of the form/, "English", "Polish"],
+    ["pl", /^Język formularza/, "angielski", "polski"],
+  ] as const)(
+    "names the languages in the language of the page, %s",
+    async (locale, field, english, polish) => {
+      const user = show(WEBSITE, { locale });
+      expect(combobox(field)).toHaveTextContent(english);
+
+      await choose(user, field, polish);
+
+      expect(combobox(field)).toHaveTextContent(polish);
+    },
+  );
+
+  it("does not make the browser leave the page on submit", () => {
+    show({ ...WEBSITE, title: "" });
+
+    expect(fireEvent.submit(formOf(button("Save")))).toBe(false);
+  });
+
+  it("sends nothing while it is being saved, also without the button", async () => {
+    const answer = answerLater(commands.updateForm);
+    show(WEBSITE);
+    const form = formOf(button("Save"));
+
+    fireEvent.submit(form);
+    await waitFor(() => expect(commands.updateForm).toHaveBeenCalledOnce());
+    fireEvent.submit(form);
+
+    await answer({ success: true });
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    expect(commands.updateForm).toHaveBeenCalledOnce();
   });
 
   it("is not sent without a title", async () => {
