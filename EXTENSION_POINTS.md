@@ -113,6 +113,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization | yes |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
+| `catalog.costs-changed` | catalog | experimental | The costs or the lowest margin of a product were changed, without the amounts |  |
 | `catalog.dictionary-changed` | catalog | experimental | A unit or a tax rate was added, changed, deleted or archived |  |
 | `catalog.price-list-archived` | catalog | experimental | A price list was archived |  |
 | `catalog.price-list-restored` | catalog | experimental | A price list was restored from the archive |  |
@@ -198,6 +199,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `catalog.save-price-list` | catalog | experimental | Add a price list or change its name, currency, groups and days |
 | `catalog.save-tax-rate` | catalog | experimental | Add a tax rate or change its name |
 | `catalog.save-unit` | catalog | experimental | Add or change a unit |
+| `catalog.set-costs` | catalog | experimental | Change the costs of variants and the lowest margin of a product |
 | `catalog.set-prices` | catalog | experimental | Replace the prices of some variants in one list |
 | `catalog.update-product` | catalog | experimental | Change a product that nobody changed in the meantime |
 | `catalog.update-settings` | catalog | experimental | Change the currency, the defaults and the lowest allowed margin |

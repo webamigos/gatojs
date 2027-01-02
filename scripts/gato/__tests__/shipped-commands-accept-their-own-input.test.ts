@@ -280,6 +280,20 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { recordId: UPPER_ID, reason: "Closed" },
     output: { recordId: ID, reason: "Closed" },
   },
+  "catalog.set-costs": {
+    input: {
+      productId: UPPER_ID,
+      version: null,
+      minMarginPercent: "",
+      variants: [{ variantId: UPPER_ID, cost: "1.50" }],
+    },
+    output: {
+      productId: ID,
+      version: null,
+      minMarginPercent: null,
+      variants: [{ variantId: ID, cost: "1.5" }],
+    },
+  },
   "feature-flags.set-app-value": {
     input: {
       key: "projects.ai-summary",

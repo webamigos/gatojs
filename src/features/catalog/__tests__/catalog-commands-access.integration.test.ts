@@ -36,6 +36,7 @@ import { archivePriceListCommand } from "../services/commands/archive-price-list
 import { restorePriceListCommand } from "../services/commands/restore-price-list-command";
 import { savePriceListCommand } from "../services/commands/save-price-list-command";
 import { setPricesCommand } from "../services/commands/set-prices-command";
+import { setCostsCommand } from "../services/commands/set-costs-command";
 import {
   allowWrites,
   audits,
@@ -63,6 +64,7 @@ import {
 } from "./catalog-fixture";
 import {
   COMMANDS,
+  costsOf,
   priceListValues,
   pricesOf,
   productValues,
@@ -251,6 +253,16 @@ describe("a record of another organization", () => {
     [
       "setPrices with its variant",
       () => setPricesCommand(pricesOf(own.priceList, foreign.variant)),
+      VARIANT_NOT_FOUND,
+    ],
+    [
+      "setCosts",
+      () => setCostsCommand(costsOf(foreign.product, foreign.variant)),
+      NOT_FOUND,
+    ],
+    [
+      "setCosts with its variant",
+      () => setCostsCommand(costsOf(own.product, foreign.variant)),
       VARIANT_NOT_FOUND,
     ],
     [

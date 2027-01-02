@@ -173,6 +173,7 @@ export function recordTraces(): void {
       "catalog.prices-changed": recorderOf("prices-changed"),
       "catalog.price-list-archived": recorderOf("price-list-archived"),
       "catalog.price-list-restored": recorderOf("price-list-restored"),
+      "catalog.costs-changed": recorderOf("costs-changed"),
     },
   });
 }
@@ -498,6 +499,8 @@ export function storedCatalog(organizationId?: string) {
     }),
     priceListGroups: await prisma.priceListGroup.findMany({ where, orderBy }),
     prices: await prisma.priceListItem.findMany({ where, orderBy }),
+    costs: await prisma.variantCost.findMany({ where, orderBy }),
+    margins: await prisma.productMargin.findMany({ where, orderBy }),
   }));
 }
 
@@ -535,6 +538,8 @@ const TABLES = [
   "catalog_price_lists",
   "catalog_price_list_groups",
   "catalog_price_list_items",
+  "catalog_variant_costs",
+  "catalog_product_margins",
 ];
 
 export async function refuseWrites(): Promise<void> {
@@ -545,6 +550,21 @@ export async function refuseWrites(): Promise<void> {
   for (const table of TABLES) {
     await prisma.$executeRawUnsafe(
       `CREATE TRIGGER refuse_catalog_write BEFORE INSERT OR UPDATE OR DELETE ON ${table}
+       FOR EACH ROW EXECUTE FUNCTION refuse_catalog_write()`,
+    );
+  }
+}
+
+export async function refuseCommits(): Promise<void> {
+  await prisma.$executeRawUnsafe(
+    `CREATE FUNCTION refuse_catalog_write() RETURNS trigger LANGUAGE plpgsql AS
+     $$ BEGIN RAISE EXCEPTION 'the test refuses this commit'; END $$`,
+  );
+  for (const table of TABLES) {
+    await prisma.$executeRawUnsafe(
+      `CREATE CONSTRAINT TRIGGER refuse_catalog_write
+       AFTER INSERT OR UPDATE OR DELETE ON ${table}
+       DEFERRABLE INITIALLY DEFERRED
        FOR EACH ROW EXECUTE FUNCTION refuse_catalog_write()`,
     );
   }

@@ -16,10 +16,12 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the catalog manifest", () => {
   const manifest = () => readJson("gato/modules/catalog.json");
 
-  it("is at 0.2.0 and requires the core at 0.129.2 and contacts", () => {
+  it("is at 0.3.0 and requires the core at 0.129.2 and contacts", () => {
     expect(manifest()).toMatchObject({
       name: "catalog",
-      version: "0.2.0",
+      version: "0.3.0",
+      description:
+        "Products with variants, units, tax rates, costs and margins, and price lists for everyone or for groups of companies",
       requiresCore: ">=0.129.2",
       requires: ["contacts"],
     });
@@ -42,7 +44,7 @@ describe("the catalog manifest", () => {
     ]);
   });
 
-  it("adds eight relations to the organization and one to the group of companies", () => {
+  it("adds ten relations to the organization and one to the group of companies", () => {
     expect(manifest().schemaRelations).toEqual([
       { model: "Organization", field: "catalogUnits CatalogUnit[]" },
       { model: "Organization", field: "catalogTaxRates TaxRate[]" },
@@ -61,6 +63,11 @@ describe("the catalog manifest", () => {
         model: "Organization",
         field: "catalogPriceListItems PriceListItem[]",
       },
+      { model: "Organization", field: "catalogVariantCosts VariantCost[]" },
+      {
+        model: "Organization",
+        field: "catalogProductMargins ProductMargin[]",
+      },
       { model: "CompanyGroup", field: "catalogPriceLists PriceListGroup[]" },
     ]);
   });
@@ -72,7 +79,7 @@ describe("the catalog manifest", () => {
 
     expect(state.modules.catalog?.manifest).toMatchObject({
       name: "catalog",
-      version: "0.2.0",
+      version: "0.3.0",
     });
   });
 });

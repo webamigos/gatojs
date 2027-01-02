@@ -47,6 +47,7 @@ export default defineModule({
     "catalog.save-tax-rate",
     "catalog.archive-tax-rate",
     "catalog.update-settings",
+    "catalog.set-costs",
     "catalog.create-product",
     "catalog.update-product",
     "catalog.archive-product",
@@ -68,5 +69,6 @@ export default defineModule({
     { action: "catalog.product-updated", labelKey: "audit-product-updated" },
     { action: "catalog.price-list-saved", labelKey: "audit-price-list-saved" },
     { action: "catalog.prices-changed", labelKey: "audit-prices-changed" },
+    { action: "catalog.costs-changed", labelKey: "audit-costs-changed" },
   ],
 });

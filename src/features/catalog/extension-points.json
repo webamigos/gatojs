@@ -77,6 +77,10 @@
     "catalog.price-list-restored": {
       "stability": "experimental",
       "description": "A price list was restored from the archive"
+    },
+    "catalog.costs-changed": {
+      "stability": "experimental",
+      "description": "The costs or the lowest margin of a product were changed, without the amounts"
     }
   },
   "commands": {
@@ -139,6 +143,10 @@
     "catalog.restore-price-list": {
       "stability": "experimental",
       "description": "Restore a price list from the archive"
+    },
+    "catalog.set-costs": {
+      "stability": "experimental",
+      "description": "Change the costs of variants and the lowest margin of a product"
     }
   }
 }

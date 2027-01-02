@@ -159,6 +159,16 @@
   "invalid-customer": "Choose a company from the list",
   "field-day": "Day",
   "price-answer": "<strong>{price}</strong> net, from the list <list>{name}</list>",
+  "audit-costs-changed": "Costs or lowest margin changed",
+  "section-costs": "Cost and margin",
+  "field-cost": "Cost",
+  "cost-of": "Cost: {name}",
+  "field-product-margin": "Lowest margin of this product",
+  "product-margin-hint": "Empty: the one from the catalog settings, {percent}",
+  "product-margin-hint-none": "Empty: never below the cost",
+  "no-cost": "No cost. Quotes with this product will need an approval.",
+  "invalid-cost": "Enter a cost with up to 4 decimal places",
+  "costs-saved": "Costs saved",
   "errors": {
     "save-failed": "The catalog could not be saved. Try again",
     "code-taken": "Another product has this code",
@@ -173,6 +183,8 @@
     "currency-locked": "The currency of a list with prices cannot change",
     "duplicate-step": "The same quantity is given twice for one product",
     "invalid-quantity": "The quantity does not fit the unit",
-    "variant-not-found": "There is no such product"
+    "variant-not-found": "There is no such product",
+    "cost-currency-locked": "The currency cannot change while products have costs",
+    "cost-currency-needed": "Choose the currency of costs first."
   }
 }

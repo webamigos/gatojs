@@ -94,6 +94,7 @@ export const commands = {
   saveTaxRate: vi.fn<Command<{ id: string }>>(),
   archiveTaxRate: vi.fn<Command<{ recordId: string }>>(),
   updateSettings: vi.fn<Command<void>>(),
+  setCosts: vi.fn<Command<void>>(),
 };
 
 export const commandFiles = {
@@ -108,6 +109,7 @@ export const commandFiles = {
   saveTaxRate: { saveTaxRateCommand: commands.saveTaxRate },
   archiveTaxRate: { archiveTaxRateCommand: commands.archiveTaxRate },
   updateSettings: { updateSettingsCommand: commands.updateSettings },
+  setCosts: { setCostsCommand: commands.setCosts },
 };
 
 export const routing = {
