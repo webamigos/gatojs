@@ -12,8 +12,8 @@ const json = (relative: string): Record<string, unknown> =>
   >;
 
 describe("the versions of the project config release", () => {
-  it("has core at 0.129.1", () => {
-    expect(json("gato/modules/core.json").version).toBe("0.129.1");
+  it("has core at 0.129.2", () => {
+    expect(json("gato/modules/core.json").version).toBe("0.129.2");
   });
 
   it("has gato-cli at 0.62.0", () => {
@@ -38,7 +38,7 @@ describe("the versions of the project config release", () => {
       string,
       { version: string }
     >;
-    expect(modules.core.version).toBe("0.129.1");
+    expect(modules.core.version).toBe("0.129.2");
   });
 
   it("lists the four config seed files in seedFiles", () => {
