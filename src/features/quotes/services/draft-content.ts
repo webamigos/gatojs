@@ -16,7 +16,7 @@ type DraftValues = Pick<
   | "internalNote"
 >;
 
-type CountableItem = Omit<PricedItem, "hasNeedlessPrice"> & {
+export type CountableItem = Omit<PricedItem, "hasNeedlessPrice"> & {
   unitPrice: string;
 };
 
@@ -42,27 +42,18 @@ function requirePriced(
   return { ...facts, unitPrice };
 }
 
-export async function draftContent(
+export async function countedContent(
   tx: QuoteClient,
   context: QuoteContext,
   {
-    companyId,
     currency,
-    items,
     validUntil,
     introduction,
     terms,
     internalNote,
-  }: DraftValues,
-  rules: DraftRules,
+  }: Omit<DraftValues, "companyId" | "items">,
+  countable: readonly CountableItem[],
 ) {
-  const priced = await priceItems(tx, context, {
-    companyId,
-    mayCompanyBeArchived: rules.mayCompanyBeArchived,
-    currency,
-    items,
-  });
-  const countable = priced.map((item) => requirePriced(item, rules));
   const { items: nets, net, tax, gross } = countItems(countable, currency);
   const counted = countable.map((item, index) => ({
     ...item,
@@ -86,4 +77,26 @@ export async function draftContent(
       position,
     })),
   };
+}
+
+export type DraftContent = Awaited<ReturnType<typeof countedContent>>;
+
+export async function draftContent(
+  tx: QuoteClient,
+  context: QuoteContext,
+  { companyId, items, ...values }: DraftValues,
+  rules: DraftRules,
+): Promise<DraftContent> {
+  const priced = await priceItems(tx, context, {
+    companyId,
+    mayCompanyBeArchived: rules.mayCompanyBeArchived,
+    currency: values.currency,
+    items,
+  });
+  return countedContent(
+    tx,
+    context,
+    values,
+    priced.map((item) => requirePriced(item, rules)),
+  );
 }

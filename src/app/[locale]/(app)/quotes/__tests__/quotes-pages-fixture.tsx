@@ -120,11 +120,23 @@ export const session = {
 
 export const queries = {
   quotes: vi.fn<(input: unknown) => Promise<PaginatedResult<QuoteRow>>>(),
-  quote: vi.fn<(id: string) => Promise<QuoteDetails | null>>(),
-  changes: vi.fn<(id: string) => Promise<TransitionView[]>>(),
-  answer: vi.fn<(id: string) => Promise<AnswerDetails | null>>(),
+  quote:
+    vi.fn<
+      (id: string, versionNumber?: number) => Promise<QuoteDetails | null>
+    >(),
+  changes:
+    vi.fn<(id: string, versionNumber?: number) => Promise<TransitionView[]>>(),
+  answer:
+    vi.fn<
+      (id: string, versionNumber?: number) => Promise<AnswerDetails | null>
+    >(),
   margins:
-    vi.fn<(id: string) => Promise<ReadonlyMap<string, MarginFacts | null>>>(),
+    vi.fn<
+      (
+        id: string,
+        versionNumber?: number,
+      ) => Promise<ReadonlyMap<string, MarginFacts | null>>
+    >(),
   settings: vi.fn<() => Promise<QuoteSettingsView>>(),
   choices: vi.fn<() => Promise<FormChoices>>(),
   salespeople: vi.fn<() => Promise<SelectOption[]>>(),

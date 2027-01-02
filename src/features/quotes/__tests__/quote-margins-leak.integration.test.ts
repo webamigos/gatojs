@@ -117,7 +117,10 @@ function seedCostly(): Promise<SeededQuote> {
 }
 
 function pageOf({ id }: SeededQuote): Promise<ReactNode> {
-  return QuotePage({ params: Promise.resolve({ locale: "en", id }) });
+  return QuotePage({
+    params: Promise.resolve({ locale: "en", id }),
+    searchParams: Promise.resolve({}),
+  });
 }
 
 describe("the search for a cost or a margin", () => {

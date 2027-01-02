@@ -58,6 +58,12 @@ vi.mock("@/features/share-links/components/share-link-list", () => ({
   ),
 }));
 vi.mock(
+  "@/features/quotes/services/commands/create-version-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.createVersion,
+);
+vi.mock(
   "@/features/quotes/services/commands/send-quote-command",
   async () =>
     (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
@@ -105,7 +111,10 @@ vi.mock(
       .commandFiles.restoreQuote,
 );
 
-import { DRAFT } from "@/features/quotes/components/__tests__/quote-data";
+import {
+  DRAFT,
+  inStatus,
+} from "@/features/quotes/components/__tests__/quote-data";
 import {
   commands,
   prepareBrowser,
@@ -128,11 +137,10 @@ import QuotePage from "../page";
 const ARCHIVED = { ...DRAFT, archivedAt: new Date("2027-03-01T03:30:00.000Z") };
 
 const page = (locale: Locale = "en") =>
-  QuotePage({ params: Promise.resolve({ locale, id: QUOTE_ID }) });
-
-function inStatus(status: QuoteStatus) {
-  return { ...DRAFT, current: { ...DRAFT.current, status } };
-}
+  QuotePage({
+    params: Promise.resolve({ locale, id: QUOTE_ID }),
+    searchParams: Promise.resolve({}),
+  });
 
 function offered(): string[] {
   return ["Change", "Archive: Q/1/2027", "Restore: Q/1/2027"].filter(
@@ -167,7 +175,7 @@ describe("/quotes/<id>", () => {
         "/quotes/0190a000-0000-7000-8000-000000000001/edit",
       );
       expect(queries.quote.mock.calls).toEqual([
-        ["0190a000-0000-7000-8000-000000000001"],
+        ["0190a000-0000-7000-8000-000000000001", undefined],
       ]);
     },
   );
@@ -292,7 +300,7 @@ describe("/quotes/<id> on the way to an approval", () => {
       screen.getByRole("button", { name: /^Change status/ }),
     ).toBeInTheDocument();
     expect(queries.changes.mock.calls).toEqual([
-      ["0190a000-0000-7000-8000-000000000001"],
+      ["0190a000-0000-7000-8000-000000000001", undefined],
     ]);
   });
 
@@ -439,10 +447,15 @@ describe("/quotes/<id> and the link for the customer", () => {
     [true, 1],
     [false, 0],
   ])(
-    "has the list of links when the quote was sent: %s",
-    async (wasSent, lists) => {
+    "has the list of links when this version was sent: %s",
+    async (isSent, lists) => {
       signInAs("reader");
-      queries.quote.mockResolvedValue({ ...inStatus("accepted"), wasSent });
+      const quote = inStatus("accepted");
+      queries.quote.mockResolvedValue({
+        ...quote,
+        wasSent: true,
+        current: { ...quote.current, isSent },
+      });
 
       showPage(await page());
 

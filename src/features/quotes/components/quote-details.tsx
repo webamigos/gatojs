@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { formatCalendarDay } from "@/shared/lib/timezone";
 import type { QuoteDetails } from "../contracts/quote.types";
+import { itemNotes } from "./item-notes";
 import { ItemView } from "./item-view";
 import { SectionCard } from "./section-card";
 import { TotalsList } from "./totals-list";
@@ -14,10 +15,24 @@ function ContactLink({ href, name }: { href: string; name: string }) {
   );
 }
 
+// WHY: a sent version shows the person it was sent to, also when the quote has another one now.
+function Recipient({ quote: { person, current } }: { quote: QuoteDetails }) {
+  const t = useTranslations("quotes");
+  const name = current.isSent ? current.sentTo : person?.name;
+  if (!name) {
+    return t("not-given");
+  }
+  return person?.name === name ? (
+    <ContactLink href={`/contacts/people/${person.id}`} name={name} />
+  ) : (
+    name
+  );
+}
+
 export function QuoteDetailsView({ quote }: { quote: QuoteDetails }) {
   const t = useTranslations("quotes");
   const locale = useLocale();
-  const { company, person, owner, currency, current } = quote;
+  const { company, owner, currency, current } = quote;
   const facts = [
     {
       label: t("field-company"),
@@ -30,14 +45,7 @@ export function QuoteDetailsView({ quote }: { quote: QuoteDetails }) {
     },
     {
       label: t("field-person"),
-      value: person?.name ? (
-        <ContactLink
-          href={`/contacts/people/${person.id}`}
-          name={person.name}
-        />
-      ) : (
-        t("not-given")
-      ),
+      value: <Recipient quote={quote} />,
     },
     {
       label: t("field-valid-until"),
@@ -62,11 +70,19 @@ export function QuoteDetailsView({ quote }: { quote: QuoteDetails }) {
             </div>
           ))}
         </dl>
+        {current.hasLostPerson && (
+          <p className="mt-4 text-sm">{t("person-lost")}</p>
+        )}
       </SectionCard>
       <SectionCard title={t("section-items")}>
         <ol className="divide-y">
           {current.items.map((item) => (
-            <ItemView key={item.id} item={item} currency={currency} />
+            <ItemView
+              key={item.id}
+              item={item}
+              currency={currency}
+              notes={itemNotes(t, item, { currency, locale })}
+            />
           ))}
         </ol>
       </SectionCard>
