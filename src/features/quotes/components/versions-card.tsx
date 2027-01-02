@@ -30,7 +30,7 @@ export function VersionsCard({
               aria-current={
                 versionNumber === current.versionNumber ? "page" : undefined
               }
-              className="font-medium underline-offset-4 hover:underline aria-[current=page]:underline"
+              className="font-medium underline underline-offset-4 aria-[current=page]:no-underline"
             >
               {t("version-number", { version: versionNumber })}
             </Link>
