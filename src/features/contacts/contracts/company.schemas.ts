@@ -3,9 +3,9 @@ import { archiveInputSchema } from "@/shared/lib/archive/archive.schemas";
 import { recordVersionSchema } from "@/shared/lib/commands/record-version";
 import { idSchema } from "@/shared/lib/ids";
 import {
+  addressFields,
   contactEmailSchema,
   contactText,
-  emptyToNull,
   optionalContactText,
 } from "./contact-text";
 import { readWebsite } from "./website";
@@ -27,17 +27,10 @@ const websiteSchema = contactText(WEBSITE_MAX).transform((typed, context) => {
   return website;
 });
 
-const countrySchema = z
-  .union([z.literal(""), z.string().regex(/^[A-Z]{2}$/)])
-  .transform(emptyToNull);
-
 const companyFields = {
-  country: countrySchema.nullable().optional(),
+  ...addressFields,
   identifierType: z.literal(OTHER_IDENTIFIER).nullable().optional(),
   identifierValue: optionalContactText(50).optional(),
-  street: optionalContactText(200).optional(),
-  postalCode: optionalContactText(20).optional(),
-  city: optionalContactText(100).optional(),
   email: contactEmailSchema.optional(),
   phone: optionalContactText(40).optional(),
   website: websiteSchema.nullable().optional(),

@@ -8,6 +8,10 @@ const FORM_FIELDS = [
   "lastName",
   "email",
   "phone",
+  "street",
+  "postalCode",
+  "city",
+  "country",
 ] as const satisfies readonly (keyof PersonFields)[];
 
 export function personFormValues(

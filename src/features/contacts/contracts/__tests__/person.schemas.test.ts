@@ -105,6 +105,75 @@ describe.each(schemas)("the fields of %s", (_name, schema, ids) => {
     expect(accepts(fields)).toBe(false);
   });
 
+  it("have an address that is cleaned", () => {
+    expect(
+      schema.parse({
+        ...ids,
+        ...ANNA,
+        street: " Lipowa 5 ",
+        postalCode: " 00-001 ",
+        city: " Warszawa ",
+        country: "PL",
+      }),
+    ).toStrictEqual({
+      ...ids,
+      ...ANNA,
+      street: "Lipowa 5",
+      postalCode: "00-001",
+      city: "Warszawa",
+      country: "PL",
+    });
+  });
+
+  it.each(["street", "postalCode", "city", "country"])(
+    "can leave out the other parts of the address, and empty the %s",
+    (field) => {
+      for (const empty of ["", null]) {
+        expect(schema.parse({ ...ids, ...ANNA, [field]: empty })).toStrictEqual(
+          { ...ids, ...ANNA, [field]: null },
+        );
+      }
+    },
+  );
+
+  it.each(["street", "postalCode", "city"])(
+    "have an empty %s when only spaces were typed",
+    (field) => {
+      expect(schema.parse({ ...ids, ...ANNA, [field]: "   " })).toStrictEqual({
+        ...ids,
+        ...ANNA,
+        [field]: null,
+      });
+    },
+  );
+
+  it.each([
+    ["street", 200],
+    ["postalCode", 20],
+    ["city", 100],
+  ])("have a limit: %s has at most %i characters", (field, max) => {
+    expect(accepts({ [field]: ` ${"x".repeat(max)} ` })).toBe(true);
+    expect(accepts({ [field]: "x".repeat(max + 1) })).toBe(false);
+  });
+
+  it.each(["pl", "POL", "P", "Pl", "P1", " PL", "PL\n", "ŁÓ", 48])(
+    "refuse the country %j",
+    (country) => {
+      expect(accepts({ country })).toBe(false);
+    },
+  );
+
+  it.each([
+    [{ street: "a\u0000b" }],
+    [{ postalCode: "1\u00002" }],
+    [{ city: "a\u0000b" }],
+    [{ country: "P\u0000" }],
+    [{ street: 5 }],
+    [{ city: ["Warszawa"] }],
+  ])("refuse the address %j", (fields) => {
+    expect(accepts(fields)).toBe(false);
+  });
+
   it("do not take what only the server writes", () => {
     expect(
       schema.parse({
@@ -129,6 +198,10 @@ describe.each(schemas)("the fields of %s", (_name, schema, ids) => {
       lastName: typedText,
       email: fc.oneof(fc.constant(" "), fc.emailAddress()),
       phone: typedText,
+      street: typedText,
+      postalCode: typedText,
+      city: typedText,
+      country: fc.constantFrom("", "PL", "DE", null),
     }),
   ])("stay the same when they are read twice", (typed) => {
     const once = schema.safeParse({ ...ids, ...typed });

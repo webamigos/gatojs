@@ -1,16 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import type { CompanyDetails } from "../contracts/company.types";
-import { countryName } from "../country-options";
-
-function addressOf(
-  { street, postalCode, city, country }: CompanyDetails,
-  locale: string,
-): string | null {
-  const town = [postalCode, city].filter(Boolean).join(" ");
-  const lines = [street, town, country && countryName(country, locale)];
-  return lines.filter(Boolean).join("\n") || null;
-}
+import { addressText } from "./address-text";
 
 export function CompanyDetailsView({ company }: { company: CompanyDetails }) {
   const t = useTranslations("contacts");
@@ -20,7 +11,7 @@ export function CompanyDetailsView({ company }: { company: CompanyDetails }) {
     [t("field-identifier"), identifierValue],
     [t("field-group"), group?.label],
     [t("field-owner"), owner?.label],
-    [t("section-address"), addressOf(company, locale)],
+    [t("section-address"), addressText(company, locale)],
     [t("field-email"), email],
     [t("field-phone"), phone],
   ] as const;

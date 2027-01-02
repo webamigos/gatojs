@@ -24,3 +24,15 @@ export const contactEmailSchema = contactText(EMAIL_MAX)
   .refine((value) => value === "" || z.email().safeParse(value).success)
   .transform(emptyToNull)
   .nullable();
+
+const countrySchema = z
+  .union([z.literal(""), z.string().regex(/^[A-Z]{2}$/)])
+  .transform(emptyToNull);
+
+// WHY: a save without these fields, for example from a tab opened before they existed, keeps them.
+export const addressFields = {
+  street: optionalContactText(200).optional(),
+  postalCode: optionalContactText(20).optional(),
+  city: optionalContactText(100).optional(),
+  country: countrySchema.nullable().optional(),
+};

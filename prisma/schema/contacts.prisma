@@ -73,6 +73,10 @@ model Person {
   lastName       String?   @map("last_name")
   email          String?
   phone          String?
+  street         String?
+  postalCode     String?   @map("postal_code")
+  city           String?
+  country        String?
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   archivedAt     DateTime? @map("archived_at") @db.Timestamptz

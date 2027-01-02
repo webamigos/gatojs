@@ -103,7 +103,7 @@
   "section-erase": "Usunięcie danych osobowych",
   "erase": "Usuń trwale",
   "erase-title": "Usunąć dane tej osoby?",
-  "erase-description": "Imię, nazwisko, e-mail, telefon i powiązania z firmami znikną na zawsze. Tego nie da się cofnąć.",
+  "erase-description": "Imię, nazwisko, e-mail, telefon, adres i powiązania z firmami znikną na zawsze. Tego nie da się cofnąć.",
   "erase-type": "Wpisz {name}, aby potwierdzić",
   "erase-wrong-name": "Nazwa się nie zgadza",
   "person-erased": "Dane osobowe usunięte",
