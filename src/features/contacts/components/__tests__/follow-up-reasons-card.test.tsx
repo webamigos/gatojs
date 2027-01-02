@@ -231,6 +231,16 @@ describe("an empty list of reasons", () => {
 });
 
 describe("adding and changing a reason", () => {
+  it.each([
+    ["Add a reason", "New reason"],
+    ["Change: Quote sent", "Change the reason"],
+  ])("shows no problem before it is saved: %s", async (press, title) => {
+    const { name } = await openReason(press, title);
+
+    expect(name).not.toHaveAccessibleDescription();
+    expect(name).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   it("sends the name of a new reason", async () => {
     const { user, name, save } = await openReason("Add a reason", "New reason");
     expect(name).toHaveValue("");

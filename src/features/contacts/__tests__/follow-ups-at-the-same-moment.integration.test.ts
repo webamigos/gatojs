@@ -25,6 +25,8 @@ vi.mock(
 import { anyArchiveState } from "@/shared/lib/archive/archive-state";
 import type { DataScopeClient } from "@/shared/lib/auth/data-scope";
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
+import { pause } from "@/test/integration/pause";
 import { addEntryCommand } from "../services/commands/add-entry-command";
 import { addFollowUpCommand } from "../services/commands/add-follow-up-command";
 import { closeFollowUpCommand } from "../services/commands/close-follow-up-command";
@@ -111,6 +113,23 @@ async function startErasing(tx: DataScopeClient): Promise<void> {
 async function eraseUncommitted(tx: DataScopeClient): Promise<void> {
   await startErasing(tx);
   await tx.followUp.deleteMany({ where: { personId: anna } });
+}
+
+async function untilWaiting(count: number): Promise<"waits"> {
+  const deadline = performance.now() + 10_000;
+  while (performance.now() < deadline) {
+    const [row] = await withoutTenantScope(
+      "test: who waits",
+      () => prisma.$queryRaw<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+    );
+    if ((row?.waiting ?? 0) >= count) {
+      return "waits";
+    }
+    await pause(25);
+  }
+  throw new Error(`fewer than ${count} commands wait`);
 }
 
 beforeAll(recordTraces);
@@ -267,5 +286,51 @@ describe("a follow-up that somebody saves between the read and the write", () =>
     expect(await storedFollowUps(world.orgA)).toHaveLength(3);
     expect(await storedEntries(world.orgA)).toEqual([]);
     expect(received).toEqual([]);
+  });
+});
+
+describe("a follow-up of a company without a person", () => {
+  it("is changed while the change of another one still waits", async () => {
+    const [held, free] = [
+      await seedFollowUp(world.orgA, "2027-03-05", { companyId: northwind }),
+      await seedFollowUp(world.orgA, "2027-03-05", { companyId: northwind }),
+    ];
+    const change = (id: string) =>
+      updateFollowUpCommand({
+        ...PLAN,
+        id,
+        version: SAVED_VERSION,
+        assigneeId: null,
+      });
+    const written = Promise.withResolvers<void>();
+    const end = Promise.withResolvers<void>();
+    const other = withoutTenantScope("test: another request", () =>
+      prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`
+            SELECT id FROM contact_follow_ups WHERE id = ${held}::uuid FOR UPDATE`;
+          written.resolve();
+          await end.promise;
+        },
+        { timeout: 20_000 },
+      ),
+    );
+    await Promise.race([written.promise, other]);
+
+    const first = change(held);
+    await untilWaiting(1);
+    const second = change(free);
+    const outcome = await Promise.race([second, untilWaiting(2)]).finally(
+      () => {
+        end.resolve();
+      },
+    );
+    await other;
+
+    expect(outcome).toEqual({ success: true });
+    expect(await Promise.all([first, second])).toEqual([
+      { success: true },
+      { success: true },
+    ]);
   });
 });

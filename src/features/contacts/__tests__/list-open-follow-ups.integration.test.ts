@@ -22,6 +22,7 @@ vi.mock(
 );
 
 import { prisma } from "@/shared/lib/prisma";
+import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { restoreCompanyCommand } from "../services/commands/restore-company-command";
 import { restorePersonCommand } from "../services/commands/restore-person-command";
 import { listOpenFollowUpsQuery } from "../services/queries/list-open-follow-ups-query";
@@ -52,6 +53,9 @@ const THIRD = "0190a000-0000-7000-8000-000000000a03";
 const THIRTY_DAYS = Array.from(
   { length: 30 },
   (_value, index) => `2027-04-${String(index + 1).padStart(2, "0")}`,
+);
+const TWENTY_FIVE_NUMBERS = Array.from({ length: 25 }, (_value, index) =>
+  String(index + 1).padStart(2, "0"),
 );
 const FIRST_TWENTY = [
   "2027-04-01",
@@ -253,6 +257,44 @@ describe("the order and the number of open follow-ups", () => {
     }
 
     expect((await list()).map(({ dueOn }) => dueOn)).toEqual(FIRST_TWENTY);
+  });
+
+  it("is the 20 first ids when more follow-ups have the same day", async () => {
+    for (const number of TWENTY_FIVE_NUMBERS.toReversed()) {
+      await seed("2027-03-10", {
+        id: `0190a000-0000-7000-8000-000000000b${number}`,
+        companyId: northwind,
+      });
+    }
+    // WHY: with fresh statistics Postgres reads this small table without the index, which would
+    // give the order of the ids also to a query that does not ask for it.
+    await withoutTenantScope(
+      "test statistics",
+      () => prisma.$executeRaw`ANALYZE contact_follow_ups`,
+    );
+
+    expect((await ofNorthwind()).map(({ id }) => id.slice(-3))).toEqual([
+      "b01",
+      "b02",
+      "b03",
+      "b04",
+      "b05",
+      "b06",
+      "b07",
+      "b08",
+      "b09",
+      "b10",
+      "b11",
+      "b12",
+      "b13",
+      "b14",
+      "b15",
+      "b16",
+      "b17",
+      "b18",
+      "b19",
+      "b20",
+    ]);
   });
 });
 
