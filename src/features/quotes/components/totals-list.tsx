@@ -1,9 +1,10 @@
 import { useLocale, useTranslations } from "next-intl";
 import { formatMoney } from "@/shared/lib/numbers";
-import type { NamedRateTotal, QuoteSums } from "../contracts/quote.types";
+import type { CustomerRate } from "../contracts/customer-quote.types";
+import type { QuoteSums } from "../contracts/quote.types";
 
 interface TotalsListProps {
-  totals: QuoteSums & { rates: readonly NamedRateTotal[] };
+  totals: QuoteSums & { rates: readonly CustomerRate[] };
   currency: string;
 }
 
@@ -13,8 +14,8 @@ export function TotalsList({ totals, currency }: TotalsListProps) {
   const money = (amount: string) => formatMoney(amount, currency, locale);
   const rows = [
     { key: "net", label: t("total-net"), amount: totals.net },
-    ...totals.rates.map(({ taxRateId, taxRateName, net, tax }) => ({
-      key: taxRateId,
+    ...totals.rates.map(({ taxRateName, net, tax }, index) => ({
+      key: `tax-${index}`,
       label: t("total-tax", { rate: taxRateName, net: money(net) }),
       amount: tax,
     })),

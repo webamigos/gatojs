@@ -60,6 +60,10 @@ export const registry = {
           defaultRoles: ["owner", "admin"],
           labelKey: "permission-edit",
         },
+        "quotes.send": {
+          defaultRoles: ["owner", "admin"],
+          labelKey: "permission-send",
+        },
       },
     },
   ],
@@ -77,6 +81,11 @@ export const config = {
         base: "member",
         permissions: ["quotes.view", "quotes.edit"],
         label: { en: "Seller" },
+      },
+      sender: {
+        base: "member",
+        permissions: ["quotes.view", "quotes.send"],
+        label: { en: "Sender" },
       },
       head: {
         base: "member",
@@ -97,6 +106,7 @@ const PEOPLE = {
   stranger: { orgRole: "member", memberRole: "member" },
   reader: { orgRole: "member", memberRole: "reader" },
   seller: { orgRole: "member", memberRole: "seller" },
+  sender: { orgRole: "member", memberRole: "sender" },
   head: { orgRole: "member", memberRole: "head" },
   manager: { orgRole: "member", memberRole: "manager" },
 } as const;

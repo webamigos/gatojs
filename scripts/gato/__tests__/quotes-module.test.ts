@@ -16,12 +16,18 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the quotes manifest", () => {
   const manifest = () => readJson("gato/modules/quotes.json");
 
-  it("is at 0.2.0 and requires the core at 0.129.3 and four modules", () => {
+  it("is at 0.3.0 and requires the core at 0.129.3 and five modules", () => {
     expect(manifest()).toMatchObject({
       name: "quotes",
-      version: "0.2.0",
+      version: "0.3.0",
       requiresCore: ">=0.129.3",
-      requires: ["contacts", "catalog", "numbering", "workflows"],
+      requires: [
+        "contacts",
+        "catalog",
+        "numbering",
+        "workflows",
+        "share-links",
+      ],
     });
   });
 
@@ -33,11 +39,12 @@ describe("the quotes manifest", () => {
     });
   });
 
-  it("owns its schema, its route, its pages and the feature", () => {
+  it("owns its schema, its route, its pages with the one for a customer, and the feature", () => {
     expect(manifest().files).toEqual([
       "prisma/schema/quotes.prisma",
       "src/app/api/quotes/**",
       "src/app/[locale]/(app)/quotes/**",
+      "src/app/[locale]/(shared)/shared/quotes/**",
       "src/features/quotes/**",
     ]);
   });
@@ -79,7 +86,7 @@ describe("the quotes manifest", () => {
 
     expect(state.modules.quotes?.manifest).toMatchObject({
       name: "quotes",
-      version: "0.2.0",
+      version: "0.3.0",
     });
   });
 });

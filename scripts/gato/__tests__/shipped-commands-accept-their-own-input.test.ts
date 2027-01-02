@@ -294,6 +294,18 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       variants: [{ variantId: ID, cost: "1.5" }],
     },
   },
+  "quotes.close-links": {
+    input: { versionId: UPPER_ID },
+    output: { versionId: ID },
+  },
+  "quotes.create-link": {
+    input: { versionId: UPPER_ID },
+    output: { versionId: ID },
+  },
+  "quotes.send": {
+    input: { versionId: UPPER_ID, version: "2027-03-01T10:00:00.000Z" },
+    output: { versionId: ID, version: "2027-03-01T10:00:00.000Z" },
+  },
   "quotes.change-status": {
     input: {
       recordId: UPPER_ID,

@@ -7,15 +7,18 @@ import { BackToQuotes } from "@/features/quotes/components/back-to-quotes";
 import { MarginsCard } from "@/features/quotes/components/margins-card";
 import { QuoteDetailsView } from "@/features/quotes/components/quote-details";
 import { SectionCard } from "@/features/quotes/components/section-card";
+import { SendingCard } from "@/features/quotes/components/sending-card";
 import { StatusBadge } from "@/features/quotes/components/status-badge";
 import { StatusMenu } from "@/features/quotes/components/status-menu";
 import { isOpen } from "@/features/quotes/contracts/quote-status";
+import { QUOTE_TARGET } from "@/features/quotes/contracts/shared-quote";
 import { quoteWorkflow } from "@/features/quotes/quote-workflow";
 import { archiveQuoteCommand } from "@/features/quotes/services/commands/archive-quote-command";
 import { restoreQuoteCommand } from "@/features/quotes/services/commands/restore-quote-command";
 import { getMarginsQuery } from "@/features/quotes/services/queries/get-margins-query";
 import { getQuoteQuery } from "@/features/quotes/services/queries/get-quote-query";
 import { getStatusChangesQuery } from "@/features/quotes/services/queries/get-status-changes-query";
+import { ShareLinkList } from "@/features/share-links/components/share-link-list";
 import { StatusHistory } from "@/features/workflows/components/status-history";
 import { Link } from "@/i18n/routing";
 import { ArchiveButton } from "@/shared/components/archive/archive-button";
@@ -48,6 +51,10 @@ export default async function QuotePage({ params }: QuotePageProps) {
     current.approvalReasons.length > 0 &&
     (current.status === "draft" || current.status === "pending_approval");
   const isActive = canEdit && archivedAt === null;
+  const isSendingShown =
+    can(context, "quotes.send") &&
+    archivedAt === null &&
+    (current.status === "approved" || current.status === "sent");
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -98,6 +105,17 @@ export default async function QuotePage({ params }: QuotePageProps) {
         />
       )}
       {isApprovalShown && <ApprovalCard reasons={current.approvalReasons} />}
+      {isSendingShown && (
+        <SendingCard
+          number={number}
+          versionId={current.id}
+          version={current.version}
+          isSent={current.status === "sent"}
+        />
+      )}
+      {quote.wasSent && (
+        <ShareLinkList target={QUOTE_TARGET} targetId={current.id} />
+      )}
       <QuoteDetailsView quote={quote} />
       {margins !== null && (
         <MarginsCard
