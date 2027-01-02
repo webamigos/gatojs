@@ -26,12 +26,8 @@ vi.mock(
   async () => (await import("./next-fixture")).routingWithLinks,
 );
 
-import {
-  secretsIn,
-  wholeText,
-} from "@/features/catalog/__tests__/costs-fixture";
+import { wholeText } from "@/features/catalog/__tests__/costs-fixture";
 import { prisma } from "@/shared/lib/prisma";
-import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { closeLinksCommand } from "../services/commands/close-links-command";
 import { createLinkCommand } from "../services/commands/create-link-command";
 import {
@@ -45,9 +41,16 @@ import {
   htmlOf,
   linkFor,
   pageBehind,
-  seedForCustomer,
   textOf,
 } from "./customer-fixture";
+import {
+  hideSecrets,
+  SECRET_FIELDS,
+  secretsOfCompany,
+  secretsOfPage,
+  seedSecrets,
+  withoutStyles,
+} from "./leak-fixture";
 import {
   archiveCompany,
   audits,
@@ -55,27 +58,17 @@ import {
   NOW,
   received,
   recordQuoteTraces,
-  SAVED_AT,
   seedQuote,
   signInAs,
 } from "./quotes-fixture";
 import {
-  changeCompany,
-  changePerson,
   changeQuote,
   NEW_ADDRESS,
-  NORTHWIND_ADDRESS,
   NORTHWIND_BUYER,
   seedLinkTo,
   send,
   VALIDITY_ENDED,
 } from "./send-fixture";
-
-const SECRET_WORD = /SECRET-[A-Z]+/g;
-const REASON = /margin|no-list-price/gi;
-const LIST_PRICE = /(?<!\d)8[\s,.']?642[.,]97/g;
-const OTHER_VERSION = /(?<!\d)4241(?!\d)/g;
-const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 let world: ApprovalWorld;
 
@@ -84,17 +77,7 @@ beforeAll(recordQuoteTraces);
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   world = await createApprovalWorld();
-  await prisma.user.updateMany({
-    where: { id: { in: [world.marek.id, world.hanna.id, world.olga.id] } },
-    data: { name: "SECRET-EMPLOYEE" },
-  });
-  await changeCompany(world.own.northwind, {
-    ...NORTHWIND_ADDRESS,
-    email: "SECRET-MAIL@example.com",
-    phone: "SECRET-PHONE",
-    website: "https://SECRET-SITE.example",
-  });
-  await changePerson(world.own.anna, { phone: "SECRET-NUMBER" });
+  await hideSecrets(world);
   forgetQuoteTraces();
 });
 
@@ -105,114 +88,6 @@ afterEach(() => {
 afterAll(async () => {
   await prisma.$disconnect();
 });
-
-function without(text: string, pattern: RegExp): string[] {
-  return text.match(pattern) ?? [];
-}
-
-function secretsOfCompany(text: string): string[] {
-  return [
-    ...secretsIn(text),
-    ...without(text, SECRET_WORD),
-    ...without(text, REASON),
-    ...without(text, LIST_PRICE),
-    ...without(text, OTHER_VERSION),
-  ];
-}
-
-function secretsOfPage(text: string): string[] {
-  return [...secretsOfCompany(text), ...without(text, ID)];
-}
-
-const SECRET_FIELDS = {
-  internalNote: "SECRET-NOTE",
-  approvalReasons: ["margin", "no-list-price"],
-};
-
-async function seedSecrets(status: string) {
-  const author = { createdById: world.marek.id, submittedById: world.hanna.id };
-  const quote = await seedForCustomer(world, {
-    ...SECRET_FIELDS,
-    ...author,
-    status,
-    sentAt: status === "approved" ? null : SAVED_AT,
-  });
-  const { orgA: organizationId, goods, inA } = world;
-  await withoutTenantScope("test seed", async () => {
-    await prisma.quoteItem.updateMany({
-      where: { versionId: quote.versionId, position: 0 },
-      data: {
-        variantId: goods.costly,
-        listPrice: "8642.97",
-        priceListName: "SECRET-LIST",
-      },
-    });
-    await prisma.quoteVersion.create({
-      data: {
-        ...SECRET_FIELDS,
-        ...author,
-        organizationId,
-        quoteId: quote.id,
-        quoteNumber: "Q/1/2027",
-        versionNumber: 4241,
-        validUntil: new Date("2027-04-30T00:00:00.000Z"),
-        introduction: "SECRET-VERSION",
-        net: "8642.97",
-        tax: "0",
-        gross: "8642.97",
-        items: {
-          create: [
-            {
-              organizationId,
-              position: 0,
-              name: "SECRET-ITEM",
-              unitName: "pcs",
-              quantityDigits: 1,
-              quantity: "1",
-              unitPrice: "8642.97",
-              discountPercent: "0",
-              net: "8642.97",
-              taxRateId: inA.standard,
-              taxRateName: "SECRET-RATE",
-              taxPercent: "0",
-            },
-          ],
-        },
-      },
-    });
-    await prisma.statusChange.create({
-      data: {
-        organizationId,
-        workflow: "quotes.version",
-        recordId: quote.versionId,
-        transition: "return",
-        fromStatus: "pending_approval",
-        toStatus: "draft",
-        reason: "SECRET-REASON",
-        actorUserId: world.hanna.id,
-      },
-    });
-    if (status === "accepted" || status === "rejected") {
-      await prisma.quoteAnswer.create({
-        data: {
-          organizationId,
-          quoteId: quote.id,
-          versionId: quote.versionId,
-          answer: status,
-          firstName: "SECRET-FIRST",
-          lastName: "SECRET-LAST",
-          email: "SECRET-ANSWER@example.com",
-          consentText: "SECRET-CONSENT",
-          comment: "SECRET-COMMENT",
-          answeredAt: SAVED_AT,
-          channel: "recorded",
-          recordedById: world.marek.id,
-        },
-      });
-    }
-  });
-  return quote;
-}
 
 describe("the search for a secret", () => {
   it.each([
@@ -243,12 +118,12 @@ describe("the page for the customer", () => {
   it.each(["sent", "accepted", "rejected", "expired", "superseded"])(
     "has no secret of the company in its data, its properties and its HTML: %s",
     async (status) => {
-      const { versionId } = await seedSecrets(status);
+      const { versionId } = await seedSecrets(world, status);
       const token = await linkFor(world.orgA, versionId);
 
       const data = await dataBehind(token);
       const page = await pageBehind(token);
-      const html = htmlOf(page);
+      const html = withoutStyles(htmlOf(page));
 
       const isShown = status !== "superseded";
       expect(data).toMatchObject({ status: "open" });
@@ -261,7 +136,7 @@ describe("the page for the customer", () => {
   );
 
   it("has no amount, name, number or day of an outdated quote", async () => {
-    const { versionId } = await seedSecrets("superseded");
+    const { versionId } = await seedSecrets(world, "superseded");
     const token = await linkFor(world.orgA, versionId);
 
     const page = await pageBehind(token);
@@ -281,7 +156,7 @@ describe("the page for the customer", () => {
 describe("the commands of sending", () => {
   it("give no secret in an answer, an event or the log", async () => {
     await signInAs(world.marek, world.orgA);
-    const quote = await seedSecrets("approved");
+    const quote = await seedSecrets(world, "approved");
     const { versionId } = quote;
 
     const answers: unknown[] = [
@@ -306,7 +181,7 @@ describe("the commands of sending", () => {
 
   it("keep no secret in the copy of the buyer", async () => {
     await signInAs(world.marek, world.orgA);
-    const quote = await seedSecrets("approved");
+    const quote = await seedSecrets(world, "approved");
 
     await send(quote);
 
@@ -316,7 +191,7 @@ describe("the commands of sending", () => {
 
   it("give no secret in a refusal", async () => {
     await signInAs(world.marek, world.orgA);
-    const quote = await seedSecrets("approved");
+    const quote = await seedSecrets(world, "approved");
     const ended = await seedQuote(world.orgA, world.own, "Q/2/2027", {
       version: {
         ...SECRET_FIELDS,

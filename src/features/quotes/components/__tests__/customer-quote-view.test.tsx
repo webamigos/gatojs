@@ -6,9 +6,12 @@ vi.mock(
   async () => (await import("./quotes-ui-fixture")).routing,
 );
 
-import type { ShownQuote } from "../../contracts/customer-quote.types";
+import type {
+  CustomerQuote,
+  ShownQuote,
+} from "../../contracts/customer-quote.types";
 import { CustomerQuoteView } from "../customer-quote-view";
-import { open, shownLines, type Locale } from "./quotes-ui-fixture";
+import { open, region, shownLines, type Locale } from "./quotes-ui-fixture";
 
 const OPEN: ShownQuote = {
   state: "open",
@@ -137,7 +140,7 @@ describe("the quote that a customer sees", () => {
   });
 
   it.each(["open", "expired", "accepted", "rejected"] as const)(
-    "has no button, link or field yet: %s",
+    "has no button, link or field of its own: %s",
     (state) => {
       openPage({ state });
 
@@ -165,11 +168,53 @@ describe("the quote that a customer sees", () => {
 
     expectTexts(["Contoso", "Version 2"]);
     expect(document.body).not.toHaveTextContent(/null|undefined|sent on/);
+    expect(document.body.querySelectorAll("p:empty")).toHaveLength(0);
     expect(
       screen
         .queryAllByRole("region")
         .filter((place) => shownLines(place).length < 2),
     ).toEqual([]);
+  });
+
+  it.each<[Partial<ShownQuote["buyer"]>, string[]]>([
+    [
+      {},
+      ["Prosta 1", "00-001 Warszawa", "Poland", "PL5260001246", "Anna Nowak"],
+    ],
+    [
+      { postalCode: null },
+      ["Prosta 1", "Warszawa", "Poland", "PL5260001246", "Anna Nowak"],
+    ],
+    [
+      { city: null },
+      ["Prosta 1", "00-001", "Poland", "PL5260001246", "Anna Nowak"],
+    ],
+    [
+      { postalCode: null, city: null },
+      ["Prosta 1", "Poland", "PL5260001246", "Anna Nowak"],
+    ],
+    [
+      { street: null, country: null, identifierValue: null, person: null },
+      ["00-001 Warszawa"],
+    ],
+  ])("has the address in lines without an empty one: %j", (changed, lines) => {
+    openPage({ buyer: { ...OPEN.buyer, ...changed } });
+
+    const place = region("Prepared for");
+    expect(shownLines(place)).toEqual([
+      "Prepared for",
+      "Northwind Traders",
+      ...lines,
+    ]);
+    expect(place.querySelectorAll("p:empty")).toHaveLength(0);
+  });
+
+  it("has no empty paragraph in place of a missing introduction", () => {
+    openPage({ introduction: null });
+
+    expectTexts(["Northwind Traders", "Paid in 14 days"]);
+    expect(document.body).not.toHaveTextContent("Good morning");
+    expect(document.body.querySelectorAll("p:empty")).toHaveLength(0);
   });
 
   it("shows HTML in a text as text", () => {
@@ -237,5 +282,35 @@ describe("the state of a quote in words", () => {
     open(<CustomerQuoteView quote={{ state: "outdated" }} />, { locale });
 
     expect(shownLines(document.body)).toEqual([text]);
+  });
+});
+
+describe("the place for the answer", () => {
+  function openWithForm(quote: CustomerQuote) {
+    open(
+      <CustomerQuoteView quote={quote} answerForm={<p>The form is here</p>} />,
+    );
+  }
+
+  it("has the form when the quote is open", () => {
+    openWithForm(OPEN);
+
+    expect(screen.getByText("The form is here")).toBeInTheDocument();
+  });
+
+  it.each(["expired", "accepted", "rejected"] as const)(
+    "has no form when the quote is %s",
+    (state) => {
+      openWithForm({ ...OPEN, state });
+
+      expect(screen.getByText("Copper cable")).toBeInTheDocument();
+      expect(screen.queryByText("The form is here")).toBeNull();
+    },
+  );
+
+  it("has no form when the quote is outdated", () => {
+    openWithForm({ state: "outdated" });
+
+    expect(screen.queryByText("The form is here")).toBeNull();
   });
 });

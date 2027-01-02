@@ -34,6 +34,17 @@ vi.mock(
   async () =>
     (await import("../../__tests__/quotes-pages-fixture")).queryFiles.margins,
 );
+vi.mock(
+  "@/features/quotes/services/queries/get-answer-query",
+  async () =>
+    (await import("../../__tests__/quotes-pages-fixture")).queryFiles.answer,
+);
+vi.mock(
+  "@/features/quotes/services/commands/record-answer-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.recordAnswer,
+);
 vi.mock("@/features/workflows/components/status-history", () => ({
   StatusHistory: ({ recordId }: { recordId: string }) => (
     <p>History of {recordId}</p>

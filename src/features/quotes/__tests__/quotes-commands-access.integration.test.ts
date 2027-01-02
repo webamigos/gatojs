@@ -19,7 +19,7 @@ vi.mock(
 );
 vi.mock(
   "@/i18n/routing",
-  async () => (await import("./next-fixture")).routingThatRedirects,
+  async () => (await import("./next-fixture")).routingWithLinks,
 );
 
 import { prisma } from "@/shared/lib/prisma";
@@ -28,10 +28,12 @@ import { changeStatusCommand } from "../services/commands/change-status-command"
 import { closeLinksCommand } from "../services/commands/close-links-command";
 import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
+import { recordAnswerCommand } from "../services/commands/record-answer-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { sendQuoteCommand } from "../services/commands/send-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { updateSettingsCommand } from "../services/commands/update-settings-command";
+import { ANSWER_NOT_SAVED } from "./answer-fixture";
 import {
   allowQuoteWrites,
   audits,
@@ -105,9 +107,12 @@ async function seedQuotes(
 type Command = (input: unknown, confirmation?: unknown) => Promise<unknown>;
 
 interface Traces {
-  events: number;
-  entries: number;
+  events?: number;
+  failure?: object;
+  entries?: number;
 }
+
+const NO_NAMES = { firstName: null, lastName: null, comment: null };
 
 const commands: [string, Command, () => object, Traces?][] = [
   ["createQuote", createQuoteCommand, () => quoteInput(world.own)],
@@ -138,6 +143,17 @@ const commands: [string, Command, () => object, Traces?][] = [
   ],
   ["createLink", createLinkCommand, () => ({ versionId: own.sent })],
   ["closeLinks", closeLinksCommand, () => ({ versionId: own.sent })],
+  [
+    "recordAnswer",
+    recordAnswerCommand,
+    () => ({
+      ...NO_NAMES,
+      versionId: own.sent,
+      answer: "rejected",
+      day: "2027-03-01",
+    }),
+    { events: 2, failure: ANSWER_NOT_SAVED },
+  ],
   ["archiveQuote", archiveQuoteCommand, () => ({ recordId: own.draft.id })],
   ["restoreQuote", restoreQuoteCommand, () => ({ recordId: own.archived })],
   [
@@ -184,7 +200,7 @@ async function expectNothingHappens(
 }
 
 describe.each(commands)("%s", (_name, command, input, traces) => {
-  const { events, entries } = traces ?? { events: 1, entries: 1 };
+  const { events = 1, entries = 1, failure = SAVE_FAILED } = traces ?? {};
 
   it("in service mode asks for the confirmation of this organization", async () => {
     await signInAs(world.support, world.orgA);
@@ -240,7 +256,7 @@ describe.each(commands)("%s", (_name, command, input, traces) => {
     await refuseQuoteWrites();
     try {
       await expectNothingHappens(async () => {
-        expect(await command(input())).toEqual(SAVE_FAILED);
+        expect(await command(input())).toEqual(failure);
       });
     } finally {
       await allowQuoteWrites();
@@ -301,6 +317,16 @@ describe("a quote of another organization", () => {
     ],
     ["createLink", () => createLinkCommand({ versionId: foreign.sent })],
     ["closeLinks", () => closeLinksCommand({ versionId: foreign.sent })],
+    [
+      "recordAnswer",
+      () =>
+        recordAnswerCommand({
+          ...NO_NAMES,
+          versionId: foreign.sent,
+          answer: "rejected",
+          day: "2027-03-01",
+        }),
+    ],
     ["archiveQuote", () => archiveQuoteCommand({ recordId: foreign.draft.id })],
     ["restoreQuote", () => restoreQuoteCommand({ recordId: foreign.archived })],
   ])("is not found by %s", async (_name, attempt) => {

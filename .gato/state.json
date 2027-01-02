@@ -947,10 +947,10 @@
       "files": {}
     },
     "quotes": {
-      "version": "0.3.0",
+      "version": "0.4.0",
       "manifest": {
         "name": "quotes",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
         "requires": [
           "contacts",
@@ -1034,10 +1034,10 @@
       "files": {}
     },
     "share-links": {
-      "version": "0.2.0",
+      "version": "0.2.1",
       "manifest": {
         "name": "share-links",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "description": "Share links: a public address of one record, with an end, that can be closed at once",
         "requires": [],
         "requiresCore": ">=0.129.0",
