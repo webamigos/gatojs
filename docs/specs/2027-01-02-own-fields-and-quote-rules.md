@@ -85,7 +85,7 @@ Decided by: the owner, 2027-01-02
 
 - A new required field does not break old records. The page says "Not given", and the form asks for it at the next save.
 - A command without `ownFields` keeps the saved values, so an integration written earlier still works. With `ownFields` only the fields it names change.
-- A removed field disappears from the screens, and its values stay in the database. A field that comes back shows them again.
+- A removed field disappears from the screens, and its values stay in the database. A field that comes back shows them again. A sent version of a quote is the exception, see D7.
 - A removed option of a choice stays on records that have it, with its saved value as the text, and cannot be chosen again.
 
 Alternatives: (a) as above; (b) values of a removed field are deleted.
@@ -113,6 +113,8 @@ Decided by: the owner, 2027-01-02
 ### D7. A quote: what the customer sees
 
 Values are saved with the **version** of a quote, so a sent version never changes, and a new version starts with a copy. A field with `isForCustomer: true` also shows on the page of the customer. At the start a field is only for the team.
+
+Sending a version also saves what the customer sees of each marked field with a value: its key, its label in the language of the quote and the value as shown. The page of the customer and the sent version in the app read this saved copy, not the code. So a field that is later renamed, hidden from customers or removed changes drafts and new versions, and never a version that was sent.
 
 Own fields of a company or a product are not copied into a quote.
 
@@ -156,13 +158,13 @@ export const quoteRules = defineQuoteRules({
     {
       key: "delivery-date",
       labelKey: "missing-delivery-date",
-      isMet: ({ ownFields }) => ownFields["sales.delivery-date"] !== null,
+      isMet: ({ ownFields }) => Boolean(ownFields["sales.delivery-date"]),
     },
   ],
 });
 ```
 
-- Both get the same facts: amounts, currency, items, own fields of the version, and the ids of the customer and of the salesperson. They may be asynchronous and read the database through `tx`, within the organization.
+- Both get the same facts: amounts, currency, items, own fields of the version, and the ids of the customer and of the salesperson. The own fields always contain every declared field of a quote, with `null` for an empty one, also when the version was saved before the field was added. The functions may be asynchronous and read the database through `tx`, within the organization.
 - A reason is counted when a draft is saved and again when it is submitted, like the built-in ones. When approvals are turned off in the settings, own reasons do not count either.
 - A condition is checked inside the transaction that sends the quote. The page of an approved quote lists the conditions that are not met, and the button "Send" is blocked until they are.
 - A rule that throws stops the operation, and the log says which one. A broken rule never lets a quote through.
