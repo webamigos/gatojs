@@ -2,6 +2,7 @@ import { z } from "zod";
 import { recordVersionSchema } from "@/shared/lib/commands/record-version";
 import { idSchema } from "@/shared/lib/ids";
 import {
+  addressFields,
   contactEmailSchema,
   contactText,
   optionalContactText,
@@ -16,6 +17,7 @@ const personFields = {
   lastName: optionalContactText(PERSON_NAME_MAX),
   email: contactEmailSchema,
   phone: optionalContactText(PHONE_MAX),
+  ...addressFields,
 };
 
 const jobTitle = optionalContactText(JOB_TITLE_MAX);

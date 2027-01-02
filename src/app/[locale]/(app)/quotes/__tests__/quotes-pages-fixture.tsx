@@ -184,7 +184,7 @@ export function resetPages(): void {
       {
         id: DRAFT.id,
         number: "Q/1/2027",
-        companyName: "Northwind Traders",
+        customer: { kind: "company", name: "Northwind Traders" },
         ownerName: "Olga Owner",
         currency: "EUR",
         status: "draft",

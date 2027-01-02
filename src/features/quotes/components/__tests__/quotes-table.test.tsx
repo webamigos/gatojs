@@ -111,7 +111,7 @@ describe("the list of quotes", () => {
 
   it("can be ordered by the last valid day, from the earliest", async () => {
     const user = openTable([FIRST], { query: "status=sent&page=2" });
-    for (const name of ["Company", "Status", "Gross", "Salesperson"]) {
+    for (const name of ["Customer", "Status", "Gross", "Salesperson"]) {
       expect(header(name).queryByRole("button")).toBeNull();
     }
 

@@ -3,13 +3,19 @@ import {
   requirePersonOfCompany,
 } from "@/features/contacts/api";
 import type { Buyer } from "../contracts/buyer.schemas";
-import type { QuoteClient, QuoteContext } from "./quote-client";
+import { refusal, type QuoteClient, type QuoteContext } from "./quote-client";
 
 export async function buyerOf(
   tx: QuoteClient,
   context: QuoteContext,
-  { companyId, personId }: { companyId: string; personId: string | null },
+  {
+    companyId,
+    personId,
+  }: { companyId: string | null; personId: string | null },
 ): Promise<Buyer> {
+  if (companyId === null) {
+    throw refusal("quotes.buyer-missing");
+  }
   const { name, identifierValue, street, postalCode, city, country } =
     await requireCompany(tx, context, companyId);
   const person =

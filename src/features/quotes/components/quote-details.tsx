@@ -29,24 +29,47 @@ function Recipient({ quote: { person, current } }: { quote: QuoteDetails }) {
   );
 }
 
+function PrivateCustomer({ person }: Pick<QuoteDetails, "person">) {
+  const t = useTranslations("quotes");
+  if (person === null) {
+    return t("no-customer");
+  }
+  return person.name ? (
+    <ContactLink href={`/contacts/people/${person.id}`} name={person.name} />
+  ) : (
+    t("customer-erased")
+  );
+}
+
 export function QuoteDetailsView({ quote }: { quote: QuoteDetails }) {
   const t = useTranslations("quotes");
   const locale = useLocale();
-  const { company, owner, currency, current } = quote;
+  const { company, person, owner, currency, current } = quote;
+  const customer =
+    company === null
+      ? [
+          {
+            label: t("field-buyer-kind"),
+            value: <PrivateCustomer person={person} />,
+          },
+        ]
+      : [
+          {
+            label: t("field-company"),
+            value: (
+              <ContactLink
+                href={`/contacts/companies/${company.id}`}
+                name={company.name}
+              />
+            ),
+          },
+          {
+            label: t("field-person"),
+            value: <Recipient quote={quote} />,
+          },
+        ];
   const facts = [
-    {
-      label: t("field-company"),
-      value: (
-        <ContactLink
-          href={`/contacts/companies/${company.id}`}
-          name={company.name}
-        />
-      ),
-    },
-    {
-      label: t("field-person"),
-      value: <Recipient quote={quote} />,
-    },
+    ...customer,
     {
       label: t("field-valid-until"),
       value: formatCalendarDay(current.validUntil, locale),

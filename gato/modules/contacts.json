@@ -1,6 +1,6 @@
 {
   "name": "contacts",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
   "requiresCore": ">=0.129.2",
   "requires": [],

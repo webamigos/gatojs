@@ -186,7 +186,10 @@ describe("a role that may only see quotes", () => {
   it("sees every quote with its company and person, without the right to see contacts", async () => {
     expect(await listQuotesQuery({ search: "northwind" })).toMatchObject({
       totalItems: 2,
-      items: [{ companyName: "Northwind" }, { companyName: "Northwind" }],
+      items: [
+        { customer: { kind: "company", name: "Northwind" } },
+        { customer: { kind: "company", name: "Northwind" } },
+      ],
     });
     expect(await getQuoteQuery(ofMarek.id)).toMatchObject({
       company: { name: "Northwind" },

@@ -12,6 +12,10 @@ const SAVED = {
   lastName: "Nowak",
   email: "anna@northwind.example",
   phone: null,
+  street: "Lipowa 5",
+  postalCode: "00-001",
+  city: "Warszawa",
+  country: "PL",
 };
 
 describe("the name of a person", () => {
@@ -56,12 +60,34 @@ describe("the changed fields of a person", () => {
   it("are in the order of the fields, not of the input", () => {
     expect(
       changedPersonFields(SAVED, {
+        country: null,
+        city: "Sopot",
+        postalCode: null,
+        street: "Nowa 1",
         phone: "100",
         email: null,
         lastName: null,
         firstName: "Ewa",
       }),
-    ).toEqual(["firstName", "lastName", "email", "phone"]);
+    ).toEqual([
+      "firstName",
+      "lastName",
+      "email",
+      "phone",
+      "street",
+      "postalCode",
+      "city",
+      "country",
+    ]);
+  });
+
+  it.each([
+    ["street", { street: "Nowa 1" }],
+    ["postalCode", { postalCode: null }],
+    ["city", { city: "WARSZAWA" }],
+    ["country", { country: "DE" }],
+  ])("have only the %s when nothing else is different", (field, typed) => {
+    expect(changedPersonFields(SAVED, { ...SAVED, ...typed })).toEqual([field]);
   });
 });
 
@@ -74,6 +100,10 @@ describe("the personal fields", () => {
       lastName: "Nowak",
       email: "anna@northwind.example",
       phone: null,
+      street: "Lipowa 5",
+      postalCode: "00-001",
+      city: "Warszawa",
+      country: "PL",
     });
   });
 
@@ -83,6 +113,10 @@ describe("the personal fields", () => {
       lastName: null,
       email: null,
       phone: null,
+      street: null,
+      postalCode: null,
+      city: null,
+      country: null,
     });
   });
 });

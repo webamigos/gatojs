@@ -17,9 +17,11 @@ import { RowMayLeaveProvider, useRowFocus } from "@/shared/hooks/use-row-focus";
 import type { SelectOption } from "@/shared/lib/options/select-option";
 import { fetchOptions } from "@/shared/lib/options/fetch-options";
 import type { PaginatedResult } from "@/shared/types/common";
+import { BUYER_KINDS } from "../contracts/buyer-kind";
 import type { QuoteListFilters } from "../contracts/quote-list.schemas";
 import { QUOTE_STATUSES } from "../contracts/quote-status";
 import type { QuoteRow } from "../contracts/quote.types";
+import { BUYER_LABELS } from "./buyer-labels";
 import { buildQuoteColumns } from "./quote-columns";
 
 interface QuotesTableProps {
@@ -33,12 +35,22 @@ interface QuotesTableProps {
 const searchCompanies = fetchOptions("/api/contacts/companies/options");
 
 function emptyTextKey(
-  { archived, search, status, ownerId, companyId, endsSoon }: QuoteListFilters,
+  {
+    archived,
+    search,
+    status,
+    ownerId,
+    companyId,
+    buyer,
+    endsSoon,
+  }: QuoteListFilters,
   canEdit: boolean,
 ) {
   const isFiltered =
     endsSoon ||
-    [search, status, ownerId, companyId].some((filter) => filter !== undefined);
+    [search, status, ownerId, companyId, buyer].some(
+      (filter) => filter !== undefined,
+    );
   if (isFiltered) {
     return "quotes-none-found";
   }
@@ -57,7 +69,8 @@ export function QuotesTable({
 }: QuotesTableProps) {
   const t = useTranslations("quotes");
   const endsSoonId = useId();
-  const { archived, search, status, ownerId, companyId, endsSoon } = filters;
+  const { archived, search, status, ownerId, companyId, buyer, endsSoon } =
+    filters;
   const { update, setFilter, isPending } = useListUrlParams("/quotes");
   const { sorting, onSortingChange } = useListSorting(filters, update);
   const columns = useMemo(
@@ -85,6 +98,17 @@ export function QuotesTable({
             label: t(`status-${value}`),
           }))}
           className="w-full sm:w-48"
+        />
+        <SearchableSelect
+          aria-label={t("field-buyer-kind")}
+          placeholder={t("filter-buyer-all")}
+          value={buyer ?? null}
+          onChange={(next) => setFilter("buyer", next ?? undefined)}
+          options={BUYER_KINDS.map((value) => ({
+            value,
+            label: t(BUYER_LABELS[value]),
+          }))}
+          className="w-full sm:w-64"
         />
         <SearchableSelect
           aria-label={t("col-company")}

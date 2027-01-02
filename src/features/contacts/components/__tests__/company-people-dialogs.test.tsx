@@ -35,6 +35,7 @@ vi.mock("../../services/commands/set-primary-person-command", async () => ({
 
 import { answerQuestion } from "@/test/confirm-dialog";
 import type { SelectOption } from "@/shared/lib/options/select-option";
+import { createPersonSchema } from "../../contracts/person.schemas";
 import { findDialog, openPeople, type User } from "./company-people-fixture";
 import {
   ANNA_ID,
@@ -274,7 +275,7 @@ describe("adding a new person to a company", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(commands.createPerson.mock.calls).toEqual([
       [
-        {
+        expect.objectContaining({
           firstName: "Ewa",
           lastName: "Lis",
           email: "ewa@mail.test",
@@ -283,12 +284,31 @@ describe("adding a new person to a company", () => {
             id: "0190a000-0000-7000-8000-000000000001",
             jobTitle: "Boss",
           },
-        },
+        }),
       ],
     ]);
     expect(commands.linkPerson).not.toHaveBeenCalled();
     expect(toast.success.mock.calls).toEqual([["Person added"]]);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no address, and sends a person without one", async () => {
+    const { user, dialog } = await openNewDialog();
+    expect(dialog.getAllByRole("textbox")).toHaveLength(5);
+    expect(dialog.queryByRole("combobox")).toBeNull();
+    expect(dialog.queryByText("Address")).toBeNull();
+    await user.type(dialog.getByRole("textbox", { name: "Last name" }), "Lis");
+
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(commands.createPerson).toHaveBeenCalledTimes(1));
+    const sent = createPersonSchema.parse(
+      commands.createPerson.mock.calls[0]?.[0],
+    );
+    expect([undefined, null]).toContain(sent.street);
+    expect([undefined, null]).toContain(sent.postalCode);
+    expect([undefined, null]).toContain(sent.city);
+    expect([undefined, null]).toContain(sent.country);
   });
 
   it("needs a name, and says so at the last name", async () => {

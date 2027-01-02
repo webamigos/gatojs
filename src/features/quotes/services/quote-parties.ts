@@ -1,5 +1,6 @@
 import {
   requireCompany,
+  requirePerson,
   requirePersonOfCompany,
 } from "@/features/contacts/api";
 import type { QuoteValues } from "../contracts/quote.schemas";
@@ -25,6 +26,18 @@ async function assertMember(
   }
 }
 
+async function requirePersonOfQuote(
+  tx: QuoteClient,
+  context: QuoteContext,
+  { companyId, personId }: { companyId: string | null; personId: string },
+): Promise<void> {
+  if (companyId === null) {
+    await requirePerson(tx, context, personId);
+  } else {
+    await requirePersonOfCompany(tx, context, { personId, companyId });
+  }
+}
+
 // WHY: what was saved earlier is not checked again. A draft stays editable after its company is
 // archived, its person unlinked or its salesperson gone.
 export async function assertNewParties(
@@ -34,11 +47,11 @@ export async function assertNewParties(
   saved?: QuoteParties,
 ): Promise<void> {
   const isNewCompany = companyId !== saved?.companyId;
-  if (isNewCompany) {
+  if (isNewCompany && companyId !== null) {
     await requireCompany(tx, context, companyId);
   }
   if (personId !== null && (isNewCompany || personId !== saved?.personId)) {
-    await requirePersonOfCompany(tx, context, { personId, companyId });
+    await requirePersonOfQuote(tx, context, { personId, companyId });
   }
   if (ownerId !== null && ownerId !== saved?.ownerId) {
     await assertMember(tx, context, ownerId);
@@ -51,21 +64,54 @@ const PERSON_IS_GONE: readonly (string | undefined)[] = [
   "contacts.person-not-linked",
 ];
 
-export async function personStillThere(
+type Customer = Pick<QuoteParties, "companyId" | "personId">;
+
+async function reasonPersonIsGone(
   tx: QuoteClient,
   context: QuoteContext,
-  { companyId, personId }: Pick<QuoteParties, "companyId" | "personId">,
-): Promise<string | null> {
-  if (personId === null) {
-    return null;
-  }
+  person: { companyId: string | null; personId: string },
+): Promise<DomainError | null> {
   try {
-    await requirePersonOfCompany(tx, context, { personId, companyId });
-    return personId;
+    await requirePersonOfQuote(tx, context, person);
+    return null;
   } catch (error) {
     if (error instanceof DomainError && PERSON_IS_GONE.includes(error.code)) {
-      return null;
+      return error;
     }
     throw error;
   }
+}
+
+// WHY: a private customer may be in the archive, like a company, but not without personal data.
+export async function assertCustomer(
+  tx: QuoteClient,
+  context: QuoteContext,
+  { companyId, personId }: Customer,
+): Promise<void> {
+  if (companyId !== null) {
+    return;
+  }
+  if (personId === null) {
+    throw refusal("quotes.buyer-missing");
+  }
+  const reason = await reasonPersonIsGone(tx, context, { companyId, personId });
+  if (reason?.code === "contacts.person-erased") {
+    throw reason;
+  }
+}
+
+export async function personOfNewVersion(
+  tx: QuoteClient,
+  context: QuoteContext,
+  { companyId, personId }: Customer,
+): Promise<string | null> {
+  if (companyId === null) {
+    await assertCustomer(tx, context, { companyId, personId });
+    return personId;
+  }
+  if (personId === null) {
+    return null;
+  }
+  const reason = await reasonPersonIsGone(tx, context, { companyId, personId });
+  return reason === null ? personId : null;
 }

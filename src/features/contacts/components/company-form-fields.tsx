@@ -86,14 +86,14 @@ export function TextField<Values extends FieldValues = CompanyFormValues>({
   );
 }
 
-function ChoiceField({
+function ChoiceField<Values extends FieldValues = CompanyFormValues>({
   name,
   label,
   isLocked,
   hint,
   options,
   selected,
-}: LabelledField<CompanyFormValues> & {
+}: LabelledField<Values> & {
   hint?: string;
   options: readonly SelectOption[];
   selected?: SelectOption | null;
@@ -101,8 +101,8 @@ function ChoiceField({
   const id = useId();
   const errorId = useId();
   const hintId = useId();
-  const { control } = useFormContext<CompanyFormValues>();
-  const problem = useFieldProblem(name);
+  const { control } = useFormContext<Values>();
+  const problem = useFieldProblem(name as NamedField);
   return (
     <FormField>
       <FormLabel htmlFor={id}>{label}</FormLabel>
@@ -135,7 +135,7 @@ export function CountryField({ isLocked }: { isLocked: boolean }) {
   const locale = useLocale();
   const options = useMemo(() => countryOptions(locale), [locale]);
   return (
-    <ChoiceField
+    <ChoiceField<{ country: string }>
       name="country"
       label={t("field-country")}
       options={options}

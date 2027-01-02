@@ -117,6 +117,10 @@ describe("the form of a saved person", () => {
           lastName: "Kowalska",
           email: "anna@mail.test",
           phone: "+48 600 300 400",
+          street: "",
+          postalCode: "",
+          city: "",
+          country: "",
         },
       ],
     ]);

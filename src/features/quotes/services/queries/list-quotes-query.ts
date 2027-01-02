@@ -1,6 +1,6 @@
 import "server-only";
 
-import { companyScope } from "@/features/contacts/api";
+import { companyScope, personScope } from "@/features/contacts/api";
 import type { Prisma } from "@/generated/prisma/client";
 import { archivedOnly } from "@/shared/lib/archive/archive-state";
 import { requirePermission } from "@/shared/lib/auth/require-permission";
@@ -13,12 +13,14 @@ import {
   dayToDateColumn,
 } from "@/shared/lib/timezone";
 import type { PaginatedResult } from "@/shared/types/common";
+import type { BuyerKind } from "../../contracts/buyer-kind";
 import {
   readQuoteListFilters,
   type QuoteListFilters,
 } from "../../contracts/quote-list.schemas";
 import { STATUSES_WITH_END, statusSchema } from "../../contracts/quote-status";
 import type { QuoteRow } from "../../contracts/quote.types";
+import { customerOf, privateCustomerWhere } from "../customer";
 import { quoteScope } from "../quote-scope";
 
 const DAYS_SOON = 7;
@@ -28,6 +30,7 @@ const ROW = {
   number: true,
   currency: true,
   company: { select: { name: true } },
+  person: { select: { firstName: true, lastName: true } },
   owner: { select: { name: true } },
   currentVersion: {
     select: {
@@ -69,9 +72,18 @@ function searchWhere(search: string | undefined): Prisma.QuoteWhereInput {
   }
   const text = containsText(search);
   return {
-    OR: [{ number: text }, { company: { name: text } }],
+    OR: [
+      { number: text },
+      { company: { name: text } },
+      privateCustomerWhere(search),
+    ],
   };
 }
+
+const WHERE_BUYER = {
+  company: { companyId: { not: null } },
+  person: { companyId: null },
+} as const satisfies Record<BuyerKind, Prisma.QuoteWhereInput>;
 
 function orderOf({
   sortBy,
@@ -84,6 +96,7 @@ function orderOf({
 
 function toRow({
   company,
+  person,
   owner,
   currentVersion,
   ...quote
@@ -93,7 +106,7 @@ function toRow({
     : [
         {
           ...quote,
-          companyName: company.name,
+          customer: customerOf({ company, person }),
           ownerName: owner?.name ?? null,
           status: statusSchema.parse(currentVersion.status),
           validUntil: dateColumnToDay(currentVersion.validUntil),
@@ -109,12 +122,14 @@ export async function listQuotesQuery(
 ): Promise<PaginatedResult<QuoteRow>> {
   const context = await requirePermission("quotes.view");
   const filters = readQuoteListFilters(input);
-  const { page, pageSize, search, archived, ownerId, companyId } = filters;
+  const { page, pageSize, search, archived, ownerId, companyId, buyer } =
+    filters;
   const where = quoteScope.where(context, {
     ...searchWhere(search),
     ...versionWhere(filters, context),
     ...(ownerId === undefined ? {} : { ownerId }),
     ...(companyId === undefined ? {} : { companyId }),
+    ...(buyer === undefined ? {} : { AND: WHERE_BUYER[buyer] }),
     organizationId: context.organizationId,
     archivedAt: archived ? archivedOnly : null,
   });
@@ -137,6 +152,15 @@ export async function listQuotesQuery(
                     "a person who sees a quote also sees the name of its company",
                   ),
                   name: true,
+                },
+              },
+              person: {
+                select: {
+                  ...personScope.every(
+                    "a person who sees a quote also sees the name of its private customer",
+                  ),
+                  firstName: true,
+                  lastName: true,
                 },
               },
             },

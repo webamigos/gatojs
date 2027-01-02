@@ -13,11 +13,26 @@ export const ANNA = {
   phone: "555100",
 };
 
+export const ADDRESS = {
+  street: "Lipowa 5",
+  postalCode: "00-001",
+  city: "Warszawa",
+  country: "PL",
+};
+
+export const NO_ADDRESS = {
+  street: null,
+  postalCode: null,
+  city: null,
+  country: null,
+};
+
 export const NO_PERSONAL_DATA = {
   firstName: null,
   lastName: null,
   email: null,
   phone: null,
+  ...NO_ADDRESS,
 };
 
 export const ERASED = {

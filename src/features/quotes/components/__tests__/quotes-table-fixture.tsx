@@ -18,7 +18,7 @@ import {
 export const FIRST: QuoteRow = {
   id: QUOTE_ID,
   number: "Q/1/2027",
-  companyName: "Northwind Traders",
+  customer: { kind: "company", name: "Northwind Traders" },
   ownerName: "Olga Owner",
   currency: "EUR",
   status: "draft",
@@ -32,7 +32,7 @@ export const SECOND: QuoteRow = {
   ...FIRST,
   id: OTHER_QUOTE_ID,
   number: "Q/2/2027",
-  companyName: "Contoso",
+  customer: { kind: "company", name: "Contoso" },
   ownerName: null,
   currency: "JPY",
   status: "rejected",
@@ -91,6 +91,7 @@ export function openTable(
         status: undefined,
         ownerId: undefined,
         companyId: undefined,
+        buyer: undefined,
         endsSoon: false,
         ...filters,
       }}

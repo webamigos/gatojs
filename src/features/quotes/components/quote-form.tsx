@@ -93,7 +93,7 @@ function OpenedForm({
   const { control, formState, getValues, register, setValue } = form;
   const { fields, append, remove } = useFieldArray({ control, name: "items" });
   const values = useWatch({ control }) as QuoteFormValues;
-  const { companyId, currency, items } = values;
+  const { buyerKind, companyId, currency, items } = values;
   const { send, code, isBusy, dialog } = useQuotesAction();
   const isLocked = isBusy || isReloading || isSaved;
   useLeaveQuestion(formState.isDirty && !isSaved);
@@ -146,11 +146,12 @@ function OpenedForm({
   }
 
   function save() {
-    const { items: typed, ...header } = getValues();
-    if (wrongQuoteFields({ ...header, items: typed }, known).size > 0) {
+    const typedValues = getValues();
+    if (wrongQuoteFields(typedValues, known).size > 0) {
       setRefusals((count) => count + 1);
       return;
     }
+    const { items: typed, buyerKind: _buyerKind, ...header } = typedValues;
     const input = {
       ...header,
       items: typed.map((item, index) => readItem(item, known[index])),
@@ -189,6 +190,7 @@ function OpenedForm({
             form={form}
             quote={quote}
             owners={owners}
+            buyerKind={buyerKind}
             companyId={companyId}
             wrong={wrong}
             isLocked={isLocked}

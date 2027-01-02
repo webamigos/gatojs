@@ -39,7 +39,6 @@ async function salespersonEmail(
 }
 
 export async function mailAnswer({
-  id,
   name,
   organizationId,
   actorUserId,
@@ -59,7 +58,6 @@ export async function mailAnswer({
     },
     locale: defaultLocale,
     organizationId,
-    idempotencyKey: `quotes.answer:${id}`,
   });
   if (!result.ok) {
     logger.error("[QUOTES] The mail about an answer was not sent", {
