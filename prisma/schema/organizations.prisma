@@ -35,6 +35,8 @@ model Organization {
   contactFollowUps FollowUp[]
   dataKey OrganizationDataKey?
   featureFlagValues FeatureFlagOrganizationValue[]
+  inquiryForms InquiryForm[]
+  inquiries Inquiry[]
   jobOutbox JobOutbox[]
   jobOrganizationSlots JobOrganizationSlot[]
   mcpConnectSelections McpConnectSelection[]

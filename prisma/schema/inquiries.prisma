@@ -1,0 +1,48 @@
+model InquiryForm {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  key              String    @unique
+  title            String
+  introduction     String?
+  consentText      String?   @map("consent_text")
+  locale           String
+  nameField        String    @map("name_field")
+  phoneField       String    @map("phone_field")
+  companyField     String    @map("company_field")
+  isConfirmationOn Boolean   @default(true) @map("is_confirmation_on")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inquiries    Inquiry[]
+
+  @@index([organizationId, createdAt])
+  @@map("inquiry_forms")
+}
+
+model Inquiry {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  formId         String   @map("form_id") @db.Uuid
+  email          String
+  name           String?
+  phone          String?
+  company        String?
+  message        String
+  consentText    String?  @map("consent_text")
+  status         String   @default("new")
+  statusSince    DateTime @default(now()) @map("status_since") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  form         InquiryForm  @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  // gato:relations:start
+  // gato:relations:end
+
+  @@index([organizationId, status, createdAt])
+  @@index([formId])
+  @@map("inquiries")
+}
