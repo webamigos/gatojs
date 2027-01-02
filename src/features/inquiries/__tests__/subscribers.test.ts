@@ -14,24 +14,38 @@ vi.mock("@/server-registry.generated", () => ({
 import { subscribers } from "../subscribers";
 import { ORG_A } from "./inquiries-data";
 
-type Subscribers = Record<
+interface Subscriber {
+  id: string;
+  run: (event: unknown) => Promise<void>;
+}
+
+const byEvent = subscribers as unknown as Record<
   string,
-  { id: string; run: (event: unknown) => Promise<void> }
+  Subscriber | Subscriber[]
 >;
 
-async function tellOfChange(change: string, origin: object): Promise<void> {
-  await (subscribers as unknown as Subscribers)["inquiries.form-changed"]?.run(
+async function tell(
+  name: string,
+  payload: object,
+  origin: object,
+): Promise<void> {
+  const [subscriber] = [byEvent[name] ?? []].flat();
+  await subscriber?.run(
     Object.freeze({
       id: "0190a000-0000-7000-8000-0000000000e1",
       occurredAt: "2027-03-01T10:00:00.000Z",
-      name: "inquiries.form-changed",
+      name,
       scope: "organization",
       organizationId: ORG_A,
       actorUserId: "user-olga",
       ...origin,
-      payload: Object.freeze({ formId: "form-1", change }),
+      payload: Object.freeze(payload),
     }),
   );
+}
+
+function tellOfChange(change: string, origin: object): Promise<void> {
+  return tell("inquiries.form-changed", { formId: "form-1", change }, origin);
 }
 
 beforeEach(() => {
@@ -69,8 +83,55 @@ describe("the audit log of forms", () => {
       { serviceMode: false, impersonatedBy: null },
     ]);
   });
+});
 
-  it("has no received inquiries", () => {
-    expect(Object.keys(subscribers)).toEqual(["inquiries.form-changed"]);
+describe("the audit log of inquiries", () => {
+  const origin = { serviceMode: true, impersonatedBy: "user-boss" };
+  const entry = {
+    organizationId: ORG_A,
+    actorUserId: "user-olga",
+    ...origin,
+    entityType: "inquiries.inquiry",
+    entityId: "inquiry-1",
+  };
+
+  it.each(["user-marek", null])(
+    "has the person in charge: %s",
+    async (ownerId) => {
+      await tell(
+        "inquiries.assigned",
+        { inquiryId: "inquiry-1", ownerId },
+        origin,
+      );
+
+      expect(written).toEqual([
+        { ...entry, action: "inquiries.assigned", newData: { ownerId } },
+      ]);
+    },
+  );
+
+  it("says that a note was saved, without the note", async () => {
+    await tell("inquiries.note-saved", { inquiryId: "inquiry-1" }, origin);
+
+    expect(written).toEqual([{ ...entry, action: "inquiries.note-saved" }]);
+  });
+});
+
+describe("the subscribers of inquiries", () => {
+  it("have fixed ids, and a received inquiry has only mails", () => {
+    const ids = Object.entries(byEvent).map(([event, entries]) => [
+      event,
+      [entries].flat().map(({ id }) => id),
+    ]);
+
+    expect(Object.fromEntries(ids)).toEqual({
+      "inquiries.form-changed": ["inquiries.audit-form-changed"],
+      "inquiries.assigned": ["inquiries.audit-assigned"],
+      "inquiries.note-saved": ["inquiries.audit-note-saved"],
+      "inquiries.received": [
+        "inquiries.mail-confirmation",
+        "inquiries.mail-new-inquiry",
+      ],
+    });
   });
 });

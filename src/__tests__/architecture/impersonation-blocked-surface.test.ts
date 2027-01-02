@@ -329,6 +329,18 @@ const UNFLAGGED_COMMANDS = new Map([
     "inquiries.open-form",
     "business data of the organization, not account control",
   ],
+  [
+    "inquiries.change-status",
+    "business data; the history of workflows names who really changed it",
+  ],
+  [
+    "inquiries.assign",
+    "business data; the log of changes names who really chose the person",
+  ],
+  [
+    "inquiries.save-note",
+    "business data; the log of changes names who really wrote it",
+  ],
   ["quotes.close-links", "business data; it only takes access away"],
   [
     "quotes.create-link",

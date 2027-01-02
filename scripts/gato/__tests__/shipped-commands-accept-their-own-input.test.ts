@@ -419,6 +419,8 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       nameField: "off",
       phoneField: "optional",
       companyField: "required",
+      isConfirmationOn: false,
+      notifiedUserIds: [UPPER_ID, ID],
     },
     output: {
       title: "Website",
@@ -428,6 +430,8 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       nameField: "off",
       phoneField: "optional",
       companyField: "required",
+      isConfirmationOn: false,
+      notifiedUserIds: [ID],
     },
   },
   "inquiries.update-form": {
@@ -441,6 +445,8 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       nameField: "required",
       phoneField: "off",
       companyField: "optional",
+      isConfirmationOn: true,
+      notifiedUserIds: [],
     },
     output: {
       id: ID,
@@ -452,6 +458,8 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
       nameField: "required",
       phoneField: "off",
       companyField: "optional",
+      isConfirmationOn: true,
+      notifiedUserIds: [],
     },
   },
   "inquiries.change-form-address": {
@@ -460,6 +468,28 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
   },
   "inquiries.close-form": { input: { id: UPPER_ID }, output: { id: ID } },
   "inquiries.open-form": { input: { id: UPPER_ID }, output: { id: ID } },
+  "inquiries.change-status": {
+    input: {
+      recordId: UPPER_ID,
+      transition: "finish",
+      from: "new",
+      values: { result: "answered" },
+    },
+    output: {
+      recordId: ID,
+      transition: "finish",
+      from: "new",
+      values: { result: "answered" },
+    },
+  },
+  "inquiries.assign": {
+    input: { id: UPPER_ID, ownerId: UPPER_ID },
+    output: { id: ID, ownerId: ID },
+  },
+  "inquiries.save-note": {
+    input: { id: UPPER_ID, note: " Call on Monday ", noteBefore: "" },
+    output: { id: ID, note: "Call on Monday", noteBefore: null },
+  },
   "quotes.close-links": {
     input: { versionId: UPPER_ID },
     output: { versionId: ID },

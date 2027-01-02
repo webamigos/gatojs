@@ -24,7 +24,7 @@ vi.mock("@/shared/lib/redis/client", async (importOriginal) =>
 
 import { prisma } from "@/shared/lib/prisma";
 import {
-  FORM_FIELDS,
+  FORM_INPUT,
   ORG_A,
   ORG_B,
   OTHER_KEY,
@@ -98,7 +98,7 @@ describe("the list of forms", () => {
 describe("one form", () => {
   it("has its settings, its address and the version to change it", async () => {
     expect(await getFormQuery(open)).toEqual({
-      ...FORM_FIELDS,
+      ...FORM_INPUT,
       id: open,
       url: OPEN_URL,
       isOpen: true,

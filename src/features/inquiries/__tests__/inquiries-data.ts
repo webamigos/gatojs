@@ -40,3 +40,10 @@ export const FORM_FIELDS = {
   phoneField: "optional",
   companyField: "optional",
 } as const;
+
+export const FORM_MAILS = {
+  isConfirmationOn: true,
+  notifiedUserIds: [] as string[],
+};
+
+export const FORM_INPUT = { ...FORM_FIELDS, ...FORM_MAILS };

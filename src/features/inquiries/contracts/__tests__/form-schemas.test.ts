@@ -5,6 +5,8 @@ import {
   updateFormSchema,
 } from "../form.schemas";
 
+const OLGA = "0190a000-0000-7000-8000-0000000000a1";
+const PAULA = "0190a000-0000-7000-8000-0000000000a2";
 const INPUT = {
   title: "Ask us",
   introduction: "We answer in a day",
@@ -13,8 +15,14 @@ const INPUT = {
   nameField: "off",
   phoneField: "optional",
   companyField: "required",
+  isConfirmationOn: true,
+  notifiedUserIds: [OLGA, PAULA],
 };
 const ID = "0190a000-0000-7000-8000-000000000001";
+const PEOPLE = Array.from(
+  { length: 51 },
+  (_person, index) => `0190a000-0000-7000-8000-0000000001${10 + index}`,
+);
 const VERSION = "2027-03-01T09:00:00.000Z";
 
 describe("the settings of a new form", () => {
@@ -44,6 +52,12 @@ describe("the settings of a new form", () => {
     ["an unknown use of the name", { nameField: "hidden" }],
     ["an unknown use of the phone", { phoneField: "" }],
     ["no use of the company", { companyField: undefined }],
+    ["no choice about the confirmation", { isConfirmationOn: undefined }],
+    ["a confirmation that is a text", { isConfirmationOn: "true" }],
+    ["no list of people to tell", { notifiedUserIds: undefined }],
+    ["a list of people that is null", { notifiedUserIds: null }],
+    ["a person without a right id", { notifiedUserIds: [OLGA, "olga"] }],
+    ["51 people to tell", { notifiedUserIds: PEOPLE }],
     ["an organization", { organizationId: ID }],
     ["a key", { key: "k7Rz-Qw_AAAAAAAAAAAAAA" }],
   ])("are refused with %s", (_label, fields) => {
@@ -59,8 +73,21 @@ describe("the settings of a new form", () => {
         title: "a".repeat(120),
         introduction: "a".repeat(2000),
         consentText: "a".repeat(2000),
+        notifiedUserIds: PEOPLE.slice(1),
       }).success,
     ).toBe(true);
+  });
+
+  it("have every person to tell once, in the order of the choice", () => {
+    expect(
+      createFormSchema.parse({
+        ...INPUT,
+        notifiedUserIds: [PAULA, OLGA, PAULA],
+      }).notifiedUserIds,
+    ).toEqual([PAULA, OLGA]);
+    expect(
+      createFormSchema.parse({ ...INPUT, notifiedUserIds: [] }).notifiedUserIds,
+    ).toEqual([]);
   });
 });
 

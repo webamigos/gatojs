@@ -58,6 +58,9 @@ beforeAll(() => {
     value: {
       "inquiries.form-changed": probeOfQueue("inquiries.form-changed"),
       "inquiries.received": probeOfQueue("inquiries.received"),
+      "inquiries.status-changed": probeOfQueue("inquiries.status-changed"),
+      "inquiries.assigned": probeOfQueue("inquiries.assigned"),
+      "inquiries.note-saved": probeOfQueue("inquiries.note-saved"),
     },
   });
 });

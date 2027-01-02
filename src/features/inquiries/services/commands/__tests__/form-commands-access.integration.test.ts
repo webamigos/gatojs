@@ -33,7 +33,7 @@ vi.mock("@/shared/lib/redis/client", async (importOriginal) =>
 
 import { prisma } from "@/shared/lib/prisma";
 import {
-  FORM_FIELDS,
+  FORM_INPUT,
   ORG_A,
   ORG_B,
   OTHER_KEY,
@@ -75,7 +75,7 @@ const onOneForm: [string, Command, () => object][] = [
   [
     "updateForm",
     updateFormCommand,
-    () => ({ ...FORM_FIELDS, id: open, version: SAVED_VERSION }),
+    () => ({ ...FORM_INPUT, id: open, version: SAVED_VERSION }),
   ],
   ["changeFormAddress", changeFormAddressCommand, () => ({ id: open })],
   ["closeForm", closeFormCommand, () => ({ id: open })],
@@ -83,7 +83,7 @@ const onOneForm: [string, Command, () => object][] = [
 ];
 
 const commands: [string, Command, () => object][] = [
-  ["createForm", createFormCommand, () => FORM_FIELDS],
+  ["createForm", createFormCommand, () => FORM_INPUT],
   ...onOneForm,
 ];
 

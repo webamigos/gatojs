@@ -23,6 +23,10 @@ vi.mock(
   async () => (await import("./forms-pages-fixture")).queryFiles.form,
 );
 vi.mock(
+  "@/features/inquiries/services/queries/list-members-query",
+  async () => (await import("./forms-pages-fixture")).queryFiles.members,
+);
+vi.mock(
   "sonner",
   async () =>
     (
@@ -75,6 +79,7 @@ vi.mock(
 import {
   FORM_ID,
   FORM_URL,
+  MARTA_ID,
   prepareBrowser,
   textbox,
   type Locale,
@@ -100,6 +105,11 @@ const PAGES = {
   one: (locale: Locale = "en") =>
     FormPage({ params: Promise.resolve({ locale, id: FORM_ID }) }),
 };
+
+const notified = () =>
+  screen
+    .queryAllByRole("button", { name: /^Remove: / })
+    .map((remove) => remove.getAttribute("aria-label"));
 
 const NAMES = ["list", "new", "one"] as const;
 
@@ -159,6 +169,18 @@ describe("/inquiries/forms", () => {
       expect(textbox(address)).toHaveValue(FORM_URL);
     },
   );
+
+  it.each([
+    ["en", "Inquiries"],
+    ["pl", "Zapytania"],
+  ] as const)("has in %s a way back to inquiries", async (locale, back) => {
+    showPage(await PAGES.list(locale), locale);
+
+    expect(screen.getByRole("link", { name: back })).toHaveAttribute(
+      "href",
+      "/inquiries",
+    );
+  });
 });
 
 describe("/inquiries/forms/new", () => {
@@ -180,6 +202,23 @@ describe("/inquiries/forms/new", () => {
       expect(textbox(field)).toHaveValue("");
     },
   );
+
+  it("tells the person who adds the form about new inquiries", async () => {
+    showPage(await PAGES.new());
+
+    expect(notified()).toEqual(["Remove: Olga Owner"]);
+  });
+
+  it("tells nobody when the person who adds the form is not a member", async () => {
+    queries.members.mockResolvedValue([
+      { value: MARTA_ID, label: "Marta Nowak" },
+    ]);
+
+    showPage(await PAGES.new());
+
+    expect(textbox(/^Title/)).toBeVisible();
+    expect(notified()).toEqual([]);
+  });
 });
 
 describe("/inquiries/forms/<id>", () => {
@@ -195,6 +234,7 @@ describe("/inquiries/forms/<id>", () => {
       "/inquiries/forms",
     );
     expect(textbox(/^Title/)).toHaveValue("Website");
+    expect(notified()).toEqual(["Remove: Marta Nowak"]);
   });
 
   it("reads the form from the address of the page", async () => {

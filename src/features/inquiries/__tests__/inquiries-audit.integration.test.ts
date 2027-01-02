@@ -32,13 +32,15 @@ vi.mock("../inquiry-check", () => ({
 import { auditSinks } from "@/server-registry.generated";
 import type { AuditEvent } from "@/shared/lib/audit";
 import { prisma } from "@/shared/lib/prisma";
+import { assignInquiryCommand } from "../services/commands/assign-inquiry-command";
 import { changeFormAddressCommand } from "../services/commands/change-form-address-command";
 import { closeFormCommand } from "../services/commands/close-form-command";
 import { createFormCommand } from "../services/commands/create-form-command";
 import { openFormCommand } from "../services/commands/open-form-command";
+import { saveNoteCommand } from "../services/commands/save-note-command";
 import { submitInquiryCommand } from "../services/commands/submit-inquiry-command";
 import { updateFormCommand } from "../services/commands/update-form-command";
-import { ADDRESS, FORM_FIELDS, ORG_A } from "./inquiries-data";
+import { ADDRESS, FORM_INPUT, ORG_A } from "./inquiries-data";
 import {
   confirmationOf,
   createWorld,
@@ -52,6 +54,7 @@ import {
   signInAs,
   type World,
 } from "./inquiries-fixture";
+import { changeStatus, seedInquiry } from "./inquiry-work-fixture";
 
 const audits: AuditEvent[] = [];
 let world: World;
@@ -81,10 +84,10 @@ it("every change of a form by support in service mode gets an entry of the log",
   await signInAs(world.support, ORG_A);
   const confirmation = confirmationOf(ORG_A);
 
-  const created = await createFormCommand(FORM_FIELDS, confirmation);
+  const created = await createFormCommand(FORM_INPUT, confirmation);
   const id = await seedForm(ORG_A);
   await updateFormCommand(
-    { ...FORM_FIELDS, id, version: SAVED_VERSION },
+    { ...FORM_INPUT, id, version: SAVED_VERSION },
     confirmation,
   );
   await changeFormAddressCommand({ id }, confirmation);
@@ -107,6 +110,43 @@ it("every change of a form by support in service mode gets an entry of the log",
     { ...entry, newData: { change: "closed" } },
     { ...entry, newData: { change: "opened" } },
   ]);
+});
+
+it("every change of an inquiry by support in service mode gets an entry of the log, without the note", async () => {
+  const id = await seedInquiry(ORG_A, await seedForm(ORG_A));
+  await signInAs(world.support, ORG_A);
+  const confirmation = confirmationOf(ORG_A);
+
+  await assignInquiryCommand({ id, ownerId: world.marek.id }, confirmation);
+  await saveNoteCommand(
+    { id, note: "SECRET-NOTE", noteBefore: null },
+    confirmation,
+  );
+  await changeStatus(id, "finish", "new", { result: "quote" }, confirmation);
+
+  const entry = {
+    organizationId: ORG_A,
+    actorUserId: world.support.id,
+    serviceMode: true,
+    impersonatedBy: null,
+    entityType: "inquiries.inquiry",
+    entityId: id,
+  };
+  expect(audits).toEqual([
+    {
+      ...entry,
+      action: "inquiries.assigned",
+      newData: { ownerId: world.marek.id },
+    },
+    { ...entry, action: "inquiries.note-saved" },
+    expect.objectContaining({
+      ...entry,
+      action: "workflow.status_changed",
+      oldData: { status: "new" },
+      newData: { status: "done", transition: "finish" },
+    }),
+  ]);
+  expect(JSON.stringify(audits)).not.toMatch(/SECRET-NOTE|anna/i);
 });
 
 it("a received inquiry gets no entry of the log", async () => {

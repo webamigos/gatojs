@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { vi } from "vitest";
 import {
   inInquiriesApp,
+  MEMBERS,
   MESSAGES,
   OPEN_ROW,
   resetInquiriesUi,
@@ -16,6 +17,7 @@ import type {
 } from "@/features/inquiries/contracts/form.types";
 import inquiriesModule from "@/features/inquiries/module";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
+import type { SelectOption } from "@/shared/lib/options/select-option";
 
 export const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 
@@ -66,11 +68,13 @@ export const session = {
 export const queries = {
   forms: vi.fn<() => Promise<InquiryFormRow[]>>(),
   form: vi.fn<(id: string) => Promise<InquiryFormDetails | null>>(),
+  members: vi.fn<() => Promise<SelectOption[]>>(),
 };
 
 export const queryFiles = {
   forms: { listFormsQuery: queries.forms },
   form: { getFormQuery: queries.form },
+  members: { listMembersQuery: queries.members },
 };
 
 export function signInAs(person: Person): void {
@@ -96,6 +100,7 @@ export function resetPages(): void {
   signInAs("owner");
   queries.forms.mockReset().mockResolvedValue([OPEN_ROW]);
   queries.form.mockReset().mockResolvedValue(WEBSITE);
+  queries.members.mockReset().mockResolvedValue(MEMBERS);
 }
 
 export function readQueries(): string[] {
