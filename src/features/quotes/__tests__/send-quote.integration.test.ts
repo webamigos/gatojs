@@ -128,6 +128,7 @@ describe("an approved version sent by a salesperson", () => {
       gross: "110.7",
     });
     expect((await storedVersion(quote.versionId)).buyer).toEqual({
+      kind: "company",
       name: "Northwind",
       identifierValue: "PL5260001246",
       street: "Prosta 1",
@@ -291,6 +292,7 @@ describe("the copy of the buyer", () => {
     expect(await send(quote)).toEqual(NEW_ADDRESS);
 
     expect((await storedVersion(quote.versionId)).buyer).toEqual({
+      kind: "company",
       name: "Contoso",
       identifierValue: null,
       street: null,

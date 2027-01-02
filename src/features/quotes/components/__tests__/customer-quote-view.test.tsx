@@ -22,6 +22,7 @@ const OPEN: ShownQuote = {
   validUntil: "2027-03-20",
   answeredOn: null,
   buyer: {
+    kind: "company",
     name: "Northwind Traders",
     identifierValue: "PL5260001246",
     street: "Prosta 1",
@@ -46,6 +47,7 @@ const OPEN: ShownQuote = {
       unitPrice: "400",
       discountPercent: "10",
       net: "900",
+      gross: null,
       taxRateName: "Full",
     },
     {
@@ -57,6 +59,7 @@ const OPEN: ShownQuote = {
       unitPrice: "334.5",
       discountPercent: "0",
       net: "334.5",
+      gross: null,
       taxRateName: "Reduced",
     },
   ],
@@ -156,6 +159,7 @@ describe("the quote that a customer sees", () => {
       introduction: null,
       terms: null,
       buyer: {
+        kind: "company",
         name: "Contoso",
         identifierValue: null,
         street: null,

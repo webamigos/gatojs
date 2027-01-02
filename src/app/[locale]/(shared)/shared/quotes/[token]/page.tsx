@@ -22,11 +22,19 @@ export default async function SharedQuotePage({
   const answer = await withShareLink(
     { token, target: QUOTE_TARGET },
     async ({ organizationId, targetId }) => {
-      const [quote, consent] = await Promise.all([
-        customerQuote({ organizationId, versionId: targetId }),
-        consentText(prisma, { organizationId }, locale),
-      ]);
-      return quote && { quote, consent };
+      const quote = await customerQuote({
+        organizationId,
+        versionId: targetId,
+      });
+      if (quote === null || quote.state === "outdated") {
+        return quote && { quote };
+      }
+      const { buyer } = quote;
+      const text = { locale, buyer };
+      return {
+        quote,
+        consent: await consentText(prisma, { organizationId }, text),
+      };
     },
   );
   if (answer.status !== "open" || answer.value === null) {
@@ -37,7 +45,9 @@ export default async function SharedQuotePage({
     <>
       <CustomerQuoteView
         quote={quote}
-        answerForm={<AnswerForm token={token} consentText={consent} />}
+        answerForm={
+          consent && <AnswerForm token={token} consentText={consent} />
+        }
       />
       <OpeningBeacon token={token} target={QUOTE_TARGET} />
     </>
