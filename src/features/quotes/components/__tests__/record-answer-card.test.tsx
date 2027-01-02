@@ -160,7 +160,7 @@ describe("an answer that is not written down", () => {
 
     for (const name of [/^First name/, /^Last name/]) {
       expect(textbox(name)).toHaveAccessibleDescription(
-        "Enter up to 100 characters",
+        "Enter a name of up to 100 characters",
       );
       expect(textbox(name)).toBeInvalid();
     }

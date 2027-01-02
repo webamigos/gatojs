@@ -230,7 +230,7 @@ describe("the card of a sent quote", () => {
     [
       "en",
       "Link for the customer",
-      "The address of a link is shown only once. When you lost it, make another one.",
+      "The address of a link is shown only once. If you lost it, make another one.",
       ["Close every link", "Make another link"],
     ],
     [

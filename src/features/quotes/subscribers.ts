@@ -3,7 +3,6 @@ import {
   defineSubscribers,
   type EventOf,
 } from "@/shared/lib/events/define-events";
-import { forgetPerson } from "./services/forget-person";
 
 type AnswerEvent = EventOf<"quotes.accepted"> | EventOf<"quotes.rejected">;
 
@@ -40,7 +39,11 @@ export const subscribers = defineSubscribers({
   },
   "contacts.person-erased": {
     id: "quotes.forget-person",
-    run: ({ organizationId, payload: { personId } }) =>
-      forgetPerson({ organizationId, personId }),
+    // WHY: loaded late, because the scope of quotes checks its permission in the registry, which
+    // also loads this file.
+    run: async ({ organizationId, payload: { personId } }) => {
+      const { forgetPerson } = await import("./services/forget-person");
+      await forgetPerson({ organizationId, personId });
+    },
   },
 });

@@ -177,18 +177,21 @@ describe("the quote that a customer sees", () => {
   });
 
   it.each<[Partial<ShownQuote["buyer"]>, string[]]>([
-    [{}, ["Prosta 1", "00-001 Warszawa", "PL", "PL5260001246", "Anna Nowak"]],
+    [
+      {},
+      ["Prosta 1", "00-001 Warszawa", "Poland", "PL5260001246", "Anna Nowak"],
+    ],
     [
       { postalCode: null },
-      ["Prosta 1", "Warszawa", "PL", "PL5260001246", "Anna Nowak"],
+      ["Prosta 1", "Warszawa", "Poland", "PL5260001246", "Anna Nowak"],
     ],
     [
       { city: null },
-      ["Prosta 1", "00-001", "PL", "PL5260001246", "Anna Nowak"],
+      ["Prosta 1", "00-001", "Poland", "PL5260001246", "Anna Nowak"],
     ],
     [
       { postalCode: null, city: null },
-      ["Prosta 1", "PL", "PL5260001246", "Anna Nowak"],
+      ["Prosta 1", "Poland", "PL5260001246", "Anna Nowak"],
     ],
     [
       { street: null, country: null, identifierValue: null, person: null },

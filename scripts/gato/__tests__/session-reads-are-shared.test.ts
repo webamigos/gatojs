@@ -83,7 +83,9 @@ function directReaders(sources: ReadonlyMap<string, string>): string[] {
   return [...sources]
     .filter(
       ([file, source]) =>
-        !TEST_FILE.test(file) && readsSessionDirectly(file, source),
+        source.includes("getSession") &&
+        !TEST_FILE.test(file) &&
+        readsSessionDirectly(file, source),
     )
     .map(([file]) => file)
     .sort();
@@ -103,9 +105,11 @@ describe("the session is read through readAuthoritativeSession()", () => {
   });
 
   it("and every file on the list still reads it directly", () => {
-    expect(
-      DIRECT_READERS.filter((file) => !directReaders(sources).includes(file)),
-    ).toEqual([]);
+    const readers = directReaders(sources);
+
+    expect(DIRECT_READERS.filter((file) => !readers.includes(file))).toEqual(
+      [],
+    );
   });
 
   it("a new file with a direct read is reported by name", () => {
