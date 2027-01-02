@@ -90,6 +90,9 @@ describe("the contacts module", () => {
         "contacts.link-person",
         "contacts.unlink-person",
         "contacts.set-primary-person",
+        "contacts.add-entry",
+        "contacts.update-entry",
+        "contacts.delete-entry",
         "contacts.save-group",
         "contacts.delete-group",
       ],
@@ -110,6 +113,9 @@ describe("the contacts module", () => {
           labelKey: "audit-person-unlinked",
         },
         { action: "contacts.person-erased", labelKey: "audit-person-erased" },
+        { action: "contacts.entry-added", labelKey: "audit-entry-added" },
+        { action: "contacts.entry-updated", labelKey: "audit-entry-updated" },
+        { action: "contacts.entry-deleted", labelKey: "audit-entry-deleted" },
         { action: "contacts.group-saved", labelKey: "audit-group-saved" },
         { action: "contacts.group-deleted", labelKey: "audit-group-deleted" },
       ],
@@ -135,6 +141,9 @@ describe("the contacts module", () => {
       "contacts.company-created",
       "contacts.company-restored",
       "contacts.company-updated",
+      "contacts.entry-added",
+      "contacts.entry-deleted",
+      "contacts.entry-updated",
       "contacts.group-deleted",
       "contacts.group-saved",
       "contacts.person-archived",
@@ -162,6 +171,9 @@ describe("the events of contacts", () => {
     phone: "100",
     jobTitle: "Accountant",
     nameKey: "northwind",
+    text: "Anna asked for a quote",
+    occurredAt: "2027-03-01T10:00:00.000Z",
+    authorName: "Marek",
   };
 
   it.each([
@@ -188,6 +200,28 @@ describe("the events of contacts", () => {
       { companyId: "company-1", personId: "person-1" },
     ],
     ["contacts.person-erased", { personId: "person-1" }],
+    [
+      "contacts.entry-added",
+      {
+        entryId: "entry-1",
+        companyId: "company-1",
+        personId: null,
+        kind: "call",
+      },
+    ],
+    [
+      "contacts.entry-updated",
+      {
+        entryId: "entry-1",
+        companyId: null,
+        personId: "person-1",
+        changedFields: ["text"],
+      },
+    ],
+    [
+      "contacts.entry-deleted",
+      { entryId: "entry-1", companyId: "company-1", personId: "person-1" },
+    ],
     ["contacts.group-saved", { groupId: "group-1" }],
     ["contacts.group-deleted", { groupId: "group-1" }],
   ] as const)("%s carries no value of the record", (name, payload) => {
@@ -217,6 +251,8 @@ describe("the texts of contacts", () => {
         "companies-empty": "No companies yet. Add the first one.",
         "companies-none-found": "No company matches the search.",
         "person-removed": "Removed person",
+        "history-empty":
+          "No contact yet. Write down the first call or meeting.",
         errors: {
           "company-not-found": "There is no such company",
           "owner-not-member": "This person does not belong to the organization",
@@ -236,6 +272,8 @@ describe("the texts of contacts", () => {
         "companies-empty": "Nie ma jeszcze firm. Dodaj pierwszą.",
         "companies-none-found": "Żadna firma nie pasuje do wyszukiwania.",
         "person-removed": "Osoba usunięta",
+        "history-empty":
+          "Brak kontaktów. Zapisz pierwszą rozmowę lub spotkanie.",
         errors: {
           "company-not-found": "Nie ma takiej firmy",
           "owner-not-member": "Ta osoba nie należy do organizacji",
@@ -269,6 +307,9 @@ describe("the texts of contacts", () => {
       "audit-person-linked": expect.stringMatching(/\S/),
       "audit-person-unlinked": expect.stringMatching(/\S/),
       "audit-person-erased": expect.stringMatching(/\S/),
+      "audit-entry-added": expect.stringMatching(/\S/),
+      "audit-entry-updated": expect.stringMatching(/\S/),
+      "audit-entry-deleted": expect.stringMatching(/\S/),
       "audit-group-saved": expect.stringMatching(/\S/),
       "audit-group-deleted": expect.stringMatching(/\S/),
     });

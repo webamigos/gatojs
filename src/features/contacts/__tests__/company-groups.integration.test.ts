@@ -137,6 +137,27 @@ describe("the group of a company", () => {
     });
   });
 
+  it.each<[string, () => string, string[]]>([
+    ["the same group", () => wholesale, ["city"]],
+    ["another group", () => retail, ["city", "groupId"]],
+  ])(
+    "sent with a new city and %s is in the event only when it changed",
+    async (_name, groupId, changedFields) => {
+      expect(
+        await updateCompanyCommand({
+          id: northwind,
+          version: SAVED_VERSION,
+          city: "Sopot",
+          groupId: groupId(),
+        }),
+      ).toEqual({ success: true });
+
+      expect(received.map(({ payload }) => payload)).toEqual([
+        { companyId: northwind, changedFields },
+      ]);
+    },
+  );
+
   it("cannot be a foreign or an unknown one", async () => {
     const before = await contactsTables();
 

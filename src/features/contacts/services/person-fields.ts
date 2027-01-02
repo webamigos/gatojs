@@ -9,6 +9,11 @@ export const PERSON_FIELDS = {
   phone: true,
 } as const satisfies Record<keyof PersonFields, true>;
 
+export const PERSON_NAME_FIELDS = {
+  firstName: true,
+  lastName: true,
+} as const satisfies Partial<Record<keyof PersonFields, true>>;
+
 export const ERASED_PERSON_FIELDS: PersonFields = {
   firstName: null,
   lastName: null,

@@ -30,6 +30,7 @@ model Organization {
   contactCompanyGroups CompanyGroup[]
   contactPeople Person[]
   contactCompanyPeople CompanyPerson[]
+  contactEntries ContactEntry[]
   dataKey OrganizationDataKey?
   featureFlagValues FeatureFlagOrganizationValue[]
   jobOutbox JobOutbox[]

@@ -85,6 +85,15 @@ describe("the search of people for a select field", () => {
     ]);
   });
 
+  it("gives an empty label to a person without names", async () => {
+    const id = await seedPerson(world.orgA, { email: "office@north.example" });
+
+    expect(await searchPeopleQuery("office")).toStrictEqual({
+      options: [{ value: id, label: "" }],
+      hasMore: false,
+    });
+  });
+
   it.each([
     [20, false],
     [21, true],
@@ -124,6 +133,19 @@ describe("a person that another module points at", () => {
     expect(await required(onlyLast)).toMatchObject({
       firstName: null,
       name: "Nowak",
+    });
+  });
+
+  it("has an empty name when the record has no names", async () => {
+    const id = await seedPerson(world.orgA, { email: "office@north.example" });
+
+    expect(await required(id)).toStrictEqual({
+      id,
+      firstName: null,
+      lastName: null,
+      email: "office@north.example",
+      phone: null,
+      name: "",
     });
   });
 

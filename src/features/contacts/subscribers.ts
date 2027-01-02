@@ -8,7 +8,7 @@ type Origin = Pick<
 
 interface ChangedRecord {
   action: string;
-  record: "company" | "person" | "group";
+  record: "company" | "person" | "entry" | "group";
   id: string;
   newData?: Record<string, unknown>;
 }
@@ -96,6 +96,42 @@ export const subscribers = defineSubscribers({
         record: "person",
         id: event.payload.personId,
       }),
+  },
+  "contacts.entry-added": {
+    id: "contacts.audit-entry-added",
+    run: (event) => {
+      const { entryId, companyId, personId, kind } = event.payload;
+      return auditChange(event, {
+        action: event.name,
+        record: "entry",
+        id: entryId,
+        newData: { companyId, personId, kind },
+      });
+    },
+  },
+  "contacts.entry-updated": {
+    id: "contacts.audit-entry-updated",
+    run: (event) => {
+      const { entryId, companyId, personId, changedFields } = event.payload;
+      return auditChange(event, {
+        action: event.name,
+        record: "entry",
+        id: entryId,
+        newData: { companyId, personId, changedFields },
+      });
+    },
+  },
+  "contacts.entry-deleted": {
+    id: "contacts.audit-entry-deleted",
+    run: (event) => {
+      const { entryId, companyId, personId } = event.payload;
+      return auditChange(event, {
+        action: event.name,
+        record: "entry",
+        id: entryId,
+        newData: { companyId, personId },
+      });
+    },
   },
   "contacts.group-saved": {
     id: "contacts.audit-group-saved",

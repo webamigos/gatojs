@@ -12,6 +12,7 @@ import type {
   CompanyDetails,
   CompanyRow,
 } from "@/features/contacts/contracts/company.types";
+import type { EntryPage } from "@/features/contacts/contracts/entry.types";
 import type { GroupRow } from "@/features/contacts/contracts/group.types";
 import type {
   CompanyPersonRow,
@@ -120,6 +121,7 @@ export const queries = {
   groupOptions: vi.fn<() => Promise<SelectOption[]>>(),
   groups: vi.fn<() => Promise<GroupRow[]>>(),
   people: vi.fn<(input: unknown) => Promise<PaginatedResult<PersonRow>>>(),
+  entries: vi.fn<(input: unknown) => Promise<EntryPage>>(),
   person: vi.fn<(id: string) => Promise<PersonDetails | null>>(),
 };
 
@@ -133,6 +135,9 @@ export const commandModule = {
   archivePersonCommand: commands.archivePerson,
   restorePersonCommand: commands.restorePerson,
   erasePersonCommand: commands.erasePerson,
+  addEntryCommand: commands.addEntry,
+  updateEntryCommand: commands.updateEntry,
+  deleteEntryCommand: commands.deleteEntry,
   linkPersonCommand: commands.linkPerson,
   unlinkPersonCommand: commands.unlinkPerson,
   setPrimaryPersonCommand: commands.setPrimary,
