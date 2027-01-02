@@ -1,6 +1,6 @@
 # Own fields in the sales modules, and own rules of a quote: spec
 
-Date: 2027-01-02 · Status: draft
+Date: 2027-01-02 · Status: accepted
 
 This spec replaces decision 10 of [the extensibility design](2026-11-22-extensibility-design.md) ("no custom fields in the first version"). The reason to revisit it is the one written there: the first projects showed the need. Companies that sell have the same contacts, products and quotes, but each has a few fields and a few rules of its own.
 
@@ -41,13 +41,13 @@ This spec replaces decision 10 of [the extensibility design](2026-11-22-extensib
 
 Alternatives: (a) the project, in code; (b) an administrator, on a screen; (c) both.
 Recommendation: (a). A field in code has a type, a test, a translation and a history in the repository, and every organization of the app has the same ones. A screen like that is a product of its own. The way of saving (D2) leaves it possible later.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D2. Where the values are saved
 
 Alternatives: (a) one JSON column `own_fields` on each of the four models; (b) a table of values, one row for each field; (c) a model of the project next to the company, with real columns.
 Recommendation: (a). No migration for a new field, one read with the record, and one save in the same transaction. A filter by a value works in Postgres and a project can add an index for a field that it filters often. (b) needs a join for each field of a list. (c) stays open for a project with a lot of data of its own, as today.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D3. How a field is described
 
@@ -79,7 +79,7 @@ Kinds: `text`, `long-text`, `number`, `day`, `yes-no`, `choice`, `link`. A field
 
 Alternatives: (a) as above; (b) in `src/gato.config.ts`.
 Recommendation: (a), the same as events, slots and jobs. A module that is removed takes its fields with it.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D4. Old records and changed descriptions
 
@@ -90,7 +90,7 @@ Decided by:
 
 Alternatives: (a) as above; (b) values of a removed field are deleted.
 Recommendation: (a), because a mistake in the code must not delete data. The documentation gives the SQL that removes the values for good.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D5. Forms and pages
 
@@ -98,7 +98,7 @@ Own fields are a section at the end of the form and of the page, with the title 
 
 Alternatives: (a) one section at the end; (b) a chosen place among the built-in fields.
 Recommendation: (a). It looks tidy with one field and with ten, and a change of the built-in form does not move them.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D6. Lists, filters and search
 
@@ -108,7 +108,7 @@ Decided by:
 
 Alternatives: (a) as above; (b) also filters by a range of numbers and days, and sorting.
 Recommendation: (a) for 1.0. Sorting by a value inside JSON cannot use an ordinary index, and it would be slow on long lists.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D7. A quote: what the customer sees
 
@@ -118,7 +118,7 @@ Own fields of a company or a product are not copied into a quote.
 
 Alternatives: (a) as above; (b) every own field is visible to the customer.
 Recommendation: (a). A field for the team that appears on the page of a customer cannot be taken back.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D8. Export
 
@@ -126,7 +126,7 @@ The lists of companies, people, products and quotes get an export (`list-exports
 
 Alternatives: (a) exports are a part of this work; (b) later.
 Recommendation: (a). The export is a module that is ready, and own fields without it are lost in the most common report.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D9. Personal data, events and the log
 
@@ -136,7 +136,7 @@ Decided by:
 
 Alternatives: (a) as above; (b) a mark on each field that says whether it is personal.
 Recommendation: (a). Nobody remembers the mark, and the mistake would be found too late.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D10. Own rules of a quote
 
@@ -170,7 +170,7 @@ export const quoteRules = defineQuoteRules({
 
 Alternatives: (a) as above; (b) only a hook `before` on the commands; (c) a screen with rules.
 Recommendation: (a). A hook can refuse, but it cannot add a reason, and it cannot tell the salesperson earlier what is missing.
-Decided by:
+Decided by: the owner, 2027-01-02
 
 ### D11. Messages
 
@@ -189,8 +189,4 @@ Tasks 2 and 3 can go side by side. Task 5 does not need 2 and 3.
 
 ## Open questions
 
-1. [open] Are fields defined in code enough for 1.0, without a screen for an administrator (D1)? Recommendation: yes.
-2. [open] Is one section "More information" at the end of the form enough (D5)? Recommendation: yes.
-3. [open] Does the customer see only the fields marked for them (D7)? Recommendation: yes.
-4. [open] Do own reasons stop counting when approvals are turned off in the settings (D10)? Recommendation: yes, one switch turns off everything.
-5. [open] Does the export of companies, people, products and quotes belong to this work (D8)? Recommendation: yes.
+None. The owner accepted every recommendation on 2027-01-02: fields are defined in code (D1), one section at the end of the form (D5), the customer sees only the fields marked for them (D7), the switch of approvals also turns off own reasons (D10), and the exports of the four lists belong to this work (D8).
