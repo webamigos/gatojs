@@ -103,6 +103,8 @@ The list is one JSON value checked by a schema, at most 24 widgets. It is always
 
 An unknown widget id stays in the saved list and is skipped on display, so turning a module off and on does not lose the layout.
 
+Decided by: the owner, 2027-01-02, as recommended
+
 ### D6. Which layout does a person see?
 
 The first one that exists:
@@ -188,4 +190,4 @@ Every phase has tests for: another organization, a person without the permission
 
 ## Open questions
 
-None. The owner accepted the four recommendations on 2027-01-02: only widgets from code, without a builder (D9), an admin may pin a widget (D6), one dashboard per person and organization (D6), and ordering with buttons and simple dragging, without a library (D7).
+None. The owner accepted the four recommendations on 2027-01-02: only widgets from code, without a builder (D9), an admin may pin a widget (D6), one dashboard per person and organization (D5), and ordering with buttons and simple dragging, without a library (D7).
