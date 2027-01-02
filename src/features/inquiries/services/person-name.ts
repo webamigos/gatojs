@@ -4,5 +4,5 @@ interface PersonNames {
 }
 
 export function nameOfPerson({ firstName, lastName }: PersonNames): string {
-  throw new Error("not implemented");
+  return [firstName, lastName].filter(Boolean).join(" ");
 }

@@ -39,6 +39,17 @@ vi.mock(
     (await import("../../__tests__/inquiries-pages-fixture")).queryFiles
       .members,
 );
+vi.mock(
+  "@/features/inquiries/services/queries/list-contact-matches-query",
+  async () =>
+    (await import("../../__tests__/inquiries-pages-fixture")).queryFiles
+      .matches,
+);
+vi.mock("@/shared/components/slot", () => ({
+  Slot: ({ id, context }: { id: string; context: unknown }) => (
+    <section aria-label={id}>{JSON.stringify(context)}</section>
+  ),
+}));
 vi.mock("@/features/workflows/components/status-history", () => ({
   StatusHistory: ({ recordId }: { recordId: string }) => (
     <p>History of {recordId}</p>
@@ -78,6 +89,20 @@ vi.mock(
     (
       await import("@/features/inquiries/components/__tests__/inquiries-ui-fixture")
     ).commandFiles.saveNote,
+);
+vi.mock(
+  "@/features/inquiries/services/commands/link-contact-command",
+  async () =>
+    (
+      await import("@/features/inquiries/components/__tests__/inquiries-ui-fixture")
+    ).commandFiles.linkContact,
+);
+vi.mock(
+  "@/features/inquiries/services/commands/create-contact-command",
+  async () =>
+    (
+      await import("@/features/inquiries/components/__tests__/inquiries-ui-fixture")
+    ).commandFiles.createContact,
 );
 
 import {

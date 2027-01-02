@@ -155,10 +155,11 @@ describe("the contacts module", () => {
     });
   });
 
-  it("has server slots for the sections on the pages of a company and a person", () => {
+  it("has server slots for the sections on the pages of a company and a person, and for what can be made for a customer", () => {
     expect(slotDefinitions).toEqual([
       { id: "contacts.company.sections", kind: "server" },
       { id: "contacts.person.sections", kind: "server" },
+      { id: "contacts.customer.actions", kind: "server" },
     ]);
   });
 
@@ -194,6 +195,7 @@ describe("the contacts module", () => {
     ]);
     expect(keysOf(extensionPoints.slots)).toEqual([
       "contacts.company.sections",
+      "contacts.customer.actions",
       "contacts.person.sections",
     ]);
   });

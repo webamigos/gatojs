@@ -8,7 +8,7 @@ import {
   resetInquiriesUi,
   type AppOptions,
 } from "./inquiries-ui-fixture";
-import { INQUIRY } from "./inquiry-data";
+import { ERASED, INQUIRY } from "./inquiry-data";
 
 const show = (changed: Partial<InquiryDetails> = {}, options?: AppOptions) =>
   open(
@@ -59,5 +59,58 @@ describe("what the sender wrote", () => {
     show({ phone: null }, { locale: "pl" });
 
     expect(region("Zapytanie")).toHaveTextContent("Nie podano");
+  });
+});
+
+describe("an inquiry after the personal data was removed", () => {
+  it("says so and has no address to write to", () => {
+    show(ERASED);
+
+    expect(screen.getByText("Personal data removed")).toBeVisible();
+    expect(
+      screen.getByText(
+        "The personal data of this person was removed, together with the message and the note.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(region("Inquiry")).not.toHaveTextContent("null");
+  });
+
+  it.each(["Name", "Email", "Phone", "Company", "Message", "Not given"])(
+    "does not have %s as if the sender had not given it",
+    (text) => {
+      show(ERASED);
+
+      expect(screen.getByText("Personal data removed")).toBeVisible();
+      expect(screen.queryByText(text)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["Received", "2/28/27, 10:30 PM"],
+    ["Form", "Website"],
+    ["How it ended", "Answered"],
+    ["Consent", "I agree to everything"],
+  ])("keeps the field %s", (label, value) => {
+    show(ERASED);
+
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.getByText(value)).toBeVisible();
+  });
+
+  it("says so in the language of the page", () => {
+    show(ERASED, { locale: "pl" });
+
+    expect(region("Zapytanie")).toHaveTextContent("Dane osobowe usunięte");
+  });
+});
+
+describe("the address of the sender", () => {
+  it("is a link that starts a mail", () => {
+    show();
+
+    expect(
+      screen.getByRole("link", { name: "anna@example.com" }),
+    ).toHaveAttribute("href", "mailto:anna@example.com");
   });
 });

@@ -26,15 +26,20 @@ import { assignInquiryCommand } from "../services/commands/assign-inquiry-comman
 import { changeFormAddressCommand } from "../services/commands/change-form-address-command";
 import { changeStatusCommand } from "../services/commands/change-status-command";
 import { closeFormCommand } from "../services/commands/close-form-command";
+import { createContactCommand } from "../services/commands/create-contact-command";
 import { createFormCommand } from "../services/commands/create-form-command";
+import { linkContactCommand } from "../services/commands/link-contact-command";
 import { openFormCommand } from "../services/commands/open-form-command";
 import { saveNoteCommand } from "../services/commands/save-note-command";
 import { submitInquiryCommand } from "../services/commands/submit-inquiry-command";
 import { updateFormCommand } from "../services/commands/update-form-command";
+import { updateSettingsCommand } from "../services/commands/update-settings-command";
 import { publicFormAt } from "../services/public-form";
 import { getFormQuery } from "../services/queries/get-form-query";
 import { getInquiryQuery } from "../services/queries/get-inquiry-query";
+import { getSettingsQuery } from "../services/queries/get-settings-query";
 import { getStatusChangesQuery } from "../services/queries/get-status-changes-query";
+import { listContactMatchesQuery } from "../services/queries/list-contact-matches-query";
 import { listFormOptionsQuery } from "../services/queries/list-form-options-query";
 import { listFormsQuery } from "../services/queries/list-forms-query";
 import { listInquiriesQuery } from "../services/queries/list-inquiries-query";
@@ -54,12 +59,27 @@ import {
   storedForms,
   storedInquiries,
 } from "./inquiries-fixture";
+import {
+  contactInput,
+  contactsTables,
+  seedPerson,
+} from "./inquiry-contact-fixture";
 import { seedInquiry } from "./inquiry-work-fixture";
 
 let open: string;
 let closed: string;
 let inquiry: string;
 let owner: string;
+let personId: string;
+
+async function storedRows(): Promise<unknown[]> {
+  return [
+    await storedForms(),
+    await storedInquiries(),
+    await contactsTables(),
+    await prisma.inquirySettings.count({ where: { organizationId: ORG_A } }),
+  ];
+}
 
 beforeEach(async () => {
   const { olga } = await createWorld();
@@ -67,6 +87,7 @@ beforeEach(async () => {
   closed = await seedForm(ORG_A, { key: OTHER_KEY, closedAt: SAVED_AT });
   inquiry = await seedInquiry(ORG_A, open);
   owner = olga.id;
+  personId = await seedPerson(ORG_A, { lastName: "Nowak" });
   await signInAs(olga, ORG_A);
 });
 
@@ -115,11 +136,20 @@ it.each([
     "saveNote",
     () => saveNoteCommand({ id: inquiry, note: "Call", noteBefore: null }),
   ],
+  [
+    "linkContact",
+    () => linkContactCommand({ id: inquiry, personId, companyId: null }),
+  ],
+  ["createContact", () => createContactCommand(contactInput(inquiry))],
+  [
+    "updateSettings",
+    () => updateSettingsCommand({ version: null, keepMonths: 24 }),
+  ],
 ])("%s of a module that is off writes nothing", async (_name, attempt) => {
-  const before = [await storedForms(), await storedInquiries()];
+  const before = await storedRows();
 
   expect(await attempt()).toEqual(SAVE_FAILED);
-  expect([await storedForms(), await storedInquiries()]).toEqual(before);
+  expect(await storedRows()).toEqual(before);
 });
 
 it("an owner does not find the forms of a module that is off", async () => {
@@ -131,6 +161,8 @@ it.each([
   ["listInquiries", () => listInquiriesQuery({})],
   ["getInquiry", () => getInquiryQuery(inquiry)],
   ["getStatusChanges", () => getStatusChangesQuery(inquiry)],
+  ["getSettings", () => getSettingsQuery()],
+  ["listContactMatches", () => listContactMatchesQuery("anna@example.com")],
   ["listMembers", () => listMembersQuery()],
   ["listFormOptions", () => listFormOptionsQuery()],
 ])("%s of a module that is off is not found", async (_name, ask) => {

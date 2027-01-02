@@ -18,6 +18,7 @@ import {
 import type { AnswerDetails } from "@/features/quotes/contracts/answer.types";
 import type {
   FormChoices,
+  NewCustomer,
   QuoteDetails,
   QuoteRow,
   QuoteSettingsView,
@@ -141,6 +142,7 @@ export const queries = {
   choices: vi.fn<() => Promise<FormChoices>>(),
   salespeople: vi.fn<() => Promise<SelectOption[]>>(),
   company: vi.fn<(id: string) => Promise<SelectOption | null>>(),
+  customer: vi.fn<(input: unknown) => Promise<NewCustomer | null>>(),
 };
 
 export const queryFiles = {
@@ -153,6 +155,7 @@ export const queryFiles = {
   choices: { getFormChoicesQuery: queries.choices },
   salespeople: { listSalespeopleQuery: queries.salespeople },
   company: { findCompanyOptionQuery: queries.company },
+  customer: { getNewCustomerQuery: queries.customer },
 };
 
 export function signInAs(person: Person): void {
@@ -214,6 +217,7 @@ export function resetPages(): void {
   queries.choices.mockReset().mockResolvedValue(CHOICES);
   queries.salespeople.mockReset().mockResolvedValue(OWNERS);
   queries.company.mockReset().mockResolvedValue(null);
+  queries.customer.mockReset().mockResolvedValue(null);
 }
 
 export function readQueries(): string[] {

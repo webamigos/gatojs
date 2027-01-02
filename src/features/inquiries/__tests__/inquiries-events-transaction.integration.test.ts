@@ -61,6 +61,8 @@ beforeAll(() => {
       "inquiries.status-changed": probeOfQueue("inquiries.status-changed"),
       "inquiries.assigned": probeOfQueue("inquiries.assigned"),
       "inquiries.note-saved": probeOfQueue("inquiries.note-saved"),
+      "inquiries.contact-linked": probeOfQueue("inquiries.contact-linked"),
+      "inquiries.settings-changed": probeOfQueue("inquiries.settings-changed"),
     },
   });
 });

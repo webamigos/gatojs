@@ -34,6 +34,12 @@ import {
   type World,
 } from "../../../__tests__/inquiries-fixture";
 import {
+  ERASED,
+  linkPerson,
+  seedCompany,
+  seedPerson,
+} from "../../../__tests__/inquiry-contact-fixture";
+import {
   changeStatus,
   seedInquiry,
 } from "../../../__tests__/inquiry-work-fixture";
@@ -84,6 +90,7 @@ describe("one inquiry", () => {
       result: "not-for-us",
       note: "Call on Monday",
       owner: { value: world.olga.id, label: "olga" },
+      contact: null,
       createdAt: SAVED_AT,
     });
   });
@@ -114,6 +121,68 @@ describe("one inquiry", () => {
     expect(await getInquiryQuery(UNKNOWN_ID)).toBeNull();
     expect(await getInquiryQuery("forms")).toBeNull();
     expect(await getInquiryQuery("")).toBeNull();
+  });
+});
+
+describe("the contact of an inquiry", () => {
+  const ANNA = { firstName: "Anna", lastName: "Nowak" };
+
+  it("has the names from contacts, not the typed ones", async () => {
+    const personId = await seedPerson(ORG_A, { ...ANNA, lastName: "Lis" });
+    const companyId = await seedCompany(ORG_A, "Northwind Traders");
+    await linkPerson(ORG_A, companyId, personId);
+    const id = await seedInquiry(ORG_A, formId, { personId, companyId });
+
+    expect(await getInquiryQuery(id)).toMatchObject({
+      name: "Anna Nowak",
+      company: "Northwind",
+      contact: {
+        personId,
+        personName: "Anna Lis",
+        company: { id: companyId, name: "Northwind Traders" },
+      },
+    });
+  });
+
+  it("can be a person without a company", async () => {
+    const personId = await seedPerson(ORG_A, ANNA);
+    const id = await seedInquiry(ORG_A, formId, { personId });
+
+    expect((await getInquiryQuery(id))?.contact).toStrictEqual({
+      personId,
+      personName: "Anna Nowak",
+      company: null,
+    });
+  });
+
+  it("stays with its names when it is archived", async () => {
+    const archived = { archivedAt: SAVED_AT };
+    const personId = await seedPerson(ORG_A, { ...ANNA, ...archived });
+    const companyId = await seedCompany(ORG_A, "Old", archived);
+    const id = await seedInquiry(ORG_A, formId, { personId, companyId });
+
+    expect((await getInquiryQuery(id))?.contact).toStrictEqual({
+      personId,
+      personName: "Anna Nowak",
+      company: { id: companyId, name: "Old" },
+    });
+  });
+
+  it("has no name after the personal data was removed", async () => {
+    const personId = await seedPerson(ORG_A, ERASED);
+    const id = await seedInquiry(ORG_A, formId, {
+      personId,
+      name: null,
+      email: null,
+      message: null,
+    });
+
+    expect(await getInquiryQuery(id)).toMatchObject({
+      sender: null,
+      email: null,
+      message: null,
+      contact: { personId, personName: null, company: null },
+    });
   });
 });
 

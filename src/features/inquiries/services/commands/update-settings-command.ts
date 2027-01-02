@@ -19,9 +19,29 @@ const updateSettings = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.settings-changed"],
-  run: async (): Promise<never> => {
-    throw new Error("not implemented");
-  },
+  run: (
+    { version, keepMonths },
+    { organizationId },
+    emit,
+  ): Promise<OperationResult<void>> =>
+    prisma.$transaction(async (tx) => {
+      await lockForOrganization(tx, organizationId, "inquiries.settings");
+      const saved = await readSettings(tx, { organizationId });
+      if (saved.version !== version) {
+        return failure("core.record-changed");
+      }
+      if (saved.keepMonths === keepMonths) {
+        return { success: true };
+      }
+      await (version === null
+        ? tx.inquirySettings.create({ data: { organizationId, keepMonths } })
+        : tx.inquirySettings.updateMany({
+            where: { organizationId },
+            data: { keepMonths },
+          }));
+      await emit("inquiries.settings-changed", { keepMonths }, { tx });
+      return { success: true };
+    }),
 });
 
 export async function updateSettingsCommand(

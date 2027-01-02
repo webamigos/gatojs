@@ -15,6 +15,7 @@ import type {
   InquiryFormDetails,
   InquiryFormRow,
 } from "@/features/inquiries/contracts/form.types";
+import type { InquirySettingsView } from "@/features/inquiries/contracts/inquiry.types";
 import inquiriesModule from "@/features/inquiries/module";
 import type { OrgContext } from "@/shared/lib/auth/org-context";
 import type { SelectOption } from "@/shared/lib/options/select-option";
@@ -69,12 +70,14 @@ export const queries = {
   forms: vi.fn<() => Promise<InquiryFormRow[]>>(),
   form: vi.fn<(id: string) => Promise<InquiryFormDetails | null>>(),
   members: vi.fn<() => Promise<SelectOption[]>>(),
+  settings: vi.fn<() => Promise<InquirySettingsView>>(),
 };
 
 export const queryFiles = {
   forms: { listFormsQuery: queries.forms },
   form: { getFormQuery: queries.form },
   members: { listMembersQuery: queries.members },
+  settings: { getSettingsQuery: queries.settings },
 };
 
 export function signInAs(person: Person): void {
@@ -101,6 +104,9 @@ export function resetPages(): void {
   queries.forms.mockReset().mockResolvedValue([OPEN_ROW]);
   queries.form.mockReset().mockResolvedValue(WEBSITE);
   queries.members.mockReset().mockResolvedValue(MEMBERS);
+  queries.settings
+    .mockReset()
+    .mockResolvedValue({ version: null, keepMonths: 12 });
 }
 
 export function readQueries(): string[] {

@@ -50,10 +50,13 @@ vi.mock("@/shared/lib/redis/client", async (importOriginal) =>
 
 import { prisma } from "@/shared/lib/prisma";
 import { assignInquiryCommand } from "../services/commands/assign-inquiry-command";
+import { createContactCommand } from "../services/commands/create-contact-command";
+import { linkContactCommand } from "../services/commands/link-contact-command";
 import { saveNoteCommand } from "../services/commands/save-note-command";
 import { getFormQuery } from "../services/queries/get-form-query";
 import { getInquiryQuery } from "../services/queries/get-inquiry-query";
 import { getStatusChangesQuery } from "../services/queries/get-status-changes-query";
+import { listContactMatchesQuery } from "../services/queries/list-contact-matches-query";
 import { listFormOptionsQuery } from "../services/queries/list-form-options-query";
 import { listInquiriesQuery } from "../services/queries/list-inquiries-query";
 import { listMembersQuery } from "../services/queries/list-members-query";
@@ -72,6 +75,11 @@ import {
   type World,
 } from "./inquiries-fixture";
 import {
+  contactInput,
+  contactsTables,
+  seedPerson,
+} from "./inquiry-contact-fixture";
+import {
   changeStatus,
   giveRole,
   seedInquiry,
@@ -81,11 +89,13 @@ import {
 let world: World;
 let formId: string;
 let id: string;
+let personId: string;
 
 const queries: [string, () => Promise<unknown>][] = [
   ["listInquiries", () => listInquiriesQuery({})],
   ["getInquiry", () => getInquiryQuery(id)],
   ["getStatusChanges", () => getStatusChangesQuery(id)],
+  ["listContactMatches", () => listContactMatchesQuery("anna@example.com")],
   ["listMembers", () => listMembersQuery()],
   ["listFormOptions", () => listFormOptionsQuery()],
 ];
@@ -96,6 +106,8 @@ const attempts: [string, () => Promise<{ success: boolean }>][] = [
   ["mark-spam", () => changeStatus(id, "mark-spam", "new")],
   ["assign", () => assignInquiryCommand({ id, ownerId: world.olga.id })],
   ["save-note", () => saveNoteCommand({ id, note: "Call", noteBefore: null })],
+  ["link-contact", () => linkContactCommand({ id, personId, companyId: null })],
+  ["create-contact", () => createContactCommand(contactInput(id))],
 ];
 
 beforeAll(recordEvents);
@@ -104,6 +116,7 @@ beforeEach(async () => {
   world = await createWorld();
   formId = await seedForm(ORG_A);
   id = await seedInquiry(ORG_A, formId);
+  personId = await seedPerson(ORG_A, { lastName: "Nowak" });
   await signInAs(world.marek, ORG_A);
 });
 
@@ -131,10 +144,12 @@ describe.each(["member", "reader"])(
     it.each(attempts)("is denied %s", async (_name, attempt) => {
       await giveRole(world.marek, ORG_A, role);
       const before = await storedInquiries();
+      const contacts = await contactsTables();
 
       expect(await attempt()).toEqual(DENIED);
 
       expect(await storedInquiries()).toEqual(before);
+      expect(await contactsTables()).toEqual(contacts);
       expect(await storedHistory()).toEqual([]);
       expect(received).toEqual([]);
     });

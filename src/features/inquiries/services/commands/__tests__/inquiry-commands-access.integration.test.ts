@@ -52,17 +52,25 @@ import {
   type World,
 } from "../../../__tests__/inquiries-fixture";
 import {
+  contactInput,
+  contactsTables,
+  seedPerson,
+} from "../../../__tests__/inquiry-contact-fixture";
+import {
   seedInquiry,
   storedHistory,
 } from "../../../__tests__/inquiry-work-fixture";
 import { assignInquiryCommand } from "../assign-inquiry-command";
 import { changeStatusCommand } from "../change-status-command";
+import { createContactCommand } from "../create-contact-command";
+import { linkContactCommand } from "../link-contact-command";
 import { saveNoteCommand } from "../save-note-command";
 
 type Command = (input: unknown, confirmation?: unknown) => Promise<unknown>;
 
 let world: World;
 let id: string;
+let personId: string;
 
 const commands: [string, Command, () => object][] = [
   [
@@ -80,14 +88,27 @@ const commands: [string, Command, () => object][] = [
     saveNoteCommand,
     () => ({ id, note: "SECRET-NOTE", noteBefore: null }),
   ],
+  [
+    "linkContact",
+    linkContactCommand,
+    () => ({ id, personId, companyId: null }),
+  ],
+  [
+    "createContact",
+    createContactCommand,
+    () =>
+      contactInput(id, { company: { kind: "new", name: "SECRET-COMPANY" } }),
+  ],
 ];
 
 async function expectNothingHappens(
   attempt: () => Promise<void>,
 ): Promise<void> {
   const before = await storedInquiries();
+  const contacts = await contactsTables();
   await attempt();
   expect(await storedInquiries()).toEqual(before);
+  expect(await contactsTables()).toEqual(contacts);
   expect(await storedHistory()).toEqual([]);
   expect(received).toEqual([]);
 }
@@ -97,6 +118,7 @@ beforeAll(recordEvents);
 beforeEach(async () => {
   world = await createWorld();
   id = await seedInquiry(ORG_A, await seedForm(ORG_A));
+  personId = await seedPerson(ORG_A, { lastName: "Nowak" });
   await signInAs(world.marek, ORG_A);
 });
 
@@ -167,7 +189,7 @@ describe.each(commands)("%s", (_name, command, input) => {
     });
   });
 
-  it("says that it failed when the database refuses the write, without the note in the log", async () => {
+  it("says that it failed when the database refuses the write, without typed data in the log", async () => {
     await refuseWrites();
     const logs = captureLogs();
 
@@ -175,7 +197,7 @@ describe.each(commands)("%s", (_name, command, input) => {
       await expectNothingHappens(async () => {
         expect(await command(input())).toEqual(SAVE_FAILED);
       });
-      expect(JSON.stringify(logs.records)).not.toMatch(/SECRET-NOTE|anna@/i);
+      expect(JSON.stringify(logs.records)).not.toMatch(/SECRET-|nowak|anna@/i);
     } finally {
       logs.restore();
     }

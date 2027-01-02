@@ -6,5 +6,6 @@ import type { InquirySettingsView } from "../../contracts/inquiry.types";
 import { readSettings } from "../settings";
 
 export async function getSettingsQuery(): Promise<InquirySettingsView> {
-  throw new Error("not implemented");
+  const context = await requirePermission("inquiries.manage");
+  return readSettings(prisma, context);
 }

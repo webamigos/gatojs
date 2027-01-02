@@ -490,6 +490,32 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     input: { id: UPPER_ID, note: " Call on Monday ", noteBefore: "" },
     output: { id: ID, note: "Call on Monday", noteBefore: null },
   },
+  "inquiries.link-contact": {
+    input: { id: UPPER_ID, personId: UPPER_ID, companyId: UPPER_ID },
+    output: { id: ID, personId: ID, companyId: ID },
+  },
+  "inquiries.create-contact": {
+    input: {
+      id: UPPER_ID,
+      firstName: " Anna ",
+      lastName: "",
+      email: " Anna@Northwind.Example ",
+      phone: " ",
+      company: { kind: "existing", id: UPPER_ID },
+    },
+    output: {
+      id: ID,
+      firstName: "Anna",
+      lastName: null,
+      email: "anna@northwind.example",
+      phone: null,
+      company: { kind: "existing", id: ID },
+    },
+  },
+  "inquiries.update-settings": {
+    input: { version: "2027-03-01T10:00:00.000Z", keepMonths: 24 },
+    output: { version: "2027-03-01T10:00:00.000Z", keepMonths: 24 },
+  },
   "quotes.close-links": {
     input: { versionId: UPPER_ID },
     output: { versionId: ID },

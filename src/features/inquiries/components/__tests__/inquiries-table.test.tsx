@@ -90,6 +90,21 @@ describe("the list of inquiries", () => {
     ).toHaveLength(2);
   });
 
+  it.each([
+    ["en", "Personal data removed"],
+    ["pl", "Dane osobowe usunięte"],
+  ] as const)(
+    "opens in %s also an inquiry without the personal data of the sender",
+    (locale, name) => {
+      openTable([{ ...SECOND, sender: null }], { locale });
+
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        "/inquiries/0190a000-0000-7000-8000-000000000102",
+      );
+    },
+  );
+
   it.each<[InquiryStatus, string, string]>([
     ["new", "New", "info"],
     ["in_progress", "In progress", "warning"],

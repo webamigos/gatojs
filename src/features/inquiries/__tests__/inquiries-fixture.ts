@@ -97,6 +97,8 @@ export function recordEvents(): void {
       "inquiries.status-changed": recorderOf("status-changed"),
       "inquiries.assigned": recorderOf("assigned"),
       "inquiries.note-saved": recorderOf("note-saved"),
+      "inquiries.contact-linked": recorderOf("contact-linked"),
+      "inquiries.settings-changed": recorderOf("settings-changed"),
     },
   });
 }
@@ -232,7 +234,7 @@ export function storedInquiries() {
   );
 }
 
-export async function savedEmails(): Promise<string[]> {
+export async function savedEmails(): Promise<(string | null)[]> {
   return (await storedInquiries()).map(({ email }) => email);
 }
 
@@ -253,7 +255,7 @@ export function inquiryInput(
   };
 }
 
-const TABLES = ["inquiry_forms", "inquiries"];
+const TABLES = ["inquiry_forms", "inquiries", "inquiry_settings"];
 
 async function createRefusal(): Promise<void> {
   await prisma.$executeRawUnsafe(

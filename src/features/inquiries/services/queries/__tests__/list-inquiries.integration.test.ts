@@ -47,7 +47,7 @@ let first: string;
 
 const day = (date: string) => new Date(`2027-02-${date}T10:00:00.000Z`);
 
-async function senders(input: unknown = {}): Promise<string[]> {
+async function senders(input: unknown = {}): Promise<(string | null)[]> {
   return (await listInquiriesQuery(input)).items.map(({ sender }) => sender);
 }
 

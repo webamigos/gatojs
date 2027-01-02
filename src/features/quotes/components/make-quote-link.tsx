@@ -12,6 +12,21 @@ interface MakeQuoteLinkProps {
 export default async function MakeQuoteLink({
   companyId,
   personId,
-}: MakeQuoteLinkProps): Promise<null> {
-  throw new Error("not implemented");
+}: MakeQuoteLinkProps) {
+  if (!can(await getOrgContext(), "quotes.edit")) {
+    return null;
+  }
+  const t = await getTranslations("quotes");
+  const customer = new URLSearchParams({
+    ...(companyId !== null && { companyId }),
+    ...(personId !== null && { personId }),
+  });
+  return (
+    <Link
+      href={`/quotes/new?${customer.toString()}`}
+      className={buttonVariants()}
+    >
+      {t("make-quote")}
+    </Link>
+  );
 }
