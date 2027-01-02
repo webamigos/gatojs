@@ -12,11 +12,10 @@ Gates of every task: `npm run verify`, `npm run test:integration` for data code,
 
 ## Errors
 
-| Code                         | pl                                                                      | en                                                                |
-| ---------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `share-links.too-many`       | Ten rekord ma już 10 działających linków. Najpierw zamknij jeden z nich | This record already has 10 working links. Close one of them first |
-| `share-links.link-not-found` | Nie ma takiego linku                                                    | There is no such link                                             |
-| `share-links.revoke-failed`  | Nie udało się zamknąć linku                                             | The link was not closed                                           |
+| Code                       | pl                                                                      | en                                                                |
+| -------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `share-links.too-many`     | Ten rekord ma już 10 działających linków. Najpierw zamknij jeden z nich | This record already has 10 working links. Close one of them first |
+| `share-links.close-failed` | Nie udało się zamknąć linku                                             | The link was not closed                                           |
 
 ## Waves
 
@@ -64,7 +63,7 @@ Mutations to kill: the check of calls before `withShareLink` left out; an import
 
 ## T3. Openings
 
-**Branch:** `feat/share-links-openings` · Depends on: T1 · Status: todo
+**Branch:** `feat/share-links-openings` · Depends on: T1 · Status: done
 
 Versions: `share-links` minor.
 
@@ -82,7 +81,7 @@ Mutations to kill: 29 minutes counted as 30; an opening saved without a valid to
 
 ## T4. The list, closing, and the page for a closed link
 
-**Branch:** `feat/share-links-pages` · Depends on: T3 · Status: todo
+**Branch:** `feat/share-links-openings` (one pull request with T3) · Depends on: T3 · Status: done
 
 Versions: `share-links` minor.
 

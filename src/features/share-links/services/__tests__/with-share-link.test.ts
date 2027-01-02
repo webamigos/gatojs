@@ -15,6 +15,9 @@ const { world, mockPrisma, mockLogger, mockGetSession } = vi.hoisted(() => {
   return {
     world: state,
     mockPrisma: {
+      $transaction: async () => {
+        throw new Error("the attempt was not saved");
+      },
       shareLink: {
         findFirst: async ({ where }: { where: Record<string, unknown> }) => {
           state.queries.push(where);
@@ -293,6 +296,21 @@ describe("a closed link", () => {
 
     expect(await open()).toEqual(closed);
   });
+
+  it.each([
+    ["ended", { expiresAt: NOW }],
+    ["was revoked", { revokedAt: NOW }],
+  ])(
+    "is one that %s, also when the attempt cannot be saved, with its id in the log",
+    async (_label, fields) => {
+      world.links = [link(fields)];
+
+      expect(await open()).toEqual(closed);
+
+      const lines = Object.values(mockLogger).flatMap(({ mock }) => mock.calls);
+      expect(JSON.stringify(lines)).toContain("link-1");
+    },
+  );
 
   it("is a link of a form on the page of a quote, and the other way round", async () => {
     expect(await open(TOKEN, "quotes.form")).toEqual(closed);

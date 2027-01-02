@@ -1,7 +1,32 @@
 {
   "audit-created": "Link to a record created",
   "audit-revoked": "Link to a record closed",
+  "title": "Public links",
+  "none": "No link yet.",
+  "copy-now": "Copy the link now. We do not keep it, so we cannot show it again.",
+  "address": "Address of the link",
+  "copy": "Copy",
+  "copied": "Link copied",
+  "copy-failed": "Could not copy. Select the link and copy it by hand.",
+  "made": "Made on {date}",
+  "made-by": "Made on {date} by {name}",
+  "works-until": "Works until {date}",
+  "ended": "Ended on {date}",
+  "closed-on": "Closed on {date}",
+  "not-opened": "Not opened yet",
+  "opened": "{count, plural, one {Opened once, on {date}} other {Opened # times, last on {date}}}",
+  "mail-note": "A mail program can open a link on its own.",
+  "close": "Close",
+  "close-of": "Close the link: {link}",
+  "close-title": "Close this link?",
+  "close-description": "Nobody will be able to open it.",
+  "link-closed": "Link closed",
+  "visitor-closed": "This link does not work. Ask the person who sent it for a new one.",
+  "visitor-limited": "Too many attempts. Try again in a minute.",
+  "visitor-error": "Something went wrong. Try again.",
+  "visitor-retry": "Try again",
   "errors": {
-    "too-many": "This record already has 10 working links. Close one of them first"
+    "too-many": "This record already has 10 working links. Close one of them first",
+    "close-failed": "The link could not be closed. Try again"
   }
 }
