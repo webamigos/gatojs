@@ -114,6 +114,21 @@ describe("the mail about an answer", () => {
     },
   );
 
+  it.each([
+    ["an acceptance", accept],
+    ["a rejection", reject],
+  ])(
+    "is sent directly without the module of jobs: %s",
+    async (_name, answer) => {
+      await answer(await seedShared(world));
+
+      expect(mails.sent).toMatchObject([
+        { to: "marek@example.com", delivery: "direct", error: null },
+      ]);
+      expect(logs.records.filter(({ level }) => level === "error")).toEqual([]);
+    },
+  );
+
   it("has no amount, comment, name or address of the customer", async () => {
     const quote = await seedShared(world);
 
