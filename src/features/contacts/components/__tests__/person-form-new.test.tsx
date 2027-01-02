@@ -23,6 +23,7 @@ import { PersonForm } from "../person-form";
 import {
   answerLater,
   button,
+  combobox,
   commands,
   inContactsApp,
   navigate,
@@ -59,13 +60,22 @@ beforeEach(() => {
 });
 
 describe("the form of a new person", () => {
-  it("has four labelled, empty fields and a way back to the list", () => {
+  it("has eight labelled, empty fields and a way back to the list", () => {
     openForm();
 
-    expect(screen.getAllByRole("textbox")).toHaveLength(4);
-    for (const label of ["First name", "Last name", "Email", "Phone"]) {
+    expect(screen.getAllByRole("textbox")).toHaveLength(7);
+    for (const label of [
+      "First name",
+      "Last name",
+      "Email",
+      "Phone",
+      "Street and number",
+      "Postal code",
+      "City",
+    ]) {
       expect(textbox(label)).toHaveValue("");
     }
+    expect(combobox("Country")).toHaveValue("");
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
       "href",
       "/contacts/people",
@@ -94,6 +104,10 @@ describe("the form of a new person", () => {
           lastName: "Zielińska",
           email: "anna@mail.test",
           phone: "+48 600 300 400",
+          street: "",
+          postalCode: "",
+          city: "",
+          country: "",
         },
       ],
     ]);
