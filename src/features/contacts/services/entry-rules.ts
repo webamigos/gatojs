@@ -8,7 +8,10 @@ export function canChangeEntry(
   context: OrgContext,
   { authorId }: { authorId: string | null },
 ): boolean {
-  return authorId === context.userId || can(context, "contacts.manage");
+  return (
+    can(context, "contacts.edit") &&
+    (authorId === context.userId || can(context, "contacts.manage"))
+  );
 }
 
 // WHY: one day ahead, because a meeting of today can be written down before it starts, also from

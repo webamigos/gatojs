@@ -29,6 +29,11 @@ interface OlderEntries extends EntryPage {
   after: string;
 }
 
+// WHY: an entry moved to an older day between two requests comes back with the older ones.
+function eachOnce(entries: EntryView[]): EntryView[] {
+  return [...new Map(entries.map((entry) => [entry.id, entry])).values()];
+}
+
 export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
   const t = useTranslations("contacts");
   const te = useTranslations("errors");
@@ -42,7 +47,7 @@ export function ContactHistory({ about, page, canEdit }: ContactHistoryProps) {
   // WHY: older entries follow the end of the first page. When it moves, they would leave a gap.
   const older = loaded?.after === page.nextCursor ? loaded : null;
   const entries = useMemo(
-    () => [...page.entries, ...(older?.entries ?? [])],
+    () => eachOnce([...page.entries, ...(older?.entries ?? [])]),
     [page.entries, older],
   );
   const nextCursor = older === null ? page.nextCursor : older.nextCursor;
