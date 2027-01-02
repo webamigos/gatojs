@@ -10,5 +10,5 @@ export interface InquiryToCheck {
 export async function checkInquiry(
   _inquiry: InquiryToCheck,
 ): Promise<"accept" | "reject"> {
-  return "accept";
+  throw new Error("not implemented");
 }

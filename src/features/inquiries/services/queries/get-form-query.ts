@@ -11,27 +11,5 @@ import { formUrl } from "../form-url";
 export async function getFormQuery(
   id: string,
 ): Promise<InquiryFormDetails | null> {
-  const { organizationId } = await requirePermission("inquiries.manage");
-  if (!idSchema.safeParse(id).success) {
-    return null;
-  }
-  const row = await prisma.inquiryForm.findFirst({
-    where: { id, organizationId },
-    select: {
-      ...FORM_FIELDS,
-      id: true,
-      key: true,
-      closedAt: true,
-      updatedAt: true,
-    },
-  });
-  return (
-    row && {
-      ...toFormFields(row),
-      id: row.id,
-      url: formUrl({ organizationId, key: row.key }),
-      isOpen: row.closedAt === null,
-      version: recordVersion(row.updatedAt),
-    }
-  );
+  throw new Error("not implemented");
 }

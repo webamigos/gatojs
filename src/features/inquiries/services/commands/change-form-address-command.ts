@@ -18,22 +18,9 @@ const changeFormAddress = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["inquiries.form-changed"],
-  run: ({ id }, { organizationId }, emit): Promise<OperationResult<void>> =>
-    prisma.$transaction(async (tx) => {
-      const { count } = await tx.inquiryForm.updateMany({
-        where: { id, organizationId },
-        data: { key: createFormKey() },
-      });
-      if (count === 0) {
-        return failure("core.record-not-found");
-      }
-      await emit(
-        "inquiries.form-changed",
-        { formId: id, change: "address-changed" },
-        { tx },
-      );
-      return { success: true };
-    }),
+  run: async (): Promise<never> => {
+    throw new Error("not implemented");
+  },
 });
 
 export async function changeFormAddressCommand(

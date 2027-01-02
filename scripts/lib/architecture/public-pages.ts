@@ -17,34 +17,11 @@ import {
   type Use,
 } from "./source-walk";
 
-interface Opener {
-  name: string;
-  feature: string;
-  pages: RegExp;
-  gives: string;
-  owner: string;
-}
-
-// WHY: each of these checks the address of a visitor and runs the given function in the
-// organization from that address. Nothing else may work for a visitor without an account.
-const OPENERS: readonly Opener[] = [
-  {
-    name: "withShareLink",
-    feature: "src/features/share-links/",
-    pages: /^src\/app\/(?:\[locale\]\/\(shared\)|api\/shared)\//,
-    gives: "a checked link",
-    owner: "the link",
-  },
-  {
-    name: "withInquiryForm",
-    feature: "src/features/inquiries/",
-    pages: /^src\/app\/\[locale\]\/\(forms\)\//,
-    gives: "an open form",
-    owner: "the form",
-  },
-];
+const PUBLIC_FILE = /^src\/app\/(?:\[locale\]\/\(shared\)|api\/shared)\//;
 const APP_DIRECTORY = "src/app/";
 const DATABASE = "src/shared/lib/prisma";
+const SHARE_LINKS = "src/features/share-links/";
+const OPENS_LINK = "withShareLink";
 const USE_SERVER = "use server";
 
 interface PublicEntry {
@@ -79,19 +56,13 @@ function readerName(unit: SourceUnit, name: string): string {
     : name;
 }
 
-function openerOf({ modulePath, name }: ImportedValue): Opener | undefined {
-  return OPENERS.find(
-    (opener) => name === opener.name && modulePath.startsWith(opener.feature),
-  );
-}
-
-function openerOfPage(path: string): Opener | undefined {
-  return OPENERS.find(({ pages }) => pages.test(path));
+function opensLink({ modulePath, name }: ImportedValue): boolean {
+  return name === OPENS_LINK && modulePath.startsWith(SHARE_LINKS);
 }
 
 class PublicWalk extends SourceWalk {
   readonly reads = new Set<string>();
-  opener: Opener | undefined;
+  hasLink = false;
   hasMarkupInLink = false;
   private readonly trail: string[] = [];
 
@@ -119,9 +90,8 @@ class PublicWalk extends SourceWalk {
   }
 
   protected takesImport(imported: ImportedValue): boolean {
-    const opener = openerOf(imported);
-    if (opener !== undefined) {
-      this.opener ??= opener;
+    if (opensLink(imported)) {
+      this.hasLink = true;
       return true;
     }
     if (imported.modulePath !== DATABASE) {
@@ -131,7 +101,7 @@ class PublicWalk extends SourceWalk {
     return true;
   }
 
-  // WHY: only the function given to an opener runs in the organization of a checked address.
+  // WHY: only the function given to withShareLink runs in the organization of a checked link.
   // The call is not a guard for anything before or after it.
   protected override isLeftOut(unit: SourceUnit, node: ts.Node): boolean {
     const call = node.parent;
@@ -139,7 +109,7 @@ class PublicWalk extends SourceWalk {
       return false;
     }
     const callee = importedBy(unit, call.expression);
-    if (callee === undefined || openerOf(callee) === undefined) {
+    if (callee === undefined || !opensLink(callee)) {
       return false;
     }
     this.hasMarkupInLink ||= hasMarkup(givenFunction(unit, node));
@@ -151,7 +121,7 @@ function entriesOf(unit: SourceUnit): PublicEntry[] {
   const { path, sourceFile } = unit;
   const entries: PublicEntry[] = [];
   const isRoute = path.startsWith(APP_DIRECTORY) && ROUTE_FILE.test(path);
-  if (openerOfPage(path) !== undefined || isActionFile(unit) || isRoute) {
+  if (PUBLIC_FILE.test(path) || isActionFile(unit) || isRoute) {
     const names = sourceFile.statements
       .flatMap((statement) => exportedNames(statement, new Map()))
       .map(({ name }) => name);
@@ -179,18 +149,17 @@ function problemsIn(unit: SourceUnit, unitOf: UnitOf): string[] {
   return entriesOf(unit).flatMap(({ name, start }) => {
     const walk = new PublicWalk(unitOf);
     start(walk);
-    const opener = openerOfPage(unit.path) ?? walk.opener;
-    if (opener === undefined) {
+    if (!walk.hasLink && !PUBLIC_FILE.test(unit.path)) {
       return [];
     }
     const entry = `${unit.path}#${name}`;
     const problems = [...walk.reads].map((reader) => {
       const through = reader === "" ? "" : ` through ${reader}`;
-      return `${entry} uses the database${through} outside of the function given to ${opener.name}. Move this work into that function: nothing else runs in the organization of ${opener.gives}.`;
+      return `${entry} uses the database${through} outside of the function given to withShareLink. Move this work into that function: nothing else runs in the organization of a checked link.`;
     });
     if (walk.hasMarkupInLink) {
       problems.push(
-        `${entry} returns a part of the page from the function given to ${opener.name}. Return data and render it after the call: components run later, outside of the organization of ${opener.owner}.`,
+        `${entry} returns a part of the page from the function given to withShareLink. Return data and render it after the call: components run later, outside of the organization of the link.`,
       );
     }
     return problems;
@@ -204,7 +173,7 @@ export function findUnprotectedPublicWork(
   return [...files]
     .filter(
       ([path, source]) =>
-        openerOfPage(path) !== undefined ||
+        PUBLIC_FILE.test(path) ||
         ROUTE_FILE.test(path) ||
         source.includes(USE_SERVER),
     )

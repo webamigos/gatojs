@@ -39,18 +39,11 @@ export const OPTIONAL_FIELDS = ["name", "phone", "company"] as const;
 export type OptionalField = (typeof OPTIONAL_FIELDS)[number];
 
 export function fieldUse(form: AskedFields, field: OptionalField) {
-  return form[USES[field]];
+  throw new Error("not implemented");
 }
 
 type Answers = Pick<SubmitInquiryValues, OptionalField | "hasConsent">;
 
 export function wrongAnswers(form: AskedFields, answers: Answers): string[] {
-  const wrong: string[] = OPTIONAL_FIELDS.filter((field) => {
-    const use = fieldUse(form, field);
-    const isEmpty = answers[field] === null;
-    return (use === "required" && isEmpty) || (use === "off" && !isEmpty);
-  });
-  return form.consentText !== null && !answers.hasConsent
-    ? [...wrong, "hasConsent"]
-    : wrong;
+  throw new Error("not implemented");
 }

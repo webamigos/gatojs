@@ -25,27 +25,6 @@ export function ChoiceField<T extends string>({
   nameOf,
   isLocked,
   onChange,
-}: ChoiceFieldProps<T>) {
-  return (
-    <LabelledField label={label} hint={hint}>
-      {(control) => (
-        <Select
-          value={value}
-          onValueChange={(chosen) => chosen !== null && onChange(chosen)}
-          readOnly={isLocked}
-        >
-          <SelectTrigger {...control} className="w-full">
-            <SelectValue>{nameOf(value)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {choices.map((choice) => (
-              <SelectItem key={choice} value={choice}>
-                {nameOf(choice)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-    </LabelledField>
-  );
+}: ChoiceFieldProps<T>): never {
+  throw new Error("not implemented");
 }

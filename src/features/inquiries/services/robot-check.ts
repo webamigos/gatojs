@@ -9,5 +9,5 @@ export function isRobot({
   openedAt: number;
   now: number;
 }): boolean {
-  return trap !== "" || now - openedAt < SHORTEST_FILLING_MS;
+  throw new Error("not implemented");
 }

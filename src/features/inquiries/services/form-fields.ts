@@ -24,14 +24,5 @@ export function toFormFields({
   phoneField,
   companyField,
 }: FormRow): FormFields {
-  return {
-    title,
-    introduction,
-    consentText,
-    // WHY: a project can drop a language that a saved form still has.
-    locale: formLocaleSchema.catch(defaultLocale).parse(locale),
-    nameField: fieldUseSchema.parse(nameField),
-    phoneField: fieldUseSchema.parse(phoneField),
-    companyField: fieldUseSchema.parse(companyField),
-  };
+  throw new Error("not implemented");
 }
