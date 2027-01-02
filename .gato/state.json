@@ -209,10 +209,10 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.7.0",
+      "version": "0.8.0",
       "manifest": {
         "name": "contacts",
-        "version": "0.7.0",
+        "version": "0.8.0",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
         "requiresCore": ">=0.129.2",
