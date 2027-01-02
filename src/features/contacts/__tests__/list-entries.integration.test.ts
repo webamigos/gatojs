@@ -196,6 +196,45 @@ describe("the history of a company and of a person", () => {
     expect(await listEntriesQuery({ companyId })).toMatchObject({ entries });
     expect(await listEntriesQuery({ personId })).toMatchObject({ entries });
   });
+
+  it("names an archived party beside an active one, and its author may change the entry", async () => {
+    const old = { archivedAt: SAVED_AT };
+    const oldCompany = await seedCompany(world.orgA, "Old", old);
+    const oldPerson = await seedPerson(world.orgA, {
+      lastName: "Gone",
+      ...old,
+    });
+    const authorId = world.marek.id;
+    await seedEntry(world.orgA, {
+      companyId: oldCompany,
+      personId: anna,
+      authorId,
+    });
+    await seedEntry(world.orgA, {
+      companyId: northwind,
+      personId: oldPerson,
+      authorId,
+    });
+
+    expect(await listEntriesQuery({ personId: anna })).toMatchObject({
+      entries: [
+        {
+          canChange: true,
+          company: { id: oldCompany, name: "Old" },
+          person: { id: anna, name: "Anna Nowak" },
+        },
+      ],
+    });
+    expect(await listEntriesQuery({ companyId: northwind })).toMatchObject({
+      entries: [
+        {
+          canChange: true,
+          company: { id: northwind, name: "Northwind" },
+          person: { id: oldPerson, name: "Gone" },
+        },
+      ],
+    });
+  });
 });
 
 describe("the pages of a history", () => {

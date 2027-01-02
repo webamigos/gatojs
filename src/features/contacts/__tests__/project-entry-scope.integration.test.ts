@@ -190,3 +190,159 @@ describe("a project that shows a member only own companies and their people", ()
     ).toEqual({ success: true });
   });
 });
+
+describe("an entry with one party that its reader may not see", () => {
+  let aboutHiddenCompany: string;
+  let aboutHiddenPerson: string;
+
+  beforeEach(async () => {
+    const authorId = world.marek.id;
+    aboutHiddenCompany = await seedEntry(world.orgA, {
+      companyId: companyOfOlga,
+      personId: own,
+      authorId,
+      occurredAt: new Date("2027-02-01T00:00:00.000Z"),
+    });
+    aboutHiddenPerson = await seedEntry(world.orgA, {
+      companyId: ownCompany,
+      personId: ofOlga,
+      authorId,
+      occurredAt: new Date("2027-02-01T00:00:00.000Z"),
+    });
+  });
+
+  it("has no name of the company, and its author may not change it", async () => {
+    const page = await listEntriesQuery({ personId: own });
+
+    expect(page).toMatchObject({
+      entries: [
+        {
+          id: ownEntry,
+          canChange: true,
+          company: { id: ownCompany, name: "Own" },
+          person: { id: own, name: "Own" },
+        },
+        {
+          id: aboutHiddenCompany,
+          canChange: false,
+          company: null,
+          person: { id: own, name: "Own" },
+        },
+      ],
+    });
+    expect(JSON.stringify(page)).not.toContain("Of Olga");
+    expect(JSON.stringify(page)).not.toContain(companyOfOlga);
+  });
+
+  it("has no name of the person, and its author may not change it", async () => {
+    const page = await listEntriesQuery({ companyId: ownCompany });
+
+    expect(page).toMatchObject({
+      entries: [
+        { id: ownEntry, canChange: true },
+        {
+          id: aboutHiddenPerson,
+          canChange: false,
+          company: { id: ownCompany, name: "Own" },
+          person: null,
+        },
+      ],
+    });
+    expect(JSON.stringify(page)).not.toContain("Of Olga");
+    expect(JSON.stringify(page)).not.toContain(ofOlga);
+  });
+
+  it("is not found by its author who changes or deletes it", async () => {
+    for (const [id, about] of [
+      [aboutHiddenCompany, { companyId: companyOfOlga, personId: own }],
+      [aboutHiddenCompany, { companyId: null, personId: own }],
+      [aboutHiddenPerson, { companyId: ownCompany, personId: ofOlga }],
+      [aboutHiddenPerson, { companyId: ownCompany, personId: null }],
+    ] as const) {
+      await expectNoChange(
+        () =>
+          updateEntryCommand({
+            ...FIELDS,
+            ...about,
+            id,
+            version: SAVED_VERSION,
+          }),
+        NOT_FOUND,
+      );
+      await expectNoChange(
+        () => deleteEntryCommand({ id, version: SAVED_VERSION }),
+        NOT_FOUND,
+      );
+    }
+  });
+
+  it("is shown with both names to an owner of the organization, who changes it", async () => {
+    await signInAs(world.olga, world.orgA);
+
+    expect(await listEntriesQuery({ companyId: companyOfOlga })).toMatchObject({
+      entries: [
+        { id: hiddenByCompany },
+        {
+          id: aboutHiddenCompany,
+          canChange: true,
+          company: { id: companyOfOlga, name: "Of Olga" },
+          person: { id: own, name: "Own" },
+        },
+      ],
+    });
+    expect(await listEntriesQuery({ personId: ofOlga })).toMatchObject({
+      entries: [
+        { id: hiddenByPerson },
+        {
+          id: aboutHiddenPerson,
+          canChange: true,
+          company: { id: ownCompany, name: "Own" },
+          person: { id: ofOlga, name: "Of Olga" },
+        },
+      ],
+    });
+    expect(
+      await updateEntryCommand({
+        ...FIELDS,
+        id: aboutHiddenCompany,
+        version: SAVED_VERSION,
+        companyId: companyOfOlga,
+        personId: own,
+      }),
+    ).toEqual({ success: true });
+    expect(
+      await deleteEntryCommand({
+        id: aboutHiddenPerson,
+        version: SAVED_VERSION,
+      }),
+    ).toEqual({ success: true });
+  });
+});
+
+it("an entry with only a visible company or person is changed by its author", async () => {
+  const authorId = world.marek.id;
+  const occurredAt = new Date("2027-03-01T09:30:00.000Z");
+  for (const about of [
+    { companyId: ownCompany, personId: null },
+    { companyId: null, personId: own },
+  ]) {
+    const id = await seedEntry(world.orgA, { ...about, authorId, occurredAt });
+    const asked =
+      about.companyId === null
+        ? { personId: own }
+        : { companyId: about.companyId };
+
+    expect((await listEntriesQuery(asked)).entries[0]).toMatchObject({
+      id,
+      canChange: true,
+    });
+    expect(
+      await updateEntryCommand({
+        ...FIELDS,
+        ...about,
+        id,
+        version: SAVED_VERSION,
+      }),
+    ).toEqual({ success: true });
+  }
+});
