@@ -226,5 +226,23 @@
       "stability": "experimental",
       "description": "Delete a reason that no open follow-up uses"
     }
+  },
+  "mcpTools": {
+    "contacts.search-companies": {
+      "stability": "experimental",
+      "description": "Finds companies by name, number, city or email, with the city and the group"
+    },
+    "contacts.get-company": {
+      "stability": "experimental",
+      "description": "Reads one company with its address, contact details and people"
+    },
+    "contacts.get-person": {
+      "stability": "experimental",
+      "description": "Reads one person with the email, the phone and the companies"
+    },
+    "contacts.list-follow-ups": {
+      "stability": "experimental",
+      "description": "Lists open follow-ups with the day, the customer, the reason and the person in charge"
+    }
   }
 }
