@@ -227,9 +227,14 @@ export async function seedVersion(
   items: ItemFields[] = [{}],
 ): Promise<string> {
   const { id } = await withoutTenantScope("test seed", async () => {
+    const { number } = await prisma.quote.findFirstOrThrow({
+      where: { id: quoteId, archivedAt: anyArchiveState },
+      select: { number: true },
+    });
     const version = await prisma.quoteVersion.create({
       data: {
         ...SAVED,
+        quoteNumber: number,
         versionNumber: 1,
         net: "70",
         tax: "16.1",
@@ -402,6 +407,7 @@ export function recordQuoteTraces(): void {
     value: {
       "quotes.created": recorderOf("created"),
       "quotes.draft-updated": recorderOf("draft-updated"),
+      "quotes.status-changed": recorderOf("status-changed"),
       "quotes.archived": recorderOf("archived"),
       "quotes.restored": recorderOf("restored"),
       "quotes.settings-changed": recorderOf("settings-changed"),

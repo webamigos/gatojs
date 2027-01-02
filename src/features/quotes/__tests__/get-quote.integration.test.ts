@@ -48,6 +48,7 @@ describe("a quote", () => {
         gross: "99.27",
         introduction: "Hello",
         internalNote: "Note",
+        approvalReasons: ["margin", "no-list-price"],
       },
       items: [
         {
@@ -99,6 +100,7 @@ describe("a quote", () => {
         introduction: "Hello",
         terms: null,
         internalNote: "Note",
+        approvalReasons: ["margin", "no-list-price"],
         net: "84.42",
         tax: "14.85",
         gross: "99.27",

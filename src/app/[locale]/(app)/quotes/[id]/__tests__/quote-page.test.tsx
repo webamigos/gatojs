@@ -24,6 +24,27 @@ vi.mock(
   async () =>
     (await import("../../__tests__/quotes-pages-fixture")).queryFiles.quote,
 );
+vi.mock(
+  "@/features/quotes/services/queries/get-status-changes-query",
+  async () =>
+    (await import("../../__tests__/quotes-pages-fixture")).queryFiles.changes,
+);
+vi.mock(
+  "@/features/quotes/services/queries/get-margins-query",
+  async () =>
+    (await import("../../__tests__/quotes-pages-fixture")).queryFiles.margins,
+);
+vi.mock("@/features/workflows/components/status-history", () => ({
+  StatusHistory: ({ recordId }: { recordId: string }) => (
+    <p>History of {recordId}</p>
+  ),
+}));
+vi.mock(
+  "@/features/quotes/services/commands/change-status-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.changeStatus,
+);
 vi.mock("sonner", async () => ({
   toast: (
     await import("@/features/quotes/components/__tests__/quotes-ui-fixture")
@@ -178,6 +199,98 @@ describe("/quotes/<id>", () => {
       recordId: "0190a000-0000-7000-8000-000000000001",
     });
   });
+});
+
+describe("/quotes/<id> on the way to an approval", () => {
+  it.each<[QuoteStatus, boolean]>([
+    ["draft", true],
+    ["pending_approval", true],
+    ["approved", false],
+    ["sent", false],
+    ["rejected", false],
+  ])("in the status %s shows the reasons: %s", async (status, isShown) => {
+    signInAs("reader");
+    queries.quote.mockResolvedValue({
+      ...DRAFT,
+      current: {
+        ...DRAFT.current,
+        approvalReasons: ["discount", "margin"],
+        status,
+      },
+    });
+
+    showPage(await page());
+
+    expect(screen.queryAllByRole("region", { name: "Approval" })).toHaveLength(
+      isShown ? 1 : 0,
+    );
+    expect(
+      screen.queryAllByText("The discount is above the limit."),
+    ).toHaveLength(isShown ? 1 : 0);
+  });
+
+  it("has no card about an approval without a reason", async () => {
+    showPage(await page());
+
+    expect(screen.getByRole("region", { name: "Items" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Approval" })).toBeNull();
+  });
+
+  it("has the history of the current version and the changes of this quote", async () => {
+    queries.changes.mockResolvedValue([
+      {
+        name: "confirm",
+        to: "approved",
+        label: "Confirm",
+        reason: null,
+        destructive: false,
+      },
+    ]);
+
+    showPage(await page());
+
+    expect(screen.getByRole("region", { name: "History" })).toHaveTextContent(
+      "History of 0190a000-0000-7000-8000-000000000101",
+    );
+    expect(
+      screen.getByRole("button", { name: /^Change status/ }),
+    ).toBeInTheDocument();
+    expect(queries.changes.mock.calls).toEqual([
+      ["0190a000-0000-7000-8000-000000000001"],
+    ]);
+  });
+
+  it("has costs and margins for a person who may see them", async () => {
+    signInAs("head");
+    queries.margins.mockResolvedValue(
+      new Map([
+        [
+          "0190a000-0000-7000-8000-000000000201",
+          { cost: "79", marginPercent: "12.22", minMarginPercent: "20" },
+        ],
+      ]),
+    );
+
+    showPage(await page());
+
+    expect(
+      screen.getByRole("region", { name: "Costs and margins" }),
+    ).toHaveTextContent("Cost: €79.00 · Margin: 12.22% · Minimum: 20%");
+  });
+
+  it.each(["reader", "seller", "manager"] as const)(
+    "does not even ask for margins for the %s",
+    async (person) => {
+      signInAs(person);
+
+      showPage(await page());
+
+      expect(queries.margins).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole("region", { name: "Costs and margins" }),
+      ).toBeNull();
+    },
+  );
 });
 
 describe("/quotes/<id> of an archived quote", () => {

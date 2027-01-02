@@ -78,6 +78,17 @@ export const QUERIES: Record<string, Case> = {
 };
 
 export const API: Record<string, Case> = {
+  catalogDefaults: () =>
+    within((db, context) => catalogApi.catalogDefaults(db, context)),
+  listTaxRates: () =>
+    within((db, context) => catalogApi.listTaxRates(db, context)),
+  marginFacts: ({ variant }) =>
+    within((db, context) =>
+      catalogApi.marginFacts(db, context, {
+        currency: "PLN",
+        lines: [{ variantId: variant, net: "10000", quantity: "1" }],
+      }),
+    ),
   marginVerdicts: ({ variant }) =>
     within((db, context) =>
       catalogApi.marginVerdicts(db, context, {

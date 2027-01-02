@@ -200,6 +200,7 @@ export function signOut(): void {
 export async function signInAs(
   { id, role }: Person,
   organizationId: string,
+  impersonatedBy: string | null = null,
 ): Promise<void> {
   const session = await createSession({
     userId: id,
@@ -207,7 +208,11 @@ export async function signInAs(
   });
   setSession({
     user: { id, role },
-    session: { id: session.id, activeOrganizationId: organizationId },
+    session: {
+      id: session.id,
+      activeOrganizationId: organizationId,
+      impersonatedBy,
+    },
   });
 }
 

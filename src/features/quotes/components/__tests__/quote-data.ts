@@ -88,6 +88,7 @@ export const DRAFT: QuoteDetails = {
     introduction: "Good morning",
     terms: "Paid in 14 days",
     internalNote: "Asks for more",
+    approvalReasons: [],
     net: "200",
     tax: "43",
     gross: "243",
