@@ -273,6 +273,26 @@ const UNFLAGGED_COMMANDS = new Map([
     "catalog.set-costs",
     "business data of the organization, not account control",
   ],
+  [
+    "quotes.create-quote",
+    "business data of the organization, not account control",
+  ],
+  [
+    "quotes.update-draft",
+    "business data of the organization, not account control",
+  ],
+  [
+    "quotes.archive-quote",
+    "business data of the organization, not account control",
+  ],
+  [
+    "quotes.restore-quote",
+    "business data of the organization, not account control",
+  ],
+  [
+    "quotes.update-settings",
+    "business data of the organization, not account control",
+  ],
 ]);
 
 interface FoundCommand {

@@ -1,0 +1,111 @@
+import type { SelectOption } from "@/shared/lib/options/select-option";
+import type { QuoteStatus } from "./quote-status";
+
+export interface NamedRecord {
+  id: string;
+  name: string;
+}
+
+export interface RateTotal {
+  taxRateId: string;
+  net: string;
+  tax: string;
+}
+
+export interface QuoteSums {
+  net: string;
+  tax: string;
+  gross: string;
+}
+
+export interface NamedRateTotal extends RateTotal {
+  taxRateName: string;
+}
+
+export interface QuoteRow extends QuoteSums {
+  id: string;
+  number: string;
+  companyName: string;
+  ownerName: string | null;
+  currency: string;
+  status: QuoteStatus;
+  validUntil: string;
+}
+
+export interface QuoteItemView {
+  id: string;
+  variantId: string | null;
+  code: string | null;
+  name: string;
+  description: string | null;
+  unitName: string;
+  quantityDigits: number;
+  quantity: string;
+  listPrice: string | null;
+  priceListName: string | null;
+  unitPrice: string;
+  discountPercent: string;
+  net: string;
+  taxRateId: string;
+  taxRateName: string;
+}
+
+export interface QuoteVersionDetails extends QuoteSums {
+  id: string;
+  versionNumber: number;
+  version: string;
+  status: QuoteStatus;
+  validUntil: string;
+  introduction: string | null;
+  terms: string | null;
+  internalNote: string | null;
+  items: QuoteItemView[];
+  rates: NamedRateTotal[];
+}
+
+export interface QuoteDetails {
+  id: string;
+  number: string;
+  company: NamedRecord & { isArchived: boolean };
+  person: NamedRecord | null;
+  owner: NamedRecord | null;
+  currency: string;
+  archivedAt: Date | null;
+  wasSent: boolean;
+  current: QuoteVersionDetails;
+}
+
+export interface PreviewItem {
+  code: string | null;
+  name: string;
+  unitName: string;
+  quantityDigits: number;
+  taxRateName: string;
+  listPrice: string | null;
+  priceListName: string | null;
+  unitPrice: string | null;
+  net: string | null;
+}
+
+export interface TotalsPreview {
+  items: (PreviewItem | null)[];
+  totals: (QuoteSums & { rates: NamedRateTotal[] }) | null;
+}
+
+export interface QuoteSettingsView {
+  version: string | null;
+  approvalsOn: boolean;
+  maxDiscountPercent: string;
+  validForDays: number;
+  linkDaysAfterEnd: number;
+  consentText: Partial<Record<string, string | null>>;
+}
+
+export interface FormChoices {
+  today: string;
+  validUntil: string;
+  ownerId: string | null;
+  currency: string | null;
+  taxRateId: string | null;
+  taxRates: SelectOption[];
+}

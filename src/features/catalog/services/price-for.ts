@@ -10,11 +10,14 @@ import { assertQuantity } from "./quantity";
 async function groupOf(
   db: CatalogClient,
   context: PersonContext,
-  companyId: string | null,
+  {
+    companyId,
+    mayCompanyBeArchived: mayBeArchived,
+  }: Pick<PriceRequest, "companyId" | "mayCompanyBeArchived">,
 ): Promise<string | null> {
   return companyId === null
     ? null
-    : (await requireCompany(db, context, companyId)).groupId;
+    : (await requireCompany(db, context, companyId, { mayBeArchived })).groupId;
 }
 
 function listsFor(
@@ -47,7 +50,7 @@ async function variantsWithPrices(
   context: PersonContext,
   request: PriceRequest,
 ) {
-  const groupId = await groupOf(db, context, request.companyId);
+  const groupId = await groupOf(db, context, request);
   const { organizationId } = context;
   const variants = await db.productVariant.findMany({
     where: {

@@ -16,13 +16,14 @@ export async function requireCompany(
   tx: DataScopeClient,
   context: PersonContext,
   companyId: string,
+  { mayBeArchived = false }: { mayBeArchived?: boolean } = {},
 ): Promise<CompanyForReference> {
   const company = isId(companyId)
     ? await tx.company.findFirst({
         where: companyScope.where(context, {
           organizationId: context.organizationId,
           id: companyId,
-          archivedAt: null,
+          archivedAt: mayBeArchived ? anyArchiveState : null,
         }),
         select: {
           id: true,
@@ -74,6 +75,22 @@ export async function requirePerson(
     id: found.id,
     name: personName(found) ?? "",
   };
+}
+
+export async function requirePersonOfCompany(
+  tx: DataScopeClient,
+  context: PersonContext,
+  { personId, companyId }: { personId: string; companyId: string },
+): Promise<PersonForReference> {
+  const person = await requirePerson(tx, context, personId);
+  const link = await tx.companyPerson.findFirst({
+    where: { organizationId: context.organizationId, personId, companyId },
+    select: { id: true },
+  });
+  if (link === null) {
+    throw refusal("contacts.person-not-linked");
+  }
+  return person;
 }
 
 export async function requireGroup(
