@@ -20,6 +20,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `devtools` | devtools | experimental | Development-only console showing commands, events, queries and requests of the running app |
 | `encryption` | encryption | stable | Per-organization envelope encryption with data keys wrapped by a master key |
 | `feature-flags` | feature-flags | experimental | Feature flags: turn a part of the app on for one organization or for all, without a deployment |
+| `inquiries` | inquiries | experimental | Public forms for inquiries without an account. A project's own check against spam goes to src/features/inquiries/inquiry-check.ts |
 | `jobs` | jobs | stable | Background jobs and schedules on BullMQ and Redis, enqueued through a transactional outbox |
 | `legal` | legal | stable | Public terms and privacy pages and an opt-in cookie consent banner |
 | `list-export` | list-export | experimental | Export of a list to Excel and CSV, with the filters and the order from the screen |
@@ -52,6 +53,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `contacts.people` | contacts | experimental | People link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
 | `feature-flags.admin` | feature-flags | experimental | Feature flags page link in the sidebar, visible to global admins only |
+| `inquiries.forms` | inquiries | experimental | Inquiry forms link in the sidebar |
 | `jobs.admin` | jobs | stable | Jobs admin page link in the sidebar, visible to global admins only |
 | `organizations.settings` | organizations | stable | Organization settings link in the sidebar |
 | `quotes.quotes` | quotes | experimental | Quotes link in the sidebar |
@@ -151,6 +153,8 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `contacts.person-unlinked` | contacts | experimental | A person is no longer linked to a company |  |
 | `contacts.person-updated` | contacts | experimental | A person was changed, with the names of the changed fields and without their values |  |
 | `feature-flags.changed` | feature-flags | experimental | An admin changed the saved value of a flag, for the whole app or for one organization, or removed the values of a flag that left the code |  |
+| `inquiries.form-changed` | inquiries | experimental | A form was added, changed, closed or opened, or got a new address |  |
+| `inquiries.received` | inquiries | experimental | Somebody sent an inquiry, with its id and the id of the form, and without personal data |  |
 | `jobs.failed` | jobs | stable | An organization job failed for good: its last attempt failed, it failed unrecoverably, or it stalled too often |  |
 | `mcp.connected` | mcp | experimental | A member allowed an AI app to act for them in the organization |  |
 | `mcp.disconnected` | mcp | experimental | An AI app lost its access to the organization for a member, with the reason; not emitted when the organization itself is deleted |  |
@@ -251,6 +255,11 @@ Add `before` hooks from `command-hooks.ts`.
 | `feature-flags.remove-flag-values` | feature-flags | experimental | Remove the saved values of a flag that is no longer in the code; global admins only, audited |
 | `feature-flags.set-app-value` | feature-flags | experimental | Set a flag for the whole app: default, on, or off for everybody; global admins only, audited |
 | `feature-flags.set-organization-value` | feature-flags | experimental | Set a flag for one organization: default, on or off; global admins only, audited |
+| `inquiries.change-form-address` | inquiries | experimental | Give a form a new address, so that the old one stops working |
+| `inquiries.close-form` | inquiries | experimental | Close a form, so that nobody can send an inquiry through it |
+| `inquiries.create-form` | inquiries | experimental | Add a public form |
+| `inquiries.open-form` | inquiries | experimental | Open a closed form again |
+| `inquiries.update-form` | inquiries | experimental | Change a form that nobody changed in the meantime |
 | `jobs.retry` | jobs | stable | Retry a failed job from the admin page; global admins only, audited |
 | `jobs.run-now` | jobs | stable | Enqueue a schedule's job now from the admin page, an organization schedule for the active organization only; global admins only, audited |
 | `mcp.disconnect` | mcp | experimental | Disconnect an AI app from the signed-in member in the active organization |
@@ -326,6 +335,7 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | `contacts.erase` | contacts | experimental | Remove the personal data of a person for good |
 | `contacts.manage` | contacts | experimental | Add, change and delete groups of companies and reasons of follow-ups, and change entries of other people |
 | `contacts.view` | contacts | experimental | See companies, people and groups |
+| `inquiries.manage` | inquiries | experimental | Add, change, close and open forms, and change their addresses |
 | `mcp.connect` | mcp | experimental | Connect an AI app that acts for the member in the organization |
 | `organizations.export-members` | organizations | experimental | Download the list of members as a file; needs the module list-export (default: owner, admin) |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
