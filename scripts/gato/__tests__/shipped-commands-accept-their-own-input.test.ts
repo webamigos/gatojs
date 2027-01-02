@@ -153,6 +153,87 @@ const SHIPPED: Record<string, { input: unknown; output: unknown }> = {
     output: { name: "Wholesale" },
   },
   "contacts.delete-group": { input: { id: UPPER_ID }, output: { id: ID } },
+  "catalog.save-unit": {
+    input: { name: " metre ", quantityDigits: 2 },
+    output: { name: "metre", quantityDigits: 2 },
+  },
+  "catalog.delete-unit": { input: { id: UPPER_ID }, output: { id: ID } },
+  "catalog.save-tax-rate": {
+    input: { name: " Standard ", percent: "20" },
+    output: { name: "Standard", percent: "20" },
+  },
+  "catalog.archive-tax-rate": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "catalog.update-settings": {
+    input: {
+      version: null,
+      currency: "EUR",
+      defaultTaxRateId: UPPER_ID,
+      defaultUnitId: null,
+      defaultMinMarginPercent: "",
+    },
+    output: {
+      version: null,
+      currency: "EUR",
+      defaultTaxRateId: ID,
+      defaultUnitId: null,
+      defaultMinMarginPercent: null,
+    },
+  },
+  "catalog.create-product": {
+    input: {
+      name: " Cable ",
+      description: " ",
+      unitId: UPPER_ID,
+      taxRateId: UPPER_ID,
+      variants: [{ code: " CAB-6 ", name: "" }],
+    },
+    output: {
+      name: "Cable",
+      description: null,
+      unitId: ID,
+      taxRateId: ID,
+      variants: [{ code: "CAB-6", name: null }],
+    },
+  },
+  "catalog.update-product": {
+    input: {
+      id: UPPER_ID,
+      version: "2027-01-01T10:00:00.000Z",
+      name: " Cable ",
+      description: " Copper ",
+      unitId: UPPER_ID,
+      taxRateId: UPPER_ID,
+      variants: [{ id: UPPER_ID, code: " CAB-6 ", name: null }],
+    },
+    output: {
+      id: ID,
+      version: "2027-01-01T10:00:00.000Z",
+      name: "Cable",
+      description: "Copper",
+      unitId: ID,
+      taxRateId: ID,
+      variants: [{ id: ID, code: "CAB-6", name: null }],
+    },
+  },
+  "catalog.archive-product": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "catalog.restore-product": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "catalog.archive-variant": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
+  "catalog.restore-variant": {
+    input: { recordId: UPPER_ID, reason: "Closed" },
+    output: { recordId: ID, reason: "Closed" },
+  },
   "feature-flags.set-app-value": {
     input: {
       key: "projects.ai-summary",

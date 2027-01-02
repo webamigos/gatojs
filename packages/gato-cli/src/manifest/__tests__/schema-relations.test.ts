@@ -426,6 +426,19 @@ describe("shipped module manifests", () => {
         ],
       ],
       [
+        "catalog",
+        [
+          { model: "Organization", field: "catalogUnits CatalogUnit[]" },
+          { model: "Organization", field: "catalogTaxRates TaxRate[]" },
+          { model: "Organization", field: "catalogSettings CatalogSettings?" },
+          { model: "Organization", field: "catalogProducts Product[]" },
+          {
+            model: "Organization",
+            field: "catalogProductVariants ProductVariant[]",
+          },
+        ],
+      ],
+      [
         "contacts",
         [
           { model: "Organization", field: "contactCompanies Company[]" },

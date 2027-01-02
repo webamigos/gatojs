@@ -16,6 +16,11 @@ model Organization {
   // gato:relations:start
   apiKeys ApiKey[]
   auditLogs AuditLog[]
+  catalogUnits CatalogUnit[]
+  catalogTaxRates TaxRate[]
+  catalogSettings CatalogSettings?
+  catalogProducts Product[]
+  catalogProductVariants ProductVariant[]
   contactCompanies Company[]
   contactCompanyGroups CompanyGroup[]
   contactPeople Person[]

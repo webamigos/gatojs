@@ -1,0 +1,108 @@
+{
+  "stability": "experimental",
+  "description": "Products with variants, units and tax rates, and facts about a variant for other modules",
+  "nav": {
+    "catalog.products": {
+      "stability": "experimental",
+      "description": "Products link in the sidebar"
+    }
+  },
+  "permissions": {
+    "catalog.view": {
+      "stability": "experimental",
+      "description": "See products and all prices"
+    },
+    "catalog.edit": {
+      "stability": "experimental",
+      "description": "Change products, units and tax rates"
+    },
+    "catalog.edit-prices": {
+      "stability": "experimental",
+      "description": "Change price lists and the settings of the catalog"
+    },
+    "catalog.view-costs": {
+      "stability": "experimental",
+      "description": "See costs, margins and the lowest allowed margin"
+    }
+  },
+  "events": {
+    "catalog.dictionary-changed": {
+      "stability": "experimental",
+      "description": "A unit or a tax rate was added, changed, deleted or archived"
+    },
+    "catalog.settings-changed": {
+      "stability": "experimental",
+      "description": "The settings of the catalog were changed, with the names of the changed fields"
+    },
+    "catalog.product-created": {
+      "stability": "experimental",
+      "description": "A product was added with its variants"
+    },
+    "catalog.product-updated": {
+      "stability": "experimental",
+      "description": "A product was changed, with the names of the changed fields"
+    },
+    "catalog.product-archived": {
+      "stability": "experimental",
+      "description": "A product was archived"
+    },
+    "catalog.product-restored": {
+      "stability": "experimental",
+      "description": "A product was restored from the archive"
+    },
+    "catalog.variant-archived": {
+      "stability": "experimental",
+      "description": "A variant of a product was archived"
+    },
+    "catalog.variant-restored": {
+      "stability": "experimental",
+      "description": "A variant of a product was restored from the archive"
+    }
+  },
+  "commands": {
+    "catalog.save-unit": {
+      "stability": "experimental",
+      "description": "Add or change a unit"
+    },
+    "catalog.delete-unit": {
+      "stability": "experimental",
+      "description": "Delete a unit that no product uses"
+    },
+    "catalog.save-tax-rate": {
+      "stability": "experimental",
+      "description": "Add a tax rate or change its name"
+    },
+    "catalog.archive-tax-rate": {
+      "stability": "experimental",
+      "description": "Archive a tax rate that no active product uses"
+    },
+    "catalog.update-settings": {
+      "stability": "experimental",
+      "description": "Change the currency, the defaults and the lowest allowed margin"
+    },
+    "catalog.create-product": {
+      "stability": "experimental",
+      "description": "Add a product with its variants"
+    },
+    "catalog.update-product": {
+      "stability": "experimental",
+      "description": "Change a product that nobody changed in the meantime"
+    },
+    "catalog.archive-product": {
+      "stability": "experimental",
+      "description": "Archive a product"
+    },
+    "catalog.restore-product": {
+      "stability": "experimental",
+      "description": "Restore a product from the archive"
+    },
+    "catalog.archive-variant": {
+      "stability": "experimental",
+      "description": "Archive a variant, but not the last one"
+    },
+    "catalog.restore-variant": {
+      "stability": "experimental",
+      "description": "Restore a variant from the archive"
+    }
+  }
+}

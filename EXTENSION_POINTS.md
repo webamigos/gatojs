@@ -13,6 +13,7 @@ Configure under `modules.<key>` in `src/gato.config.ts`.
 | `api-keys` | api-keys | stable | Organization API keys with peppered secrets and scopes |
 | `audit-logs` | audit-logs | stable | Organization audit log with a sink and redaction of sensitive data |
 | `auth` | auth | stable | Sign-in, sign-up and password reset pages; a sign-up before hook may see a link value as invitationId: read it with readInvitationLinkValue |
+| `catalog` | catalog | experimental | Products with variants, units and tax rates, and facts about a variant for other modules |
 | `charts` | charts | experimental | Numbers with their change, charts over time, rankings and periods, with colors for light and dark mode |
 | `contacts` | contacts | experimental | Companies, people and groups of an organization: lists, pages, and relations for the records of other modules |
 | `dashboard` | dashboard | stable | Dashboard page and its sections |
@@ -43,6 +44,7 @@ Reorder or hide under `modules.<module>.nav`, or put in a group under `navGroups
 | `account.home` | account | stable | Account link in the sidebar |
 | `api-keys.list` | api-keys | stable | API keys link in the sidebar |
 | `audit-logs.list` | audit-logs | stable | Audit log link in the sidebar |
+| `catalog.products` | catalog | experimental | Products link in the sidebar |
 | `contacts.companies` | contacts | experimental | Companies link in the sidebar |
 | `contacts.people` | contacts | experimental | People link in the sidebar |
 | `dashboard.home` | dashboard | stable | Dashboard link in the sidebar |
@@ -110,6 +112,14 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `api-keys.deleted` | api-keys | stable | An API key was deleted from the organization | yes |
 | `api-keys.revoked` | api-keys | stable | An API key was revoked and no longer authenticates | yes |
 | `auth.signed-up` | auth | stable | A user signed up, with or without an invitation, and got a membership; not emitted for an admin invite |  |
+| `catalog.dictionary-changed` | catalog | experimental | A unit or a tax rate was added, changed, deleted or archived |  |
+| `catalog.product-archived` | catalog | experimental | A product was archived |  |
+| `catalog.product-created` | catalog | experimental | A product was added with its variants |  |
+| `catalog.product-restored` | catalog | experimental | A product was restored from the archive |  |
+| `catalog.product-updated` | catalog | experimental | A product was changed, with the names of the changed fields |  |
+| `catalog.settings-changed` | catalog | experimental | The settings of the catalog were changed, with the names of the changed fields |  |
+| `catalog.variant-archived` | catalog | experimental | A variant of a product was archived |  |
+| `catalog.variant-restored` | catalog | experimental | A variant of a product was restored from the archive |  |
 | `contacts.company-archived` | contacts | experimental | A company was archived |  |
 | `contacts.company-created` | contacts | experimental | A company was added |  |
 | `contacts.company-restored` | contacts | experimental | A company was restored from the archive |  |
@@ -170,6 +180,17 @@ Add `before` hooks from `command-hooks.ts`.
 | `api-keys.create` | api-keys | stable | Create an API key with a name and scopes |
 | `api-keys.delete` | api-keys | stable | Delete an API key of the organization |
 | `api-keys.revoke` | api-keys | stable | Revoke an API key of the organization |
+| `catalog.archive-product` | catalog | experimental | Archive a product |
+| `catalog.archive-tax-rate` | catalog | experimental | Archive a tax rate that no active product uses |
+| `catalog.archive-variant` | catalog | experimental | Archive a variant, but not the last one |
+| `catalog.create-product` | catalog | experimental | Add a product with its variants |
+| `catalog.delete-unit` | catalog | experimental | Delete a unit that no product uses |
+| `catalog.restore-product` | catalog | experimental | Restore a product from the archive |
+| `catalog.restore-variant` | catalog | experimental | Restore a variant from the archive |
+| `catalog.save-tax-rate` | catalog | experimental | Add a tax rate or change its name |
+| `catalog.save-unit` | catalog | experimental | Add or change a unit |
+| `catalog.update-product` | catalog | experimental | Change a product that nobody changed in the meantime |
+| `catalog.update-settings` | catalog | experimental | Change the currency, the defaults and the lowest allowed margin |
 | `contacts.archive-company` | contacts | experimental | Archive a company, also as a duplicate of another one |
 | `contacts.archive-person` | contacts | experimental | Archive a person |
 | `contacts.create-company` | contacts | experimental | Add a company |
@@ -241,6 +262,10 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `audit-logs.export` | audit-logs | experimental | Download the audit log as a file; needs the module list-export (default: owner, admin) |
+| `catalog.edit` | catalog | experimental | Change products, units and tax rates |
+| `catalog.edit-prices` | catalog | experimental | Change price lists and the settings of the catalog |
+| `catalog.view` | catalog | experimental | See products and all prices |
+| `catalog.view-costs` | catalog | experimental | See costs, margins and the lowest allowed margin |
 | `contacts.archive` | contacts | experimental | Archive and restore a company or a person |
 | `contacts.edit` | contacts | experimental | Add and change companies and people |
 | `contacts.erase` | contacts | experimental | Remove the personal data of a person for good |

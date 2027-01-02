@@ -205,6 +205,50 @@ const UNFLAGGED_COMMANDS = new Map([
     "contacts.update-person",
     "business data of the organization, not account control",
   ],
+  [
+    "catalog.archive-product",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.archive-tax-rate",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.archive-variant",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.create-product",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.delete-unit",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.restore-product",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.restore-variant",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.save-tax-rate",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.save-unit",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.update-product",
+    "business data of the organization, not account control",
+  ],
+  [
+    "catalog.update-settings",
+    "business data of the organization, not account control",
+  ],
 ]);
 
 interface FoundCommand {

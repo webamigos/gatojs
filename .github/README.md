@@ -127,6 +127,7 @@ Add them when a project needs them, remove them when it doesn't. A module only a
 | `list-export`   | Export of a list to Excel and CSV with the filters and the order from the screen, only with a permission. The first part: the definitions and the files; the button comes next               | Experimental |
 | `share-links`   | A public address of one record for a person without an account, with an end, that can be closed at once. The first part: making a link and the check behind it; the list of links comes next | Experimental |
 | `contacts`      | Companies your people work with: a list, a page, an archive and a person who looks after each one. The first part; people, groups and the history of contact come next                       | Experimental |
+| `catalog`       | Products with variants, units and tax rates, which other modules take with a code, a name and a tax rate. The first part; price lists, costs and margins come next                           | Experimental |
 | `mcp`           | AI apps such as Claude and ChatGPT read data for a signed-in person through read-only tools of your modules, with OAuth sign-in                                                              | Experimental |
 
 In a project, after `npm install`:
