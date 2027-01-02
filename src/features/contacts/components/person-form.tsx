@@ -11,7 +11,7 @@ import { useReloadedRecord } from "@/shared/hooks/use-reloaded-record";
 import type { PersonDetails } from "../contracts/person.types";
 import { createPersonCommand } from "../services/commands/create-person-command";
 import { updatePersonCommand } from "../services/commands/update-person-command";
-import { FormSection, TextField } from "./company-form-fields";
+import { CountryField, FormSection, TextField } from "./company-form-fields";
 import {
   personFormValues,
   wrongPersonFields,
@@ -67,6 +67,30 @@ export function PersonFields({ isLocked }: { isLocked: boolean }) {
   );
 }
 
+function AddressFields({ isLocked }: { isLocked: boolean }) {
+  const t = useTranslations("contacts");
+  return (
+    <>
+      <TextField<PersonFormValues>
+        name="street"
+        label={t("field-street")}
+        isLocked={isLocked}
+      />
+      <TextField<PersonFormValues>
+        name="postalCode"
+        label={t("field-postal-code")}
+        isLocked={isLocked}
+      />
+      <TextField<PersonFormValues>
+        name="city"
+        label={t("field-city")}
+        isLocked={isLocked}
+      />
+      <CountryField isLocked={isLocked} />
+    </>
+  );
+}
+
 function OpenedForm({ person, onReload, isReloading }: OpenedFormProps) {
   const t = useTranslations("contacts");
   const tc = useTranslations("common");
@@ -108,6 +132,9 @@ function OpenedForm({ person, onReload, isReloading }: OpenedFormProps) {
       >
         <FormSection title={t("section-person")}>
           <PersonFields isLocked={isBusy} />
+        </FormSection>
+        <FormSection title={t("section-address")}>
+          <AddressFields isLocked={isBusy} />
         </FormSection>
         <RecordChangedNotice code={code} onReload={onReload} />
         <div className="flex flex-wrap items-center gap-2">

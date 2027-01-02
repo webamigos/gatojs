@@ -1,12 +1,19 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { containsText } from "@/shared/lib/list/search-text";
-import type { PersonFields } from "../contracts/person.types";
+import type {
+  PersonFields,
+  TypedPersonFields,
+} from "../contracts/person.types";
 
 export const PERSON_FIELDS = {
   firstName: true,
   lastName: true,
   email: true,
   phone: true,
+  street: true,
+  postalCode: true,
+  city: true,
+  country: true,
 } as const satisfies Record<keyof PersonFields, true>;
 
 export const PERSON_NAME_FIELDS = {
@@ -19,24 +26,29 @@ export const ERASED_PERSON_FIELDS: PersonFields = {
   lastName: null,
   email: null,
   phone: null,
+  street: null,
+  postalCode: null,
+  city: null,
+  country: null,
 };
 
 const FIELD_NAMES = Object.keys(PERSON_FIELDS) as (keyof PersonFields)[];
 
-export function personFieldsOf({
-  firstName,
-  lastName,
-  email,
-  phone,
-}: PersonFields): PersonFields {
-  return { firstName, lastName, email, phone };
+export function personFieldsOf<Fields extends TypedPersonFields>(
+  fields: Fields,
+): Pick<Fields, keyof PersonFields & keyof Fields> {
+  return Object.fromEntries(
+    FIELD_NAMES.map((field) => [field, fields[field]]),
+  ) as Pick<Fields, keyof PersonFields & keyof Fields>;
 }
 
 export function changedPersonFields(
   saved: PersonFields,
-  typed: PersonFields,
+  typed: TypedPersonFields,
 ): (keyof PersonFields)[] {
-  return FIELD_NAMES.filter((field) => typed[field] !== saved[field]);
+  return FIELD_NAMES.filter(
+    (field) => typed[field] !== undefined && typed[field] !== saved[field],
+  );
 }
 
 export function personName({
