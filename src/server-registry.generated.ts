@@ -97,7 +97,7 @@ export const moduleMailTransports = enabledModuleEntries([{ module: "mail-resend
 export const mailTransportDescriptors = mailTransportDescriptorsOf([{ module: "mail-resend", value: mailResendMailTransport }, { module: "mail-ses", value: mailSesMailTransport }], gatoConfig);
 export const signupFieldDefinitions = enabledModuleEntries([{ module: "legal", value: legalSignupFields }], gatoConfig);
 export const signupHandlers = enabledModuleEntries([{ module: "legal", value: legalSignupHandler }], gatoConfig);
-export const moduleWorkflows = enabledModuleEntries([{ module: "quotes", value: { load: () => import("@/features/quotes/workflows") } }], gatoConfig);
+export const moduleWorkflows = enabledModuleEntries([{ module: "inquiries", value: { load: () => import("@/features/inquiries/workflows") } }, { module: "quotes", value: { load: () => import("@/features/quotes/workflows") } }], gatoConfig);
 export const moduleFlags: never[] = [];
 export const moduleShareTargets = enabledModuleEntries([{ module: "quotes", value: { load: () => import("@/features/quotes/share-targets") } }], gatoConfig);
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };

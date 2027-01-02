@@ -1,9 +1,11 @@
 {
   "name": "inquiries",
   "version": "0.1.0",
-  "description": "Inquiries from a public form: a form with its own address for people without an account, with checks against robots",
+  "description": "Inquiries from a public form for people without an account, and one list with a status and a person in charge of each",
   "requiresCore": ">=0.129.3",
-  "requires": [],
+  "requires": [
+    "workflows"
+  ],
   "files": [
     "prisma/schema/inquiries.prisma",
     "src/app/[locale]/(app)/inquiries/**",
@@ -21,6 +23,10 @@
     {
       "model": "Organization",
       "field": "inquiries Inquiry[]"
+    },
+    {
+      "model": "User",
+      "field": "ownedInquiries Inquiry[]"
     }
   ],
   "compose": null,

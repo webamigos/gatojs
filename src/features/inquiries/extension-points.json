@@ -2,12 +2,20 @@
   "stability": "experimental",
   "description": "Public forms for inquiries without an account. A project's own check against spam goes to src/features/inquiries/inquiry-check.ts",
   "nav": {
-    "inquiries.forms": {
+    "inquiries.inquiries": {
       "stability": "experimental",
-      "description": "Inquiry forms link in the sidebar"
+      "description": "Inquiries link in the sidebar"
     }
   },
   "permissions": {
+    "inquiries.view": {
+      "stability": "experimental",
+      "description": "See inquiries and their history"
+    },
+    "inquiries.edit": {
+      "stability": "experimental",
+      "description": "Change the status, the person in charge and the note of an inquiry"
+    },
     "inquiries.manage": {
       "stability": "experimental",
       "description": "Add, change, close and open forms, and change their addresses"
@@ -21,6 +29,18 @@
     "inquiries.received": {
       "stability": "experimental",
       "description": "Somebody sent an inquiry, with its id and the id of the form, and without personal data"
+    },
+    "inquiries.status-changed": {
+      "stability": "experimental",
+      "description": "The status of an inquiry changed"
+    },
+    "inquiries.assigned": {
+      "stability": "experimental",
+      "description": "An inquiry got a person in charge, or nobody is in charge now"
+    },
+    "inquiries.note-saved": {
+      "stability": "experimental",
+      "description": "The note of an inquiry changed, without its text"
     }
   },
   "commands": {
@@ -43,6 +63,18 @@
     "inquiries.open-form": {
       "stability": "experimental",
       "description": "Open a closed form again"
+    },
+    "inquiries.change-status": {
+      "stability": "experimental",
+      "description": "Change the status of an inquiry"
+    },
+    "inquiries.assign": {
+      "stability": "experimental",
+      "description": "Choose who is in charge of an inquiry"
+    },
+    "inquiries.save-note": {
+      "stability": "experimental",
+      "description": "Save the note of an inquiry that nobody changed in the meantime"
     }
   }
 }

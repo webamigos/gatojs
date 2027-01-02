@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { transitionInputSchema } from "@/features/workflows/contracts/transition.schemas";
 import { recordVersionSchema } from "@/shared/lib/commands/record-version";
+import { idSchema } from "@/shared/lib/ids";
 import type { FormFields } from "./form.types";
 import { optionalText, requiredText } from "./inquiry-text";
 
@@ -7,6 +9,7 @@ const EMAIL_MAX = 254;
 const NAME_MAX = 200;
 const PHONE_MAX = 50;
 const MESSAGE_MAX = 5000;
+const NOTE_MAX = 5000;
 
 export const submitInquirySchema = z.strictObject({
   version: recordVersionSchema,
@@ -18,6 +21,21 @@ export const submitInquirySchema = z.strictObject({
   company: optionalText(NAME_MAX),
   message: requiredText(MESSAGE_MAX),
   hasConsent: z.boolean(),
+});
+
+export const changeStatusSchema = transitionInputSchema;
+
+export const assignInquirySchema = z.strictObject({
+  id: idSchema,
+  ownerId: idSchema.nullable(),
+});
+
+// WHY: the note the person saw, so that a status or a person in charge changed meanwhile does not
+// stop the note, and a note of somebody else does.
+export const saveNoteSchema = z.strictObject({
+  id: idSchema,
+  note: optionalText(NOTE_MAX),
+  noteBefore: optionalText(NOTE_MAX),
 });
 
 export type SubmitInquiryInput = z.input<typeof submitInquirySchema>;

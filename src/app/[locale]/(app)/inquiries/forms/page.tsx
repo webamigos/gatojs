@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { buttonVariants } from "@/components/ui/button-variants";
+import { BackToInquiries } from "@/features/inquiries/components/back-to-inquiries";
 import { FormsList } from "@/features/inquiries/components/forms-list";
 import { listFormsQuery } from "@/features/inquiries/services/queries/list-forms-query";
 import { Link } from "@/i18n/routing";
@@ -21,15 +22,18 @@ export default async function FormsPage({ params }: FormsPageProps) {
 
   return (
     <div className="max-w-4xl space-y-6">
-      <PageHeader
-        title={t("forms-title")}
-        description={t("forms-description")}
-        actions={
-          <Link href="/inquiries/forms/new" className={buttonVariants()}>
-            {t("forms-add")}
-          </Link>
-        }
-      />
+      <div className="space-y-4">
+        <BackToInquiries />
+        <PageHeader
+          title={t("forms-title")}
+          description={t("forms-description")}
+          actions={
+            <Link href="/inquiries/forms/new" className={buttonVariants()}>
+              {t("forms-add")}
+            </Link>
+          }
+        />
+      </div>
       <FormsList forms={forms} />
     </div>
   );

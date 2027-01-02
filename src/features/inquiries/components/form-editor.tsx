@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
+import { FormHint } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { locales } from "@/i18n/locales.generated";
 import { useRouter } from "@/i18n/routing";
 import { BusyButton } from "@/shared/components/busy-button";
 import { RecordChangedNotice } from "@/shared/components/record-changed-notice";
 import { useReloadedRecord } from "@/shared/hooks/use-reloaded-record";
+import type { SelectOption } from "@/shared/lib/options/select-option";
 import {
   createFormSchema,
   FIELD_USES,
@@ -21,21 +25,25 @@ import { createFormCommand } from "../services/commands/create-form-command";
 import { updateFormCommand } from "../services/commands/update-form-command";
 import { ChoiceField } from "./choice-field";
 import { LabelledField } from "./labelled-field";
+import { PeopleField } from "./people-field";
 import { SectionCard } from "./section-card";
 import { useInquiriesAction } from "./use-inquiries-action";
 
 interface FormEditorProps {
   form?: InquiryFormDetails;
+  members: readonly SelectOption[];
+  currentUserId: string;
 }
 
-interface OpenedEditorProps extends FormEditorProps {
+interface OpenedEditorProps extends Omit<FormEditorProps, "currentUserId"> {
+  notifiedAtStart: string[];
   onReload: () => void;
   isReloading: boolean;
 }
 
 function startingFields(
   form: InquiryFormDetails | undefined,
-  texts: Pick<FormFieldsInput, "consentText" | "locale">,
+  starting: Pick<FormFieldsInput, "consentText" | "locale" | "notifiedUserIds">,
 ): FormFieldsInput {
   if (form === undefined) {
     return {
@@ -44,11 +52,13 @@ function startingFields(
       nameField: "optional",
       phoneField: "optional",
       companyField: "optional",
-      ...texts,
+      isConfirmationOn: true,
+      ...starting,
     };
   }
   const { title, introduction, consentText, locale } = form;
   const { nameField, phoneField, companyField } = form;
+  const { isConfirmationOn, notifiedUserIds } = form;
   return {
     title,
     introduction,
@@ -57,11 +67,21 @@ function startingFields(
     nameField,
     phoneField,
     companyField,
+    isConfirmationOn,
+    notifiedUserIds,
   };
 }
 
-function OpenedEditor({ form, onReload, isReloading }: OpenedEditorProps) {
+function OpenedEditor({
+  form,
+  members,
+  notifiedAtStart,
+  onReload,
+  isReloading,
+}: OpenedEditorProps) {
   const t = useTranslations("inquiries");
+  const confirmationId = useId();
+  const confirmationHintId = useId();
   const tc = useTranslations("common");
   const locale = useLocale();
   const router = useRouter();
@@ -72,6 +92,7 @@ function OpenedEditor({ form, onReload, isReloading }: OpenedEditorProps) {
     startingFields(form, {
       consentText: t("consent-start"),
       locale: formLocaleSchema.parse(locale),
+      notifiedUserIds: notifiedAtStart,
     }),
   );
   const [wrong, setWrong] = useState<ReadonlySet<unknown>>(new Set());
@@ -200,6 +221,33 @@ function OpenedEditor({ form, onReload, isReloading }: OpenedEditorProps) {
           ))}
         </div>
       </SectionCard>
+      <SectionCard title={t("section-mails")}>
+        <div className="space-y-6">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Switch
+                id={confirmationId}
+                aria-describedby={confirmationHintId}
+                checked={fields.isConfirmationOn}
+                onCheckedChange={(isConfirmationOn) =>
+                  change({ isConfirmationOn })
+                }
+                readOnly={isBusy}
+              />
+              <Label htmlFor={confirmationId}>{t("field-confirmation")}</Label>
+            </div>
+            <FormHint id={confirmationHintId}>
+              {t("confirmation-hint")}
+            </FormHint>
+          </div>
+          <PeopleField
+            members={members}
+            value={fields.notifiedUserIds}
+            isLocked={isBusy}
+            onChange={(notifiedUserIds) => change({ notifiedUserIds })}
+          />
+        </div>
+      </SectionCard>
       <RecordChangedNotice code={code} onReload={onReload} />
       <BusyButton type="submit" busy={isBusy}>
         {tc("save")}
@@ -209,12 +257,18 @@ function OpenedEditor({ form, onReload, isReloading }: OpenedEditorProps) {
   );
 }
 
-export function FormEditor({ form }: FormEditorProps) {
+export function FormEditor({ form, members, currentUserId }: FormEditorProps) {
   const { record, reload, isReloading } = useReloadedRecord(form);
+  // WHY: in service mode the person who adds a form does not belong to the organization.
+  const notifiedAtStart = members
+    .map(({ value }) => value)
+    .filter((id) => id === currentUserId);
   return (
     <OpenedEditor
       key={record?.version}
       form={record}
+      members={members}
+      notifiedAtStart={notifiedAtStart}
       onReload={reload}
       isReloading={isReloading}
     />

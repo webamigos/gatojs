@@ -1,11 +1,13 @@
 "use server";
 
+import { failure } from "@/shared/lib/commands/command-errors";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { createFormSchema } from "../../contracts/form.schemas";
 import { createFormKey } from "../form-address";
+import { areMembers } from "../members";
 
 const createForm = defineCommand({
   key: "inquiries.create-form",
@@ -23,6 +25,9 @@ const createForm = defineCommand({
     emit,
   ): Promise<OperationResult<{ id: string }>> =>
     prisma.$transaction(async (tx) => {
+      if (!(await areMembers(tx, organizationId, fields.notifiedUserIds))) {
+        return failure("inquiries.owner-not-member");
+      }
       const form = await tx.inquiryForm.create({
         data: { ...fields, organizationId, key: createFormKey() },
         select: { id: true },

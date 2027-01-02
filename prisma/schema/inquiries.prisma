@@ -10,6 +10,7 @@ model InquiryForm {
   phoneField       String    @map("phone_field")
   companyField     String    @map("company_field")
   isConfirmationOn Boolean   @default(true) @map("is_confirmation_on")
+  notifiedUserIds  String[]  @default([]) @map("notified_user_ids") @db.Uuid
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz
   closedAt         DateTime? @map("closed_at") @db.Timestamptz
@@ -22,27 +23,34 @@ model InquiryForm {
 }
 
 model Inquiry {
-  id             String   @id @default(uuid(7)) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  formId         String   @map("form_id") @db.Uuid
-  email          String
-  name           String?
-  phone          String?
-  company        String?
-  message        String
-  consentText    String?  @map("consent_text")
-  status         String   @default("new")
-  statusSince    DateTime @default(now()) @map("status_since") @db.Timestamptz
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id                 String    @id @default(uuid(7)) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  formId             String    @map("form_id") @db.Uuid
+  ownerId            String?   @map("owner_id") @db.Uuid
+  email              String
+  name               String?
+  phone              String?
+  company            String?
+  message            String
+  consentText        String?   @map("consent_text")
+  status             String    @default("new")
+  statusSince        DateTime  @default(now()) @map("status_since") @db.Timestamptz
+  result             String?
+  note               String?
+  confirmationSentAt DateTime? @map("confirmation_sent_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   form         InquiryForm  @relation(fields: [formId], references: [id], onDelete: Cascade)
+  owner        User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
 
   // gato:relations:start
   // gato:relations:end
 
   @@index([organizationId, status, createdAt])
+  @@index([organizationId, email, confirmationSentAt])
   @@index([formId])
+  @@index([ownerId])
   @@map("inquiries")
 }
