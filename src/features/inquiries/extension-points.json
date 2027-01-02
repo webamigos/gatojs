@@ -1,0 +1,48 @@
+{
+  "stability": "experimental",
+  "description": "Public forms for inquiries without an account. A project's own check against spam goes to src/features/inquiries/inquiry-check.ts",
+  "nav": {
+    "inquiries.forms": {
+      "stability": "experimental",
+      "description": "Inquiry forms link in the sidebar"
+    }
+  },
+  "permissions": {
+    "inquiries.manage": {
+      "stability": "experimental",
+      "description": "Add, change, close and open forms, and change their addresses"
+    }
+  },
+  "events": {
+    "inquiries.form-changed": {
+      "stability": "experimental",
+      "description": "A form was added, changed, closed or opened, or got a new address"
+    },
+    "inquiries.received": {
+      "stability": "experimental",
+      "description": "Somebody sent an inquiry, with its id and the id of the form, and without personal data"
+    }
+  },
+  "commands": {
+    "inquiries.create-form": {
+      "stability": "experimental",
+      "description": "Add a public form"
+    },
+    "inquiries.update-form": {
+      "stability": "experimental",
+      "description": "Change a form that nobody changed in the meantime"
+    },
+    "inquiries.change-form-address": {
+      "stability": "experimental",
+      "description": "Give a form a new address, so that the old one stops working"
+    },
+    "inquiries.close-form": {
+      "stability": "experimental",
+      "description": "Close a form, so that nobody can send an inquiry through it"
+    },
+    "inquiries.open-form": {
+      "stability": "experimental",
+      "description": "Open a closed form again"
+    }
+  }
+}

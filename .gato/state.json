@@ -596,6 +596,42 @@
       },
       "files": {}
     },
+    "inquiries": {
+      "version": "0.1.0",
+      "manifest": {
+        "name": "inquiries",
+        "version": "0.1.0",
+        "description": "Inquiries from a public form: a form with its own address for people without an account, with checks against robots",
+        "requires": [],
+        "requiresCore": ">=0.129.3",
+        "files": [
+          "prisma/schema/inquiries.prisma",
+          "src/app/[locale]/(app)/inquiries/**",
+          "src/app/[locale]/(forms)/**",
+          "src/features/inquiries/**"
+        ],
+        "dependencies": {},
+        "devDependencies": {},
+        "env": [],
+        "schemaRelations": [
+          {
+            "model": "Organization",
+            "field": "inquiryForms InquiryForm[]"
+          },
+          {
+            "model": "Organization",
+            "field": "inquiries Inquiry[]"
+          }
+        ],
+        "compose": null,
+        "selfhostCompose": null,
+        "ciSteps": null,
+        "workspaces": [],
+        "scripts": {},
+        "verify": null
+      },
+      "files": {}
+    },
     "jobs": {
       "version": "0.15.17",
       "manifest": {

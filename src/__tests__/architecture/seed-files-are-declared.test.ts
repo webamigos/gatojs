@@ -14,7 +14,7 @@ const readJson = (relative: string) =>
 describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
   "seed files in the repository",
   () => {
-    it("gato/gato.json declares README.md, src/theme.css, the legal config and content, src/gato.config.ts, src/gato.next.ts, src/gato.fonts.ts, src/gato.proxy.ts and .npmrc as seed files", () => {
+    it("gato/gato.json declares README.md, src/theme.css, the legal config and content, src/features/inquiries/inquiry-check.ts, src/gato.config.ts, src/gato.next.ts, src/gato.fonts.ts, src/gato.proxy.ts and .npmrc as seed files", () => {
       expect(readJson("gato/gato.json").seedFiles).toEqual([
         "README.md",
         "src/theme.css",
@@ -24,6 +24,7 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
         "src/features/legal/content/terms.en.tsx",
         "src/features/legal/content/privacy.pl.tsx",
         "src/features/legal/content/privacy.en.tsx",
+        "src/features/inquiries/inquiry-check.ts",
         "src/gato.config.ts",
         "src/gato.next.ts",
         "src/gato.fonts.ts",
@@ -44,7 +45,13 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
       );
     });
 
-    it("every legal seed file exists in the repository", () => {
+    it("gato/modules/inquiries.json owns the check of an inquiry through its glob", () => {
+      expect(readJson("gato/modules/inquiries.json").files).toContain(
+        "src/features/inquiries/**",
+      );
+    });
+
+    it("every seed file of a module exists in the repository", () => {
       for (const seed of [
         "src/features/legal/legal.config.ts",
         "src/features/legal/content/index.ts",
@@ -52,6 +59,7 @@ describe.runIf(fs.existsSync(path.join(repoRoot, "gato/gato.json")))(
         "src/features/legal/content/terms.en.tsx",
         "src/features/legal/content/privacy.pl.tsx",
         "src/features/legal/content/privacy.en.tsx",
+        "src/features/inquiries/inquiry-check.ts",
       ]) {
         expect(fs.existsSync(path.join(repoRoot, seed)), seed).toBe(true);
       }
@@ -171,7 +179,7 @@ describe.runIf(hasGato)(
     const dirs = hasGato ? featureDirsOfModules() : new Map<string, string>();
     const moduleSeeds = seeds.filter((seed) => ownerDir(seed, dirs) !== null);
 
-    it("finds the legal seed files under src/features/legal", () => {
+    it("finds the seed files of legal and of inquiries", () => {
       expect(moduleSeeds).toEqual([
         "src/features/legal/legal.config.ts",
         "src/features/legal/content/index.ts",
@@ -179,6 +187,7 @@ describe.runIf(hasGato)(
         "src/features/legal/content/terms.en.tsx",
         "src/features/legal/content/privacy.pl.tsx",
         "src/features/legal/content/privacy.en.tsx",
+        "src/features/inquiries/inquiry-check.ts",
       ]);
     });
 

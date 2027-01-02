@@ -1,0 +1,36 @@
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { FormsList } from "@/features/inquiries/components/forms-list";
+import { listFormsQuery } from "@/features/inquiries/services/queries/list-forms-query";
+import { Link } from "@/i18n/routing";
+import { PageHeader } from "@/shared/components/page-header";
+import { requirePermission } from "@/shared/lib/auth/require-permission";
+
+interface FormsPageProps {
+  params: Promise<{ locale: string }>;
+}
+
+export default async function FormsPage({ params }: FormsPageProps) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  await requirePermission("inquiries.manage");
+  const [t, forms] = await Promise.all([
+    getTranslations("inquiries"),
+    listFormsQuery(),
+  ]);
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader
+        title={t("forms-title")}
+        description={t("forms-description")}
+        actions={
+          <Link href="/inquiries/forms/new" className={buttonVariants()}>
+            {t("forms-add")}
+          </Link>
+        }
+      />
+      <FormsList forms={forms} />
+    </div>
+  );
+}
