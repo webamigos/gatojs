@@ -5,6 +5,7 @@ export interface PriceStep {
 
 export interface PriceRequest {
   companyId: string | null;
+  mayCompanyBeArchived?: boolean;
   currency: string;
   day: string;
   lines: readonly { variantId: string; quantity: string }[];

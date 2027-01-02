@@ -7,4 +7,5 @@ export {
   requireCompany,
   requireGroup,
   requirePerson,
+  requirePersonOfCompany,
 } from "./services/references";

@@ -1,0 +1,28 @@
+{
+  "name": "quotes",
+  "version": "0.1.0",
+  "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
+  "requires": ["contacts", "catalog", "numbering", "workflows"],
+  "requiresCore": ">=0.129.0",
+  "files": ["prisma/schema/quotes.prisma", "src/app/api/quotes/**", "src/app/[locale]/(app)/quotes/**", "src/features/quotes/**"],
+  "dependencies": {},
+  "devDependencies": {},
+  "env": [],
+  "schemaRelations": [
+    { "model": "Organization", "field": "quotes Quote[]" },
+    { "model": "Organization", "field": "quoteVersions QuoteVersion[]" },
+    { "model": "Organization", "field": "quoteItems QuoteItem[]" },
+    { "model": "Organization", "field": "quoteAnswers QuoteAnswer[]" },
+    { "model": "Organization", "field": "quoteSettings QuoteSettings?" },
+    { "model": "User", "field": "ownedQuotes Quote[]" },
+    { "model": "User", "field": "createdQuoteVersions QuoteVersion[] @relation(\"QuoteVersionCreator\")" },
+    { "model": "User", "field": "submittedQuoteVersions QuoteVersion[] @relation(\"QuoteVersionSubmitter\")" },
+    { "model": "User", "field": "recordedQuoteAnswers QuoteAnswer[] @relation(\"QuoteAnswerRecorder\")" },
+    { "model": "Company", "field": "quotes Quote[]" },
+    { "model": "Person", "field": "quotes Quote[]" },
+    { "model": "ProductVariant", "field": "quoteItems QuoteItem[]" },
+    { "model": "TaxRate", "field": "quoteItems QuoteItem[]" }
+  ],
+  "compose": null,
+  "workspaces": []
+}
