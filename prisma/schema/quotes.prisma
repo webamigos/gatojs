@@ -36,6 +36,7 @@ model QuoteVersion {
   id              String    @id @default(uuid(7)) @db.Uuid
   organizationId  String    @map("organization_id") @db.Uuid
   quoteId         String    @map("quote_id") @db.Uuid
+  quoteNumber     String    @map("quote_number")
   versionNumber   Int       @map("version_number")
   status          String    @default("draft")
   statusSince     DateTime  @default(now()) @map("status_since") @db.Timestamptz

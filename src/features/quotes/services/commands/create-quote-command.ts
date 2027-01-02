@@ -1,12 +1,14 @@
 "use server";
 
 import { nextNumber, withUniqueNumber } from "@/features/numbering/api";
+import { startWorkflow } from "@/features/workflows/api";
 import { defineCommand } from "@/shared/lib/commands/define-command";
 import { runCommand } from "@/shared/lib/commands/run-command";
 import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { createQuoteSchema } from "../../contracts/quote.schemas";
 import { quoteNumbering } from "../../numberings";
+import { quoteWorkflow } from "../../quote-workflow";
 import { draftContent } from "../draft-content";
 import { assertNewParties } from "../quote-parties";
 import { quoteScope } from "../quote-scope";
@@ -51,6 +53,7 @@ const createQuote = defineCommand({
             ...content.version,
             organizationId,
             quoteId: quote.id,
+            quoteNumber: number,
             versionNumber: FIRST_VERSION,
             createdById: userId,
           },
@@ -70,6 +73,7 @@ const createQuote = defineCommand({
           },
           data: { currentVersionId: version.id },
         });
+        await startWorkflow(tx, quoteWorkflow, context, version.id);
         await emit(
           "quotes.created",
           {

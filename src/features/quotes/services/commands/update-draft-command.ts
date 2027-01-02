@@ -11,7 +11,7 @@ import { prisma } from "@/shared/lib/prisma";
 import type { OperationResult } from "@/shared/types/common";
 import { updateDraftSchema } from "../../contracts/quote.schemas";
 import { draftContent } from "../draft-content";
-import { findDraft } from "../find-draft";
+import { findDraft } from "../find-version";
 import { refusal } from "../quote-client";
 import { assertNewParties } from "../quote-parties";
 import { quoteScope } from "../quote-scope";

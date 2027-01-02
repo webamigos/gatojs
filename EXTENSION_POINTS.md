@@ -156,6 +156,7 @@ Subscribe from `subscribers.ts`; subscribers run after the operation succeeded.
 | `quotes.draft-updated` | quotes | experimental | A draft was saved again, without its amounts |  |
 | `quotes.restored` | quotes | experimental | A quote was restored from the archive |  |
 | `quotes.settings-changed` | quotes | experimental | The settings of quotes were changed, with the names of the changed fields |  |
+| `quotes.status-changed` | quotes | experimental | The status of a version changed, with the ids and both statuses |  |
 | `share-links.created` | share-links | experimental | A record got a public address; the command that made the link emits it after the commit. The address is not in the event |  |
 | `share-links.opened` | share-links | experimental | A browser showed the page behind a link; at most once in 30 minutes for one link. Nothing about the visitor is in the event |  |
 | `share-links.revoked` | share-links | experimental | A public address of a record was closed |  |
@@ -233,6 +234,7 @@ Add `before` hooks from `command-hooks.ts`.
 | `organizations.resend-invitation` | organizations | experimental | Resend a pending or expired invitation; emits users.invitation-resent; before hooks run before its role is checked, so also for a person who is then refused |
 | `organizations.update-timezone` | organizations | stable | Change the organization timezone (null = the app default); emits organizations.timezone-changed |
 | `quotes.archive-quote` | quotes | experimental | Archive a quote that waits for nobody |
+| `quotes.change-status` | quotes | experimental | Confirm, submit, approve, return, withdraw or reopen a version |
 | `quotes.create-quote` | quotes | experimental | Make a quote with its first version as a draft |
 | `quotes.restore-quote` | quotes | experimental | Restore a quote from the archive |
 | `quotes.update-draft` | quotes | experimental | Replace a draft that nobody changed in the meantime |
@@ -300,6 +302,7 @@ Check with `can(context, key)` or `requirePermission(key)`; change default roles
 | `organizations.export-members` | organizations | experimental | Download the list of members as a file; needs the module list-export (default: owner, admin) |
 | `organizations.manage-settings` | organizations | stable | Change organization settings such as the timezone (default: owner, admin) |
 | `organizations.view-members` | organizations | experimental | List the members with their names and roles through the tool organizations.list-members (default: owner, admin) |
+| `quotes.approve` | quotes | experimental | Approve a quote that needs it, or return it to its author |
 | `quotes.edit` | quotes | experimental | Write, change and archive quotes |
 | `quotes.manage` | quotes | experimental | Change the settings of quotes |
 | `quotes.view` | quotes | experimental | See quotes |

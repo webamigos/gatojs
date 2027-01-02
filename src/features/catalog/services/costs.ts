@@ -26,7 +26,7 @@ export interface CostAndMinimum {
   minMarginPercent: string | null;
 }
 
-function assertSeesCosts(context: PersonContext): void {
+export function assertSeesCosts(context: PersonContext): void {
   if (!can(context, "catalog.view-costs")) {
     throw refusal("core.denied");
   }
@@ -83,7 +83,8 @@ export async function readProductCosts(
 }
 
 // WHY: no check of catalog.view-costs, because a quote needs the verdict of a person who may not
-// see the cost. Only margin-verdicts.ts calls it, and it never gives a number away.
+// see the cost. Only margin-verdicts.ts calls it: marginVerdicts never gives a number away, and
+// marginFacts checks the permission.
 export async function costsForVerdicts(
   db: CatalogClient,
   context: CatalogContext,

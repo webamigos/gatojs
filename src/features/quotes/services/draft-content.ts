@@ -1,5 +1,6 @@
 import { dayToDateColumn } from "@/shared/lib/timezone";
 import type { QuoteValues } from "../contracts/quote.schemas";
+import { reasonsToApprove } from "./approval-reasons";
 import { priceItems, type PricedItem } from "./price-items";
 import { refusal, type QuoteClient, type QuoteContext } from "./quote-client";
 import { CALCULATION, countItems } from "./quote-totals";
@@ -19,12 +20,20 @@ type CountableItem = Omit<PricedItem, "hasNeedlessPrice"> & {
   unitPrice: string;
 };
 
-function requirePriced(item: PricedItem | null): CountableItem {
+export interface DraftRules {
+  mayCompanyBeArchived: boolean;
+  isPriceOfListTaken?: boolean;
+}
+
+function requirePriced(
+  item: PricedItem | null,
+  { isPriceOfListTaken = false }: DraftRules,
+): CountableItem {
   if (item === null) {
     throw refusal("catalog.variant-not-found");
   }
   const { hasNeedlessPrice, unitPrice, ...facts } = item;
-  if (hasNeedlessPrice) {
+  if (hasNeedlessPrice && !isPriceOfListTaken) {
     throw refusal("core.invalid-input");
   }
   if (unitPrice === null) {
@@ -45,18 +54,23 @@ export async function draftContent(
     terms,
     internalNote,
   }: DraftValues,
-  { mayCompanyBeArchived }: { mayCompanyBeArchived: boolean },
+  rules: DraftRules,
 ) {
   const priced = await priceItems(tx, context, {
     companyId,
-    mayCompanyBeArchived,
+    mayCompanyBeArchived: rules.mayCompanyBeArchived,
     currency,
     items,
   });
-  const countable = priced.map(requirePriced);
+  const countable = priced.map((item) => requirePriced(item, rules));
   const { items: nets, net, tax, gross } = countItems(countable, currency);
+  const counted = countable.map((item, index) => ({
+    ...item,
+    net: nets[index],
+  }));
   return {
     version: {
+      approvalReasons: await reasonsToApprove(tx, context, currency, counted),
       validUntil: dayToDateColumn(validUntil),
       introduction,
       terms,
@@ -66,11 +80,10 @@ export async function draftContent(
       gross,
       calculation: CALCULATION,
     },
-    items: countable.map((item, position) => ({
+    items: counted.map((item, position) => ({
       ...item,
       organizationId: context.organizationId,
       position,
-      net: nets[position],
     })),
   };
 }

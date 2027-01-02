@@ -31,7 +31,7 @@ async function quoteOfVersion(
   return quote.id;
 }
 
-export async function findDraft(
+export async function findVersion(
   tx: QuoteClient,
   context: QuoteContext,
   versionId: string,
@@ -58,7 +58,15 @@ export async function findDraft(
           id: true,
           versionNumber: true,
           status: true,
+          updatedAt: true,
+          validUntil: true,
+          introduction: true,
+          terms: true,
+          internalNote: true,
+          net: true,
+          tax: true,
           gross: true,
+          approvalReasons: true,
           sentAt: true,
         },
       },
@@ -68,16 +76,29 @@ export async function findDraft(
   if (!quote || !version) {
     throw refusal(NOT_FOUND);
   }
-  if (version.status !== "draft") {
-    throw refusal("quotes.not-a-draft");
-  }
   const { versions, ...fields } = quote;
   return {
-    versionNumber: version.versionNumber,
+    ...version,
+    net: version.net.toFixed(),
+    tax: version.tax.toFixed(),
     gross: version.gross.toFixed(),
     quote: {
       ...fields,
       wasSent: versions.some(({ sentAt }) => sentAt !== null),
     },
   };
+}
+
+export type FoundVersion = Awaited<ReturnType<typeof findVersion>>;
+
+export async function findDraft(
+  tx: QuoteClient,
+  context: QuoteContext,
+  versionId: string,
+): Promise<FoundVersion> {
+  const version = await findVersion(tx, context, versionId);
+  if (version.status !== "draft") {
+    throw refusal("quotes.not-a-draft");
+  }
+  return version;
 }

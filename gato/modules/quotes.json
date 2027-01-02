@@ -1,6 +1,6 @@
 {
   "name": "quotes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
   "requires": ["contacts", "catalog", "numbering", "workflows"],
   "requiresCore": ">=0.129.3",
@@ -15,9 +15,18 @@
     { "model": "Organization", "field": "quoteAnswers QuoteAnswer[]" },
     { "model": "Organization", "field": "quoteSettings QuoteSettings?" },
     { "model": "User", "field": "ownedQuotes Quote[]" },
-    { "model": "User", "field": "createdQuoteVersions QuoteVersion[] @relation(\"QuoteVersionCreator\")" },
-    { "model": "User", "field": "submittedQuoteVersions QuoteVersion[] @relation(\"QuoteVersionSubmitter\")" },
-    { "model": "User", "field": "recordedQuoteAnswers QuoteAnswer[] @relation(\"QuoteAnswerRecorder\")" },
+    {
+      "model": "User",
+      "field": "createdQuoteVersions QuoteVersion[] @relation(\"QuoteVersionCreator\")"
+    },
+    {
+      "model": "User",
+      "field": "submittedQuoteVersions QuoteVersion[] @relation(\"QuoteVersionSubmitter\")"
+    },
+    {
+      "model": "User",
+      "field": "recordedQuoteAnswers QuoteAnswer[] @relation(\"QuoteAnswerRecorder\")"
+    },
     { "model": "Company", "field": "quotes Quote[]" },
     { "model": "Person", "field": "quotes Quote[]" },
     { "model": "ProductVariant", "field": "quoteItems QuoteItem[]" },
