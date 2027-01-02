@@ -1,6 +1,6 @@
 # Own fields in the sales modules, and own rules of a quote: plan
 
-Spec: [`2027-01-02-own-fields-and-quote-rules.md`](../specs/2027-01-02-own-fields-and-quote-rules.md), accepted. Base: `main` at `e73796825`. Task mode: strict.
+Spec: [`2027-01-02-own-fields-and-quote-rules.md`](../specs/2027-01-02-own-fields-and-quote-rules.md), accepted. Base: `main` at `be972b191`. Task mode: strict.
 
 Integration branch: none. The modules are `experimental`. Without a file `own-fields.ts` or `quote-rules.ts` in a project, nothing changes on any screen, so each task can go to `main` alone.
 
