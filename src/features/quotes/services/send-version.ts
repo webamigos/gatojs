@@ -23,59 +23,15 @@ export interface SentVersion {
 }
 
 export function isAfterLastDay(validUntil: Date, timezone: string): boolean {
-  return (
-    dateColumnToDay(validUntil) < calendarDayInTimeZone(new Date(), timezone)
-  );
+  throw new Error("not implemented");
 }
 
-async function supersedeOthers(
-  tx: QuoteClient,
-  context: OrgContext,
-  { id: sentId, quote }: FoundVersion,
-): Promise<SupersededVersion[]> {
-  const superseded: SupersededVersion[] = [];
-  for (const { id, versionNumber, status } of quote.versions) {
-    if (id !== sentId && isReplaced(status)) {
-      const change = await applyTransition(tx, quoteWorkflow, context, {
-        recordId: id,
-        transition: "supersede",
-        from: status,
-      });
-      superseded.push({ versionNumber, change });
-    }
-  }
-  return superseded;
-}
+
 
 export async function sendVersion(
   tx: QuoteClient,
   context: OrgContext,
   { versionId, version }: { versionId: string; version: string },
 ): Promise<SentVersion> {
-  const found = await findVersion(tx, context, versionId);
-  if (found.status !== "approved") {
-    throw refusal("workflows.status-changed");
-  }
-  if (found.quote.versions.some(({ status }) => status === "accepted")) {
-    throw refusal("quotes.already-accepted");
-  }
-  if (recordVersion(found.updatedAt) !== version) {
-    throw refusal("core.record-changed");
-  }
-  if (isAfterLastDay(found.validUntil, context.timezone)) {
-    throw refusal("quotes.validity-ended");
-  }
-  const buyer = await buyerOf(tx, context, found.quote);
-  const change = await applyTransition(tx, quoteWorkflow, context, {
-    recordId: versionId,
-    transition: "send",
-    from: "approved",
-  });
-  await tx.quoteVersion.updateMany({
-    where: { id: versionId, organizationId: context.organizationId },
-    data: { buyer, sentAt: new Date() },
-  });
-  const superseded = await supersedeOthers(tx, context, found);
-  const link = await createQuoteLink(tx, context, found);
-  return { found, change, superseded, link };
+  throw new Error("not implemented");
 }

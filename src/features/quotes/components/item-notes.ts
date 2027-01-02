@@ -7,24 +7,5 @@ export function itemNotes(
   { isAvailable, before }: Pick<QuoteItemView, "isAvailable" | "before">,
   { currency, locale }: { currency: string; locale: string },
 ): string[] {
-  const notes = isAvailable ? [] : [t("item-not-available")];
-  if (before === null) {
-    return notes;
-  }
-  const { versionNumber: version, name, unitPrice, taxRateName } = before;
-  return [
-    ...notes,
-    ...(unitPrice === null
-      ? []
-      : [
-          t("item-price-before", {
-            version,
-            price: formatMoney(unitPrice, currency, locale),
-          }),
-        ]),
-    ...(name === null ? [] : [t("item-name-before", { version, name })]),
-    ...(taxRateName === null
-      ? []
-      : [t("item-tax-before", { version, rate: taxRateName })]),
-  ];
+  throw new Error("not implemented");
 }
