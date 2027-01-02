@@ -112,6 +112,8 @@ describe("a right inquiry", () => {
         consentText: CONSENT,
         status: "new",
         ownerId: null,
+        companyId: null,
+        personId: null,
         result: null,
         note: null,
         confirmationSentAt: expect.any(Date),
