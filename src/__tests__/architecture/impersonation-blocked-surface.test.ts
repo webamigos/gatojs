@@ -203,9 +203,9 @@ const UNFLAGGED_COMMANDS = new Map([
   ],
   [
     "contacts.update-person",
-      "business data of the organization, not account control",
-    ],
-    [
+    "business data of the organization, not account control",
+  ],
+  [
     "share-links.revoke",
     "business data of the organization, not account control",
   ],
