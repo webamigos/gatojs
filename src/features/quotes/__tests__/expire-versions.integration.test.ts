@@ -275,6 +275,28 @@ describe("the daily job about the last valid day", () => {
     expect(await historyOf(quote.versionId)).toEqual([EXPIRE]);
   });
 
+  it("started by hand in service mode is still the work of the system everywhere", async () => {
+    const quote = await seedOverdue("2027-02-10");
+
+    await runExpiry(world.orgA, {
+      actorUserId: world.olga.id,
+      serviceMode: true,
+    });
+
+    const ofSystem = expect.objectContaining({
+      actorUserId: null,
+      serviceMode: false,
+    });
+    expect(received).toEqual([ofSystem, ofSystem]);
+    expect(audits).toEqual([ofSystem]);
+    expect(
+      await prisma.statusChange.findMany({
+        where: { organizationId: world.orgA, recordId: quote.versionId },
+        select: { actorUserId: true, serviceMode: true },
+      }),
+    ).toEqual([{ actorUserId: null, serviceMode: false }]);
+  });
+
   it("is the work of the job that the module declares", async () => {
     const quote = await seedOverdue("2027-02-10");
 

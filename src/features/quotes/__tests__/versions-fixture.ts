@@ -1,3 +1,4 @@
+import type { OrganizationJobContext } from "@/shared/lib/jobs";
 import { runInJobScope } from "@/shared/lib/jobs/job-scope";
 import { createTestJobContext } from "@/shared/lib/jobs/testing";
 import { prisma } from "@/shared/lib/prisma";
@@ -147,22 +148,24 @@ export async function setTimezone(
   });
 }
 
-interface JobRun {
-  timezone?: string;
-  actorUserId?: string | null;
-}
+type JobRun = Partial<
+  Pick<
+    OrganizationJobContext,
+    "timezone" | "actorUserId" | "serviceMode" | "signal" | "log"
+  >
+>;
 
 function contextOf(
   organizationId: string,
-  { timezone = "Europe/Warsaw", actorUserId = null }: JobRun,
+  { timezone = "Europe/Warsaw", ...changes }: JobRun,
 ) {
   return {
     ...createTestJobContext({
       organizationId,
-      actorUserId,
       timezone,
       enqueuedAt: new Date(),
     }),
+    ...changes,
     organizationId,
   };
 }
@@ -230,14 +233,17 @@ export async function seedManySent(
   return rows.map(({ versionId }) => versionId);
 }
 
-export async function refuseChangesOf(versionId: string): Promise<void> {
+export async function refuseChangesOf(
+  versionId: string,
+  comparison: "=" | "<=" = "=",
+): Promise<void> {
   await prisma.$executeRawUnsafe(
     `CREATE OR REPLACE FUNCTION refuse_quotes_write() RETURNS trigger LANGUAGE plpgsql AS
      $$ BEGIN RAISE EXCEPTION 'Northwind and Anna Nowak refuse this write'; END $$`,
   );
   await prisma.$executeRawUnsafe(
     `CREATE TRIGGER refuse_quotes_write BEFORE UPDATE ON quote_versions
-     FOR EACH ROW WHEN (OLD.id = '${versionId}'::uuid)
+     FOR EACH ROW WHEN (OLD.id ${comparison} '${versionId}'::uuid)
      EXECUTE FUNCTION refuse_quotes_write()`,
   );
 }

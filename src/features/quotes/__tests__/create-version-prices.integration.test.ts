@@ -364,4 +364,27 @@ describe("an item typed by hand in a new version", () => {
       gross: "164.95",
     });
   });
+
+  it("has the tax of today, next to one whose rate was archived", async () => {
+    const { exempt } = world.own;
+    const quote = await seedSentWith([
+      typedBefore(world),
+      typedBefore(world, {
+        name: "Assembly",
+        taxRateId: exempt,
+        taxRateName: "Exempt",
+        taxPercent: "0",
+      }),
+    ]);
+    await changeTaxRate(world.inA.reduced, { name: "Lower", percent: "5" });
+    await changeTaxRate(exempt, { percent: "99", archivedAt: SAVED_AT });
+
+    const { version, items } = await newVersionOf(quote);
+
+    expect(items).toMatchObject([
+      { name: "Delivery", taxRateName: "Lower", taxPercent: "5" },
+      { name: "Assembly", taxRateName: "Exempt", taxPercent: "0" },
+    ]);
+    expect(version).toMatchObject({ net: "100", tax: "2.5", gross: "102.5" });
+  });
 });

@@ -147,6 +147,32 @@ describe("a quote with three versions", () => {
     });
   });
 
+  it("shows the asked one also when the database reads the one before it first", async () => {
+    const first = await seedSent(world, {
+      id: "01a27925-0900-7000-9000-000000000001",
+      status: "rejected",
+    });
+    await seedNext(world, first, 2, "sent", {
+      id: "01a27925-0900-7000-9000-000000000002",
+      gross: "220.5",
+      validUntil: "2027-04-02",
+      terms: "Paid in 7 days",
+    });
+
+    for (const number of [undefined, 2]) {
+      expect(await getQuoteQuery(first.id, number)).toMatchObject({
+        current: {
+          id: "01a27925-0900-7000-9000-000000000002",
+          versionNumber: 2,
+          status: "sent",
+          gross: "220.5",
+          validUntil: "2027-04-02",
+          terms: "Paid in 7 days",
+        },
+      });
+    }
+  });
+
   it("has nothing for a number that does not exist", async () => {
     const { id } = await seedThree();
     await signInAs(world.hanna, world.orgA);

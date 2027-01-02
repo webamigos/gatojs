@@ -26,7 +26,9 @@ vi.mock(
   async () => (await import("./next-fixture")).routingWithLinks,
 );
 
+import { moduleSubscribers } from "@/server-registry.generated";
 import { JobFailure } from "@/shared/lib/jobs";
+import { logger } from "@/shared/lib/logger";
 import { prisma } from "@/shared/lib/prisma";
 import { captureLogs, type LogCapture } from "@/test/logs";
 import {
@@ -54,7 +56,20 @@ import {
 
 let world: ApprovalWorld;
 
-beforeAll(recordQuoteTraces);
+let onExpired = () => {};
+
+beforeAll(() => {
+  recordQuoteTraces();
+  (moduleSubscribers as unknown as object[]).push({
+    module: "quotes",
+    value: {
+      "quotes.expired": {
+        id: "quotes.stop-after-expired",
+        run: async () => onExpired(),
+      },
+    },
+  });
+});
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
@@ -63,6 +78,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  onExpired = () => {};
   vi.useRealTimers();
 });
 
@@ -141,6 +157,59 @@ describe("many overdue versions", () => {
     },
     LONG_RUN_MS,
   );
+});
+
+describe("a full page of versions that cannot expire", () => {
+  it(
+    "does not stop the next ones, and each is tried once",
+    async () => {
+      const ids = await seedManySent(world, 102);
+      vi.setSystemTime(MIDNIGHT);
+      await refuseChangesOf("01a27925-0900-7000-9000-000000000099", "<=");
+      const stop = new AbortController();
+      const failed: unknown[] = [];
+      const log = {
+        ...logger,
+        error: (_message: string, fields?: Record<string, unknown>) => {
+          failed.push(fields?.versionId);
+          // WHY: a job that reads the same page for ever must fail here, not hang.
+          if (failed.length > 100) {
+            stop.abort();
+          }
+        },
+      };
+
+      const failure = await failureOf(
+        runExpiry(world.orgA, { log, signal: stop.signal }),
+      );
+
+      expect(failed).toEqual(ids.slice(0, 100));
+      expect(failure).toBeInstanceOf(JobFailure);
+      expect(await countIn("expired")).toBe(2);
+      expect(await countIn("sent")).toBe(100);
+    },
+    LONG_RUN_MS,
+  );
+});
+
+describe("a job that is told to stop", () => {
+  it("ends before the next version, and the rest stays sent", async () => {
+    const ids = await seedManySent(world, 3);
+    vi.setSystemTime(MIDNIGHT);
+    const stop = new AbortController();
+    onExpired = () => stop.abort(new Error("The worker stops"));
+
+    const failure = await failureOf(
+      runExpiry(world.orgA, { signal: stop.signal }),
+    );
+
+    expect(failure).toMatchObject({ message: "The worker stops" });
+    expect(
+      await Promise.all(
+        ids.map(async (id) => (await storedVersion(id)).status),
+      ),
+    ).toEqual(["expired", "sent", "sent"]);
+  });
 });
 
 describe("a version that cannot be changed", () => {

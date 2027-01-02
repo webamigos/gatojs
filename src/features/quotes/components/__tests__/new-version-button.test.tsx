@@ -27,6 +27,7 @@ import {
   ORGANIZATION_ID,
   prepareBrowser,
   QUOTE_ID,
+  refresh,
   resetQuotesUi,
   toast,
   type AppOptions,
@@ -76,6 +77,15 @@ describe("the button for a new version", () => {
       expect(toast.error).not.toHaveBeenCalled();
     },
   );
+
+  it("reads the quote again after a new version, so the page is not the old one", async () => {
+    const user = openButton();
+    expect(refresh).not.toHaveBeenCalled();
+
+    await user.click(button(MAKE));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+  });
 
   it("does not make two on a double click", async () => {
     const answer = answerLater(commands.createVersion);

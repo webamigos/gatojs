@@ -28,6 +28,7 @@ vi.mock(
 
 import { runWhileUncommitted } from "@/features/contacts/__tests__/people-fixture";
 import { prisma } from "@/shared/lib/prisma";
+import { DomainError } from "@/shared/utils/error-handling";
 import { createVersionCommand } from "../services/commands/create-version-command";
 import { lockQuote } from "../services/quote-client";
 import { ALREADY_ACCEPTED } from "./answer-fixture";
@@ -41,6 +42,7 @@ import {
 } from "./approval-fixture";
 import {
   allowQuoteWrites,
+  COMPANY_NOT_FOUND,
   forgetQuoteTraces,
   INVALID_INPUT,
   NOT_FOUND,
@@ -52,6 +54,7 @@ import {
   SAVE_FAILED,
   SAVED_AT,
   signInAs,
+  storedQuote,
   storedVersions,
   UNKNOWN_ID,
 } from "./quotes-fixture";
@@ -227,4 +230,58 @@ describe("a part of the new version that the database refuses", () => {
 
     expect(await makeVersion(quote)).toEqual(madeVersion(2));
   });
+});
+
+// WHY: an error of the database itself ends the transaction, so the next query would fail anyway.
+// Only a failure outside the database shows that the command does not take it for a missing person.
+function failTheCheckOfThePerson(failure: Error) {
+  const transaction = prisma.$transaction.bind(prisma) as (
+    run: (tx: object) => Promise<unknown>,
+  ) => Promise<unknown>;
+  const withFailure = (run: (tx: object) => Promise<unknown>) =>
+    transaction((tx) =>
+      run(
+        new Proxy(tx, {
+          get: (client, key) =>
+            key === "companyPerson"
+              ? { findFirst: () => Promise.reject(failure) }
+              : Reflect.get(client, key),
+        }),
+      ),
+    );
+  return vi
+    .spyOn(prisma, "$transaction")
+    .mockImplementation(withFailure as never);
+}
+
+describe("a check of the recipient that fails", () => {
+  it.each([
+    ["a lost connection", new Error("Connection lost"), SAVE_FAILED],
+    [
+      "a foreign error with the code of a missing person",
+      Object.assign(new Error("Gone"), { code: "contacts.person-not-found" }),
+      SAVE_FAILED,
+    ],
+    [
+      "a refusal about something else",
+      new DomainError("No company", { code: "contacts.company-not-found" }),
+      COMPANY_NOT_FOUND,
+    ],
+  ])(
+    "makes no version and keeps the person: %s",
+    async (_name, failure, refusal) => {
+      const quote = await seedSent(world);
+      const broken = failTheCheckOfThePerson(failure);
+      try {
+        await expectNothingMoves(() => makeVersion(quote), refusal);
+      } finally {
+        broken.mockRestore();
+      }
+
+      expect(await storedQuote(quote.id)).toMatchObject({
+        personId: world.own.anna,
+      });
+      expect(await makeVersion(quote)).toEqual(madeVersion(2));
+    },
+  );
 });
