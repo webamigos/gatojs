@@ -80,7 +80,7 @@ The server decides, on every display, before it loads the component:
 
 A widget that fails is not in the page, not in the picker and not in the data sent to the browser. A saved layout keeps its place, so it returns when the permission returns. A layout never grants access: pinning a widget for a role without the permission shows nothing to that role, and the settings screen says so.
 
-The permission decides about the widget, not about rows. The query of the widget still filters by organization and uses the data scope, so two people can see different numbers in one widget. This is the second lock: a widget whose query forgets to check is still closed by the first one.
+The permission decides about the widget, not about rows. The query of the widget must filter by organization and use the data scope itself, as every query, so two people can see different numbers in one widget. A widget whose query skips that shows too much to everyone who has the permission.
 
 ### D4. Which settings can a widget have?
 
@@ -111,7 +111,7 @@ The first one that exists:
 2. the default of their role;
 3. the default of the organization;
 4. `dashboard.defaultWidgets` in `src/gato.config.ts`;
-5. all widgets they may see, in the order of their priority.
+5. the widgets they may see, in the order of their priority, at most 24. The rest waits in "Add widget".
 
 Pinned widgets of the default come first also in an own layout; a person can change their settings only when the pin allows it, and cannot remove them.
 
@@ -156,7 +156,9 @@ Each widget loads separately. Heavy numbers use the cache from `docs/specs/2027-
 
 ### D11. What about `dashboard.sections`?
 
-It stays and works as today, under the widgets. It is for content that a person must not remove, such as a notice. The documentation recommends a widget for everything else. The follow-ups card of `contacts` becomes a widget.
+It stays and works as today, under the widgets. It is for content that a person must not remove, such as a notice. The documentation recommends a widget for everything else. The follow-ups card of `contacts` becomes a widget in phase 1, before anyone can save a layout, so nobody loses it.
+
+Later a project or a module can turn a section into a widget too. The widget then names the section, `replaces: "<id of the section>"`, and is shown at the end of saved layouts that are older than the change, until the person removes it.
 
 Removing the slot would break a point marked `stable`, for no gain.
 
@@ -171,10 +173,10 @@ User-visible messages are i18n keys with text in `pl` and `en`.
 
 ## Phases
 
-1. `defineWidget`, the generator, the check of access, display with the states from D10, defaults from `src/gato.config.ts`. Useful without any table.
+1. `defineWidget`, the generator, the check of access, display with the states from D10, defaults from `src/gato.config.ts`. The follow-ups widget. Useful without any table.
 2. Own layout: table, editing mode, settings of a widget.
 3. Defaults of the organization and roles, pinning.
-4. First widgets: follow-ups and quotes waiting for an answer, one chart. `gato new widget`, dev console, documentation, an example.
+4. More widgets: quotes waiting for an answer, one chart. `gato new widget`, dev console, documentation, an example.
 
 Every phase has tests for: another organization, a person without the permission, a permission taken away after the layout was saved, a module turned off.
 
