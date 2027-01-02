@@ -96,7 +96,7 @@ export const signupFieldDefinitions = enabledModuleEntries([{ module: "legal", v
 export const signupHandlers = enabledModuleEntries([{ module: "legal", value: legalSignupHandler }], gatoConfig);
 export const moduleWorkflows = enabledModuleEntries([{ module: "quotes", value: { load: () => import("@/features/quotes/workflows") } }], gatoConfig);
 export const moduleFlags: never[] = [];
-export const moduleShareTargets: never[] = [];
+export const moduleShareTargets = enabledModuleEntries([{ module: "quotes", value: { load: () => import("@/features/quotes/share-targets") } }], gatoConfig);
 export type MessageLoader = { key: string; load: () => Promise<Record<string, unknown>> };
 export const coreMessages: Record<MessageLocale, () => Promise<Record<string, unknown>>> = {
   pl: () => import("@/app/messages/pl.json").then((m) => m.default),

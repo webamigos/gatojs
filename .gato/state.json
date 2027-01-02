@@ -919,22 +919,24 @@
       "files": {}
     },
     "quotes": {
-      "version": "0.2.0",
+      "version": "0.3.0",
       "manifest": {
         "name": "quotes",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "description": "Quotes for companies with versions, items from the catalog, discounts and sums counted by the server",
         "requires": [
           "contacts",
           "catalog",
           "numbering",
-          "workflows"
+          "workflows",
+          "share-links"
         ],
         "requiresCore": ">=0.129.3",
         "files": [
           "prisma/schema/quotes.prisma",
           "src/app/api/quotes/**",
           "src/app/[locale]/(app)/quotes/**",
+          "src/app/[locale]/(shared)/shared/quotes/**",
           "src/features/quotes/**"
         ],
         "dependencies": {},

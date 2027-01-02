@@ -94,5 +94,11 @@ export const quoteWorkflow = defineWorkflow({
       permission: "quotes.edit",
       labelKey: "transition-reopen",
     },
+    send: {
+      from: ["approved"],
+      to: "sent",
+      permission: "quotes.send",
+      labelKey: "transition-send",
+    },
   },
 });
