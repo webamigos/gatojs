@@ -11,7 +11,10 @@ import {
 vi.mock("@/gato.config", async () => ({
   default: {
     security: { requestTenantGuard: "error" },
-    modules: { jobs: { enabled: false }, webhooks: { enabled: false } },
+    modules: (await import("./installed-modules")).disabledIfInstalled(
+      "jobs",
+      "webhooks",
+    ),
     organizationRoles: (await import("./approval-roles-fixture"))
       .APPROVAL_ROLES,
   },
