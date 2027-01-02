@@ -367,6 +367,7 @@ export function storedQuotes(organizationId?: string) {
     items: await prisma.quoteItem.findMany({ where, orderBy }),
     answers: await prisma.quoteAnswer.findMany({ where, orderBy }),
     settings: await prisma.quoteSettings.findMany({ where, orderBy }),
+    links: await prisma.shareLink.findMany({ where, orderBy }),
   }));
 }
 
@@ -389,9 +390,9 @@ export async function archiveCompany(id: string): Promise<void> {
 export const audits: AuditEvent[] = [];
 export const received: AnyDomainEvent[] = [];
 
-function recorderOf(event: string) {
+function recorderOf(event: string, module = "quotes") {
   return {
-    id: `quotes.record-${event}`,
+    id: `${module}.record-${event}`,
     run: async (sent: AnyDomainEvent) => {
       received.push(sent);
     },
@@ -408,9 +409,17 @@ export function recordQuoteTraces(): void {
       "quotes.created": recorderOf("created"),
       "quotes.draft-updated": recorderOf("draft-updated"),
       "quotes.status-changed": recorderOf("status-changed"),
+      "quotes.sent": recorderOf("sent"),
       "quotes.archived": recorderOf("archived"),
       "quotes.restored": recorderOf("restored"),
       "quotes.settings-changed": recorderOf("settings-changed"),
+    },
+  });
+  (moduleSubscribers as unknown as object[]).push({
+    module: "share-links",
+    value: {
+      "share-links.created": recorderOf("created", "share-links"),
+      "share-links.revoked": recorderOf("revoked", "share-links"),
     },
   });
 }
@@ -425,7 +434,12 @@ export function sentEvents(): { name: string; payload: unknown }[] {
 }
 
 type QuoteTable =
-  "quotes" | "quote_versions" | "quote_items" | "quote_settings";
+  | "quotes"
+  | "quote_versions"
+  | "quote_items"
+  | "quote_settings"
+  | "share_links"
+  | "status_changes";
 
 export async function refuseQuoteWrites(
   tables: readonly QuoteTable[] = [
@@ -433,6 +447,7 @@ export async function refuseQuoteWrites(
     "quote_versions",
     "quote_items",
     "quote_settings",
+    "share_links",
   ],
 ): Promise<void> {
   await prisma.$executeRawUnsafe(

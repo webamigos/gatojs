@@ -273,6 +273,15 @@ const UNFLAGGED_COMMANDS = new Map([
     "catalog.set-costs",
     "business data of the organization, not account control",
   ],
+  ["quotes.close-links", "business data; it only takes access away"],
+  [
+    "quotes.create-link",
+    "business data; the event names the person who made the link",
+  ],
+  [
+    "quotes.send",
+    "business data; the approval before it is blocked by the engine of workflows",
+  ],
   [
     "quotes.change-status",
     "business data; approving a version is blocked by the engine of workflows",

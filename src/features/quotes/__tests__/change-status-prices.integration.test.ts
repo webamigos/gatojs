@@ -51,6 +51,7 @@ import {
 import {
   allowQuoteWrites,
   archiveCompany,
+  audits,
   forgetQuoteTraces,
   NOW,
   RECORD_CHANGED,
@@ -417,5 +418,48 @@ describe("a rule that changed after the draft was saved", () => {
       status: "approved",
       approvalReasons: ["discount"],
     });
+  });
+});
+
+describe("the log of a draft counted again", () => {
+  it.each([
+    ["confirm", "110.7", "121.77"],
+    ["submit", "110.69", "121.76"],
+  ] as const)(
+    "has one entry with both amounts when %s finds new prices",
+    async (transition, before, after) => {
+      const quote = await seedDraft(
+        world,
+        transition === "confirm" ? withinTheLimit(world) : aboveTheLimit(world),
+      );
+      await setListPrice(world.goods.x, "110");
+
+      expect(await change(quote, transition)).toEqual(PRICES_CHANGED);
+
+      expect(audits).toEqual([
+        expect.objectContaining({
+          organizationId: world.orgA,
+          actorUserId: world.marek.id,
+          action: "quotes.draft-updated",
+          entityType: "quotes.quote",
+          entityId: quote.id,
+          oldData: { gross: before },
+          newData: { gross: after },
+        }),
+      ]);
+    },
+  );
+
+  it("has no such entry when the amounts are the same", async () => {
+    const clean = await seedDraft(world, withinTheLimit(world));
+    const large = await seedDraft(world, aboveTheLimit(world), {}, "Q/2/2027");
+
+    expect(await change(large, "confirm")).toEqual(APPROVAL_NEEDED);
+    expect(audits).toEqual([]);
+
+    expect(await change(clean, "confirm")).toMatchObject({ success: true });
+    expect(audits.map(({ action }) => action)).toEqual([
+      "workflow.status_changed",
+    ]);
   });
 });

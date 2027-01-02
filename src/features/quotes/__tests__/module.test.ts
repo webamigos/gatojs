@@ -7,6 +7,7 @@ import { quoteArchive } from "../archives";
 import { events } from "../events";
 import quotesModule from "../module";
 import { quoteNumbering } from "../numberings";
+import { shareTargets } from "../share-targets";
 
 type Messages = Record<string, string | Record<string, string>>;
 
@@ -28,13 +29,14 @@ function textsOf(messages: Messages): [string, string][] {
 }
 
 describe("the quotes module", () => {
-  it("is registered once and uses four modules", () => {
+  it("is registered once and uses five modules", () => {
     expect(modules.filter(({ key }) => key === "quotes")).toHaveLength(1);
     expect(quotesModule.requires).toEqual([
       "contacts",
       "catalog",
       "numbering",
       "workflows",
+      "share-links",
     ]);
   });
 
@@ -54,7 +56,7 @@ describe("the quotes module", () => {
     });
   });
 
-  it("lets a member write quotes, and not approve them or change the settings", () => {
+  it("lets a member write and send quotes, and not approve them or change the settings", () => {
     expect(quotesModule.permissions).toEqual({
       "quotes.view": {
         defaultRoles: ["owner", "admin", "member"],
@@ -63,6 +65,10 @@ describe("the quotes module", () => {
       "quotes.edit": {
         defaultRoles: ["owner", "admin", "member"],
         labelKey: "permission-edit",
+      },
+      "quotes.send": {
+        defaultRoles: ["owner", "admin", "member"],
+        labelKey: "permission-send",
       },
       "quotes.approve": {
         defaultRoles: ["owner", "admin"],
@@ -80,6 +86,9 @@ describe("the quotes module", () => {
       "quotes.create-quote",
       "quotes.update-draft",
       "quotes.change-status",
+      "quotes.send",
+      "quotes.create-link",
+      "quotes.close-links",
       "quotes.archive-quote",
       "quotes.restore-quote",
       "quotes.update-settings",
@@ -99,6 +108,7 @@ describe("the quotes module", () => {
       "quotes.created",
       "quotes.draft-updated",
       "quotes.restored",
+      "quotes.sent",
       "quotes.settings-changed",
       "quotes.status-changed",
     ]);
@@ -114,6 +124,19 @@ describe("the quotes module", () => {
   });
 });
 
+describe("a link to a quote", () => {
+  it("needs the right to send quotes and leads to the page of the customer", () => {
+    expect(shareTargets).toHaveLength(1);
+    const [target] = shareTargets;
+    expect(target).toMatchObject({
+      key: "quotes.version",
+      label: { en: "Quote", pl: "Oferta" },
+      permission: "quotes.send",
+    });
+    expect(target?.path("abc")).toBe("/shared/quotes/abc");
+  });
+});
+
 describe("the events of quotes", () => {
   const secrets = {
     companyName: "Northwind",
@@ -125,6 +148,8 @@ describe("the events of quotes", () => {
     maxDiscountPercent: "10",
     reason: "SECRET-REASON",
     cost: "50",
+    url: "https://app.example.com/shared/quotes/SECRET-TOKEN",
+    buyer: { name: "Northwind" },
     marginPercent: "19.39",
   };
   const version = {
@@ -137,6 +162,7 @@ describe("the events of quotes", () => {
   it.each([
     ["quotes.created", version],
     ["quotes.draft-updated", version],
+    ["quotes.sent", version],
     [
       "quotes.status-changed",
       {
@@ -176,6 +202,11 @@ describe("the texts of quotes", () => {
       {
         "quotes-empty": "No quotes yet. Make the first one.",
         "item-no-list-price": "The product has no price on any list.",
+        "customer-accepted-on": "This quote was accepted on {date}.",
+        "customer-outdated": "This quote is outdated. Ask for the new version.",
+        "customer-expired":
+          "This quote was valid until {date}. Ask for a new one.",
+        "customer-rejected": "You rejected this quote.",
         errors: {
           "not-a-draft": "This version can no longer be changed",
           "amount-too-large":
@@ -186,6 +217,9 @@ describe("the texts of quotes", () => {
           "not-author": "Only the author of the quote can do this",
           "prices-changed":
             "Prices have changed since you saved. Check the amounts",
+          "validity-ended":
+            "The last valid day has passed. Change the day first",
+          "not-sent": "This version was not sent",
         },
       },
     ],
@@ -194,6 +228,11 @@ describe("the texts of quotes", () => {
       {
         "quotes-empty": "Nie ma jeszcze ofert. Przygotuj pierwszą.",
         "item-no-list-price": "Produkt nie ma ceny w żadnym cenniku.",
+        "customer-accepted-on": "Oferta została zaakceptowana {date}.",
+        "customer-outdated":
+          "Ta oferta jest nieaktualna. Poproś o nową wersję.",
+        "customer-expired": "Oferta była ważna do {date}. Poproś o nową.",
+        "customer-rejected": "Oferta została odrzucona.",
         errors: {
           "not-a-draft": "Tej wersji nie można już zmienić",
           "amount-too-large": "Kwota jest za duża. Sprawdź cenę i ilość",
