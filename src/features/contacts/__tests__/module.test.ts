@@ -46,6 +46,13 @@ describe("the contacts module", () => {
           labelKey: "nav-people",
           permission: "contacts.view",
         },
+        {
+          id: "contacts.follow-ups",
+          href: "/contacts/follow-ups",
+          labelKey: "nav-follow-ups",
+          order: 22,
+          permission: "contacts.view",
+        },
       ],
     });
   });
@@ -309,6 +316,7 @@ describe("the texts of contacts", () => {
         "companies-empty": "No companies yet. Add the first one.",
         "companies-none-found": "No company matches the search.",
         "person-removed": "Removed person",
+        "nav-follow-ups": "Follow-ups",
         "history-empty":
           "No contact yet. Write down the first call or meeting.",
         errors: {
@@ -337,6 +345,7 @@ describe("the texts of contacts", () => {
         "companies-empty": "Nie ma jeszcze firm. Dodaj pierwszą.",
         "companies-none-found": "Żadna firma nie pasuje do wyszukiwania.",
         "person-removed": "Osoba usunięta",
+        "nav-follow-ups": "Powroty",
         "history-empty":
           "Brak kontaktów. Zapisz pierwszą rozmowę lub spotkanie.",
         errors: {

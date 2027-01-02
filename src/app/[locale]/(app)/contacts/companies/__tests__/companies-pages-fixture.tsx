@@ -15,7 +15,9 @@ import type {
 import type { EntryPage } from "@/features/contacts/contracts/entry.types";
 import type {
   FollowUpChoices,
+  FollowUpCounts,
   FollowUpReasonRow,
+  FollowUpRow,
   FollowUpView,
 } from "@/features/contacts/contracts/follow-up.types";
 import type { GroupRow } from "@/features/contacts/contracts/group.types";
@@ -128,6 +130,9 @@ export const queries = {
   people: vi.fn<(input: unknown) => Promise<PaginatedResult<PersonRow>>>(),
   entries: vi.fn<(input: unknown) => Promise<EntryPage>>(),
   followUps: vi.fn<(input: unknown) => Promise<FollowUpView[]>>(),
+  followUpList:
+    vi.fn<(input: unknown) => Promise<PaginatedResult<FollowUpRow>>>(),
+  followUpCounts: vi.fn<(input: unknown) => Promise<FollowUpCounts>>(),
   followUpChoices: vi.fn<() => Promise<FollowUpChoices>>(),
   reasons: vi.fn<() => Promise<FollowUpReasonRow[]>>(),
   person: vi.fn<(id: string) => Promise<PersonDetails | null>>(),

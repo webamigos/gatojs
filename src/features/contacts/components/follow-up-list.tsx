@@ -160,10 +160,11 @@ function Row({ followUp, canEdit, onDone }: RowProps) {
           ))}
           {phone !== null && <Phone phone={phone} />}
         </div>
-        <p className="text-sm wrap-anywhere text-muted-foreground">
-          {[reason?.name, assignee?.name ?? t("follow-up-nobody")]
-            .filter(Boolean)
-            .join(", ")}
+        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          {reason && <span className="wrap-anywhere">{reason.name}</span>}
+          <span className="wrap-anywhere">
+            {assignee?.name ?? t("follow-up-nobody")}
+          </span>
         </p>
         {note !== null && (
           <p className="text-sm wrap-anywhere whitespace-pre-line">{note}</p>
