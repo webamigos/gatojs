@@ -166,6 +166,7 @@ import {
   COMPANY_ID,
   prepareBrowser,
   resetContactsUi,
+  shownLines,
   type Locale,
 } from "@/features/contacts/components/__tests__/contacts-ui-fixture";
 import type { PersonDetails } from "@/features/contacts/contracts/person.types";
@@ -268,13 +269,18 @@ describe("/contacts/people/<id>", () => {
       ACTIVE,
       [
         "Archive: Anna Zielińska",
+        "Show the list",
         "Save",
         "Add a follow-up",
         "Add an entry",
         "Remove for good",
       ],
     ],
-    ["assistant", ACTIVE, ["Save", "Add a follow-up", "Add an entry"]],
+    [
+      "assistant",
+      ACTIVE,
+      ["Show the list", "Save", "Add a follow-up", "Add an entry"],
+    ],
     ["archivist", ACTIVE, ["Archive: Anna Zielińska"]],
     ["eraser", ACTIVE, ["Remove for good"]],
     ["reader", ACTIVE, []],
@@ -296,8 +302,8 @@ describe("/contacts/people/<id>", () => {
   );
 
   it.each([
-    ["owner", ACTIVE, 4],
-    ["assistant", ACTIVE, 4],
+    ["owner", ACTIVE, 7],
+    ["assistant", ACTIVE, 7],
     ["reader", ACTIVE, 0],
     ["owner", ARCHIVED, 0],
     ["assistant", ARCHIVED, 0],
@@ -315,6 +321,22 @@ describe("/contacts/people/<id>", () => {
       );
     },
   );
+
+  it("shows the address of a person in the archive", async () => {
+    queries.person.mockResolvedValue({
+      ...ARCHIVED,
+      street: "Lipowa 5",
+      postalCode: "00-001",
+      city: "Warszawa",
+      country: "PL",
+    });
+
+    const { container } = showPage(await page());
+
+    expect(shownLines(container)).toEqual(
+      expect.arrayContaining(["Lipowa 5", "00-001 Warszawa", "Poland"]),
+    );
+  });
 
   it("tells when the person was archived, in the time zone of the organization", async () => {
     queries.person.mockResolvedValue(ARCHIVED);

@@ -128,6 +128,10 @@ describe("a person that another module points at", () => {
       lastName: "Nowak",
       email: "anna@northwind.example",
       phone: "555100",
+      street: null,
+      postalCode: null,
+      city: null,
+      country: null,
       name: "Anna Nowak",
     });
     expect(await required(onlyLast)).toMatchObject({
@@ -145,6 +149,10 @@ describe("a person that another module points at", () => {
       lastName: null,
       email: "office@north.example",
       phone: null,
+      street: null,
+      postalCode: null,
+      city: null,
+      country: null,
       name: "",
     });
   });

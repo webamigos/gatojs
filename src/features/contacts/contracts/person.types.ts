@@ -1,9 +1,19 @@
-export interface PersonFields {
+export interface PostalAddress {
+  street: string | null;
+  postalCode: string | null;
+  city: string | null;
+  country: string | null;
+}
+
+export interface PersonFields extends PostalAddress {
   firstName: string | null;
   lastName: string | null;
   email: string | null;
   phone: string | null;
 }
+
+export type TypedPersonFields = Omit<PersonFields, keyof PostalAddress> &
+  Partial<PostalAddress>;
 
 export interface PersonRow {
   id: string;
