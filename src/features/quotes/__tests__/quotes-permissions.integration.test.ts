@@ -56,6 +56,7 @@ import { changeStatusCommand } from "../services/commands/change-status-command"
 import { closeLinksCommand } from "../services/commands/close-links-command";
 import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
+import { createVersionCommand } from "../services/commands/create-version-command";
 import { recordAnswerCommand } from "../services/commands/record-answer-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
 import { sendQuoteCommand } from "../services/commands/send-quote-command";
@@ -263,6 +264,45 @@ describe("a role that may write quotes and not see all of them", () => {
     });
     expect(await restoreQuoteCommand({ recordId: ofMarek.id })).toMatchObject({
       success: true,
+    });
+  });
+});
+
+describe("a new version", () => {
+  async function seedRejected(number: string, ownerId: string) {
+    const { versionId } = await seedQuote(world.orgA, world.own, number, {
+      quote: { ownerId },
+      version: { status: "rejected", sentAt: SAVED_AT },
+    });
+    return versionId;
+  }
+
+  it.each(["member", "reader", "sender"])(
+    "is denied for the role %s, also of an own quote",
+    async (role) => {
+      await giveRole(world.marek, world.orgA, role);
+      const versionId = await seedRejected("Q/8/2026", world.marek.id);
+      const before = await storedQuotes();
+
+      expect(await createVersionCommand({ versionId })).toEqual(DENIED);
+
+      expect(await storedQuotes()).toEqual(before);
+    },
+  );
+
+  it("is made only of an own quote for a role that may not see all of them", async () => {
+    await giveRole(world.marek, world.orgA, "seller");
+    const own = await seedRejected("Q/8/2026", world.marek.id);
+    const ofOther = await seedRejected("Q/9/2026", world.olga.id);
+    const before = await storedQuotes();
+
+    expect(await createVersionCommand({ versionId: ofOther })).toEqual(
+      NOT_FOUND,
+    );
+    expect(await storedQuotes()).toEqual(before);
+    expect(await createVersionCommand({ versionId: own })).toEqual({
+      success: true,
+      data: { versionNumber: 2 },
     });
   });
 });
