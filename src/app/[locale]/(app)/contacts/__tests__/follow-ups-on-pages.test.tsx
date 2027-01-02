@@ -336,13 +336,16 @@ describe.each([
     );
 
     it.each([
-      ["owner", 1],
-      ["assistant", 0],
-      ["reader", 0],
+      ["owner", null, 1],
+      ["owner", MOMENT, 1],
+      ["assistant", null, 0],
+      ["reader", null, 0],
     ] as const)(
-      "link the %s to the reasons this many times: %i",
-      async (viewer, count) => {
+      "link the %s of a record archived at %s to the reasons this many times: %i",
+      async (viewer, archivedAt, count) => {
         signInAs(viewer);
+        queries.company.mockResolvedValue({ ...NORTHWIND, archivedAt });
+        queries.person.mockResolvedValue({ ...ANNA, archivedAt });
 
         showPage(await page());
 

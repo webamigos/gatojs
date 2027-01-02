@@ -126,6 +126,22 @@ describe("the dialog of a new follow-up", () => {
     });
   });
 
+  it("is for nobody when the person who adds it is not among the people", async () => {
+    const { user, day, assignee, save } = await openNewFollowUp({
+      choices: { ...CHOICES, userId: "0190a000-0000-7000-8000-0000000000b9" },
+    });
+    expect(assignee).toHaveValue("");
+    await user.type(day, "3/10/2027");
+
+    await user.click(save);
+
+    await waitFor(() => expect(commands.addFollowUp).toHaveBeenCalledTimes(1));
+    expect(commands.addFollowUp.mock.calls[0]?.[0]).toMatchObject({
+      dueOn: "2027-03-10",
+      assigneeId: null,
+    });
+  });
+
   it("sends nobody when the person is cleared", async () => {
     const { user, day, assignee, save } = await openNewFollowUp();
     await user.type(day, "3/10/2027");

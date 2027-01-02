@@ -36,6 +36,7 @@ import {
   CONFIRMATION_REQUIRED,
   createWorld,
   forgetTraces,
+  leaveOrganization,
   NOT_FOUND,
   NOW,
   PERSON_NOT_FOUND,
@@ -53,6 +54,7 @@ import {
   REASON_NOT_FOUND,
   seedFollowUp,
   seedReason,
+  storedFollowUps,
 } from "./follow-ups-fixture";
 import { ANNA, contactsTables, seedPerson } from "./people-fixture";
 
@@ -61,7 +63,7 @@ interface Records {
   person: string;
   reason: string;
   followUp: string;
-  assignee: string;
+  assignee: string | undefined;
 }
 
 type Call = (records: Records, confirmation?: unknown) => Promise<unknown>;
@@ -249,5 +251,72 @@ describe.each(CALLS)("%s", (_name, call, events) => {
 
     await expect(call(own)).rejects.toMatchObject(REDIRECT_TO_SIGN_IN);
     await expectNothingHappened();
+  });
+});
+
+describe("the assignee of a follow-up saved by support in service mode", () => {
+  const confirmed = () => ({
+    serviceModeConfirmed: true,
+    organizationId: world.orgA,
+  });
+
+  beforeEach(() => signInAs(world.support, world.orgA));
+
+  it.each([
+    ["a new follow-up", add],
+    ["an entry with a follow-up", addWithEntry],
+  ])("is nobody in %s that names none", async (_name, call) => {
+    const unnamed = { ...own, assignee: undefined };
+
+    expect(await call(unnamed, confirmed())).toMatchObject({ success: true });
+
+    expect(await storedFollowUps(world.orgA)).toMatchObject([
+      { id: own.followUp, assigneeId: world.marek.id },
+      { assigneeId: null, createdById: world.support.id, closedAt: null },
+    ]);
+  });
+
+  it.each([
+    ["a new follow-up", add],
+    ["an entry with a follow-up", addWithEntry],
+  ])("may not be support itself in %s", async (_name, call) => {
+    expect(
+      await call({ ...own, assignee: world.support.id }, confirmed()),
+    ).toEqual(ASSIGNEE_NOT_MEMBER);
+    await expectNothingHappened();
+  });
+
+  it.each([
+    ["nobody when the saved one left the organization", true],
+    ["the saved one who is still a member", false],
+  ])("is in the next follow-up %s", async (_name, hasLeft) => {
+    if (hasLeft) {
+      await leaveOrganization(world.marek, world.orgA);
+    }
+
+    expect(
+      await closeFollowUpCommand(
+        {
+          id: own.followUp,
+          version: SAVED_VERSION,
+          outcome: "done",
+          next: { dueOn: "2027-03-20", note: null },
+        },
+        confirmed(),
+      ),
+    ).toEqual({ success: true });
+
+    expect(await storedFollowUps(world.orgA)).toMatchObject([
+      {
+        id: own.followUp,
+        assigneeId: world.marek.id,
+        closedById: world.support.id,
+      },
+      {
+        assigneeId: hasLeft ? null : world.marek.id,
+        createdById: world.support.id,
+        closedAt: null,
+      },
+    ]);
   });
 });

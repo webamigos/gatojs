@@ -32,6 +32,7 @@ import {
   LATER,
   NOW,
   openFollowUps,
+  STALE,
 } from "./follow-ups-fixture";
 import {
   answerLater,
@@ -231,6 +232,15 @@ describe("the link to the reasons", () => {
     },
   );
 
+  it("stays for a manager who may only read an archived record", () => {
+    openFollowUps({ canManage: true, choices: null });
+
+    expect(
+      screen.getByRole("link", { name: "Change the list of reasons" }),
+    ).toHaveAttribute("href", "/contacts/follow-up-reasons");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("is not there for other people", () => {
     openFollowUps({ canManage: false, followUps: [] });
 
@@ -306,6 +316,41 @@ describe("cancelling a follow-up", () => {
     );
     expect(toast.success).not.toHaveBeenCalled();
     expect(button(CANCEL_LATE)).toBeVisible();
+  });
+
+  it("tells in the card when somebody else was first, and loads the current one", async () => {
+    commands.closeFollowUp.mockResolvedValueOnce(STALE);
+    const { user } = openFollowUps({
+      afterRefresh: [{ ...LATE, version: "2027-03-01T08:00:00.999Z" }],
+    });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(button(CANCEL_LATE));
+    await answerQuestion(QUESTION, "Cancel the follow-up");
+
+    const notice = await card().findByRole("alert");
+    expect(notice).toHaveTextContent(
+      "Somebody saved this record first. Your changes are not saved.",
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+
+    await user.click(
+      within(notice).getByRole("button", { name: "Load the current version" }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(commands.closeFollowUp).toHaveBeenCalledTimes(1);
+
+    await user.click(button(CANCEL_LATE));
+    await answerQuestion(QUESTION, "Cancel the follow-up");
+    await waitFor(() =>
+      expect(commands.closeFollowUp).toHaveBeenCalledTimes(2),
+    );
+    expect(commands.closeFollowUp.mock.calls[1]?.[0]).toMatchObject({
+      version: "2027-03-01T08:00:00.999Z",
+    });
   });
 
   it("is sent once, and no other one is cancelled until the answer", async () => {
