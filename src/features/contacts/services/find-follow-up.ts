@@ -15,5 +15,35 @@ export async function findFollowUpToChange(
   context: OrgContext,
   { id, version }: { id: string; version: string },
 ) {
-  throw new Error("not implemented");
+  const followUp = await tx.followUp.findFirst({
+    where: { id, organizationId: context.organizationId },
+    select: {
+      companyId: true,
+      personId: true,
+      dueOn: true,
+      reasonId: true,
+      note: true,
+      assigneeId: true,
+      closedAt: true,
+      updatedAt: true,
+    },
+  });
+  if (followUp === null) {
+    throw refusal(NOT_FOUND);
+  }
+  const { dueOn, closedAt, updatedAt, ...fields } = followUp;
+  if (fields.personId !== null) {
+    await lockPerson(tx, context, fields.personId);
+  }
+  const parties = await partiesOf(tx, context, fields);
+  if (!parties.every((party) => party?.archivedAt === null)) {
+    throw refusal(NOT_FOUND);
+  }
+  if (recordVersion(updatedAt) !== version) {
+    throw refusal("core.record-changed");
+  }
+  if (closedAt !== null) {
+    throw refusal("contacts.follow-up-closed");
+  }
+  return { ...fields, dueOn: dateColumnToDay(dueOn) };
 }

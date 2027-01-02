@@ -20,10 +20,60 @@ interface DueRow {
   dueOn: Date;
 }
 
-
+function byDay(one: DueRow, other: DueRow): number {
+  return (
+    one.dueOn.getTime() - other.dueOn.getTime() || (one.id < other.id ? -1 : 1)
+  );
+}
 
 export async function listOpenFollowUpsQuery(
   about: { companyId: string } | { personId: string },
 ): Promise<FollowUpView[]> {
-  throw new Error("not implemented");
+  const context = await requirePermission("contacts.view");
+  if (!Object.values(about).every(isId)) {
+    return [];
+  }
+  const { organizationId, timezone } = context;
+  const pages = await Promise.all(
+    visibleFollowUps(context).map((visible) =>
+      prisma.followUp.findMany({
+        where: { organizationId, closedAt: null, AND: [about, visible] },
+        select: {
+          id: true,
+          updatedAt: true,
+          dueOn: true,
+          note: true,
+          reason: { select: { id: true, name: true } },
+          assignee: { select: { id: true, name: true } },
+          company: {
+            select: { ...companyScope.every(CHECKED), id: true, name: true },
+          },
+          person: {
+            select: {
+              ...personScope.every(CHECKED),
+              ...PERSON_NAME_FIELDS,
+              id: true,
+            },
+          },
+        },
+        orderBy: [{ dueOn: "asc" }, { id: "asc" }],
+        take: SHOWN,
+      }),
+    ),
+  );
+  const today = calendarDayInTimeZone(new Date(), timezone);
+  return pages
+    .flat()
+    .sort(byDay)
+    .slice(0, SHOWN)
+    .map(({ updatedAt, dueOn, person, ...followUp }) => {
+      const day = dateColumnToDay(dueOn);
+      return {
+        ...followUp,
+        version: recordVersion(updatedAt),
+        dueOn: day,
+        state: followUpState(day, today),
+        person: person && { id: person.id, name: personName(person) ?? "" },
+      };
+    });
 }

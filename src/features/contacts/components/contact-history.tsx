@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Link, useRouter } from "@/i18n/routing";
 import { BusyButton } from "@/shared/components/busy-button";
 import { useTimezone } from "@/shared/components/timezone/timezone-provider";
+import { RecordChangedNotice } from "@/shared/components/record-changed-notice";
 import { useConfirmDialog } from "@/shared/components/use-confirm-dialog";
 import { rowControlProps, useRowFocus } from "@/shared/hooks/use-row-focus";
 import { formatDateTime } from "@/shared/lib/timezone";
@@ -41,7 +42,7 @@ export function ContactHistory({ about, page, choices }: ContactHistoryProps) {
   const t = useTranslations("contacts");
   const te = useTranslations("errors");
   const router = useRouter();
-  const { send, isBusy, dialog } = useContactsAction();
+  const { send, code, forgetCode, isBusy, dialog } = useContactsAction();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [opened, setOpened] = useState<{ entry?: EntryView } | null>(null);
   const [loaded, setLoaded] = useState<OlderEntries | null>(null);
@@ -106,6 +107,13 @@ export function ContactHistory({ about, page, choices }: ContactHistoryProps) {
       }
     >
       <div ref={regionRef} tabIndex={-1} className="space-y-4 outline-none">
+        <RecordChangedNotice
+          code={code}
+          onReload={() => {
+            forgetCode();
+            reload();
+          }}
+        />
         {entries.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {canEdit ? t("history-empty") : t("history-empty-view")}

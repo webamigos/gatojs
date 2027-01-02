@@ -8,5 +8,14 @@ import { personScope } from "./person-scope";
 export function visibleFollowUps(
   context: OrgContext,
 ): Prisma.FollowUpWhereInput[] {
-  throw new Error("not implemented");
+  const { organizationId } = context;
+  const active = { organizationId, archivedAt: null };
+  return [
+    { personId: null, company: companyScope.where(context, active) },
+    { companyId: null, person: personScope.where(context, active) },
+    {
+      company: companyScope.where(context, active),
+      person: personScope.where(context, active),
+    },
+  ];
 }

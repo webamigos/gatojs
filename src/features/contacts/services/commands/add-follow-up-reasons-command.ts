@@ -18,7 +18,26 @@ const addFollowUpReasons = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.follow-up-reason-saved"],
-  run: async (): Promise<never> => { throw new Error("not implemented"); },
+  run: (
+    { names },
+    { organizationId },
+    emit,
+  ): Promise<OperationResult<{ added: number }>> =>
+    prisma.$transaction(async (tx) => {
+      const added = await tx.followUpReason.createManyAndReturn({
+        data: names.map((name) => ({
+          organizationId,
+          name,
+          nameKey: nameKeyOf(name),
+        })),
+        skipDuplicates: true,
+        select: { id: true },
+      });
+      for (const { id } of added) {
+        await emit("contacts.follow-up-reason-saved", { reasonId: id }, { tx });
+      }
+      return { success: true, data: { added: added.length } };
+    }),
 });
 
 export async function addFollowUpReasonsCommand(

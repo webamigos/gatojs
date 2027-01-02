@@ -7,14 +7,19 @@ import { isMember } from "./company-owner";
 import { refusal } from "./refusal";
 
 export function followUpState(dueOn: string, today: string): FollowUpState {
-  throw new Error("not implemented");
+  if (dueOn === today) {
+    return "today";
+  }
+  return dueOn < today ? "overdue" : "later";
 }
 
 export function assertDueOn(
   { timezone }: Pick<OrgContext, "timezone">,
   dueOn: string,
 ): void {
-  throw new Error("not implemented");
+  if (!isAllowedDueOn(dueOn, calendarDayInTimeZone(new Date(), timezone))) {
+    throw refusal("core.invalid-input");
+  }
 }
 
 export async function assertReasonExists(
@@ -22,7 +27,15 @@ export async function assertReasonExists(
   { organizationId }: Pick<OrgContext, "organizationId">,
   reasonId: string | null,
 ): Promise<void> {
-  throw new Error("not implemented");
+  const reason =
+    reasonId === null ||
+    (await tx.followUpReason.findFirst({
+      where: { id: reasonId, organizationId },
+      select: { id: true },
+    }));
+  if (reason === null) {
+    throw refusal("contacts.reason-not-found");
+  }
 }
 
 export async function assertAssigneeIsMember(
@@ -30,5 +43,10 @@ export async function assertAssigneeIsMember(
   { organizationId }: Pick<OrgContext, "organizationId">,
   assigneeId: string | null,
 ): Promise<void> {
-  throw new Error("not implemented");
+  if (
+    assigneeId !== null &&
+    !(await isMember(tx, organizationId, assigneeId))
+  ) {
+    throw refusal("contacts.assignee-not-member");
+  }
 }

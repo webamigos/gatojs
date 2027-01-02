@@ -19,7 +19,37 @@ const saveFollowUpReason = defineCommand({
   deniedCode: "core.denied",
   invalidInputCode: () => "core.invalid-input",
   events: ["contacts.follow-up-reason-saved"],
-  run: async (): Promise<never> => { throw new Error("not implemented"); },
+  run: (
+    { id, name },
+    { organizationId },
+    emit,
+  ): Promise<OperationResult<{ id: string }>> =>
+    refuseBrokenConstraint("unique", "contacts.reason-name-taken", () =>
+      prisma.$transaction(async (tx) => {
+        const values = { name, nameKey: nameKeyOf(name) };
+        if (id === undefined) {
+          const added = await tx.followUpReason.create({
+            data: { ...values, organizationId },
+            select: { id: true },
+          });
+          await emit(
+            "contacts.follow-up-reason-saved",
+            { reasonId: added.id },
+            { tx },
+          );
+          return { success: true, data: added };
+        }
+        const { count } = await tx.followUpReason.updateMany({
+          where: { id, organizationId },
+          data: values,
+        });
+        if (count === 0) {
+          return failure("contacts.reason-not-found");
+        }
+        await emit("contacts.follow-up-reason-saved", { reasonId: id }, { tx });
+        return { success: true, data: { id } };
+      }),
+    ),
 });
 
 export async function saveFollowUpReasonCommand(

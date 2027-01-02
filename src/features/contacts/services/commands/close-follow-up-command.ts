@@ -28,7 +28,61 @@ const closeFollowUp = defineCommand({
     "contacts.entry-added",
     "contacts.follow-up-added",
   ],
-  run: async (): Promise<never> => { throw new Error("not implemented"); },
+  run: (
+    { id, version, outcome, entry, next },
+    context,
+    emit,
+  ): Promise<OperationResult<void>> =>
+    prisma.$transaction(async (tx) => {
+      const { organizationId, userId } = context;
+      const { companyId, personId, reasonId, assigneeId } =
+        await findFollowUpToChange(tx, context, { id, version });
+      const parties = { companyId, personId };
+      const own = { id, organizationId };
+      const closedAt = new Date();
+      const { count } = await tx.followUp.updateMany({
+        where: { ...own, ...unchangedSince(version) },
+        data: { closedAt, closedById: userId, outcome },
+      });
+      if (count === 0) {
+        return recordChangedOrNotFound(() => tx.followUp.count({ where: own }));
+      }
+      await emit(
+        "contacts.follow-up-closed",
+        { followUpId: id, ...parties, outcome },
+        { tx },
+      );
+      if (entry !== undefined) {
+        const { id: entryId } = await writeEntry(tx, context, {
+          ...entry,
+          ...parties,
+          occurredAt: closedAt,
+        });
+        await emit(
+          "contacts.entry-added",
+          { entryId, ...parties, kind: entry.kind },
+          { tx },
+        );
+      }
+      if (next !== undefined) {
+        // WHY: a person who left the organization cannot come back to the customer again.
+        const isStillThere =
+          assigneeId === null ||
+          (await isMember(tx, organizationId, assigneeId));
+        const added = await planFollowUp(
+          tx,
+          context,
+          {
+            ...next,
+            reasonId,
+            assigneeId: isStillThere ? assigneeId : undefined,
+          },
+          parties,
+        );
+        await emit("contacts.follow-up-added", added, { tx });
+      }
+      return { success: true };
+    }),
 });
 
 export async function closeFollowUpCommand(
