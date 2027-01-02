@@ -17,7 +17,7 @@ import { mcpToolRegistry } from "@/shared/lib/mcp-tools/registry";
 
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
 const SOURCE_FILE =
-  /^src\/features\/(uploads|audit-logs|organizations)\/(?!.*__tests__).*\.tsx?$/;
+  /^src\/features\/(uploads|audit-logs|organizations|contacts|catalog)\/(?!.*__tests__).*\.tsx?$/;
 
 describe("the read tools of a project without the mcp module", () => {
   it("are in the generated list and build a registry", () => {
@@ -38,6 +38,42 @@ describe("the read tools of a project without the mcp module", () => {
         wireName: "audit-logs_list",
         module: "audit-logs",
         permission: undefined,
+      },
+      {
+        key: "catalog.get-price",
+        wireName: "catalog_get-price",
+        module: "catalog",
+        permission: "catalog.view",
+      },
+      {
+        key: "catalog.search-products",
+        wireName: "catalog_search-products",
+        module: "catalog",
+        permission: "catalog.view",
+      },
+      {
+        key: "contacts.get-company",
+        wireName: "contacts_get-company",
+        module: "contacts",
+        permission: "contacts.view",
+      },
+      {
+        key: "contacts.get-person",
+        wireName: "contacts_get-person",
+        module: "contacts",
+        permission: "contacts.view",
+      },
+      {
+        key: "contacts.list-follow-ups",
+        wireName: "contacts_list-follow-ups",
+        module: "contacts",
+        permission: "contacts.view",
+      },
+      {
+        key: "contacts.search-companies",
+        wireName: "contacts_search-companies",
+        module: "contacts",
+        permission: "contacts.view",
       },
       {
         key: "organizations.list-members",

@@ -4,7 +4,6 @@ import type { Prisma } from "@/generated/prisma/client";
 import { archivedOnly } from "@/shared/lib/archive/archive-state";
 import { requirePermission } from "@/shared/lib/auth/require-permission";
 import { loadPage } from "@/shared/lib/list/load-page";
-import { containsText } from "@/shared/lib/list/search-text";
 import { prisma } from "@/shared/lib/prisma";
 import type { PaginatedResult } from "@/shared/types/common";
 import {
@@ -13,6 +12,7 @@ import {
 } from "../../contracts/company-list.schemas";
 import type { CompanyRow } from "../../contracts/company.types";
 import { companyScope } from "../company-scope";
+import { companySearchWhere } from "../company-search";
 
 const ROW = {
   id: true,
@@ -30,21 +30,6 @@ function orderOf({
   return sortBy === "city"
     ? { city: { sort: sortDir, nulls: "last" } }
     : { name: sortDir };
-}
-
-function searchWhere(search: string | undefined): Prisma.CompanyWhereInput {
-  if (search === undefined) {
-    return {};
-  }
-  const text = containsText(search);
-  return {
-    OR: [
-      { name: text },
-      { identifierValue: text },
-      { city: text },
-      { email: text },
-    ],
-  };
 }
 
 function toRow({
@@ -66,7 +51,7 @@ export async function listCompaniesQuery(
   const filters = readCompanyListFilters(input);
   const { page, pageSize, search, archived, ownerId, groupId } = filters;
   const where = companyScope.where(context, {
-    ...searchWhere(search),
+    ...companySearchWhere(search),
     ...(ownerId === undefined ? {} : { ownerId }),
     ...(groupId === undefined ? {} : { groupId }),
     organizationId: context.organizationId,

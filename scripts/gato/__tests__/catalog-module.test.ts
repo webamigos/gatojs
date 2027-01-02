@@ -16,10 +16,10 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the catalog manifest", () => {
   const manifest = () => readJson("gato/modules/catalog.json");
 
-  it("is at 0.3.0 and requires the core at 0.129.2 and contacts", () => {
+  it("is at 0.4.0 and requires the core at 0.129.2 and contacts", () => {
     expect(manifest()).toMatchObject({
       name: "catalog",
-      version: "0.3.0",
+      version: "0.4.0",
       description:
         "Products with variants, units, tax rates, costs and margins, and price lists for everyone or for groups of companies",
       requiresCore: ">=0.129.2",
@@ -79,7 +79,7 @@ describe("the catalog manifest", () => {
 
     expect(state.modules.catalog?.manifest).toMatchObject({
       name: "catalog",
-      version: "0.3.0",
+      version: "0.4.0",
     });
   });
 });

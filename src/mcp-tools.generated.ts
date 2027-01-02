@@ -3,7 +3,9 @@ import gatoConfig from "@/gato.config";
 import { enabledModuleEntries } from "@/shared/lib/modules/gato-config";
 import { mcpTools as organizationsMcpTools } from "@/features/organizations/mcp-tools";
 import { mcpTools as auditLogsMcpTools } from "@/features/audit-logs/mcp-tools";
+import { mcpTools as catalogMcpTools } from "@/features/catalog/mcp-tools";
+import { mcpTools as contactsMcpTools } from "@/features/contacts/mcp-tools";
 import { mcpTools as mcpMcpTools } from "@/features/mcp/mcp-tools";
 import { mcpTools as uploadsMcpTools } from "@/features/uploads/mcp-tools";
 
-export const moduleMcpTools = enabledModuleEntries([{ module: "organizations", value: organizationsMcpTools }, { module: "audit-logs", value: auditLogsMcpTools }, { module: "mcp", value: mcpMcpTools }, { module: "uploads", value: uploadsMcpTools }], gatoConfig);
+export const moduleMcpTools = enabledModuleEntries([{ module: "organizations", value: organizationsMcpTools }, { module: "audit-logs", value: auditLogsMcpTools }, { module: "catalog", value: catalogMcpTools }, { module: "contacts", value: contactsMcpTools }, { module: "mcp", value: mcpMcpTools }, { module: "uploads", value: uploadsMcpTools }], gatoConfig);

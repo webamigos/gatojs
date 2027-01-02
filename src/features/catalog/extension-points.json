@@ -148,5 +148,15 @@
       "stability": "experimental",
       "description": "Change the costs of variants and the lowest margin of a product"
     }
+  },
+  "mcpTools": {
+    "catalog.search-products": {
+      "stability": "experimental",
+      "description": "Finds variants of products by name or code, with the unit"
+    },
+    "catalog.get-price": {
+      "stability": "experimental",
+      "description": "Gives the price of a product for a company, a quantity and a day, without costs"
+    }
   }
 }

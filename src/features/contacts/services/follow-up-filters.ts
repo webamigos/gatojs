@@ -52,7 +52,11 @@ function stateWhere(
 
 export function followUpListWhere(
   context: Pick<OrgContext, "userId">,
-  { assignee, reason, state }: FollowUpListFilters,
+  {
+    assignee,
+    reason,
+    state,
+  }: Pick<FollowUpListFilters, "assignee" | "reason" | "state">,
   today: string,
 ): Prisma.FollowUpWhereInput {
   return {

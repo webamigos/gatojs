@@ -42,6 +42,12 @@ describe("a project that disabled the uploads module", () => {
   it("lists the tools of its other modules and no files", async () => {
     expect(await listedNames(world.annaInAlfa)).toEqual([
       "audit-logs_list",
+      "catalog_get-price",
+      "catalog_search-products",
+      "contacts_get-company",
+      "contacts_get-person",
+      "contacts_list-follow-ups",
+      "contacts_search-companies",
       "mcp_whoami",
       "organizations_list-members",
     ]);

@@ -50,6 +50,12 @@ afterAll(async () => {
 describe("a role of the project that grants organizations.view-members", () => {
   it("sees the list of members and not the audit log", async () => {
     expect(await listedNames(world.basiaInAlfa)).toEqual([
+      "catalog_get-price",
+      "catalog_search-products",
+      "contacts_get-company",
+      "contacts_get-person",
+      "contacts_list-follow-ups",
+      "contacts_search-companies",
       "mcp_whoami",
       "organizations_list-members",
       "uploads_list",

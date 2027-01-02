@@ -6,6 +6,8 @@ import { GET as getPrice } from "@/app/api/catalog/price/route";
 import { GET as getVariantOptions } from "@/app/api/catalog/variants/options/route";
 import { TestIntlProvider } from "@/test/intl";
 import * as catalogApi from "../api";
+import { findPriceQuery } from "../services/queries/find-price-query";
+import { findProductsQuery } from "../services/queries/find-products-query";
 import { getCostsQuery } from "../services/queries/get-costs-query";
 import { getPriceListQuery } from "../services/queries/get-price-list-query";
 import { getProductQuery } from "../services/queries/get-product-query";
@@ -60,6 +62,8 @@ const asked = (variantId: string) => ({
 });
 
 export const QUERIES: Record<string, Case> = {
+  "find-price-query.ts": ({ variant }) => findPriceQuery(asked(variant)),
+  "find-products-query.ts": () => findProductsQuery({ limit: 50, offset: 0 }),
   "get-costs-query.ts": ({ product }) => getCostsQuery(product),
   "get-price-list-query.ts": ({ priceList }) => getPriceListQuery(priceList),
   "get-product-query.ts": ({ product }) => getProductQuery(product),

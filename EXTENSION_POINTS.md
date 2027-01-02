@@ -442,6 +442,12 @@ Declare read-only tools for AI assistants with `defineMcpTools` in a module's `m
 | Key | Module | Label | Description |
 | --- | --- | --- | --- |
 | `audit-logs.list` | audit-logs | experimental | Lists who did what and when in the organization, filtered by action and days, without the changed data |
+| `catalog.get-price` | catalog | experimental | Gives the price of a product for a company, a quantity and a day, without costs |
+| `catalog.search-products` | catalog | experimental | Finds variants of products by name or code, with the unit |
+| `contacts.get-company` | contacts | experimental | Reads one company with its address, contact details and people |
+| `contacts.get-person` | contacts | experimental | Reads one person with the email, the phone and the companies |
+| `contacts.list-follow-ups` | contacts | experimental | Lists open follow-ups with the day, the customer, the reason and the person in charge |
+| `contacts.search-companies` | contacts | experimental | Finds companies by name, number, city or email, with the city and the group |
 | `mcp.whoami` | mcp | experimental | Tells an AI app which user, organization and role it acts for |
 | `organizations.list-members` | organizations | experimental | Lists the members with name, role and suspension, without email addresses |
 | `uploads.list` | uploads | experimental | Lists the files of the organization, newest first, without a storage key or URL; only the caller's own files without uploads.view-all |

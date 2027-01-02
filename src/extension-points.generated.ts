@@ -372,6 +372,12 @@ export const extensionPoints = {
   ],
   mcpTools: [
     { key: "audit-logs.list", module: "audit-logs", stability: "experimental", description: "Lists who did what and when in the organization, filtered by action and days, without the changed data" },
+    { key: "catalog.get-price", module: "catalog", stability: "experimental", description: "Gives the price of a product for a company, a quantity and a day, without costs" },
+    { key: "catalog.search-products", module: "catalog", stability: "experimental", description: "Finds variants of products by name or code, with the unit" },
+    { key: "contacts.get-company", module: "contacts", stability: "experimental", description: "Reads one company with its address, contact details and people" },
+    { key: "contacts.get-person", module: "contacts", stability: "experimental", description: "Reads one person with the email, the phone and the companies" },
+    { key: "contacts.list-follow-ups", module: "contacts", stability: "experimental", description: "Lists open follow-ups with the day, the customer, the reason and the person in charge" },
+    { key: "contacts.search-companies", module: "contacts", stability: "experimental", description: "Finds companies by name, number, city or email, with the city and the group" },
     { key: "mcp.whoami", module: "mcp", stability: "experimental", description: "Tells an AI app which user, organization and role it acts for" },
     { key: "organizations.list-members", module: "organizations", stability: "experimental", description: "Lists the members with name, role and suspension, without email addresses" },
     { key: "uploads.list", module: "uploads", stability: "experimental", description: "Lists the files of the organization, newest first, without a storage key or URL; only the caller's own files without uploads.view-all" },

@@ -39,6 +39,15 @@ interface Page {
   truncated?: boolean;
 }
 
+const LISTS = new Set([
+  "audit-logs_list",
+  "catalog_search-products",
+  "contacts_list-follow-ups",
+  "contacts_search-companies",
+  "organizations_list-members",
+  "uploads_list",
+]);
+
 let world: ReadToolsWorld;
 
 async function pageOf(
@@ -91,18 +100,36 @@ afterAll(async () => {
 });
 
 describe("the read tools that an AI app sees", () => {
-  it("are all three for an owner, and only the files for a member", async () => {
+  it("are all for an owner, and no members or audit log for a member", async () => {
     expect(await listedNames(world.annaInAlfa)).toEqual([
       "audit-logs_list",
+      "catalog_get-price",
+      "catalog_search-products",
+      "contacts_get-company",
+      "contacts_get-person",
+      "contacts_list-follow-ups",
+      "contacts_search-companies",
       "mcp_whoami",
       "organizations_list-members",
       "uploads_list",
     ]);
     expect(await listedNames(world.annaInBeta)).toEqual([
+      "catalog_get-price",
+      "catalog_search-products",
+      "contacts_get-company",
+      "contacts_get-person",
+      "contacts_list-follow-ups",
+      "contacts_search-companies",
       "mcp_whoami",
       "uploads_list",
     ]);
     expect(await listedNames(world.basiaInAlfa)).toEqual([
+      "catalog_get-price",
+      "catalog_search-products",
+      "contacts_get-company",
+      "contacts_get-person",
+      "contacts_list-follow-ups",
+      "contacts_search-companies",
       "mcp_whoami",
       "uploads_list",
     ]);
@@ -119,13 +146,13 @@ describe("the read tools that an AI app sees", () => {
     },
   );
 
-  it("say which input they take", async () => {
+  it("say how long a page of a list may be", async () => {
     const tools = await listedTools(world.annaInAlfa);
     const inputs = tools
-      .filter(({ name }) => name !== "mcp_whoami")
+      .filter(({ name }) => LISTS.has(name))
       .map(({ inputSchema }) => inputSchema.properties);
 
-    expect(inputs).toHaveLength(3);
+    expect(inputs).toHaveLength(6);
     for (const input of inputs) {
       expect(input).toMatchObject({
         limit: { type: "integer", minimum: 1, maximum: 100, default: 50 },
