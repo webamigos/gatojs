@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,31 @@ vi.mock("@/features/workflows/components/status-history", () => ({
     <p>History of {recordId}</p>
   ),
 }));
+vi.mock("@/features/share-links/components/share-link-list", () => ({
+  ShareLinkList: ({ target, targetId }: Record<string, string>) => (
+    <p>
+      Links to {target} {targetId}
+    </p>
+  ),
+}));
+vi.mock(
+  "@/features/quotes/services/commands/send-quote-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.sendQuote,
+);
+vi.mock(
+  "@/features/quotes/services/commands/create-link-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.createLink,
+);
+vi.mock(
+  "@/features/quotes/services/commands/close-links-command",
+  async () =>
+    (await import("@/features/quotes/components/__tests__/quotes-ui-fixture"))
+      .commandFiles.closeLinks,
+);
 vi.mock(
   "@/features/quotes/services/commands/change-status-command",
   async () =>
@@ -320,4 +345,101 @@ describe("/quotes/<id> of an archived quote", () => {
     expect(screen.getByText(/^Archived on/)).toBeInTheDocument();
     expect(offered()).toEqual([]);
   });
+});
+
+describe("/quotes/<id> and the link for the customer", () => {
+  const card = () =>
+    screen.queryByRole("region", { name: "Link for the customer" });
+
+  it.each<[QuoteStatus, string | null]>([
+    ["draft", null],
+    ["pending_approval", null],
+    ["approved", "Send the quote"],
+    ["sent", "Make another link"],
+    ["accepted", null],
+    ["rejected", null],
+    ["expired", null],
+    ["superseded", null],
+  ])("in the status %s offers: %s", async (status, name) => {
+    signInAs("sender");
+    queries.quote.mockResolvedValue(inStatus(status));
+
+    showPage(await page());
+
+    expect(card() !== null).toBe(name !== null);
+    expect(
+      ["Send the quote", "Make another link"].filter(
+        (known) => screen.queryByRole("button", { name: known }) !== null,
+      ),
+    ).toEqual(name === null ? [] : [name]);
+  });
+
+  it.each(["reader", "seller", "head", "manager"] as const)(
+    "does not show it to the %s, who may not send",
+    async (person) => {
+      signInAs(person);
+      queries.quote.mockResolvedValue(inStatus("approved"));
+
+      showPage(await page());
+
+      expect(screen.getByRole("region", { name: "Items" })).toBeInTheDocument();
+      expect(card()).toBeNull();
+    },
+  );
+
+  it("does not show it for an archived quote", async () => {
+    queries.quote.mockResolvedValue({
+      ...inStatus("approved"),
+      archivedAt: new Date("2027-03-01T03:30:00.000Z"),
+    });
+
+    showPage(await page());
+
+    expect(card()).toBeNull();
+  });
+
+  it("sends the version of the page", async () => {
+    const user = userEvent.setup();
+    signInAs("sender");
+    queries.quote.mockResolvedValue(inStatus("approved"));
+    commands.sendQuote.mockResolvedValue({
+      success: true,
+      data: { url: "https://app.example.com/shared/quotes/token" },
+    });
+    showPage(await page());
+
+    await user.click(screen.getByRole("button", { name: "Send the quote" }));
+    await user.click(
+      within(
+        await screen.findByRole("alertdialog", {
+          name: "Send quote Q/1/2027?",
+        }),
+      ).getByRole("button", { name: /^Send/ }),
+    );
+
+    await waitFor(() => expect(commands.sendQuote).toHaveBeenCalledOnce());
+    expect(commands.sendQuote.mock.calls[0]?.[0]).toEqual({
+      versionId: "0190a000-0000-7000-8000-000000000101",
+      version: "2027-03-01T10:00:00.123Z",
+    });
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    "has the list of links when the quote was sent: %s",
+    async (wasSent, lists) => {
+      signInAs("reader");
+      queries.quote.mockResolvedValue({ ...inStatus("accepted"), wasSent });
+
+      showPage(await page());
+
+      expect(
+        screen.queryAllByText(
+          "Links to quotes.version 0190a000-0000-7000-8000-000000000101",
+        ),
+      ).toHaveLength(lists);
+    },
+  );
 });

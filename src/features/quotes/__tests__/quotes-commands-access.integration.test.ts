@@ -25,8 +25,11 @@ vi.mock(
 import { prisma } from "@/shared/lib/prisma";
 import { archiveQuoteCommand } from "../services/commands/archive-quote-command";
 import { changeStatusCommand } from "../services/commands/change-status-command";
+import { closeLinksCommand } from "../services/commands/close-links-command";
+import { createLinkCommand } from "../services/commands/create-link-command";
 import { createQuoteCommand } from "../services/commands/create-quote-command";
 import { restoreQuoteCommand } from "../services/commands/restore-quote-command";
+import { sendQuoteCommand } from "../services/commands/send-quote-command";
 import { updateDraftCommand } from "../services/commands/update-draft-command";
 import { updateSettingsCommand } from "../services/commands/update-settings-command";
 import {
@@ -55,6 +58,7 @@ import {
   type QuotesWorld,
   type Records,
 } from "./quotes-fixture";
+import { seedLinkTo } from "./send-fixture";
 
 let world: QuotesWorld;
 let own: Quotes;
@@ -64,13 +68,25 @@ interface Quotes {
   draft: { id: string; versionId: string };
   archived: string;
   submittable: string;
+  approved: string;
+  sent: string;
 }
 
 async function seedQuotes(
   organizationId: string,
   records: Records,
 ): Promise<Quotes> {
+  const sent = await seedQuote(organizationId, records, "Q/5/2026", {
+    version: { status: "sent", sentAt: SAVED_AT },
+  });
+  await seedLinkTo(organizationId, sent.versionId);
   return {
+    sent: sent.versionId,
+    approved: (
+      await seedQuote(organizationId, records, "Q/4/2026", {
+        version: { status: "approved" },
+      })
+    ).versionId,
     draft: await seedQuote(organizationId, records, "Q/1/2026"),
     archived: (
       await seedQuote(organizationId, records, "Q/2/2026", {
@@ -88,7 +104,12 @@ async function seedQuotes(
 
 type Command = (input: unknown, confirmation?: unknown) => Promise<unknown>;
 
-const commands: [string, Command, () => object][] = [
+interface Traces {
+  events: number;
+  entries: number;
+}
+
+const commands: [string, Command, () => object, Traces?][] = [
   ["createQuote", createQuoteCommand, () => quoteInput(world.own)],
   [
     "updateDraft",
@@ -109,6 +130,14 @@ const commands: [string, Command, () => object][] = [
       version: SAVED_VERSION,
     }),
   ],
+  [
+    "sendQuote",
+    sendQuoteCommand,
+    () => ({ versionId: own.approved, version: SAVED_VERSION }),
+    { events: 3, entries: 2 },
+  ],
+  ["createLink", createLinkCommand, () => ({ versionId: own.sent })],
+  ["closeLinks", closeLinksCommand, () => ({ versionId: own.sent })],
   ["archiveQuote", archiveQuoteCommand, () => ({ recordId: own.draft.id })],
   ["restoreQuote", restoreQuoteCommand, () => ({ recordId: own.archived })],
   [
@@ -154,7 +183,9 @@ async function expectNothingHappens(
   expect(audits).toEqual([]);
 }
 
-describe.each(commands)("%s", (_name, command, input) => {
+describe.each(commands)("%s", (_name, command, input, traces) => {
+  const { events, entries } = traces ?? { events: 1, entries: 1 };
+
   it("in service mode asks for the confirmation of this organization", async () => {
     await signInAs(world.support, world.orgA);
 
@@ -172,20 +203,13 @@ describe.each(commands)("%s", (_name, command, input) => {
     expect(await command(input(), confirmationOf(world.orgA))).toMatchObject({
       success: true,
     });
-    expect(received).toEqual([
-      expect.objectContaining({
-        organizationId: world.orgA,
-        actorUserId: world.support.id,
-        serviceMode: true,
-      }),
-    ]);
-    expect(audits).toEqual([
-      expect.objectContaining({
-        organizationId: world.orgA,
-        actorUserId: world.support.id,
-        serviceMode: true,
-      }),
-    ]);
+    const inServiceMode = expect.objectContaining({
+      organizationId: world.orgA,
+      actorUserId: world.support.id,
+      serviceMode: true,
+    });
+    expect(received).toEqual(new Array(events).fill(inServiceMode));
+    expect(audits).toEqual(new Array(entries).fill(inServiceMode));
   });
 
   it("is not for a visitor without a session", async () => {
@@ -267,6 +291,16 @@ describe("a quote of another organization", () => {
           version: SAVED_VERSION,
         }),
     ],
+    [
+      "sendQuote",
+      () =>
+        sendQuoteCommand({
+          versionId: foreign.approved,
+          version: SAVED_VERSION,
+        }),
+    ],
+    ["createLink", () => createLinkCommand({ versionId: foreign.sent })],
+    ["closeLinks", () => closeLinksCommand({ versionId: foreign.sent })],
     ["archiveQuote", () => archiveQuoteCommand({ recordId: foreign.draft.id })],
     ["restoreQuote", () => restoreQuoteCommand({ recordId: foreign.archived })],
   ])("is not found by %s", async (_name, attempt) => {

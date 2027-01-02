@@ -2,7 +2,7 @@ import { defineModule } from "@/shared/lib/modules/define-module";
 
 export default defineModule({
   key: "quotes",
-  requires: ["contacts", "catalog", "numbering", "workflows"],
+  requires: ["contacts", "catalog", "numbering", "workflows", "share-links"],
   nav: [
     {
       id: "quotes.quotes",
@@ -24,6 +24,10 @@ export default defineModule({
       defaultRoles: ["owner", "admin", "member"],
       labelKey: "permission-edit",
     },
+    "quotes.send": {
+      defaultRoles: ["owner", "admin", "member"],
+      labelKey: "permission-send",
+    },
     "quotes.approve": {
       defaultRoles: ["owner", "admin"],
       labelKey: "permission-approve",
@@ -37,6 +41,9 @@ export default defineModule({
     "quotes.create-quote",
     "quotes.update-draft",
     "quotes.change-status",
+    "quotes.send",
+    "quotes.create-link",
+    "quotes.close-links",
     "quotes.archive-quote",
     "quotes.restore-quote",
     "quotes.update-settings",
