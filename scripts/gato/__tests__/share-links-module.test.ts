@@ -16,10 +16,10 @@ function readJson(relativePath: string): Record<string, unknown> {
 describe("the share-links manifest", () => {
   const manifest = () => readJson("gato/modules/share-links.json");
 
-  it("names the module, is at 0.2.0 and requires no other module", () => {
+  it("names the module, is at 0.2.1 and requires no other module", () => {
     expect(manifest()).toMatchObject({
       name: "share-links",
-      version: "0.2.0",
+      version: "0.2.1",
       requires: [],
     });
   });
@@ -68,7 +68,7 @@ describe("the share-links manifest", () => {
 
     expect(state.modules["share-links"]?.manifest).toMatchObject({
       name: "share-links",
-      version: "0.2.0",
+      version: "0.2.1",
     });
   });
 });
