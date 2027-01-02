@@ -30,6 +30,7 @@ import { prisma } from "@/shared/lib/prisma";
 import { withoutTenantScope } from "@/shared/lib/tenant-scope";
 import { accept, savedOn, seedShared, storedAnswers } from "./answer-fixture";
 import { createApprovalWorld, type ApprovalWorld } from "./approval-fixture";
+import { isInstalled } from "./installed-modules";
 import { NOW } from "./quotes-fixture";
 
 let mails: MailCapture;
@@ -62,18 +63,21 @@ function queuedMails() {
   );
 }
 
-describe("the mail about an answer with the module of jobs", () => {
-  it("waits in the queue and is not sent by the request of the customer", async () => {
-    const quote = await seedShared(world);
+describe.runIf(isInstalled("jobs"))(
+  "the mail about an answer with the module of jobs",
+  () => {
+    it("waits in the queue and is not sent by the request of the customer", async () => {
+      const quote = await seedShared(world);
 
-    expect(await accept(quote)).toEqual(savedOn("2027-03-01"));
+      expect(await accept(quote)).toEqual(savedOn("2027-03-01"));
 
-    expect(mails.sent).toMatchObject([
-      { to: "marek@example.com", delivery: "queued", error: null },
-    ]);
-    expect(await queuedMails()).toEqual([
-      { organizationId: world.orgA, to: "marek@example.com" },
-    ]);
-    expect(await storedAnswers(quote.id)).toHaveLength(1);
-  });
-});
+      expect(mails.sent).toMatchObject([
+        { to: "marek@example.com", delivery: "queued", error: null },
+      ]);
+      expect(await queuedMails()).toEqual([
+        { organizationId: world.orgA, to: "marek@example.com" },
+      ]);
+      expect(await storedAnswers(quote.id)).toHaveLength(1);
+    });
+  },
+);
