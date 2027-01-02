@@ -13,7 +13,6 @@ vi.mock("@/gato.config", () => ({
   default: { security: { requestTenantGuard: "error" } },
 }));
 
-import { runWhileUncommitted } from "@/features/contacts/__tests__/people-fixture";
 import { prisma } from "@/shared/lib/prisma";
 import { runInRequestOrganization } from "@/shared/lib/tenant-scope";
 import {
@@ -32,6 +31,7 @@ import {
   ORG_B,
   OTHER_SECRET_HASH,
 } from "../../__tests__/share-links-fixture";
+import { runWhileUncommitted } from "../../__tests__/run-while-uncommitted";
 import { holdShareLink } from "../hold-share-link";
 
 const LONGER_THAN_A_FREE_WRITE_MS = 500;
