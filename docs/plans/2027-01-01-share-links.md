@@ -52,7 +52,7 @@ Gate: `gato-security-review`.
 
 ## T2. Tests that keep features honest
 
-**Branch:** `feat/share-links-guard` · Depends on: T1 · Status: todo
+**Branch:** `feat/share-links-guard` · Depends on: T1 · Status: done
 
 Versions: core patch.
 
