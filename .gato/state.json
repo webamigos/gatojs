@@ -116,7 +116,7 @@
         "requires": [
           "contacts"
         ],
-        "requiresCore": ">=0.129.0",
+        "requiresCore": ">=0.129.2",
         "files": [
           "prisma/schema/catalog.prisma",
           "src/app/api/catalog/**",
@@ -201,13 +201,13 @@
       "files": {}
     },
     "contacts": {
-      "version": "0.2.0",
+      "version": "0.2.1",
       "manifest": {
         "name": "contacts",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "description": "Companies and people your organization works with, groups of companies, and references for the records of other modules",
         "requires": [],
-        "requiresCore": ">=0.129.0",
+        "requiresCore": ">=0.129.2",
         "files": [
           "prisma/schema/contacts.prisma",
           "src/app/[locale]/(app)/contacts/**",
@@ -249,10 +249,10 @@
       "files": {}
     },
     "core": {
-      "version": "0.129.1",
+      "version": "0.129.2",
       "manifest": {
         "name": "core",
-        "version": "0.129.1",
+        "version": "0.129.2",
         "description": "GatoJS core: auth, organizations, users, account, dashboard",
         "requires": [],
         "files": [

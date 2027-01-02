@@ -24,8 +24,8 @@ describe("the contacts manifest", () => {
     });
   });
 
-  it("requires the core at 0.129.0", () => {
-    expect(manifest().requiresCore).toBe(">=0.129.0");
+  it("requires the core at 0.129.2", () => {
+    expect(manifest().requiresCore).toBe(">=0.129.2");
   });
 
   it("brings no dependencies and no variables", () => {
